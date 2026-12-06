@@ -1,4 +1,5 @@
 {
   "css.lint.unknownAtRules": "ignore",
-  "github-actions.validation.enabled": false
+  "github-actions.validation.enabled": false,
+  "java.configuration.updateBuildConfiguration": "automatic"
 }

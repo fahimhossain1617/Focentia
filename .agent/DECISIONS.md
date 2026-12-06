@@ -2992,4 +2992,20 @@
   - `npm run apk:release`: Exit Code 0 (`apksigner` Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, APK SHA-256 `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`, `aapt` verified 7 clean permissions).
   - `npm run apk:debug` & `npm run build --prefix frontend` (43 routes): Exit Code 0.
   - Local `next start` headers & HTML checksum verification: Exit Code 0 (`Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Focentia-1.0.0.apk"`).
-  - Phone runtime (`adb devices` = 0) & live deployed Vercel URL: `NOT VERIFIED` until redeployed and tested on phone.
+  - Live Vercel Deployment Verification (December 6, 2026 — pushed commits `c6e734b`, `14dbaa6`, `0ffe194` to `main`):
+    - `GET /download`: `HTTP 200` (`1.0.0` + SHA-256 verified).
+    - `HEAD` & `GET /downloads/Focentia-1.0.0.apk`: `HTTP 200`, `Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Focentia-1.0.0.apk"`, `X-Content-Type-Options: nosniff`, live HTTPS download SHA-256 matched `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`.
+    - `GET /downloads/release-manifest.json`: `HTTP 200`, `Cache-Control: no-cache, no-store, must-revalidate, max-age=0`.
+    - Capacitor CORS (`Origin: https://localhost`): `OPTIONS` (`204`) & `GET` (`200`) on `/api/flags/public` and `/api/auth/pre-signup` returned `Access-Control-Allow-Origin: *`.
+    - `GET /` & `GET /privacy`: `HTTP 200`.
+  - Phone runtime (`adb devices` = 0): `NOT VERIFIED` until tested on a real Android phone.
+
+### Pre-Push Security & Release Checklist (Repeatable for Every Release)
+1. **Bump & Build:** Update `"version"` in `frontend/package.json` and run `npm run apk:release` (keeps `applicationId = com.focentia.app` and reuses the external release keystore). Keep only the current release APK + `release-manifest.json` in `frontend/public/downloads/` (remove superseded old APKs from git before committing so repository size stays lean).
+2. **Pre-Push Secret & Artifact Audit (NEVER skip):**
+   - Confirm `git ls-files` and `git status` exclude all secret/local files (`*.jks`, `*.keystore`, `keystore.properties`, `keystore-credentials.txt`, `local.properties`, `.env*` except `.env.example`, `*.pem`, `*service-account*.json`, `.vercel/`) and verify root `.gitignore` covers them.
+   - Scan staged diff (`git diff --cached`) for API keys, database URLs, PEM private keys, and keystore/store password assignments without printing secret values.
+   - Verify no file exceeds 100 MB and no build caches (`node_modules/`, `.next/`, `out/`, `android/build/`, `.gradle/`, `app-debug.apk`, `app-release.apk`) are staged.
+3. **Compile Checks:** Run `npx tsc --noEmit` (frontend), `npm run build --prefix frontend`, and `npm run build --prefix backend` before committing.
+4. **Deliberate Commit & Safe Push:** Stage only intended files (never blind `git add .`), commit cleanly, and push with normal `git push origin main` (NEVER `--force` or rewrite history).
+5. **Live Production Verification:** After Vercel finishes deploying, verify `/download`, `HEAD /downloads/Focentia-<version>.apk` headers, downloaded APK SHA-256 against `release-manifest.json`, and Capacitor `Origin: https://localhost` API CORS.

@@ -1,8 +1,8 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 1.4.0  
+**Document Version:** 1.5.0  
 **Last Updated:** December 6, 2026  
-**Status:** Authoritative Current State Baseline — Signed Release APK Built, Download Page & Headers Ready (Vercel Redeploy & Phone Runtime Pending)
+**Status:** Authoritative Current State Baseline — v1.0.0 Pushed & Live on Vercel (`/download`, APK MIME/SHA-256, Manifest, Capacitor CORS VERIFIED; Phone Runtime Pending)
 
 ---
 
@@ -10,12 +10,22 @@
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
 
+- **GitHub Push & Live Vercel Verification for Focentia v1.0.0 (December 6, 2026):**
+  - **GitHub (`main`):** Hardened root `.gitignore` (`*.jks`, `*.keystore`, `keystore.properties`, `keystore-credentials.txt`, `*service-account*.json`), ran full pre-push secret/size audit (`0` tracked/staged secrets), verified `npx tsc --noEmit`, `npm run build --prefix frontend`, and `npm run build --prefix backend`, and safely pushed 3 conventional commits (`c6e734b`, `14dbaa6`, `0ffe194`) to `origin/main` (`https://github.com/fahimhossain1617/FocusForge.git`; GitHub noted moved repo `https://github.com/fahimhossain1617/Focentia.git`).
+  - **Live Vercel Checks (`https://focus-forge-fahimhossain1617-7909s-projects.vercel.app`):**
+    - `GET /download` -> **VERIFIED** (`HTTP 200`, renders `1.0.0` and SHA-256 `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`).
+    - `HEAD` & `GET /downloads/Focentia-1.0.0.apk` -> **VERIFIED** (`HTTP 200`, `Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Focentia-1.0.0.apk"`, `X-Content-Type-Options: nosniff`, `Content-Length: 67435495`; downloaded over HTTPS to `%TEMP%` and confirmed SHA-256 `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`, then deleted temp file).
+    - `GET /downloads/release-manifest.json` -> **VERIFIED** (`HTTP 200`, `Cache-Control: no-cache, no-store, must-revalidate, max-age=0`, version `1.0.0`).
+    - Capacitor CORS (`Origin: https://localhost`) -> **VERIFIED** (`OPTIONS` `204` and `GET` `200` on `/api/flags/public` and `/api/auth/pre-signup` both return `Access-Control-Allow-Origin: *`).
+    - Sanity routes (`GET /`, `GET /privacy`) -> **VERIFIED** (`HTTP 200`).
+  - **Phone Runtime:** Still **NOT VERIFIED** until installed and tested on an Android phone / ADB device.
+
 - **Direct HTTPS APK Distribution, Release Signing, Permission Hardening & `/download` Page (December 6, 2026 - ADR-047):**
   - **Release Permission Cleanup (`src/main/AndroidManifest.xml`, `src/debug/AndroidManifest.xml`, `frontend/android/PERMISSION_POLICY.md`):** Stripped unused sensitive permissions (`SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`) and `<service android:name=".FocentiaAccessibilityService">` out of release builds into `src/debug/AndroidManifest.xml` (while keeping Kotlin source & XML config in repo). Verified `aapt dump permissions` on final release APK lists only `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, and `SCHEDULE_EXACT_ALARM` (plus AndroidX internal signature permission).
   - **Immutable Package Identity & Single-Source Versioning (`frontend/package.json`, `frontend/android/app/build.gradle`):** Locked `applicationId "com.focentia.app"`; `versionName` (`1.0.0`) and `versionCode` (`major*10000 + minor*100 + patch` = `10000`) are derived automatically from `frontend/package.json`.
   - **Release Keystore & Signing (`frontend/android/app/build.gradle`, `frontend/scripts/build_apk_release.mjs`):** Generated RSA-4096 release keystore outside the repo at `%USERPROFILE%\.focentia-keystore\focentia-release.jks` (git-ignored `frontend/android/keystore.properties`, zero passwords committed/logged). Verified via `apksigner` (Signer SHA-256: `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`).
   - **Hosting, MIME Headers, Service Worker Bypass & `/download` Page:** Hosted versioned APK at `frontend/public/downloads/Focentia-1.0.0.apk` (`64.31 MB`, SHA-256: `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`), generated `frontend/src/data/release-manifest.json` & `frontend/public/downloads/release-manifest.json`, excluded `public/downloads/` during `build_capacitor.mjs` static export, added `Content-Type: application/vnd.android.package-archive` & `Content-Disposition: attachment` headers in `frontend/next.config.ts`, bypassed `/downloads/` and `/download` in `frontend/public/sw.js`, and built `/download` (`frontend/src/app/download/page.tsx`) + updated `robots.ts` and `sitemap.ts`.
-  - **Verification:** `npx tsc --noEmit`, `npm run apk:release`, `npm run apk:debug`, `npm run build --prefix frontend` (43 routes), APK ZIP non-recursion check (`assets/public/downloads/* = False`), local `next start` header & SHA-256 checks all **VERIFIED** (Exit Code 0). Phone runtime (`adb devices` = 0) and deployed Vercel URL (`/download` + `/downloads/Focentia-1.0.0.apk` + API CORS) await push/redeploy and device testing (**NOT VERIFIED**).
+  - **Verification:** `npx tsc --noEmit`, `npm run apk:release`, `npm run apk:debug`, `npm run build --prefix frontend` (43 routes), APK ZIP non-recursion check (`assets/public/downloads/* = False`), local `next start` checks, and live Vercel deployment checks (`c6e734b`, `14dbaa6`, `0ffe194`) all **VERIFIED** (Exit Code 0). Phone runtime (`adb devices` = 0) remains **NOT VERIFIED**.
 
 - **Capacitor 8 Native Android Shell, SDK Setup & Debug APK Build (December 6, 2026 - ADR-046):**
   - **Static Export (`frontend/next.config.ts`, `frontend/scripts/build_capacitor.mjs`):** Enabled `CAPACITOR_BUILD=true` mode (`output: 'export'`, `trailingSlash: true`, `images: { unoptimized: true }`) while preserving the standard Next.js server/Vercel web build (`npm run build --prefix frontend`). Added `generateStaticParams` to `/admin/users/[id]`, `/admin/feedback/[id]`, `/admin/issues/[id]` and `dynamic = "force-static"` to `robots.ts` and `sitemap.ts`. `build_capacitor.mjs` safely stashes `src/app/api` during static export and restores it in `finally`/signal handlers. Verified `out/` generation across all 40 routes and `npx cap sync android` (Exit Code 0).
