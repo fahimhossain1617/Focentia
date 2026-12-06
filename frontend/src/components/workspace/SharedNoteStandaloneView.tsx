@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useAppContext } from "../../context/AppContext";
 import BlockEditor from "./BlockEditor";
 import { NoteBlock } from "../../types";
+import { resolveApiUrl } from "../../lib/backendUrl";
 
 interface SharedNoteData {
   id: string;
@@ -37,7 +38,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
     setLoading(true);
     setError(null);
 
-    fetch(`/api/notes/shared/${encodeURIComponent(shareId)}`)
+    fetch(resolveApiUrl(`/api/notes/shared/${encodeURIComponent(shareId)}`))
       .then(async (res) => {
         if (!res.ok) {
           throw new Error(isBn ? "নোটটি খুঁজে পাওয়া যায়নি অথবা লিংকটির মেয়াদ শেষ হয়ে গেছে।" : "Note not found or link has expired.");

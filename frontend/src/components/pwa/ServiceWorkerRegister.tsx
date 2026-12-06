@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 import { subscribeUserToPush } from "../../utils/pushSubscription";
 
 export default function ServiceWorkerRegister() {
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    if (typeof window === "undefined" || Capacitor.isNativePlatform() || !("serviceWorker" in navigator)) return;
 
     const isLocalhost = Boolean(
       window.location.hostname === "localhost" ||

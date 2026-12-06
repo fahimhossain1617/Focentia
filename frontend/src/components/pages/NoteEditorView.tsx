@@ -15,6 +15,7 @@ import { storageService } from "../../services/storageService";
 import { compressImageFile } from "../../services/indexedDBStorage";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
+import { getApiBaseUrl, isNativePlatform, resolveApiUrl, DEFAULT_NATIVE_API_BASE_URL } from "../../lib/backendUrl";
 
 
 interface NoteEditorViewProps { 
@@ -266,7 +267,7 @@ export default function NoteEditorView({
 
     try {
       setIsSharingLoading(true);
-      const res = await fetch("/api/notes/share", {
+      const res = await fetch(resolveApiUrl("/api/notes/share"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -279,8 +280,10 @@ export default function NoteEditorView({
       });
 
       const data = await res.json();
-      const origin = typeof window !== "undefined" ? window.location.origin : "https://focentia.vercel.app";
-      const shareUrl = data?.shareUrl || `${origin}/?shared_note=${data?.shareId || 'offline'}`;
+      const webOrigin = isNativePlatform()
+        ? (getApiBaseUrl() || DEFAULT_NATIVE_API_BASE_URL)
+        : (typeof window !== "undefined" ? window.location.origin : DEFAULT_NATIVE_API_BASE_URL);
+      const shareUrl = data?.shareUrl || `${webOrigin}/?shared_note=${data?.shareId || 'offline'}`;
       const shareTitle = (title && title.trim()) ? title.trim() : (state.lang === 'bn' ? "নোট" : "Untitled note");
 
       const shareData = {

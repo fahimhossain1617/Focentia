@@ -1,4 +1,5 @@
 import { supabase } from "../lib/supabaseClient";
+import { isNativePlatform, resolveApiUrl } from "../lib/backendUrl";
 import { User, AuthSession } from "../types";
 
 function mapSupabaseUserToUser(supabaseUser: any, authMethod: 'email' | 'google' = 'email'): User {
@@ -23,7 +24,7 @@ export const LIVE_SITE_URL = 'https://focus-forge-fahimhossain1617-7909s-project
  * Returns a valid absolute redirect URL for Supabase Auth flows (OAuth, OTP, Password Reset).
  */
 export function getAuthRedirectUrl(path: string = '/auth/callback'): string {
-  if (typeof window !== 'undefined' && window.location?.origin) {
+  if (!isNativePlatform() && typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin.replace(/\/$/, '');
     return `${origin}${path}`;
   }
@@ -109,7 +110,7 @@ export const authService = {
     const cleanName = fullName.trim();
 
     try {
-      const resp = await fetch('/api/auth/pre-signup', {
+      const resp = await fetch(resolveApiUrl('/api/auth/pre-signup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fullName: cleanName, email: cleanEmail, password }),
@@ -166,7 +167,7 @@ export const authService = {
     // 1. If signup, verify via pre-verification endpoint first
     if (type === 'signup') {
       try {
-        const resp = await fetch('/api/auth/verify-signup', {
+        const resp = await fetch(resolveApiUrl('/api/auth/verify-signup'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, otp: cleanToken }),
@@ -243,7 +244,7 @@ export const authService = {
 
     if (type === 'signup') {
       try {
-        const resp = await fetch('/api/auth/resend-signup-otp', {
+        const resp = await fetch(resolveApiUrl('/api/auth/resend-signup-otp'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail }),
@@ -312,7 +313,7 @@ export const authService = {
       } catch {}
     }
     try {
-      const resp = await fetch('/api/auth/request-reset-otp', {
+      const resp = await fetch(resolveApiUrl('/api/auth/request-reset-otp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, newPassword }),
@@ -330,7 +331,7 @@ export const authService = {
   async resendPasswordResetOtp(email: string): Promise<{ success: boolean; error?: string; message?: string }> {
     const cleanEmail = email.trim().toLowerCase();
     try {
-      const resp = await fetch('/api/auth/resend-reset-otp', {
+      const resp = await fetch(resolveApiUrl('/api/auth/resend-reset-otp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail }),
@@ -354,7 +355,7 @@ export const authService = {
     const cleanOtp = otp.trim();
 
     try {
-      const resp = await fetch('/api/auth/verify-reset-otp', {
+      const resp = await fetch(resolveApiUrl('/api/auth/verify-reset-otp'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: cleanEmail, otp: cleanOtp, newPassword }),

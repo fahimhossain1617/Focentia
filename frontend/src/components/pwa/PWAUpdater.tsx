@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
+import { Capacitor } from "@capacitor/core";
 import { X } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 
 export function isRunningAsInstalledApp(): boolean {
   if (typeof window === "undefined") return false;
+  if (Capacitor.isNativePlatform()) return true;
   try {
     return (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -188,7 +190,7 @@ export default function PWAUpdater() {
   }, [waitingWorker, notifyUpdateAvailable]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    if (typeof window === "undefined" || Capacitor.isNativePlatform() || !("serviceWorker" in navigator)) return;
 
     // Check if an update was already pending (only for installed standalone apps)
     try {
@@ -272,6 +274,9 @@ export default function PWAUpdater() {
   }, [notifyUpdateAvailable]);
 
   // Show centered modal ONLY for installed standalone PWA when update is available and not yet dismissed
+  if (Capacitor.isNativePlatform()) {
+    return null;
+  }
   const shouldShowModal = hasUpdate && isInstalledApp && !isModalDismissed;
 
   if (!shouldShowModal) {

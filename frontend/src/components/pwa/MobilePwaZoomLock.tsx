@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Capacitor } from "@capacitor/core";
 
 /**
  * Detects whether the current environment is a mobile device or tablet.
@@ -28,6 +29,7 @@ function isMobileDevice(): boolean {
  */
 function isInstalledPWA(): boolean {
   if (typeof window === "undefined") return false;
+  if (Capacitor.isNativePlatform()) return true;
 
   try {
     // 1. CSS Display Modes

@@ -7,6 +7,7 @@
  */
 
 import { PublicFeatureFlags } from "./telemetryTypes";
+import { resolveApiUrl } from "../../lib/backendUrl";
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -29,7 +30,7 @@ export const featureFlagsClient = {
 
     isFetching = true;
     try {
-      const res = await fetch("/api/flags/public", {
+      const res = await fetch(resolveApiUrl("/api/flags/public"), {
         headers: { Accept: "application/json" },
       });
 

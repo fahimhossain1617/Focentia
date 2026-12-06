@@ -9,6 +9,7 @@
  */
 
 import { supabase } from '../lib/supabaseClient';
+import { isNativePlatform, resolveApiUrl } from '../lib/backendUrl';
 
 const DEFAULT_VAPID_PUBLIC_KEY =
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
@@ -37,6 +38,7 @@ export function urlBase64ToUint8Array(base64String: string): Uint8Array {
  * Checks if the current client supports Web Push notifications
  */
 export function isPushSupported(): boolean {
+  if (isNativePlatform()) return false;
   return (
     typeof window !== 'undefined' &&
     'serviceWorker' in navigator &&
@@ -141,7 +143,7 @@ export async function subscribeUserToPush(userId?: string | null): Promise<PushS
     // Sync subscription payload with backend
     if (subscription) {
       const subJson = subscription.toJSON();
-      const res = await fetch('/api/notifications/subscribe', {
+      const res = await fetch(resolveApiUrl('/api/notifications/subscribe'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -195,7 +197,7 @@ export async function unsubscribeUserFromPush(userId?: string | null): Promise<b
       headers['x-user-id'] = userId;
     }
 
-    await fetch('/api/notifications/unsubscribe', {
+    await fetch(resolveApiUrl('/api/notifications/unsubscribe'), {
       method: 'POST',
       headers,
       body: JSON.stringify({ endpoint }),

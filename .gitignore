@@ -54,3 +54,10 @@ supabase/.temp/
 # Local backups & dumps
 backups/
 
+# Android signing & service account secrets
+*.jks
+*.keystore
+keystore.properties
+keystore-credentials.txt
+*service-account*.json
+

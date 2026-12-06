@@ -13,6 +13,7 @@
  */
 
 import { supabase } from '../lib/supabaseClient';
+import { resolveApiUrl } from '../lib/backendUrl';
 import { Task, FocusSession, LearningFolder, LearningLog, NotificationPreferences, NotificationCategory } from '../types';
 import { notificationRotationManager } from './notificationTemplates';
 import { getLocalDateString } from './taskService';
@@ -406,7 +407,7 @@ class ReminderSyncService {
         }
       } catch {}
 
-      const res = await fetch('/api/notifications/reminders/sync', {
+      const res = await fetch(resolveApiUrl('/api/notifications/reminders/sync'), {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -447,7 +448,7 @@ class ReminderSyncService {
         }
       } catch {}
 
-      await fetch('/api/notifications/reminders/cancel', {
+      await fetch(resolveApiUrl('/api/notifications/reminders/cancel'), {
         method: 'POST',
         headers,
         body: JSON.stringify({

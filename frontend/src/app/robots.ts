@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 export default function robots(): MetadataRoute.Robots {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://focentia.app";
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/login", "/signup", "/privacy", "/terms"],
+        allow: ["/", "/download", "/login", "/signup", "/privacy", "/terms"],
         disallow: [
           "/api/",
           "/supervisor",

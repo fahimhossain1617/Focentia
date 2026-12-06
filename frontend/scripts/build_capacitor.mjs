@@ -1,0 +1,111 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDir = path.resolve(__dirname, '..');
+const apiDir = path.join(frontendDir, 'src', 'app', 'api');
+const apiStashDir = path.join(frontendDir, '.capacitor-api-stash');
+const downloadsDir = path.join(frontendDir, 'public', 'downloads');
+const downloadsStashDir = path.join(frontendDir, '.capacitor-downloads-stash');
+const nextDir = path.join(frontendDir, '.next');
+const outDir = path.join(frontendDir, 'out');
+
+let movedApi = false;
+let movedDownloads = false;
+
+function restoreStashedDirs() {
+  if (fs.existsSync(apiStashDir) && !fs.existsSync(apiDir)) {
+    fs.renameSync(apiStashDir, apiDir);
+    movedApi = false;
+    console.log('[Capacitor Build] Restored src/app/api');
+  }
+  if (fs.existsSync(downloadsStashDir) && !fs.existsSync(downloadsDir)) {
+    fs.renameSync(downloadsStashDir, downloadsDir);
+    movedDownloads = false;
+    console.log('[Capacitor Build] Restored public/downloads');
+  }
+}
+
+function handleSignal(signal) {
+  console.warn(`[Capacitor Build] Caught ${signal}, restoring stashed directories...`);
+  restoreStashedDirs();
+  process.exit(1);
+}
+
+process.on('SIGINT', () => handleSignal('SIGINT'));
+process.on('SIGTERM', () => handleSignal('SIGTERM'));
+
+try {
+  // Recover from any interrupted previous run
+  restoreStashedDirs();
+
+  // Clear stale .next/types, .next/dev, and .next/server that reference src/app/api routes (keep .next/cache)
+  for (const sub of ['types', 'dev', 'server']) {
+    const subPath = path.join(nextDir, sub);
+    if (fs.existsSync(subPath)) {
+      fs.rmSync(subPath, { recursive: true, force: true });
+    }
+  }
+
+  // Temporarily move server-only Next.js API routes outside src/app for static export
+  if (fs.existsSync(apiDir)) {
+    fs.renameSync(apiDir, apiStashDir);
+    movedApi = true;
+    console.log('[Capacitor Build] Temporarily stashed src/app/api for static export');
+  }
+
+  // Temporarily stash public/downloads so hosted APK binaries are never bundled inside the APK itself
+  if (fs.existsSync(downloadsDir)) {
+    fs.renameSync(downloadsDir, downloadsStashDir);
+    movedDownloads = true;
+    console.log('[Capacitor Build] Temporarily stashed public/downloads to exclude APK from bundle');
+  }
+
+  const env = {
+    ...process.env,
+    CAPACITOR_BUILD: 'true',
+  };
+
+  console.log('[Capacitor Build] Running Next.js static export (output: "export")...');
+  const nextCli = path.join(frontendDir, 'node_modules', 'next', 'dist', 'bin', 'next');
+  const retryCacheDir = path.join(nextDir, 'cache', 'next-agentic-upgrade-retries');
+  const getRetryCount = () =>
+    fs.existsSync(retryCacheDir) ? fs.readdirSync(retryCacheDir).length : 0;
+
+  const beforeRetryCount = getRetryCount();
+  let result = spawnSync(process.execPath, [nextCli, 'build'], {
+    cwd: frontendDir,
+    env,
+    stdio: 'inherit',
+  });
+
+  // Next.js 16 experimental.agentUpgrade may halt the first build every 5 min with SecurityFatalError
+  // and write a retry receipt in .next/cache/next-agentic-upgrade-retries. Retry once when that happens.
+  if (result.status !== 0 && getRetryCount() > beforeRetryCount) {
+    console.log('[Capacitor Build] Retrying static export after Next.js upgrade reminder...');
+    result = spawnSync(process.execPath, [nextCli, 'build'], {
+      cwd: frontendDir,
+      env,
+      stdio: 'inherit',
+    });
+  }
+
+  if (result.status !== 0) {
+    process.exitCode = result.status || 1;
+  } else {
+    const indexHtml = path.join(outDir, 'index.html');
+    if (!fs.existsSync(indexHtml)) {
+      console.error('[Capacitor Build] Static export completed, but out/index.html was not found.');
+      process.exitCode = 1;
+    } else {
+      console.log(`[Capacitor Build] Static export ready at: ${outDir}`);
+    }
+  }
+} finally {
+  if (movedApi || movedDownloads || fs.existsSync(apiStashDir) || fs.existsSync(downloadsStashDir)) {
+    restoreStashedDirs();
+  }
+}

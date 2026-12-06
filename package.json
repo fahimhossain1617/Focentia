@@ -11,7 +11,11 @@
     "docker:build": "node scripts/sync_docker_env.js && docker compose build",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
-    "docker:logs": "docker compose logs -f"
+    "docker:logs": "docker compose logs -f",
+    "build:android": "npm run build:android --prefix frontend",
+    "open:android": "npm run open:android --prefix frontend",
+    "apk:debug": "npm run apk:debug --prefix frontend",
+    "apk:release": "npm run apk:release --prefix frontend"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"

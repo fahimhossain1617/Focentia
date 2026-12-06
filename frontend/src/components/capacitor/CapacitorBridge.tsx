@@ -1,0 +1,198 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { StatusBar, Style } from "@capacitor/status-bar";
+import { SplashScreen } from "@capacitor/splash-screen";
+import { Keyboard, KeyboardResize } from "@capacitor/keyboard";
+import { LocalNotifications } from "@capacitor/local-notifications";
+import { useAppContext } from "@/context/AppContext";
+
+/**
+ * Native Capacitor bridge mounted once inside AppProvider.
+ * Strictly no-ops when running in a standard web browser.
+ */
+export default function CapacitorBridge() {
+  const { state, navigateTo } = useAppContext();
+  const activePageRef = useRef<string>(state?.activePage || "today");
+  const navigateToRef = useRef(navigateTo);
+
+  useEffect(() => {
+    activePageRef.current = state?.activePage || "today";
+  }, [state?.activePage]);
+
+  useEffect(() => {
+    navigateToRef.current = navigateTo;
+  }, [navigateTo]);
+
+  // One-time native shell setup (back button, splash, keyboard, local notifications)
+  useEffect(() => {
+    if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
+
+    const root = document.documentElement;
+    root.classList.add("capacitor-native");
+    if (Capacitor.getPlatform() === "android") {
+      root.classList.add("capacitor-android");
+    }
+
+    const listeners: PluginListenerHandle[] = [];
+    let isDisposed = false;
+
+    const setup = async () => {
+      try {
+        await SplashScreen.hide();
+      } catch {
+        // Ignore if already hidden
+      }
+
+      try {
+        await Keyboard.setResizeMode({ mode: KeyboardResize.Body });
+      } catch {
+        // Ignore on unsupported platforms
+      }
+
+      try {
+        const backHandle = await App.addListener("backButton", ({ canGoBack }) => {
+          const pathname = window.location.pathname || "/";
+          const isRootPath = pathname === "/" || pathname === "/index.html";
+          const hasSubView = Boolean(window.history.state?.subView);
+          const hasOpenModal = Boolean(
+            document.querySelector('[role="dialog"][aria-modal="true"], [data-capacitor-modal="true"]')
+          );
+
+          if (!isRootPath) {
+            if (canGoBack || window.history.length > 1) {
+              window.history.back();
+            } else {
+              window.location.href = "/";
+            }
+            return;
+          }
+
+          if (hasSubView || hasOpenModal) {
+            window.history.back();
+            return;
+          }
+
+          if (activePageRef.current !== "today") {
+            if (window.history.length > 1 && window.history.state?.page) {
+              window.history.back();
+            } else {
+              navigateToRef.current("today", true);
+            }
+            return;
+          }
+
+          void App.exitApp();
+        });
+        if (isDisposed) {
+          void backHandle.remove();
+        } else {
+          listeners.push(backHandle);
+        }
+      } catch (err) {
+        console.warn("[CapacitorBridge] Back button listener failed:", err);
+      }
+
+      try {
+        const kbShowHandle = await Keyboard.addListener("keyboardDidShow", () => {
+          document.documentElement.classList.add("cap-keyboard-open");
+          const active = document.activeElement as HTMLElement | null;
+          if (
+            active &&
+            (active.tagName === "INPUT" ||
+              active.tagName === "TEXTAREA" ||
+              active.isContentEditable)
+          ) {
+            setTimeout(() => {
+              try {
+                active.scrollIntoView({ block: "center", behavior: "smooth" });
+              } catch {}
+            }, 60);
+          }
+        });
+        const kbHideHandle = await Keyboard.addListener("keyboardDidHide", () => {
+          document.documentElement.classList.remove("cap-keyboard-open");
+        });
+        if (isDisposed) {
+          void kbShowHandle.remove();
+          void kbHideHandle.remove();
+        } else {
+          listeners.push(kbShowHandle, kbHideHandle);
+        }
+      } catch {
+        // Ignore keyboard listener errors
+      }
+
+      try {
+        const notifHandle = await LocalNotifications.addListener(
+          "localNotificationActionPerformed",
+          (action) => {
+            const extra = action.notification?.extra as
+              | { actionRoute?: string; taskId?: string | number }
+              | undefined;
+            if (extra?.actionRoute) {
+              window.dispatchEvent(
+                new CustomEvent("focusforge:navigate", {
+                  detail: {
+                    route: extra.actionRoute,
+                    taskId: extra.taskId,
+                    action: action.actionId,
+                  },
+                })
+              );
+            }
+          }
+        );
+        if (isDisposed) {
+          void notifHandle.remove();
+        } else {
+          listeners.push(notifHandle);
+        }
+      } catch {
+        // Ignore if LocalNotifications unavailable
+      }
+    };
+
+    void setup();
+
+    return () => {
+      isDisposed = true;
+      document.documentElement.classList.remove("cap-keyboard-open");
+      for (const handle of listeners) {
+        void handle.remove().catch(() => {});
+      }
+    };
+  }, []);
+
+  // Sync Android StatusBar theme with app theme
+  useEffect(() => {
+    if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
+
+    const themeMode = state?.theme?.mode || "dark";
+    const isLight =
+      themeMode === "light" ||
+      (themeMode === "system" &&
+        typeof window.matchMedia === "function" &&
+        !window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+    const syncStatusBar = async () => {
+      try {
+        await StatusBar.setOverlaysWebView({ overlay: false });
+        await StatusBar.setStyle({
+          style: isLight ? Style.Light : Style.Dark,
+        });
+        await StatusBar.setBackgroundColor({
+          color: isLight ? "#F3F7FC" : "#090c19",
+        });
+      } catch {
+        // Ignore on unsupported platforms
+      }
+    };
+
+    void syncStatusBar();
+  }, [state?.theme?.mode]);
+
+  return null;
+}

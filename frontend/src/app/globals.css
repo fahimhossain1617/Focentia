@@ -4676,7 +4676,7 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Standalone PWA adjustments (iOS notch & Android system bars) */
+/* Standalone PWA & Native Capacitor adjustments (iOS notch & Android system bars) */
 @media all and (display-mode: standalone) {
   body {
     padding-top: env(safe-area-inset-top);
@@ -4684,6 +4684,14 @@ body {
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }
+}
+
+html.capacitor-native body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  overscroll-behavior: none;
 }
 
 /* Restrict accidental pinch-to-zoom ONLY on mobile devices when running as an installed PWA */
@@ -4890,6 +4898,11 @@ html {
 }
 body {
   overscroll-behavior-y: auto;
+}
+html.capacitor-native,
+html.capacitor-native body {
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
 /* ==================== Synchronized Theme View Transition ==================== */

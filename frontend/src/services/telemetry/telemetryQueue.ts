@@ -15,6 +15,7 @@ import {
   DurableFeedbackPayload,
 } from "./telemetryTypes";
 import { generateAnonymousSessionId } from "./telemetrySanitizer";
+import { resolveApiUrl } from "../../lib/backendUrl";
 
 const BATCH_SIZE = 25;
 const DEBOUNCE_MS = 5000;
@@ -137,7 +138,7 @@ export const telemetryQueue = {
         return;
       }
 
-      const response = await fetch("/api/telemetry/ingest", {
+      const response = await fetch(resolveApiUrl("/api/telemetry/ingest"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ events }),
@@ -181,9 +182,9 @@ export const telemetryQueue = {
         const payload = JSON.stringify({ events });
         if (typeof navigator.sendBeacon === "function") {
           const blob = new Blob([payload], { type: "application/json" });
-          navigator.sendBeacon("/api/telemetry/ingest", blob);
+          navigator.sendBeacon(resolveApiUrl("/api/telemetry/ingest"), blob);
         } else {
-          fetch("/api/telemetry/ingest", {
+          fetch(resolveApiUrl("/api/telemetry/ingest"), {
             method: "POST",
             body: payload,
             headers: { "Content-Type": "application/json" },
@@ -210,7 +211,7 @@ export const telemetryQueue = {
 
       for (const item of items) {
         try {
-          const res = await fetch("/api/feedback/submit", {
+          const res = await fetch(resolveApiUrl("/api/feedback/submit"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(item),

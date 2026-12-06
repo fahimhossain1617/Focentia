@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   VoiceSessionManager,
   type VoiceState,
@@ -77,8 +78,9 @@ export function useContinuousSpeech({
     };
   }, []);
 
-  const isSupported = typeof window !== 'undefined' && Boolean(
-    (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+  const isSupported = typeof window !== 'undefined' && (
+    Capacitor.isNativePlatform() ||
+    Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
   );
 
   const isListening = voiceState === 'RECORDING' || voiceState === 'STOPPING' || voiceState === 'FINALIZING';

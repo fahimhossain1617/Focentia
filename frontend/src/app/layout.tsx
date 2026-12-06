@@ -12,6 +12,7 @@ import TelemetryInitializer from "../components/telemetry/TelemetryInitializer";
 import ServiceWorkerRegister from "../components/pwa/ServiceWorkerRegister";
 import PWAUpdater from "../components/pwa/PWAUpdater";
 import MobilePwaZoomLock from "../components/pwa/MobilePwaZoomLock";
+import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
 
 const notoSansBengali = Noto_Sans_Bengali({
@@ -30,6 +31,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   userScalable: true,
+  viewportFit: "cover",
   interactiveWidget: "resizes-content",
 };
 
@@ -135,6 +137,7 @@ export default function RootLayout({
           <AuthProvider>
             <AdminAuthProvider>
               <TelemetryInitializer />
+              <CapacitorBridge />
               <ServiceWorkerRegister />
               <PWAUpdater />
               <MobilePwaZoomLock />

@@ -1,5 +1,6 @@
 import type { AIAgentLanguage, AIAgentModel, AgentMessage, WorkspaceContext, ActionRequest, PrivacyMode, AIAgentIntent } from "@/types/aiAgent";
 import { supabase } from "../lib/supabaseClient";
+import { resolveApiUrl } from "../lib/backendUrl";
 import { localDb } from "./localDbService";
 import { aiMemoryService } from "./aiMemoryService";
 import { buildActionRequest, validateAndSanitizeAction } from "../lib/ai/aiActionValidator";
@@ -1243,7 +1244,7 @@ export async function transcribeAudioBlob(blob: Blob, language?: string): Promis
         try {
           const controller2 = new AbortController();
           const timer2 = setTimeout(() => controller2.abort(), 6500);
-          const res2 = await fetch('/api/ai/transcribe', {
+          const res2 = await fetch(resolveApiUrl('/api/ai/transcribe'), {
             method: 'POST',
             signal: controller2.signal,
             headers: {

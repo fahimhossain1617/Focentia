@@ -602,8 +602,6 @@ class LocalNotificationScheduler {
             at: new Date(r.targetTimestamp),
             allowWhileIdle: true, // Native setExactAndAllowWhileIdle equivalent
           },
-          sound: r.sound !== false ? "res_sound.wav" : undefined,
-          smallIcon: "res_icon",
           actionTypeId: r.category,
           extra: {
             id: r.id,

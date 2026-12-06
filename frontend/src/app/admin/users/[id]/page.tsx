@@ -1,5 +1,9 @@
 import { UserDetailSection } from "../../../../components/admin/sections/UserDetailSection";
 
+export function generateStaticParams() {
+  return [{ id: "_" }];
+}
+
 export default async function AdminUserDetailPage({
   params,
 }: {

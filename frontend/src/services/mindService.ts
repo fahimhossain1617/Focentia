@@ -1,6 +1,7 @@
 import { MindItem } from "../types";
 import { localDb } from "./localDbService";
 import { supabase } from "../lib/supabaseClient";
+import { resolveApiUrl } from "../lib/backendUrl";
 
 const GUEST_STORAGE_KEY = "focentia_guest_mind_items";
 
@@ -75,7 +76,7 @@ export const mindService = {
       setTimeout(async () => {
         try {
           const headers = await getAuthHeaders();
-          const res = await fetch("/api/mind-items", { headers });
+          const res = await fetch(resolveApiUrl("/api/mind-items"), { headers });
           if (res.ok) {
             const cloudItems: MindItem[] = await res.json();
             if (Array.isArray(cloudItems) && cloudItems.length > 0) {
@@ -86,7 +87,7 @@ export const mindService = {
                 const existing = localMap.get(cItem.id);
                 // If it was already deleted locally, do NOT resurrect it! Enforce server-side cleanup!
                 if (existing?.isDeleted) {
-                  fetch(`/api/mind-items/${encodeURIComponent(cItem.id)}`, {
+                  fetch(resolveApiUrl(`/api/mind-items/${encodeURIComponent(cItem.id)}`), {
                     method: "DELETE",
                     headers,
                   }).catch(() => {});
@@ -141,7 +142,7 @@ export const mindService = {
     if (typeof window !== "undefined" && navigator.onLine) {
       try {
         const headers = await getAuthHeaders();
-        fetch("/api/mind-items", {
+        fetch(resolveApiUrl("/api/mind-items"), {
           method: "POST",
           headers,
           body: JSON.stringify({
@@ -193,7 +194,7 @@ export const mindService = {
     if (typeof window !== "undefined" && navigator.onLine) {
       try {
         const headers = await getAuthHeaders();
-        fetch("/api/mind-items", {
+        fetch(resolveApiUrl("/api/mind-items"), {
           method: "POST",
           headers,
           body: JSON.stringify({ id, content }),
@@ -223,7 +224,7 @@ export const mindService = {
     if (typeof window !== "undefined" && navigator.onLine) {
       try {
         const headers = await getAuthHeaders();
-        const res = await fetch(`/api/mind-items/${encodeURIComponent(id)}`, {
+        const res = await fetch(resolveApiUrl(`/api/mind-items/${encodeURIComponent(id)}`), {
           method: "DELETE",
           headers,
         });
@@ -258,7 +259,7 @@ export const mindService = {
     if (typeof window !== "undefined" && navigator.onLine) {
       try {
         const headers = await getAuthHeaders();
-        await fetch("/api/mind-items", {
+        await fetch(resolveApiUrl("/api/mind-items"), {
           method: "DELETE",
           headers,
         });

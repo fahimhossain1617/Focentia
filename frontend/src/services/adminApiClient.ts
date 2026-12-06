@@ -8,6 +8,7 @@
  */
 
 import { supabase } from "../lib/supabaseClient";
+import { resolveApiUrl } from "../lib/backendUrl";
 import {
   BaseApiResponse,
   AdminMeResponse,
@@ -89,7 +90,7 @@ async function executeAdminFetch<T>(
       ...((options.headers as Record<string, string>) || {}),
     };
 
-    const res = await fetch(url, {
+    const res = await fetch(resolveApiUrl(url), {
       ...options,
       headers,
       cache: "no-store",

@@ -12,6 +12,8 @@
  * 5. Clean broadcast of speech activity for waveform & aura glow without hardware lockouts.
  */
 
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 import {
   normalizeTranscriptText,
   cleanPacketStutter,
@@ -54,6 +56,10 @@ export class VoiceSessionManager {
   private sessionInterimTranscript: string = "";
 
   private recognition: SpeechRecognitionLike | null = null;
+  private nativePartialHandle: PluginListenerHandle | null = null;
+  private nativeStateHandle: PluginListenerHandle | null = null;
+  private nativeActivityIdleTimer: ReturnType<typeof setTimeout> | null = null;
+  private isNativeListeningActive: boolean = false;
   private safetyFinalizeTimer: ReturnType<typeof setTimeout> | null = null;
   private restartRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
   private consecutiveErrorCount: number = 0;
@@ -92,6 +98,7 @@ export class VoiceSessionManager {
 
   public isBrowserSupported(): boolean {
     if (typeof window === "undefined") return true;
+    if (Capacitor.isNativePlatform()) return true;
     const w = window as Window & {
       SpeechRecognition?: SpeechRecognitionConstructor;
       webkitSpeechRecognition?: SpeechRecognitionConstructor;
@@ -144,8 +151,9 @@ export class VoiceSessionManager {
       return;
     }
 
-    const SpeechRecognitionClass = this.getSpeechRecognitionClass();
-    if (!SpeechRecognitionClass) {
+    const isNative = Capacitor.isNativePlatform();
+    const SpeechRecognitionClass = isNative ? null : this.getSpeechRecognitionClass();
+    if (!isNative && !SpeechRecognitionClass) {
       const msg = this.language === "bn-BD"
         ? "এই ব্রাউজারে ভয়েস রিকগনিশন সাপোর্ট করে না। ক্রোম বা এজ ব্যবহার করুন।"
         : "Speech recognition is not supported in this browser. Please use Chrome or Edge.";
@@ -175,7 +183,11 @@ export class VoiceSessionManager {
 
     this.setState("RECORDING");
 
-    this.startBrowserRecognitionInstance(this.epoch);
+    if (isNative) {
+      await this.startNativeRecognition(this.epoch);
+    } else {
+      this.startBrowserRecognitionInstance(this.epoch);
+    }
   }
 
   /**
@@ -243,6 +255,180 @@ export class VoiceSessionManager {
         void this.start({ language: newLang, baseText: committed });
       });
     }
+  }
+
+  /**
+   * Native Capacitor speech recognition runner (supports bn-BD and en-US natively on Android).
+   */
+  private async startNativeRecognition(boundEpoch: number): Promise<void> {
+    try {
+      const { available } = await SpeechRecognition.available();
+      if (this.epoch !== boundEpoch) return;
+
+      if (!available) {
+        this.isStarting = false;
+        this.setState("ERROR");
+        this.callbacks.onError?.(
+          this.language === "bn-BD"
+            ? "এই ডিভাইসে স্পিচ রিকগনিশন সেবা পাওয়া যায়নি।"
+            : "Speech recognition service is not available on this device."
+        );
+        return;
+      }
+
+      let perm = await SpeechRecognition.checkPermissions();
+      if (this.epoch !== boundEpoch) return;
+
+      if (perm.speechRecognition !== "granted") {
+        perm = await SpeechRecognition.requestPermissions();
+        if (this.epoch !== boundEpoch) return;
+      }
+
+      if (perm.speechRecognition !== "granted") {
+        this.isStarting = false;
+        this.setState("ERROR");
+        this.callbacks.onError?.(
+          this.language === "bn-BD"
+            ? "মাইক্রোফোনের অনুমতি দেওয়া হয়নি। অনুগ্রহ করে অ্যাপ সেটিংসে মাইক্রোফোন অ্যালাউ করুন।"
+            : "Microphone permission denied. Please allow microphone access in app settings."
+        );
+        return;
+      }
+
+      await this.clearNativeListeners();
+      if (this.epoch !== boundEpoch || this.state !== "RECORDING") return;
+
+      this.nativePartialHandle = await SpeechRecognition.addListener("partialResults", (data) => {
+        if (this.epoch !== boundEpoch) return;
+        const latest = (data.matches?.[0] || "").trim();
+        if (!latest) return;
+
+        this.consecutiveErrorCount = 0;
+        this.sessionInterimTranscript = latest;
+        this.callbacks.onInterimChange?.(latest);
+        broadcastSpeechActivity(true);
+
+        if (this.nativeActivityIdleTimer) {
+          clearTimeout(this.nativeActivityIdleTimer);
+        }
+        this.nativeActivityIdleTimer = setTimeout(() => {
+          if (this.epoch === boundEpoch) {
+            broadcastSpeechActivity(false);
+          }
+        }, 600);
+      });
+
+      this.nativeStateHandle = await SpeechRecognition.addListener("listeningState", (data) => {
+        if (this.epoch !== boundEpoch) return;
+
+        if (data.status === "started") {
+          this.isStarting = false;
+          this.isNativeListeningActive = true;
+          this.consecutiveErrorCount = 0;
+          return;
+        }
+
+        if (data.status === "stopped") {
+          this.isNativeListeningActive = false;
+          this.isStarting = false;
+          broadcastSpeechActivity(false);
+
+          if (this.sessionInterimTranscript.trim()) {
+            const { merged } = reconcileOverlappingChunks(
+              this.sessionFinalTranscript,
+              this.sessionInterimTranscript.trim()
+            );
+            this.sessionFinalTranscript = merged;
+            this.sessionInterimTranscript = "";
+            this.callbacks.onSessionFinalChange?.(merged);
+            this.callbacks.onInterimChange?.("");
+          }
+
+          if (this.state === "STOPPING" || this.state === "FINALIZING") {
+            this.executeFinalCommit(this.state === "FINALIZING");
+            return;
+          }
+
+          if (this.state === "RECORDING" && this.consecutiveErrorCount < 3) {
+            this.clearRestartRecoveryTimer();
+            this.restartRecoveryTimer = setTimeout(() => {
+              if (this.epoch === boundEpoch && this.state === "RECORDING") {
+                void this.launchNativeUtterance(boundEpoch);
+              }
+            }, 180);
+          }
+        }
+      });
+
+      if (this.epoch !== boundEpoch || this.state !== "RECORDING") {
+        await this.clearNativeListeners();
+        return;
+      }
+
+      await this.launchNativeUtterance(boundEpoch);
+    } catch {
+      this.isStarting = false;
+      if (this.epoch !== boundEpoch) return;
+      this.setState("ERROR");
+      this.callbacks.onError?.(
+        this.language === "bn-BD"
+          ? "ভয়েস রিকগনিশন চালু করতে সমস্যা হয়েছে।"
+          : "Failed to initialize native speech recognition."
+      );
+    }
+  }
+
+  private async launchNativeUtterance(boundEpoch: number): Promise<void> {
+    if (this.epoch !== boundEpoch || this.state !== "RECORDING") return;
+    try {
+      this.isNativeListeningActive = true;
+      await SpeechRecognition.start({
+        language: resolveSpeechRecognitionLang(this.language),
+        maxResults: 1,
+        partialResults: true,
+        popup: false,
+      });
+      this.isStarting = false;
+    } catch {
+      this.isStarting = false;
+      this.isNativeListeningActive = false;
+      if (this.epoch !== boundEpoch) return;
+
+      this.consecutiveErrorCount += 1;
+      if (this.state === "RECORDING" && this.consecutiveErrorCount < 3) {
+        this.clearRestartRecoveryTimer();
+        this.restartRecoveryTimer = setTimeout(() => {
+          if (this.epoch === boundEpoch && this.state === "RECORDING") {
+            void this.launchNativeUtterance(boundEpoch);
+          }
+        }, 250);
+      } else {
+        this.abort();
+        this.setState("ERROR");
+        this.callbacks.onError?.(
+          this.language === "bn-BD"
+            ? "ভয়েস রিকগনিশন শুরু করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            : "Could not start speech recognition. Please try again."
+        );
+      }
+    }
+  }
+
+  private async clearNativeListeners(): Promise<void> {
+    if (this.nativeActivityIdleTimer) {
+      clearTimeout(this.nativeActivityIdleTimer);
+      this.nativeActivityIdleTimer = null;
+    }
+    const p = this.nativePartialHandle;
+    const s = this.nativeStateHandle;
+    this.nativePartialHandle = null;
+    this.nativeStateHandle = null;
+    try {
+      await p?.remove();
+    } catch {}
+    try {
+      await s?.remove();
+    } catch {}
   }
 
   /**
@@ -415,6 +601,10 @@ export class VoiceSessionManager {
     broadcastSpeechActivity(false);
 
     // Call stop() on native recognition to flush pending speech buffers
+    if (Capacitor.isNativePlatform()) {
+      this.isNativeListeningActive = false;
+      void SpeechRecognition.stop().catch(() => {});
+    }
     if (this.recognition) {
       try {
         this.recognition.stop();
@@ -497,6 +687,14 @@ export class VoiceSessionManager {
   }
 
   private tearDownRecognition() {
+    if (Capacitor.isNativePlatform()) {
+      void this.clearNativeListeners();
+      if (this.isNativeListeningActive) {
+        this.isNativeListeningActive = false;
+        void SpeechRecognition.stop().catch(() => {});
+      }
+    }
+
     const rec = this.recognition;
     this.recognition = null;
     this.isStarting = false;

@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient';
-import { getBackendUrl } from './backendUrl';
+import { getBackendUrl, isNativePlatform } from './backendUrl';
 import { connectivityService } from '../services/connectivityService';
 
 /**
@@ -62,7 +62,8 @@ export async function fetchBackend<T>(endpoint: string, options: RequestInit = {
     connectivityService.reportRequestSuccess();
   } catch (err: any) {
     // If primary backend failed (e.g. port 5000 not started or offline) and primary was different from relative:
-    if (primaryUrl !== relativeUrl && !options.signal?.aborted) {
+    // On native Capacitor APK there is no local /api server, so skip relative fallback.
+    if (primaryUrl !== relativeUrl && !isNativePlatform() && !options.signal?.aborted) {
       try {
         response = await executeFetch(relativeUrl, 10000);
         connectivityService.reportRequestSuccess();

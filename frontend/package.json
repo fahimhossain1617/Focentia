@@ -1,14 +1,27 @@
 {
   "name": "focus-forge",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "node ./scripts/stamp_sw.js && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:android": "node ./scripts/build_capacitor.mjs && npx cap sync android",
+    "open:android": "npx cap open android",
+    "apk:debug": "npm run build:android && node ./scripts/build_apk_debug.mjs",
+    "apk:release": "npm run build:android && node ./scripts/build_apk_release.mjs"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/keyboard": "^8.0.6",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
     "@google/genai": "^2.21.0",
     "@google/generative-ai": "^0.24.1",
     "@monaco-editor/react": "^4.7.0",
@@ -42,6 +55,7 @@
     "braces": "^3.0.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/canvas-confetti": "^1.9.0",
     "@types/fabric": "^5.3.11",

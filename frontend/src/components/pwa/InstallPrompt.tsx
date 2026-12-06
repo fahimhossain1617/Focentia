@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { Capacitor } from "@capacitor/core";
 import { Download } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
 
@@ -27,6 +28,7 @@ export default function InstallPrompt({ variant = "sidebar" }: InstallPromptProp
   // Helper to detect if running as an installed PWA / standalone application
   const detectStandalone = useCallback((): boolean => {
     if (typeof window === "undefined") return false;
+    if (Capacitor.isNativePlatform()) return true;
 
     return (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -169,8 +171,8 @@ export default function InstallPrompt({ variant = "sidebar" }: InstallPromptProp
     }
   };
 
-  // Do not render before mount (SSR safety) or if Focentia IS ALREADY INSTALLED / in standalone mode
-  if (!mounted || isInstalled) {
+  // Do not render before mount (SSR safety) or if Focentia IS ALREADY INSTALLED / in standalone / native Capacitor mode
+  if (!mounted || isInstalled || Capacitor.isNativePlatform()) {
     return null;
   }
 
