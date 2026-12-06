@@ -14,7 +14,7 @@ jobs:
       - name: Trigger Notification Scheduler Route
         run: |
           echo "Pinging production notification scheduler route..."
-          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "https://focus-forge-fahimhossain1617-7909s-projects.vercel.app/api/notifications/cron" \
+          RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "https://focentia.vercel.app/api/notifications/cron" \
             -H "Content-Type: application/json" \
             -H "Authorization: Bearer 23976ee4d06722f79a0ce68cc0738d7cb863ab2372fb2f3005998002003a1bbd" \
             -d '{"source": "github-actions-cron"}')

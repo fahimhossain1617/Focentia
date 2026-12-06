@@ -35,8 +35,13 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
+const appUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://focentia.vercel.app";
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://focentia.app"),
+  metadataBase: new URL(appUrl),
   title: {
     default: "Focentia",
     template: "%s | Focentia",
@@ -52,7 +57,7 @@ export const metadata: Metadata = {
     title: "Focentia",
     description:
       "Capture thoughts, organize tasks, plan your day, focus deeply, and master your time.",
-    url: "https://focentia.app",
+    url: appUrl,
     siteName: "Focentia",
     locale: "en_US",
     type: "website",

@@ -77,7 +77,7 @@ function AuthCallbackContent() {
             showToast("Successfully signed in!", "success");
           }
           onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
-          router.replace("/");
+          router.replace("/app");
         } else {
           // If no session is found immediately, wait or redirect to login
           const timer = setTimeout(() => {

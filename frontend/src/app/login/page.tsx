@@ -64,7 +64,7 @@ function LoginContent() {
   useEffect(() => {
     if (!isAuthLoading && user) {
       onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
-      router.replace("/");
+      router.replace("/app");
     }
   }, [user, isAuthLoading, router]);
 
@@ -107,7 +107,7 @@ function LoginContent() {
         onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
       }
 
-      router.replace("/");
+      router.replace("/app");
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred during login.");
     } finally {
@@ -141,7 +141,7 @@ function LoginContent() {
       onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
     }
     navigateTo("today");
-    router.replace("/");
+    router.replace("/app");
   };
 
   const handleSelectRememberedAccount = (account: RememberedAccount) => {

@@ -1,5 +1,5 @@
 export const DEFAULT_NATIVE_API_BASE_URL =
-  "https://focus-forge-fahimhossain1617-7909s-projects.vercel.app";
+  "https://focentia.vercel.app";
 
 /**
  * Checks whether the app is currently running inside a Capacitor native shell (Android/iOS).

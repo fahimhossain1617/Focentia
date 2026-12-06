@@ -18,7 +18,7 @@ function mapSupabaseUserToUser(supabaseUser: any, authMethod: 'email' | 'google'
   };
 }
 
-export const LIVE_SITE_URL = 'https://focus-forge-fahimhossain1617-7909s-projects.vercel.app';
+export const LIVE_SITE_URL = 'https://focentia.vercel.app';
 
 /**
  * Returns a valid absolute redirect URL for Supabase Auth flows (OAuth, OTP, Password Reset).

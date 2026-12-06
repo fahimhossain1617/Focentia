@@ -31,6 +31,7 @@ const port = process.env.PORT || 5000;
 app.set('trust proxy', 1);
 const allowedOrigins = [
     process.env.FRONTEND_URL,
+    'https://focentia.vercel.app',
     'https://focus-forge-fahimhossain1617-7909s-projects.vercel.app',
     'https://localhost',
     'capacitor://localhost',

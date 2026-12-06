@@ -1,14 +1,20 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 1.5.0  
+**Document Version:** 1.6.0  
 **Last Updated:** December 6, 2026  
-**Status:** Authoritative Current State Baseline — v1.0.0 Pushed & Live on Vercel (`/download`, APK MIME/SHA-256, Manifest, Capacitor CORS VERIFIED; Phone Runtime Pending)
+**Status:** Authoritative Current State Baseline — Short Domain (`focentia.vercel.app`) & Redesigned `/download` Landing Page Built Locally (`tsc` + `next build` + `backend build` + SSR/APK Header Verified; Chrome Visual QA & Live Redeploy Pending)
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Short Domain Migration & `/download` Editorial Landing Page Redesign (December 6, 2026 - ADR-048):**
+  - **Domain References (`https://focentia.vercel.app`):** Updated fallback URLs in `frontend/src/app/layout.tsx`, `robots.ts`, `sitemap.ts`, `backendUrl.ts`, `authService.ts`, `.github/workflows/notifications-cron.yml`, and `frontend/.env.example`, and added `https://focentia.vercel.app` to `backend/src/server.ts` `allowedOrigins` while keeping `https://focus-forge-fahimhossain1617-7909s-projects.vercel.app` active.
+  - **Single-Source Release Config (`frontend/src/config/release.config.json`, `release.config.ts`, `frontend/scripts/sync_release_config.mjs`):** Created `release.config.json` holding release metadata, SHA-256, signer certificate fingerprint, and bilingual (`en`/`bn`) permission entries. Added `npm run release:sync --prefix frontend` and wired it into `build_apk_release.mjs`.
+  - **Redesigned `/download` & Root `/` Landing Page (`frontend/src/app/download/*`, `frontend/src/app/page.tsx`, `frontend/src/components/RootRouteGate.tsx`, `frontend/src/components/WebAppShell.tsx`, `frontend/src/app/app/page.tsx`):** Replaced the boxed dark-card page with a calm, borderless, responsive editorial landing page using exact Focentia light/dark CSS tokens, `Instrument Serif` (EN display) + `GeistSans` (EN body) + `Noto Sans Bengali` (BN body & headings) + `JetBrains Mono` (hashes inside collapsed disclosure), BN/EN switcher, circular View Transitions API theme toggle, staggered hero/scroll motion (`prefers-reduced-motion` safe), and OG/Twitter metadata. Wired Option 1 root routing via `RootRouteGate` so web visitors on `/` see the landing page while Capacitor APKs, installed PWAs, `/?shared_note=...`, `/?page=...`, and recovery links launch `WebAppShell`, with `/app` hosting the dedicated Web App and post-auth redirects updated to `/app`.
+  - **Verification:** `npx tsc --noEmit` (Exit 0), `npm run release:sync --prefix frontend` (Exit 0), `npm run build --prefix backend` (Exit 0), `npm run build --prefix frontend` (Exit 0, 44 routes including `/`, `/app`, `/download`), and local `next start` checks (`GET /` HTTP 200 with APK/app/OG tags, `GET /app` HTTP 200, `GET /download` HTTP 200, `HEAD /downloads/Focentia-1.0.0.apk` HTTP 200 with `application/vnd.android.package-archive`, zero visible `android.permission.` strings) passed. **Chrome DevTools visual QA** (`NOT VERIFIED` — Chrome remote debugging not active) and **Live Production (`focentia.vercel.app`)** (`PRODUCTION NOT VERIFIED` — changes not yet pushed/deployed).
 
 - **GitHub Push & Live Vercel Verification for Focentia v1.0.0 (December 6, 2026):**
   - **GitHub (`main`):** Hardened root `.gitignore` (`*.jks`, `*.keystore`, `keystore.properties`, `keystore-credentials.txt`, `*service-account*.json`), ran full pre-push secret/size audit (`0` tracked/staged secrets), verified `npx tsc --noEmit`, `npm run build --prefix frontend`, and `npm run build --prefix backend`, and safely pushed 3 conventional commits (`c6e734b`, `14dbaa6`, `0ffe194`) to `origin/main` (`https://github.com/fahimhossain1617/FocusForge.git`; GitHub noted moved repo `https://github.com/fahimhossain1617/Focentia.git`).

@@ -209,3 +209,15 @@ fs.writeFileSync(path.join(downloadsDir, 'release-manifest.json'), manifestJsonS
 console.log(`[APK Release] Hosted APK ready: ${hostedApkPath} (${(sizeBytes / (1024 * 1024)).toFixed(2)} MB)`);
 console.log(`[APK Release] SHA-256: ${sha256}`);
 console.log(`[APK Release] Release manifest updated at src/data/release-manifest.json & public/downloads/release-manifest.json`);
+
+const syncScriptPath = path.join(frontendDir, 'scripts', 'sync_release_config.mjs');
+if (fs.existsSync(syncScriptPath)) {
+  const syncRes = spawnSync(process.execPath, [syncScriptPath], {
+    cwd: frontendDir,
+    env: childEnv,
+    stdio: 'inherit',
+  });
+  if (syncRes.status !== 0) {
+    console.warn('[APK Release] Warning: sync_release_config.mjs exited with non-zero status.');
+  }
+}

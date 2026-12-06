@@ -3009,3 +3009,21 @@
 3. **Compile Checks:** Run `npx tsc --noEmit` (frontend), `npm run build --prefix frontend`, and `npm run build --prefix backend` before committing.
 4. **Deliberate Commit & Safe Push:** Stage only intended files (never blind `git add .`), commit cleanly, and push with normal `git push origin main` (NEVER `--force` or rewrite history).
 5. **Live Production Verification:** After Vercel finishes deploying, verify `/download`, `HEAD /downloads/Focentia-<version>.apk` headers, downloaded APK SHA-256 against `release-manifest.json`, and Capacitor `Origin: https://localhost` API CORS.
+
+---
+
+## ADR-048: Short Production Domain (`focentia.vercel.app`) & Data-Driven `/download` Landing Page Redesign
+
+- **Date:** December 6, 2026
+- **Status:** **IMPLEMENTED — PARTIALLY VERIFIED (Builds, Sync Script, SSR & APK Headers Verified; Chrome Visual QA & Live Deploy Pending)**
+- **Context:**
+  - The default Vercel URL (`focus-forge-fahimhossain1617-7909s-projects.vercel.app/download`) was too long for sharing, and the initial `/download` page was visually dense with nested cards, multi-colored icons, and raw technical jargon.
+- **Decisions:**
+  1. **Short Primary Domain (`https://focentia.vercel.app`) with Backward Compatibility:**
+     - Updated default/fallback domain references in `layout.tsx`, `robots.ts`, `sitemap.ts`, `backendUrl.ts`, `authService.ts`, `notifications-cron.yml`, and `.env.example` to `https://focentia.vercel.app`, while keeping `https://focus-forge-fahimhossain1617-7909s-projects.vercel.app` in `backend/src/server.ts` `allowedOrigins` and preserving browser `window.location.origin` auth redirects so the legacy URL keeps working.
+  2. **Single Source of Truth (`frontend/src/config/release.config.json`):**
+     - Consolidated version, build number, APK URL/filename, size, release date, min Android version, SHA-256, signer fingerprint, and bilingual (`_en` / `_bn`) plain-language permissions into `release.config.json`, typed via `release.config.ts`.
+     - Added `frontend/scripts/sync_release_config.mjs` (`npm run release:sync --prefix frontend`) and wired it into `build_apk_release.mjs` so future releases automatically refresh size, hashes, and permissions from `AndroidManifest.xml` / `release-manifest.json` / APK binaries while keeping human-friendly bilingual descriptions.
+  3. **Editorial `/download` & Root `/` Landing Page + `/app` Web App Routing (`frontend/src/app/download/*`, `RootRouteGate.tsx`, `WebAppShell.tsx`, `/app`):**
+     - Redesigned `/download` without section boxes/cards or colored icons, using exact Focentia light/dark tokens, scoped `Instrument Serif` (EN display) + `GeistSans` (EN body) + `Noto Sans Bengali` (BN) + `JetBrains Mono` (hashes inside collapsed disclosure), BN/EN toggle (`localStorage` + `<html lang>`), circular View Transitions API theme toggle (with 350ms CSS cross-fade fallback), and `prefers-reduced-motion` support.
+     - Implemented Option 1 root routing: `/` (`RootRouteGate.tsx`) serves the landing page to standard web visitors while launching `WebAppShell` automatically for Capacitor native APKs, installed standalone PWAs, `/?shared_note=...`, `/?page=...`, and `?type=recovery`. Moved the dedicated Web App route to `/app` (`frontend/src/app/app/page.tsx`) and updated post-auth redirects in `login`, `auth/callback`, `verify`, and `reset-pin` to `/app`.

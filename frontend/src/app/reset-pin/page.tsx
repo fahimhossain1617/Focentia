@@ -160,7 +160,7 @@ function ResetPinContent() {
       // Smoothly navigate to dashboard after 2 seconds
       setTimeout(() => {
         navigateTo("today");
-        router.replace("/");
+        router.replace("/app");
       }, 2000);
     } catch (err: any) {
       setError(
@@ -419,7 +419,7 @@ function ResetPinContent() {
                 type="button"
                 onClick={() => {
                   navigateTo("today");
-                  router.replace("/");
+                  router.replace("/app");
                 }}
                 className="w-full h-[42px] rounded-[11px] bg-[#1a6cff] text-white font-['Sora'] font-bold text-[14px] tracking-tight cursor-pointer mt-5 flex items-center justify-center border-0"
                 style={{

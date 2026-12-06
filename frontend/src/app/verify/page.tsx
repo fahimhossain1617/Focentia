@@ -120,7 +120,7 @@ function VerifyContent() {
         showToast("Demo verification successful! Welcome to Focentia.", "success");
         onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
         setTimeout(() => {
-          router.replace("/");
+          router.replace("/app");
         }, 500);
       }, 50);
       return;
@@ -157,7 +157,7 @@ function VerifyContent() {
       onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
 
       setTimeout(() => {
-        router.replace("/");
+        router.replace("/app");
       }, 500);
     } catch (err: any) {
       setError(err?.message || "Verification failed. Please try again.");

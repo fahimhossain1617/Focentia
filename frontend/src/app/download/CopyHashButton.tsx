@@ -5,10 +5,17 @@ import { Check, Copy } from "lucide-react";
 
 interface CopyHashButtonProps {
   value: string;
-  label?: string;
+  label: string;
+  copiedLabel: string;
+  contextLabel?: string;
 }
 
-export default function CopyHashButton({ value, label = "কপি করুন" }: CopyHashButtonProps) {
+export default function CopyHashButton({
+  value,
+  label,
+  copiedLabel,
+  contextLabel,
+}: CopyHashButtonProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -17,7 +24,6 @@ export default function CopyHashButton({ value, label = "কপি করুন"
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback for older mobile browsers
       try {
         const el = document.createElement("textarea");
         el.value = value;
@@ -37,17 +43,17 @@ export default function CopyHashButton({ value, label = "কপি করুন"
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-slate-200 transition-colors cursor-pointer shrink-0"
-      aria-label={`${label}: ${value}`}
+      className="dl-copy-btn"
+      aria-label={contextLabel ? `${label} ${contextLabel}` : label}
     >
       {copied ? (
         <>
-          <Check className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-emerald-300">কপি হয়েছে</span>
+          <Check size={15} strokeWidth={1.6} aria-hidden="true" />
+          <span>{copiedLabel}</span>
         </>
       ) : (
         <>
-          <Copy className="w-3.5 h-3.5 text-blue-400" />
+          <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

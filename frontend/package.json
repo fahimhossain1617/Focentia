@@ -10,7 +10,8 @@
     "build:android": "node ./scripts/build_capacitor.mjs && npx cap sync android",
     "open:android": "npx cap open android",
     "apk:debug": "npm run build:android && node ./scripts/build_apk_debug.mjs",
-    "apk:release": "npm run build:android && node ./scripts/build_apk_release.mjs"
+    "apk:release": "npm run build:android && node ./scripts/build_apk_release.mjs",
+    "release:sync": "node ./scripts/sync_release_config.mjs"
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "^8.0.0",
