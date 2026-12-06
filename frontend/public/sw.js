@@ -1,5 +1,5 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1793521287216';
+const CACHE_NAME = 'focentia-build-1796547236856';
 const IMMUTABLE_CACHE = 'focentia-immutable-static-v1';
 
 const STATIC_ASSETS = [
@@ -387,8 +387,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Never cache dynamic backend/API requests or chrome extensions
-  if (url.pathname.startsWith('/api/') || url.protocol.startsWith('chrome-extension')) {
+  // 2. Never cache dynamic backend/API requests, APK downloads, /download page, or chrome extensions
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/downloads/') ||
+    url.pathname === '/download' ||
+    url.pathname.startsWith('/download/') ||
+    url.pathname.endsWith('.apk') ||
+    url.protocol.startsWith('chrome-extension')
+  ) {
     return;
   }
 

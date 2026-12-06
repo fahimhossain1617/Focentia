@@ -2920,3 +2920,76 @@
   - Level 1 Static Check: Verified valid JSX, proper imports, and strict TypeScript compliance.
   - Level 2 Build Check: `npm run build --prefix frontend` passed cleanly with Exit Code 0 across all 39 static and dynamic routes.
 - **Status:** **VERIFIED**
+
+---
+
+## ADR-046: Capacitor 8 Native Android Shell, Static Export Pipeline, and `FocentiaNative` Plugin Skeleton
+
+- **Date:** December 6, 2026
+- **Status:** **PARTIAL VERIFICATION (APK Built & Statically Verified; Phone Runtime & Vercel CORS Redeploy Pending)**
+- **Context:**
+  - The user decided to wrap the existing Next.js 16.4.2 App Router web application (`frontend/`) into an installable native Android APK using **Capacitor 8** (`com.focentia.app`, `https` WebView scheme) while preserving the existing Vercel/web deployment and preparing native Android plugin/permission foundations for future features (Focus Mode app blocking, Do Not Disturb, floating Glory notch overlay, Reels scroll counter).
+- **Decision:**
+  1. **Dual-Mode Next.js Config (`frontend/next.config.ts` & `frontend/scripts/build_capacitor.mjs`):**
+     - When `CAPACITOR_BUILD=true`, Next.js uses `output: "export"`, `trailingSlash: true`, and `images: { unoptimized: true }`.
+     - `build_capacitor.mjs` temporarily moves `src/app/api` outside `src/app` during static export (preserving `.next/cache`) and restores it unconditionally in `finally`/signal handlers.
+     - Dynamic admin detail routes (`admin/users/[id]`, `admin/feedback/[id]`, `admin/issues/[id]`) export `generateStaticParams`, and `robots.ts`/`sitemap.ts` declare `dynamic = "force-static"`.
+  2. **External Hosted API Routing (`NEXT_PUBLIC_API_BASE_URL`):**
+     - All client API calls resolve through `resolveApiUrl` / `getApiBaseUrl()` in `frontend/src/lib/backendUrl.ts` so the APK calls the externally hosted Vercel/Express API (`https://focus-forge-fahimhossain1617-7909s-projects.vercel.app`) without bundling server secrets (`GEMINI_API_KEY`).
+     - Added CORS allowlist / `OPTIONS` support in `backend/src/server.ts` and Next.js API routes for Capacitor WebView origins (`https://localhost`, `capacitor://localhost`).
+  3. **Capacitor 8 Plugins, Bridge & Native Speech Recognition:**
+     - Installed Capacitor 8 (`@capacitor/core@^8`, `@capacitor/cli@^8`, `@capacitor/android@^8`, `app`, `status-bar`, `splash-screen`, `keyboard`, `haptics`, `local-notifications`, `@capacitor-community/speech-recognition`).
+     - Added `CapacitorBridge.tsx` (hardware back button, theme-synced status bar, splash screen hide, keyboard body resize, notification tap routing) and guarded all PWA/SW components (`ServiceWorkerRegister`, `InstallPrompt`, `PWAUpdater`, `pushSubscription`) via `Capacitor.isNativePlatform()`.
+     - Updated `VoiceSessionManager` (`voiceSessionManager.ts`) and `useContinuousSpeech.ts` to use `@capacitor-community/speech-recognition` natively for continuous `bn-BD` / `en-US` dictation while keeping Web Speech API for browsers.
+  4. **`FocentiaNative` Local Plugin & Manifest Permissions:**
+     - Created `FocentiaNative` (`frontend/src/plugins/focentia-native/` + `FocentiaNativePlugin.kt` with `override fun checkPermissions` + `MainActivity.java` registration + Kotlin Gradle plugin `2.1.20` + Java/Kotlin 21 target) with 12 stub methods resolving `{ implemented: false }`.
+     - Declared `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, portrait lock, and `FocentiaAccessibilityService` placeholder in `AndroidManifest.xml`.
+  5. **Project-Isolated Android Build Environment:**
+     - Kept system JDK 26 untouched; installed portable Eclipse Temurin JDK `21.0.13.1+2-LTS` at `%LOCALAPPDATA%\Android\jdk-21` and Google Android SDK (`cmdline-tools`, `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`, `build-tools;35.0.0`) at `%LOCALAPPDATA%\Android\Sdk`.
+     - Configured `org.gradle.java.home` in `frontend/android/gradle.properties`, git-ignored `sdk.dir` in `frontend/android/local.properties`, restored `gradle-wrapper.properties` to `gradle-8.14.3-bin.zip` (matching AGP `8.13.0`), fixed adaptive icon `@color/ic_launcher_background` XML references, and updated `frontend/scripts/build_apk_debug.mjs` to auto-inject `JAVA_HOME` & `ANDROID_HOME`.
+- **Build Commands:**
+  - `npm run build:android` (static export + `cap sync android`)
+  - `npm run apk:debug` (static export + `cap sync android` + `gradlew.bat assembleDebug`)
+  - `npm run open:android` (opens `frontend/android` in Android Studio when installed)
+- **Verification:**
+  - `npx tsc --noEmit` (frontend): Exit Code 0.
+  - `npm run build --prefix backend`: Exit Code 0.
+  - `npm run build --prefix frontend` (standard web build with 42 routes): Exit Code 0.
+  - `npm run apk:debug`: Exit Code 0 (`BUILD SUCCESSFUL in 2m 12s`, `307 actionable tasks`). Output: `frontend/android/app/build/outputs/apk/debug/app-debug.apk` (`65.85 MB` / `69,049,505` bytes).
+  - Static APK ZIP inspection: Verified `assets/public/index.html` (621 entries), `assets/capacitor.config.json` (`androidScheme: "https"`), 10 `classes*.dex`, resolved Vercel URL, and 0 secret leaks.
+  - ADB / Phone Runtime: `NOT VERIFIED` (`adb devices` returned 0 connected devices/emulators).
+  - Live Vercel CORS Preflight: Currently `https://focus-forge-fahimhossain1617-7909s-projects.vercel.app` responds without `Access-Control-Allow-Origin` headers; Vercel redeployment is required for online API calls inside the APK.
+
+---
+
+## ADR-047: Direct HTTPS APK Distribution, Release Signing, Versioning, and Permission Policy
+
+- **Date:** December 6, 2026
+- **Status:** **PARTIAL VERIFICATION (Release APK Signed, Hosted Locally & Header-Verified; Vercel Redeploy & Phone Runtime Pending)**
+- **Context:**
+  - Focentia will not be distributed on Google Play; instead, users will download and install the Android APK directly over HTTPS from the project's own Vercel site (`/download`).
+- **Decisions:**
+  1. **Immutable Package Identity & Signing Key:**
+     - `applicationId` MUST remain `com.focentia.app` permanently, and all distributed release APKs MUST be signed with the release keystore stored outside the repository at `%USERPROFILE%\.focentia-keystore\focentia-release.jks` (credentials in git-ignored `frontend/android/keystore.properties`; NEVER commit or log passwords).
+     - `buildTypes.release` fails explicitly if `keystore.properties` or the `.jks` file is missing; it never falls back to the debug key.
+  2. **Single-Source Versioning:**
+     - `frontend/package.json` `"version"` (`1.0.0`) is the single source of truth. `frontend/android/app/build.gradle` parses it and computes deterministic `versionCode = major * 10000 + minor * 100 + patch` (`10000`).
+  3. **Minimal Release Permission Policy & AccessibilityService Rule:**
+     - Distributed release builds (`src/main/AndroidManifest.xml`) declare ONLY actively used permissions (`INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, plus `@capacitor/haptics` `VIBRATE` and `@capacitor/local-notifications` reminder helpers `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`).
+     - Future unimplemented permissions (`SYSTEM_ALERT_WINDOW`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`) live strictly in `src/debug/AndroidManifest.xml`.
+     - **AccessibilityService Rule:** `FocentiaAccessibilityService` is unregistered in release builds; **AccessibilityService may only be re-enabled in a separate build variant (e.g., `full` flavor) with a prominent in-app disclosure and explicit user consent before opening Android Accessibility Settings.**
+  4. **Direct HTTPS Hosting (`frontend/public/downloads/`) & `/download` Page:**
+     - Chose `frontend/public/downloads/Focentia-<versionName>.apk` (`64.31 MB`, under GitHub's 100 MB file limit) served directly via Vercel HTTPS CDN over Supabase Storage (50 MB Free Tier file limit) and GitHub LFS (1 GB/month Free Tier bandwidth cap).
+     - `frontend/next.config.ts` serves `/downloads/Focentia-*.apk` with `Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Focentia-<version>.apk"`, `X-Content-Type-Options: nosniff`, and immutable cache, while `release-manifest.json` uses `no-store`.
+     - `frontend/public/sw.js` bypasses `/downloads/*`, `/download`, and `*.apk`, and `frontend/scripts/build_capacitor.mjs` temporarily stashes `public/downloads` during Capacitor static export so the APK never bundles itself recursively.
+     - `frontend/src/app/download/page.tsx` reads dynamically from `frontend/src/data/release-manifest.json` (generated by `npm run apk:release` directly from `apksigner`, `aapt dump permissions`, and SHA-256 hashing).
+- **Release Workflow:**
+  1. Bump `"version"` in `frontend/package.json`.
+  2. Run `npm run apk:release`.
+  3. Commit and push to GitHub/Vercel (do NOT commit `keystore.properties` or `*.jks`).
+- **Verification:**
+  - `npx tsc --noEmit`: Exit Code 0.
+  - `npm run apk:release`: Exit Code 0 (`apksigner` Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, APK SHA-256 `913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6`, `aapt` verified 7 clean permissions).
+  - `npm run apk:debug` & `npm run build --prefix frontend` (43 routes): Exit Code 0.
+  - Local `next start` headers & HTML checksum verification: Exit Code 0 (`Content-Type: application/vnd.android.package-archive`, `Content-Disposition: attachment; filename="Focentia-1.0.0.apk"`).
+  - Phone runtime (`adb devices` = 0) & live deployed Vercel URL: `NOT VERIFIED` until redeployed and tested on phone.

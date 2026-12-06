@@ -31,6 +31,9 @@ app.set('trust proxy', 1);
 const allowedOrigins = [
   process.env.FRONTEND_URL,
   'https://focus-forge-fahimhossain1617-7909s-projects.vercel.app',
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
   'http://localhost:5000',

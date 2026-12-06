@@ -1,0 +1,23 @@
+{
+  "appName": "Focentia",
+  "packageName": "com.focentia.app",
+  "versionName": "1.0.0",
+  "versionCode": 10000,
+  "fileName": "Focentia-1.0.0.apk",
+  "downloadPath": "/downloads/Focentia-1.0.0.apk",
+  "sizeBytes": 67435495,
+  "sha256": "913134ad1bd05247be45cbd1ebd5cd1bd3861791f8deac9cf7a4b77b0b7f14e6",
+  "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
+  "minAndroidVersion": "Android 7.0 (API 24)",
+  "targetAndroidVersion": "Android 16 (API 36)",
+  "releaseDate": "2026-12-06",
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.VIBRATE",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.WAKE_LOCK",
+    "android.permission.SCHEDULE_EXACT_ALARM"
+  ]
+}
