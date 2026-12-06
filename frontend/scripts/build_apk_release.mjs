@@ -126,12 +126,24 @@ const forbiddenReleasePerms = new Set([
   'android.permission.ACCESS_NOTIFICATION_POLICY',
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
+  'android.permission.SEND_SMS',
   'android.permission.READ_CALL_LOG',
+  'android.permission.WRITE_CALL_LOG',
+  'android.permission.PROCESS_OUTGOING_CALLS',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+  'android.permission.QUERY_ALL_PACKAGES',
+  'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.BIND_ACCESSIBILITY_SERVICE',
+  'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
+  'android.permission.BIND_DEVICE_ADMIN',
 ]);
 
 for (const perm of rawPerms) {
   if (forbiddenReleasePerms.has(perm)) {
-    console.error(`[APK Release] Forbidden sensitive permission found in release APK: ${perm}`);
+    console.error(`[APK Release] Forbidden Play-Protect-risky permission found in release APK: ${perm}`);
     process.exit(1);
   }
 }
@@ -148,29 +160,18 @@ const mergedManifestPath = path.join(
 );
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
-  if (mergedXml.includes('FocentiaAccessibilityService') && mergedXml.includes('<service')) {
-    console.error('[APK Release] Legacy FocentiaAccessibilityService <service> declaration must not be in release manifest!');
-    process.exit(1);
+  const forbiddenManifestPatterns = [
+    { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService (blocked by Google Play Protect Enhanced Fraud Protection)' },
+    { token: 'android.accessibilityservice.AccessibilityService', label: 'AccessibilityService intent-filter' },
+    { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
+    { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
+  ];
+  for (const check of forbiddenManifestPatterns) {
+    if (mergedXml.includes(check.token)) {
+      console.error(`[APK Release] Forbidden release manifest declaration found: ${check.label} (${check.token})`);
+      process.exit(1);
+    }
   }
-}
-
-const blockAccessibilityCfgPath = path.join(
-  androidDir,
-  'app',
-  'src',
-  'main',
-  'res',
-  'xml',
-  'block_accessibility_config.xml'
-);
-if (!fs.existsSync(blockAccessibilityCfgPath)) {
-  console.error('[APK Release] Missing res/xml/block_accessibility_config.xml!');
-  process.exit(1);
-}
-const blockAccessibilityXml = fs.readFileSync(blockAccessibilityCfgPath, 'utf8');
-if (!blockAccessibilityXml.includes('android:canRetrieveWindowContent="false"')) {
-  console.error('[APK Release] block_accessibility_config.xml must enforce android:canRetrieveWindowContent="false"!');
-  process.exit(1);
 }
 
 // Keep user-relevant Android permissions (exclude AndroidX internal signature permission)

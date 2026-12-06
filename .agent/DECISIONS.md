@@ -3069,3 +3069,19 @@
   3. **Unified `UpdateService`, GPU Orb Popup & Navbar Button (`UpdateService.ts`, `useUpdate.ts`, `UpdatePopup.tsx`, `UpdateNavButton.tsx`):**
      - Built a single `UpdateService` state machine (`idle -> available -> downloading -> verifying -> installing -> ready`, `postponed`, `error`) with semver/`buildNumber` checks, `minNativeVersion` APK-required detection, critical-moment deferral (active Focus/Stopwatch, voice dictation, active typing), real streaming progress, per-version `"পরে"` postponement, one-time post-update toast, and dev-only `"OTA Test"` simulator.
      - Designed `UpdatePopup` with zero backdrop blur, zero dark dimming, zero glow, adaptive Light/Dark CSS variables, 6px GPU-composited progress bar, and `orb_sad.webp` -> `orb_happy.webp` GPU `translate3d` movement. Replaced legacy `PWAUpdater` UI buttons in `MobileHeader.tsx`, `DashboardPage.tsx`, and `Sidebar.tsx` with `<UpdateNavButton />`.
+
+
+---
+
+## ADR-051: Play-Protect-Safe Release Manifest Hardening & Permanent 6-Rule APK Distribution Policy (v1.1.1)
+
+- **Date:** December 7, 2026
+- **Status:** **IMPLEMENTED — PARTIAL VERIFICATION (Release APK Built & `aapt`/`apksigner` Verified Clean; Phone Install & Live Vercel Push Pending)**
+- **Context:**
+  - Sideloading `Focentia-1.1.0.apk` triggered Google Play Protect's hard block (*"App blocked to protect your device — This app can request access to sensitive data. This can increase the risk of identity theft or financial fraud."*).
+  - Audit of all 6 APK distribution rules confirmed Rules 1–4 and 6 were compliant, while Rule 5 was violated in `v1.1.0` when `AppBlockAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, and `FOREGROUND_SERVICE*` were moved into `src/main/AndroidManifest.xml`.
+- **Decisions:**
+  1. **Strict Clean Release Manifest (`src/main/AndroidManifest.xml`):** Removed all Play-Protect-risky permissions and services from `src/main/AndroidManifest.xml` and isolated them inside `src/debug/AndroidManifest.xml`. Distributed release APKs now declare only the 7 Play-Protect-safe permissions (`INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`).
+  2. **Automated Release Build Gate (`frontend/scripts/build_apk_release.mjs`):** Hard-fails release APK packaging if `aapt dump permissions` or the merged release `AndroidManifest.xml` contains `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_DEVICE_ADMIN`, `READ_SMS`/`RECEIVE_SMS`, `READ_CALL_LOG`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_INSTALL_PACKAGES`, or `FOREGROUND_SERVICE*`.
+  3. **Permanent Rulebook (`.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md` + `AGENTS.md` Part 16):** Documented all 6 direct APK distribution rules and the OTA-vs-APK update workflow permanently so every future release complies automatically.
+  4. **Clean Rebuilt Release APK (`Focentia-1.1.1.apk`):** `64.67 MB`, SHA-256 `d9bd2aec77ed0eedfe35bb943fc0178f4d956a174f0ebed78633ddc1c644ed8c`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, synced into `frontend/src/config/release.config.json`.

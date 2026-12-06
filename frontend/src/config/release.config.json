@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.0",
-  "buildNumber": 10100,
-  "apkFileName": "Focentia-1.1.0.apk",
-  "apkUrl": "/downloads/Focentia-1.1.0.apk",
+  "version": "1.1.1",
+  "buildNumber": 10101,
+  "apkFileName": "Focentia-1.1.1.apk",
+  "apkUrl": "/downloads/Focentia-1.1.1.apk",
   "sizeMB": 64.67,
-  "sizeBytes": 67807846,
+  "sizeBytes": 67806962,
   "releaseDate": "2026-12-06",
   "minAndroid": "Android 7.0+",
-  "sha256": "e942fd6c03123613c34b4396ddd4146a617c5b3e0ff3e16407f79362757b68c0",
+  "sha256": "d9bd2aec77ed0eedfe35bb943fc0178f4d956a174f0ebed78633ddc1c644ed8c",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
@@ -37,28 +37,12 @@
       "reason_bn": "স্টাডি সেশন, টাস্ক অ্যালার্ট ও দৈনিক রিমাইন্ডার পাঠাতে"
     },
     {
-      "id": "system-alert-window",
-      "androidPermission": "android.permission.SYSTEM_ALERT_WINDOW",
-      "title_en": "Display over other apps",
-      "title_bn": "অন্য অ্যাপের ওপর প্রদর্শন",
-      "reason_en": "Shows the calm Focus Blocker screen reliably if background launch is restricted",
-      "reason_bn": "ব্যাকগ্রাউন্ড সীমা থাকলেও শান্ত ফোকাস ব্লক স্ক্রিন দেখাতে সহায়তা করে"
-    },
-    {
-      "id": "foreground-service",
-      "androidPermission": "android.permission.FOREGROUND_SERVICE",
-      "title_en": "Background focus service",
-      "title_bn": "ব্যাকগ্রাউন্ড ফোকাস সার্ভিস",
-      "reason_en": "Keeps your focus and scheduled app blocks active while Focentia is closed",
-      "reason_bn": "Focentia বন্ধ থাকলেও আপনার ফোকাস ও শিডিউল করা অ্যাপ ব্লক সচল রাখে"
-    },
-    {
-      "id": "foreground-service-special-use",
-      "androidPermission": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
-      "title_en": "Focus blocker monitor",
-      "title_bn": "ফোকাস ব্লকার মনিটর",
-      "reason_en": "Runs a quiet status notification only while app blocking rules are armed",
-      "reason_bn": "অ্যাপ ব্লক চালু থাকাকালীন একটি শান্ত স্ট্যাটাস নোটিফিকেশন দেখায়"
+      "id": "vibrate",
+      "androidPermission": "android.permission.VIBRATE",
+      "title_en": "Vibration",
+      "title_bn": "ভাইব্রেশন",
+      "reason_en": "Gentle haptic pulse when focus timers finish",
+      "reason_bn": "ফোকাস টাইমার শেষ হলে হালকা হ্যাপটিক ভাইব্রেশনের জন্য"
     },
     {
       "id": "boot-completed",
@@ -69,44 +53,20 @@
       "reason_bn": "ফোন রিস্টার্টের পর আগে সেট করা রিমাইন্ডারগুলো চালু রাখতে"
     },
     {
-      "id": "exact-alarm",
-      "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM",
-      "title_en": "Exact alarms",
-      "title_bn": "সঠিক সময়ে অ্যালার্ম",
-      "reason_en": "Fires study and task reminders at the exact minute you set",
-      "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে"
-    },
-    {
-      "id": "request-ignore-battery-optimizations",
-      "androidPermission": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
-      "title_en": "Battery optimization exemption",
-      "title_bn": "ব্যাটারি অপটিমাইজেশন ছাড়",
-      "reason_en": "Prevents the phone from stopping scheduled app blocks in the background",
-      "reason_bn": "ব্যাকগ্রাউন্ডে শিডিউল করা অ্যাপ ব্লক যাতে ফোন বন্ধ না করে দেয়"
-    },
-    {
-      "id": "query-all-packages",
-      "androidPermission": "android.permission.QUERY_ALL_PACKAGES",
-      "title_en": "Installed apps list",
-      "title_bn": "ইনস্টল থাকা অ্যাপের তালিকা",
-      "reason_en": "Lets you choose which distracting apps to block on your device — never uploaded",
-      "reason_bn": "আপনি কোন অ্যাপগুলো ব্লক করবেন তা বেছে নিতে ব্যবহৃত হয় — সার্ভারে কখনো পাঠানো হয় না"
-    },
-    {
-      "id": "vibrate",
-      "androidPermission": "android.permission.VIBRATE",
-      "title_en": "Vibration",
-      "title_bn": "ভাইব্রেশন",
-      "reason_en": "Gentle haptic pulse when focus timers finish",
-      "reason_bn": "ফোকাস টাইমার শেষ হলে হালকা হ্যাপটিক ভাইব্রেশনের জন্য"
-    },
-    {
       "id": "wake-lock",
       "androidPermission": "android.permission.WAKE_LOCK",
       "title_en": "Keep alive for alarms",
       "title_bn": "অ্যালার্ম ডেলিভারি",
       "reason_en": "Briefly wakes the device so scheduled alerts arrive on time",
       "reason_bn": "নির্ধারিত অ্যালার্ট ঠিক সময়ে পৌঁছাতে ডিভাইসকে মুহূর্তের জন্য সজাগ রাখে"
+    },
+    {
+      "id": "exact-alarm",
+      "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM",
+      "title_en": "Exact alarms",
+      "title_bn": "সঠিক সময়ে অ্যালার্ম",
+      "reason_en": "Fires study and task reminders at the exact minute you set",
+      "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে"
     }
   ]
 }

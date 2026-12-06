@@ -1,14 +1,20 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 1.8.0  
+**Document Version:** 1.9.0  
 **Last Updated:** December 7, 2026  
-**Status:** Authoritative Current State Baseline — GitHub-Driven In-App OTA Update System Implemented & Signed `Focentia-1.1.0.apk` Rebuilt (TS `tsc`, Backend Build, Next.js Build 44/44, OTA Unit Suite 7/7, Android JVM Tests 20/20 & Signed APK `apksigner`/`aapt` Verified; Physical Device Runtime, Chrome Visual QA & Live GitHub/Vercel Deploy Pending)
+**Status:** Authoritative Current State Baseline — Play-Protect-Safe Release Manifest Hardening & Clean Signed `Focentia-1.1.1.apk` (7 Clean Permissions Verified; Device Install & Live Deploy Pending)
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Play Protect Fix, Release Gate Hardening & Clean `Focentia-1.1.1.apk` (December 7, 2026 - ADR-051):**
+  - **Root Cause Fixed:** `v1.1.0` declared `AppBlockAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_SPECIAL_USE` in `src/main/AndroidManifest.xml`, triggering Google Play Protect Enhanced Fraud Protection (*"App blocked to protect your device"* hard-block on sideloaded APKs).
+  - **Permanent Separation & Build Gate:** Stripped all Play-Protect-risky permissions and `AppBlockAccessibilityService` out of `frontend/android/app/src/main/AndroidManifest.xml` into `src/debug/AndroidManifest.xml`, expanded `frontend/scripts/build_apk_release.mjs` to abort release builds if any risky permission or `AccessibilityService`/`NotificationListenerService`/`DeviceAdminReceiver` appears in `aapt` or merged release manifest, and codified all 6 distribution & update rules in `.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md` + `AGENTS.md` Part 16.
+  - **Clean Release APK (`v1.1.1`, `buildNumber: 10101`):** Built and signed `frontend/public/downloads/Focentia-1.1.1.apk` (`64.67 MB`, SHA-256 `d9bd2aec77ed0eedfe35bb943fc0178f4d956a174f0ebed78633ddc1c644ed8c`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`). Verified `aapt dump permissions` contains ONLY the 7 clean permissions (`INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`) and synced `frontend/src/config/release.config.json`.
+  - **Verification:** `npm run apk:release --prefix frontend` (Exit 0), `npx --prefix frontend tsc --project frontend/tsconfig.json --noEmit` (Exit 0), Android JVM unit tests (`gradlew testDebugUnitTest` Exit 0). **Not Verified:** Physical Android phone Play Protect install (`adb devices` = 0) and live Vercel push/deploy (`PRODUCTION NOT VERIFIED`).
 
 - **GitHub-Driven In-App OTA Update System (December 7, 2026 - ADR-050):**
   - **Android Native OTA Engine (`frontend/android/app/src/main/java/com/focentia/app/ota/OtaUpdateManager.kt`, `MainActivity.java`, `FocentiaNativePlugin.kt`, `frontend/src/plugins/focentia-native/`):** Implemented native `HttpURLConnection` manifest & `Range`-resumable `bundle.zip` streaming download (`0–90%`), full-file SHA-256 verification (`90–93%`, deletes bad file on mismatch), Zip-Slip-safe ZIP extraction (`93–99%`), Capacitor `CapWebViewSettings.serverBasePath` / `Bridge.setServerBasePath` bundle switching, and a 10-second `notifyAppReady()` watchdog + boot reconciliation rollback to the previous working bundle or built-in APK assets.

@@ -1,23 +1,19 @@
 # Focentia Android Permission Policy
 
-## Release Build (`src/main/AndroidManifest.xml` — v1.1.0+)
-Only permissions actively used by the distributed release APK are declared:
-- `INTERNET` — Cloud sync, account auth, and Glory AI API calls.
+## Release Build (`src/main/AndroidManifest.xml` — Strict Play-Protect-Safe Policy)
+Only minimal, non-risky permissions required for core functionality are permitted in the distributed direct-download release APK:
+- `INTERNET` — Cloud sync, account auth, Glory AI API calls, and GitHub OTA web-bundle updates.
 - `RECORD_AUDIO` — Native Bangla/English voice dictation (`@capacitor-community/speech-recognition`).
-- `POST_NOTIFICATIONS` — Study & task reminders plus Distraction Blocker status notification.
-- `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM` — Reliable exact-time study reminders and Distraction Blocker schedule/session boundary alarms across idle and device reboots.
-- `SYSTEM_ALERT_WINDOW` — Optional fallback display-over-other-apps support for the Distraction Blocker.
-- `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_SPECIAL_USE` (`focus_app_blocking`) — Runs `KeepAliveForegroundService` only while a Distraction Blocker rule or session is armed.
-- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Keeps scheduled app blocks reliable in the background across OEM battery savers.
-- `QUERY_ALL_PACKAGES` — Lists launchable user apps in the local AppPicker for direct APK distribution; app lists and blocked rules never leave the device.
+- `POST_NOTIFICATIONS` — Study & task reminders.
+- `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM` — Added automatically by `@capacitor/haptics` and `@capacitor/local-notifications` for exact-time reminders across reboots.
 
-## Debug-Only Future Permissions (`src/debug/AndroidManifest.xml`)
-Sensitive permissions for unimplemented native stub features remain excluded from the distributed release APK and kept only in `src/debug/AndroidManifest.xml`:
-- `PACKAGE_USAGE_STATS` (Focus Mode usage stats)
-- `ACCESS_NOTIFICATION_POLICY` (Focus Mode Do Not Disturb)
+## Forbidden in Direct-Download Release APKs (Moved to `src/debug/AndroidManifest.xml`)
+Google Play Protect Enhanced Fraud Protection **hard-blocks** sideloaded APKs (with no "Install anyway" option) that declare `BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, or `BIND_NOTIFICATION_LISTENER_SERVICE`, and flags high-risk overlay/package-inspection permissions. Therefore, the following MUST NEVER appear in `src/main/AndroidManifest.xml`:
+- `BIND_ACCESSIBILITY_SERVICE` / `AppBlockAccessibilityService` / `FocentiaAccessibilityService`
+- `BIND_NOTIFICATION_LISTENER_SERVICE` / `BIND_DEVICE_ADMIN`
+- `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`
+- `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`
+- `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `REQUEST_INSTALL_PACKAGES`
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`
 
-## Accessibility Service Policy (`AppBlockAccessibilityService`)
-- In v1.0.0, the placeholder `FocentiaAccessibilityService` was intentionally excluded from release builds because distraction blocking was not yet implemented.
-- Starting in v1.1.0, `com.focentia.app.blocker.AppBlockAccessibilityService` is included in `src/main/AndroidManifest.xml` for the **Distraction Blocker** feature, paired with an in-app step-by-step `PermissionGuide` disclosure before opening Android Accessibility Settings.
-- **Strict privacy constraint:** `res/xml/block_accessibility_config.xml` enforces `android:canRetrieveWindowContent="false"`. The service only inspects `event.packageName` (and never reads screen node trees, text inputs, passwords, or messages, except checking the package/title of Focentia's own Settings/Uninstall entry during active strict/session anti-tamper protection).
-- The legacy placeholder `FocentiaAccessibilityService` remains kept out of the release manifest; any future Reels/Shorts counter will extend `AppBlockAccessibilityService` in a separate, explicit change.
+`frontend/scripts/build_apk_release.mjs` automatically inspects `aapt dump permissions` and the merged release `AndroidManifest.xml` and aborts the build if any forbidden permission or service is detected.

@@ -265,6 +265,6 @@ If any required answer is NO, **DO NOT claim "VERIFIED"**.
 
 ---
 
-## PART 16 — RELEASE & `/download` PAGE RULE
+## PART 16 — RELEASE, PLAY PROTECT SAFETY & `/download` PAGE RULE
 
-Whenever app permissions or release info change, update `frontend/src/config/release.config.json` (or run `npm run release:sync --prefix frontend` after updating `AndroidManifest.xml` / building a release APK) and keep both Bangla (`*_bn`) and English (`*_en`) text updated. The `/download` landing page renders strictly from `release.config.json`.
+Every APK release and OTA update MUST strictly obey `.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md` (all 6 rules: HTTPS `/download`, release keystore signing, fixed `com.focentia.app` & signing cert, `application/vnd.android.package-archive` MIME headers, **ZERO Play-Protect-risky permissions or Accessibility/NotificationListener/DeviceAdmin services in `src/main/AndroidManifest.xml`**, and complete `/download` metadata). Whenever app permissions or release info change, update `frontend/src/config/release.config.json` (or run `npm run release:sync --prefix frontend` after updating `AndroidManifest.xml` / building a release APK) and keep both Bangla (`*_bn`) and English (`*_en`) text updated. The `/download` landing page renders strictly from `release.config.json`.
