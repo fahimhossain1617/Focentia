@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Focentia</string>
+    <string name="title_activity_main">Focentia</string>
+    <string name="package_name">com.focentia.app</string>
+    <string name="custom_url_scheme">com.focentia.app</string>
+    <string name="accessibility_service_description">Helps Focentia detect distracting apps during Focus Mode and count short-video reels only when you enable this feature.</string>
+</resources>
