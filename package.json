@@ -1,6 +1,6 @@
 {
   "name": "focusforge-workspace",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
@@ -15,7 +15,8 @@
     "build:android": "npm run build:android --prefix frontend",
     "open:android": "npm run open:android --prefix frontend",
     "apk:debug": "npm run apk:debug --prefix frontend",
-    "apk:release": "npm run apk:release --prefix frontend"
+    "apk:release": "npm run apk:release --prefix frontend",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.0.5"

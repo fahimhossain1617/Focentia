@@ -1,15 +1,20 @@
 import { WebPlugin } from "@capacitor/core";
 import type {
   AppIconResult,
+  ApplyOtaBundleResult,
   BlockConfig,
   BlockPermissionStatus,
   BlockState,
+  DownloadAndStageOtaOptions,
+  DownloadAndStageOtaResult,
   EndBlockSessionResult,
+  FetchOtaManifestResult,
   FocentiaNativePlugin,
   FocentiaStubResult,
   ForegroundAppResult,
   InstalledAppsResult,
   OpenSettingsResult,
+  OtaInfoResult,
   PermissionsStatusResult,
   PermissionSettingType,
   ReelsCountResult,
@@ -144,5 +149,48 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
 
   async requestNotificationPermission(): Promise<RequestNotificationPermissionResult> {
     return { granted: false };
+  }
+
+  async getOtaInfo(): Promise<OtaInfoResult> {
+    const ver = process.env.NEXT_PUBLIC_APP_VERSION || "1.1.0";
+    const build = Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10100") || 10100;
+    return {
+      activeVersion: ver,
+      activeBuildNumber: build,
+      activePath: "",
+      previousVersion: "",
+      previousBuildNumber: 0,
+      nativeVersion: ver,
+      nativeBuildNumber: build,
+      pendingValidation: false,
+      justUpdatedVersion: "",
+      rolledBackVersion: "",
+    };
+  }
+
+  async fetchOtaManifest(_options: {
+    url: string;
+    ifNoneMatch?: string;
+  }): Promise<FetchOtaManifestResult> {
+    return { status: 0, body: "", rateLimited: false, etag: "" };
+  }
+
+  async downloadAndStageOta(
+    _options: DownloadAndStageOtaOptions
+  ): Promise<DownloadAndStageOtaResult> {
+    const info = await this.getOtaInfo();
+    return { ...info, staged: false, stagedPath: "" };
+  }
+
+  async applyOtaBundle(): Promise<ApplyOtaBundleResult> {
+    return { applied: false };
+  }
+
+  async notifyAppReady(): Promise<OtaInfoResult> {
+    return this.getOtaInfo();
+  }
+
+  async rollbackOtaBundle(): Promise<OtaInfoResult> {
+    return this.getOtaInfo();
   }
 }

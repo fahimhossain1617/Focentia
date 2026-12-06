@@ -1,8 +1,26 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+const pkgJson = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8")
+) as { version?: string };
+const pkgVersion = String(pkgJson.version || "1.1.0").trim();
+const verParts = pkgVersion
+  .split(".")
+  .map((part) => Number.parseInt(part.replace(/[^0-9]/g, ""), 10) || 0);
+const computedBuildNumber =
+  (verParts[0] || 1) * 10000 + (verParts[1] || 0) * 100 + (verParts[2] || 0);
 
 const isCapacitorBuild = process.env.CAPACITOR_BUILD === "true";
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_APP_VERSION:
+      process.env.NEXT_PUBLIC_APP_VERSION || pkgVersion,
+    NEXT_PUBLIC_BUILD_NUMBER:
+      process.env.NEXT_PUBLIC_BUILD_NUMBER || String(computedBuildNumber),
+  },
   ...(isCapacitorBuild
     ? {
         output: "export",

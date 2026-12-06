@@ -19,11 +19,10 @@ import {
   ShieldCheck,
   Moon,
   Sun,
-  RefreshCw,
 } from "lucide-react";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import InstallPrompt from "../pwa/InstallPrompt";
-import { isRunningAsInstalledApp } from "../pwa/PWAUpdater";
+import UpdateNavButton from "../update/UpdateNavButton";
 import { AdminLoadingView } from "../admin/AdminStateViews";
 
 export default function MobileHeader() {
@@ -48,72 +47,6 @@ export default function MobileHeader() {
     setIsMenuOpen(false);
     setIsEnteringAdmin(true);
     window.location.href = "/admin/overview";
-  };
-  const [hasPwaUpdate, setHasPwaUpdate] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    try {
-      if (!isRunningAsInstalledApp()) return false;
-      const hasUpdate = Boolean(
-        localStorage.getItem("focentia_has_pwa_update") === "true" ||
-        (window as any).__focentia_has_pwa_update
-      );
-      return hasUpdate;
-    } catch {
-      return false;
-    }
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const syncUpdateIconVisibility = () => {
-      try {
-        if (!isRunningAsInstalledApp()) {
-          setHasPwaUpdate(false);
-          return;
-        }
-        const hasUpdate = Boolean(
-          localStorage.getItem("focentia_has_pwa_update") === "true" ||
-          (window as any).__focentia_has_pwa_update
-        );
-        setHasPwaUpdate(hasUpdate);
-      } catch {
-        setHasPwaUpdate(false);
-      }
-    };
-
-    // Direct check on mount: If a service worker is waiting and app is installed
-    if ("serviceWorker" in navigator && isRunningAsInstalledApp()) {
-      navigator.serviceWorker.getRegistration().then((reg) => {
-        if (reg?.waiting && navigator.serviceWorker.controller) {
-          try {
-            localStorage.setItem("focentia_has_pwa_update", "true");
-          } catch {}
-          syncUpdateIconVisibility();
-        }
-      }).catch(() => {});
-    }
-
-    const handleUpdateReady = () => {
-      if (isRunningAsInstalledApp()) {
-        setHasPwaUpdate(true);
-      }
-    };
-    window.addEventListener("focentia:pwa_update_ready", handleUpdateReady);
-    return () => {
-      window.removeEventListener("focentia:pwa_update_ready", handleUpdateReady);
-    };
-  }, []);
-
-  const handleTriggerPwaUpdate = () => {
-    try {
-      localStorage.removeItem("focentia_has_pwa_update");
-    } catch {}
-    if (typeof window !== "undefined" && typeof (window as any).__focentia_trigger_pwa_update === "function") {
-      (window as any).__focentia_trigger_pwa_update();
-    } else {
-      window.location.reload();
-    }
   };
 
   const menuRef = useRef<HTMLDivElement>(null);
@@ -231,26 +164,8 @@ export default function MobileHeader() {
           {/* Get App PWA Button (Visible only when not installed / web browser) */}
           <InstallPrompt variant="header" />
 
-          {/* PWA Update Navbar Button (Clean Unboxed Icon, Visible when update is ready) */}
-          {hasPwaUpdate && (
-            <button
-              type="button"
-              onClick={handleTriggerPwaUpdate}
-              className={`relative w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-transparent border-none shadow-none outline-none active:scale-95 ${
-                isLight
-                  ? "text-blue-600 hover:text-blue-700 hover:bg-slate-200/50"
-                  : "text-blue-400 hover:text-blue-300 hover:bg-white/[0.08]"
-              }`}
-              aria-label={isBn ? "অ্যাপ আপডেট করুন" : "Update application"}
-              title={isBn ? "নতুন ভার্সনে আপডেট করুন" : "Update to latest version"}
-            >
-              <RefreshCw className="w-[18px] h-[18px] sm:w-5 sm:h-5 animate-spin text-blue-600 dark:text-blue-400" strokeWidth={2} style={{ animationDuration: "3.5s" }} />
-              <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600 dark:bg-blue-400 ring-1.5 ring-white dark:ring-[#0A0E1A]" />
-              </span>
-            </button>
-          )}
+          {/* In-App OTA Update Button (Shown only when update is available and postponed) */}
+          <UpdateNavButton compact />
 
           {/* Theme Quick Toggle Button (Clean unboxed icon matching theme) */}
           <button

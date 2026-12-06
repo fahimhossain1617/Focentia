@@ -1,0 +1,329 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { useUpdate } from "../../hooks/useUpdate";
+import type { SimulationScenario } from "../../services/update/UpdateService";
+import styles from "./update-popup.module.css";
+
+const ORB_SIZE = 42;
+const IS_DEV = process.env.NODE_ENV === "development";
+
+function formatSizeMb(sizeBytes: number): string {
+  if (!sizeBytes || sizeBytes <= 0) return "2.40";
+  return Math.max(0.1, sizeBytes / (1024 * 1024)).toFixed(2);
+}
+
+export default function UpdatePopup() {
+  const {
+    status,
+    manifest,
+    progress,
+    errorMessageBn,
+    requiresNewApk,
+    isPopupOpen,
+    startUpdate,
+    postponeUpdate,
+    runInBackground,
+    applyAndRestart,
+    openApkDownload,
+    simulateScenario,
+  } = useUpdate();
+
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [trackWidth, setTrackWidth] = useState(280);
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
+
+  const isMandatory = Boolean(manifest?.mandatory);
+  const isDownloading =
+    status === "downloading" || status === "verifying" || status === "installing";
+  const isReady = status === "ready";
+  const isError = status === "error";
+  const isDismissible = !isMandatory && !isDownloading && !isReady;
+
+  // Measure progress track width accurately via ResizeObserver for GPU translate3d
+  useEffect(() => {
+    if (!isPopupOpen) return;
+    const el = trackRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setTrackWidth(w);
+    };
+    updateWidth();
+
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isPopupOpen]);
+
+  // Allow Escape key to postpone only when popup is safely dismissible
+  useEffect(() => {
+    if (!isPopupOpen || !isDismissible) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        postponeUpdate();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isPopupOpen, isDismissible, postponeUpdate]);
+
+  const clampedProgress = isReady
+    ? 100
+    : Math.max(0, Math.min(100, Math.round(progress)));
+  const maxTravel = Math.max(0, trackWidth - ORB_SIZE);
+  const orbTranslateX = (clampedProgress / 100) * maxTravel;
+  const fillScale = clampedProgress / 100;
+
+  const devControls = IS_DEV ? (
+    <div className={`${styles.root} ${styles.devWrap}`}>
+      {devPanelOpen && (
+        <div className={styles.devPanel} role="region" aria-label="OTA Debug Simulator">
+          <div className="text-[11px] font-bold opacity-70 px-1 pb-0.5">
+            OTA Simulate (Dev Only)
+          </div>
+          {(
+            [
+              ["normal", "Simulate Update"],
+              ["mandatory", "Mandatory Update"],
+              ["checksum_error", "Checksum Failure"],
+              ["offline_error", "Offline Error"],
+              ["apk_required", "APK Update Required"],
+              ["rollback", "Simulate Rollback"],
+              ["reset", "Reset OTA State"],
+            ] as Array<[SimulationScenario, string]>
+          ).map(([scenario, label]) => (
+            <button
+              key={scenario}
+              type="button"
+              className={styles.devBtn}
+              onClick={() => {
+                setDevPanelOpen(false);
+                void simulateScenario(scenario);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        className={styles.devToggle}
+        onClick={() => setDevPanelOpen((prev) => !prev)}
+      >
+        OTA Test
+      </button>
+    </div>
+  ) : null;
+
+  if (!isPopupOpen || !manifest) {
+    return devControls;
+  }
+
+  return (
+    <>
+      <div
+        className={`${styles.root} ${styles.backdrop}`}
+        role="dialog"
+        aria-modal={isDismissible ? "true" : "false"}
+        aria-labelledby="focentia-ota-title"
+        onClick={(e) => {
+          if (e.target === e.currentTarget && isDismissible) {
+            postponeUpdate();
+          }
+        }}
+      >
+        <div className={styles.card}>
+          <div className={styles.header}>
+            <div className={styles.versionBadge}>
+              <span>v{manifest.version}</span>
+            </div>
+            <h2 id="focentia-ota-title" className={styles.title}>
+              নতুন আপডেট এসেছে
+            </h2>
+            <p className={styles.subtitle}>
+              ভার্সন {manifest.version} · {formatSizeMb(manifest.sizeBytes)} MB
+            </p>
+          </div>
+
+          {!isDownloading && !isReady && manifest.releaseNotes.length > 0 && (
+            <ul className={styles.notesList}>
+              {manifest.releaseNotes.slice(0, 3).map((note, idx) => (
+                <li key={idx} className={styles.notesItem}>
+                  <span className={styles.notesDot} aria-hidden="true" />
+                  <span>{note}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Orb + Thin 6px GPU Progress Bar */}
+          {!requiresNewApk && (
+            <div className={styles.progressSection}>
+              <div className={styles.rail}>
+                <div ref={trackRef} className={styles.track}>
+                  <div
+                    className={styles.fill}
+                    style={{ transform: `scaleX(${fillScale})` }}
+                  />
+                </div>
+
+                {/* Moving Orb positioned with GPU translate3d */}
+                <div
+                  className={styles.orbAnchor}
+                  style={{ transform: `translate3d(${orbTranslateX}px, 0, 0)` }}
+                  aria-hidden="true"
+                >
+                  <div
+                    className={`${styles.orbMotion} ${
+                      isDownloading
+                        ? styles.orbMoving
+                        : isReady
+                        ? styles.orbCompleted
+                        : ""
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/assets/orb_sad.webp"
+                      alt=""
+                      width={ORB_SIZE}
+                      height={ORB_SIZE}
+                      className={styles.orbImg}
+                      style={{ opacity: isReady ? 0 : 1 }}
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/assets/orb_happy.webp"
+                      alt=""
+                      width={ORB_SIZE}
+                      height={ORB_SIZE}
+                      className={styles.orbImg}
+                      style={{ opacity: isReady ? 1 : 0 }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {(isDownloading || isReady) && (
+                <div className={styles.progressMeta}>
+                  <span>{isReady ? "আপডেট সম্পন্ন!" : "আপডেট হচ্ছে..."}</span>
+                  <span className={styles.percentText}>{clampedProgress}%</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Native APK Update Required Message */}
+          {requiresNewApk && (
+            <div className={styles.statusBanner}>
+              এই আপডেটের জন্য নতুন APK ডাউনলোড করতে হবে
+            </div>
+          )}
+
+          {/* Error Banner */}
+          {isError && (
+            <div className={`${styles.statusBanner} ${styles.statusError}`}>
+              <div className="font-semibold">আপডেট করা যায়নি</div>
+              {errorMessageBn && (
+                <div className="mt-0.5 text-[12px] opacity-90">{errorMessageBn}</div>
+              )}
+            </div>
+          )}
+
+          {/* Ready Banner */}
+          {isReady && (
+            <div className={`${styles.statusBanner} ${styles.statusSuccess}`}>
+              আপডেট সম্পন্ন! অ্যাপ চালু হচ্ছে...
+            </div>
+          )}
+
+          {/* Action Buttons */}
+          <div className={styles.actions}>
+            {requiresNewApk ? (
+              <>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={openApkDownload}
+                >
+                  নতুন APK ডাউনলোড করুন
+                </button>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={postponeUpdate}
+                  >
+                    পরে
+                  </button>
+                )}
+              </>
+            ) : isDownloading ? (
+              !isMandatory ? (
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  onClick={runInBackground}
+                >
+                  ব্যাকগ্রাউন্ডে চালান
+                </button>
+              ) : null
+            ) : isReady ? (
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={() => void applyAndRestart()}
+              >
+                চালু করো
+              </button>
+            ) : isError ? (
+              <>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={() => void startUpdate()}
+                >
+                  আবার চেষ্টা করুন
+                </button>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={postponeUpdate}
+                  >
+                    পরে
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={() => void startUpdate()}
+                >
+                  আপডেট নাও
+                </button>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={postponeUpdate}
+                  >
+                    পরে
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {devControls}
+    </>
+  );
+}

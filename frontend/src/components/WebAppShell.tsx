@@ -47,6 +47,7 @@ import MobileHeader from "./navigation/MobileHeader";
 import DiaryHome from "./diary/DiaryHome";
 import PageErrorBoundary from "./ui/PageErrorBoundary";
 import SharedNoteStandaloneView from "./workspace/SharedNoteStandaloneView";
+import UpdatePopup from "./update/UpdatePopup";
 
 const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () => void }>> = {
   today: DashboardPage,
@@ -366,6 +367,9 @@ export default function WebAppShell() {
           onSubmit={submitReview}
           isSubmitting={isReviewSubmitting}
         />
+
+        {/* In-App GitHub-Driven OTA Update Popup */}
+        <UpdatePopup />
       </div>
     </PageErrorBoundary>
   );

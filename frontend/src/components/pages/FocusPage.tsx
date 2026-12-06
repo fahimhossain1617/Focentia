@@ -749,6 +749,7 @@ export default function FocusPage() {
   if (isDeepFocus && sessionPhase === "focus_active" && activeSessionId) {
     return (
       <div
+        data-focus-session-active="true"
         className="fixed inset-0 z-[120] w-screen h-screen flex flex-col items-center justify-between p-6 sm:p-10 overflow-y-auto fade-in"
         style={{
           background: "radial-gradient(ellipse at 50% 25%, #101b38 0%, #080d1a 60%, #050811 100%)",
@@ -986,7 +987,14 @@ export default function FocusPage() {
   }
 
   return (
-    <div className="motion-page max-w-6xl mx-auto w-full pb-14">
+    <div
+      data-focus-session-active={
+        sessionPhase === "focus_active" || sessionPhase === "break_active" || isTimerActive
+          ? "true"
+          : undefined
+      }
+      className="motion-page max-w-6xl mx-auto w-full pb-14"
+    >
       {/* ============================================================ */}
       {/* 1. SETUP SCREEN (Inactive State)                             */}
       {/* ============================================================ */}

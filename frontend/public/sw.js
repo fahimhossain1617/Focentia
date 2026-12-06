@@ -1,5 +1,5 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1796578303436';
+const CACHE_NAME = 'focentia-build-1796582721556';
 const IMMUTABLE_CACHE = 'focentia-immutable-static-v1';
 
 const STATIC_ASSETS = [
@@ -37,6 +37,8 @@ const STATIC_ASSETS = [
   '/icons/orb/orb-proud.png',
   '/icons/orb/orb-sad.png',
   '/icons/orb/orb-playful.png',
+  '/assets/orb_sad.webp',
+  '/assets/orb_happy.webp',
 ];
 
 // Background reminder storage and active timers map

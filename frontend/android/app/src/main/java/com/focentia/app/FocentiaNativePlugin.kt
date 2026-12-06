@@ -15,6 +15,9 @@ import com.focentia.app.blocker.BlockConfigCodec
 import com.focentia.app.blocker.BlockEvaluator
 import com.focentia.app.blocker.BlockRulesStore
 import com.focentia.app.blocker.SystemAppFilter
+import com.focentia.app.ota.OtaException
+import com.focentia.app.ota.OtaInfo
+import com.focentia.app.ota.OtaUpdateManager
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -45,6 +48,7 @@ import java.util.concurrent.Executors
 class FocentiaNativePlugin : Plugin() {
 
     private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val otaExecutor = Executors.newSingleThreadExecutor()
     private val store by lazy { BlockRulesStore(context) }
 
     private fun resolveStub(call: PluginCall) {
@@ -55,6 +59,7 @@ class FocentiaNativePlugin : Plugin() {
 
     override fun handleOnDestroy() {
         ioExecutor.shutdownNow()
+        otaExecutor.shutdownNow()
         super.handleOnDestroy()
     }
 
@@ -476,5 +481,130 @@ class FocentiaNativePlugin : Plugin() {
             }
         }
         return false
+    }
+
+    // =========================================================================
+    // In-App OTA Update Engine
+    // =========================================================================
+
+    private fun otaInfoToJs(info: OtaInfo): JSObject = JSObject().apply {
+        put("activeVersion", info.activeVersion)
+        put("activeBuildNumber", info.activeBuildNumber)
+        put("activePath", info.activePath)
+        put("previousVersion", info.previousVersion)
+        put("previousBuildNumber", info.previousBuildNumber)
+        put("nativeVersion", info.nativeVersion)
+        put("nativeBuildNumber", info.nativeBuildNumber)
+        put("pendingValidation", info.pendingValidation)
+        put("justUpdatedVersion", info.justUpdatedVersion)
+        put("rolledBackVersion", info.rolledBackVersion)
+    }
+
+    @PluginMethod
+    fun getOtaInfo(call: PluginCall) {
+        try {
+            call.resolve(otaInfoToJs(OtaUpdateManager.getOtaInfo(context)))
+        } catch (err: Throwable) {
+            call.reject("ERR_OTA_INFO", err.message ?: "Failed to read OTA info")
+        }
+    }
+
+    @PluginMethod
+    fun fetchOtaManifest(call: PluginCall) {
+        val url = call.getString("url")?.trim().orEmpty()
+        if (url.isEmpty()) {
+            call.reject("INVALID_URL", "Manifest URL is required")
+            return
+        }
+        val ifNoneMatch = call.getString("ifNoneMatch")?.trim()
+        otaExecutor.execute {
+            try {
+                val res = OtaUpdateManager.fetchManifest(url, ifNoneMatch)
+                call.resolve(
+                    JSObject().apply {
+                        put("status", res.status)
+                        put("body", res.body)
+                        put("rateLimited", res.rateLimited)
+                        put("etag", res.etag)
+                    }
+                )
+            } catch (err: Throwable) {
+                val code = (err as? OtaException)?.code ?: "NETWORK_ERROR"
+                call.reject(code, err.message ?: "Failed to fetch OTA manifest")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun downloadAndStageOta(call: PluginCall) {
+        val bundleUrl = call.getString("bundleUrl")?.trim().orEmpty()
+        val sha256 = call.getString("sha256")?.trim().orEmpty()
+        val version = call.getString("version")?.trim().orEmpty()
+        val buildNumber = call.getInt("buildNumber") ?: 0
+        val sizeBytes = (call.data.opt("sizeBytes") as? Number)?.toLong() ?: 0L
+
+        if (bundleUrl.isEmpty() || sha256.isEmpty() || version.isEmpty()) {
+            call.reject("INVALID_ARGS", "bundleUrl, sha256, and version are required")
+            return
+        }
+
+        otaExecutor.execute {
+            try {
+                val stagedPath = OtaUpdateManager.downloadVerifyAndStage(
+                    context = context,
+                    bundleUrl = bundleUrl,
+                    expectedSha256 = sha256,
+                    version = version,
+                    buildNumber = buildNumber,
+                    expectedSizeBytes = sizeBytes,
+                ) { evt ->
+                    val payload = JSObject().apply {
+                        put("phase", evt.phase)
+                        put("percent", evt.percent)
+                        put("receivedBytes", evt.receivedBytes)
+                        put("totalBytes", evt.totalBytes)
+                    }
+                    notifyListeners("otaProgress", payload)
+                }
+                val ret = otaInfoToJs(OtaUpdateManager.getOtaInfo(context)).apply {
+                    put("staged", true)
+                    put("stagedPath", stagedPath)
+                }
+                call.resolve(ret)
+            } catch (err: Throwable) {
+                val code = (err as? OtaException)?.code ?: "DOWNLOAD_FAILED"
+                call.reject(code, err.message ?: "OTA download failed")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun applyOtaBundle(call: PluginCall) {
+        try {
+            val applied = OtaUpdateManager.applyStagedBundle(context, bridge)
+            call.resolve(JSObject().put("applied", applied))
+        } catch (err: Throwable) {
+            call.reject("ERR_APPLY_OTA", err.message ?: "Failed to apply OTA bundle")
+        }
+    }
+
+    @PluginMethod
+    fun notifyAppReady(call: PluginCall) {
+        try {
+            val info = OtaUpdateManager.notifyAppReady(context)
+            call.resolve(otaInfoToJs(info))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTIFY_READY", err.message ?: "Failed to acknowledge bundle")
+        }
+    }
+
+    @PluginMethod
+    fun rollbackOtaBundle(call: PluginCall) {
+        try {
+            val info = OtaUpdateManager.rollbackLive(context, bridge)
+            call.resolve(otaInfoToJs(info))
+        } catch (err: Throwable) {
+            call.reject("ERR_ROLLBACK", err.message ?: "Failed to rollback OTA bundle")
+        }
     }
 }

@@ -1,3 +1,4 @@
+import type { PluginListenerHandle } from "@capacitor/core";
 import type {
   BlockConfig,
   BlockPermissionStatus,
@@ -85,6 +86,50 @@ export interface RequestNotificationPermissionResult {
   granted: boolean;
 }
 
+export interface OtaInfoResult {
+  activeVersion: string;
+  activeBuildNumber: number;
+  activePath: string;
+  previousVersion: string;
+  previousBuildNumber: number;
+  nativeVersion: string;
+  nativeBuildNumber: number;
+  pendingValidation: boolean;
+  justUpdatedVersion: string;
+  rolledBackVersion: string;
+}
+
+export interface FetchOtaManifestResult {
+  status: number;
+  body: string;
+  rateLimited: boolean;
+  etag: string;
+}
+
+export interface OtaProgressEvent {
+  phase: "downloading" | "verifying" | "installing" | "ready";
+  percent: number;
+  receivedBytes: number;
+  totalBytes: number;
+}
+
+export interface DownloadAndStageOtaOptions {
+  bundleUrl: string;
+  sha256: string;
+  version: string;
+  buildNumber: number;
+  sizeBytes?: number;
+}
+
+export interface DownloadAndStageOtaResult extends OtaInfoResult {
+  staged: boolean;
+  stagedPath: string;
+}
+
+export interface ApplyOtaBundleResult {
+  applied: boolean;
+}
+
 export type {
   BlockConfig,
   BlockPermissionStatus,
@@ -120,4 +165,21 @@ export interface FocentiaNativePlugin {
   openAppDetailsSettings(): Promise<OpenSettingsResult>;
   openBatterySettings(options?: { oemAutostart?: boolean }): Promise<OpenSettingsResult>;
   requestNotificationPermission(): Promise<RequestNotificationPermissionResult>;
+
+  // In-App OTA Update Engine
+  getOtaInfo(): Promise<OtaInfoResult>;
+  fetchOtaManifest(options: {
+    url: string;
+    ifNoneMatch?: string;
+  }): Promise<FetchOtaManifestResult>;
+  downloadAndStageOta(
+    options: DownloadAndStageOtaOptions
+  ): Promise<DownloadAndStageOtaResult>;
+  applyOtaBundle(): Promise<ApplyOtaBundleResult>;
+  notifyAppReady(): Promise<OtaInfoResult>;
+  rollbackOtaBundle(): Promise<OtaInfoResult>;
+  addListener(
+    eventName: "otaProgress",
+    listenerFunc: (event: OtaProgressEvent) => void
+  ): Promise<PluginListenerHandle>;
 }

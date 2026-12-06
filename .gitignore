@@ -27,6 +27,7 @@ out/
 build/
 dist/
 **/dist/
+dist-ota/
 
 # Testing & Coverage
 coverage/

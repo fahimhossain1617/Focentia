@@ -1,0 +1,408 @@
+/* ========================================================================== */
+/* In-App OTA Update Popup Styles (Zero blur, zero dark overlay, zero glow)   */
+/* ========================================================================== */
+
+.root {
+  --ota-surface: #0F1729;
+  --ota-border: rgba(255, 255, 255, 0.11);
+  --ota-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
+  --ota-text: #F5F7FA;
+  --ota-text-muted: #94A3B8;
+  --ota-accent: #3B82F6;
+  --ota-accent-hover: #2563EB;
+  --ota-accent-fg: #FFFFFF;
+  --ota-track: rgba(148, 163, 255, 0.16);
+  --ota-pill-bg: rgba(59, 130, 246, 0.12);
+  --ota-pill-text: #93C5FD;
+  --ota-danger: #EF4444;
+  --ota-success: #22C55E;
+}
+
+:global(html.light) .root,
+:global(:root[data-theme="light"]) .root {
+  --ota-surface: #FFFFFF;
+  --ota-border: #DCE5F0;
+  --ota-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+  --ota-text: #111827;
+  --ota-text-muted: #52627A;
+  --ota-accent: #5B8DEF;
+  --ota-accent-hover: #223A5E;
+  --ota-accent-fg: #FFFFFF;
+  --ota-track: #E5EDF7;
+  --ota-pill-bg: #E7F0FF;
+  --ota-pill-text: #223A5E;
+  --ota-danger: #D95C68;
+  --ota-success: #2E9B73;
+}
+
+/* Transparent click-catcher layer: NO blur, NO black/dark dimming */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.card {
+  position: relative;
+  width: 90vw;
+  max-width: 400px;
+  background-color: var(--ota-surface);
+  color: var(--ota-text);
+  border: 1px solid var(--ota-border);
+  border-radius: 24px;
+  padding: 26px 24px 22px;
+  box-shadow: var(--ota-shadow);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+  animation: otaCardEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (min-width: 768px) {
+  .card {
+    width: 100%;
+    max-width: 420px;
+    padding: 28px 28px 24px;
+  }
+}
+
+@keyframes otaCardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.header {
+  text-align: center;
+}
+
+.versionBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  background: var(--ota-pill-bg);
+  color: var(--ota-pill-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ota-text);
+}
+
+.subtitle {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ota-text-muted);
+}
+
+.notesList {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--ota-border);
+  list-style: none;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.notesItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ota-text-muted);
+}
+
+.notesDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--ota-accent);
+  margin-top: 7px;
+  flex-shrink: 0;
+}
+
+/* ==================== Orb + 6px Progress Rail ==================== */
+
+.progressSection {
+  margin-top: 20px;
+}
+
+.rail {
+  position: relative;
+  width: 100%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--ota-track);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--ota-accent);
+  transform-origin: left center;
+  will-change: transform;
+  transition: transform 120ms linear;
+}
+
+.orbAnchor {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin-top: -21px;
+  will-change: transform;
+  transition: transform 120ms linear;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+}
+
+.orbMotion {
+  position: relative;
+  width: 42px;
+  height: 42px;
+}
+
+.orbMoving {
+  animation: orbBobRoll 0.9s ease-in-out infinite;
+}
+
+.orbCompleted {
+  animation: orbHappyPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes orbBobRoll {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) rotate(4deg);
+  }
+}
+
+@keyframes orbHappyPop {
+  0% {
+    transform: scale(0.88);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.orbImg {
+  position: absolute;
+  inset: 0;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+  user-select: none;
+}
+
+.progressMeta {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ota-text-muted);
+}
+
+.percentText {
+  font-variant-numeric: tabular-nums;
+  color: var(--ota-text);
+}
+
+/* ==================== Status Messages & Actions ==================== */
+
+.statusBanner {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--ota-border);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.statusError {
+  color: var(--ota-danger);
+}
+
+.statusSuccess {
+  color: var(--ota-success);
+  font-weight: 600;
+}
+
+.actions {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.primaryBtn {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 20px;
+  border-radius: 9999px;
+  border: none;
+  background: var(--ota-accent);
+  color: var(--ota-accent-fg);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 120ms ease;
+}
+
+.primaryBtn:hover {
+  background: var(--ota-accent-hover);
+}
+
+.primaryBtn:active {
+  transform: scale(0.985);
+}
+
+.primaryBtn:focus-visible {
+  outline: 2px solid var(--ota-accent);
+  outline-offset: 2px;
+}
+
+.secondaryBtn {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: var(--ota-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.secondaryBtn:hover {
+  color: var(--ota-text);
+  background: var(--ota-track);
+}
+
+.secondaryBtn:focus-visible {
+  outline: 2px solid var(--ota-accent);
+  outline-offset: 2px;
+}
+
+/* ==================== Reduced Motion ==================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+  .fill,
+  .orbAnchor {
+    transition: none;
+  }
+  .orbMoving,
+  .orbCompleted {
+    animation: none;
+  }
+}
+
+/* ==================== Dev-Only Simulator Pill ==================== */
+
+.devWrap {
+  position: fixed;
+  left: 14px;
+  bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
+  z-index: 9990;
+}
+
+@media (min-width: 768px) {
+  .devWrap {
+    bottom: 16px;
+  }
+}
+
+.devToggle {
+  padding: 6px 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--ota-border);
+  background: var(--ota-surface);
+  color: var(--ota-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--ota-shadow);
+}
+
+.devPanel {
+  margin-bottom: 8px;
+  padding: 10px;
+  width: 220px;
+  border-radius: 14px;
+  border: 1px solid var(--ota-border);
+  background: var(--ota-surface);
+  color: var(--ota-text);
+  box-shadow: var(--ota-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.devBtn {
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ota-border);
+  background: transparent;
+  color: var(--ota-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.devBtn:hover {
+  background: var(--ota-track);
+}

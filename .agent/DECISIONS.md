@@ -3049,3 +3049,23 @@
      - `BlockerSettings`, `AppPicker`, `ScheduleEditor`, and `PermissionGuide` render cleanly at 360px/768px/1280px, switch copy dynamically between Bangla (`bn`) and English (`en`), and disable enforcement cleanly on non-Android platforms.
   4. **Release Packaging (`v1.1.0`, `buildNumber: 10100`):**
      - Bumped `frontend/package.json` to `1.1.0`, restored `gradle-wrapper.properties` to `gradle-8.14.3-bin.zip`, updated `build_apk_release.mjs` & `PERMISSION_POLICY.md`, added bilingual permission descriptions in `release.config.json`, and signed `Focentia-1.1.0.apk`.
+
+
+---
+
+## ADR-050: GitHub-Driven In-App OTA Web-Bundle Update System (Android Capacitor 8 + PC Web/PWA)
+
+- **Date:** December 7, 2026
+- **Status:** **IMPLEMENTED — PARTIAL VERIFICATION (Typecheck, Backend/Frontend Builds, OTA Suite 7/7, Android JVM Tests 20/20 & Signed `Focentia-1.1.0.apk` Verified; Device Runtime, Chrome Visual QA & Live GitHub Tag Release Pending)**
+- **Context:**
+  - Every web/UI fix or feature change previously required building and reinstalling a ~65 MB Android APK. Users needed a manual-approval in-app OTA update flow driven by GitHub Releases for both the Capacitor 8 Android APK and the shared Next.js PC Web/PWA codebase, with real download progress, SHA-256 verification, 10s rollback safety, and zero new npm/Gradle dependencies.
+- **Decisions:**
+  1. **Custom Native Capacitor 8 OTA Engine (`OtaUpdateManager.kt`, `MainActivity.java`, `FocentiaNativePlugin.kt`):**
+     - Implemented natively using Android stdlib (`HttpURLConnection` with redirect & HTTP `Range` resume, `MessageDigest` SHA-256, `ZipInputStream` with strict Zip-Slip canonical path validation, `StatFs` storage guard) and Capacitor 8's built-in `CapWebViewSettings.serverBasePath` / `Bridge.setServerBasePath` / `setServerAssetPath("public")`.
+     - Added boot reconciliation (`reconcileBeforeBridgeCreate`) + a 10-second `notifyAppReady()` watchdog (`armBootWatchdogIfPending`) so broken or non-booting bundles automatically roll back to the previous bundle or built-in APK assets.
+     - Zero new permissions added (`INTERNET` already declared in `AndroidManifest.xml`; no `REQUEST_INSTALL_PACKAGES`).
+  2. **CORS-Safe & Rate-Limit-Safe GitHub Manifest Hosting (`.github/workflows/release.yml`, `scripts/package_ota_release.mjs`, `scripts/release.mjs`):**
+     - Tag pushes (`v*.*.*`) via `npm run release` trigger `.github/workflows/release.yml` to build `frontend/out`, package a lean `bundle.zip` (~4.00 MB, excluding `downloads/` and unused `splash-frames/`), generate `version.json` with SHA-256/size/notes, attach both to the GitHub Release, and publish `version.json` to an `ota-latest` branch so Web/PC browsers can fetch via `raw.githubusercontent.com` without hitting GitHub Release 302 CORS blocks or the 60/hr API limit.
+  3. **Unified `UpdateService`, GPU Orb Popup & Navbar Button (`UpdateService.ts`, `useUpdate.ts`, `UpdatePopup.tsx`, `UpdateNavButton.tsx`):**
+     - Built a single `UpdateService` state machine (`idle -> available -> downloading -> verifying -> installing -> ready`, `postponed`, `error`) with semver/`buildNumber` checks, `minNativeVersion` APK-required detection, critical-moment deferral (active Focus/Stopwatch, voice dictation, active typing), real streaming progress, per-version `"পরে"` postponement, one-time post-update toast, and dev-only `"OTA Test"` simulator.
+     - Designed `UpdatePopup` with zero backdrop blur, zero dark dimming, zero glow, adaptive Light/Dark CSS variables, 6px GPU-composited progress bar, and `orb_sad.webp` -> `orb_happy.webp` GPU `translate3d` movement. Replaced legacy `PWAUpdater` UI buttons in `MobileHeader.tsx`, `DashboardPage.tsx`, and `Sidebar.tsx` with `<UpdateNavButton />`.

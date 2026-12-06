@@ -65,6 +65,7 @@ import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { subscribeUserToPush, getPushDiagnostics } from "../../utils/pushSubscription";
+import { useUpdate } from "../../hooks/useUpdate";
 
 import { 
   APP_NAME, 
@@ -143,6 +144,11 @@ export default function SettingsPage() {
   const { user, isGuest, updateUserProfile, logout, openAuth } = useAuth();
   const { t } = useTranslation();
   const isBn = state.lang === "bn";
+  const {
+    installedVersion,
+    isChecking: isCheckingUpdate,
+    checkForUpdate,
+  } = useUpdate();
 
   // Navigation State
   const [expandedGroup, setExpandedGroup] = useState<SettingsGroup>("account");
@@ -2385,10 +2391,27 @@ export default function SettingsPage() {
                 </ul>
               </div>
 
-              {/* Version Information */}
-              <div className="pt-6 text-xs text-[var(--color-text-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>{APP_NAME} {t.settings.about.version} {APP_VERSION}</span>
-                <span>(c) {COPYRIGHT_YEAR} {APP_NAME}. {t.settings.about.copyright}</span>
+              {/* Version Information & Manual OTA Update Check */}
+              <div className="pt-6 space-y-3">
+                <div className="text-xs text-[var(--color-text-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span>{APP_NAME} {t.settings.about.version} {installedVersion || APP_VERSION}</span>
+                  <span>(c) {COPYRIGHT_YEAR} {APP_NAME}. {t.settings.about.copyright}</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isCheckingUpdate}
+                    onClick={() => void checkForUpdate(true)}
+                    className="btn-secondary min-h-[40px] px-4 text-xs font-semibold flex items-center gap-2 disabled:opacity-60"
+                  >
+                    <RefreshCw size={14} className={isCheckingUpdate ? "animate-spin" : ""} />
+                    <span>
+                      {isCheckingUpdate
+                        ? (isBn ? "আপডেট যাচাই হচ্ছে..." : "Checking for updates...")
+                        : (isBn ? "আপডেট চেক করুন" : "Check for Updates")}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
