@@ -1,9 +1,9 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1796547236856';
+const CACHE_NAME = 'focentia-build-1796555140757';
 const IMMUTABLE_CACHE = 'focentia-immutable-static-v1';
 
 const STATIC_ASSETS = [
-  '/',
+  '/app',
   '/manifest.json',
   '/manifest.webmanifest',
   '/favicon.ico',
@@ -469,11 +469,35 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 5. HTML Navigation: Instant Cache-First with Background Revalidation for sub-0.3s launch and 100% offline support
+  // 5. HTML Navigation: Separate Network-First for '/' landing page vs Instant Cache-First for '/app'
   if (request.mode === 'navigate') {
+    const isRootLanding =
+      url.pathname === '/' &&
+      !url.searchParams.has('source') &&
+      !url.searchParams.has('mode');
+
+    if (isRootLanding) {
+      event.respondWith(
+        fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => {
+                cache.put('/', responseClone);
+              });
+            }
+            return networkResponse;
+          })
+          .catch(() => caches.match('/', { ignoreSearch: true }))
+      );
+      return;
+    }
+
     event.respondWith(
       (async () => {
-        const cached = (await caches.match(request, { ignoreSearch: true })) || (await caches.match('/', { ignoreSearch: true }));
+        const cached =
+          (await caches.match(request, { ignoreSearch: true })) ||
+          (await caches.match('/app', { ignoreSearch: true }));
 
         // Fast offline path: return cached app shell immediately
         if (cached && typeof navigator !== 'undefined' && !navigator.onLine) {
@@ -486,7 +510,6 @@ self.addEventListener('fetch', (event) => {
             if (networkResponse && networkResponse.status === 200) {
               const responseClone = networkResponse.clone();
               caches.open(CACHE_NAME).then((cache) => {
-                cache.put('/', responseClone.clone());
                 cache.put(request, responseClone);
               });
             }
@@ -504,7 +527,9 @@ self.addEventListener('fetch', (event) => {
         const networkResponse = await fetchPromise;
         if (networkResponse) return networkResponse;
 
-        const fallback = (await caches.match('/', { ignoreSearch: true })) || (await caches.match(request, { ignoreSearch: true }));
+        const fallback =
+          (await caches.match(request, { ignoreSearch: true })) ||
+          (await caches.match('/app', { ignoreSearch: true }));
         if (fallback) return fallback;
 
         return fetch(request);
