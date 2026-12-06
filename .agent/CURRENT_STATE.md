@@ -1,14 +1,20 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 1.6.0  
+**Document Version:** 1.7.0  
 **Last Updated:** December 6, 2026  
-**Status:** Authoritative Current State Baseline — Short Domain (`focentia.vercel.app`) & Redesigned `/download` Landing Page Built Locally (`tsc` + `next build` + `backend build` + SSR/APK Header Verified; Chrome Visual QA & Live Redeploy Pending)
+**Status:** Authoritative Current State Baseline — Distraction Blocker & Signed `Focentia-1.1.0.apk` Built Locally (Unit Tests 15/15, `tsc`, `next build`, `backend build` & Signed APK Verified; Device Runtime, Browser Visual QA & Live Deploy Pending)
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Distraction Blocker inside Focus Mode & Signed Release v1.1.0 (December 6, 2026 - ADR-049):**
+  - **Android Native Enforcement (`frontend/android/app/src/main/java/com/focentia/app/blocker/`, `FocentiaNativePlugin.kt`, `AndroidManifest.xml`):** Implemented `BlockModels.kt`, `BlockEvaluator.kt`, `MotivationBag.kt`, `BlockRulesStore.kt`, `SystemAppFilter.kt`, `BlockerStringsNative.kt`, `AppBlockAccessibilityService.kt` (`canRetrieveWindowContent="false"`, `GLOBAL_ACTION_HOME`, `BlockActivity` + `TYPE_ACCESSIBILITY_OVERLAY` fallback, strict anti-tamper on Focentia's own Settings/Uninstall screens), `BlockActivity.kt` (instant native UI with `glory_stern.webp`/`glory_calm.webp`, live session timer, 30s/60s unlock delay, temp pass, dark/light theme token sync), `BlockAlarmScheduler.kt`, `BlockAlarmReceiver.kt`, `BootReceiver.kt`, and `KeepAliveForegroundService.kt`.
+  - **Bilingual Web/React UI & Timer Integration (`frontend/src/features/focus/blocker/`, `appBlocker.ts`, `FocusPage.tsx`, `StopwatchTimer.tsx`, `useFocusTimer.ts`):** Added local-only Dexie `app_preferences` (`distraction_blocker`) storage (never synced to cloud), `BlockerSettings`, `AppPicker` (16 social presets excluding WhatsApp/Telegram, lazy 96px icon loading), `ScheduleEditor` (`FocusForgeTimePicker`, midnight-crossing support), `PermissionGuide` (Android 13+ Restricted Settings -> Accessibility -> Overlay -> Notifications -> Battery/OEM autostart), full `bn`/`en` copy + 60 Glory motivational lines, and Focus/Stopwatch session hook + kill reconciliation.
+  - **Release Packaging (`v1.1.0`):** Restored `gradle-wrapper.properties` to `gradle-8.14.3-bin.zip`, bumped `frontend/package.json` to `1.1.0`, updated `PERMISSION_POLICY.md` & `build_apk_release.mjs`, documented `BLOCKER.md`, synced bilingual permissions into `release.config.json`, and built signed `frontend/public/downloads/Focentia-1.1.0.apk` (`64.55 MB`, `buildNumber: 10100`, SHA-256 `360aa62aa66f2b3688d205f002c5838b040d390c56c82981aed8d4c0301ddd36`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`).
+  - **Verification:** Android JVM unit tests (`BlockEvaluatorTest` 10/10, `MotivationBagTest` 4/4, `ExampleUnitTest` 1/1 = 15/15 passed), `npx tsc --noEmit` (Exit 0), `npm run build --prefix backend` (Exit 0), `npm run apk:release --prefix frontend` (Exit 0, `apksigner` & `aapt` verified, 0 recursive `downloads/` entries in APK ZIP). **Not Verified:** Physical Android phone / Android 13+ emulator runtime (`adb devices` = 0), Chrome visual QA (360/768/1280px), and live Vercel deployment (`PRODUCTION NOT VERIFIED`).
 
 - **Short Domain Migration & `/download` Editorial Landing Page Redesign (December 6, 2026 - ADR-048):**
   - **Domain References (`https://focentia.vercel.app`):** Updated fallback URLs in `frontend/src/app/layout.tsx`, `robots.ts`, `sitemap.ts`, `backendUrl.ts`, `authService.ts`, `.github/workflows/notifications-cron.yml`, and `frontend/.env.example`, and added `https://focentia.vercel.app` to `backend/src/server.ts` `allowedOrigins` while keeping `https://focus-forge-fahimhossain1617-7909s-projects.vercel.app` active.

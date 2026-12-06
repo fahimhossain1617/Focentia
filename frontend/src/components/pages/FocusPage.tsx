@@ -37,6 +37,12 @@ import { motion } from "framer-motion";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import StopwatchTimer from "../focus/StopwatchTimer";
+import { BlockerSettings } from "../../features/focus/blocker/BlockerSettings";
+import { useBlockerConfig } from "../../features/focus/blocker/useBlockerConfig";
+import {
+  formatArmedStatus,
+} from "../../features/focus/blocker/blockerStrings";
+import type { BlockerLang } from "../../features/focus/blocker/types";
 
 
 type SessionPhase = "setup" | "focus_active" | "break_selection" | "break_active" | "break_completed";
@@ -86,6 +92,18 @@ export default function FocusPage() {
   const [distractionText, setDistractionText] = useState("");
   const [isDeepFocus, setIsDeepFocus] = useState(false);
   const [showDurationError, setShowDurationError] = useState(false);
+  const [showBlockerSettings, setShowBlockerSettings] = useState(false);
+  const [reconcileStopwatchStartedAt, setReconcileStopwatchStartedAt] = useState<number | null>(null);
+
+  const blockerLang: BlockerLang = state.lang === "en" ? "en" : "bn";
+  const blocker = useBlockerConfig();
+  const blockerRef = useRef(blocker);
+  blockerRef.current = blocker;
+  const reconciledNativeSessionRef = useRef<string | null>(null);
+
+  const armedStatusText = blocker.isBlockingArmed
+    ? formatArmedStatus(blocker.armedAppCount, blockerLang)
+    : null;
 
   // Custom Task History (synced with Supabase state & local fallback)
   type HistoryItem = { name: string; totalMinutes: number };
@@ -214,6 +232,7 @@ export default function FocusPage() {
     setActiveSessionId(null);
     setIsDeepFocus(false);
     setSessionPhase("break_selection");
+    void blockerRef.current.endFocusBlockSession();
 
     try {
       confetti({
@@ -383,6 +402,11 @@ export default function FocusPage() {
             timer.start(mins);
           }, 150);
 
+          void blockerRef.current.startFocusBlockSession({
+            endsAtEpochMs: Date.now() + mins * 60_000,
+            mode: "countdown",
+          });
+
           showToast(
             state.lang === "bn"
               ? `${mins} মিনিটের ফোকাস সেশন স্বয়ংক্রিয়ভাবে শুরু হয়েছে!`
@@ -470,6 +494,10 @@ export default function FocusPage() {
     setSelectedTask({ id: selectedTask.id, name: finalTaskName, category: finalCategory });
     setSessionPhase("focus_active");
     timer.start(effectiveDuration);
+    void blocker.startFocusBlockSession({
+      endsAtEpochMs: Date.now() + effectiveDuration * 60_000,
+      mode: "countdown",
+    });
   };
 
   const handlePauseAttempt = () => {
@@ -510,6 +538,52 @@ export default function FocusPage() {
       }
     },
   });
+
+  // Sub-view back handler for Distraction Blocker settings
+  useSubViewBack({
+    active: showBlockerSettings,
+    subViewName: "focus-blocker",
+    page: "focus",
+    hash: "#focus/blocker",
+    onBack: () => setShowBlockerSettings(false),
+  });
+
+  // Reconcile UI timer if app was reopened while a native Focus/Stopwatch block session is still running
+  useEffect(() => {
+    if (blocker.isLoading || !blocker.isAndroidSupported) return;
+    if (sessionPhase !== "setup" || activeSessionId) return;
+    const bs = blocker.blockState;
+    if (!bs.sessionActive) return;
+
+    const sessionKey = `${bs.sessionMode || "countdown"}:${bs.sessionStartedAtEpochMs || 0}:${bs.sessionEndsAtEpochMs || 0}`;
+    if (reconciledNativeSessionRef.current === sessionKey) return;
+    reconciledNativeSessionRef.current = sessionKey;
+
+    if (bs.sessionMode === "stopwatch" && bs.sessionStartedAtEpochMs) {
+      setFocusTab("timer");
+      setReconcileStopwatchStartedAt(bs.sessionStartedAtEpochMs);
+    } else if (bs.sessionEndsAtEpochMs && bs.sessionEndsAtEpochMs > Date.now()) {
+      const resumed = timer.resumeFromEpoch(bs.sessionEndsAtEpochMs, bs.sessionStartedAtEpochMs);
+      if (resumed) {
+        const fallbackName = state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session";
+        setSelectedTask((prev) => ({
+          id: prev.id,
+          name: prev.name || fallbackName,
+          category: prev.category || "",
+        }));
+        setActiveSessionId(`resumed_${bs.sessionStartedAtEpochMs || Date.now()}`);
+        setSessionPhase("focus_active");
+      }
+    }
+  }, [
+    blocker.isLoading,
+    blocker.isAndroidSupported,
+    blocker.blockState,
+    sessionPhase,
+    activeSessionId,
+    timer,
+    state.lang,
+  ]);
 
   // Sub-view back handler for history modal
   const { triggerBack: handleHistoryModalBack } = useSubViewBack({
@@ -562,6 +636,7 @@ export default function FocusPage() {
       }
     }
     unregisterFocusLock();
+    void blocker.endFocusBlockSession();
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -587,6 +662,7 @@ export default function FocusPage() {
       );
     }
     unregisterFocusLock();
+    void blocker.endFocusBlockSession();
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -883,6 +959,32 @@ export default function FocusPage() {
     );
   }
 
+  if (showBlockerSettings && sessionPhase === "setup") {
+    return (
+      <div className="motion-page max-w-6xl mx-auto w-full pb-14">
+        <BlockerSettings
+          lang={blockerLang}
+          isAndroidSupported={blocker.isAndroidSupported}
+          config={blocker.config}
+          permissions={blocker.permissions}
+          blockState={blocker.blockState}
+          onBack={() => setShowBlockerSettings(false)}
+          onRefreshPermissions={blocker.refreshPermissions}
+          onSetEnabled={blocker.setEnabled}
+          onSetBlockedPackages={blocker.setBlockedPackages}
+          onSetBlockDuringFocusSession={blocker.setBlockDuringFocusSession}
+          onSetAlwaysOn={blocker.setAlwaysOn}
+          onUpsertSchedule={blocker.upsertSchedule}
+          onDeleteSchedule={blocker.deleteSchedule}
+          onToggleSchedule={blocker.toggleSchedule}
+          onSetUnlockDelay={blocker.setUnlockDelay}
+          onSetPassMinutes={blocker.setPassMinutes}
+          onSetStrictMode={blocker.setStrictMode}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="motion-page max-w-6xl mx-auto w-full pb-14">
       {/* ============================================================ */}
@@ -909,12 +1011,31 @@ export default function FocusPage() {
                 </p>
               </div>
 
-              {/* Smooth Morphing Mode Toggle: [ Focus ] [ Timer ] */}
-              <div 
-                className="relative inline-flex items-center p-1 rounded-xl bg-[#E5EDF7] dark:bg-[#070d1a] border border-[#DCE5F0] dark:border-white/[0.08] shrink-0 self-start sm:self-auto select-none transition-colors"
-                role="tablist"
-                aria-label="Focus Mode"
-              >
+              {/* Right Controls: Social Media Blocker Button + [ Focus ] [ Timer ] */}
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setShowBlockerSettings(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[#F7FAFE] hover:bg-[#EAF1FB] border-[#DCE5F0] text-[#223A5E] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] dark:border-white/10 dark:text-slate-100"
+                >
+                  {blocker.isBlockingArmed && (
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-[#223A5E] dark:bg-blue-400 shrink-0"
+                    />
+                  )}
+                  <span>
+                    {state.lang === "bn" ? "সোশ্যাল মিডিয়া ব্লকার" : "Social Media Blocker"}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                </button>
+
+                {/* Smooth Morphing Mode Toggle: [ Focus ] [ Timer ] */}
+                <div 
+                  className="relative inline-flex items-center p-1 rounded-xl bg-[#E5EDF7] dark:bg-[#070d1a] border border-[#DCE5F0] dark:border-white/[0.08] shrink-0 select-none transition-colors"
+                  role="tablist"
+                  aria-label="Focus Mode"
+                >
                 {(["focus", "timer"] as const).map((tab) => {
                   const isActive = focusTab === tab;
                   return (
@@ -951,12 +1072,26 @@ export default function FocusPage() {
                   );
                 })}
               </div>
+              </div>
             </div>
           )}
 
           {/* Conditional View: Timer (Stopwatch) or Focus Setup */}
           {focusTab === "timer" ? (
-            <StopwatchTimer onActiveChange={setIsTimerActive} />
+            <StopwatchTimer
+              onActiveChange={setIsTimerActive}
+              armedStatusText={armedStatusText}
+              reconcileStartedAtEpochMs={reconcileStopwatchStartedAt}
+              onStopwatchStart={() => {
+                void blocker.startFocusBlockSession({
+                  endsAtEpochMs: null,
+                  mode: "stopwatch",
+                });
+              }}
+              onStopwatchStop={() => {
+                void blocker.endFocusBlockSession();
+              }}
+            />
           ) : (
             /* Two-Column Side-by-Side Cards (Responsive: 1 col on mobile, 2 cols on lg) */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -1310,6 +1445,7 @@ export default function FocusPage() {
             </div>
           </div>
         )}
+
       </div>
     )}
 
@@ -1465,6 +1601,12 @@ export default function FocusPage() {
                       </div>
                     )}
                   </div>
+                )}
+
+                {armedStatusText && (
+                  <p className="mt-4 text-xs text-[var(--color-muted-foreground)] text-center">
+                    {armedStatusText}
+                  </p>
                 )}
               </div>
             </div>

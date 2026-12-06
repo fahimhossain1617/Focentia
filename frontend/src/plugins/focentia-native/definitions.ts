@@ -1,3 +1,11 @@
+import type {
+  BlockConfig,
+  BlockPermissionStatus,
+  BlockSessionMode,
+  BlockState,
+  InstalledAppInfo,
+} from "../../features/focus/blocker/types";
+
 export interface FocentiaStubResult {
   implemented: boolean;
   message?: string;
@@ -44,6 +52,47 @@ export interface PermissionsStatusResult extends FocentiaStubResult {
   microphone: boolean;
 }
 
+export interface InstalledAppsResult {
+  apps: InstalledAppInfo[];
+}
+
+export interface AppIconResult {
+  iconBase64: string | null;
+}
+
+export interface SaveBlockConfigResult {
+  saved: boolean;
+}
+
+export interface StartBlockSessionOptions {
+  endsAtEpochMs?: number | null;
+  mode: BlockSessionMode;
+}
+
+export interface StartBlockSessionResult {
+  started: boolean;
+}
+
+export interface EndBlockSessionResult {
+  ended: boolean;
+}
+
+export interface OpenSettingsResult {
+  opened: boolean;
+}
+
+export interface RequestNotificationPermissionResult {
+  granted: boolean;
+}
+
+export type {
+  BlockConfig,
+  BlockPermissionStatus,
+  BlockSessionMode,
+  BlockState,
+  InstalledAppInfo,
+};
+
 export interface FocentiaNativePlugin {
   startFocusMode(options?: StartFocusModeOptions): Promise<FocentiaStubResult>;
   stopFocusMode(): Promise<FocentiaStubResult>;
@@ -57,4 +106,18 @@ export interface FocentiaNativePlugin {
   getReelsCount(): Promise<ReelsCountResult>;
   checkPermissions(): Promise<PermissionsStatusResult>;
   openPermissionSettings(options: { type: PermissionSettingType }): Promise<FocentiaStubResult>;
+
+  // Distraction Blocker API
+  getInstalledApps(options?: { includeIcons?: boolean }): Promise<InstalledAppsResult>;
+  getAppIcon(options: { packageName: string }): Promise<AppIconResult>;
+  saveBlockConfig(options: { config: BlockConfig }): Promise<SaveBlockConfigResult>;
+  getBlockState(): Promise<BlockState>;
+  startSession(options: StartBlockSessionOptions): Promise<StartBlockSessionResult>;
+  endSession(): Promise<EndBlockSessionResult>;
+  getBlockPermissionStatus(): Promise<BlockPermissionStatus>;
+  openAccessibilitySettings(): Promise<OpenSettingsResult>;
+  openOverlaySettings(): Promise<OpenSettingsResult>;
+  openAppDetailsSettings(): Promise<OpenSettingsResult>;
+  openBatterySettings(options?: { oemAutostart?: boolean }): Promise<OpenSettingsResult>;
+  requestNotificationPermission(): Promise<RequestNotificationPermissionResult>;
 }

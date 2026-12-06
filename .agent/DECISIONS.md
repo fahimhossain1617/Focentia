@@ -3027,3 +3027,25 @@
   3. **Editorial `/download` & Root `/` Landing Page + `/app` Web App Routing (`frontend/src/app/download/*`, `RootRouteGate.tsx`, `WebAppShell.tsx`, `/app`):**
      - Redesigned `/download` without section boxes/cards or colored icons, using exact Focentia light/dark tokens, scoped `Instrument Serif` (EN display) + `GeistSans` (EN body) + `Noto Sans Bengali` (BN) + `JetBrains Mono` (hashes inside collapsed disclosure), BN/EN toggle (`localStorage` + `<html lang>`), circular View Transitions API theme toggle (with 350ms CSS cross-fade fallback), and `prefers-reduced-motion` support.
      - Implemented Option 1 root routing: `/` (`RootRouteGate.tsx`) serves the landing page to standard web visitors while launching `WebAppShell` automatically for Capacitor native APKs, installed standalone PWAs, `/?shared_note=...`, `/?page=...`, and `?type=recovery`. Moved the dedicated Web App route to `/app` (`frontend/src/app/app/page.tsx`) and updated post-auth redirects in `login`, `auth/callback`, `verify`, and `reset-pin` to `/app`.
+
+
+---
+
+## ADR-049: Distraction Blocker — Android Native Enforcement, Bilingual Motivation Engine & Responsive Web UI (v1.1.0)
+
+- **Date:** December 6, 2026
+- **Status:** **IMPLEMENTED — PARTIAL VERIFICATION (Unit Tests, TypeScript, Next.js Build, Backend Build & Signed v1.1.0 APK Verified; Physical Android Device Runtime, Browser Visual QA & Live Production Deploy Pending)**
+- **Context:**
+  - Focus Mode needed native Android app-blocking enforcement during Pomodoro/Stopwatch sessions (Mode A) and always-on/scheduled windows (Mode B) that continues working when Focentia is closed or after device reboot, alongside a minimal bilingual (`bn`/`en`) UI matching Focentia's design tokens.
+- **Decisions:**
+  1. **Accessibility Service Re-Enabled with Strict Privacy Boundary (`AppBlockAccessibilityService`, `res/xml/block_accessibility_config.xml`):**
+     - Whereas v1.0.0 excluded the placeholder `FocentiaAccessibilityService` from release builds (ADR-047), v1.1.0 enables `com.focentia.app.blocker.AppBlockAccessibilityService` in `src/main/AndroidManifest.xml` for Distraction Blocker enforcement with `android:canRetrieveWindowContent="false"`, `TYPE_WINDOW_STATE_CHANGED`, 400ms debounce, IME/SystemUI/non-launchable filtering, and `TYPE_ACCESSIBILITY_OVERLAY` fallback.
+     - Legacy placeholder `FocentiaAccessibilityService` remains excluded from release; any future Reels/Shorts counter will extend `AppBlockAccessibilityService` in a separate change.
+  2. **Instant Native `BlockActivity` + Shuffle-Bag (`MotivationBag`, `BlockRulesStore`, `BlockEvaluator`):**
+     - Built a pure Kotlin evaluator (`BlockEvaluator.kt`) supporting midnight-crossing schedules, absolute `endsAtEpochMs` timestamps, stopwatch mode, 30s/60s unlock delay with temporary passes (`1/5/10/15` min) outside sessions, and strict mode anti-tamper on Focentia's own Settings/Uninstall screens.
+     - Built a persisted Fisher–Yates shuffle-bag (`MotivationBag.kt`) over 60 bilingual Glory motivational lines (`motivation_bn.xml` / `motivation_en.xml` and `motivation.bn.ts` / `motivation.en.ts`) with `glory_stern.webp` / `glory_calm.webp` assets.
+  3. **Local-Only Privacy & Bilingual Web UI (`frontend/src/features/focus/blocker/`, `appBlocker.ts`):**
+     - `useBlockerConfig` persists `BlockConfig` strictly locally in Dexie `app_preferences` (`distraction_blocker`) without queuing to `sync_queue` or uploading blocked app lists to any server.
+     - `BlockerSettings`, `AppPicker`, `ScheduleEditor`, and `PermissionGuide` render cleanly at 360px/768px/1280px, switch copy dynamically between Bangla (`bn`) and English (`en`), and disable enforcement cleanly on non-Android platforms.
+  4. **Release Packaging (`v1.1.0`, `buildNumber: 10100`):**
+     - Bumped `frontend/package.json` to `1.1.0`, restored `gradle-wrapper.properties` to `gradle-8.14.3-bin.zip`, updated `build_apk_release.mjs` & `PERMISSION_POLICY.md`, added bilingual permission descriptions in `release.config.json`, and signed `Focentia-1.1.0.apk`.

@@ -29,6 +29,10 @@ import { useSubViewBack } from "../../hooks/useSubViewBack";
 interface StopwatchTimerProps {
   onSessionSaved?: () => void;
   onActiveChange?: (isActive: boolean) => void;
+  onStopwatchStart?: () => void;
+  onStopwatchStop?: () => void;
+  armedStatusText?: string | null;
+  reconcileStartedAtEpochMs?: number | null;
 }
 
 type TimerViewMode = "setup" | "active";
@@ -63,6 +67,10 @@ function formatDurationDisplay(totalSeconds: number, lang?: string): string {
 export const StopwatchTimer = memo(function StopwatchTimer({
   onSessionSaved,
   onActiveChange,
+  onStopwatchStart,
+  onStopwatchStop,
+  armedStatusText,
+  reconcileStartedAtEpochMs,
 }: StopwatchTimerProps) {
   const { state, updateState, showToast, navigateTo } = useAppContext();
   const { user } = useAuth();
@@ -178,6 +186,23 @@ export const StopwatchTimer = memo(function StopwatchTimer({
   const startTimeRef = useRef<number | null>(null);
   const accumulatedMsRef = useRef<number>(0);
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const reconciledEpochRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (
+      reconcileStartedAtEpochMs &&
+      reconciledEpochRef.current !== reconcileStartedAtEpochMs &&
+      viewMode === "setup" &&
+      !isRunning
+    ) {
+      reconciledEpochRef.current = reconcileStartedAtEpochMs;
+      const elapsedMs = Math.max(0, Date.now() - reconcileStartedAtEpochMs);
+      accumulatedMsRef.current = elapsedMs;
+      setElapsedSeconds(Math.floor(elapsedMs / 1000));
+      setViewMode("active");
+      setIsRunning(true);
+    }
+  }, [reconcileStartedAtEpochMs, viewMode, isRunning]);
 
   // Notify parent of active view state
   useEffect(() => {
@@ -290,6 +315,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
   const handleStartFromSetup = () => {
     setViewMode("active");
     setIsRunning(true);
+    onStopwatchStart?.();
   };
 
   const handleStart = () => {
@@ -306,6 +332,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     setElapsedSeconds(0);
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
+    onStopwatchStop?.();
   };
 
   const handleBackAttempt = useCallback(() => {
@@ -358,6 +385,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     startTimeRef.current = null;
     setShowExitConfirm(false);
     setViewMode("setup");
+    onStopwatchStop?.();
   };
 
   const handleSaveAndStop = async () => {
@@ -372,6 +400,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     }
 
     setIsRunning(false);
+    onStopwatchStop?.();
 
     // Precise minutes calculation for database storage
     const durationMinutes = Math.round((elapsedSeconds / 60) * 100) / 100;
@@ -452,6 +481,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
     setViewMode("active");
+    onStopwatchStart?.();
     setTimeout(() => {
       setIsRunning(true);
     }, 100);
@@ -615,8 +645,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           </div>
         </div>
 
-        {/* Optical spacing balance on bottom */}
+          {/* Optical spacing balance on bottom */}
         <div className="h-6 shrink-0 pointer-events-none" />
+        {armedStatusText && (
+          <p className="text-center text-xs text-[var(--color-muted-foreground)] pb-4">
+            {armedStatusText}
+          </p>
+        )}
 
         {/* Exit / Save Prompt Modal */}
         {exitConfirmAnim.shouldRender && typeof document !== "undefined" && createPortal(

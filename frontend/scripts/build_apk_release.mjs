@@ -122,11 +122,8 @@ for (const line of (aaptRes.stdout || '').split(/\r?\n/)) {
 }
 
 const forbiddenReleasePerms = new Set([
-  'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.PACKAGE_USAGE_STATS',
   'android.permission.ACCESS_NOTIFICATION_POLICY',
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
   'android.permission.READ_CALL_LOG',
@@ -152,9 +149,28 @@ const mergedManifestPath = path.join(
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   if (mergedXml.includes('FocentiaAccessibilityService') && mergedXml.includes('<service')) {
-    console.error('[APK Release] AccessibilityService <service> declaration must not be in release manifest!');
+    console.error('[APK Release] Legacy FocentiaAccessibilityService <service> declaration must not be in release manifest!');
     process.exit(1);
   }
+}
+
+const blockAccessibilityCfgPath = path.join(
+  androidDir,
+  'app',
+  'src',
+  'main',
+  'res',
+  'xml',
+  'block_accessibility_config.xml'
+);
+if (!fs.existsSync(blockAccessibilityCfgPath)) {
+  console.error('[APK Release] Missing res/xml/block_accessibility_config.xml!');
+  process.exit(1);
+}
+const blockAccessibilityXml = fs.readFileSync(blockAccessibilityCfgPath, 'utf8');
+if (!blockAccessibilityXml.includes('android:canRetrieveWindowContent="false"')) {
+  console.error('[APK Release] block_accessibility_config.xml must enforce android:canRetrieveWindowContent="false"!');
+  process.exit(1);
 }
 
 // Keep user-relevant Android permissions (exclude AndroidX internal signature permission)

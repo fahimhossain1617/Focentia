@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="blocker_bg">#0A0E1A</color>
+    <color name="blocker_fg">#F5F7FA</color>
+    <color name="blocker_muted">#94A3B8</color>
+    <color name="blocker_primary">#3B82F6</color>
+    <color name="blocker_on_primary">#FFFFFF</color>
+    <color name="blocker_divider">#1F2937</color>
+</resources>

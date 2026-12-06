@@ -4,16 +4,11 @@
 
     <!--
         Future native feature permissions (debug-only until implemented):
-        - SYSTEM_ALERT_WINDOW: floating Glory overlay
-        - PACKAGE_USAGE_STATS: Focus Mode distraction detector
+        - PACKAGE_USAGE_STATS: Focus Mode usage stats
         - ACCESS_NOTIFICATION_POLICY: Focus Mode Do Not Disturb
-        - FOREGROUND_SERVICE / FOREGROUND_SERVICE_SPECIAL_USE: active Focus Mode monitor
     -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 </manifest>

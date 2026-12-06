@@ -188,6 +188,34 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     isWorkRef.current = true;
   }, [clearTimer]);
 
+  const resumeFromEpoch = useCallback(
+    (endsAtEpochMs: number, startedAtEpochMs?: number | null): boolean => {
+      const now = Date.now();
+      const remainingMs = endsAtEpochMs - now;
+      if (!Number.isFinite(endsAtEpochMs) || remainingMs <= 0) {
+        return false;
+      }
+      const remainingSec = Math.max(1, Math.ceil(remainingMs / 1000));
+      const totalSec =
+        startedAtEpochMs && startedAtEpochMs < endsAtEpochMs
+          ? Math.max(remainingSec, Math.round((endsAtEpochMs - startedAtEpochMs) / 1000))
+          : remainingSec;
+
+      clearTimer();
+      setWorkMinutes(Math.max(1, Math.round(totalSec / 60)));
+      setTotal(totalSec);
+      setRemaining(remainingSec);
+      setIsWork(true);
+      isWorkRef.current = true;
+      targetEndTimeRef.current = endsAtEpochMs;
+      hasCompletedRef.current = false;
+      setIsRunning(true);
+      intervalRef.current = setInterval(tick, 250);
+      return true;
+    },
+    [clearTimer, tick]
+  );
+
   // Derived values
   const minutes = Math.floor(remaining / 60);
   const seconds = remaining % 60;
@@ -219,5 +247,6 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     switchToWork,
     skipBreak,
     setPreset,
+    resumeFromEpoch,
   };
 }

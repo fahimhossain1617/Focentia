@@ -1,12 +1,23 @@
 import { WebPlugin } from "@capacitor/core";
 import type {
+  AppIconResult,
+  BlockConfig,
+  BlockPermissionStatus,
+  BlockState,
+  EndBlockSessionResult,
   FocentiaNativePlugin,
   FocentiaStubResult,
   ForegroundAppResult,
+  InstalledAppsResult,
+  OpenSettingsResult,
   PermissionsStatusResult,
   PermissionSettingType,
   ReelsCountResult,
+  RequestNotificationPermissionResult,
+  SaveBlockConfigResult,
   ShowOverlayOptions,
+  StartBlockSessionOptions,
+  StartBlockSessionResult,
   StartFocusModeOptions,
   StartReelsCounterOptions,
 } from "./definitions";
@@ -70,5 +81,68 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
 
   async openPermissionSettings(_options: { type: PermissionSettingType }): Promise<FocentiaStubResult> {
     return { implemented: false };
+  }
+
+  async getInstalledApps(_options?: { includeIcons?: boolean }): Promise<InstalledAppsResult> {
+    return { apps: [] };
+  }
+
+  async getAppIcon(_options: { packageName: string }): Promise<AppIconResult> {
+    return { iconBase64: null };
+  }
+
+  async saveBlockConfig(_options: { config: BlockConfig }): Promise<SaveBlockConfigResult> {
+    return { saved: false };
+  }
+
+  async getBlockState(): Promise<BlockState> {
+    return {
+      armed: false,
+      sessionActive: false,
+      sessionEndsAtEpochMs: null,
+      sessionMode: null,
+      sessionStartedAtEpochMs: null,
+      schedulesActiveNow: false,
+      passes: {},
+      serviceConnected: false,
+    };
+  }
+
+  async startSession(_options: StartBlockSessionOptions): Promise<StartBlockSessionResult> {
+    return { started: false };
+  }
+
+  async endSession(): Promise<EndBlockSessionResult> {
+    return { ended: false };
+  }
+
+  async getBlockPermissionStatus(): Promise<BlockPermissionStatus> {
+    return {
+      accessibility: false,
+      overlay: false,
+      notifications: false,
+      batteryOptimizationIgnored: false,
+      restrictedSettingsLikelyNeeded: false,
+    };
+  }
+
+  async openAccessibilitySettings(): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
+  async openOverlaySettings(): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
+  async openAppDetailsSettings(): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
+  async openBatterySettings(_options?: { oemAutostart?: boolean }): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
+  async requestNotificationPermission(): Promise<RequestNotificationPermissionResult> {
+    return { granted: false };
   }
 }

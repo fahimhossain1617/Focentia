@@ -1,19 +1,51 @@
 package com.focentia.app
 
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import com.focentia.app.blocker.AppBlockAccessibilityService
+import com.focentia.app.blocker.BlockAlarmScheduler
+import com.focentia.app.blocker.BlockConfigCodec
+import com.focentia.app.blocker.BlockEvaluator
+import com.focentia.app.blocker.BlockRulesStore
+import com.focentia.app.blocker.SystemAppFilter
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import java.util.TimeZone
+import java.util.concurrent.Executors
 
 /**
  * FocentiaNative
  *
- * Local Capacitor plugin skeleton for future native Android productivity features.
- * All methods currently return `{ implemented: false }` without altering system state.
+ * Capacitor plugin providing native Distraction Blocker APIs alongside
+ * future native productivity stubs.
  */
-@CapacitorPlugin(name = "FocentiaNative")
+@CapacitorPlugin(
+    name = "FocentiaNative",
+    permissions = [
+        Permission(
+            alias = "notifications",
+            strings = [Manifest.permission.POST_NOTIFICATIONS]
+        )
+    ]
+)
 class FocentiaNativePlugin : Plugin() {
+
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val store by lazy { BlockRulesStore(context) }
 
     private fun resolveStub(call: PluginCall) {
         val ret = JSObject()
@@ -21,52 +53,35 @@ class FocentiaNativePlugin : Plugin() {
         call.resolve(ret)
     }
 
-    /**
-     * Future implementation:
-     * Start a foreground service using UsageStatsManager (queryEvents / queryUsageStats)
-     * and/or FocentiaAccessibilityService to monitor distracted app launches (Instagram,
-     * YouTube, Facebook) during Focus Mode and show a blocking/warning overlay.
-     */
+    override fun handleOnDestroy() {
+        ioExecutor.shutdownNow()
+        super.handleOnDestroy()
+    }
+
+    // =========================================================================
+    // Existing stubs (preserved)
+    // =========================================================================
+
     @PluginMethod
     fun startFocusMode(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Stop the Focus Mode monitoring ForegroundService and dismiss any active warning overlay.
-     */
     @PluginMethod
     fun stopFocusMode(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Use NotificationManager.isNotificationPolicyAccessGranted and
-     * NotificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
-     * to enable Do Not Disturb during study sessions.
-     */
     @PluginMethod
     fun enableDoNotDisturb(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Restore the previous interruption filter via
-     * NotificationManager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL).
-     */
     @PluginMethod
     fun disableDoNotDisturb(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Query UsageStatsManager.queryEvents(...) over the recent window to identify
-     * the current foreground package name (requires PACKAGE_USAGE_STATS permission).
-     */
     @PluginMethod
     fun getForegroundApp(call: PluginCall) {
         val ret = JSObject()
@@ -75,48 +90,26 @@ class FocentiaNativePlugin : Plugin() {
         call.resolve(ret)
     }
 
-    /**
-     * Future implementation:
-     * Use WindowManager with WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-     * (and Settings.canDrawOverlays check) to display the floating "Glory" AI notch/orb overlay.
-     */
     @PluginMethod
     fun showOverlay(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Remove the floating Glory overlay view cleanly via WindowManager.removeViewImmediate(...).
-     */
     @PluginMethod
     fun hideOverlay(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Activate scroll/view-event tracking inside FocentiaAccessibilityService
-     * (AccessibilityEvent.TYPE_VIEW_SCROLLED) for short-form video feeds (Reels/Shorts).
-     */
     @PluginMethod
     fun startReelsCounter(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Pause/disable short-form video scroll counting in FocentiaAccessibilityService.
-     */
     @PluginMethod
     fun stopReelsCounter(call: PluginCall) {
         resolveStub(call)
     }
 
-    /**
-     * Future implementation:
-     * Read the persisted/in-memory reels scroll counter tracked by FocentiaAccessibilityService.
-     */
     @PluginMethod
     fun getReelsCount(call: PluginCall) {
         val ret = JSObject()
@@ -125,12 +118,6 @@ class FocentiaNativePlugin : Plugin() {
         call.resolve(ret)
     }
 
-    /**
-     * Future implementation:
-     * Inspect special Android permission states via AppOpsManager (PACKAGE_USAGE_STATS),
-     * Settings.canDrawOverlays (SYSTEM_ALERT_WINDOW), NotificationManager.isNotificationPolicyAccessGranted
-     * (ACCESS_NOTIFICATION_POLICY), and AccessibilityManager (AccessibilityService enabled).
-     */
     @PluginMethod
     override fun checkPermissions(call: PluginCall) {
         val ret = JSObject()
@@ -144,14 +131,350 @@ class FocentiaNativePlugin : Plugin() {
         call.resolve(ret)
     }
 
-    /**
-     * Future implementation:
-     * Launch the matching Android system settings screen via Intent:
-     * Settings.ACTION_USAGE_ACCESS_SETTINGS, Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-     * Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, or Settings.ACTION_ACCESSIBILITY_SETTINGS.
-     */
     @PluginMethod
     fun openPermissionSettings(call: PluginCall) {
         resolveStub(call)
+    }
+
+    // =========================================================================
+    // Distraction Blocker Plugin API
+    // =========================================================================
+
+    @PluginMethod
+    fun getInstalledApps(call: PluginCall) {
+        val includeIcons = call.getBoolean("includeIcons", false) ?: false
+        ioExecutor.execute {
+            try {
+                val entries = SystemAppFilter.getLaunchableUserApps(context, includeIcons)
+                val arr = JSArray()
+                for (entry in entries) {
+                    val item = JSObject().apply {
+                        put("packageName", entry.packageName)
+                        put("label", entry.label)
+                        if (entry.iconBase64 != null) {
+                            put("iconBase64", entry.iconBase64)
+                        }
+                    }
+                    arr.put(item)
+                }
+                val ret = JSObject().apply {
+                    put("apps", arr)
+                }
+                call.resolve(ret)
+            } catch (err: Throwable) {
+                call.reject("ERR_GET_INSTALLED_APPS", err.message ?: "Failed to query apps")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun getAppIcon(call: PluginCall) {
+        val pkg = call.getString("packageName")?.trim().orEmpty()
+        if (pkg.isEmpty()) {
+            call.reject("ERR_INVALID_PACKAGE", "packageName is required")
+            return
+        }
+        ioExecutor.execute {
+            try {
+                val icon = SystemAppFilter.encodeAppIconBase64(context.packageManager, pkg)
+                val ret = JSObject().apply {
+                    put("iconBase64", icon ?: JSObject.NULL)
+                }
+                call.resolve(ret)
+            } catch (_: Throwable) {
+                val ret = JSObject().apply {
+                    put("iconBase64", JSObject.NULL)
+                }
+                call.resolve(ret)
+            }
+        }
+    }
+
+    @PluginMethod
+    fun saveBlockConfig(call: PluginCall) {
+        val configObj = call.getObject("config")
+        if (configObj == null) {
+            call.reject("ERR_INVALID_CONFIG", "Missing config object")
+            return
+        }
+        try {
+            val cfg = BlockConfigCodec.fromJson(configObj)
+            store.saveConfig(cfg)
+            BlockAlarmScheduler.reconcile(context)
+            if (BlockEvaluator.isAnyRuleArmed(cfg, System.currentTimeMillis())) {
+                activity?.runOnUiThread {
+                    AppBlockAccessibilityService.instance?.evaluateCurrentForegroundNow()
+                }
+            }
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_SAVE_BLOCK_CONFIG", err.message ?: "Failed to save block config")
+        }
+    }
+
+    @PluginMethod
+    fun getBlockState(call: PluginCall) {
+        try {
+            val now = System.currentTimeMillis()
+            store.purgeExpired(now)
+            val cfg = store.loadConfig(now)
+            val passes = store.loadPasses(now)
+            val sessionActive = BlockEvaluator.isSessionActive(cfg, now)
+            val schedulesActiveNow = BlockEvaluator.isAnyScheduleActive(cfg, now, TimeZone.getDefault())
+            val armed = BlockEvaluator.isAnyRuleArmed(cfg, now)
+
+            val passesObj = JSObject()
+            for ((pkg, exp) in passes) {
+                passesObj.put(pkg, exp)
+            }
+
+            val ret = JSObject().apply {
+                put("armed", armed)
+                put("sessionActive", sessionActive)
+                put("sessionEndsAtEpochMs", cfg.session.endsAtEpochMs ?: JSObject.NULL)
+                put("sessionMode", cfg.session.mode)
+                put("sessionStartedAtEpochMs", cfg.session.startedAtEpochMs ?: JSObject.NULL)
+                put("schedulesActiveNow", schedulesActiveNow)
+                put("passes", passesObj)
+                put(
+                    "serviceConnected",
+                    AppBlockAccessibilityService.instance != null ||
+                        (store.isServiceConnected() && SystemAppFilter.isAccessibilityServiceEnabled(context))
+                )
+            }
+            call.resolve(ret)
+        } catch (err: Throwable) {
+            call.reject("ERR_GET_BLOCK_STATE", err.message ?: "Failed to read block state")
+        }
+    }
+
+    @PluginMethod
+    fun startSession(call: PluginCall) {
+        try {
+            val mode = call.getString("mode") ?: "countdown"
+            val endsAtRaw = call.data.opt("endsAtEpochMs")
+            val endsAtEpochMs: Long? = when (endsAtRaw) {
+                is Number -> endsAtRaw.toLong()
+                else -> null
+            }
+            store.startSession(endsAtEpochMs = endsAtEpochMs, mode = mode)
+            BlockAlarmScheduler.reconcile(context)
+            activity?.runOnUiThread {
+                AppBlockAccessibilityService.instance?.evaluateCurrentForegroundNow()
+            }
+            call.resolve(JSObject().put("started", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_START_SESSION", err.message ?: "Failed to start block session")
+        }
+    }
+
+    @PluginMethod
+    fun endSession(call: PluginCall) {
+        try {
+            store.endSession()
+            BlockAlarmScheduler.reconcile(context)
+            call.resolve(JSObject().put("ended", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_END_SESSION", err.message ?: "Failed to end block session")
+        }
+    }
+
+    @PluginMethod
+    fun getBlockPermissionStatus(call: PluginCall) {
+        try {
+            val accessibility = SystemAppFilter.isAccessibilityServiceEnabled(context)
+            val overlay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Settings.canDrawOverlays(context)
+            } else {
+                true
+            }
+            val notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            val batteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+            } else {
+                true
+            }
+            val restrictedNeeded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !accessibility
+
+            val ret = JSObject().apply {
+                put("accessibility", accessibility)
+                put("overlay", overlay)
+                put("notifications", notifications)
+                put("batteryOptimizationIgnored", batteryIgnored)
+                put("restrictedSettingsLikelyNeeded", restrictedNeeded)
+                put("manufacturer", Build.MANUFACTURER ?: "")
+                put("sdkInt", Build.VERSION.SDK_INT)
+            }
+            call.resolve(ret)
+        } catch (err: Throwable) {
+            call.reject("ERR_PERMISSION_STATUS", err.message ?: "Failed to check permissions")
+        }
+    }
+
+    @PluginMethod
+    fun openAccessibilitySettings(call: PluginCall) {
+        val opened = launchFirstAvailableIntent(
+            listOf(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        )
+        call.resolve(JSObject().put("opened", opened))
+    }
+
+    @PluginMethod
+    fun openOverlaySettings(call: PluginCall) {
+        val intents = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            intents.add(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}")
+                )
+            )
+        }
+        intents.add(appDetailsIntent())
+        call.resolve(JSObject().put("opened", launchFirstAvailableIntent(intents)))
+    }
+
+    @PluginMethod
+    fun openAppDetailsSettings(call: PluginCall) {
+        val opened = launchFirstAvailableIntent(listOf(appDetailsIntent()))
+        call.resolve(JSObject().put("opened", opened))
+    }
+
+    @PluginMethod
+    fun openBatterySettings(call: PluginCall) {
+        val preferOemAutostart = call.getBoolean("oemAutostart", false) ?: false
+        val intents = mutableListOf<Intent>()
+
+        if (preferOemAutostart) {
+            intents.addAll(buildOemAutostartIntents())
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            intents.add(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:${context.packageName}")
+                )
+            )
+            intents.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+        intents.add(appDetailsIntent())
+
+        call.resolve(JSObject().put("opened", launchFirstAvailableIntent(intents)))
+    }
+
+    @PluginMethod
+    fun requestNotificationPermission(call: PluginCall) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val granted = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            call.resolve(JSObject().put("granted", granted))
+            return
+        }
+        if (getPermissionState("notifications") == PermissionState.GRANTED) {
+            call.resolve(JSObject().put("granted", true))
+            return
+        }
+        requestPermissionForAlias("notifications", call, "notificationsPermissionCallback")
+    }
+
+    @PermissionCallback
+    private fun notificationsPermissionCallback(call: PluginCall) {
+        val granted = getPermissionState("notifications") == PermissionState.GRANTED ||
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        call.resolve(JSObject().put("granted", granted))
+    }
+
+    private fun appDetailsIntent(): Intent =
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        )
+
+    private fun buildOemAutostartIntents(): List<Intent> {
+        val brand = (Build.MANUFACTURER ?: "").lowercase()
+        val list = mutableListOf<Intent>()
+        if (brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco")) {
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                    )
+                )
+            )
+        }
+        if (brand.contains("oppo") || brand.contains("realme")) {
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.coloros.safecenter",
+                        "com.coloros.safecenter.permission.startup.StartupAppListActivity"
+                    )
+                )
+            )
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.oplus.safecenter",
+                        "com.oplus.safecenter.permission.startup.StartupAppListActivity"
+                    )
+                )
+            )
+        }
+        if (brand.contains("vivo")) {
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.iqoo.secure",
+                        "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"
+                    )
+                )
+            )
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.vivo.permissionmanager",
+                        "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"
+                    )
+                )
+            )
+        }
+        if (brand.contains("infinix") || brand.contains("tecno") || brand.contains("itel")) {
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.transsion.phonemaster",
+                        "com.cyin.himgr.autostart.AutoStartActivity"
+                    )
+                )
+            )
+        }
+        if (brand.contains("samsung")) {
+            list.add(
+                Intent().setComponent(
+                    ComponentName(
+                        "com.samsung.android.lool",
+                        "com.samsung.android.sm.ui.battery.BatteryActivity"
+                    )
+                )
+            )
+        }
+        return list
+    }
+
+    private fun launchFirstAvailableIntent(intents: List<Intent>): Boolean {
+        val host = activity ?: context
+        for (intent in intents) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (intent.resolveActivity(context.packageManager) != null) {
+                    host.startActivity(intent)
+                    return true
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return false
     }
 }

@@ -1,0 +1,49 @@
+.fadeIn {
+  animation: blockerFadeIn 180ms ease-out both;
+}
+
+@keyframes blockerFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fadeIn {
+    animation: none;
+  }
+}
+
+/* Restore accessible keyboard focus indicator cleanly using existing focus token */
+.focusRing:focus-visible {
+  outline: 2px solid var(--color-accent) !important;
+  outline-offset: 2px !important;
+}
+
+.banglaBody {
+  line-height: 1.55;
+}
+
+/* Override global.css !important h1/h2 sizes so blocker headers match Focus Mode scale */
+.headerTitle {
+  font-size: 20px !important;
+  line-height: 1.3 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+}
+
+@media (min-width: 640px) {
+  .headerTitle {
+    font-size: 24px !important;
+  }
+}
+
+.sectionHeading {
+  font-size: 16px !important;
+  line-height: 1.4 !important;
+  font-weight: 600 !important;
+  letter-spacing: normal !important;
+}

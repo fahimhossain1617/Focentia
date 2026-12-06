@@ -77,6 +77,7 @@ export interface DexieAppPreferences {
   lang?: string;
   notifPreferences?: any;
   calendarPreferences?: any;
+  blockerConfig?: unknown;
   updatedAt: string;
 }
 
