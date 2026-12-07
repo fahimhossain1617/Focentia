@@ -37,12 +37,14 @@ import { motion } from "framer-motion";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import StopwatchTimer from "../focus/StopwatchTimer";
-import { BlockerSettings } from "../../features/focus/blocker/BlockerSettings";
-import { useBlockerConfig } from "../../features/focus/blocker/useBlockerConfig";
+import { BlockerPage } from "../../features/focus/blocker/BlockerPage";
+import { SetupSheet } from "../../features/focus/blocker/SetupSheet";
+import { AppPickerSheet } from "../../features/focus/blocker/AppPickerSheet";
+import { useBlocker } from "../../features/focus/blocker/useBlocker";
 import {
-  formatArmedStatus,
+  BLOCKER_STRINGS,
+  formatFocusChipBlocked,
 } from "../../features/focus/blocker/blockerStrings";
-import type { BlockerLang } from "../../features/focus/blocker/types";
 
 
 type SessionPhase = "setup" | "focus_active" | "break_selection" | "break_active" | "break_completed";
@@ -93,16 +95,22 @@ export default function FocusPage() {
   const [isDeepFocus, setIsDeepFocus] = useState(false);
   const [showDurationError, setShowDurationError] = useState(false);
   const [showBlockerSettings, setShowBlockerSettings] = useState(false);
+  const [openBlockerSetupOnMount, setOpenBlockerSetupOnMount] = useState(false);
+  const [inlineSetupOpen, setInlineSetupOpen] = useState(false);
+  const [inlinePickerOpen, setInlinePickerOpen] = useState(false);
   const [reconcileStopwatchStartedAt, setReconcileStopwatchStartedAt] = useState<number | null>(null);
 
-  const blockerLang: BlockerLang = state.lang === "en" ? "en" : "bn";
-  const blocker = useBlockerConfig();
+  const onRemoteFocusEndedRef = useRef<() => void>(() => {});
+  const blocker = useBlocker({
+    onSaved: () => showToast(BLOCKER_STRINGS.savedToast, "success"),
+    onFocusEndedFromBlockScreen: () => onRemoteFocusEndedRef.current(),
+  });
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
   const reconciledNativeSessionRef = useRef<string | null>(null);
 
-  const armedStatusText = blocker.isBlockingArmed
-    ? formatArmedStatus(blocker.armedAppCount, blockerLang)
+  const armedStatusText = blocker.isFocusBlockingReady
+    ? formatFocusChipBlocked(blocker.config.focusApps.length)
     : null;
 
   // Custom Task History (synced with Supabase state & local fallback)
@@ -232,7 +240,7 @@ export default function FocusPage() {
     setActiveSessionId(null);
     setIsDeepFocus(false);
     setSessionPhase("break_selection");
-    void blockerRef.current.endFocusBlockSession();
+    void blockerRef.current.syncFocusPhase("break", 0);
 
     try {
       confetti({
@@ -256,6 +264,7 @@ export default function FocusPage() {
     const duration = selectedBreakDurationRef.current || 5;
     addBreakTime(duration, lastCompletedSessionIdRef.current || undefined);
     setSessionPhase("break_completed");
+    void blockerRef.current.syncFocusStop();
 
     try {
       confetti({
@@ -279,6 +288,23 @@ export default function FocusPage() {
     onWorkComplete: handleWorkComplete,
     onBreakComplete: handleBreakComplete,
   });
+
+  onRemoteFocusEndedRef.current = () => {
+    if (sessionPhaseRef.current === "focus_active") {
+      const sid = activeSessionIdRef.current;
+      const elapsedMins = Math.round((timer.elapsedSeconds / 60) * 100) / 100;
+      if (sid) {
+        endFocusSession(sid, elapsedMins, false, timer.elapsedSeconds);
+      }
+      unregisterFocusLock();
+      setActiveSessionId(null);
+      timer.reset();
+      setIsDeepFocus(false);
+      setShowEarlyExitModal(false);
+      setSessionPhase("setup");
+      showToast("ফোকাস সেশন শেষ করা হয়েছে", "info");
+    }
+  };
 
   const timerWorkMinutesRef = useRef(timer.workMinutes);
   timerWorkMinutesRef.current = timer.workMinutes;
@@ -402,9 +428,9 @@ export default function FocusPage() {
             timer.start(mins);
           }, 150);
 
-          void blockerRef.current.startFocusBlockSession({
-            endsAtEpochMs: Date.now() + mins * 60_000,
-            mode: "countdown",
+          void blockerRef.current.syncFocusStart({
+            endsAtMillis: Date.now() + mins * 60_000,
+            startedAtMillis: Date.now(),
           });
 
           showToast(
@@ -494,9 +520,9 @@ export default function FocusPage() {
     setSelectedTask({ id: selectedTask.id, name: finalTaskName, category: finalCategory });
     setSessionPhase("focus_active");
     timer.start(effectiveDuration);
-    void blocker.startFocusBlockSession({
-      endsAtEpochMs: Date.now() + effectiveDuration * 60_000,
-      mode: "countdown",
+    void blocker.syncFocusStart({
+      endsAtMillis: Date.now() + effectiveDuration * 60_000,
+      startedAtMillis: Date.now(),
     });
   };
 
@@ -545,25 +571,28 @@ export default function FocusPage() {
     subViewName: "focus-blocker",
     page: "focus",
     hash: "#focus/blocker",
-    onBack: () => setShowBlockerSettings(false),
+    onBack: () => {
+      setShowBlockerSettings(false);
+      setOpenBlockerSetupOnMount(false);
+    },
   });
 
-  // Reconcile UI timer if app was reopened while a native Focus/Stopwatch block session is still running
+  // Reconcile UI timer if app was reopened while a native Focus/Stopwatch session is still running
   useEffect(() => {
     if (blocker.isLoading || !blocker.isAndroidSupported) return;
     if (sessionPhase !== "setup" || activeSessionId) return;
-    const bs = blocker.blockState;
-    if (!bs.sessionActive) return;
+    const fs = blocker.focusState;
+    if (!fs.active || !blocker.isFocusSessionLive) return;
 
-    const sessionKey = `${bs.sessionMode || "countdown"}:${bs.sessionStartedAtEpochMs || 0}:${bs.sessionEndsAtEpochMs || 0}`;
+    const sessionKey = `${fs.phase}:${fs.startedAtMillis}:${fs.endsAtMillis}`;
     if (reconciledNativeSessionRef.current === sessionKey) return;
     reconciledNativeSessionRef.current = sessionKey;
 
-    if (bs.sessionMode === "stopwatch" && bs.sessionStartedAtEpochMs) {
+    if (fs.endsAtMillis === 0 && fs.startedAtMillis > 0) {
       setFocusTab("timer");
-      setReconcileStopwatchStartedAt(bs.sessionStartedAtEpochMs);
-    } else if (bs.sessionEndsAtEpochMs && bs.sessionEndsAtEpochMs > Date.now()) {
-      const resumed = timer.resumeFromEpoch(bs.sessionEndsAtEpochMs, bs.sessionStartedAtEpochMs);
+      setReconcileStopwatchStartedAt(fs.startedAtMillis);
+    } else if (fs.endsAtMillis > Date.now() && fs.phase === "focus") {
+      const resumed = timer.resumeFromEpoch(fs.endsAtMillis, fs.startedAtMillis || null);
       if (resumed) {
         const fallbackName = state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session";
         setSelectedTask((prev) => ({
@@ -571,14 +600,15 @@ export default function FocusPage() {
           name: prev.name || fallbackName,
           category: prev.category || "",
         }));
-        setActiveSessionId(`resumed_${bs.sessionStartedAtEpochMs || Date.now()}`);
+        setActiveSessionId(`resumed_${fs.startedAtMillis || Date.now()}`);
         setSessionPhase("focus_active");
       }
     }
   }, [
     blocker.isLoading,
     blocker.isAndroidSupported,
-    blocker.blockState,
+    blocker.focusState,
+    blocker.isFocusSessionLive,
     sessionPhase,
     activeSessionId,
     timer,
@@ -636,7 +666,7 @@ export default function FocusPage() {
       }
     }
     unregisterFocusLock();
-    void blocker.endFocusBlockSession();
+    void blocker.syncFocusStop();
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -662,7 +692,7 @@ export default function FocusPage() {
       );
     }
     unregisterFocusLock();
-    void blocker.endFocusBlockSession();
+    void blocker.syncFocusStop();
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -693,6 +723,7 @@ export default function FocusPage() {
     selectedBreakDurationRef.current = durationMins;
     timer.startBreak(durationMins);
     setSessionPhase("break_active");
+    void blocker.syncFocusPhase("break", Date.now() + durationMins * 60_000);
   };
 
   const handleSkipBreak = () => {
@@ -701,6 +732,7 @@ export default function FocusPage() {
       addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
     }
     timer.skipBreak();
+    void blocker.syncFocusStop();
     setSessionPhase("setup");
     setSelectedTask({ name: "", category: "" });
     setCompletedSessionData(null);
@@ -712,6 +744,7 @@ export default function FocusPage() {
       addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
     }
     timer.skipBreak();
+    void blocker.syncFocusStop();
     setSessionPhase("setup");
     setSelectedTask({ name: "", category: "" });
     setCompletedSessionData(null);
@@ -963,24 +996,13 @@ export default function FocusPage() {
   if (showBlockerSettings && sessionPhase === "setup") {
     return (
       <div className="motion-page max-w-6xl mx-auto w-full pb-14">
-        <BlockerSettings
-          lang={blockerLang}
-          isAndroidSupported={blocker.isAndroidSupported}
-          config={blocker.config}
-          permissions={blocker.permissions}
-          blockState={blocker.blockState}
-          onBack={() => setShowBlockerSettings(false)}
-          onRefreshPermissions={blocker.refreshPermissions}
-          onSetEnabled={blocker.setEnabled}
-          onSetBlockedPackages={blocker.setBlockedPackages}
-          onSetBlockDuringFocusSession={blocker.setBlockDuringFocusSession}
-          onSetAlwaysOn={blocker.setAlwaysOn}
-          onUpsertSchedule={blocker.upsertSchedule}
-          onDeleteSchedule={blocker.deleteSchedule}
-          onToggleSchedule={blocker.toggleSchedule}
-          onSetUnlockDelay={blocker.setUnlockDelay}
-          onSetPassMinutes={blocker.setPassMinutes}
-          onSetStrictMode={blocker.setStrictMode}
+        <BlockerPage
+          blocker={blocker}
+          initialOpenSetup={openBlockerSetupOnMount}
+          onBack={() => {
+            setShowBlockerSettings(false);
+            setOpenBlockerSetupOnMount(false);
+          }}
         />
       </div>
     );
@@ -1023,18 +1045,19 @@ export default function FocusPage() {
               <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
                 <button
                   type="button"
-                  onClick={() => setShowBlockerSettings(true)}
+                  onClick={() => {
+                    setOpenBlockerSetupOnMount(false);
+                    setShowBlockerSettings(true);
+                  }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[#F7FAFE] hover:bg-[#EAF1FB] border-[#DCE5F0] text-[#223A5E] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] dark:border-white/10 dark:text-slate-100"
                 >
-                  {blocker.isBlockingArmed && (
+                  {blocker.isBlockerHealthy && (
                     <span
                       aria-hidden="true"
-                      className="w-2 h-2 rounded-full bg-[#223A5E] dark:bg-blue-400 shrink-0"
+                      className="w-2 h-2 rounded-full bg-[var(--color-success)] shrink-0"
                     />
                   )}
-                  <span>
-                    {state.lang === "bn" ? "সোশ্যাল মিডিয়া ব্লকার" : "Social Media Blocker"}
-                  </span>
+                  <span>{BLOCKER_STRINGS.pageTitle}</span>
                   <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
                 </button>
 
@@ -1091,13 +1114,13 @@ export default function FocusPage() {
               armedStatusText={armedStatusText}
               reconcileStartedAtEpochMs={reconcileStopwatchStartedAt}
               onStopwatchStart={() => {
-                void blocker.startFocusBlockSession({
-                  endsAtEpochMs: null,
-                  mode: "stopwatch",
+                void blocker.syncFocusStart({
+                  endsAtMillis: 0,
+                  startedAtMillis: Date.now(),
                 });
               }}
               onStopwatchStop={() => {
-                void blocker.endFocusBlockSession();
+                void blocker.syncFocusStop();
               }}
             />
           ) : (
@@ -1448,6 +1471,27 @@ export default function FocusPage() {
                       <span>•</span> {t.focus.errSelectDuration}
                     </p>
                   )}
+
+                  {blocker.isAndroidSupported && (
+                    <div className="mt-3 flex justify-center">
+                      {blocker.isFocusBlockingReady ? (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted-foreground)]">
+                          {formatFocusChipBlocked(blocker.config.focusApps.length)}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenBlockerSetupOnMount(!blocker.permissions.accessibility);
+                            setShowBlockerSettings(true);
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
+                        >
+                          <span>{BLOCKER_STRINGS.focusChipEnableBlocker}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1611,11 +1655,27 @@ export default function FocusPage() {
                   </div>
                 )}
 
-                {armedStatusText && (
-                  <p className="mt-4 text-xs text-[var(--color-muted-foreground)] text-center">
+                {armedStatusText ? (
+                  <p className="mt-4 text-xs font-semibold text-[var(--color-muted-foreground)] text-center">
                     {armedStatusText}
                   </p>
-                )}
+                ) : blocker.isAndroidSupported ? (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!blocker.permissions.accessibility) {
+                          setInlineSetupOpen(true);
+                        } else {
+                          setInlinePickerOpen(true);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
+                    >
+                      <span>{BLOCKER_STRINGS.focusChipEnableBlocker}</span>
+                    </button>
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>
@@ -2023,6 +2083,31 @@ export default function FocusPage() {
         </div>,
         document.body
       )}
+
+      <SetupSheet
+        isOpen={inlineSetupOpen}
+        permissions={blocker.permissions}
+        onRefreshPermissions={blocker.refreshPermissions}
+        onAccessibilityGranted={() => {
+          void blocker.setEnabled(true);
+          if (blocker.config.focusApps.length === 0) {
+            setInlinePickerOpen(true);
+          }
+        }}
+        onClose={() => setInlineSetupOpen(false)}
+      />
+
+      <AppPickerSheet
+        isOpen={inlinePickerOpen}
+        onClose={() => setInlinePickerOpen(false)}
+        focusApps={blocker.config.focusApps}
+        onSaveFocusApps={(pkgs) => {
+          blocker.setFocusApps(pkgs);
+          if (pkgs.length > 0 && !blocker.config.enabled && blocker.permissions.accessibility) {
+            void blocker.setEnabled(true);
+          }
+        }}
+      />
     </div>
   );
 }

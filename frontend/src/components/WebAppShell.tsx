@@ -48,6 +48,7 @@ import DiaryHome from "./diary/DiaryHome";
 import PageErrorBoundary from "./ui/PageErrorBoundary";
 import SharedNoteStandaloneView from "./workspace/SharedNoteStandaloneView";
 import UpdatePopup from "./update/UpdatePopup";
+import { BlockerWatchdogBanner } from "../features/focus/blocker/BlockerWatchdogBanner";
 
 const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () => void }>> = {
   today: DashboardPage,
@@ -305,6 +306,7 @@ export default function WebAppShell() {
         <div className={`flex-1 ${sidebarCollapsed ? 'md:ml-[76px]' : 'md:ml-[260px]'} w-full min-w-0 h-full min-h-0 flex flex-col overflow-hidden transition-[margin] duration-200 ease-in-out`}>
           {/* Mobile / Compact Header: [ App Icon ] FocusForge ... [ Bell ] */}
           <MobileHeader />
+          <BlockerWatchdogBanner />
 
           {/* Primary Viewport Scroll Container */}
           <main className="flex-1 w-full min-w-0 h-full min-h-0 flex flex-col overflow-y-auto overflow-x-hidden">
