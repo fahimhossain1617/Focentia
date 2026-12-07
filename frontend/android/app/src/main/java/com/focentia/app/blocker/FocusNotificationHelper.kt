@@ -1,0 +1,97 @@
+package com.focentia.app.blocker
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.focentia.app.MainActivity
+import com.focentia.app.R
+
+/**
+ * Shows a subtle ongoing notification ONLY while a Focus session is active (never outside sessions).
+ * Uses standard notifications without requiring FOREGROUND_SERVICE permissions.
+ */
+object FocusNotificationHelper {
+
+    private const val CHANNEL_ID = "focentia_focus_block"
+    private const val NOTIFICATION_ID = 4401
+
+    fun sync(context: Context, config: BlockerConfig, focus: FocusState) {
+        val now = System.currentTimeMillis()
+        if (!config.enabled || !config.focusModeEnabled || config.focusApps.isEmpty() || !BlockEngine.isFocusLive(focus, now)) {
+            cancel(context)
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return
+
+        ensureChannel(context)
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val contentIntent = PendingIntent.getActivity(context, 0, launchIntent, piFlags)
+
+        val countBn = BlockScreenFormatter.toBanglaDigits(config.focusApps.size.toString())
+        val text = if (focus.phase == FocusState.PHASE_BREAK) {
+            "ব্রেক চলছে • $countBn টি অ্যাপ ব্লকড"
+        } else {
+            "ফোকাস চলছে • $countBn টি অ্যাপ ব্লকড"
+        }
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Focentia অ্যাপ ব্লকার")
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(contentIntent)
+            .build()
+
+        try {
+            nm.notify(NOTIFICATION_ID, notification)
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun cancel(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "ফোকাস ব্লকিং",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = "ফোকাস চলাকালীন ব্লক থাকা অ্যাপের স্ট্যাটাস"
+            setShowBadge(false)
+        }
+        nm.createNotificationChannel(channel)
+    }
+}
