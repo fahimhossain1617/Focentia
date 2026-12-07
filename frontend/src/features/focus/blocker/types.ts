@@ -1,33 +1,6 @@
-export type BlockerLang = "bn" | "en";
+export type AppCategory = "social" | "video" | "game" | "browser" | "other";
 
-export type BlockSessionMode = "countdown" | "stopwatch";
-
-export interface BlockSessionConfig {
-  active: boolean;
-  endsAtEpochMs: number | null;
-  mode: BlockSessionMode;
-  startedAtEpochMs: number | null;
-}
-
-export interface BlockSchedule {
-  id: string;
-  /** 0 = Sunday ... 6 = Saturday */
-  days: number[];
-  /** Minutes from local midnight (0..1439) */
-  startMin: number;
-  /** Minutes from local midnight (0..1439). If endMin <= startMin, window crosses midnight. */
-  endMin: number;
-  enabled: boolean;
-}
-
-export interface BlockUnlockConfig {
-  delaySeconds: 30 | 60;
-  passMinutes: 1 | 5 | 10 | 15;
-  strict: boolean;
-}
-
-export interface BlockThemeTokens {
-  isDark: boolean;
+export interface BlockTheme {
   background: string;
   foreground: string;
   muted: string;
@@ -35,50 +8,63 @@ export interface BlockThemeTokens {
   onPrimary: string;
 }
 
-export interface BlockConfig {
-  version: 1;
+export interface BlockSchedule {
+  id: string;
+  name: string;
   enabled: boolean;
-  /** Controls Mode A (block during Focus / Stopwatch sessions). Default true. */
-  blockDuringFocusSession: boolean;
-  blockedPackages: string[];
-  session: BlockSessionConfig;
-  alwaysOn: boolean;
+  /** ISO weekdays: 1 = Monday ... 7 = Sunday */
+  days: number[];
+  /** Minutes from local midnight (0..1439) */
+  startMin: number;
+  /** Minutes from local midnight (0..1439). If endMin <= startMin, crosses midnight. */
+  endMin: number;
+  apps: string[];
+  useFocusApps: boolean;
+}
+
+export interface BlockerConfig {
+  enabled: boolean;
+  focusModeEnabled: boolean;
+  focusApps: string[];
+  alwaysApps: string[];
   schedules: BlockSchedule[];
-  unlock: BlockUnlockConfig;
-  theme: BlockThemeTokens;
-  /** Active UI language synced to native BlockActivity & notifications. */
-  lang: BlockerLang;
+  unblockDuringBreaks: boolean;
+  strictMode: boolean;
+  theme?: BlockTheme;
+}
+
+export interface FocusState {
+  active: boolean;
+  phase: "focus" | "break";
+  /** 0 = stopwatch (no end time) */
+  endsAtMillis: number;
+  startedAtMillis: number;
+}
+
+export interface PermissionStatus {
+  accessibility: boolean;
+  batteryOptimizationIgnored: boolean;
+  notifications: boolean;
+  sdkInt?: number;
+  manufacturer?: string;
 }
 
 export interface InstalledAppInfo {
   packageName: string;
   label: string;
-  iconBase64?: string;
+  iconBase64: string;
+  category: AppCategory;
 }
 
-export interface BlockState {
-  armed: boolean;
-  sessionActive: boolean;
-  sessionEndsAtEpochMs: number | null;
-  sessionMode?: BlockSessionMode | null;
-  sessionStartedAtEpochMs?: number | null;
-  schedulesActiveNow: boolean;
-  passes: Record<string, number>;
-  serviceConnected?: boolean;
+export interface BlockerStateChangedEvent {
+  config: BlockerConfig;
+  focus: FocusState;
+  serviceConnected: boolean;
 }
 
-export interface BlockPermissionStatus {
-  accessibility: boolean;
-  overlay: boolean;
-  notifications: boolean;
-  batteryOptimizationIgnored: boolean;
-  restrictedSettingsLikelyNeeded: boolean;
-  manufacturer?: string;
-  sdkInt?: number;
-}
+export const ALL_ISO_DAYS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
-export const DEFAULT_DARK_THEME_TOKENS: BlockThemeTokens = {
-  isDark: true,
+export const DEFAULT_DARK_BLOCK_THEME: BlockTheme = {
   background: "#0A0E1A",
   foreground: "#F5F7FA",
   muted: "#94A3B8",
@@ -86,8 +72,7 @@ export const DEFAULT_DARK_THEME_TOKENS: BlockThemeTokens = {
   onPrimary: "#FFFFFF",
 };
 
-export const DEFAULT_LIGHT_THEME_TOKENS: BlockThemeTokens = {
-  isDark: false,
+export const DEFAULT_LIGHT_BLOCK_THEME: BlockTheme = {
   background: "#F3F7FC",
   foreground: "#111827",
   muted: "#52627A",
@@ -95,40 +80,30 @@ export const DEFAULT_LIGHT_THEME_TOKENS: BlockThemeTokens = {
   onPrimary: "#FFFFFF",
 };
 
-export function createDefaultBlockConfig(
-  lang: BlockerLang = "bn",
-  isDark = true
-): BlockConfig {
+export function createDefaultBlockerConfig(): BlockerConfig {
   return {
-    version: 1,
     enabled: false,
-    blockDuringFocusSession: true,
-    blockedPackages: [],
-    session: {
-      active: false,
-      endsAtEpochMs: null,
-      mode: "countdown",
-      startedAtEpochMs: null,
-    },
-    alwaysOn: false,
+    focusModeEnabled: true,
+    focusApps: [],
+    alwaysApps: [],
     schedules: [],
-    unlock: {
-      delaySeconds: 30,
-      passMinutes: 5,
-      strict: false,
-    },
-    theme: isDark
-      ? { ...DEFAULT_DARK_THEME_TOKENS }
-      : { ...DEFAULT_LIGHT_THEME_TOKENS },
-    lang,
+    unblockDuringBreaks: false,
+    strictMode: false,
+    theme: { ...DEFAULT_DARK_BLOCK_THEME },
+  };
+}
+
+export function createDefaultFocusState(): FocusState {
+  return {
+    active: false,
+    phase: "focus",
+    endsAtMillis: 0,
+    startedAtMillis: 0,
   };
 }
 
 export function generateScheduleId(): string {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
   return `sched_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -137,10 +112,7 @@ export function generateScheduleId(): string {
 function clampMinutes(value: unknown, fallback = 0): number {
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return fallback;
-  const floored = Math.floor(n);
-  if (floored < 0) return 0;
-  if (floored > 1439) return 1439;
-  return floored;
+  return Math.max(0, Math.min(1439, Math.floor(n)));
 }
 
 export function minutesToHHMM(min: number): string {
@@ -154,118 +126,61 @@ export function hhmmToMinutes(hhmm: string): number {
   if (typeof hhmm !== "string") return 0;
   const match = hhmm.trim().match(/^(\d{1,2}):(\d{1,2})$/);
   if (!match) return 0;
-  const hh = Number.parseInt(match[1], 10);
-  const mm = Number.parseInt(match[2], 10);
-  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
-  const clampedH = Math.min(23, Math.max(0, hh));
-  const clampedM = Math.min(59, Math.max(0, mm));
-  return clampedH * 60 + clampedM;
+  const h = Math.max(0, Math.min(23, Number.parseInt(match[1], 10)));
+  const m = Math.max(0, Math.min(59, Number.parseInt(match[2], 10)));
+  return h * 60 + m;
 }
 
-export function isValidSchedule(schedule: BlockSchedule): boolean {
-  if (!schedule || typeof schedule.id !== "string" || !schedule.id.trim()) {
-    return false;
-  }
-  if (!Array.isArray(schedule.days) || schedule.days.length === 0) {
-    return false;
-  }
-  const validDays = schedule.days.every(
-    (d) => Number.isInteger(d) && d >= 0 && d <= 6
-  );
-  if (!validDays) return false;
-  if (
-    !Number.isInteger(schedule.startMin) ||
-    schedule.startMin < 0 ||
-    schedule.startMin > 1439
-  ) {
-    return false;
-  }
-  if (
-    !Number.isInteger(schedule.endMin) ||
-    schedule.endMin < 0 ||
-    schedule.endMin > 1439
-  ) {
-    return false;
-  }
-  return typeof schedule.enabled === "boolean";
-}
-
-function sanitizeThemeTokens(
-  rawTheme: unknown,
-  fallbackIsDark: boolean
-): BlockThemeTokens {
-  const obj =
-    rawTheme && typeof rawTheme === "object"
-      ? (rawTheme as Record<string, unknown>)
-      : null;
-  const isDark =
-    obj && typeof obj.isDark === "boolean" ? obj.isDark : fallbackIsDark;
-  const defaults = isDark
-    ? DEFAULT_DARK_THEME_TOKENS
-    : DEFAULT_LIGHT_THEME_TOKENS;
-
-  const pickHex = (val: unknown, fallback: string): string => {
-    if (typeof val === "string" && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(val.trim())) {
-      return val.trim();
+function sanitizePackageList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const trimmed = item.trim();
+      if (trimmed) seen.add(trimmed);
     }
-    return fallback;
-  };
-
-  return {
-    isDark,
-    background: pickHex(obj?.background, defaults.background),
-    foreground: pickHex(obj?.foreground, defaults.foreground),
-    muted: pickHex(obj?.muted, defaults.muted),
-    primary: pickHex(obj?.primary, defaults.primary),
-    onPrimary: pickHex(obj?.onPrimary, defaults.onPrimary),
-  };
+  }
+  return Array.from(seen);
 }
 
-export function sanitizeBlockConfig(
-  raw: unknown,
-  fallbackLang: BlockerLang = "bn"
-): BlockConfig {
-  const defaults = createDefaultBlockConfig(fallbackLang, true);
-  if (!raw || typeof raw !== "object") {
-    return defaults;
-  }
+export function sanitizeBlockerConfig(raw: unknown): BlockerConfig {
+  const def = createDefaultBlockerConfig();
+  if (!raw || typeof raw !== "object") return def;
 
   const obj = raw as Record<string, unknown>;
-  const lang: BlockerLang =
-    obj.lang === "en" || obj.lang === "bn" ? obj.lang : fallbackLang;
+  const isLegacyV1 = obj.version === 1 || Array.isArray(obj.blockedPackages);
 
-  const blockedPackagesSet = new Set<string>();
-  if (Array.isArray(obj.blockedPackages)) {
-    for (const pkg of obj.blockedPackages) {
-      if (typeof pkg === "string") {
-        const trimmed = pkg.trim();
-        if (trimmed.length > 0) {
-          blockedPackagesSet.add(trimmed);
-        }
-      }
-    }
-  }
+  const focusApps = Array.isArray(obj.focusApps)
+    ? sanitizePackageList(obj.focusApps)
+    : sanitizePackageList(obj.blockedPackages);
 
-  const rawSession =
-    obj.session && typeof obj.session === "object"
-      ? (obj.session as Record<string, unknown>)
-      : {};
-  const sessionMode: BlockSessionMode =
-    rawSession.mode === "stopwatch" ? "stopwatch" : "countdown";
-  const sessionEndsAt =
-    typeof rawSession.endsAtEpochMs === "number" &&
-    Number.isFinite(rawSession.endsAtEpochMs)
-      ? rawSession.endsAtEpochMs
+  const alwaysApps = Array.isArray(obj.alwaysApps)
+    ? sanitizePackageList(obj.alwaysApps)
+    : isLegacyV1 && obj.alwaysOn === true
+    ? [...focusApps]
+    : [];
+
+  const focusModeEnabled =
+    typeof obj.focusModeEnabled === "boolean"
+      ? obj.focusModeEnabled
+      : typeof obj.blockDuringFocusSession === "boolean"
+      ? obj.blockDuringFocusSession
+      : true;
+
+  const legacyUnlock =
+    obj.unlock && typeof obj.unlock === "object"
+      ? (obj.unlock as Record<string, unknown>)
       : null;
-  const sessionStartedAt =
-    typeof rawSession.startedAtEpochMs === "number" &&
-    Number.isFinite(rawSession.startedAtEpochMs)
-      ? rawSession.startedAtEpochMs
-      : null;
-  const sessionActive =
-    Boolean(rawSession.active) &&
-    (sessionMode === "stopwatch" ||
-      (sessionEndsAt !== null && sessionEndsAt > Date.now()));
+
+  const strictMode =
+    typeof obj.strictMode === "boolean"
+      ? obj.strictMode
+      : typeof legacyUnlock?.strict === "boolean"
+      ? legacyUnlock.strict
+      : false;
+
+  const unblockDuringBreaks =
+    typeof obj.unblockDuringBreaks === "boolean" ? obj.unblockDuringBreaks : false;
 
   const schedules: BlockSchedule[] = [];
   if (Array.isArray(obj.schedules)) {
@@ -274,68 +189,86 @@ export function sanitizeBlockConfig(
       if (!item || typeof item !== "object") continue;
       const s = item as Record<string, unknown>;
       const id =
-        typeof s.id === "string" && s.id.trim()
-          ? s.id.trim()
-          : generateScheduleId();
+        typeof s.id === "string" && s.id.trim() ? s.id.trim() : generateScheduleId();
       if (seenIds.has(id)) continue;
       seenIds.add(id);
 
-      const dayNums = Array.isArray(s.days)
-        ? Array.from(
-            new Set(
-              s.days
-                .map((d) => Number(d))
-                .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-            )
-          ).sort((a, b) => a - b)
-        : [0, 1, 2, 3, 4, 5, 6];
+      const rawDays = Array.isArray(s.days) ? s.days.map((d) => Number(d)) : [...ALL_ISO_DAYS];
+      const hasZero = rawDays.includes(0);
+      const isoDays = Array.from(
+        new Set(
+          rawDays
+            .map((d) => (isLegacyV1 || hasZero ? (d === 0 ? 7 : d) : d))
+            .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+        )
+      ).sort((a, b) => a - b);
 
-      const candidate: BlockSchedule = {
+      const apps = sanitizePackageList(s.apps);
+      const useFocusApps =
+        typeof s.useFocusApps === "boolean" ? s.useFocusApps : apps.length === 0;
+
+      schedules.push({
         id,
-        days: dayNums.length > 0 ? dayNums : [0, 1, 2, 3, 4, 5, 6],
-        startMin: clampMinutes(s.startMin, 480),
-        endMin: clampMinutes(s.endMin, 1260),
+        name: typeof s.name === "string" ? s.name.trim() : "",
         enabled: typeof s.enabled === "boolean" ? s.enabled : true,
-      };
-      if (isValidSchedule(candidate)) {
-        schedules.push(candidate);
-      }
+        days: isoDays.length > 0 ? isoDays : [...ALL_ISO_DAYS],
+        startMin: clampMinutes(s.startMin, 420),
+        endMin: clampMinutes(s.endMin, 1260),
+        apps,
+        useFocusApps,
+      });
     }
   }
 
-  const rawUnlock =
-    obj.unlock && typeof obj.unlock === "object"
-      ? (obj.unlock as Record<string, unknown>)
-      : {};
-  const delaySeconds: 30 | 60 = rawUnlock.delaySeconds === 60 ? 60 : 30;
-  const rawPass = Number(rawUnlock.passMinutes);
-  const passMinutes: 1 | 5 | 10 | 15 =
-    rawPass === 1 || rawPass === 5 || rawPass === 10 || rawPass === 15
-      ? rawPass
-      : 5;
+  let theme: BlockTheme | undefined;
+  if (obj.theme && typeof obj.theme === "object") {
+    const t = obj.theme as Record<string, unknown>;
+    const pick = (v: unknown, fb: string) =>
+      typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : fb;
+    theme = {
+      background: pick(t.background, DEFAULT_DARK_BLOCK_THEME.background),
+      foreground: pick(t.foreground, DEFAULT_DARK_BLOCK_THEME.foreground),
+      muted: pick(t.muted, DEFAULT_DARK_BLOCK_THEME.muted),
+      primary: pick(t.primary, DEFAULT_DARK_BLOCK_THEME.primary),
+      onPrimary: pick(t.onPrimary, DEFAULT_DARK_BLOCK_THEME.onPrimary),
+    };
+  }
 
   return {
-    version: 1,
     enabled: typeof obj.enabled === "boolean" ? obj.enabled : false,
-    blockDuringFocusSession:
-      typeof obj.blockDuringFocusSession === "boolean"
-        ? obj.blockDuringFocusSession
-        : true,
-    blockedPackages: Array.from(blockedPackagesSet),
-    session: {
-      active: sessionActive,
-      endsAtEpochMs: sessionActive ? sessionEndsAt : null,
-      mode: sessionMode,
-      startedAtEpochMs: sessionActive ? sessionStartedAt : null,
-    },
-    alwaysOn: typeof obj.alwaysOn === "boolean" ? obj.alwaysOn : false,
+    focusModeEnabled,
+    focusApps,
+    alwaysApps,
     schedules,
-    unlock: {
-      delaySeconds,
-      passMinutes,
-      strict: typeof rawUnlock.strict === "boolean" ? rawUnlock.strict : false,
-    },
-    theme: sanitizeThemeTokens(obj.theme, true),
-    lang,
+    unblockDuringBreaks,
+    strictMode,
+    theme,
   };
+}
+
+export function sanitizeFocusState(raw: unknown): FocusState {
+  if (!raw || typeof raw !== "object") return createDefaultFocusState();
+  const obj = raw as Record<string, unknown>;
+  const phase = obj.phase === "break" ? "break" : "focus";
+  const endsAtMillis =
+    typeof obj.endsAtMillis === "number" && Number.isFinite(obj.endsAtMillis)
+      ? Math.max(0, Math.floor(obj.endsAtMillis))
+      : 0;
+  const startedAtMillis =
+    typeof obj.startedAtMillis === "number" && Number.isFinite(obj.startedAtMillis)
+      ? Math.max(0, Math.floor(obj.startedAtMillis))
+      : 0;
+  return {
+    active: Boolean(obj.active),
+    phase,
+    endsAtMillis,
+    startedAtMillis,
+  };
+}
+
+export function isFocusLiveNow(focus: FocusState, nowMs = Date.now()): boolean {
+  if (!focus.active) return false;
+  if (focus.endsAtMillis > 0) return nowMs < focus.endsAtMillis;
+  if (focus.startedAtMillis <= 0) return false;
+  return nowMs - focus.startedAtMillis < 8 * 60 * 60 * 1000;
 }

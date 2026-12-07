@@ -13,6 +13,7 @@ import { localDb } from "../services/localDbService";
 import { onboardingStorage } from "../services/onboardingStorage";
 import { accountManager, RememberedAccount } from "../services/accountManager";
 import { cryptoSession } from "../lib/crypto";
+import { appBlocker } from "../lib/native/appBlocker";
 import notificationCenterService from "../services/notificationCenterService";
 import GuestTransitionModal from "../components/auth/GuestTransitionModal";
 import AccountSwitcherModal from "../components/auth/AccountSwitcherModal";
@@ -565,6 +566,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       cryptoSession.lockVault();
       await authService.clearSession();
+      void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
     } catch (err) {
       console.warn("[AuthContext] Logout clear session warning:", err);
     }
@@ -591,6 +593,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         cryptoSession.lockVault();
         await authService.clearSession();
+        void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
       } catch (err) {
         console.warn("[AuthContext] Switch account sign out warning:", err);
       }

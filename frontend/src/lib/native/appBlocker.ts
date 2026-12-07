@@ -1,42 +1,30 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { FocentiaNative } from "@/plugins/focentia-native";
 import {
-  DEFAULT_DARK_THEME_TOKENS,
-  DEFAULT_LIGHT_THEME_TOKENS,
-  type BlockConfig,
-  type BlockPermissionStatus,
-  type BlockSessionMode,
-  type BlockState,
-  type BlockThemeTokens,
+  createDefaultBlockerConfig,
+  createDefaultFocusState,
+  DEFAULT_DARK_BLOCK_THEME,
+  DEFAULT_LIGHT_BLOCK_THEME,
+  sanitizeBlockerConfig,
+  sanitizeFocusState,
+  type BlockerConfig,
+  type BlockerStateChangedEvent,
+  type BlockTheme,
+  type FocusState,
   type InstalledAppInfo,
+  type PermissionStatus,
 } from "@/features/focus/blocker/types";
 
-const EMPTY_BLOCK_STATE: BlockState = {
-  armed: false,
-  sessionActive: false,
-  sessionEndsAtEpochMs: null,
-  sessionMode: null,
-  sessionStartedAtEpochMs: null,
-  schedulesActiveNow: false,
-  passes: {},
-  serviceConnected: false,
-};
-
-const EMPTY_PERMISSION_STATUS: BlockPermissionStatus = {
+const EMPTY_PERMISSIONS: PermissionStatus = {
   accessibility: false,
-  overlay: false,
-  notifications: false,
   batteryOptimizationIgnored: false,
-  restrictedSettingsLikelyNeeded: false,
+  notifications: false,
 };
 
 let cachedApps: InstalledAppInfo[] | null = null;
 const cachedIcons = new Map<string, string | null>();
-const MAX_ICON_CACHE_ENTRIES = 250;
+const MAX_ICON_CACHE = 350;
 
-/**
- * True only when running inside the Android Capacitor shell with FocentiaNative registered.
- */
 export function isAppBlockerSupported(): boolean {
   if (typeof window === "undefined") return false;
   return (
@@ -45,20 +33,12 @@ export function isAppBlockerSupported(): boolean {
   );
 }
 
-/**
- * Converts CSS color formats (#RGB, #RRGGBB, rgb(...), rgba(...)) into #RRGGBB
- * so Android Color.parseColor always succeeds.
- */
 function normalizeCssColorToHex(raw: string | undefined, fallback: string): string {
   if (!raw) return fallback;
   const trimmed = raw.trim();
-  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
-    return trimmed;
-  }
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
   if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
-    const r = trimmed[1];
-    const g = trimmed[2];
-    const b = trimmed[3];
+    const [, r, g, b] = trimmed;
     return `#${r}${r}${g}${g}${b}${b}`;
   }
   const rgbMatch = trimmed.match(
@@ -75,9 +55,7 @@ function normalizeCssColorToHex(raw: string | undefined, fallback: string): stri
 }
 
 export function resolveIsLightTheme(themeMode?: "dark" | "light" | "system"): boolean {
-  if (typeof window === "undefined") {
-    return themeMode === "light";
-  }
+  if (typeof window === "undefined") return themeMode === "light";
   if (themeMode === "light") return true;
   if (themeMode === "dark") return false;
   if (themeMode === "system") {
@@ -93,22 +71,12 @@ export function resolveIsLightTheme(themeMode?: "dark" | "light" | "system"): bo
   );
 }
 
-/**
- * Reads live theme tokens from CSS variables so native BlockActivity matches
- * the active light/dark theme without inventing colors.
- */
-export function readLiveBlockTheme(
-  themeMode?: "dark" | "light" | "system"
-): BlockThemeTokens {
+export function readLiveBlockTheme(themeMode?: "dark" | "light" | "system"): BlockTheme {
   const isLight = resolveIsLightTheme(themeMode);
-  const defaults = isLight
-    ? DEFAULT_LIGHT_THEME_TOKENS
-    : DEFAULT_DARK_THEME_TOKENS;
-
+  const defaults = isLight ? DEFAULT_LIGHT_BLOCK_THEME : DEFAULT_DARK_BLOCK_THEME;
   if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
     return { ...defaults };
   }
-
   try {
     const styles = getComputedStyle(document.documentElement);
     const background = normalizeCssColorToHex(
@@ -123,14 +91,11 @@ export function readLiveBlockTheme(
       styles.getPropertyValue("--color-muted-foreground"),
       defaults.muted
     );
-    // Light mode primary buttons use --ff-navy (#223A5E) per globals.css; dark uses --color-accent (#3B82F6).
     const primaryVar = isLight
       ? styles.getPropertyValue("--ff-navy") || styles.getPropertyValue("--color-accent")
       : styles.getPropertyValue("--color-accent");
     const primary = normalizeCssColorToHex(primaryVar, defaults.primary);
-
     return {
-      isDark: !isLight,
       background,
       foreground,
       muted,
@@ -145,114 +110,25 @@ export function readLiveBlockTheme(
 export const appBlocker = {
   isSupported: isAppBlockerSupported,
 
-  clearAppCache(): void {
+  clearCache(): void {
     cachedApps = null;
     cachedIcons.clear();
   },
 
-  async getInstalledApps(options?: {
-    forceRefresh?: boolean;
-    includeIcons?: boolean;
-  }): Promise<InstalledAppInfo[]> {
-    if (!isAppBlockerSupported()) return [];
-    if (cachedApps && !options?.forceRefresh) {
-      return cachedApps;
-    }
-    try {
-      const res = await FocentiaNative.getInstalledApps({
-        includeIcons: options?.includeIcons ?? false,
-      });
-      const list = Array.isArray(res?.apps) ? res.apps : [];
-      for (const app of list) {
-        if (app.iconBase64 && cachedIcons.size < MAX_ICON_CACHE_ENTRIES) {
-          cachedIcons.set(app.packageName, app.iconBase64);
-        }
-      }
-      cachedApps = list;
-      return list;
-    } catch (err) {
-      console.warn("[appBlocker] getInstalledApps failed:", err);
-      throw err;
-    }
+  getCachedIcon(packageName: string): string | null | undefined {
+    return cachedIcons.get(packageName);
   },
 
-  async getAppIcon(packageName: string): Promise<string | null> {
-    if (!isAppBlockerSupported() || !packageName) return null;
-    if (cachedIcons.has(packageName)) {
-      return cachedIcons.get(packageName) ?? null;
-    }
+  getCachedApps(): InstalledAppInfo[] | null {
+    return cachedApps;
+  },
+
+  async getPermissionStatus(): Promise<PermissionStatus> {
+    if (!isAppBlockerSupported()) return { ...EMPTY_PERMISSIONS };
     try {
-      const res = await FocentiaNative.getAppIcon({ packageName });
-      const icon = res?.iconBase64 ?? null;
-      if (cachedIcons.size >= MAX_ICON_CACHE_ENTRIES) {
-        const firstKey = cachedIcons.keys().next().value;
-        if (firstKey !== undefined) cachedIcons.delete(firstKey);
-      }
-      cachedIcons.set(packageName, icon);
-      return icon;
+      return (await FocentiaNative.getPermissionStatus()) ?? { ...EMPTY_PERMISSIONS };
     } catch {
-      return null;
-    }
-  },
-
-  async saveBlockConfig(config: BlockConfig): Promise<boolean> {
-    if (!isAppBlockerSupported()) return false;
-    try {
-      const res = await FocentiaNative.saveBlockConfig({ config });
-      return Boolean(res?.saved);
-    } catch (err) {
-      console.warn("[appBlocker] saveBlockConfig failed:", err);
-      return false;
-    }
-  },
-
-  async getBlockState(): Promise<BlockState> {
-    if (!isAppBlockerSupported()) return { ...EMPTY_BLOCK_STATE };
-    try {
-      const state = await FocentiaNative.getBlockState();
-      return state ?? { ...EMPTY_BLOCK_STATE };
-    } catch (err) {
-      console.warn("[appBlocker] getBlockState failed:", err);
-      return { ...EMPTY_BLOCK_STATE };
-    }
-  },
-
-  async startSession(options: {
-    endsAtEpochMs?: number | null;
-    mode: BlockSessionMode;
-  }): Promise<boolean> {
-    if (!isAppBlockerSupported()) return false;
-    try {
-      const res = await FocentiaNative.startSession({
-        endsAtEpochMs: options.endsAtEpochMs ?? null,
-        mode: options.mode,
-      });
-      return Boolean(res?.started);
-    } catch (err) {
-      console.warn("[appBlocker] startSession failed:", err);
-      return false;
-    }
-  },
-
-  async endSession(): Promise<boolean> {
-    if (!isAppBlockerSupported()) return false;
-    try {
-      const res = await FocentiaNative.endSession();
-      return Boolean(res?.ended);
-    } catch (err) {
-      console.warn("[appBlocker] endSession failed:", err);
-      return false;
-    }
-  },
-
-  async getBlockPermissionStatus(): Promise<BlockPermissionStatus> {
-    if (!isAppBlockerSupported()) return { ...EMPTY_PERMISSION_STATUS };
-    try {
-      const status = await FocentiaNative.getBlockPermissionStatus();
-      return status ?? { ...EMPTY_PERMISSION_STATUS };
-    } catch (err) {
-      console.warn("[appBlocker] getBlockPermissionStatus failed:", err);
-      return { ...EMPTY_PERMISSION_STATUS };
+      return { ...EMPTY_PERMISSIONS };
     }
   },
 
@@ -266,30 +142,30 @@ export const appBlocker = {
     }
   },
 
-  async openOverlaySettings(): Promise<boolean> {
+  async openAppInfo(): Promise<boolean> {
     if (!isAppBlockerSupported()) return false;
     try {
-      const res = await FocentiaNative.openOverlaySettings();
+      const res = await FocentiaNative.openAppInfo();
       return Boolean(res?.opened);
     } catch {
       return false;
     }
   },
 
-  async openAppDetailsSettings(): Promise<boolean> {
+  async requestIgnoreBatteryOptimizations(): Promise<boolean> {
     if (!isAppBlockerSupported()) return false;
     try {
-      const res = await FocentiaNative.openAppDetailsSettings();
+      const res = await FocentiaNative.requestIgnoreBatteryOptimizations();
       return Boolean(res?.opened);
     } catch {
       return false;
     }
   },
 
-  async openBatterySettings(options?: { oemAutostart?: boolean }): Promise<boolean> {
+  async openOemBatterySettings(): Promise<boolean> {
     if (!isAppBlockerSupported()) return false;
     try {
-      const res = await FocentiaNative.openBatterySettings(options);
+      const res = await FocentiaNative.openOemBatterySettings();
       return Boolean(res?.opened);
     } catch {
       return false;
@@ -303,6 +179,119 @@ export const appBlocker = {
       return Boolean(res?.granted);
     } catch {
       return false;
+    }
+  },
+
+  async getInstalledApps(options?: {
+    forceRefresh?: boolean;
+    includeIcons?: boolean;
+  }): Promise<InstalledAppInfo[]> {
+    if (!isAppBlockerSupported()) return [];
+    if (cachedApps && !options?.forceRefresh) {
+      return cachedApps;
+    }
+    const res = await FocentiaNative.getInstalledApps({
+      includeIcons: options?.includeIcons ?? false,
+    });
+    const list = Array.isArray(res?.apps) ? res.apps : [];
+    for (const app of list) {
+      if (app.iconBase64 && cachedIcons.size < MAX_ICON_CACHE) {
+        cachedIcons.set(app.packageName, app.iconBase64);
+      }
+    }
+    cachedApps = list;
+    return list;
+  },
+
+  async getAppIcon(packageName: string): Promise<string | null> {
+    if (!isAppBlockerSupported() || !packageName) return null;
+    if (cachedIcons.has(packageName)) {
+      return cachedIcons.get(packageName) ?? null;
+    }
+    try {
+      const res = await FocentiaNative.getAppIcon({ packageName });
+      const icon = res?.iconBase64 ?? null;
+      if (cachedIcons.size >= MAX_ICON_CACHE) {
+        const first = cachedIcons.keys().next().value;
+        if (first !== undefined) cachedIcons.delete(first);
+      }
+      cachedIcons.set(packageName, icon);
+      return icon;
+    } catch {
+      return null;
+    }
+  },
+
+  async setBlockerConfig(config: BlockerConfig): Promise<boolean> {
+    if (!isAppBlockerSupported()) return false;
+    try {
+      const res = await FocentiaNative.setBlockerConfig({ config });
+      return Boolean(res?.saved);
+    } catch (err) {
+      console.warn("[appBlocker] setBlockerConfig failed:", err);
+      return false;
+    }
+  },
+
+  async getBlockerConfig(): Promise<BlockerConfig> {
+    if (!isAppBlockerSupported()) return createDefaultBlockerConfig();
+    try {
+      const raw = await FocentiaNative.getBlockerConfig();
+      return sanitizeBlockerConfig(raw);
+    } catch {
+      return createDefaultBlockerConfig();
+    }
+  },
+
+  async setFocusState(state: FocusState): Promise<boolean> {
+    if (!isAppBlockerSupported()) return false;
+    try {
+      const res = await FocentiaNative.setFocusState({ state });
+      return Boolean(res?.saved);
+    } catch (err) {
+      console.warn("[appBlocker] setFocusState failed:", err);
+      return false;
+    }
+  },
+
+  async getFocusState(): Promise<FocusState> {
+    if (!isAppBlockerSupported()) return createDefaultFocusState();
+    try {
+      const raw = await FocentiaNative.getFocusState();
+      return sanitizeFocusState(raw);
+    } catch {
+      return createDefaultFocusState();
+    }
+  },
+
+  async addPermissionListener(
+    cb: (status: PermissionStatus) => void
+  ): Promise<PluginListenerHandle | null> {
+    if (!isAppBlockerSupported()) return null;
+    try {
+      return await FocentiaNative.addListener("permissionChanged", cb);
+    } catch {
+      return null;
+    }
+  },
+
+  async addStateListener(
+    cb: (event: BlockerStateChangedEvent) => void
+  ): Promise<PluginListenerHandle | null> {
+    if (!isAppBlockerSupported()) return null;
+    try {
+      return await FocentiaNative.addListener("blockerStateChanged", cb);
+    } catch {
+      return null;
+    }
+  },
+
+  async addFocusEndedListener(cb: () => void): Promise<PluginListenerHandle | null> {
+    if (!isAppBlockerSupported()) return null;
+    try {
+      return await FocentiaNative.addListener("focusEndedFromBlockScreen", cb);
+    } catch {
+      return null;
     }
   },
 };
