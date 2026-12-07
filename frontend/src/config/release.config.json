@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.1",
-  "buildNumber": 10101,
-  "apkFileName": "Focentia-1.1.1.apk",
-  "apkUrl": "/downloads/Focentia-1.1.1.apk",
-  "sizeMB": 64.67,
-  "sizeBytes": 67806962,
-  "releaseDate": "2026-12-06",
+  "version": "1.1.2",
+  "buildNumber": 10102,
+  "apkFileName": "Focentia-1.1.2.apk",
+  "apkUrl": "/downloads/Focentia-1.1.2.apk",
+  "sizeMB": 64.66,
+  "sizeBytes": 67798934,
+  "releaseDate": "2026-12-07",
   "minAndroid": "Android 7.0+",
-  "sha256": "d9bd2aec77ed0eedfe35bb943fc0178f4d956a174f0ebed78633ddc1c644ed8c",
+  "sha256": "33acfea946ca4a58d12b58ba074d185c9e8e3d1de2c85b9f76416da2848cc13d",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
@@ -35,6 +35,14 @@
       "title_bn": "নোটিফিকেশন",
       "reason_en": "Study sessions, task alerts, and daily reminders",
       "reason_bn": "স্টাডি সেশন, টাস্ক অ্যালার্ট ও দৈনিক রিমাইন্ডার পাঠাতে"
+    },
+    {
+      "id": "battery-optimization",
+      "androidPermission": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+      "title_en": "Unrestricted battery",
+      "title_bn": "ব্যাটারি সীমা বন্ধ",
+      "reason_en": "Prevents Android from killing the Distraction Blocker in the background during Focus sessions or schedules",
+      "reason_bn": "ফোকাস বা শিডিউল চলাকালে ব্যাকগ্রাউন্ডে ডিস্ট্র্যাকশন ব্লকার যেন বন্ধ না হয়"
     },
     {
       "id": "vibrate",

@@ -1,14 +1,26 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 1.9.0  
+**Document Version:** 2.0.0  
 **Last Updated:** December 7, 2026  
-**Status:** Authoritative Current State Baseline — Play-Protect-Safe Release Manifest Hardening & Clean Signed `Focentia-1.1.1.apk` (7 Clean Permissions Verified; Device Install & Live Deploy Pending)
+**Status:** Authoritative Current State Baseline — Distraction Blocker v2 Rebuild & Signed `Focentia-1.1.2.apk` (JVM Unit Tests, `tsc`, Next.js Build, Signed Release APK Verified; Physical Android Device Runtime & Live Deploy Pending)
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Distraction Blocker v2 Rebuild & Signed `Focentia-1.1.2.apk` (December 7, 2026 - ADR-052):**
+  - **Native Android Core (`FocentiaBlockerService.kt`, `BlockEngine.kt`, `BlockerStore.kt`, `InstalledAppsProvider.kt`, `BlockScreenViewFactory.kt`, `BlockActivity.kt`, `FocusNotificationHelper.kt`, `FocentiaNativePlugin.kt`):**
+    - Replaced the v1 blocker classes with a clean, reliable `FocentiaBlockerService` (`canRetrieveWindowContent="false"`, `TYPE_WINDOW_STATE_CHANGED`, 300ms debounce, `TYPE_ACCESSIBILITY_OVERLAY` primary block screen requiring zero `SYSTEM_ALERT_WINDOW` permission + `BlockActivity` fallback, automatic `MainActivity` return after Settings activation via `consumeRecentAccessibilitySettingsOpen`, 1s watchdog, safe-list protection for launchers/SystemUI/Settings/IMEs/Dialer/Focentia, and `FocentiaBlock` debug logging).
+    - Built pure-Kotlin `BlockEngine` supporting Mode A (Focus / Stopwatch with 8h safety cap & optional break unblock), Mode B (weekday & overnight `Calendar`/`TimeZone` schedules), Mode C (Always Block), Strict Mode (auto-Home + zero bypass), and priority `ALWAYS > SCHEDULE > FOCUS`.
+    - Implemented full `FocentiaNative` plugin methods (`getPermissionStatus`, `openAccessibilitySettings` with highlight extras, `openAppInfo`, `requestIgnoreBatteryOptimizations`, `openOemBatterySettings`, `requestNotificationPermission`, `getInstalledApps` with `<queries>` LAUNCHER visibility & category tagging, `getAppIcon`, `setBlockerConfig`, `getBlockerConfig`, `setFocusState`, `getFocusState`, plus `blockerStateChanged`, `focusEndedFromBlockScreen`, and `permissionChanged` events).
+  - **JS Hooks, Focus Sync & Bangla UI (`frontend/src/features/focus/blocker/`, `appBlocker.ts`, `FocusPage.tsx`, `AuthContext.tsx`, `WebAppShell.tsx`):**
+    - Rebuilt into one clean Bangla page (`BlockerPage.tsx`) using existing CSS theme tokens (`--color-*`), 3-tap `SetupSheet.tsx` (1s permission polling, disclosure card, Android 13+ Restricted Settings expandable help), 4-column virtualized `AppPickerSheet.tsx` with 4 one-tap category chips + lazy icon loading, `ScheduleSheet.tsx` with quick presets & overnight support, `KeepAliveTipsSheet.tsx`, `BlockerWatchdogBanner.tsx` in `WebAppShell.tsx`, Focus/Stopwatch session sync + logout reset, and Focus-page entry chips.
+  - **Release Packaging (`v1.1.2`, `buildNumber: 10102`):**
+    - Per explicit user instruction, included `FocentiaBlockerService` + `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in `src/main/AndroidManifest.xml` (while keeping `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, and `FOREGROUND_SERVICE*` strictly excluded) and bumped `frontend/package.json` to `1.1.2` (`versionCode = 10102`, `+1` over `1.1.1`).
+    - Built signed `frontend/public/downloads/Focentia-1.1.2.apk` (`64.66 MB`, SHA-256 `33acfea946ca4a58d12b58ba074d185c9e8e3d1de2c85b9f76416da2848cc13d`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`), verified `aapt dump permissions` (8 permissions, zero overlay/query-all-packages), merged release manifest, and synced `frontend/src/config/release.config.json`.
+  - **Verification:** Android JVM unit tests (`BlockEngineTest` 11/11 + `OtaUpdateManagerTest` 5/5 = 16/16 passed), `npx --prefix frontend tsc --project frontend/tsconfig.json --noEmit` (Exit 0), `npm run build --prefix frontend` (Exit 0), `npm run apk:release --prefix frontend` (Exit 0). **Not Verified:** Physical Android 13+ phone manual checklist (`adb devices` = 0) and live Vercel deployment (`PRODUCTION NOT VERIFIED`).
 
 - **Play Protect Fix, Release Gate Hardening & Clean `Focentia-1.1.1.apk` (December 7, 2026 - ADR-051):**
   - **Root Cause Fixed:** `v1.1.0` declared `AppBlockAccessibilityService` (`BIND_ACCESSIBILITY_SERVICE`), `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `FOREGROUND_SERVICE`, and `FOREGROUND_SERVICE_SPECIAL_USE` in `src/main/AndroidManifest.xml`, triggering Google Play Protect Enhanced Fraud Protection (*"App blocked to protect your device"* hard-block on sideloaded APKs).

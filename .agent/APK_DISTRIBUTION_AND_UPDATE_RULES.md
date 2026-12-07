@@ -31,9 +31,9 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
   - `X-Content-Type-Options: nosniff`
 - Keep `/downloads/*` and `/download` bypassed in `frontend/public/sw.js` so the Service Worker never corrupts APK downloads.
 
-### Rule 5 — Strict Zero Risky / Play-Protect-Blocked Permissions in Release APK
-- **WHY:** Google Play Protect Enhanced Fraud Protection automatically **hard-blocks** sideloaded APKs (without even an "Install anyway" option) if the release `AndroidManifest.xml` declares `BIND_ACCESSIBILITY_SERVICE`, `READ_SMS`, `RECEIVE_SMS`, or `BIND_NOTIFICATION_LISTENER_SERVICE`. High-risk overlay/package permissions (`SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_INSTALL_PACKAGES`, `BIND_DEVICE_ADMIN`) also trigger Play Protect fraud blocks.
-- **PERMITTED release permissions ONLY:**
+### Rule 5 — Release APK Permissions & Play Protect Policy (Updated per v1.1.2 Distraction Blocker v2)
+- **WHY:** Google Play Protect Enhanced Fraud Protection can flag sideloaded APKs declaring `BIND_ACCESSIBILITY_SERVICE`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_INSTALL_PACKAGES`, `BIND_NOTIFICATION_LISTENER_SERVICE`, or `BIND_DEVICE_ADMIN`.
+- **PERMITTED release permissions & services (per v1.1.2):**
   - `android.permission.INTERNET`
   - `android.permission.RECORD_AUDIO`
   - `android.permission.POST_NOTIFICATIONS`
@@ -41,8 +41,10 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
   - `android.permission.RECEIVE_BOOT_COMPLETED`
   - `android.permission.WAKE_LOCK`
   - `android.permission.SCHEDULE_EXACT_ALARM`
-- **ENFORCEMENT:**
-  - Any sensitive/experimental feature permissions (such as `AppBlockAccessibilityService`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `FOREGROUND_SERVICE`) MUST live **only** in `frontend/android/app/src/debug/AndroidManifest.xml` — NEVER in `src/main/AndroidManifest.xml`.
+  - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (recommended keep-alive for Distraction Blocker)
+  - `FocentiaBlockerService` (`BIND_ACCESSIBILITY_SERVICE`, `canRetrieveWindowContent="false"`, package name only, using `TYPE_ACCESSIBILITY_OVERLAY` without `SYSTEM_ALERT_WINDOW` and `<queries>` LAUNCHER without `QUERY_ALL_PACKAGES`)
+- **STRICTLY FORBIDDEN in `src/main/AndroidManifest.xml` & release APK:**
+  - `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `READ_SMS`/`RECEIVE_SMS`/`SEND_SMS`, `READ_CALL_LOG`/`WRITE_CALL_LOG`, `REQUEST_INSTALL_PACKAGES`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_DEVICE_ADMIN`.
   - `frontend/scripts/build_apk_release.mjs` automatically checks `aapt dump permissions` and the merged release `AndroidManifest.xml` and **fails the build** if any forbidden permission or service is present.
 
 ### Rule 6 — Transparent `/download` Page Metadata

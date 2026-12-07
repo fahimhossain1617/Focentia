@@ -132,11 +132,9 @@ const forbiddenReleasePerms = new Set([
   'android.permission.PROCESS_OUTGOING_CALLS',
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.QUERY_ALL_PACKAGES',
-  'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
   'android.permission.REQUEST_INSTALL_PACKAGES',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
-  'android.permission.BIND_ACCESSIBILITY_SERVICE',
   'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
   'android.permission.BIND_DEVICE_ADMIN',
 ]);
@@ -161,8 +159,6 @@ const mergedManifestPath = path.join(
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   const forbiddenManifestPatterns = [
-    { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService (blocked by Google Play Protect Enhanced Fraud Protection)' },
-    { token: 'android.accessibilityservice.AccessibilityService', label: 'AccessibilityService intent-filter' },
     { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
     { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
   ];

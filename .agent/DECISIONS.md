@@ -3085,3 +3085,24 @@
   2. **Automated Release Build Gate (`frontend/scripts/build_apk_release.mjs`):** Hard-fails release APK packaging if `aapt dump permissions` or the merged release `AndroidManifest.xml` contains `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_DEVICE_ADMIN`, `READ_SMS`/`RECEIVE_SMS`, `READ_CALL_LOG`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_INSTALL_PACKAGES`, or `FOREGROUND_SERVICE*`.
   3. **Permanent Rulebook (`.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md` + `AGENTS.md` Part 16):** Documented all 6 direct APK distribution rules and the OTA-vs-APK update workflow permanently so every future release complies automatically.
   4. **Clean Rebuilt Release APK (`Focentia-1.1.1.apk`):** `64.67 MB`, SHA-256 `d9bd2aec77ed0eedfe35bb943fc0178f4d956a174f0ebed78633ddc1c644ed8c`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, synced into `frontend/src/config/release.config.json`.
+
+
+---
+
+## ADR-052: Distraction Blocker v2 Rebuild — 3-Mode Native `FocentiaBlockerService`, `TYPE_ACCESSIBILITY_OVERLAY`, 3-Tap Setup & Release v1.1.2
+
+- **Date:** December 7, 2026
+- **Status:** **IMPLEMENTED — PARTIAL VERIFICATION (JVM Unit Tests 16/16, TypeScript, Next.js Build, Signed Release APK `v1.1.2` Verified; Physical Android 13+ Device Manual Checklist & Live Deploy Pending)**
+- **Context:**
+  - The v1 Distraction Blocker (`v1.1.0`) was too complex for users (5-step permission guide including `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `KeepAliveForegroundService`, unlock-delay settings) and had been stripped from `v1.1.1` release builds.
+  - The user requested a ground-up rebuild: 3 clear modes (Focus Block, Schedules with overnight support, Always Block), 1–3 tap setup, Bangla-first UI using existing theme tokens, zero `SYSTEM_ALERT_WINDOW`/`QUERY_ALL_PACKAGES`/`FOREGROUND_SERVICE`, and explicit inclusion of the Accessibility service in the signed release APK.
+- **Decisions:**
+  1. **Zero-Overlay-Permission Native Enforcement (`FocentiaBlockerService`, `BlockEngine`, `BlockerStore`, `BlockScreenViewFactory`):**
+     - Replaced `AppBlockAccessibilityService` + `BlockEvaluator` + `KeepAliveForegroundService` with `FocentiaBlockerService` (`canRetrieveWindowContent="false"`, `TYPE_WINDOW_STATE_CHANGED`, 300ms debounce, 1s watchdog) and `BlockScreenViewFactory` rendering directly via `WindowManager` `TYPE_ACCESSIBILITY_OVERLAY` (no `SYSTEM_ALERT_WINDOW` permission required) with `BlockActivity` fallback.
+     - Pure-Kotlin `BlockEngine` uses `java.util.Calendar` + `TimeZone` (API 24+ safe, no desugaring needed), evaluates priority `ALWAYS > SCHEDULE > FOCUS`, supports ISO weekdays `1..7` and overnight ranges (`endMin <= startMin` checks yesterday's weekday), enforces an 8-hour safety cap on stopwatch sessions, and blocks zero safe-list packages (`com.android.settings`, OEM settings, launchers, IMEs, dialer, `com.android.systemui`, Focentia).
+     - `onServiceConnected()` returns `MainActivity` to front only when `BlockerStore.consumeRecentAccessibilitySettingsOpen()` confirms the user came from our Setup sheet within 5 minutes (preventing unexpected popups on device reboot).
+  2. **Release Inclusion & Version `1.1.2` (`versionCode = 10102`):**
+     - Included `FocentiaBlockerService` (`BIND_ACCESSIBILITY_SERVICE`), `<queries>` LAUNCHER intent, and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in `src/main/AndroidManifest.xml`, and updated `frontend/scripts/build_apk_release.mjs` accordingly while keeping `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `FOREGROUND_SERVICE*`, SMS/Call-log, and `BIND_DEVICE_ADMIN` strictly forbidden.
+     - Bumped `frontend/package.json` from `1.1.1` (`10101`) to `1.1.2` (`10102`) rather than `1.1.0` to maintain monotonic Android upgrade versioning.
+  3. **Bangla-First 1–3 Tap UI & Focus Sync (`frontend/src/features/focus/blocker/`, `FocusPage.tsx`, `AuthContext.tsx`, `WebAppShell.tsx`):**
+     - Replaced `BlockerSettings` / `PermissionGuide` / `AppPicker` / `ScheduleEditor` with `BlockerPage`, 3-tap `SetupSheet` (disclosure card + highlighted Accessibility intent + 1s polling + Android 13+ Restricted Settings help), virtualized 4-column `AppPickerSheet` (4 category preset chips + lazy icons), `ScheduleSheet`, `KeepAliveTipsSheet`, `BlockerWatchdogBanner`, and Focus/Stopwatch + logout sync.
