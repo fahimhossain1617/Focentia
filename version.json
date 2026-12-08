@@ -1,0 +1,15 @@
+{
+  "version": "1.1.3",
+  "buildNumber": 10103,
+  "minNativeVersion": "1.1.3",
+  "bundleUrl": "https://github.com/fahimhossain1617/Focentia/releases/download/v1.1.3/bundle.zip",
+  "sha256": "9b022b01c27c4df1fb5e8206a0144e9b461c80ed56fa18cf344eb724acbef067",
+  "sizeBytes": 4192592,
+  "releaseNotes": [
+    "fix in-app APK auto-updater, harden distraction blocker & enforce APK rules",
+    "rebuild Distraction Blocker page, 3-tap SetupSheet, AppPickerSheet, ScheduleSheet, and Focus chips",
+    "add FocentiaNative v2 typings, useBlocker hook, and auth logout sync"
+  ],
+  "mandatory": false,
+  "apkUrl": "https://focentia.vercel.app/download"
+}
