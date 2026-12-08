@@ -11,14 +11,15 @@ export const SPEECH_ACTIVITY_EVENT = 'foscentia:speech-activity';
 
 export interface SpeechActivityDetail {
   speaking: boolean;
+  amplitude?: number;
 }
 
-export function broadcastSpeechActivity(speaking: boolean) {
+export function broadcastSpeechActivity(speaking: boolean, amplitude?: number) {
   if (typeof window === 'undefined') return;
   try {
     window.dispatchEvent(
       new CustomEvent<SpeechActivityDetail>(SPEECH_ACTIVITY_EVENT, {
-        detail: { speaking },
+        detail: { speaking, amplitude },
       })
     );
   } catch {}
@@ -39,6 +40,8 @@ export function useVoiceAmplitude(active: boolean) {
   const rawAmpRef = useRef<number>(0);
   const isSpeakingRef = useRef<boolean>(false);
   const lastSpeechTimeRef = useRef<number>(0);
+  const externalAmpRef = useRef<number | null>(null);
+  const lastExternalAmpTimeRef = useRef<number>(0);
   const syntheticFreqDataRef = useRef<Uint8Array | null>(null);
 
   const cleanup = useCallback(() => {
@@ -49,6 +52,7 @@ export function useVoiceAmplitude(active: boolean) {
     smoothedAmpRef.current = 0;
     rawAmpRef.current = 0;
     isSpeakingRef.current = false;
+    externalAmpRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -60,6 +64,10 @@ export function useVoiceAmplitude(active: boolean) {
       isSpeakingRef.current = speaking;
       if (speaking) {
         lastSpeechTimeRef.current = performance.now();
+      }
+      if (typeof customEvent.detail?.amplitude === 'number' && Number.isFinite(customEvent.detail.amplitude)) {
+        externalAmpRef.current = Math.min(Math.max(customEvent.detail.amplitude, 0), 1);
+        lastExternalAmpTimeRef.current = performance.now();
       }
     };
 
@@ -95,7 +103,18 @@ export function useVoiceAmplitude(active: boolean) {
       const activelyTalking = isSpeakingRef.current || recentSpeech;
 
       let targetAmp = 0;
-      if (activelyTalking) {
+      const hasFreshExternalAmp =
+        externalAmpRef.current !== null && currentTime - lastExternalAmpTimeRef.current < 250;
+
+      if (hasFreshExternalAmp) {
+        const ext = externalAmpRef.current as number;
+        if (ext > 0.04 || activelyTalking) {
+          targetAmp = Math.min(Math.max(ext * 0.92 + 0.12, 0.22), 0.92);
+        } else {
+          const slowBreath = (Math.sin(phase * 0.9) + 1) * 0.5;
+          targetAmp = 0.14 + slowBreath * 0.10;
+        }
+      } else if (activelyTalking) {
         // Dynamic multi-frequency voice cadence (speech syllables & natural emphasis)
         const syllable1 = Math.sin(phase * 1.3) * 0.22;
         const syllable2 = Math.cos(phase * 2.7) * 0.16;

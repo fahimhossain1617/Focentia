@@ -36,6 +36,13 @@ const KNOWN_PERMISSIONS = {
     reason_en: 'Voice typing, only when you tap the mic',
     reason_bn: 'ভয়েস টাইপিং, শুধু আপনি মাইক বাটনে চাপলেই ব্যবহার হয়',
   },
+  'android.permission.MODIFY_AUDIO_SETTINGS': {
+    id: 'audio-settings',
+    title_en: 'Audio settings',
+    title_bn: 'অডিও সেটিংস',
+    reason_en: 'Configures microphone audio capture inside the app for clear voice dictation',
+    reason_bn: 'স্পষ্ট ভয়েস টাইপিংয়ের জন্য অ্যাপের ভেতরে মাইক্রোফোন অডিও ক্যাপচার সচল রাখতে',
+  },
   'android.permission.POST_NOTIFICATIONS': {
     id: 'notifications',
     title_en: 'Notifications',

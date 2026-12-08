@@ -1,14 +1,19 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
 **Document Version:** 2.0.0  
-**Last Updated:** December 7, 2026  
-**Status:** Authoritative Current State Baseline — Distraction Blocker v2 Rebuild & Signed `Focentia-1.1.2.apk` (JVM Unit Tests, `tsc`, Next.js Build, Signed Release APK Verified; Physical Android Device Runtime & Live Deploy Pending)
+**Last Updated:** December 8, 2026  
+**Status:** Authoritative Current State Baseline — Groq Whisper (`whisper-large-v3`) STT Engine Swap & Signed `Focentia-1.1.5.apk` (`tsc`, Express Build, Next.js Build, Live Groq `/api/transcribe` Smoke Tests, Zero-Secret Bundle/APK Audit, Signed Release APK Verified; Live Microphone Browser/Phone Dictation & Vercel Production Deploy Pending)
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Groq Whisper Speech-to-Text Engine Swap & Signed `Focentia-1.1.5.apk` (December 8, 2026):**
+  - **Backend Transcribe API (`frontend/src/app/api/transcribe/route.ts`, `backend/src/routes/transcribeRoutes.ts`, `backend/src/server.ts`):** Added unified `POST /api/transcribe` calling `https://api.groq.com/openai/v1/audio/transcriptions` (`model: whisper-large-v3`, `temperature: 0`, `language: bn|en`, optional continuity `prompt`). Enforces 4 MB max upload (`413`), per-user/per-IP rate limit (30 req/min, guest mode supported), forwards `429` + `Retry-After`, CORS for Capacitor/Vercel origins, zero server-side logging/storage of audio or transcripts, and server-only `GROQ_API_KEY`.
+  - **Shared Frontend Voice-to-Text Engine (`frontend/src/services/voice/voiceSessionManager.ts`, `frontend/src/hooks/useVoiceToText.ts`, `useContinuousSpeech.ts`, `useSpeechRecognition.ts`, `useVoiceAmplitude.ts`, `voiceLang.ts`):** Replaced Web Speech API & `@capacitor-community/speech-recognition` with `getUserMedia` + `MediaRecorder` + Web Audio VAD (silence rejection, 2.8s early pause <10s, ~1s natural pause >=10s, ~25s word-safe split, complete decodable container per segment, ordered insertion, continuity prompt chaining, 429 retry-after backoff, mic release on stop) driving all 8 voice locations with zero UI redesign.
+  - **Android APK (`v1.1.5`, `versionCode: 10105`):** Added `android.permission.MODIFY_AUDIO_SETTINGS` alongside `RECORD_AUDIO` in `AndroidManifest.xml` (for Capacitor `BridgeWebChromeClient` WebView `AUDIO_CAPTURE` grant), updated `APK_DISTRIBUTION_RULES.md` & `sync_release_config.mjs`, built signed `Focentia-1.1.5.apk` (`63.10 MB`, SHA-256 `78a00e3be58bebaaab7625898b43dda2eebecc3284ad57eef0b64771d91327fd`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`), and verified `version:check` & zero API key leakage. **Not Verified:** Interactive real-microphone dictation scenarios (short/2+ min/silence/permission denied) in browser/physical Android phone and live Vercel production deploy (`GROQ_API_KEY` must be set in Vercel Dashboard).
 
 - **Distraction Blocker v2 Rebuild & Signed `Focentia-1.1.2.apk` (December 7, 2026 - ADR-052):**
   - **Native Android Core (`FocentiaBlockerService.kt`, `BlockEngine.kt`, `BlockerStore.kt`, `InstalledAppsProvider.kt`, `BlockScreenViewFactory.kt`, `BlockActivity.kt`, `FocusNotificationHelper.kt`, `FocentiaNativePlugin.kt`):**

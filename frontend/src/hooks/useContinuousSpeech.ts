@@ -1,18 +1,16 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { useCallback } from 'react';
 import {
-  VoiceSessionManager,
+  useVoiceToText,
   type VoiceState,
-  type SupportedSpeechLang,
-} from '@/services/voice/voiceSessionManager';
+} from '@/hooks/useVoiceToText';
 
 export interface UseContinuousSpeechOptions {
   initialLang?: 'bn-BD' | 'en-US';
-  /** Fired EXACTLY ONCE when a recording session is finalized (Pause / Stop) */
+  /** Fired as segments are transcribed (live segment-by-segment) and on final commit */
   onTranscriptChange?: (text: string) => void;
-  /** Explicit callback for finalized text commit */
+  /** Explicit callback for finalized text commit on Stop / Pause */
   onTranscriptFinalized?: (finalText: string, newChunk: string) => void;
   /** User-facing error callback */
   onError?: (error: string) => void;
@@ -27,134 +25,82 @@ export function useContinuousSpeech({
   onError,
   onStateChange,
 }: UseContinuousSpeechOptions = {}) {
-  const [text, setText] = useState('');
-  const [voiceState, setVoiceState] = useState<VoiceState>('IDLE');
-  const [lang, setLangState] = useState<'bn-BD' | 'en-US'>(initialLang);
+  const {
+    text,
+    setText,
+    interimText,
+    isListening,
+    isPaused,
+    isFinalizing,
+    isProcessing,
+    voiceState,
+    lang: rawLang,
+    setLang: setRawLang,
+    isSupported,
+    startListening: baseStart,
+    pauseListening,
+    resumeListening,
+    stopListening,
+    abortListening,
+    setManualText,
+  } = useVoiceToText({
+    initialLang,
+    onTranscriptChange: (fullText) => {
+      onTranscriptChange?.(fullText);
+    },
+    onTranscriptFinalized,
+    onError,
+    onStateChange,
+  });
 
-  const managerRef = useRef<VoiceSessionManager | null>(null);
-  const onTranscriptChangeRef = useRef(onTranscriptChange);
-  const onTranscriptFinalizedRef = useRef(onTranscriptFinalized);
-  const onErrorRef = useRef(onError);
-  const onStateChangeRef = useRef(onStateChange);
+  const lang: 'bn-BD' | 'en-US' = rawLang === 'bn-BD' || rawLang === 'bn' ? 'bn-BD' : 'en-US';
 
-  useEffect(() => {
-    onTranscriptChangeRef.current = onTranscriptChange;
-  }, [onTranscriptChange]);
-
-  useEffect(() => {
-    onTranscriptFinalizedRef.current = onTranscriptFinalized;
-  }, [onTranscriptFinalized]);
-
-  useEffect(() => {
-    onErrorRef.current = onError;
-  }, [onError]);
-
-  useEffect(() => {
-    onStateChangeRef.current = onStateChange;
-  }, [onStateChange]);
-
-  // Construct the authoritative session manager once
-  useEffect(() => {
-    const manager = new VoiceSessionManager({
-      onFinalCommit: (fullCommittedText, newChunk) => {
-        setText(fullCommittedText);
-        onTranscriptChangeRef.current?.(fullCommittedText);
-        onTranscriptFinalizedRef.current?.(fullCommittedText, newChunk);
-      },
-      onStateChange: (newState) => {
-        setVoiceState(newState);
-        onStateChangeRef.current?.(newState);
-      },
-      onError: (errMsg) => {
-        onErrorRef.current?.(errMsg);
-      },
-    });
-
-    managerRef.current = manager;
-
-    return () => {
-      manager.destroy();
-      managerRef.current = null;
-    };
-  }, []);
-
-  const isSupported = typeof window !== 'undefined' && (
-    Capacitor.isNativePlatform() ||
-    Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)
+  const setLang = useCallback(
+    (newLang: 'bn-BD' | 'en-US') => {
+      setRawLang(newLang);
+    },
+    [setRawLang]
   );
 
-  const isListening = voiceState === 'RECORDING' || voiceState === 'STOPPING' || voiceState === 'FINALIZING';
-  const isPaused = voiceState === 'PAUSED';
-  const isFinalizing = voiceState === 'STOPPING' || voiceState === 'FINALIZING';
+  const startListening = useCallback(
+    (currentManualText?: string) => {
+      void baseStart({
+        language: lang,
+        baseText: currentManualText !== undefined ? currentManualText : text,
+      });
+    },
+    [baseStart, lang, text]
+  );
 
-  const startListening = useCallback((currentManualText?: string) => {
-    if (typeof window !== 'undefined' && !navigator.onLine) {
-      onErrorRef.current?.(lang === 'bn-BD' ? 'তুমি এখন অফলাইনে আছো। ভয়েস ইনপুট ব্যবহার করতে ইন্টারনেট সংযোগ প্রয়োজন।' : 'You are currently offline. Voice input requires an internet connection.');
-      return;
-    }
-    const base = currentManualText !== undefined ? currentManualText : text;
-    void managerRef.current?.start({
-      language: lang,
-      baseText: base,
-    });
-  }, [lang, text]);
-
-  const pauseListening = useCallback(async (): Promise<string> => {
-    if (managerRef.current) {
-      return await managerRef.current.pause();
-    }
-    return text;
-  }, [text]);
-
-  const resumeListening = useCallback(async (currentManualText?: string) => {
-    const base = currentManualText !== undefined ? currentManualText : text;
-    await managerRef.current?.resume(base);
-  }, [text]);
-
-  const stopListening = useCallback(async (): Promise<string> => {
-    if (managerRef.current) {
-      return await managerRef.current.stop();
-    }
-    return text;
-  }, [text]);
-
-  const abortListening = useCallback(() => {
-    managerRef.current?.abort();
-  }, []);
-
-  const toggleListening = useCallback((currentManualText?: string) => {
-    if (isListening) {
-      void stopListening();
-    } else if (isPaused) {
-      void resumeListening(currentManualText);
-    } else {
-      startListening(currentManualText);
-    }
-  }, [isListening, isPaused, stopListening, resumeListening, startListening]);
+  const toggleListening = useCallback(
+    (currentManualText?: string) => {
+      if (isListening) {
+        void stopListening();
+      } else if (isPaused) {
+        void resumeListening(currentManualText);
+      } else {
+        startListening(currentManualText);
+      }
+    },
+    [isListening, isPaused, stopListening, resumeListening, startListening]
+  );
 
   const toggleLanguage = useCallback(() => {
     const nextLang: 'bn-BD' | 'en-US' = lang === 'bn-BD' ? 'en-US' : 'bn-BD';
-    setLangState(nextLang);
-    managerRef.current?.setLanguage(nextLang);
-  }, [lang]);
-
-  const setManualText = useCallback((newText: string) => {
-    setText(newText);
-    managerRef.current?.setManualBaseText(newText);
-  }, []);
+    setLang(nextLang);
+  }, [lang, setLang]);
 
   return {
     text,
     setText,
+    interimText,
     isListening,
     isPaused,
     isFinalizing,
+    isProcessing,
     voiceState,
     lang,
-    setLang: (newLang: 'bn-BD' | 'en-US') => {
-      setLangState(newLang);
-      managerRef.current?.setLanguage(newLang);
-    },
+    setLang,
     isSupported,
     toggleListening,
     startListening,
@@ -166,4 +112,3 @@ export function useContinuousSpeech({
     setManualText,
   };
 }
-

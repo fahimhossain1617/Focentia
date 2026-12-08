@@ -1,14 +1,13 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.4",
-  "versionCode": 10104,
-  "minNativeVersion": "1.1.4",
+  "versionName": "1.1.5",
+  "versionCode": 10105,
+  "minNativeVersion": "1.1.5",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "অ্যাপের ভেতরেই নেটিভ Google Sign-In ও নিরাপদ গেস্ট ডেটা মাইগ্রেশন যোগ করা হয়েছে",
-    "সব স্ক্রিন, নেভিগেশন ও কীবোর্ডের জন্য লেআউট ও সিস্টেম বার ঠিক করা হয়েছে",
-    "অ্যাপ আইকন ও স্প্ল্যাশ স্ক্রিন আপডেট করা হয়েছে"
+    "ভয়েস টাইপিং ইঞ্জিন Groq Whisper-এ আপগ্রেড করা হয়েছে (বাংলা ও ইংরেজি আরও নির্ভুল)",
+    "অবিচ্ছিন্ন ডিক্টেশন ও অডিও পারমিশন আরও উন্নত করা হয়েছে"
   ]
 }

@@ -20,6 +20,7 @@ const notificationRoutes_1 = __importDefault(require("./routes/notificationRoute
 const reviewRoutes_1 = __importDefault(require("./routes/reviewRoutes"));
 const supervisorRoutes_1 = __importDefault(require("./routes/supervisorRoutes"));
 const syncRoutes_1 = __importDefault(require("./routes/syncRoutes"));
+const transcribeRoutes_1 = __importDefault(require("./routes/transcribeRoutes"));
 const http_1 = require("http");
 const webSocketService_1 = require("./services/webSocketService");
 const notificationSchedulerService_1 = require("./services/notificationSchedulerService");
@@ -73,6 +74,7 @@ app.get('/health', (req, res) => {
 });
 // Routes
 app.use('/api/sync', syncRoutes_1.default);
+app.use('/api/transcribe', transcribeRoutes_1.default);
 app.use('/api/ai', aiRoutes_1.default);
 app.use('/api/mind', mindRoutes_1.default);
 app.use('/api/diary', diaryRoutes_1.default);

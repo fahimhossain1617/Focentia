@@ -43,6 +43,8 @@ export default function DiaryVoiceInput({
 
   const {
     isListening,
+    isFinalizing,
+    isProcessing,
     lang,
     toggleListening: baseToggleListening,
     toggleLanguage,
@@ -59,7 +61,11 @@ export default function DiaryVoiceInput({
       requestAnimationFrame(handleAdjustEditor);
     },
     onError: (err) => {
-      onError?.(err);
+      if (onError) {
+        onError(err);
+      } else {
+        showToast(err, "error");
+      }
     },
   });
 
@@ -130,7 +136,9 @@ export default function DiaryVoiceInput({
 
       {isListening && (
         <span className="text-[10px] sm:text-[11px] font-medium text-purple-600 dark:text-purple-400/90 select-none animate-pulse">
-          {isBn ? "শুনছি..." : "Listening..."}
+          {isFinalizing || isProcessing
+            ? (isBn ? "প্রসেস হচ্ছে..." : "Processing...")
+            : (isBn ? "শুনছি..." : "Listening...")}
         </span>
       )}
     </div>

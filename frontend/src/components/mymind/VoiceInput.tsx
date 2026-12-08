@@ -53,6 +53,8 @@ export default function VoiceInput({
     el.scrollTop = el.scrollHeight;
   }, [textareaRef]);
 
+  const { isOnline, showToast, state } = useAppContext();
+
   const {
     text,
     isListening,
@@ -71,7 +73,11 @@ export default function VoiceInput({
       });
     },
     onError: (err) => {
-      onError?.(err);
+      if (onError) {
+        onError(err);
+      } else {
+        showToast(err, "error");
+      }
     },
   });
 
@@ -93,8 +99,6 @@ export default function VoiceInput({
   useEffect(() => {
     onListeningChange?.(isListening);
   }, [isListening, onListeningChange]);
-
-  const { isOnline, showToast, state } = useAppContext();
 
   const toggleListening = () => {
     if (isListening) {
