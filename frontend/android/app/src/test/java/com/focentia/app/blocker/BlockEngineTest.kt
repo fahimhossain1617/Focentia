@@ -264,4 +264,87 @@ class BlockEngineTest {
         assertTrue(engine.isBlocked(ig, epoch(2026, 3, 8, 3, 15, nyZone), nyZone).blocked)
         assertFalse(engine.isBlocked(ig, epoch(2026, 3, 8, 4, 0, nyZone), nyZone).blocked)
     }
+
+    @Test
+    fun pauseStopsFocusBlockingAndResumeUpdatesEndsAtMillis() {
+        val start = epoch(2026, 12, 7, 10, 0)
+        val cfg = BlockerConfig(enabled = true, focusModeEnabled = true, focusApps = setOf(ig))
+
+        // Active before pause
+        val running = FocusState(active = true, phase = FocusState.PHASE_FOCUS, endsAtMillis = start + 600_000L, startedAtMillis = start)
+        assertTrue(BlockEngine(cfg, running, safeList, own).isBlocked(ig, start + 60_000L, tzDhaka).blocked)
+
+        // Paused -> active=false -> unblocked immediately
+        val paused = FocusState(active = false, phase = FocusState.PHASE_FOCUS, endsAtMillis = 0L, startedAtMillis = 0L)
+        assertFalse(BlockEngine(cfg, paused, safeList, own).isBlocked(ig, start + 65_000L, tzDhaka).blocked)
+
+        // Resumed 5 minutes later with remaining 9m -> new endsAtMillis preserves full remaining duration
+        val resumedAt = start + 360_000L
+        val resumedEndsAt = resumedAt + 540_000L
+        val resumed = FocusState(active = true, phase = FocusState.PHASE_FOCUS, endsAtMillis = resumedEndsAt, startedAtMillis = resumedAt)
+        val afterOriginalEnd = start + 610_000L
+        val decision = BlockEngine(cfg, resumed, safeList, own).isBlocked(ig, afterOriginalEnd, tzDhaka)
+        assertTrue(decision.blocked)
+        assertEquals(resumedEndsAt, decision.focusEndsAtMillis)
+    }
+
+    @Test
+    fun incomingCallPackagesAndOwnAppNeverBlockedEvenInStrictAlwaysMode() {
+        val callSafePackages = safeList + setOf(
+            "com.android.incallui",
+            "com.samsung.android.incallui",
+            "com.android.phone",
+            "com.android.server.telecom",
+        )
+        val cfg = BlockerConfig(
+            enabled = true,
+            strictMode = true,
+            alwaysApps = callSafePackages + ig,
+            focusApps = callSafePackages + ig,
+        )
+        val focus = FocusState(active = true, phase = FocusState.PHASE_FOCUS, endsAtMillis = 0L, startedAtMillis = 1_000_000L)
+        val engine = BlockEngine(cfg, focus, callSafePackages, own)
+        val now = 2_000_000L
+
+        assertFalse(engine.isBlocked(own, now, tzDhaka).blocked)
+        assertFalse(engine.isBlocked("com.android.incallui", now, tzDhaka).blocked)
+        assertFalse(engine.isBlocked("com.samsung.android.incallui", now, tzDhaka).blocked)
+        assertFalse(engine.isBlocked("com.google.android.dialer", now, tzDhaka).blocked)
+        assertTrue(engine.isBlocked(ig, now, tzDhaka).blocked)
+    }
+
+    @Test
+    fun outsideFocusModeFocusAppsAreNeverBlocked() {
+        val cfg = BlockerConfig(
+            enabled = true,
+            focusModeEnabled = true,
+            focusApps = setOf(ig, yt),
+            alwaysApps = emptySet(),
+            schedules = emptyList(),
+        )
+        val engine = BlockEngine(cfg, FocusState(active = false), safeList, own)
+        val now = epoch(2026, 12, 7, 15, 0)
+
+        assertFalse(engine.isBlocked(ig, now, tzDhaka).blocked)
+        assertFalse(engine.isBlocked(yt, now, tzDhaka).blocked)
+    }
+
+    @Test
+    fun gloryMotivationBagRotatesWithoutConsecutiveDuplicates() {
+        val bag = GloryMotivationBag(java.util.Random(42L))
+        var prev = ""
+        val seen = mutableSetOf<String>()
+        for (i in 0 until 40) {
+            val line = bag.nextLine(BlockReason.FOCUS)
+            assertTrue("Line should not be blank", line.isNotBlank())
+            if (prev.isNotEmpty()) {
+                assertTrue("Consecutive duplicate line at index $i: $line", line != prev)
+            }
+            prev = line
+            seen.add(line)
+        }
+        assertEquals(GloryMotivationBag.FOCUS_LINES.size, seen.size)
+        assertTrue(bag.nextLine(BlockReason.SCHEDULE).isNotBlank())
+        assertTrue(bag.nextLine(BlockReason.ALWAYS).isNotBlank())
+    }
 }

@@ -19,6 +19,7 @@ import com.focentia.app.blocker.BlockerJsonCodec
 import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
 import com.focentia.app.blocker.InstalledAppsProvider
+import com.focentia.app.ota.ApkUpdateInstaller
 import com.focentia.app.ota.OtaException
 import com.focentia.app.ota.OtaInfo
 import com.focentia.app.ota.OtaUpdateManager
@@ -93,6 +94,9 @@ class FocentiaNativePlugin : Plugin() {
             val cfg = store.loadConfig()
             val focus = store.loadFocusState()
             FocusNotificationHelper.sync(context, cfg, focus)
+            if (ApkUpdateInstaller.resumePendingInstallIfPermitted(context)) {
+                notifyListeners("apkInstallerLaunched", JSObject().put("launched", true))
+            }
             notifyListeners("permissionChanged", buildPermissionStatusPayload())
             notifyListeners("blockerStateChanged", buildBlockerStatePayload())
         } catch (_: Throwable) {
@@ -574,6 +578,70 @@ class FocentiaNativePlugin : Plugin() {
             call.resolve(otaInfoToJs(info))
         } catch (err: Throwable) {
             call.reject("ERR_ROLLBACK", err.message ?: "Failed to rollback OTA bundle")
+        }
+    }
+
+    @PluginMethod
+    fun downloadAndInstallApk(call: PluginCall) {
+        val apkUrl = call.getString("apkUrl")?.trim().orEmpty()
+        val sha256 = call.getString("sha256")?.trim().orEmpty()
+        val versionName = call.getString("version")?.trim().orEmpty()
+        val versionCode = call.getInt("buildNumber") ?: call.getInt("versionCode") ?: 0
+        val sizeBytes = (call.data.opt("sizeBytes") as? Number)?.toLong() ?: 0L
+
+        if (apkUrl.isEmpty() || sha256.isEmpty() || versionName.isEmpty()) {
+            call.reject("INVALID_ARGS", "apkUrl, sha256, and version are required")
+            return
+        }
+
+        otaExecutor.execute {
+            try {
+                val res = ApkUpdateInstaller.downloadVerifyAndInstall(
+                    context = context,
+                    apkUrl = apkUrl,
+                    expectedSha256 = sha256,
+                    versionName = versionName,
+                    versionCode = versionCode,
+                    expectedSizeBytes = sizeBytes,
+                ) { evt ->
+                    val payload = JSObject().apply {
+                        put("phase", evt.phase)
+                        put("percent", evt.percent)
+                        put("receivedBytes", evt.receivedBytes)
+                        put("totalBytes", evt.totalBytes)
+                    }
+                    notifyListeners("otaProgress", payload)
+                }
+                call.resolve(
+                    JSObject().apply {
+                        put("launched", res.launched)
+                        put("needsPermission", res.needsPermission)
+                        put("stagedPath", res.stagedPath)
+                    }
+                )
+            } catch (err: Throwable) {
+                val code = (err as? OtaException)?.code ?: "DOWNLOAD_FAILED"
+                call.reject(code, err.message ?: "APK update download failed")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun installStagedApk(call: PluginCall) {
+        val stagedPath = call.getString("stagedPath")?.trim()
+        val versionCode = call.getInt("versionCode") ?: call.getInt("buildNumber") ?: 0
+        try {
+            val res = ApkUpdateInstaller.installStagedApkFromPath(context, stagedPath, versionCode)
+            call.resolve(
+                JSObject().apply {
+                    put("launched", res.launched)
+                    put("needsPermission", res.needsPermission)
+                    put("stagedPath", res.stagedPath)
+                }
+            )
+        } catch (err: Throwable) {
+            val code = (err as? OtaException)?.code ?: "ERR_INSTALL_APK"
+            call.reject(code, err.message ?: "Failed to launch APK installer")
         }
     }
 }

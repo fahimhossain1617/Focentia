@@ -14,8 +14,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## ABSOLUTE RULE
 
+**MANDATORY APK & UPDATE RULE:** Before ANY task, update, or git push, read `APK_DISTRIBUTION_RULES.md` fully and follow every rule in it. These rules are permanent. If a rule ever needs to be broken, obtain explicit permission from the owner first.
+
 From this point forward, every AI agent working on this codebase MUST operate using:
-`AGENTS.md` + `.agent/*`
+`AGENTS.md` + `APK_DISTRIBUTION_RULES.md` + `.agent/*`
 as the authoritative, permanent project-control system.
 
 - Never rely solely on conversational memory.
@@ -267,4 +269,4 @@ If any required answer is NO, **DO NOT claim "VERIFIED"**.
 
 ## PART 16 — RELEASE, PLAY PROTECT SAFETY & `/download` PAGE RULE
 
-Every APK release and OTA update MUST strictly obey `.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md` (all 6 rules: HTTPS `/download`, release keystore signing, fixed `com.focentia.app` & signing cert, `application/vnd.android.package-archive` MIME headers, **ZERO Play-Protect-risky permissions or Accessibility/NotificationListener/DeviceAdmin services in `src/main/AndroidManifest.xml`**, and complete `/download` metadata). Whenever app permissions or release info change, update `frontend/src/config/release.config.json` (or run `npm run release:sync --prefix frontend` after updating `AndroidManifest.xml` / building a release APK) and keep both Bangla (`*_bn`) and English (`*_en`) text updated. The `/download` landing page renders strictly from `release.config.json`.
+Before ANY task, update, or `git push`, read `APK_DISTRIBUTION_RULES.md` fully and follow every rule in it (alongside `.agent/APK_DISTRIBUTION_AND_UPDATE_RULES.md`). Every APK release and update MUST obey all 6 rules (HTTPS `/download`, release keystore signing, fixed `com.focentia.app` & signing cert `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, `application/vnd.android.package-archive` MIME headers, **ZERO unapproved risky permissions** — only the owner-approved permissions registered in `APK_DISTRIBUTION_RULES.md` Rule 5 are permitted after inspecting `AndroidManifest.xml`, and automatic SHA-256 / size / version sync into `version.json` and `frontend/src/config/release.config.json`). Follow all 9 steps of the "Every update checklist" at the end of `APK_DISTRIBUTION_RULES.md` on every release, keeping both Bangla (`*_bn`) and English (`*_en`) metadata updated on `/download`.

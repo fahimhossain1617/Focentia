@@ -20,6 +20,8 @@ import com.focentia.app.blocker.BlockScreenViewHolder
 import com.focentia.app.blocker.BlockerConfig
 import com.focentia.app.blocker.BlockerEventBridge
 import com.focentia.app.blocker.BlockerStore
+import com.focentia.app.blocker.FocusNotificationHelper
+import com.focentia.app.blocker.FocusState
 import com.focentia.app.blocker.InstalledAppsProvider
 import java.util.TimeZone
 
@@ -47,9 +49,24 @@ class FocentiaBlockerService : AccessibilityService() {
     private var overlayPkg: String? = null
     private var overlayDecision: BlockDecision? = null
 
+    private val focusExpiryRunnable = Runnable {
+        if (!::store.isInitialized) return@Runnable
+        val now = System.currentTimeMillis()
+        val cfg = store.loadConfig()
+        val focus = store.loadFocusState(now)
+        FocusNotificationHelper.sync(this@FocentiaBlockerService, cfg, focus)
+        reevaluateOverlay()
+        BlockerEventBridge.notifyBlockerStateChanged()
+    }
+
     private val watchdogRunnable = object : Runnable {
         override fun run() {
             val shownPkg = overlayPkg ?: return
+            if (InstalledAppsProvider.isCellularCallActive(this@FocentiaBlockerService)) {
+                Log.d(TAG, "watchdog clear for active cellular call")
+                removeOverlay()
+                return
+            }
             val now = System.currentTimeMillis()
             val cfg = store.loadConfig()
             val focus = store.loadFocusState(now)
@@ -77,6 +94,11 @@ class FocentiaBlockerService : AccessibilityService() {
         instance = this
         store = BlockerStore(this)
         refreshSafePackages(force = true)
+        val now = System.currentTimeMillis()
+        val cfg = store.loadConfig()
+        val focus = store.loadFocusState(now)
+        FocusNotificationHelper.sync(this, cfg, focus)
+        scheduleFocusExpiryCleanup(focus, now)
         Log.d(TAG, "service connected")
         BlockerEventBridge.notifyPermissionChanged()
 
@@ -112,6 +134,10 @@ class FocentiaBlockerService : AccessibilityService() {
         if (!::store.isInitialized) {
             store = BlockerStore(this)
         }
+        if (InstalledAppsProvider.isCellularCallActive(this)) {
+            removeOverlay()
+            return
+        }
         refreshSafePackages(force = false)
 
         lastForegroundPkg = pkg
@@ -119,6 +145,7 @@ class FocentiaBlockerService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val cfg = store.loadConfig()
         val focus = store.loadFocusState(now)
+        scheduleFocusExpiryCleanup(focus, now)
         val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName)
             .isBlocked(pkg, now, TimeZone.getDefault())
 
@@ -159,10 +186,15 @@ class FocentiaBlockerService : AccessibilityService() {
                 store = BlockerStore(this)
             }
             refreshSafePackages(force = false)
-            val pkg = overlayPkg ?: lastForegroundPkg ?: return@post
             val now = System.currentTimeMillis()
             val cfg = store.loadConfig()
             val focus = store.loadFocusState(now)
+            scheduleFocusExpiryCleanup(focus, now)
+            if (InstalledAppsProvider.isCellularCallActive(this)) {
+                removeOverlay()
+                return@post
+            }
+            val pkg = overlayPkg ?: lastForegroundPkg ?: return@post
             val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName)
                 .isBlocked(pkg, now, TimeZone.getDefault())
 
@@ -191,6 +223,7 @@ class FocentiaBlockerService : AccessibilityService() {
             return
         }
         if (!bypassDebounce &&
+            overlayView != null &&
             pkg == lastBlockedPkg &&
             (elapsed - lastBlockedElapsedMs) < DEBOUNCE_MS
         ) {
@@ -287,8 +320,18 @@ class FocentiaBlockerService : AccessibilityService() {
         }
     }
 
+    private fun scheduleFocusExpiryCleanup(focus: FocusState, nowMs: Long = System.currentTimeMillis()) {
+        mainHandler.removeCallbacks(focusExpiryRunnable)
+        if (focus.active && focus.endsAtMillis > nowMs) {
+            val delay = (focus.endsAtMillis - nowMs).coerceAtMost(8L * 3600_000L) + 120L
+            mainHandler.postDelayed(focusExpiryRunnable, delay)
+        }
+    }
+
     private fun removeOverlay() {
         mainHandler.removeCallbacks(watchdogRunnable)
+        lastBlockedPkg = null
+        lastBlockedElapsedMs = 0L
         val view = overlayView
         overlayView = null
         overlayHolder = null

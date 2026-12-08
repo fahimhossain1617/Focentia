@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendDir = path.resolve(__dirname, '..');
+const rootDir = path.resolve(frontendDir, '..');
 
+const versionConfigPath = path.join(rootDir, 'version.config.json');
 const configPath = path.join(frontendDir, 'src', 'config', 'release.config.json');
 const manifestPath = path.join(frontendDir, 'src', 'data', 'release-manifest.json');
 const androidManifestPath = path.join(
@@ -18,6 +20,79 @@ const androidManifestPath = path.join(
   'AndroidManifest.xml'
 );
 const downloadsDir = path.join(frontendDir, 'public', 'downloads');
+
+const KNOWN_PERMISSIONS = {
+  'android.permission.INTERNET': {
+    id: 'internet',
+    title_en: 'Internet',
+    title_bn: 'ইন্টারনেট',
+    reason_en: 'Encrypted sync, sign-in, update checks, and Glory AI — offline features work without it',
+    reason_bn: 'এনক্রিপ্টেড সিঙ্ক, সাইন-ইন, আপডেট চেক ও Glory AI — অফলাইন ফিচার ইন্টারনেট ছাড়াই চলে',
+  },
+  'android.permission.RECORD_AUDIO': {
+    id: 'microphone',
+    title_en: 'Microphone',
+    title_bn: 'মাইক্রোফোন',
+    reason_en: 'Voice typing, only when you tap the mic',
+    reason_bn: 'ভয়েস টাইপিং, শুধু আপনি মাইক বাটনে চাপলেই ব্যবহার হয়',
+  },
+  'android.permission.POST_NOTIFICATIONS': {
+    id: 'notifications',
+    title_en: 'Notifications',
+    title_bn: 'নোটিফিকেশন',
+    reason_en: 'Study sessions, task alerts, and daily reminders',
+    reason_bn: 'স্টাডি সেশন, টাস্ক অ্যালার্ট ও দৈনিক রিমাইন্ডার পাঠাতে',
+  },
+  'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS': {
+    id: 'battery-optimization',
+    title_en: 'Unrestricted battery',
+    title_bn: 'ব্যাটারি সীমা বন্ধ',
+    reason_en: 'Prevents Android from killing the Distraction Blocker in the background during Focus sessions or schedules',
+    reason_bn: 'ফোকাস বা শিডিউল চলাকালে ব্যাকগ্রাউন্ডে ডিস্ট্র্যাকশন ব্লকার যেন বন্ধ না হয়',
+  },
+  'android.permission.REQUEST_INSTALL_PACKAGES': {
+    id: 'install-packages',
+    title_en: 'Install app updates',
+    title_bn: 'অ্যাপ আপডেট ইনস্টল',
+    reason_en: 'Installs SHA-256 verified Focentia APK updates directly from inside the app',
+    reason_bn: 'অ্যাপের ভেতর থেকেই যাচাইকৃত নতুন Focentia আপডেট ইনস্টল করতে',
+  },
+  'android.permission.BIND_ACCESSIBILITY_SERVICE': {
+    id: 'accessibility-service',
+    title_en: 'Accessibility Service (optional, for Distraction Blocker)',
+    title_bn: 'অ্যাক্সেসিবিলিটি সার্ভিস (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
+    reason_en: 'Detects only which app opens during Focus or scheduled blocks — never reads screen text, messages, or passwords',
+    reason_bn: 'শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা হচ্ছে তা দেখে ব্লক করে — কখনো স্ক্রিনের লেখা বা পাসওয়ার্ড পড়ে না',
+  },
+  'android.permission.VIBRATE': {
+    id: 'vibrate',
+    title_en: 'Vibration',
+    title_bn: 'ভাইব্রেশন',
+    reason_en: 'Gentle haptic pulse when focus timers finish',
+    reason_bn: 'ফোকাস টাইমার শেষ হলে হালকা হ্যাপটিক ভাইব্রেশনের জন্য',
+  },
+  'android.permission.RECEIVE_BOOT_COMPLETED': {
+    id: 'boot-completed',
+    title_en: 'Restart reminders',
+    title_bn: 'রিস্টার্ট রিমাইন্ডার',
+    reason_en: 'Restores scheduled reminders after your phone restarts',
+    reason_bn: 'ফোন রিস্টার্টের পর আগে সেট করা রিমাইন্ডারগুলো চালু রাখতে',
+  },
+  'android.permission.WAKE_LOCK': {
+    id: 'wake-lock',
+    title_en: 'Keep alive for alarms',
+    title_bn: 'অ্যালার্ম ডেলিভারি',
+    reason_en: 'Briefly wakes the device so scheduled alerts arrive on time',
+    reason_bn: 'নির্ধারিত অ্যালার্ট ঠিক সময়ে পৌঁছাতে ডিভাইসকে মুহূর্তের জন্য সজাগ রাখে',
+  },
+  'android.permission.SCHEDULE_EXACT_ALARM': {
+    id: 'exact-alarm',
+    title_en: 'Exact alarms',
+    title_bn: 'সঠিক সময়ে অ্যালার্ম',
+    reason_en: 'Fires study and task reminders at the exact minute you set',
+    reason_bn: 'আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে',
+  },
+};
 
 function readJsonIfExists(filePath) {
   if (!fs.existsSync(filePath)) return null;
@@ -36,6 +111,11 @@ function extractManifestPermissions(xmlText) {
   while ((match = regex.exec(xmlText)) !== null) {
     if (match[1] && !perms.includes(match[1])) {
       perms.push(match[1]);
+    }
+  }
+  if (/android:permission="android\.permission\.BIND_ACCESSIBILITY_SERVICE"/.test(xmlText)) {
+    if (!perms.includes('android.permission.BIND_ACCESSIBILITY_SERVICE')) {
+      perms.push('android.permission.BIND_ACCESSIBILITY_SERVICE');
     }
   }
   return perms;
@@ -65,13 +145,13 @@ function formatMinAndroid(minAndroidVersion) {
 }
 
 function main() {
+  const versionCfg = readJsonIfExists(versionConfigPath) || {};
   const existingConfig = readJsonIfExists(configPath) || {};
   const releaseManifest = readJsonIfExists(manifestPath) || {};
 
   const existingPerms = Array.isArray(existingConfig.permissions) ? existingConfig.permissions : [];
   const existingPermMap = new Map(existingPerms.map((p) => [p.androidPermission, p]));
 
-  // Merge permissions from release-manifest.json (built APK via aapt) + main AndroidManifest.xml
   const manifestXml = fs.existsSync(androidManifestPath)
     ? fs.readFileSync(androidManifestPath, 'utf8')
     : '';
@@ -80,12 +160,15 @@ function main() {
 
   const mergedPermissionNames = [];
   for (const p of [...builtPerms, ...xmlPerms]) {
-    if (p && !p.endsWith('.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION') && !mergedPermissionNames.includes(p)) {
+    if (
+      p &&
+      !p.endsWith('.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION') &&
+      !mergedPermissionNames.includes(p)
+    ) {
       mergedPermissionNames.push(p);
     }
   }
 
-  // Fallback to existing config permissions if neither manifest file had permissions
   const finalPermNames =
     mergedPermissionNames.length > 0
       ? mergedPermissionNames
@@ -93,7 +176,15 @@ function main() {
 
   const syncedPermissions = finalPermNames.map((androidPermission) => {
     const prev = existingPermMap.get(androidPermission);
+    const known = KNOWN_PERMISSIONS[androidPermission];
+    if (prev && known) {
+      return {
+        ...known,
+        ...prev,
+      };
+    }
     if (prev) return prev;
+    if (known) return { ...known, androidPermission };
     const friendly = toFriendlyTitle(androidPermission);
     return {
       id: toPermissionSlug(androidPermission),
@@ -105,14 +196,14 @@ function main() {
     };
   });
 
-  const version = String(releaseManifest.versionName || existingConfig.version || '1.0.0');
-  const buildNumber = Number(releaseManifest.versionCode || existingConfig.buildNumber || 10000);
-  const apkFileName = String(
-    releaseManifest.fileName || existingConfig.apkFileName || `Focentia-${version}.apk`
+  const version = String(
+    versionCfg.versionName || releaseManifest.versionName || existingConfig.version || '1.0.0'
+  ).trim();
+  const buildNumber = Number(
+    versionCfg.versionCode || releaseManifest.versionCode || existingConfig.buildNumber || 10000
   );
-  const apkUrl = String(
-    releaseManifest.downloadPath || existingConfig.apkUrl || `/downloads/${apkFileName}`
-  );
+  const apkFileName = `Focentia-${version}.apk`;
+  const apkUrl = `/downloads/${apkFileName}`;
 
   let sizeBytes = Number(releaseManifest.sizeBytes || existingConfig.sizeBytes || 0);
   let sha256 = String(releaseManifest.sha256 || existingConfig.sha256 || '');
@@ -124,18 +215,23 @@ function main() {
     sha256 = crypto.createHash('sha256').update(fileBuf).digest('hex');
   }
 
-  const sizeMB = sizeBytes > 0 ? Number((sizeBytes / (1024 * 1024)).toFixed(2)) : existingConfig.sizeMB || 0;
+  const sizeMB =
+    sizeBytes > 0 ? Number((sizeBytes / (1024 * 1024)).toFixed(2)) : existingConfig.sizeMB || 0;
 
   const updatedConfig = {
-    appName: String(releaseManifest.appName || existingConfig.appName || 'Focentia'),
-    packageName: String(releaseManifest.packageName || existingConfig.packageName || 'com.focentia.app'),
+    appName: String(versionCfg.appName || releaseManifest.appName || existingConfig.appName || 'Focentia'),
+    packageName: String(
+      versionCfg.packageName || releaseManifest.packageName || existingConfig.packageName || 'com.focentia.app'
+    ),
     version,
     buildNumber,
     apkFileName,
     apkUrl,
     sizeMB,
     sizeBytes,
-    releaseDate: String(releaseManifest.releaseDate || existingConfig.releaseDate || new Date().toISOString().slice(0, 10)),
+    releaseDate: String(
+      releaseManifest.releaseDate || existingConfig.releaseDate || new Date().toISOString().slice(0, 10)
+    ),
     minAndroid: formatMinAndroid(releaseManifest.minAndroidVersion || existingConfig.minAndroid),
     sha256,
     certFingerprint: String(

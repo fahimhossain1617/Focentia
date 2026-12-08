@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import com.focentia.app.ota.ApkUpdateInstaller;
 import com.focentia.app.ota.OtaUpdateManager;
 import com.getcapacitor.BridgeActivity;
 
@@ -12,6 +13,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Reconcile pending OTA / native upgrade state BEFORE Capacitor Bridge reads serverBasePath
         OtaUpdateManager.INSTANCE.reconcileBeforeBridgeCreate(this);
+        ApkUpdateInstaller.INSTANCE.cleanupInstalledOrStaleApks(this);
         // Register local FocentiaNative plugin before BridgeActivity.onCreate
         registerPlugin(FocentiaNativePlugin.class);
         super.onCreate(savedInstanceState);

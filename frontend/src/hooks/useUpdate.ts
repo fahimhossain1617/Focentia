@@ -40,6 +40,7 @@ export function useUpdate() {
     postponeUpdate: () => updateService.postponeUpdate(),
     runInBackground: () => updateService.runInBackground(),
     applyAndRestart: () => updateService.applyAndRestart(),
+    retryInstallStagedApk: () => updateService.retryInstallStagedApk(),
     openAndStartFromNavbar: () => updateService.openAndStartFromNavbar(),
     openApkDownload: () => updateService.openApkDownload(),
     simulateScenario: (scenario: SimulationScenario) =>

@@ -1,80 +1,96 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.2",
-  "buildNumber": 10102,
-  "apkFileName": "Focentia-1.1.2.apk",
-  "apkUrl": "/downloads/Focentia-1.1.2.apk",
-  "sizeMB": 64.66,
-  "sizeBytes": 67798668,
-  "releaseDate": "2026-12-07",
+  "version": "1.1.3",
+  "buildNumber": 10103,
+  "apkFileName": "Focentia-1.1.3.apk",
+  "apkUrl": "/downloads/Focentia-1.1.3.apk",
+  "sizeMB": 64.67,
+  "sizeBytes": 67813273,
+  "releaseDate": "2026-12-08",
   "minAndroid": "Android 7.0+",
-  "sha256": "4329d78cb99e3a858a743fb3494d641455ed22c4316603035331005ad10a49e9",
+  "sha256": "3d65d6ab912bfcad2d3bd28e09c015faafa8f35cb0015c8e130654772fb8e068",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
       "id": "internet",
-      "androidPermission": "android.permission.INTERNET",
       "title_en": "Internet",
       "title_bn": "ইন্টারনেট",
       "reason_en": "Encrypted sync, sign-in, and Glory AI — offline features work without it",
-      "reason_bn": "এনক্রিপ্টেড সিঙ্ক, সাইন-ইন ও Glory AI — অফলাইন ফিচার ইন্টারনেট ছাড়াই চলে"
+      "reason_bn": "এনক্রিপ্টেড সিঙ্ক, সাইন-ইন ও Glory AI — অফলাইন ফিচার ইন্টারনেট ছাড়াই চলে",
+      "androidPermission": "android.permission.INTERNET"
     },
     {
       "id": "microphone",
-      "androidPermission": "android.permission.RECORD_AUDIO",
       "title_en": "Microphone",
       "title_bn": "মাইক্রোফোন",
       "reason_en": "Voice typing, only when you tap the mic",
-      "reason_bn": "ভয়েস টাইপিং, শুধু আপনি মাইক বাটনে চাপলেই ব্যবহার হয়"
+      "reason_bn": "ভয়েস টাইপিং, শুধু আপনি মাইক বাটনে চাপলেই ব্যবহার হয়",
+      "androidPermission": "android.permission.RECORD_AUDIO"
     },
     {
       "id": "notifications",
-      "androidPermission": "android.permission.POST_NOTIFICATIONS",
       "title_en": "Notifications",
       "title_bn": "নোটিফিকেশন",
       "reason_en": "Study sessions, task alerts, and daily reminders",
-      "reason_bn": "স্টাডি সেশন, টাস্ক অ্যালার্ট ও দৈনিক রিমাইন্ডার পাঠাতে"
+      "reason_bn": "স্টাডি সেশন, টাস্ক অ্যালার্ট ও দৈনিক রিমাইন্ডার পাঠাতে",
+      "androidPermission": "android.permission.POST_NOTIFICATIONS"
     },
     {
       "id": "battery-optimization",
-      "androidPermission": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
       "title_en": "Unrestricted battery",
       "title_bn": "ব্যাটারি সীমা বন্ধ",
       "reason_en": "Prevents Android from killing the Distraction Blocker in the background during Focus sessions or schedules",
-      "reason_bn": "ফোকাস বা শিডিউল চলাকালে ব্যাকগ্রাউন্ডে ডিস্ট্র্যাকশন ব্লকার যেন বন্ধ না হয়"
+      "reason_bn": "ফোকাস বা শিডিউল চলাকালে ব্যাকগ্রাউন্ডে ডিস্ট্র্যাকশন ব্লকার যেন বন্ধ না হয়",
+      "androidPermission": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+    },
+    {
+      "id": "install-packages",
+      "title_en": "Install app updates",
+      "title_bn": "অ্যাপ আপডেট ইনস্টল",
+      "reason_en": "Installs SHA-256 verified Focentia APK updates directly from inside the app",
+      "reason_bn": "অ্যাপের ভেতর থেকেই যাচাইকৃত নতুন Focentia আপডেট ইনস্টল করতে",
+      "androidPermission": "android.permission.REQUEST_INSTALL_PACKAGES"
     },
     {
       "id": "vibrate",
-      "androidPermission": "android.permission.VIBRATE",
       "title_en": "Vibration",
       "title_bn": "ভাইব্রেশন",
       "reason_en": "Gentle haptic pulse when focus timers finish",
-      "reason_bn": "ফোকাস টাইমার শেষ হলে হালকা হ্যাপটিক ভাইব্রেশনের জন্য"
+      "reason_bn": "ফোকাস টাইমার শেষ হলে হালকা হ্যাপটিক ভাইব্রেশনের জন্য",
+      "androidPermission": "android.permission.VIBRATE"
     },
     {
       "id": "boot-completed",
-      "androidPermission": "android.permission.RECEIVE_BOOT_COMPLETED",
       "title_en": "Restart reminders",
       "title_bn": "রিস্টার্ট রিমাইন্ডার",
       "reason_en": "Restores scheduled reminders after your phone restarts",
-      "reason_bn": "ফোন রিস্টার্টের পর আগে সেট করা রিমাইন্ডারগুলো চালু রাখতে"
+      "reason_bn": "ফোন রিস্টার্টের পর আগে সেট করা রিমাইন্ডারগুলো চালু রাখতে",
+      "androidPermission": "android.permission.RECEIVE_BOOT_COMPLETED"
     },
     {
       "id": "wake-lock",
-      "androidPermission": "android.permission.WAKE_LOCK",
       "title_en": "Keep alive for alarms",
       "title_bn": "অ্যালার্ম ডেলিভারি",
       "reason_en": "Briefly wakes the device so scheduled alerts arrive on time",
-      "reason_bn": "নির্ধারিত অ্যালার্ট ঠিক সময়ে পৌঁছাতে ডিভাইসকে মুহূর্তের জন্য সজাগ রাখে"
+      "reason_bn": "নির্ধারিত অ্যালার্ট ঠিক সময়ে পৌঁছাতে ডিভাইসকে মুহূর্তের জন্য সজাগ রাখে",
+      "androidPermission": "android.permission.WAKE_LOCK"
     },
     {
       "id": "exact-alarm",
-      "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM",
       "title_en": "Exact alarms",
       "title_bn": "সঠিক সময়ে অ্যালার্ম",
       "reason_en": "Fires study and task reminders at the exact minute you set",
-      "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে"
+      "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে",
+      "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM"
+    },
+    {
+      "id": "accessibility-service",
+      "title_en": "Accessibility Service (optional, for Distraction Blocker)",
+      "title_bn": "অ্যাক্সেসিবিলিটি সার্ভিস (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
+      "reason_en": "Detects only which app opens during Focus or scheduled blocks — never reads screen text, messages, or passwords",
+      "reason_bn": "শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা হচ্ছে তা দেখে ব্লক করে — কখনো স্ক্রিনের লেখা বা পাসওয়ার্ড পড়ে না",
+      "androidPermission": "android.permission.BIND_ACCESSIBILITY_SERVICE"
     }
   ]
 }

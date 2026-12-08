@@ -79,7 +79,7 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [themeFallbackFade, setThemeFallbackFade] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(true);
 
   // Ensure boot splash layer releases immediately when landing page mounts on / or /download
   useEffect(() => {

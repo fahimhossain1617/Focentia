@@ -97,4 +97,51 @@ class OtaUpdateManagerTest {
             assertEquals("INVALID_BUNDLE", err.code)
         }
     }
+
+    @Test
+    fun computeApkDownloadPercentScalesToNinetyFour() {
+        assertEquals(0, ApkUpdateCore.computeApkDownloadPercent(0L, 1000L))
+        assertEquals(47, ApkUpdateCore.computeApkDownloadPercent(500L, 1000L))
+        assertEquals(94, ApkUpdateCore.computeApkDownloadPercent(1000L, 1000L))
+        assertEquals(94, ApkUpdateCore.computeApkDownloadPercent(1500L, 1000L))
+    }
+
+    @Test
+    fun verifyApkSha256PassesOnExactDigestAndDeletesFileOnMismatch() {
+        val okFile = tempFolder.newFile("good.apk")
+        val bytes = "valid apk bytes".toByteArray(Charsets.UTF_8)
+        okFile.writeBytes(bytes)
+        val expected = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(Locale.US, it) }
+
+        assertEquals(expected, ApkUpdateCore.verifyApkSha256OrDelete(okFile, expected))
+        assertTrue(okFile.exists())
+
+        val badFile = tempFolder.newFile("bad.apk")
+        val metaFile = tempFolder.newFile("bad.apk.meta")
+        badFile.writeBytes("corrupt bytes".toByteArray(Charsets.UTF_8))
+        metaFile.writeText("1.1.3|$expected")
+        try {
+            ApkUpdateCore.verifyApkSha256OrDelete(badFile, expected, metaFile)
+            fail("Expected OtaException with CHECKSUM_MISMATCH")
+        } catch (err: OtaException) {
+            assertEquals("CHECKSUM_MISMATCH", err.code)
+            assertTrue(!badFile.exists())
+            assertTrue(!metaFile.exists())
+        }
+    }
+
+    @Test
+    fun pruneApksInDirKeepsOnlyTargetApk() {
+        val dir = tempFolder.newFolder("apk-updates")
+        val oldApk = File(dir, "Focentia-1.1.2.apk").apply { writeText("old") }
+        val partFile = File(dir, "Focentia-1.1.3.apk.part").apply { writeText("part") }
+        val keepApk = File(dir, "Focentia-1.1.3.apk").apply { writeText("new") }
+
+        ApkUpdateCore.pruneApksInDir(dir, keepFileName = "Focentia-1.1.3.apk")
+        assertTrue(!oldApk.exists())
+        assertTrue(!partFile.exists())
+        assertTrue(keepApk.exists())
+    }
 }

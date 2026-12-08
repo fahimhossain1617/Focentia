@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import { useUpdate } from "../../hooks/useUpdate";
 import type { SimulationScenario } from "../../services/update/UpdateService";
 import styles from "./update-popup.module.css";
@@ -25,9 +26,12 @@ export default function UpdatePopup() {
     postponeUpdate,
     runInBackground,
     applyAndRestart,
+    retryInstallStagedApk,
     openApkDownload,
     simulateScenario,
   } = useUpdate();
+
+  const isNativeAndroid = Capacitor.isNativePlatform();
 
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(280);
@@ -36,6 +40,7 @@ export default function UpdatePopup() {
   const isMandatory = Boolean(manifest?.mandatory);
   const isDownloading =
     status === "downloading" || status === "verifying" || status === "installing";
+  const isAwaitingInstallPermission = status === "awaiting_install_permission";
   const isReady = status === "ready";
   const isError = status === "error";
   const isDismissible = !isMandatory && !isDownloading && !isReady;
@@ -161,7 +166,7 @@ export default function UpdatePopup() {
           )}
 
           {/* Orb + Thin 6px GPU Progress Bar */}
-          {!requiresNewApk && (
+          {(!requiresNewApk || isNativeAndroid || isDownloading || isAwaitingInstallPermission) && (
             <div className={styles.progressSection}>
               <div className={styles.rail}>
                 <div ref={trackRef} className={styles.track}>
@@ -210,7 +215,17 @@ export default function UpdatePopup() {
 
               {(isDownloading || isReady) && (
                 <div className={styles.progressMeta}>
-                  <span>{isReady ? "আপডেট সম্পন্ন!" : "আপডেট হচ্ছে..."}</span>
+                  <span>
+                    {isReady
+                      ? "আপডেট সম্পন্ন!"
+                      : status === "verifying"
+                      ? "ফাইল যাচাই হচ্ছে (SHA-256)..."
+                      : status === "installing"
+                      ? "ইনস্টলার খোলা হচ্ছে..."
+                      : requiresNewApk
+                      ? "APK ডাউনলোড হচ্ছে..."
+                      : "আপডেট হচ্ছে..."}
+                  </span>
                   <span className={styles.percentText}>{clampedProgress}%</span>
                 </div>
               )}
@@ -218,9 +233,15 @@ export default function UpdatePopup() {
           )}
 
           {/* Native APK Update Required Message */}
-          {requiresNewApk && (
+          {requiresNewApk && !isNativeAndroid && !isAwaitingInstallPermission && (
             <div className={styles.statusBanner}>
               এই আপডেটের জন্য নতুন APK ডাউনলোড করতে হবে
+            </div>
+          )}
+
+          {isAwaitingInstallPermission && (
+            <div className={styles.statusBanner}>
+              &apos;Allow from this source&apos; চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে
             </div>
           )}
 
@@ -243,24 +264,22 @@ export default function UpdatePopup() {
 
           {/* Action Buttons */}
           <div className={styles.actions}>
-            {requiresNewApk ? (
+            {isAwaitingInstallPermission ? (
               <>
                 <button
                   type="button"
                   className={styles.primaryBtn}
+                  onClick={() => void retryInstallStagedApk()}
+                >
+                  এখন ইনস্টল করো
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
                   onClick={openApkDownload}
                 >
-                  নতুন APK ডাউনলোড করুন
+                  ব্রাউজার থেকে ডাউনলোড
                 </button>
-                {!isMandatory && (
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    onClick={postponeUpdate}
-                  >
-                    পরে
-                  </button>
-                )}
               </>
             ) : isDownloading ? (
               !isMandatory ? (
@@ -299,6 +318,25 @@ export default function UpdatePopup() {
                   </button>
                 )}
               </>
+            ) : requiresNewApk && !isNativeAndroid ? (
+              <>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={openApkDownload}
+                >
+                  নতুন APK ডাউনলোড করুন
+                </button>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={postponeUpdate}
+                  >
+                    পরে
+                  </button>
+                )}
+              </>
             ) : (
               <>
                 <button
@@ -306,7 +344,7 @@ export default function UpdatePopup() {
                   className={styles.primaryBtn}
                   onClick={() => void startUpdate()}
                 >
-                  আপডেট নাও
+                  {requiresNewApk ? "আপডেট ইনস্টল করো" : "আপডেট নাও"}
                 </button>
                 {!isMandatory && (
                   <button

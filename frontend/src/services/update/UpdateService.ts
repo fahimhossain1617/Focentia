@@ -11,6 +11,7 @@ export type UpdateStatus =
   | "downloading"
   | "verifying"
   | "installing"
+  | "awaiting_install_permission"
   | "ready"
   | "error"
   | "postponed";
@@ -36,6 +37,7 @@ export interface OtaVersionManifest {
   releaseNotes: string[];
   mandatory: boolean;
   apkUrl?: string;
+  downloadPageUrl?: string;
 }
 
 export interface PersistedOtaState {
@@ -63,6 +65,8 @@ export interface UpdateSnapshot {
   installedVersion: string;
   installedBuildNumber: number;
   nativeVersion: string;
+  nativeBuildNumber: number;
+  stagedApkPath: string | null;
   justUpdatedVersion: string | null;
   rolledBackVersion: string | null;
   isSimulated: boolean;
@@ -79,13 +83,16 @@ export type SimulationScenario =
 
 const STORAGE_KEY = "focentia_ota_state_v1";
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
+export const FOREGROUND_COOLDOWN_MS = 30_000; // 30s anti-spam cooldown on resume
 const FETCH_TIMEOUT_MS = 10_000;
 const AUTO_RESTART_DELAY_MS = 1200;
 
 const REPO_OWNER = "fahimhossain1617";
 const PRIMARY_REPO = "Focentia";
 const FALLBACK_REPO = "FocusForge";
-const DEFAULT_APK_URL = "https://focentia.vercel.app/download";
+const SITE_BASE_URL = "https://focentia.vercel.app";
+const PRIMARY_VERSION_URL = `${SITE_BASE_URL}/version.json`;
+const DEFAULT_APK_URL = `${SITE_BASE_URL}/download`;
 
 // ==================== Pure Semver & Validation Helpers ====================
 
@@ -129,13 +136,30 @@ export function isNativeUpdateRequired(
 export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
-  const version = typeof obj.version === "string" ? obj.version.replace(/^v/i, "").trim() : "";
-  const bundleUrl = typeof obj.bundleUrl === "string" ? obj.bundleUrl.trim() : "";
+  const rawVersion =
+    typeof obj.latestVersion === "string"
+      ? obj.latestVersion
+      : typeof obj.version === "string"
+      ? obj.version
+      : typeof obj.versionName === "string"
+      ? obj.versionName
+      : "";
+  const version = rawVersion.replace(/^v/i, "").trim();
+
+  const rawApkUrl = typeof obj.apkUrl === "string" ? obj.apkUrl.trim() : "";
+  const resolvedApkUrl = rawApkUrl
+    ? rawApkUrl.startsWith("/")
+      ? `${SITE_BASE_URL}${rawApkUrl}`
+      : rawApkUrl
+    : "";
+  const rawBundleUrl = typeof obj.bundleUrl === "string" ? obj.bundleUrl.trim() : "";
+  const bundleUrl = rawBundleUrl || resolvedApkUrl;
   const sha256 = typeof obj.sha256 === "string" ? obj.sha256.trim().toLowerCase() : "";
   if (!version || !bundleUrl || !/^[0-9a-f]{64}$/.test(sha256)) {
     return null;
   }
 
+  const buildNumber = Number(obj.versionCode ?? obj.buildNumber) || 0;
   const notes = Array.isArray(obj.releaseNotes)
     ? obj.releaseNotes
         .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
@@ -145,7 +169,7 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
 
   return {
     version,
-    buildNumber: Number(obj.buildNumber) || 0,
+    buildNumber,
     minNativeVersion:
       typeof obj.minNativeVersion === "string" && obj.minNativeVersion.trim()
         ? obj.minNativeVersion.trim()
@@ -155,9 +179,10 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
     sizeBytes: Math.max(0, Number(obj.sizeBytes) || 0),
     releaseNotes: notes,
     mandatory: Boolean(obj.mandatory),
-    apkUrl:
-      typeof obj.apkUrl === "string" && obj.apkUrl.trim()
-        ? obj.apkUrl.trim()
+    apkUrl: resolvedApkUrl || DEFAULT_APK_URL,
+    downloadPageUrl:
+      typeof obj.downloadPageUrl === "string" && obj.downloadPageUrl.trim()
+        ? obj.downloadPageUrl.trim()
         : DEFAULT_APK_URL,
   };
 }
@@ -308,6 +333,7 @@ export class UpdateService {
   private pollIntervalId: ReturnType<typeof setInterval> | null = null;
   private criticalWaitTimerId: ReturnType<typeof setInterval> | null = null;
   private autoRestartTimerId: ReturnType<typeof setTimeout> | null = null;
+  private launchCheckTimerId: ReturnType<typeof setTimeout> | null = null;
   private pluginListeners: PluginListenerHandle[] = [];
   private activeAbortController: AbortController | null = null;
 
@@ -328,9 +354,11 @@ export class UpdateService {
     isBackgrounded: false,
     isDeferredByCriticalMoment: false,
     isChecking: false,
-    installedVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.1.0",
-    installedBuildNumber: Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10100") || 10100,
-    nativeVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.1.0",
+    installedVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.1.2",
+    installedBuildNumber: Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10102") || 10102,
+    nativeVersion: process.env.NEXT_PUBLIC_APP_VERSION || "1.1.2",
+    nativeBuildNumber: Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10102") || 10102,
+    stagedApkPath: null,
     justUpdatedVersion: null,
     rolledBackVersion: null,
     isSimulated: false,
@@ -385,10 +413,11 @@ export class UpdateService {
     this.initialized = true;
 
     const persisted = loadPersistedState();
-    let installedVersion = process.env.NEXT_PUBLIC_APP_VERSION || "1.1.0";
+    let installedVersion = process.env.NEXT_PUBLIC_APP_VERSION || "1.1.2";
     let installedBuildNumber =
-      Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10100") || 10100;
+      Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10102") || 10102;
     let nativeVersion = installedVersion;
+    let nativeBuildNumber = installedBuildNumber;
     let justUpdatedVersion = persisted.justUpdatedVersion;
     let rolledBackVersion = persisted.rolledBackVersion;
 
@@ -399,6 +428,7 @@ export class UpdateService {
         installedVersion = info.activeVersion || installedVersion;
         installedBuildNumber = info.activeBuildNumber || installedBuildNumber;
         nativeVersion = info.nativeVersion || nativeVersion;
+        nativeBuildNumber = info.nativeBuildNumber || nativeBuildNumber;
         if (info.justUpdatedVersion) {
           justUpdatedVersion = info.justUpdatedVersion;
         }
@@ -420,6 +450,7 @@ export class UpdateService {
       installedVersion,
       installedBuildNumber,
       nativeVersion,
+      nativeBuildNumber,
       justUpdatedVersion,
       rolledBackVersion,
     });
@@ -457,15 +488,12 @@ export class UpdateService {
     window.addEventListener("keydown", onTyping, true);
     window.addEventListener(SPEECH_ACTIVITY_EVENT, onSpeech as EventListener);
 
-    // Foreground resume checks (throttled by 6-hour window)
+    // Foreground resume checks (30s cooldown so returning to the app picks up new releases immediately)
     const handleForegroundResume = () => {
       const now = Date.now();
-      if (now - this.lastResumeCheckAt < 120_000) return;
+      if (now - this.lastResumeCheckAt < FOREGROUND_COOLDOWN_MS) return;
       this.lastResumeCheckAt = now;
-      const p = loadPersistedState();
-      if (now - p.lastCheckTime >= CHECK_INTERVAL_MS) {
-        void this.checkForUpdate({ manual: false });
-      }
+      void this.checkForUpdate({ manual: false });
     };
 
     const onVisibility = () => {
@@ -481,6 +509,22 @@ export class UpdateService {
           if (isActive) handleForegroundResume();
         });
         this.pluginListeners.push(appHandle);
+
+        const installerHandle = await FocentiaNative.addListener(
+          "apkInstallerLaunched",
+          ({ launched }) => {
+            if (launched && this.snapshot.status === "awaiting_install_permission") {
+              this.emit({
+                status: "idle",
+                isPopupOpen: false,
+                progress: 100,
+                stagedApkPath: null,
+              });
+              this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+            }
+          }
+        );
+        this.pluginListeners.push(installerHandle);
       } catch {
         // Ignore if App listener unavailable
       }
@@ -542,7 +586,8 @@ export class UpdateService {
     }
 
     // Initial launch check after first paint stabilizes
-    setTimeout(() => {
+    this.launchCheckTimerId = setTimeout(() => {
+      this.launchCheckTimerId = null;
       if (!this.hasCheckedOnLaunch) {
         this.hasCheckedOnLaunch = true;
         void this.checkForUpdate({ manual: false });
@@ -649,6 +694,23 @@ export class UpdateService {
     const ts = Date.now();
     const repos = [PRIMARY_REPO, FALLBACK_REPO];
     const candidates: Array<{ url: string; mode: "direct" | "gh-api" }> = [];
+
+    if (
+      !Capacitor.isNativePlatform() &&
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ) {
+      candidates.push({
+        url: `${window.location.origin}/version.json?t=${ts}`,
+        mode: "direct",
+      });
+    }
+
+    // Primary authoritative Vercel manifest (no-cache, updated on every release & push)
+    candidates.push({
+      url: `${PRIMARY_VERSION_URL}?t=${ts}`,
+      mode: "direct",
+    });
 
     for (const repo of repos) {
       if (Capacitor.isNativePlatform()) {
@@ -762,9 +824,21 @@ export class UpdateService {
   ): UpdateSnapshot {
     const manual = Boolean(options.manual);
     const isSimulated = Boolean(options.isSimulated);
-    const { installedVersion, installedBuildNumber, nativeVersion } = this.snapshot;
+    const {
+      installedVersion,
+      installedBuildNumber,
+      nativeVersion,
+      nativeBuildNumber,
+    } = this.snapshot;
 
-    if (!isRemoteVersionNewer(manifest, installedVersion, installedBuildNumber)) {
+    const isDirectApkPayload = Boolean(
+      manifest.apkUrl && /\.apk(\?|$)/i.test(manifest.bundleUrl)
+    );
+    const nativeCodeNewer =
+      manifest.buildNumber > nativeBuildNumber ||
+      compareSemver(manifest.version, nativeVersion) > 0;
+
+    if (!Capacitor.isNativePlatform() && isDirectApkPayload && !isSimulated) {
       this.emit({ isChecking: false });
       if (manual) {
         this.notifyToast("আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে", "info");
@@ -772,7 +846,25 @@ export class UpdateService {
       return this.snapshot;
     }
 
-    const requiresNewApk = isNativeUpdateRequired(manifest.minNativeVersion, nativeVersion);
+    const hasNewerUpdate = Capacitor.isNativePlatform()
+      ? isDirectApkPayload
+        ? nativeCodeNewer
+        : nativeCodeNewer || isRemoteVersionNewer(manifest, installedVersion, installedBuildNumber)
+      : isRemoteVersionNewer(manifest, installedVersion, installedBuildNumber);
+
+    if (!hasNewerUpdate) {
+      this.emit({ isChecking: false });
+      if (manual) {
+        this.notifyToast("আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে", "info");
+      }
+      return this.snapshot;
+    }
+
+    const requiresNewApk = isDirectApkPayload
+      ? Capacitor.isNativePlatform()
+        ? nativeCodeNewer
+        : isSimulated
+      : isNativeUpdateRequired(manifest.minNativeVersion, nativeVersion);
     const persisted = loadPersistedState();
     persisted.lastSeenVersion = manifest.version;
     savePersistedState(persisted);
@@ -821,7 +913,11 @@ export class UpdateService {
 
   public async startUpdate(): Promise<void> {
     const { manifest, requiresNewApk, isSimulated } = this.snapshot;
-    if (!manifest || requiresNewApk) return;
+    if (!manifest) return;
+    if (requiresNewApk && !Capacitor.isNativePlatform() && !isSimulated) {
+      this.openApkDownload();
+      return;
+    }
     if (
       this.snapshot.status === "downloading" ||
       this.snapshot.status === "verifying" ||
@@ -857,9 +953,116 @@ export class UpdateService {
     }
 
     if (Capacitor.isNativePlatform()) {
-      await this.runNativeCapacitorUpdate(manifest);
+      if (requiresNewApk) {
+        await this.runNativeApkUpdate(manifest);
+      } else {
+        await this.runNativeCapacitorUpdate(manifest);
+      }
     } else {
       await this.runWebStreamUpdate(manifest);
+    }
+  }
+
+  private async runNativeApkUpdate(manifest: OtaVersionManifest): Promise<void> {
+    let progressHandle: PluginListenerHandle | null = null;
+    try {
+      progressHandle = await FocentiaNative.addListener("otaProgress", (evt: OtaProgressEvent) => {
+        const nextStatus: UpdateStatus =
+          evt.phase === "verifying"
+            ? "verifying"
+            : evt.phase === "installing"
+            ? "installing"
+            : evt.phase === "ready"
+            ? "ready"
+            : "downloading";
+        this.emit({
+          status: nextStatus,
+          progress: Math.max(0, Math.min(100, evt.percent)),
+          receivedBytes: evt.receivedBytes || 0,
+          totalBytes: evt.totalBytes || manifest.sizeBytes,
+        });
+      });
+
+      const apkUrl =
+        manifest.apkUrl && /\.apk(\?|$)/i.test(manifest.apkUrl)
+          ? manifest.apkUrl
+          : manifest.bundleUrl;
+
+      const res = await FocentiaNative.downloadAndInstallApk({
+        apkUrl,
+        sha256: manifest.sha256,
+        version: manifest.version,
+        buildNumber: manifest.buildNumber,
+        sizeBytes: manifest.sizeBytes,
+      });
+
+      if (res.needsPermission) {
+        this.emit({
+          status: "awaiting_install_permission",
+          progress: 100,
+          stagedApkPath: res.stagedPath || null,
+          isPopupOpen: true,
+          isBackgrounded: false,
+          errorCode: null,
+          errorMessageBn: null,
+        });
+        return;
+      }
+
+      if (res.launched) {
+        this.emit({
+          status: "idle",
+          progress: 100,
+          stagedApkPath: null,
+          isPopupOpen: false,
+          isBackgrounded: false,
+          errorCode: null,
+          errorMessageBn: null,
+        });
+        this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+      }
+    } catch (err) {
+      const code = classifyError(err);
+      this.emit({
+        status: "error",
+        errorCode: code,
+        errorMessageBn: mapErrorToBangla(code),
+        isPopupOpen: true,
+        isBackgrounded: false,
+      });
+    } finally {
+      if (progressHandle) {
+        await progressHandle.remove().catch(() => {});
+      }
+    }
+  }
+
+  public async retryInstallStagedApk(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) {
+      this.openApkDownload();
+      return;
+    }
+    try {
+      const res = await FocentiaNative.installStagedApk({
+        stagedPath: this.snapshot.stagedApkPath || undefined,
+        versionCode: this.snapshot.manifest?.buildNumber,
+      });
+      if (res.launched) {
+        this.emit({
+          status: "idle",
+          isPopupOpen: false,
+          stagedApkPath: null,
+        });
+        this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+      }
+    } catch (err) {
+      const code = classifyError(err);
+      this.emit({
+        status: "error",
+        errorCode: code,
+        errorMessageBn: mapErrorToBangla(code),
+        isPopupOpen: true,
+      });
     }
   }
 
@@ -1146,7 +1349,10 @@ export class UpdateService {
   }
 
   public openApkDownload(): void {
-    const url = this.snapshot.manifest?.apkUrl || DEFAULT_APK_URL;
+    const url =
+      this.snapshot.manifest?.downloadPageUrl ||
+      this.snapshot.manifest?.apkUrl ||
+      DEFAULT_APK_URL;
     if (typeof window !== "undefined") {
       window.open(url, "_blank", "noopener,noreferrer");
     }
@@ -1259,6 +1465,7 @@ export class UpdateService {
     if (this.pollIntervalId) clearInterval(this.pollIntervalId);
     if (this.criticalWaitTimerId) clearInterval(this.criticalWaitTimerId);
     if (this.autoRestartTimerId) clearTimeout(this.autoRestartTimerId);
+    if (this.launchCheckTimerId) clearTimeout(this.launchCheckTimerId);
     for (const h of this.pluginListeners) {
       void h.remove().catch(() => {});
     }

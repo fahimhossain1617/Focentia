@@ -9,10 +9,13 @@ import {
 import type {
   AppIconResult,
   ApplyOtaBundleResult,
+  DownloadAndInstallApkOptions,
+  DownloadAndInstallApkResult,
   DownloadAndStageOtaOptions,
   DownloadAndStageOtaResult,
   FetchOtaManifestResult,
   FocentiaNativePlugin,
+  InstallStagedApkOptions,
   InstalledAppsResult,
   OpenSettingsResult,
   OtaInfoResult,
@@ -117,5 +120,17 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
 
   async rollbackOtaBundle(): Promise<OtaInfoResult> {
     return this.getOtaInfo();
+  }
+
+  async downloadAndInstallApk(
+    _options: DownloadAndInstallApkOptions
+  ): Promise<DownloadAndInstallApkResult> {
+    return { launched: false, needsPermission: false, stagedPath: "" };
+  }
+
+  async installStagedApk(
+    _options?: InstallStagedApkOptions
+  ): Promise<DownloadAndInstallApkResult> {
+    return { launched: false, needsPermission: false, stagedPath: "" };
   }
 }

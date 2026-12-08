@@ -56,15 +56,16 @@ function main() {
     process.argv.slice(2)
   );
 
+  const versionCfgPath = path.join(rootDir, 'version.config.json');
   const rootPkgPath = path.join(rootDir, 'package.json');
   const frontendPkgPath = path.join(rootDir, 'frontend', 'package.json');
-  const configTsPath = path.join(rootDir, 'frontend', 'src', 'config.ts');
-  const otaCfgPath = path.join(rootDir, 'ota.config.json');
   const releaseNotesPath = path.join(rootDir, 'RELEASE_NOTES.md');
 
-  const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
+  const versionCfg = fs.existsSync(versionCfgPath)
+    ? JSON.parse(fs.readFileSync(versionCfgPath, 'utf8'))
+    : null;
   const frontendPkg = JSON.parse(fs.readFileSync(frontendPkgPath, 'utf8'));
-  const currentVersion = String(frontendPkg.version || '1.1.0').trim();
+  const currentVersion = String(versionCfg?.versionName || frontendPkg.version || '1.1.0').trim();
   const nextVersion = bumpSemver(currentVersion, bumpArg);
   const tagName = `v${nextVersion}`;
 
@@ -92,26 +93,24 @@ function main() {
     return;
   }
 
-  rootPkg.version = nextVersion;
-  frontendPkg.version = nextVersion;
-  fs.writeFileSync(rootPkgPath, JSON.stringify(rootPkg, null, 2) + '\n', 'utf8');
-  fs.writeFileSync(frontendPkgPath, JSON.stringify(frontendPkg, null, 2) + '\n', 'utf8');
-
-  if (fs.existsSync(configTsPath)) {
-    const cfgSrc = fs.readFileSync(configTsPath, 'utf8');
-    const updatedCfgSrc = cfgSrc.replace(
-      /export const APP_VERSION = .*;/,
-      `export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "${nextVersion}";`
-    );
-    fs.writeFileSync(configTsPath, updatedCfgSrc, 'utf8');
+  if (versionCfg) {
+    const [maj, min, pat] = nextVersion.split('.').map((n) => Number.parseInt(n, 10) || 0);
+    const formulaCode = (maj || 1) * 10000 + min * 100 + pat;
+    versionCfg.versionName = nextVersion;
+    versionCfg.versionCode = Math.max(formulaCode, Number(versionCfg.versionCode || 0) + 1);
+    if (minNativeArg) versionCfg.minNativeVersion = minNativeArg;
+    if (mandatoryFlag !== undefined) versionCfg.mandatory = mandatoryFlag;
+    if (notesArg) {
+      versionCfg.releaseNotes = notesArg
+        .split('|')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+    }
+    fs.writeFileSync(versionCfgPath, JSON.stringify(versionCfg, null, 2) + '\n', 'utf8');
   }
 
-  if (fs.existsSync(otaCfgPath) && (minNativeArg || mandatoryFlag !== undefined)) {
-    const otaCfg = JSON.parse(fs.readFileSync(otaCfgPath, 'utf8'));
-    if (minNativeArg) otaCfg.minNativeVersion = minNativeArg;
-    if (mandatoryFlag !== undefined) otaCfg.mandatory = mandatoryFlag;
-    fs.writeFileSync(otaCfgPath, JSON.stringify(otaCfg, null, 2) + '\n', 'utf8');
-  }
+  run('node scripts/sync_version.mjs');
 
   if (notesArg) {
     const bullets = notesArg

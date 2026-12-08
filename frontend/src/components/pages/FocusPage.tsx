@@ -306,6 +306,28 @@ export default function FocusPage() {
     }
   };
 
+  const handleResumeFocus = useCallback(() => {
+    const remSec = Math.max(1, timer.remaining || (timer.workMinutes || 25) * 60);
+    timer.start();
+    if (sessionPhaseRef.current === "focus_active") {
+      void blockerRef.current.syncFocusStart({
+        endsAtMillis: Date.now() + remSec * 1000,
+        startedAtMillis: Date.now(),
+      });
+    }
+  }, [timer]);
+
+  const handlePauseBreak = useCallback(() => {
+    timer.pause();
+    void blockerRef.current.syncFocusStop();
+  }, [timer]);
+
+  const handleResumeBreak = useCallback(() => {
+    const remSec = Math.max(1, timer.remaining || (selectedBreakDurationRef.current || 5) * 60);
+    timer.start();
+    void blockerRef.current.syncFocusPhase("break", Date.now() + remSec * 1000);
+  }, [timer]);
+
   const timerWorkMinutesRef = useRef(timer.workMinutes);
   timerWorkMinutesRef.current = timer.workMinutes;
 
@@ -387,6 +409,7 @@ export default function FocusPage() {
     if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
       registerFocusLock((targetPage: string) => {
         timer.pause();
+        void blockerRef.current.syncFocusStop();
         setTargetExitPage(targetPage);
         setPendingExitAction("sidebar");
         setShowEarlyExitModal(true);
@@ -453,6 +476,7 @@ export default function FocusPage() {
     const handleVisibilityChange = () => {
       if (!document.hidden && timer.remaining > 0 && sessionPhase === "focus_active") {
         timer.pause();
+        void blockerRef.current.syncFocusStop();
         setPendingExitAction("switch");
         setShowEarlyExitModal(true);
         setExitAttempts((prev) => Math.min(prev + 1, 3));
@@ -534,6 +558,7 @@ export default function FocusPage() {
   const handleConfirmPause = () => {
     timer.pause();
     setShowPauseModal(false);
+    void blocker.syncFocusStop();
   };
 
   const isSessionActive = sessionPhase === "focus_active" || sessionPhase === "break_active" || sessionPhase === "break_selection";
@@ -547,7 +572,7 @@ export default function FocusPage() {
     onBack: () => {
       if (showEarlyExitModal) {
         setShowEarlyExitModal(false);
-        timer.start();
+        handleResumeFocus();
       } else if (showPauseModal) {
         setShowPauseModal(false);
       } else if (isDeepFocus) {
@@ -556,6 +581,7 @@ export default function FocusPage() {
         setShowDistraction(false);
       } else if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
         timer.pause();
+        void blockerRef.current.syncFocusStop();
         setTargetExitPage("focus");
         setPendingExitAction("back");
         setShowEarlyExitModal(true);
@@ -627,6 +653,7 @@ export default function FocusPage() {
   const handleBackAttempt = () => {
     if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
       timer.pause();
+      void blockerRef.current.syncFocusStop();
       setTargetExitPage("focus");
       setPendingExitAction("back");
       setShowEarlyExitModal(true);
@@ -639,6 +666,7 @@ export default function FocusPage() {
         addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
       }
       timer.skipBreak();
+      void blockerRef.current.syncFocusStop();
       setSessionPhase("setup");
       return;
     }
@@ -648,7 +676,7 @@ export default function FocusPage() {
 
   const handleKeepFocusing = () => {
     setShowEarlyExitModal(false);
-    timer.start();
+    handleResumeFocus();
   };
 
   const handleSaveAndExitFocus = () => {
@@ -835,7 +863,7 @@ export default function FocusPage() {
           <div className="flex flex-col items-center justify-center my-6 relative z-10 w-full max-w-sm">
             <div className="flex items-center justify-center gap-3">
               <button
-                onClick={timer.isRunning ? handlePauseAttempt : timer.start}
+                onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
                 className="w-20 h-12 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none active:scale-95 cursor-pointer"
                 title={timer.isRunning ? t.focus.pause : t.focus.resume}
                 aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
@@ -1564,7 +1592,7 @@ export default function FocusPage() {
               <div className="flex flex-col items-center justify-center mt-5 mb-2 relative z-10 w-full max-w-sm">
                 <div className="flex items-center justify-center gap-3">
                   <button
-                    onClick={timer.isRunning ? handlePauseAttempt : timer.start}
+                    onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
                     style={{
                       backgroundColor: "#1E3E7B",
                       borderColor: "#1E3E7B",
@@ -1816,7 +1844,7 @@ export default function FocusPage() {
               {/* Controls: Icon-Only Pause / Resume Break & Skip Break */}
               <div className="flex items-center justify-center gap-4 relative z-10">
                 <button
-                  onClick={timer.isRunning ? timer.pause : timer.start}
+                  onClick={timer.isRunning ? handlePauseBreak : handleResumeBreak}
                   className="w-16 h-11 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none active:scale-95 cursor-pointer"
                   title={timer.isRunning ? t.focus.pause : t.focus.resume}
                   aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}

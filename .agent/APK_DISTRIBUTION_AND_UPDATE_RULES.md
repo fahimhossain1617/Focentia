@@ -1,13 +1,14 @@
-# APK_DISTRIBUTION_AND_UPDATE_RULES.md — Permanent Release, Signing & Play Protect Safety Protocol
+# APK_DISTRIBUTION_AND_UPDATE_RULES.md — Companion Reference to `APK_DISTRIBUTION_RULES.md`
 
 **Status:** Mandatory Permanent Project Rule  
-**Applies To:** Every future APK release, OTA web-bundle update, and `/download` page update for **Focentia**.
+**Authoritative Root Rulebook:** [`APK_DISTRIBUTION_RULES.md`](../APK_DISTRIBUTION_RULES.md) *(Read `APK_DISTRIBUTION_RULES.md` fully before ANY task, update, or `git push`.)*  
+**Applies To:** Every future APK release, OTA web-bundle update, `version.json`, and `/download` page update for **Focentia**.
 
 ---
 
 ## 1. The 6 Non-Negotiable Direct APK Distribution Rules
 
-Every release build (`npm run apk:release`) and every future update MUST obey all 6 rules below without exception:
+Every release build (`npm run apk:release`) and every future update MUST obey all 6 rules in `APK_DISTRIBUTION_RULES.md` without exception:
 
 ### Rule 1 — Official HTTPS Download Page
 - Distribute the APK exclusively from our own HTTPS website: `https://focentia.vercel.app/download` (with direct APK link `/downloads/Focentia-<version>.apk`).
@@ -16,58 +17,49 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
 ### Rule 2 — Proper Release Keystore Signing (Never Debug)
 - Always build a signed **release APK** (`assembleRelease` via `npm run apk:release --prefix frontend`) signed with our private release keystore (`%USERPROFILE%\.focentia-keystore\focentia-release.jks`, referenced via git-ignored `frontend/android/keystore.properties`).
 - Never distribute `app-debug.apk` or an APK signed with `CN=Android Debug`.
-- Never commit `*.jks`, `*.keystore`, or `keystore.properties` to Git.
+- Never commit `*.jks`, `*.keystore`, `keystore.properties`, `keystore-credentials.txt`, or `*service-account*.json` to Git.
+- Always remind the owner to keep a safe backup of the keystore and passwords.
 
 ### Rule 3 — Immutable Package Identity & Signing Certificate
 - `applicationId` MUST stay permanently locked to: `com.focentia.app`.
 - The release signing certificate SHA-256 fingerprint MUST stay permanently locked to:
   `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`
-- Changing either the package name or keystore breaks seamless upgrades for all existing users and hurts Play Protect reputation.
+- Changing either the package name or keystore breaks seamless upgrades for all existing users.
 
 ### Rule 4 — HTTPS + Correct APK MIME Headers
 - Serve all `/downloads/Focentia-*.apk` files strictly over HTTPS with headers configured in `frontend/next.config.ts`:
   - `Content-Type: application/vnd.android.package-archive`
   - `Content-Disposition: attachment; filename="Focentia-<version>.apk"`
   - `X-Content-Type-Options: nosniff`
-- Keep `/downloads/*` and `/download` bypassed in `frontend/public/sw.js` so the Service Worker never corrupts APK downloads.
+- Keep `/downloads/*`, `/download`, and `/version.json` bypassed in `frontend/public/sw.js` so the Service Worker never corrupts APK downloads or serves stale `version.json` data.
+- Serve `https://focentia.vercel.app/version.json` with `Cache-Control: no-cache, no-store, must-revalidate, max-age=0`.
+- Verify live headers on every deploy with `curl -I`.
 
-### Rule 5 — Release APK Permissions & Play Protect Policy (Updated per v1.1.2 Distraction Blocker v2)
-- **WHY:** Google Play Protect Enhanced Fraud Protection can flag sideloaded APKs declaring `BIND_ACCESSIBILITY_SERVICE`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `REQUEST_INSTALL_PACKAGES`, `BIND_NOTIFICATION_LISTENER_SERVICE`, or `BIND_DEVICE_ADMIN`.
-- **PERMITTED release permissions & services (per v1.1.2):**
-  - `android.permission.INTERNET`
-  - `android.permission.RECORD_AUDIO`
-  - `android.permission.POST_NOTIFICATIONS`
-  - `android.permission.VIBRATE`
-  - `android.permission.RECEIVE_BOOT_COMPLETED`
-  - `android.permission.WAKE_LOCK`
-  - `android.permission.SCHEDULE_EXACT_ALARM`
-  - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (recommended keep-alive for Distraction Blocker)
-  - `FocentiaBlockerService` (`BIND_ACCESSIBILITY_SERVICE`, `canRetrieveWindowContent="false"`, package name only, using `TYPE_ACCESSIBILITY_OVERLAY` without `SYSTEM_ALERT_WINDOW` and `<queries>` LAUNCHER without `QUERY_ALL_PACKAGES`)
+### Rule 5 — Permissions & Owner-Approved Special Declarations (Updated December 7, 2026)
 - **STRICTLY FORBIDDEN in `src/main/AndroidManifest.xml` & release APK:**
-  - `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `READ_SMS`/`RECEIVE_SMS`/`SEND_SMS`, `READ_CALL_LOG`/`WRITE_CALL_LOG`, `REQUEST_INSTALL_PACKAGES`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `BIND_DEVICE_ADMIN`.
-  - `frontend/scripts/build_apk_release.mjs` automatically checks `aapt dump permissions` and the merged release `AndroidManifest.xml` and **fails the build** if any forbidden permission or service is present.
+  - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`, `BIND_DEVICE_ADMIN`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`.
+- **PERMITTED release permissions & services (Explicitly Approved by Owner on December 7, 2026):**
+  - Standard: `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`.
+  - Owner-Approved Special Declarations:
+    1. `FocentiaBlockerService` (`BIND_ACCESSIBILITY_SERVICE`, `canRetrieveWindowContent="false"`, package name + `TYPE_ACCESSIBILITY_OVERLAY` only) — Distraction Blocker.
+    2. `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Distraction Blocker keep-alive.
+    3. `android.permission.REQUEST_INSTALL_PACKAGES` — In-App APK Auto-Update via `FileProvider` after SHA-256 verification.
+- Before every build, inspect `frontend/android/app/src/main/AndroidManifest.xml` and `aapt dump permissions` and report the exact list to the owner. `frontend/scripts/build_apk_release.mjs` fails the build if any forbidden permission or service appears.
 
-### Rule 6 — Transparent `/download` Page Metadata
-- `frontend/src/config/release.config.json` (synced automatically via `npm run release:sync --prefix frontend` during `apk:release`) and `/download` MUST always clearly display (in both Bangla and English):
-  1. App name (`Focentia`)
-  2. Version (`1.x.y`)
-  3. Exact file size (`MB`)
-  4. What the app does
-  5. Exact required permissions (matching `aapt dump permissions` of the actual release APK — zero hidden or stale permissions)
-  6. Exact SHA-256 checksum & signer certificate fingerprint
-  7. Clear step-by-step installation instructions
+### Rule 6 — Transparent `/download` Page Metadata & Automatic Sync
+- `frontend/src/config/release.config.json` and `frontend/public/version.json` MUST be updated automatically on every build/release from the single version source and computed directly from the final APK (exact Version, File size, SHA-256, permissions, and installation instructions including "Unknown sources").
+- Never write stale hand-edited values.
 
 ---
 
-## 2. Future Update Workflow (OTA vs. New APK)
+## 2. Every Update Checklist (Mandatory 9-Step Workflow)
 
-1. **Standard UI / Feature / Bugfix Updates (99% of updates — NO new APK needed):**
-   - Run `npm run release` (bumps version, commits, creates `vX.Y.Z` tag, pushes to GitHub).
-   - `.github/workflows/release.yml` automatically builds `bundle.zip` + `version.json` and publishes via GitHub Releases.
-   - Installed apps update automatically inside the app with real progress bar, SHA-256 verification, and 10-second rollback safety — **without triggering Android APK installation or Play Protect re-scans**.
-2. **Native Shell / APK Updates (only when Kotlin, Capacitor plugins, or Android SDK change):**
-   - Verify `src/main/AndroidManifest.xml` contains **zero** forbidden permissions (Rule 5).
-   - Run `npm run apk:release --prefix frontend` (runs `apksigner`, `aapt` forbidden-permission gate, merged-manifest Accessibility/NotificationListener/DeviceAdmin gate, SHA-256 generation, and `release:sync`).
-   - Verify `frontend/src/config/release.config.json` lists only the clean permissions and exact SHA-256.
-   - Commit & push to `main` so `https://focentia.vercel.app/download` serves the new APK with `application/vnd.android.package-archive`.
-   - If the new OTA bundle requires the new native APK, bump `minNativeVersion` in `ota.config.json`.
+1. Read `APK_DISTRIBUTION_RULES.md` fully.
+2. Bump `versionCode` / `versionName` from the single source of truth.
+3. Build the signed APK with the release keystore (`npm run apk:release --prefix frontend`).
+4. Inspect the manifest permission list (`AndroidManifest.xml` + `aapt dump permissions`) and report to the owner.
+5. Calculate the APK's SHA-256 and file size automatically and write them into `version.json` and the `/download` page (`frontend/src/config/release.config.json`).
+6. Push and deploy.
+7. After deploy, verify on the real live URL (`https://focentia.vercel.app`): the APK downloads, MIME type is `application/vnd.android.package-archive`, and `version.json` returns the new values.
+8. Confirm the update popup appears from the previous version (test directly if possible; otherwise tell the owner exactly what to test).
+9. Give the owner a short Bangla report: what changed, what was verified, and what is left.

@@ -1,5 +1,5 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1796612657640';
+const CACHE_NAME = 'focentia-build-1796704445020';
 const IMMUTABLE_CACHE = 'focentia-immutable-static-v1';
 
 const STATIC_ASSETS = [
@@ -393,6 +393,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/downloads/') ||
+    url.pathname === '/version.json' ||
     url.pathname === '/download' ||
     url.pathname.startsWith('/download/') ||
     url.pathname.endsWith('.apk') ||

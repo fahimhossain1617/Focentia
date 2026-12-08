@@ -52,6 +52,7 @@ async function runTests() {
     normalizeManifest,
     readStreamWithRealProgress,
     sha256Hex,
+    FOREGROUND_COOLDOWN_MS,
     UpdateService,
   } = mod;
 
@@ -213,7 +214,110 @@ async function runTests() {
   const dryOut = execSync("node scripts/release.mjs --dry-run", { encoding: "utf8" });
   assert.ok(dryOut.includes("--dry-run enabled"));
 
-  console.log("ALL OTA VERIFICATION CHECKS PASSED (7/7 groups)");
+  // 8. Pure Vercel version.json normalization, native versionCode check, and 30s foreground cooldown
+  assert.equal(FOREGROUND_COOLDOWN_MS, 30_000);
+
+  const apkOnlyManifest = normalizeManifest({
+    latestVersion: "1.1.3",
+    versionCode: 10103,
+    apkUrl: "/downloads/Focentia-1.1.3.apk",
+    sha256: "b".repeat(64),
+    sizeBytes: 68_000_000,
+    releaseNotes: ["নতুন আপডেট ইনস্টলার"],
+  });
+  assert.ok(apkOnlyManifest);
+  assert.equal(apkOnlyManifest.version, "1.1.3");
+  assert.equal(apkOnlyManifest.buildNumber, 10103);
+  assert.equal(apkOnlyManifest.apkUrl, "https://focentia.vercel.app/downloads/Focentia-1.1.3.apk");
+  assert.equal(apkOnlyManifest.bundleUrl, "https://focentia.vercel.app/downloads/Focentia-1.1.3.apk");
+
+  // Verify real checkForUpdate() behavior against mocked https://focentia.vercel.app/version.json
+  const { FocentiaNativeWeb } = await import("../frontend/src/plugins/focentia-native/web.ts");
+  const capGlobal = globalAny.Capacitor as { isNativePlatform: () => boolean };
+  const origIsNative = capGlobal.isNativePlatform;
+  const origFetch = globalThis.fetch;
+  const origFetchManifest = FocentiaNativeWeb.prototype.fetchOtaManifest;
+  const origNotifyReady = FocentiaNativeWeb.prototype.notifyAppReady;
+  let requestedUrls: string[] = [];
+  let remotePayload = {
+    latestVersion: "1.1.3",
+    versionCode: 10103,
+    minNativeVersion: "1.1.3",
+    apkUrl: "https://focentia.vercel.app/downloads/Focentia-1.1.3.apk",
+    sha256: "c".repeat(64),
+    sizeBytes: 68_000_000,
+    releaseNotes: ["রিলিজ ১.১.৩"],
+    mandatory: false,
+  };
+
+  try {
+    // 8a. Web browser should NOT open Android APK popup
+    capGlobal.isNativePlatform = () => false;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requestedUrls.push(String(input));
+      return new Response(JSON.stringify(remotePayload), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const webSvc = new UpdateService();
+    await webSvc.checkForUpdate({ manual: false });
+    assert.ok(requestedUrls[0].startsWith("https://focentia.vercel.app/version.json?t="));
+    assert.equal(webSvc.getSnapshot().status, "idle");
+    assert.equal(webSvc.getSnapshot().isPopupOpen, false);
+    webSvc.dispose();
+
+    // 8b. Native Android where server versionCode (10103) > installed (10102) MUST open popup with requiresNewApk=true
+    requestedUrls = [];
+    capGlobal.isNativePlatform = () => true;
+    FocentiaNativeWeb.prototype.notifyAppReady = async () => ({
+      activeVersion: "1.1.2",
+      activeBuildNumber: 10102,
+      activePath: "",
+      previousVersion: "",
+      previousBuildNumber: 0,
+      nativeVersion: "1.1.2",
+      nativeBuildNumber: 10102,
+      pendingValidation: false,
+      justUpdatedVersion: "",
+      rolledBackVersion: "",
+    });
+    FocentiaNativeWeb.prototype.fetchOtaManifest = async ({ url }: { url: string }) => {
+      requestedUrls.push(url);
+      return {
+        status: 200,
+        body: JSON.stringify(remotePayload),
+        rateLimited: false,
+        etag: "",
+      };
+    };
+
+    const nativeSvc = new UpdateService();
+    await nativeSvc.initialize();
+    await nativeSvc.checkForUpdate({ manual: false });
+    assert.ok(requestedUrls[0]?.startsWith("https://focentia.vercel.app/version.json?t="));
+    assert.equal(nativeSvc.getSnapshot().status, "available");
+    assert.equal(nativeSvc.getSnapshot().isPopupOpen, true);
+    assert.equal(nativeSvc.getSnapshot().requiresNewApk, true);
+    nativeSvc.dispose();
+
+    // 8c. Native Android where server versionCode (10102) == installed (10102) stays idle
+    remotePayload = { ...remotePayload, latestVersion: "1.1.2", versionCode: 10102, minNativeVersion: "1.1.2" };
+    const sameSvc = new UpdateService();
+    await sameSvc.initialize();
+    await sameSvc.checkForUpdate({ manual: false });
+    assert.equal(sameSvc.getSnapshot().status, "idle");
+    assert.equal(sameSvc.getSnapshot().isPopupOpen, false);
+    sameSvc.dispose();
+  } finally {
+    capGlobal.isNativePlatform = origIsNative;
+    FocentiaNativeWeb.prototype.fetchOtaManifest = origFetchManifest;
+    FocentiaNativeWeb.prototype.notifyAppReady = origNotifyReady;
+    globalThis.fetch = origFetch;
+  }
+
+  console.log("ALL OTA VERIFICATION CHECKS PASSED (8/8 groups)");
 }
 
 runTests().catch((err) => {

@@ -95,7 +95,7 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
       steps: [
         "Tap Download APK above and wait for it to finish.",
         "Open the file from your browser downloads or file manager.",
-        "If asked, enable \"Allow from this source\" for your browser.",
+        "If asked about Unknown sources, tap Settings and enable \"Allow from this source\".",
         "Tap Install — future releases update cleanly over this app.",
       ],
       playProtectPrefix: "Play Protect may warn since it's outside the Play Store — tap ",
@@ -162,7 +162,7 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
       steps: [
         "উপরের APK ডাউনলোড বাটনে ট্যাপ করে ফাইলটি নামিয়ে নিন।",
         "নোটিফিকেশন বা ফাইল ম্যানেজার থেকে ফাইলটি খুলুন।",
-        "প্রথমবার চাইলে \"Allow from this source\" চালু করে দিন।",
+        "প্রথমবার Unknown sources চাইলে Settings-এ গিয়ে \"Allow from this source\" চালু করে দিন।",
         "Install চাপুন — পরের আপডেটগুলো আনইনস্টল ছাড়াই ইনস্টল হবে।",
       ],
       playProtectPrefix: "Play Store-এর বাইরের অ্যাপ বলে Play Protect সতর্কতা দেখালে ",

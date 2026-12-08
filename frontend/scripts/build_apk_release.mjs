@@ -25,10 +25,16 @@ if (!fs.existsSync(keystorePropsPath)) {
   process.exit(1);
 }
 
+const rootDir = path.resolve(frontendDir, '..');
+const versionCfgPath = path.join(rootDir, 'version.config.json');
+const versionCfg = fs.existsSync(versionCfgPath)
+  ? JSON.parse(fs.readFileSync(versionCfgPath, 'utf8'))
+  : null;
 const pkgJson = JSON.parse(fs.readFileSync(path.join(frontendDir, 'package.json'), 'utf8'));
-const versionName = String(pkgJson.version || '1.0.0').trim();
+const versionName = String(versionCfg?.versionName || pkgJson.version || '1.0.0').trim();
 const verParts = versionName.split('.').map((p) => Number.parseInt(p.replace(/[^0-9]/g, ''), 10) || 0);
-const versionCode = (verParts[0] || 1) * 10000 + (verParts[1] || 0) * 100 + (verParts[2] || 0);
+const formulaCode = (verParts[0] || 1) * 10000 + (verParts[1] || 0) * 100 + (verParts[2] || 0);
+const versionCode = Number(versionCfg?.versionCode || formulaCode);
 
 const { childEnv, sdkRoot } = resolveAndroidBuildEnv('[APK Release]');
 
@@ -132,7 +138,6 @@ const forbiddenReleasePerms = new Set([
   'android.permission.PROCESS_OUTGOING_CALLS',
   'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.QUERY_ALL_PACKAGES',
-  'android.permission.REQUEST_INSTALL_PACKAGES',
   'android.permission.FOREGROUND_SERVICE',
   'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
@@ -223,8 +228,18 @@ console.log(`[APK Release] Hosted APK ready: ${hostedApkPath} (${(sizeBytes / (1
 console.log(`[APK Release] SHA-256: ${sha256}`);
 console.log(`[APK Release] Release manifest updated at src/data/release-manifest.json & public/downloads/release-manifest.json`);
 
+const rootSyncScriptPath = path.join(rootDir, 'scripts', 'sync_version.mjs');
 const syncScriptPath = path.join(frontendDir, 'scripts', 'sync_release_config.mjs');
-if (fs.existsSync(syncScriptPath)) {
+if (fs.existsSync(rootSyncScriptPath)) {
+  const syncRes = spawnSync(process.execPath, [rootSyncScriptPath], {
+    cwd: rootDir,
+    env: childEnv,
+    stdio: 'inherit',
+  });
+  if (syncRes.status !== 0) {
+    console.warn('[APK Release] Warning: sync_version.mjs exited with non-zero status.');
+  }
+} else if (fs.existsSync(syncScriptPath)) {
   const syncRes = spawnSync(process.execPath, [syncScriptPath], {
     cwd: frontendDir,
     env: childEnv,

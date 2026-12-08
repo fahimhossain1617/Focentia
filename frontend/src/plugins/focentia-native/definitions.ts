@@ -71,6 +71,25 @@ export interface ApplyOtaBundleResult {
   applied: boolean;
 }
 
+export interface DownloadAndInstallApkOptions {
+  apkUrl: string;
+  sha256: string;
+  version: string;
+  buildNumber: number;
+  sizeBytes?: number;
+}
+
+export interface DownloadAndInstallApkResult {
+  launched: boolean;
+  needsPermission: boolean;
+  stagedPath: string;
+}
+
+export interface InstallStagedApkOptions {
+  stagedPath?: string;
+  versionCode?: number;
+}
+
 export interface FocentiaNativePlugin {
   // Distraction Blocker API
   getPermissionStatus(): Promise<PermissionStatus>;
@@ -111,8 +130,18 @@ export interface FocentiaNativePlugin {
   applyOtaBundle(): Promise<ApplyOtaBundleResult>;
   notifyAppReady(): Promise<OtaInfoResult>;
   rollbackOtaBundle(): Promise<OtaInfoResult>;
+  downloadAndInstallApk(
+    options: DownloadAndInstallApkOptions
+  ): Promise<DownloadAndInstallApkResult>;
+  installStagedApk(
+    options?: InstallStagedApkOptions
+  ): Promise<DownloadAndInstallApkResult>;
   addListener(
     eventName: "otaProgress",
     listenerFunc: (event: OtaProgressEvent) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "apkInstallerLaunched",
+    listenerFunc: (event: { launched: boolean }) => void
   ): Promise<PluginListenerHandle>;
 }

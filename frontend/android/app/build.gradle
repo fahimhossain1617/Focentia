@@ -4,16 +4,28 @@ import java.util.Properties
 apply plugin: 'com.android.application'
 apply plugin: 'org.jetbrains.kotlin.android'
 
+def versionConfigFile = file('../../../version.config.json')
 def frontendPkgFile = file('../../package.json')
-if (!frontendPkgFile.exists()) {
-    throw new GradleException("Missing frontend/package.json for version resolution: ${frontendPkgFile}")
-}
-def frontendPkg = new JsonSlurper().parseText(frontendPkgFile.getText('UTF-8'))
-def appVersionName = (frontendPkg.version ?: '1.0.0').toString().trim()
-def verParts = appVersionName.tokenize('.').collect { it.replaceAll('[^0-9]', '').toInteger() }
-def appVersionCode = (verParts.size() > 0 ? verParts[0] : 1) * 10000 +
+def appVersionName = '1.0.0'
+def appVersionCode = 10000
+if (versionConfigFile.exists()) {
+    def vCfg = new JsonSlurper().parseText(versionConfigFile.getText('UTF-8'))
+    appVersionName = (vCfg.versionName ?: '1.0.0').toString().trim()
+    def vParts = appVersionName.tokenize('.').collect { it.replaceAll('[^0-9]', '').toInteger() }
+    def computedCode = (vParts.size() > 0 ? vParts[0] : 1) * 10000 +
+                       (vParts.size() > 1 ? vParts[1] : 0) * 100 +
+                       (vParts.size() > 2 ? vParts[2] : 0)
+    appVersionCode = vCfg.versionCode ? (vCfg.versionCode as Number).intValue() : computedCode
+} else if (frontendPkgFile.exists()) {
+    def frontendPkg = new JsonSlurper().parseText(frontendPkgFile.getText('UTF-8'))
+    appVersionName = (frontendPkg.version ?: '1.0.0').toString().trim()
+    def verParts = appVersionName.tokenize('.').collect { it.replaceAll('[^0-9]', '').toInteger() }
+    appVersionCode = (verParts.size() > 0 ? verParts[0] : 1) * 10000 +
                      (verParts.size() > 1 ? verParts[1] : 0) * 100 +
                      (verParts.size() > 2 ? verParts[2] : 0)
+} else {
+    throw new GradleException("Missing version.config.json and frontend/package.json for version resolution")
+}
 
 android {
     namespace = "com.focentia.app"

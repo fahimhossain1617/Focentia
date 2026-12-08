@@ -16,8 +16,90 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.focentia.app.R
 import java.util.Locale
+import java.util.Random
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/**
+ * Non-repeating Fisher–Yates rotation bag for Glory's motivational block warnings.
+ * Pure Kotlin (JVM-testable) so tests can verify rotation without consecutive repeats.
+ */
+class GloryMotivationBag(
+    private val random: Random = Random(),
+) {
+    private val queues = HashMap<BlockReason, ArrayDeque<String>>()
+    private val lastLine = HashMap<BlockReason, String>()
+
+    @Synchronized
+    fun nextLine(reason: BlockReason): String {
+        val pool = when (reason) {
+            BlockReason.FOCUS -> FOCUS_LINES
+            BlockReason.SCHEDULE -> SCHEDULE_LINES
+            BlockReason.ALWAYS -> ALWAYS_LINES
+        }
+        val queue = queues.getOrPut(reason) { ArrayDeque() }
+        if (queue.isEmpty()) {
+            val shuffled = pool.toMutableList()
+            for (i in shuffled.size - 1 downTo 1) {
+                val j = random.nextInt(i + 1)
+                val tmp = shuffled[i]
+                shuffled[i] = shuffled[j]
+                shuffled[j] = tmp
+            }
+            val prev = lastLine[reason]
+            if (shuffled.size > 1 && shuffled.first() == prev) {
+                val swapIdx = 1 + random.nextInt(shuffled.size - 1)
+                val tmp = shuffled[0]
+                shuffled[0] = shuffled[swapIdx]
+                shuffled[swapIdx] = tmp
+            }
+            shuffled.forEach { queue.addLast(it) }
+        }
+        val picked = queue.removeFirst()
+        lastLine[reason] = picked
+        return picked
+    }
+
+    companion object {
+        val FOCUS_LINES = listOf(
+            "ফোকাস চলছে — তোমার স্বপ্নটা স্ক্রলিংয়ের চেয়ে অনেক বড়!",
+            "একটু ধৈর্য ধরো, এই কয়েক মিনিটের মনোযোগই তোমাকে এগিয়ে দেবে।",
+            "এখন পড়ায় ফিরলে নিজের প্রতি তোমার সম্মান আরও বাড়বে।",
+            "রিলস বা ফিড অপেক্ষা করতে পারে, কিন্তু তোমার ফোকাস সময় নয়!",
+            "তুমি নিজেই এই সেশন শুরু করেছিলে — শেষটাও শক্ত হাতে করো।",
+            "পাঁচ মিনিটের মন দেওয়া মনটাকে আবার শান্ত করে দেয়, চলো ফিরে যাই।",
+            "আজকের ছোট্ট শৃঙ্খলাই আগামী দিনের বড় সাফল্য গড়ে দেবে।",
+            "মন ছুটতে চাইলেও লক্ষ্যটাকে ধরে রাখো — আমি সাথে আছি।",
+            "এখন ফোন রেখে খাতা-কলমে ফিরলে সেশনটা জিতে যাবে!",
+            "প্রতিটি নষ্ট না করা মিনিট তোমার লক্ষ্যের দিকে এক ধাপ এগিয়ে যাওয়া।",
+            "একবার ডিস্ট্র্যাকশন জিতে গেলে বারবার টানবে — এখনই থামো!",
+            "গভীর মনোযোগের মাঝপথে হাল ছেড়ো না, তুমি পারবে।",
+        )
+
+        val SCHEDULE_LINES = listOf(
+            "এই সময়টা তুমি নিজের পড়াশোনার জন্য আলাদা রেখেছিলে।",
+            "শিডিউল শেষ হওয়া পর্যন্ত মনটাকে শান্ত রাখো, তারপর না হয় দেখো।",
+            "নিজের তৈরি নিয়ম নিজেই মানলে আত্মবিশ্বাস বাড়ে!",
+            "এখন পড়ার নির্ধারিত সময় — অযথা ফিডে সময় নষ্ট কোরো না।",
+            "সময়ের প্রতি যত্নশীল হও, ফলাফল নিজে থেকেই সুন্দর হবে।",
+            "তোমার নির্ধারিত রুটিন তোমাকে রক্ষা করছে — চলো পড়া শেষ করি।",
+        )
+
+        val ALWAYS_LINES = listOf(
+            "এই অ্যাপটি তুমি নিজেই সবসময়ের জন্য ব্লক করে রেখেছো।",
+            "ডিস্ট্র্যাকশন থেকে দূরে থাকাটা তোমারই সচেতন সিদ্ধান্ত — ধরে রাখো!",
+            "মন হালকা করতে চাইলে একটু পানি খাও বা চোখ বন্ধ করে বিশ্রাম নাও।",
+            "সময় অনেক মূল্যবান — স্ক্রলিংয়ের বদলে নিজেকে সময় দাও।",
+            "তোমার লক্ষ্য পরিষ্কার, তাই এই বাধাটা তোমাকে নিরাপদ রাখছে।",
+            "আজ যেটা ছাড়তে পারছো, সেটাই তোমাকে অন্যদের থেকে আলাদা করবে।",
+        )
+    }
+}
+
+object GloryMotivation {
+    private val bag = GloryMotivationBag()
+    fun nextLine(reason: BlockReason?): String = bag.nextLine(reason ?: BlockReason.ALWAYS)
+}
 
 /**
  * Formatting helpers and reusable full-screen Bangla block UI used by both
@@ -155,6 +237,30 @@ object BlockScreenViewFactory {
             )
         }
 
+        val warningBadge = TextView(context).apply {
+            text = when (decision.reason) {
+                BlockReason.FOCUS -> "Glory • ফোকাস সতর্কতা"
+                BlockReason.SCHEDULE -> "Glory • শিডিউল সতর্কতা"
+                BlockReason.ALWAYS, null -> "Glory • ব্লক সতর্কতা"
+            }
+            setTextColor(primary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(999).toFloat()
+                setColor(Color.argb(30, Color.red(primary), Color.green(primary), Color.blue(primary)))
+                setStroke(dp(1), Color.argb(65, Color.red(primary), Color.green(primary), Color.blue(primary)))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
+        }
+
         val glorySize = min((dm.heightPixels * 0.22f).roundToInt(), dp(176)).coerceAtLeast(dp(104))
         val gloryView = ImageView(context).apply {
             setImageResource(
@@ -206,11 +312,7 @@ object BlockScreenViewFactory {
             }
         }
 
-        val subtitleText = when (decision.reason) {
-            BlockReason.FOCUS -> "ফোকাস চলছে — পড়ায় মন দাও 💪"
-            BlockReason.SCHEDULE -> "শিডিউল অনুযায়ী ব্লক (${BlockScreenFormatter.formatScheduleWindowBn(decision.schedule)})"
-            BlockReason.ALWAYS, null -> "এই অ্যাপ সবসময় ব্লক থাকে"
-        }
+        val subtitleText = GloryMotivation.nextLine(decision.reason)
 
         val subtitleView = TextView(context).apply {
             text = subtitleText
@@ -222,8 +324,26 @@ object BlockScreenViewFactory {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(12)
+                bottomMargin = dp(10)
             }
+        }
+
+        val scheduleWindowView = if (decision.reason == BlockReason.SCHEDULE) {
+            TextView(context).apply {
+                text = "শিডিউল: ${BlockScreenFormatter.formatScheduleWindowBn(decision.schedule)}"
+                setTextColor(primary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(16)
+                }
+            }
+        } else {
+            null
         }
 
         val remainingView = TextView(context).apply {
@@ -274,10 +394,14 @@ object BlockScreenViewFactory {
             setOnClickListener { onGoHome() }
         }
 
+        column.addView(warningBadge)
         column.addView(gloryView)
         column.addView(appBadge)
         column.addView(titleView)
         column.addView(subtitleView)
+        if (scheduleWindowView != null) {
+            column.addView(scheduleWindowView)
+        }
         column.addView(remainingView)
         column.addView(primaryButton)
 

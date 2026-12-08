@@ -320,10 +320,12 @@ export const StopwatchTimer = memo(function StopwatchTimer({
 
   const handleStart = () => {
     setIsRunning(true);
+    onStopwatchStart?.();
   };
 
   const handlePause = () => {
     setIsRunning(false);
+    onStopwatchStop?.();
   };
 
   // Instant reset without prompt
@@ -338,6 +340,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
   const handleBackAttempt = useCallback(() => {
     if (elapsedSeconds > 0 || isRunning) {
       setIsRunning(false);
+      onStopwatchStop?.();
       setShowExitConfirm(true);
     } else {
       setIsRunning(false);
@@ -346,7 +349,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       startTimeRef.current = null;
       setViewMode("setup");
     }
-  }, [elapsedSeconds, isRunning]);
+  }, [elapsedSeconds, isRunning, onStopwatchStop]);
 
   // Synchronize active stopwatch timer screen with phone back gestures
   const { triggerBack: handleTimerActiveBack } = useSubViewBack({
@@ -357,8 +360,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     onBack: () => {
       if (showExitConfirm) {
         setShowExitConfirm(false);
+        if (elapsedSeconds > 0) {
+          setIsRunning(true);
+          onStopwatchStart?.();
+        }
       } else if (elapsedSeconds > 0 || isRunning) {
         setIsRunning(false);
+        onStopwatchStop?.();
         setShowExitConfirm(true);
       } else {
         setIsRunning(false);
@@ -657,7 +665,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
         {exitConfirmAnim.shouldRender && typeof document !== "undefined" && createPortal(
           <div
             onClick={(e) => {
-              if (e.target === e.currentTarget) setShowExitConfirm(false);
+              if (e.target === e.currentTarget) {
+                setShowExitConfirm(false);
+                if (elapsedSeconds > 0) {
+                  setIsRunning(true);
+                  onStopwatchStart?.();
+                }
+              }
             }}
             className={`fixed inset-0 z-[150] flex items-center justify-center p-4 bg-transparent ${
               exitConfirmAnim.isExiting ? "motion-exit-fade" : "fade-in duration-200"
@@ -702,6 +716,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                     onClick={() => {
                       setShowExitConfirm(false);
                       setIsRunning(true);
+                      onStopwatchStart?.();
                     }}
                     className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[#111827] dark:text-white bg-[#F0F5FD] dark:bg-white/10 border border-[#DCE5F0] dark:border-white/10 hover:bg-blue-50 dark:hover:bg-white/15 transition-colors cursor-pointer"
                   >

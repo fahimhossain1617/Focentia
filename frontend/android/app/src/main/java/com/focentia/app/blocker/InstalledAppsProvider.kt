@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -152,6 +153,15 @@ object InstalledAppsProvider {
         "com.vivo.permissionmanager",
         "com.iqoo.secure",
         "com.transsion.phonemaster",
+        "com.android.incallui",
+        "com.samsung.android.incallui",
+        "com.samsung.android.dialer",
+        "com.google.android.dialer",
+        "com.android.dialer",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.miui.incallui",
+        "com.asus.incallui",
     )
 
     fun getSafePackages(context: Context): Set<String> {
@@ -164,7 +174,7 @@ object InstalledAppsProvider {
         // Launchers / Home screens
         addIntentPackages(pm, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), result)
 
-        // Default Dialer + Dial + Emergency
+        // Default Dialer + Dial + Emergency + InCallService
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
                 val tm = context.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
@@ -174,6 +184,7 @@ object InstalledAppsProvider {
         }
         addIntentPackages(pm, Intent(Intent.ACTION_DIAL), result)
         addIntentPackages(pm, Intent("android.intent.action.CALL_EMERGENCY"), result)
+        addIntentServices(pm, Intent("android.telecom.InCallService"), result)
 
         // Default SMS
         try {
@@ -199,6 +210,20 @@ object InstalledAppsProvider {
         } catch (_: Throwable) {
         }
         return result
+    }
+
+    /**
+     * Returns true while the phone is ringing or in an active cellular call so the blocker
+     * immediately clears any overlay and never interferes with answering or ending calls.
+     */
+    fun isCellularCallActive(context: Context): Boolean {
+        return try {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+            val mode = am.mode
+            mode == AudioManager.MODE_RINGTONE || mode == AudioManager.MODE_IN_CALL
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     /**
@@ -398,6 +423,21 @@ object InstalledAppsProvider {
             }
             for (ri in list) {
                 ri.activityInfo?.packageName?.takeIf { it.isNotBlank() }?.let { target.add(it) }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun addIntentServices(pm: PackageManager, intent: Intent, target: MutableSet<String>) {
+        try {
+            val list = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentServices(intent, 0)
+            }
+            for (ri in list) {
+                ri.serviceInfo?.packageName?.takeIf { it.isNotBlank() }?.let { target.add(it) }
             }
         } catch (_: Throwable) {
         }
