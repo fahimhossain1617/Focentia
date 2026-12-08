@@ -10,7 +10,6 @@ import { AuthProvider } from "../context/AuthContext";
 import { AdminAuthProvider } from "../context/AdminAuthContext";
 import TelemetryInitializer from "../components/telemetry/TelemetryInitializer";
 import ServiceWorkerRegister from "../components/pwa/ServiceWorkerRegister";
-import PWAUpdater from "../components/pwa/PWAUpdater";
 import MobilePwaZoomLock from "../components/pwa/MobilePwaZoomLock";
 import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
@@ -48,7 +47,6 @@ export const metadata: Metadata = {
   },
   description:
     "Capture thoughts, organize tasks, plan your day, focus deeply, and track where your time goes.",
-  manifest: "/manifest.json",
   applicationName: "Focentia",
   alternates: {
     canonical: "/",
@@ -78,11 +76,6 @@ export const metadata: Metadata = {
       "max-image-preview": "large",
       "max-snippet": -1,
     },
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Focentia",
   },
   icons: {
     icon: [
@@ -144,9 +137,8 @@ export default function RootLayout({
               <TelemetryInitializer />
               <CapacitorBridge />
               <ServiceWorkerRegister />
-              <PWAUpdater />
               <MobilePwaZoomLock />
-              <div id="app-shell" suppressHydrationWarning className="relative z-10 h-screen h-dvh max-h-screen max-h-dvh overflow-hidden w-full">
+              <div id="app-shell" suppressHydrationWarning className="relative z-10 h-full w-full overflow-hidden">
                 {children}
               </div>
             </AdminAuthProvider>

@@ -72,7 +72,7 @@ export default function AuthGuardModal() {
           {/* Continue with Google */}
           <button
             type="button"
-            onClick={loginWithGoogle}
+            onClick={() => { void loginWithGoogle(); }}
             className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-white border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] transition-all cursor-pointer shadow-none"
           >
             <GoogleIcon />

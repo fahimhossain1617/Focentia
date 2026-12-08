@@ -6,6 +6,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { useAuth } from "../../../context/AuthContext";
 import { useAppContext } from "../../../context/AppContext";
 import { onboardingStorage } from "../../../services/onboardingStorage";
+import { isNativePlatform } from "../../../lib/backendUrl";
 
 function AuthCallbackContent() {
   const router = useRouter();
@@ -77,11 +78,11 @@ function AuthCallbackContent() {
             showToast("Successfully signed in!", "success");
           }
           onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
-          router.replace("/app");
+          router.replace(isNativePlatform() ? "/app" : "/download");
         } else {
-          // If no session is found immediately, wait or redirect to login
+          // If no session is found immediately, wait or redirect cleanly
           const timer = setTimeout(() => {
-            if (isMounted) router.replace("/login");
+            if (isMounted) router.replace(isNativePlatform() ? "/login" : "/download");
           }, 1500);
           return () => clearTimeout(timer);
         }

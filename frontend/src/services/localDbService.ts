@@ -250,12 +250,18 @@ class LocalDatabaseManager {
 
   /**
    * Seamlessly migrates all local guest records to an authenticated user upon sign in / sign up.
-   * Ensures 100% offline-created data is retained and queued for cloud sync.
+   * Returns success=true only if every store migrated without errors so callers never clear
+   * guest data after a partial or failed migration.
    */
-  public async migrateGuestRecordsToUser(userId: string): Promise<number> {
-    if (!userId || userId === "guest") return 0;
+  public async migrateGuestRecordsToUser(
+    userId: string
+  ): Promise<{ migratedCount: number; success: boolean; failedStores: string[] }> {
+    if (!userId || userId === "guest") {
+      return { migratedCount: 0, success: false, failedStores: [] };
+    }
     const cleanUserId = userId.trim();
     let migratedCount = 0;
+    const failedStores: string[] = [];
 
     const stores: StoreName[] = [
       "tasks",
@@ -280,20 +286,25 @@ class LocalDatabaseManager {
         const guestRecords = await table.where("userId").equals("guest").toArray();
         if (guestRecords && guestRecords.length > 0) {
           for (const record of guestRecords) {
-            await table.delete(record.localKey);
             await this.put(storeName, {
               ...record,
               userId: cleanUserId,
             });
+            await table.delete(record.localKey);
             migratedCount++;
           }
         }
       } catch (err) {
+        failedStores.push(storeName);
         console.warn(`[localDb] Failed to migrate guest records for ${storeName}:`, err);
       }
     }
 
-    return migratedCount;
+    return {
+      migratedCount,
+      success: failedStores.length === 0,
+      failedStores,
+    };
   }
 
   /**

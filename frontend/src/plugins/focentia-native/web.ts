@@ -15,6 +15,8 @@ import type {
   DownloadAndStageOtaResult,
   FetchOtaManifestResult,
   FocentiaNativePlugin,
+  GoogleNativeSignInOptions,
+  GoogleNativeSignInResult,
   InstallStagedApkOptions,
   InstalledAppsResult,
   OpenSettingsResult,
@@ -27,6 +29,16 @@ import type {
  * Web fallback implementation for FocentiaNative.
  */
 export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin {
+  async setSystemBarsBackgroundColor(_options: { color: string }): Promise<{ applied: boolean }> {
+    return { applied: false };
+  }
+
+  async signInWithGoogleNative(
+    _options: GoogleNativeSignInOptions
+  ): Promise<GoogleNativeSignInResult> {
+    return { cancelled: true };
+  }
+
   async getPermissionStatus(): Promise<PermissionStatus> {
     return {
       accessibility: false,

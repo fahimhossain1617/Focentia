@@ -294,7 +294,7 @@ export default function WebAppShell() {
       onNavigateHome={() => navigateTo("today")}
       lang={state.lang}
     >
-      <div className={`flex h-screen h-dvh max-h-screen max-h-dvh w-full overflow-hidden ${state.lang === 'bn' ? 'font-bengali' : ''} ${isLight ? 'bg-[#F3F7FC]' : 'bg-[#0A0E1A]'}`}>
+      <div className={`flex h-full w-full overflow-hidden ${state.lang === 'bn' ? 'font-bengali' : ''} ${isLight ? 'bg-[#F3F7FC]' : 'bg-[#0A0E1A]'}`}>
         <Sidebar 
           isOpen={sidebarOpen} 
           onClose={() => setSidebarOpen(false)} 
@@ -315,10 +315,10 @@ export default function WebAppShell() {
               state.activePage === 'ai-agent'
                 ? 'flex-1 flex flex-col p-0 min-h-0 max-w-none w-full h-full overflow-hidden'
                 : state.activePage === 'planner'
-                ? 'flex-1 flex flex-col p-0 max-w-none pb-[calc(5rem+env(safe-area-inset-bottom,16px))] md:pb-0'
+                ? 'flex-1 flex flex-col p-0 max-w-none pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-0'
                 : state.activePage === 'today'
-                ? 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(4.5rem+env(safe-area-inset-bottom,16px))] md:pb-8 max-w-[1600px] mx-auto'
-                : 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(4.5rem+env(safe-area-inset-bottom,16px))] md:pb-10 max-w-7xl mx-auto'
+                ? 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-8 max-w-[1600px] mx-auto'
+                : 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 max-w-7xl mx-auto'
             }`}>
               <Suspense fallback={<PageSkeleton page={state.activePage} />}>
                 {isPageLoading ? (

@@ -811,7 +811,7 @@ export default function FocusPage() {
     return (
       <div
         data-focus-session-active="true"
-        className="fixed inset-0 z-[120] w-screen h-screen flex flex-col items-center justify-between p-6 sm:p-10 overflow-y-auto fade-in"
+        className="fixed inset-0 z-[120] w-full h-full flex flex-col items-center justify-between p-6 sm:p-10 pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] overflow-y-auto fade-in"
         style={{
           background: "radial-gradient(ellipse at 50% 25%, #101b38 0%, #080d1a 60%, #050811 100%)",
         }}

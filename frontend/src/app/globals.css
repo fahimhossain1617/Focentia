@@ -1179,7 +1179,7 @@ html.dark .toggle-switch, [data-theme="dark"] .toggle-switch {
 .note-input, .note-input:focus { display: block; width: 100%; resize: none; border: 0 !important; outline: 0; background: transparent !important; box-shadow: none !important; color: #e4e4eb; }.note-input--h1 { padding: 10px 0 !important; font-size: 34px !important; font-weight: 780; letter-spacing: -.05em; }.note-input--h2 { padding: 14px 0 7px !important; font-size: 26px !important; font-weight: 720; }.note-input--h3 { padding: 12px 0 6px !important; font-size: 20px !important; font-weight: 680; }.note-input--paragraph { min-height: 43px; padding: 10px 0 !important; line-height: 1.75; }.note-todo { display: flex; align-items: flex-start; gap: 10px; min-height: 42px; }.note-input--todo { padding: 9px 0 !important; line-height: 1.5; }.note-input--done { color: #666676; text-decoration: line-through; }.note-check { flex: 0 0 18px; width: 18px; height: 18px; margin-top: 9px; padding: 0; border: 1px solid #56566a; border-radius: 6px; background: transparent; color: white; cursor: pointer; }.note-check--done { border-color: #8b5cf6; background: #7c3aed; }
 .note-code { margin: 12px 0; overflow: hidden; border: 1px solid #303044; border-radius: 12px; background: #11111a; box-shadow: none !important; }.note-code__top { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid #29293a; color: #8f8fa5; font: 700 10px ui-monospace, monospace; letter-spacing: .08em; }.note-code__top span { display: flex; align-items: center; gap: 5px; }.note-code__body { position: relative; min-height: 142px; overflow-x: auto; }.note-code pre, .note-code__input { width: max-content; min-width: 100%; min-height: 142px; margin: 0; padding: 15px !important; border: 0 !important; border-radius: 0; background: transparent !important; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace !important; white-space: pre; tab-size: 2; }.note-code pre { pointer-events: none; color: #d4d4d4; }.note-code__input { position: absolute; inset: 0; color: transparent !important; caret-color: white; outline: 0; resize: none; }.note-code .token.comment { color: #6a9955; }.note-code .token.keyword { color: #c586c0; }.note-code .token.string { color: #ce9178; }.note-code .token.function { color: #dcdcaa; }.note-code .token.number { color: #b5cea8; }
 .note-math { margin: 15px 0; overflow: hidden; border: 1px solid rgba(139,92,246,.25); border-radius: 13px; background: linear-gradient(135deg, rgba(91,33,182,.15), rgba(20,20,31,.6)); }.note-math__preview { min-height: 100px; padding: 26px 18px 14px; overflow-x: auto; color: #f1eaff; text-align: center; }.note-math__input, .note-math__input:focus { border: 0 !important; border-top: 1px solid rgba(255,255,255,.07) !important; border-radius: 0; background: rgba(0,0,0,.14) !important; box-shadow: none !important; color: #a9a9ba; font: 12px ui-monospace, monospace; resize: none; }
-@media (max-width: 640px) { .note-modal { height: 92vh; }.note-input--h1 { font-size: 28px !important; }.note-editor__document { padding: 14px; }.note-card__actions button { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .note-modal { height: 92dvh; }.note-input--h1 { font-size: 28px !important; }.note-editor__document { padding: 14px; }.note-card__actions button { opacity: 1; transform: none; } }
 
 /* Full-page Notes editor */
 .note-editor-screen { height: 100%; display: flex; flex-direction: column; background: transparent !important; box-shadow: none !important; border: none !important; }
@@ -1347,7 +1347,7 @@ html.dark .toggle-switch, [data-theme="dark"] .toggle-switch {
   left: 0px;
   z-index: 9999;
   width: min(280px, calc(100vw - 24px));
-  max-height: min(300px, calc(100vh - 20px));
+  max-height: min(300px, calc(100dvh - 20px));
   overflow: hidden;
   padding: 8px;
   border: 1px solid rgba(255,255,255,.14) !important;
@@ -4676,22 +4676,21 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Standalone PWA & Native Capacitor adjustments (iOS notch & Android system bars) */
-@media all and (display-mode: standalone) {
-  body {
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
-    padding-right: env(safe-area-inset-right);
+/* Safe-area insets are handled at header, nav, modal, and page-shell boundaries so fixed elements never double-pad or clip */
+html.capacitor-native body {
+  padding: 0;
+  overscroll-behavior: none;
+}
+
+@media (max-width: 767px) {
+  html.cap-keyboard-open .cap-bottom-nav {
+    display: none !important;
   }
 }
 
-html.capacitor-native body {
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-  padding-right: env(safe-area-inset-right, 0px);
-  overscroll-behavior: none;
+html.capacitor-native ::-webkit-scrollbar {
+  width: 0px;
+  height: 0px;
 }
 
 /* Restrict accidental pinch-to-zoom ONLY on mobile devices when running as an installed PWA */
@@ -4707,7 +4706,7 @@ html[data-mobile-pwa="true"] #app-shell {
 /* Small screen modal & drawer responsiveness */
 @media (max-width: 640px) {
   .app-modal-panel, .auth-modal-card {
-    max-height: 92vh !important;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px) !important;
     width: 95vw !important;
     margin: auto !important;
   }

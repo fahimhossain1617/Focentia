@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowLeft,
   BookOpen,
   Calendar,
   ChevronDown,
@@ -279,11 +278,6 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
       <header className="dl-nav" data-scrolled={isScrolled ? "true" : "false"}>
         <nav className="dl-nav-inner" aria-label="Download page navigation">
           <div className="dl-nav-left">
-            <Link href="/app" className="dl-back-link">
-              <ArrowLeft size={15} strokeWidth={1.6} aria-hidden="true" />
-              <span>{copy.nav.backToApp}</span>
-            </Link>
-            <span className="dl-nav-divider" aria-hidden="true" />
             <span className="dl-wordmark">{config.appName}</span>
           </div>
 

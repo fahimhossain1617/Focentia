@@ -11,6 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useAppContext } from "../../context/AppContext";
 import { OtpSuccessTransition } from "../../components/auth/OtpSuccessTransition";
 import { supabase } from "../../lib/supabaseClient";
+import { isNativePlatform } from "../../lib/backendUrl";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -239,7 +240,11 @@ function ResetPasswordContent() {
       showToast("Password has been reset successfully! Please log in with your new password.", "success");
 
       setTimeout(() => {
-        router.push(`/login?reset=success&email=${encodeURIComponent(cleanEmail)}`);
+        if (isNativePlatform()) {
+          router.push(`/login?reset=success&email=${encodeURIComponent(cleanEmail)}`);
+        } else {
+          router.push("/download");
+        }
       }, 700);
     } catch (err: any) {
       setError(err?.message || "Verification failed. Please try again.");
@@ -658,10 +663,18 @@ function ResetPasswordContent() {
         </button>
 
         <div className="auth-alt mt-4">
-          Remembered your password?{" "}
-          <Link href="/login" className="text-blue-400 hover:underline">
-            Back to log in
-          </Link>
+          {isNativePlatform() ? (
+            <>
+              Remembered your password?{" "}
+              <Link href="/login" className="text-blue-400 hover:underline">
+                Back to log in
+              </Link>
+            </>
+          ) : (
+            <Link href="/download" className="text-blue-400 hover:underline">
+              Get Focentia for Android
+            </Link>
+          )}
         </div>
       </form>
     </AuthLayout>

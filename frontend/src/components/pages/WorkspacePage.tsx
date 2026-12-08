@@ -190,7 +190,7 @@ export default function WorkspacePage() {
 
   if (view === 'editor') {
     return (
-      <div className="w-full min-h-[calc(100vh-80px)] motion-page">
+      <div className="w-full min-h-[calc(100dvh-80px)] motion-page">
         <NoteEditorView 
           key={editingNote?.id || 'new-note'}
           note={editingNote}

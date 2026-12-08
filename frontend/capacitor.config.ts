@@ -17,14 +17,17 @@ const config: CapacitorConfig = {
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
     },
-    StatusBar: {
-      overlaysWebView: false,
+    SystemBars: {
+      insetsHandling: "css",
       style: "DARK",
-      backgroundColor: "#090c19",
+      initialViewportFitValueHint: "cover",
+    },
+    StatusBar: {
+      overlaysWebView: true,
+      style: "DARK",
     },
     Keyboard: {
       resize: "body" as unknown as KeyboardResize,
-      resizeOnFullScreen: true,
     },
     LocalNotifications: {
       iconColor: "#3B82F6",

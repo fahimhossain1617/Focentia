@@ -88,7 +88,7 @@ export default function PreHydrationScripts() {
 
     var vp = document.querySelector('meta[name="viewport"]');
     if (vp) {
-      vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content');
+      vp.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content');
     }
   } catch(e) {}
 })();`,

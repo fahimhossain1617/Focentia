@@ -182,10 +182,9 @@ export default function AuthModal() {
     }
     setIsLoading(true);
     try {
-      const success = await loginWithGoogle();
-      if (!success) {
-        setErrorMessage("Google login is currently unavailable. Please log in directly with your email and password.");
-      }
+      await loginWithGoogle({
+        onError: (msg) => setErrorMessage(msg),
+      });
     } catch (err: any) {
       setErrorMessage(err?.message || "Google login failed. Please try again or use email and password.");
     } finally {

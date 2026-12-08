@@ -195,17 +195,19 @@ export default function BottomNav() {
       <nav
         ref={navRef}
         aria-label="Mobile Bottom Navigation"
-        className={`fixed bottom-0 left-0 right-0 w-full z-50 border-t backdrop-blur-xl select-none md:hidden transition-colors ${
+        className={`cap-bottom-nav fixed bottom-0 left-0 right-0 w-full z-50 border-t backdrop-blur-xl select-none md:hidden transition-colors ${
           isLight
             ? "bg-white/95 border-[#DCE5F0] text-slate-700 shadow-none"
             : "bg-[#0A0E1A]/95 border-white/[0.08] text-slate-200 shadow-none"
         }`}
         style={{
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          paddingLeft: "env(safe-area-inset-left, 0px)",
+          paddingRight: "env(safe-area-inset-right, 0px)",
         }}
       >
         <LayoutGroup id="bottom-nav-sliding-group">
-          <div className="relative flex items-center justify-between h-16 w-full max-w-lg mx-auto px-1 sm:px-2">
+          <div className="relative flex items-center justify-between h-16 w-full max-w-lg mx-auto px-2">
             {/* 1. HOME TAB */}
             <NavTabButton
               id="today"

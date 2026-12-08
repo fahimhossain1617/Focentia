@@ -119,8 +119,15 @@ function LoginContent() {
     setLoading(true);
     setError(null);
     try {
-      const success = await loginWithGoogle();
-      if (!success) {
+      const success = await loginWithGoogle({
+        onError: (msg) => setError(msg),
+      });
+      if (success) {
+        if (typeof window !== "undefined") {
+          onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
+        }
+        router.replace("/app");
+      } else {
         setLoading(false);
       }
     } catch (err: any) {

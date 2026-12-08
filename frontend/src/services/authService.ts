@@ -417,10 +417,59 @@ export const authService = {
   },
 
   // ==========================================
-  // GOOGLE OAUTH
+  // GOOGLE OAUTH (Native Android Credential Manager + Web Fallback)
   // ==========================================
-  async loginWithGoogle(rememberMe: boolean = true): Promise<{ success: boolean; user?: User; error?: string }> {
+  async loginWithGoogle(rememberMe: boolean = true): Promise<{ success: boolean; cancelled?: boolean; user?: User; error?: string }> {
     try {
+      if (isNativePlatform()) {
+        const serverClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+        if (!serverClientId) {
+          return {
+            success: false,
+            error: "Google Sign-In is not configured (missing NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID).",
+          };
+        }
+
+        // Generate cryptographic rawNonce and SHA-256 hex hashedNonce
+        // Google ID token receives hashedNonce; Supabase signInWithIdToken verifies against rawNonce
+        const randomBytes = new Uint8Array(32);
+        window.crypto.getRandomValues(randomBytes);
+        const rawNonce = Array.from(randomBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        const encodedNonce = new TextEncoder().encode(rawNonce);
+        const digestBuffer = await window.crypto.subtle.digest("SHA-256", encodedNonce);
+        const hashedNonce = Array.from(new Uint8Array(digestBuffer), (b) => b.toString(16).padStart(2, "0")).join("");
+
+        const { FocentiaNative } = await import("../plugins/focentia-native");
+        const nativeRes = await FocentiaNative.signInWithGoogleNative({
+          serverClientId,
+          hashedNonce,
+        });
+
+        if (nativeRes.cancelled) {
+          return { success: false, cancelled: true };
+        }
+
+        if (!nativeRes.idToken) {
+          return { success: false, error: "No Google ID token returned." };
+        }
+
+        const { data, error } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: nativeRes.idToken,
+          nonce: rawNonce,
+        });
+
+        if (error) {
+          return { success: false, error: error.message };
+        }
+
+        if (data?.user) {
+          return { success: true, user: mapSupabaseUserToUser(data.user, "google") };
+        }
+
+        return { success: false, error: "Supabase did not return a user session." };
+      }
+
       const redirectUrl = getAuthRedirectUrl('/auth/callback');
 
       const { data, error } = await supabase.auth.signInWithOAuth({

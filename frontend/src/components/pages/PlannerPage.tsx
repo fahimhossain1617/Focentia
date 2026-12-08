@@ -458,7 +458,7 @@ export default function PlannerPage() {
   const nextDateStr = formatLocalDate(nextDate);
 
   return (
-    <div className="planner-premium motion-page relative w-full min-h-[calc(100vh-80px)]">
+    <div className="planner-premium motion-page relative w-full min-h-[calc(100dvh-80px)]">
       
       <div className="motion-stagger relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 md:py-8 pb-20 h-full flex flex-col">
         

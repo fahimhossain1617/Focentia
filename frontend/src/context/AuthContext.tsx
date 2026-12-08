@@ -77,7 +77,7 @@ interface AuthContextType {
 
   // Actions
   loginWithCredentials: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; user?: User; error?: string; isUnconfirmed?: boolean }>;
-  loginWithGoogle: () => Promise<boolean>;
+  loginWithGoogle: (options?: { onError?: (message: string) => void }) => Promise<boolean>;
   logout: () => void;
   promptLogout: () => void;
   confirmLogout: () => Promise<void>;
@@ -337,15 +337,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           await processAuthenticatedUser(session.user, false);
 
-          // Seamlessly migrate all offline guest data to the authenticated user before clearing guest storage
+          // Seamlessly migrate all offline guest data to the authenticated user;
+          // ONLY clear guest storage if migration is confirmed successful.
           try {
-            await localDb.migrateGuestRecordsToUser(session.user.id);
+            const migResult = await localDb.migrateGuestRecordsToUser(session.user.id);
+            if (migResult.success) {
+              await clearGuestData();
+            } else {
+              console.warn("[AuthContext] Guest migration incomplete; keeping guest data:", migResult.failedStores);
+            }
           } catch (migErr) {
-            console.warn("[AuthContext] Guest data migration notice:", migErr);
+            console.warn("[AuthContext] Guest data migration failed; keeping guest data:", migErr);
           }
-
-          // Clean up guest-only artifacts permanently
-          await clearGuestData();
 
           setAuthModal((prev) => ({ ...prev, isOpen: false }));
           setAuthGuardModal({ isOpen: false });
@@ -453,8 +456,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
       setRememberedAccounts(accountManager.getRememberedAccounts());
 
-      // Clean up guest data permanently (no migration to auth account)
-      clearGuestData();
+      // Migrate guest data first; only clear guest storage if migration succeeded
+      void localDb
+        .migrateGuestRecordsToUser(authedUser.id)
+        .then((migResult) => {
+          if (migResult.success) {
+            return clearGuestData();
+          }
+          console.warn("[AuthContext] Guest migration incomplete in onAuthSuccess; keeping guest data:", migResult.failedStores);
+        })
+        .catch((err) => {
+          console.warn("[AuthContext] Guest migration error in onAuthSuccess; keeping guest data:", err);
+        });
 
       if (typeof window !== "undefined") {
         try {
@@ -526,16 +539,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [onAuthSuccess]
   );
 
-  const loginWithGoogle = useCallback(async (): Promise<boolean> => {
+  const loginWithGoogle = useCallback(async (options?: { onError?: (message: string) => void }): Promise<boolean> => {
     setLifecycle("AUTHENTICATING");
     try {
       const res = await authService.loginWithGoogle(true);
+      if (res.cancelled) {
+        const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
+        setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+        return false;
+      }
       if (!res.success) {
-        setLifecycle("UNAUTHENTICATED");
-        showToast(
-          res.error || "Google login is not configured in Supabase. Please log in directly with Email and Password.",
-          "error"
-        );
+        const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
+        setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+        const errMsg =
+          res.error || "Google login is not configured in Supabase. Please log in directly with Email and Password.";
+        options?.onError?.(errMsg);
+        showToast(errMsg, "error");
         return false;
       }
       if (res.user) {
@@ -543,9 +562,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     } catch (err: any) {
-      setLifecycle("UNAUTHENTICATED");
+      const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
+      setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
       console.error(err);
-      showToast(err?.message || "Google sign-in encountered an error.", "error");
+      const errMsg = err?.message || "Google sign-in encountered an error.";
+      options?.onError?.(errMsg);
+      showToast(errMsg, "error");
       return false;
     }
   }, [onAuthSuccess, showToast]);

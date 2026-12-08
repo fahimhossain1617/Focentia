@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
       process.env.NEXT_PUBLIC_APP_VERSION || pkgVersion,
     NEXT_PUBLIC_BUILD_NUMBER:
       process.env.NEXT_PUBLIC_BUILD_NUMBER || String(computedBuildNumber),
+    NEXT_PUBLIC_CAPACITOR_BUILD: isCapacitorBuild ? "true" : "false",
   },
   ...(isCapacitorBuild
     ? {

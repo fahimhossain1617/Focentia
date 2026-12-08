@@ -26,7 +26,6 @@
     linear-gradient(135deg, rgba(8, 28, 88, 0.12) 0%, transparent 48%);
   background-attachment: fixed;
   isolation: isolate;
-  min-height: 100vh;
   min-height: 100dvh;
   height: 100%;
   overflow-y: auto;

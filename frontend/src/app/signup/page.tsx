@@ -9,11 +9,13 @@ import LegalModal from "../../components/auth/LegalModal";
 import { authService } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 import { useAppContext } from "../../context/AppContext";
+import { onboardingStorage } from "../../services/onboardingStorage";
 import { Check, Circle } from "lucide-react";
 
 export default function SignupPage() {
   const router = useRouter();
   const { showToast } = useAppContext();
+  const { loginWithGoogle } = useAuth();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -95,9 +97,14 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await authService.loginWithGoogle();
-      if (!res.success) {
-        setError(res.error || "Google sign-up could not be initiated.");
+      const success = await loginWithGoogle({
+        onError: (msg) => setError(msg),
+      });
+      if (success) {
+        if (typeof window !== "undefined") {
+          onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
+        }
+        router.replace("/app");
       }
     } catch (err: any) {
       setError(err?.message || "Google sign-up failed.");
