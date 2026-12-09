@@ -5,6 +5,8 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useAnimateExit } from "@/hooks/useAnimateExit";
 import { useSubViewBack } from "@/hooks/useSubViewBack";
+import { useTranslation } from "@/hooks/useTranslation";
+import { getBlockerStrings } from "./blockerStrings";
 import styles from "./blocker.module.css";
 
 interface BlockerSheetProps {
@@ -30,6 +32,8 @@ export function BlockerSheet({
   headerExtra,
   children,
 }: BlockerSheetProps) {
+  const { lang } = useTranslation();
+  const S = getBlockerStrings(lang === "bn" ? "bn" : "en");
   const overlayRef = useRef<HTMLDivElement>(null);
   const { shouldRender, isExiting } = useAnimateExit({ isOpen, durationMs: 180 });
 
@@ -99,7 +103,7 @@ export function BlockerSheet({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="বন্ধ করুন"
+                aria-label={S.closeLabel}
                 className={`${styles.focusRing} w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0`}
               >
                 <X className="w-5 h-5" />

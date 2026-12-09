@@ -119,8 +119,15 @@ function LoginContent() {
     setLoading(true);
     setError(null);
     try {
-      const success = await loginWithGoogle();
-      if (!success) {
+      const success = await loginWithGoogle({
+        onError: (msg) => setError(msg),
+      });
+      if (success) {
+        if (typeof window !== "undefined") {
+          onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
+        }
+        router.replace("/app");
+      } else {
         setLoading(false);
       }
     } catch (err: any) {
@@ -430,25 +437,25 @@ function LoginContent() {
           >
             <div className="mb-3.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-white tracking-tight">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
                   Continue with a Saved Account
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowSavedSheet(false)}
-                  className="text-xs text-slate-400 hover:text-white px-2 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+                  className="text-xs text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded-lg bg-black/5 hover:bg-black/10 dark:text-slate-400 dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 >
                   Close
                 </button>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1">Select an account to log in instantly</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Select an account to log in instantly</p>
             </div>
 
-            <div className="divide-y divide-white/[0.08] max-h-64 overflow-y-auto pr-1">
+            <div className="divide-y divide-slate-200 dark:divide-white/[0.08] max-h-64 overflow-y-auto pr-1">
               {rememberedAccounts.map((account) => (
                 <div
                   key={account.id}
-                  className="flex items-center justify-between gap-2 py-3 px-1.5 hover:bg-white/[0.03] transition-all cursor-pointer rounded-lg group"
+                  className="flex items-center justify-between gap-2 py-3 px-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-all cursor-pointer rounded-lg group"
                   onClick={() => handleSelectRememberedAccount(account)}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">

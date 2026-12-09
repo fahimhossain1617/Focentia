@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Check, Search } from "lucide-react";
 import { appBlocker } from "@/lib/native/appBlocker";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
+import { useTranslation } from "@/hooks/useTranslation";
 import { BlockerSheet } from "./BlockerSheet";
-import { BLOCKER_STRINGS, toBanglaDigits } from "./blockerStrings";
+import { formatNumberByLang, getBlockerStrings, getPresetCategoryLabel } from "./blockerStrings";
 import { PRESET_CATEGORIES, type BlockerPresetCategory } from "./presets";
 import type { InstalledAppInfo } from "./types";
 import styles from "./blocker.module.css";
@@ -101,7 +102,7 @@ const AppTile = React.memo(function AppTile({ app, selected, onToggle }: AppTile
 export function AppPickerSheet({
   isOpen,
   onClose,
-  title = BLOCKER_STRINGS.pickerTitle,
+  title,
   showModeTabs = false,
   initialTab = "focus",
   focusApps,
@@ -109,6 +110,10 @@ export function AppPickerSheet({
   onSaveFocusApps,
   onSaveAlwaysApps,
 }: AppPickerSheetProps) {
+  const { lang } = useTranslation();
+  const bLang = lang === "bn" ? "bn" : "en";
+  const S = getBlockerStrings(bLang);
+  const resolvedTitle = title ?? S.pickerTitle;
   const [activeTab, setActiveTab] = useState<"focus" | "always">(initialTab);
   const [draftFocus, setDraftFocus] = useState<Set<string>>(() => new Set(focusApps));
   const [draftAlways, setDraftAlways] = useState<Set<string>>(() => new Set(alwaysApps));
@@ -251,7 +256,7 @@ export function AppPickerSheet({
     <BlockerSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={title}
+      title={resolvedTitle}
       subViewName="blocker-app-picker"
       maxWidth="sm:max-w-xl"
       headerExtra={
@@ -263,8 +268,8 @@ export function AppPickerSheet({
                 const count = tab === "focus" ? draftFocus.size : draftAlways.size;
                 const label =
                   tab === "focus"
-                    ? BLOCKER_STRINGS.pickerTabFocus
-                    : BLOCKER_STRINGS.pickerTabAlways;
+                    ? S.pickerTabFocus
+                    : S.pickerTabAlways;
                 return (
                   <button
                     key={tab}
@@ -276,7 +281,7 @@ export function AppPickerSheet({
                         : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
                     }`}
                   >
-                    {label} ({toBanglaDigits(count)})
+                    {label} ({formatNumberByLang(count, bLang)})
                   </button>
                 );
               })}
@@ -294,7 +299,7 @@ export function AppPickerSheet({
                 setScrollTop(0);
                 if (gridContainerRef.current) gridContainerRef.current.scrollTop = 0;
               }}
-              placeholder={BLOCKER_STRINGS.pickerSearchPlaceholder}
+              placeholder={S.pickerSearchPlaceholder}
               className={`${styles.focusRing} w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
             />
           </div>
@@ -317,8 +322,8 @@ export function AppPickerSheet({
                       : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
                   }`}
                 >
-                  {preset.label}
-                  {matching.length > 0 && ` (${toBanglaDigits(matching.length)})`}
+                  {getPresetCategoryLabel(preset.id, bLang)}
+                  {matching.length > 0 && ` (${formatNumberByLang(matching.length, bLang)})`}
                 </button>
               );
             })}
@@ -331,7 +336,7 @@ export function AppPickerSheet({
           onClick={handleSave}
           className={`${styles.focusRing} btn-primary w-full min-h-[50px] rounded-xl text-[15px] font-bold cursor-pointer`}
         >
-          {BLOCKER_STRINGS.pickerSavePrefix} ({toBanglaDigits(activeSet.size)})
+          {S.pickerSavePrefix} ({formatNumberByLang(activeSet.size, bLang)})
         </button>
       }
     >
@@ -354,14 +359,14 @@ export function AppPickerSheet({
             className="w-16 h-16 object-contain opacity-85"
           />
           <p className={`text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
-            {BLOCKER_STRINGS.pickerError}
+            {S.pickerError}
           </p>
           <button
             type="button"
             onClick={() => void loadApps(true)}
             className={`${styles.focusRing} btn-primary min-h-[48px] px-5 rounded-xl text-sm font-semibold cursor-pointer`}
           >
-            {BLOCKER_STRINGS.pickerRetry}
+            {S.pickerRetry}
           </button>
         </div>
       )}
@@ -374,14 +379,14 @@ export function AppPickerSheet({
             className="w-16 h-16 object-contain opacity-85"
           />
           <p className={`text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
-            {BLOCKER_STRINGS.pickerEmpty}
+            {S.pickerEmpty}
           </p>
         </div>
       )}
 
       {!loading && !error && apps.length > 0 && orderedApps.length === 0 && (
         <p className={`py-10 text-center text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
-          {BLOCKER_STRINGS.pickerNoMatch}
+          {S.pickerNoMatch}
         </p>
       )}
 

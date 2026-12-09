@@ -37,22 +37,19 @@ export default function LegalModal({
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-white/15 bg-[#03081e]/95 text-slate-200 shadow-none overflow-hidden backdrop-blur-2xl"
+        className="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#03081e]/95 text-slate-800 dark:text-slate-200 shadow-xl dark:shadow-none overflow-hidden backdrop-blur-2xl"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          boxShadow: "none",
-        }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-white/[0.02]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab("terms")}
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === "terms"
-                  ? "bg-[#1f6fe0] text-white shadow-none shadow-blue-500/20"
-                  : "text-slate-400 hover:text-white hover:bg-white/5"
+                  ? "bg-[#223A5E] dark:bg-[#1f6fe0] text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5"
               }`}
             >
               Terms of Service
@@ -62,8 +59,8 @@ export default function LegalModal({
               onClick={() => setActiveTab("privacy")}
               className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeTab === "privacy"
-                  ? "bg-[#1f6fe0] text-white shadow-none shadow-blue-500/20"
-                  : "text-slate-400 hover:text-white hover:bg-white/5"
+                  ? "bg-[#223A5E] dark:bg-[#1f6fe0] text-white"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5"
               }`}
             >
               Privacy Policy
@@ -72,7 +69,7 @@ export default function LegalModal({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-black/5 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Close modal"
           >
             <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -82,7 +79,7 @@ export default function LegalModal({
         </div>
 
         {/* Body Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs sm:text-sm text-slate-300 leading-relaxed font-sans select-text">
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-sans select-text">
           {activeTab === "terms" ? (
             <div className="space-y-4">
               <h2 className="text-lg sm:text-xl font-bold font-['Sora'] text-white">Focentia Terms of Service</h2>

@@ -30,6 +30,7 @@ export interface BlockerConfig {
   schedules: BlockSchedule[];
   unblockDuringBreaks: boolean;
   strictMode: boolean;
+  language?: "en" | "bn";
   theme?: BlockTheme;
 }
 
@@ -89,7 +90,8 @@ export function createDefaultBlockerConfig(): BlockerConfig {
     schedules: [],
     unblockDuringBreaks: false,
     strictMode: false,
-    theme: { ...DEFAULT_DARK_BLOCK_THEME },
+    language: "en",
+    theme: { ...DEFAULT_LIGHT_BLOCK_THEME },
   };
 }
 
@@ -234,6 +236,8 @@ export function sanitizeBlockerConfig(raw: unknown): BlockerConfig {
     };
   }
 
+  const language: "en" | "bn" = obj.language === "bn" ? "bn" : "en";
+
   return {
     enabled: typeof obj.enabled === "boolean" ? obj.enabled : false,
     focusModeEnabled,
@@ -242,6 +246,7 @@ export function sanitizeBlockerConfig(raw: unknown): BlockerConfig {
     schedules,
     unblockDuringBreaks,
     strictMode,
+    language,
     theme,
   };
 }

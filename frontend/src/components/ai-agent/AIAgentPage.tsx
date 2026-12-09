@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { resolveIsLightTheme } from "@/utils/resolveTheme";
 import {
   MoreVertical,
   SquarePen,
@@ -83,10 +84,15 @@ export function AIAgentPage() {
   const [modelMode, setModelMode] = useState<"fast" | "deep">("fast");
   const aiModel: AIAgentModel = modelMode === "deep" ? "focentia-pro" : "focentia-2.1";
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [language, setLanguage] = useState<AIAgentLanguage>("en");
+  const [language, setLanguage] = useState<AIAgentLanguage>(() => (state?.lang === "bn" ? "bn" : "en"));
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [moodMenuOpen, setMoodMenuOpen] = useState(false);
+
+  // Keep chat language in sync whenever global Settings language changes
+  useEffect(() => {
+    setLanguage(state?.lang === "bn" ? "bn" : "en");
+  }, [state?.lang]);
 
   const {
     text: voiceLiveText,
@@ -97,7 +103,7 @@ export function AIAgentPage() {
     toggleLanguage: toggleVoiceLanguage,
     setManualText: setVoiceManualText,
   } = useContinuousSpeech({
-    initialLang: "en-US",
+    initialLang: state?.lang === "bn" ? "bn-BD" : "en-US",
     onTranscriptChange: (newText) => {
       setInput(newText);
       requestAnimationFrame(adjustTextareaHeight);
@@ -374,7 +380,7 @@ export function AIAgentPage() {
     }
   }, [isSystemBn, cleanName]);
 
-  const isLight = state?.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state?.theme?.mode);
 
   const lastUserMsg = useMemo(() => {
     const userMsgs = messages.filter((m) => m.role === "user");

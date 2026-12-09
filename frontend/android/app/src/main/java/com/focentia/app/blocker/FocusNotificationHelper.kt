@@ -41,7 +41,8 @@ object FocusNotificationHelper {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
 
-        ensureChannel(context)
+        val isBn = config.language == "bn"
+        ensureChannel(context, isBn)
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -50,16 +51,27 @@ object FocusNotificationHelper {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
         val contentIntent = PendingIntent.getActivity(context, 0, launchIntent, piFlags)
 
-        val countBn = BlockScreenFormatter.toBanglaDigits(config.focusApps.size.toString())
-        val text = if (focus.phase == FocusState.PHASE_BREAK) {
-            "ব্রেক চলছে • $countBn টি অ্যাপ ব্লকড"
+        val appCount = config.focusApps.size
+        val title = if (isBn) "Focentia অ্যাপ ব্লকার" else "Focentia App Blocker"
+        val text = if (isBn) {
+            val countBn = BlockScreenFormatter.toBanglaDigits(appCount.toString())
+            if (focus.phase == FocusState.PHASE_BREAK) {
+                "ব্রেক চলছে • $countBn টি অ্যাপ ব্লকড"
+            } else {
+                "ফোকাস চলছে • $countBn টি অ্যাপ ব্লকড"
+            }
         } else {
-            "ফোকাস চলছে • $countBn টি অ্যাপ ব্লকড"
+            val appWord = if (appCount == 1) "app" else "apps"
+            if (focus.phase == FocusState.PHASE_BREAK) {
+                "Break active • $appCount $appWord blocked"
+            } else {
+                "Focus active • $appCount $appWord blocked"
+            }
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Focentia অ্যাপ ব্লকার")
+            .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
             .setSilent(true)
@@ -80,16 +92,19 @@ object FocusNotificationHelper {
         }
     }
 
-    private fun ensureChannel(context: Context) {
+    private fun ensureChannel(context: Context, isBn: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (nm.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "ফোকাস ব্লকিং",
+            if (isBn) "ফোকাস ব্লকিং" else "Focus Blocking",
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "ফোকাস চলাকালীন ব্লক থাকা অ্যাপের স্ট্যাটাস"
+            description = if (isBn) {
+                "ফোকাস চলাকালীন ব্লক থাকা অ্যাপের স্ট্যাটাস"
+            } else {
+                "Shows active app blocking status during focus sessions"
+            }
             setShowBadge(false)
         }
         nm.createNotificationChannel(channel)

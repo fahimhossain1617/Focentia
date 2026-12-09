@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="app_window_bg">#F3F7FC</color>
     <color name="blocker_bg">#F3F7FC</color>
     <color name="blocker_fg">#111827</color>
     <color name="blocker_muted">#52627A</color>

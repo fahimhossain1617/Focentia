@@ -11,8 +11,9 @@ import {
 } from "lucide-react";
 import { appBlocker } from "@/lib/native/appBlocker";
 import { hapticImpact, hapticNotification } from "@/lib/native/haptics";
+import { useTranslation } from "@/hooks/useTranslation";
 import { BlockerSheet } from "./BlockerSheet";
-import { BLOCKER_STRINGS } from "./blockerStrings";
+import { getBlockerStrings } from "./blockerStrings";
 import type { PermissionStatus } from "./types";
 import styles from "./blocker.module.css";
 
@@ -31,6 +32,8 @@ export function SetupSheet({
   onAccessibilityGranted,
   onClose,
 }: SetupSheetProps) {
+  const { lang } = useTranslation();
+  const S = getBlockerStrings(lang === "bn" ? "bn" : "en");
   const [showDisclosure, setShowDisclosure] = useState(false);
   const [triedAccessibility, setTriedAccessibility] = useState(false);
   const [showRestrictedHelp, setShowRestrictedHelp] = useState(false);
@@ -99,9 +102,9 @@ export function SetupSheet({
     <BlockerSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={justCompleted ? BLOCKER_STRINGS.setupDoneTitle : BLOCKER_STRINGS.setupTitle}
+      title={justCompleted ? S.setupDoneTitle : S.setupTitle}
       subtitle={
-        justCompleted ? BLOCKER_STRINGS.setupDoneSubtitle : BLOCKER_STRINGS.setupSubtitle
+        justCompleted ? S.setupDoneSubtitle : S.setupSubtitle
       }
       subViewName="blocker-setup-sheet"
       footer={
@@ -110,7 +113,7 @@ export function SetupSheet({
           onClick={onClose}
           className={`${styles.focusRing} w-full min-h-[48px] rounded-xl text-sm font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer`}
         >
-          {BLOCKER_STRINGS.setupLater}
+          {S.setupLater}
         </button>
       }
     >
@@ -120,7 +123,7 @@ export function SetupSheet({
             <Check className="w-8 h-8" strokeWidth={2.5} />
           </div>
           <p className="text-base font-bold text-[var(--color-foreground)]">
-            {BLOCKER_STRINGS.setupDoneTitle}
+            {S.setupDoneTitle}
           </p>
         </div>
       ) : (
@@ -145,10 +148,10 @@ export function SetupSheet({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
-                      {BLOCKER_STRINGS.setupStep1Title}
+                      {S.setupStep1Title}
                     </span>
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
-                      {BLOCKER_STRINGS.setupStep1BadgeRequired}
+                      {S.setupStep1BadgeRequired}
                     </span>
                   </div>
                 </div>
@@ -167,7 +170,7 @@ export function SetupSheet({
                   }}
                   className={`${styles.focusRing} btn-primary min-h-[48px] px-4 rounded-xl text-sm font-semibold shrink-0 cursor-pointer`}
                 >
-                  {BLOCKER_STRINGS.setupStep1Button}
+                  {S.setupStep1Button}
                 </button>
               ) : null}
             </div>
@@ -176,7 +179,7 @@ export function SetupSheet({
             {!permissions.accessibility && showDisclosure && (
               <div className="rounded-xl border border-[var(--color-accent)]/35 bg-[var(--color-accent)]/10 p-3.5 space-y-3">
                 <p className={`text-sm text-[var(--color-foreground)] ${styles.banglaBody}`}>
-                  {BLOCKER_STRINGS.setupStep1Disclosure}
+                  {S.setupStep1Disclosure}
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -184,14 +187,14 @@ export function SetupSheet({
                     onClick={() => void handleOpenAccessibility()}
                     className={`${styles.focusRing} btn-primary flex-1 min-h-[48px] px-4 rounded-xl text-sm font-semibold cursor-pointer`}
                   >
-                    {BLOCKER_STRINGS.setupStep1DisclosureConfirm}
+                    {S.setupStep1DisclosureConfirm}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowDisclosure(false)}
                     className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-sm font-medium border border-[var(--color-border)] text-[var(--color-muted-foreground)] cursor-pointer`}
                   >
-                    {BLOCKER_STRINGS.setupStep1Cancel}
+                    {S.setupStep1Cancel}
                   </button>
                 </div>
               </div>
@@ -205,7 +208,7 @@ export function SetupSheet({
                   onClick={() => setShowRestrictedHelp((v) => !v)}
                   className={`${styles.focusRing} w-full min-h-[44px] flex items-center justify-between text-xs font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] cursor-pointer`}
                 >
-                  <span>{BLOCKER_STRINGS.setupRestrictedToggle}</span>
+                  <span>{S.setupRestrictedToggle}</span>
                   {showRestrictedHelp ? (
                     <ChevronUp className="w-4 h-4 shrink-0" />
                   ) : (
@@ -216,14 +219,14 @@ export function SetupSheet({
                 {showRestrictedHelp && (
                   <div className="mt-2 rounded-xl border border-[var(--color-warning)]/35 bg-[var(--color-warning)]/10 p-3 space-y-2.5">
                     <p className={`text-xs sm:text-[13px] text-[var(--color-foreground)] ${styles.banglaBody}`}>
-                      {BLOCKER_STRINGS.setupRestrictedBody}
+                      {S.setupRestrictedBody}
                     </p>
                     <button
                       type="button"
                       onClick={() => void appBlocker.openAppInfo()}
                       className={`${styles.focusRing} min-h-[48px] px-4 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-bg-elevated)] text-[var(--color-foreground)] cursor-pointer`}
                     >
-                      {BLOCKER_STRINGS.setupRestrictedButton}
+                      {S.setupRestrictedButton}
                     </button>
                   </div>
                 )}
@@ -250,14 +253,14 @@ export function SetupSheet({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
-                    {BLOCKER_STRINGS.setupStep2Title}
+                    {S.setupStep2Title}
                   </span>
                   <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--color-muted-foreground)]">
-                    {BLOCKER_STRINGS.setupStep2BadgeRec}
+                    {S.setupStep2BadgeRec}
                   </span>
                 </div>
                 <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
-                  {BLOCKER_STRINGS.setupStep2Desc}
+                  {S.setupStep2Desc}
                 </p>
               </div>
             </div>
@@ -272,7 +275,7 @@ export function SetupSheet({
                 onClick={() => void appBlocker.requestIgnoreBatteryOptimizations()}
                 className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] shrink-0 cursor-pointer`}
               >
-                {BLOCKER_STRINGS.setupStep2Button}
+                {S.setupStep2Button}
               </button>
             )}
           </div>
@@ -296,14 +299,14 @@ export function SetupSheet({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
-                    {BLOCKER_STRINGS.setupStep3Title}
+                    {S.setupStep3Title}
                   </span>
                   <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--color-muted-foreground)]">
-                    {BLOCKER_STRINGS.setupStep3BadgeOpt}
+                    {S.setupStep3BadgeOpt}
                   </span>
                 </div>
                 <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
-                  {BLOCKER_STRINGS.setupStep3Desc}
+                  {S.setupStep3Desc}
                 </p>
               </div>
             </div>
@@ -318,7 +321,7 @@ export function SetupSheet({
                 onClick={() => void appBlocker.requestNotificationPermission()}
                 className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] shrink-0 cursor-pointer`}
               >
-                {BLOCKER_STRINGS.setupStep3Button}
+                {S.setupStep3Button}
               </button>
             )}
           </div>

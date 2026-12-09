@@ -1228,50 +1228,50 @@ export default function LearningHubPage() {
             />
 
             <div
-              className={`completion-modal relative w-full max-w-sm rounded-2xl border border-white/10 p-5 shadow-none overflow-hidden flex flex-col items-center text-center bg-[#111319]/95 backdrop-blur-md -translate-y-6 sm:-translate-y-8 ${
+              className={`completion-modal relative w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 p-5 shadow-lg dark:shadow-none overflow-hidden flex flex-col items-center text-center bg-white/95 dark:bg-[#111319]/95 backdrop-blur-md -translate-y-6 sm:-translate-y-8 ${
                 completionModalAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
               <button
                 onClick={() => setCompletedModalData(null)}
-                className="absolute top-3.5 right-3.5 p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute top-3.5 right-3.5 p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
               </button>
 
               <div className="relative mb-2.5">
-                <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 shadow-none">
+                <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-none">
                   <Trophy className="w-6 h-6" />
                 </div>
-                <Star className="w-4 h-4 text-amber-400 absolute -top-1 -right-1.5 animate-pulse" />
+                <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 absolute -top-1 -right-1.5 animate-pulse" />
               </div>
 
-              <h2 className="text-lg font-bold text-white mb-0.5">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-0.5">
                 {t.learningHub.destinationReached}
               </h2>
-              <h3 className="text-xs font-semibold text-blue-400 mb-2">
+              <h3 className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-2">
                 {t.learningHub.milestoneUnlocked}
               </h3>
 
-              <p className="text-xs text-zinc-300 mb-3.5 leading-relaxed max-w-xs">
+              <p className="text-xs text-slate-600 dark:text-zinc-300 mb-3.5 leading-relaxed max-w-xs">
                 {t.learningHub.congratsOnCompleting}{" "}
-                <strong className="text-white">{activeCompletedData.name}</strong>
+                <strong className="text-slate-900 dark:text-white">{activeCompletedData.name}</strong>
                 {t.learningHub.consistencyPayingOff}
               </p>
 
-              <div className="w-full bg-black/30 border border-white/5 rounded-xl py-2 px-3 flex justify-around mb-4 shadow-none">
+              <div className="w-full bg-slate-100/90 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl py-2 px-3 flex justify-around mb-4 shadow-none">
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-medium">
                     {t.learningHub.timeInvested}
                   </span>
-                  <span className="text-sm font-bold text-white mt-0.5">
+                  <span className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                     {formatHoursMins(activeCompletedData.totalMins)}
                   </span>
                 </div>
-                <div className="w-px bg-white/10" />
+                <div className="w-px bg-slate-200 dark:bg-white/10" />
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-medium">
                     {t.learningHub.activeStreak}
                   </span>
                   <span className="text-sm font-bold text-blue-400 mt-0.5">

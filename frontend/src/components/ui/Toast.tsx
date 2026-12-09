@@ -9,7 +9,7 @@ export default function Toast() {
 
   return (
     <div 
-      className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom,16px))] md:bottom-6 right-4 sm:right-6 z-[100] flex flex-col gap-2.5 pointer-events-none max-w-[calc(100vw-2rem)]"
+      className="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom,16px))] md:bottom-6 right-4 sm:right-6 z-[100] flex flex-col gap-2.5 pointer-events-none max-w-[calc(100vw-2rem)]"
       role="status"
       aria-live="polite"
     >

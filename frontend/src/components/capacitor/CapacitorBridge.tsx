@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
+import { Capacitor, SystemBars, SystemBarsStyle, type PluginListenerHandle } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import { SplashScreen } from "@capacitor/splash-screen";
@@ -170,7 +170,7 @@ export default function CapacitorBridge() {
   useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
 
-    const themeMode = state?.theme?.mode || "dark";
+    const themeMode = state?.theme?.mode || "light";
     const isLight =
       themeMode === "light" ||
       (themeMode === "system" &&
@@ -178,16 +178,26 @@ export default function CapacitorBridge() {
         !window.matchMedia("(prefers-color-scheme: dark)").matches);
 
     const syncStatusBar = async () => {
+      const bgHex = isLight ? "#F3F7FC" : "#090c19";
       try {
-        await StatusBar.setOverlaysWebView({ overlay: false });
+        await SystemBars.setStyle({
+          style: isLight ? SystemBarsStyle.Light : SystemBarsStyle.Dark,
+        });
+      } catch {
+        // Ignore if SystemBars unavailable
+      }
+      try {
         await StatusBar.setStyle({
           style: isLight ? Style.Light : Style.Dark,
         });
-        await StatusBar.setBackgroundColor({
-          color: isLight ? "#F3F7FC" : "#090c19",
-        });
       } catch {
         // Ignore on unsupported platforms
+      }
+      try {
+        const { FocentiaNative } = await import("@/plugins/focentia-native");
+        await FocentiaNative.setSystemBarsBackgroundColor({ color: bgHex });
+      } catch {
+        // Ignore if plugin unavailable
       }
     };
 

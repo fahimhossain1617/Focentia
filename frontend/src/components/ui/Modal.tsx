@@ -63,7 +63,7 @@ export default function Modal({ isOpen, onClose, children, title, maxWidth = "ma
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-white/5 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

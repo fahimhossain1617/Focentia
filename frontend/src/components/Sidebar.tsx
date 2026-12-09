@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppContext } from "../context/AppContext";
+import { resolveIsLightTheme } from "../utils/resolveTheme";
 import { useTranslation } from "../hooks/useTranslation";
 import { useSubViewBack } from "../hooks/useSubViewBack";
 import { 
@@ -31,7 +32,6 @@ import UpdateNavButton from "./update/UpdateNavButton";
 import { GloryOrbIcon } from "./icons/GloryOrbIcon";
 import { useAuth } from "../context/AuthContext";
 import { useAnimateExit } from "../hooks/useAnimateExit";
-import InstallPrompt from "./pwa/InstallPrompt";
 
 interface NavItem {
   id: string;
@@ -145,7 +145,7 @@ export default function Sidebar({
 
   const [isGuestMode] = [!user || isGuest];
 
-  const isLight = state.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state.theme?.mode);
   const logoSrc = isLight ? "/logo-light.png" : "/logo.png";
 
   const effectiveAvatar = user?.avatarUrl || (isGuestMode ? guestProfile?.avatarUrl : null);
@@ -496,13 +496,6 @@ export default function Sidebar({
           </AnimatePresence>
 
 
-          {/* Install Prompt for Web App Users (Expanded) */}
-          {!isCollapsed && (
-            <div className="hidden md:block">
-              <InstallPrompt variant="sidebar" />
-            </div>
-          )}
-
           {/* Expanded State Bottom Section (Seamlessly integrated with sidebar, no box container) */}
           <div className={`items-center gap-1.5 px-0.5 py-0.5 flex ${isCollapsed ? "md:hidden" : "md:flex"}`}>
             {/* Clickable Profile Area (Avatar + Name) */}
@@ -567,43 +560,6 @@ export default function Sidebar({
           {/* Collapsed State Bottom Section (Icon Only) */}
           {isCollapsed && (
             <div className="hidden md:flex flex-col items-center gap-2">
-              {/* Install Prompt for Web App Users (Collapsed) */}
-              <div 
-                className="relative flex items-center justify-center w-full"
-                onMouseEnter={() => handleItemEnter("install")}
-              >
-                <div className="relative flex items-center justify-center w-10 h-10">
-                  <InstallPrompt variant="sidebar-collapsed" />
-
-                  {isCollapsed && hoveredNavId === "install" && (
-                    <motion.div
-                      layoutId="sidebar-hover-pill"
-                      initial={{ opacity: 0, x: -6 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -4, transition: { duration: 0.12 } }}
-                      transition={{
-                        type: "spring",
-                        stiffness: 440,
-                        damping: 32,
-                        mass: 0.75
-                      }}
-                      className="hidden md:flex items-center pointer-events-none absolute left-[calc(100%+8px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap select-none"
-                    >
-                      <div className="px-3.5 py-1.5 rounded-[16px] bg-white dark:bg-[#1E2638] text-[#0F172A] dark:text-slate-100 text-[13px] font-medium tracking-tight border border-[#DCE5F0] dark:border-white/10 shadow-lg shadow-black/5 dark:shadow-black/40 backdrop-blur-md">
-                        <motion.span
-                          key="install"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ duration: 0.12 }}
-                        >
-                          {state.lang === 'bn' ? "গেট অ্যাপ" : "Get App"}
-                        </motion.span>
-                      </div>
-                    </motion.div>
-                  )}
-                </div>
-              </div>
-
               {/* Avatar Button */}
               <div 
                 className="relative flex items-center justify-center w-full"

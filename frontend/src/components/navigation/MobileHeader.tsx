@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppContext } from "../../context/AppContext";
+import { resolveIsLightTheme } from "../../utils/resolveTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -21,7 +22,6 @@ import {
   Sun,
 } from "lucide-react";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
-import InstallPrompt from "../pwa/InstallPrompt";
 import UpdateNavButton from "../update/UpdateNavButton";
 import { AdminLoadingView } from "../admin/AdminStateViews";
 
@@ -52,7 +52,7 @@ export default function MobileHeader() {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
-  const isLight = state.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state.theme?.mode);
   const logoSrc = isLight ? "/logo-light.png" : "/logo.png";
   const isBn = state.lang === "bn";
   const isGuestMode = !user || isGuest;
@@ -131,6 +131,8 @@ export default function MobileHeader() {
           backgroundColor: isLight ? "rgba(243, 247, 252, 0.94)" : "rgba(10, 14, 26, 0.85)",
           borderColor: isLight ? "#DCE5F0" : "var(--color-border-subtle)",
           paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))",
+          paddingLeft: "max(0.75rem, env(safe-area-inset-left, 0px))",
+          paddingRight: "max(0.75rem, env(safe-area-inset-right, 0px))",
         }}
       >
         {/* Unified Brand Unit: [ App Icon ] [ FocusForge ] */}
@@ -158,11 +160,8 @@ export default function MobileHeader() {
           </span>
         </button>
 
-        {/* Right Actions: Get App + Sync Indicator + Theme Toggle + Bell + 3-Dots Menu */}
+        {/* Right Actions: Sync Indicator + Theme Toggle + Bell + 3-Dots Menu */}
         <div className="flex items-center gap-0.5 xs:gap-1 sm:gap-1.5 shrink-0">
-
-          {/* Get App PWA Button (Visible only when not installed / web browser) */}
-          <InstallPrompt variant="header" />
 
           {/* In-App OTA Update Button (Shown only when update is available and postponed) */}
           <UpdateNavButton compact />

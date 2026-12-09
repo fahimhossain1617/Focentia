@@ -14,17 +14,20 @@ import {
 } from "lucide-react";
 import { appBlocker } from "@/lib/native/appBlocker";
 import { hapticSelection } from "@/lib/native/haptics";
+import { useTranslation } from "@/hooks/useTranslation";
 import { AppPickerSheet } from "./AppPickerSheet";
 import { BlockerSwitch } from "./BlockerSwitch";
 import { KeepAliveTipsSheet } from "./KeepAliveTipsSheet";
 import { ScheduleSheet } from "./ScheduleSheet";
 import { SetupSheet } from "./SetupSheet";
 import {
-  BLOCKER_STRINGS,
-  formatDaysBn,
+  formatAppsCountShort,
+  formatDaysByLang,
   formatHeroActiveSummary,
-  formatSchedulePreviewBn,
-  toBanglaDigits,
+  formatItemCountShort,
+  formatSchedulePreview,
+  formatSelectedAppsCount,
+  getBlockerStrings,
 } from "./blockerStrings";
 import type { BlockSchedule, InstalledAppInfo, PermissionStatus } from "./types";
 import type { useBlocker } from "./useBlocker";
@@ -88,6 +91,9 @@ export function BlockerPage({
   onBack,
   initialOpenSetup = false,
 }: BlockerPageProps) {
+  const { lang } = useTranslation();
+  const bLang = lang === "bn" ? "bn" : "en";
+  const S = getBlockerStrings(bLang);
   const {
     isAndroidSupported,
     config,
@@ -191,7 +197,7 @@ export function BlockerPage({
         <button
           type="button"
           onClick={onBack}
-          aria-label={BLOCKER_STRINGS.backLabel}
+          aria-label={S.backLabel}
           className={`${styles.focusRing} inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0`}
         >
           <ArrowLeft className="w-5 h-5" />
@@ -199,10 +205,10 @@ export function BlockerPage({
 
         <div className="min-w-0">
           <h1 className={`${styles.headerTitle} text-[var(--color-foreground)] truncate`}>
-            {BLOCKER_STRINGS.pageTitle}
+            {S.pageTitle}
           </h1>
           <p className={`text-xs sm:text-sm text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
-            {BLOCKER_STRINGS.pageSubtitle}
+            {S.pageSubtitle}
           </p>
         </div>
       </div>
@@ -216,17 +222,17 @@ export function BlockerPage({
             className="w-20 h-20 object-contain"
           />
           <h2 className="text-base font-bold text-[var(--color-foreground)]">
-            {BLOCKER_STRINGS.webOnlyTitle}
+            {S.webOnlyTitle}
           </h2>
           <p className={`text-sm text-[var(--color-muted-foreground)] max-w-sm ${styles.banglaBody}`}>
-            {BLOCKER_STRINGS.webOnlyDesc}
+            {S.webOnlyDesc}
           </p>
         </div>
       ) : (
         <>
           {/* 1. Hero Status Card */}
           <section
-            aria-label={BLOCKER_STRINGS.masterTitle}
+            aria-label={S.masterTitle}
             className={`rounded-2xl border p-4 sm:p-5 transition-colors ${
               missingAccessibility
                 ? "border-[var(--color-warning)]/50 bg-[var(--color-warning)]/8"
@@ -236,23 +242,23 @@ export function BlockerPage({
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <div className="text-base sm:text-lg font-bold text-[var(--color-foreground)]">
-                  {BLOCKER_STRINGS.masterTitle}
+                  {S.masterTitle}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                   {config.enabled ? (
                     <span className="font-medium text-[var(--color-foreground)]">
-                      {formatHeroActiveSummary(totalSelectedApps)}
+                      {formatHeroActiveSummary(totalSelectedApps, bLang)}
                     </span>
                   ) : (
                     <span className="text-[var(--color-muted-foreground)]">
-                      {BLOCKER_STRINGS.statusOff}
+                      {S.statusOff}
                     </span>
                   )}
 
                   {!missingAccessibility && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success)]/15 text-[var(--color-success)]">
                       <Check className="w-3 h-3" strokeWidth={2.5} />
-                      {BLOCKER_STRINGS.statusHealthy}
+                      {S.statusHealthy}
                     </span>
                   )}
                 </div>
@@ -262,7 +268,7 @@ export function BlockerPage({
                 type="button"
                 role="switch"
                 aria-checked={config.enabled}
-                aria-label={BLOCKER_STRINGS.masterTitle}
+                aria-label={S.masterTitle}
                 onClick={() => {
                   void hapticSelection();
                   void handleMasterToggle(!config.enabled);
@@ -288,7 +294,7 @@ export function BlockerPage({
               <div className="mt-3.5 pt-3.5 border-t border-[var(--color-warning)]/25 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--color-foreground)]">
                   <AlertTriangle className="w-4 h-4 text-[var(--color-warning)] shrink-0" />
-                  <span>{BLOCKER_STRINGS.statusNeedPermission}</span>
+                  <span>{S.statusNeedPermission}</span>
                 </div>
                 <button
                   type="button"
@@ -298,7 +304,7 @@ export function BlockerPage({
                   }}
                   className={`${styles.focusRing} btn-primary min-h-[48px] px-4 rounded-xl text-sm font-semibold shrink-0 cursor-pointer`}
                 >
-                  {BLOCKER_STRINGS.statusEnableButton}
+                  {S.statusEnableButton}
                 </button>
               </div>
             )}
@@ -312,7 +318,7 @@ export function BlockerPage({
           >
             <div className="min-w-0 flex-1">
               <div className="text-[15px] sm:text-base font-bold text-[var(--color-foreground)]">
-                {BLOCKER_STRINGS.whichAppsTitle}
+                {S.whichAppsTitle}
               </div>
               {uniqueSelectedList.length === 0 ? (
                 <div className="mt-2 flex items-center gap-2.5">
@@ -323,7 +329,7 @@ export function BlockerPage({
                     className="w-7 h-7 object-contain shrink-0"
                   />
                   <span className="text-xs sm:text-sm text-[var(--color-muted-foreground)]">
-                    {BLOCKER_STRINGS.whichAppsEmpty}
+                    {S.whichAppsEmpty}
                   </span>
                 </div>
               ) : (
@@ -339,7 +345,7 @@ export function BlockerPage({
                     ))}
                   </div>
                   <span className="text-xs sm:text-sm font-semibold text-[var(--color-muted-foreground)]">
-                    {toBanglaDigits(uniqueSelectedList.length)}টি অ্যাপ বাছাই করা
+                    {formatSelectedAppsCount(uniqueSelectedList.length, bLang)}
                   </span>
                 </div>
               )}
@@ -355,7 +361,7 @@ export function BlockerPage({
               className={`${styles.focusRing} w-full min-h-[52px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer`}
             >
               <span className="text-[15px] font-bold text-[var(--color-foreground)]">
-                {BLOCKER_STRINGS.modeFocusTitle}
+                {S.modeFocusTitle}
               </span>
               {focusCardOpen ? (
                 <ChevronUp className="w-4 h-4 text-[var(--color-muted-foreground)]" />
@@ -368,8 +374,8 @@ export function BlockerPage({
               <div className="px-4 sm:px-5 pb-4 pt-1 border-t border-[var(--color-border)] space-y-3">
                 <BlockerSwitch
                   id="blocker-mode-focus"
-                  label={BLOCKER_STRINGS.modeFocusToggle}
-                  description={BLOCKER_STRINGS.modeFocusDesc}
+                  label={S.modeFocusToggle}
+                  description={S.modeFocusDesc}
                   checked={config.focusModeEnabled}
                   onChange={setFocusModeEnabled}
                 />
@@ -379,9 +385,9 @@ export function BlockerPage({
                   onClick={() => openCombinedPicker("focus")}
                   className={`${styles.focusRing} w-full min-h-[48px] px-3.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] flex items-center justify-between text-sm font-semibold text-[var(--color-foreground)] transition-colors cursor-pointer`}
                 >
-                  <span>{BLOCKER_STRINGS.modeFocusPickApps}</span>
+                  <span>{S.modeFocusPickApps}</span>
                   <span className="text-xs text-[var(--color-muted-foreground)]">
-                    {toBanglaDigits(config.focusApps.length)}টি অ্যাপ ›
+                    {formatAppsCountShort(config.focusApps.length, bLang)} ›
                   </span>
                 </button>
               </div>
@@ -396,11 +402,11 @@ export function BlockerPage({
               className={`${styles.focusRing} w-full min-h-[52px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer`}
             >
               <span className="text-[15px] font-bold text-[var(--color-foreground)]">
-                {BLOCKER_STRINGS.modeScheduleTitle}
+                {S.modeScheduleTitle}
               </span>
               <span className="flex items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
                 {config.schedules.length > 0 && (
-                  <span>{toBanglaDigits(config.schedules.length)}টি</span>
+                  <span>{formatItemCountShort(config.schedules.length, bLang)}</span>
                 )}
                 {scheduleCardOpen ? (
                   <ChevronUp className="w-4 h-4" />
@@ -421,7 +427,7 @@ export function BlockerPage({
                       className="w-8 h-8 object-contain shrink-0"
                     />
                     <p className={`text-xs sm:text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
-                      {BLOCKER_STRINGS.modeScheduleEmpty}
+                      {S.modeScheduleEmpty}
                     </p>
                   </div>
                 ) : (
@@ -440,28 +446,28 @@ export function BlockerPage({
                           className={`${styles.focusRing} flex-1 min-w-0 min-h-[48px] text-left cursor-pointer`}
                         >
                           <div className="text-sm font-semibold text-[var(--color-foreground)] truncate">
-                            {sched.name || formatSchedulePreviewBn(sched.days, sched.startMin, sched.endMin)}
+                            {sched.name || formatSchedulePreview(sched.days, sched.startMin, sched.endMin, bLang)}
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-muted-foreground)]">
                             {sched.name && (
                               <span>
-                                {formatSchedulePreviewBn(sched.days, sched.startMin, sched.endMin)}
+                                {formatSchedulePreview(sched.days, sched.startMin, sched.endMin, bLang)}
                               </span>
                             )}
                             <span className="px-2 py-0.5 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[11px]">
-                              {formatDaysBn(sched.days)}
+                              {formatDaysByLang(sched.days, bLang)}
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[11px]">
                               {sched.useFocusApps
-                                ? BLOCKER_STRINGS.modeScheduleFocusAppsTag
-                                : `${toBanglaDigits(sched.apps.length)}টি অ্যাপ`}
+                                ? S.modeScheduleFocusAppsTag
+                                : formatAppsCountShort(sched.apps.length, bLang)}
                             </span>
                           </div>
                         </button>
 
                         <BlockerSwitch
                           id={`sched-toggle-${sched.id}`}
-                          label={sched.name || "Schedule"}
+                          label={sched.name || S.scheduleDefaultLabel}
                           checked={sched.enabled}
                           onChange={(next) => toggleSchedule(sched.id, next)}
                         />
@@ -479,7 +485,7 @@ export function BlockerPage({
                   className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl border border-dashed border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] text-sm font-semibold text-[var(--color-accent)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer`}
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{BLOCKER_STRINGS.modeScheduleAdd.replace(/^\+\s*/, "")}</span>
+                  <span>{S.modeScheduleAdd.replace(/^\+\s*/, "")}</span>
                 </button>
               </div>
             )}
@@ -493,11 +499,11 @@ export function BlockerPage({
               className={`${styles.focusRing} w-full min-h-[52px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer`}
             >
               <span className="text-[15px] font-bold text-[var(--color-foreground)]">
-                {BLOCKER_STRINGS.modeAlwaysTitle}
+                {S.modeAlwaysTitle}
               </span>
               <span className="flex items-center gap-2 text-xs text-[var(--color-muted-foreground)]">
                 {config.alwaysApps.length > 0 && (
-                  <span>{toBanglaDigits(config.alwaysApps.length)}টি</span>
+                  <span>{formatItemCountShort(config.alwaysApps.length, bLang)}</span>
                 )}
                 {alwaysCardOpen ? (
                   <ChevronUp className="w-4 h-4" />
@@ -510,12 +516,12 @@ export function BlockerPage({
             {alwaysCardOpen && (
               <div className="px-4 sm:px-5 pb-4 pt-2 border-t border-[var(--color-border)] space-y-3">
                 <p className={`text-xs text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
-                  {BLOCKER_STRINGS.modeAlwaysDesc}
+                  {S.modeAlwaysDesc}
                 </p>
 
                 {config.alwaysApps.length === 0 ? (
                   <p className="text-xs sm:text-sm text-[var(--color-muted-foreground)] py-1">
-                    {BLOCKER_STRINGS.modeAlwaysEmpty}
+                    {S.modeAlwaysEmpty}
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -536,7 +542,7 @@ export function BlockerPage({
                               void hapticSelection();
                               removeAlwaysApp(pkg);
                             }}
-                            aria-label={`${label} ${BLOCKER_STRINGS.modeAlwaysRemoveAria}`}
+                            aria-label={`${label} ${S.modeAlwaysRemoveAria}`}
                             className={`${styles.focusRing} w-8 h-8 flex items-center justify-center rounded-lg text-[var(--color-muted-foreground)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 cursor-pointer`}
                           >
                             <X className="w-3.5 h-3.5" />
@@ -553,7 +559,7 @@ export function BlockerPage({
                   className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl border border-dashed border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] text-sm font-semibold text-[var(--color-accent)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer`}
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{BLOCKER_STRINGS.modeAlwaysAdd.replace(/^\+\s*/, "")}</span>
+                  <span>{S.modeAlwaysAdd.replace(/^\+\s*/, "")}</span>
                 </button>
               </div>
             )}
@@ -567,7 +573,7 @@ export function BlockerPage({
               className={`${styles.focusRing} w-full min-h-[52px] px-4 sm:px-5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer`}
             >
               <span className="text-sm font-semibold text-[var(--color-muted-foreground)]">
-                {BLOCKER_STRINGS.moreOptionsTitle}
+                {S.moreOptionsTitle}
               </span>
               {advancedOpen ? (
                 <ChevronUp className="w-4 h-4 text-[var(--color-muted-foreground)]" />
@@ -581,8 +587,8 @@ export function BlockerPage({
                 <div className="py-1">
                   <BlockerSwitch
                     id="blocker-break-switch"
-                    label={BLOCKER_STRINGS.unblockBreakLabel}
-                    description={BLOCKER_STRINGS.unblockBreakDesc}
+                    label={S.unblockBreakLabel}
+                    description={S.unblockBreakDesc}
                     checked={config.unblockDuringBreaks}
                     onChange={setUnblockDuringBreaks}
                   />
@@ -590,8 +596,8 @@ export function BlockerPage({
                 <div className="py-1">
                   <BlockerSwitch
                     id="blocker-strict-switch"
-                    label={BLOCKER_STRINGS.strictModeLabel}
-                    description={BLOCKER_STRINGS.strictModeDesc}
+                    label={S.strictModeLabel}
+                    description={S.strictModeDesc}
                     checked={config.strictMode}
                     onChange={setStrictMode}
                   />
@@ -602,7 +608,7 @@ export function BlockerPage({
                     onClick={() => setKeepAliveOpen(true)}
                     className={`${styles.focusRing} w-full min-h-[48px] px-3.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] flex items-center justify-between text-sm font-semibold text-[var(--color-foreground)] cursor-pointer`}
                   >
-                    <span>{BLOCKER_STRINGS.keepAliveTipsLink}</span>
+                    <span>{S.keepAliveTipsLink}</span>
                     <ExternalLink className="w-4 h-4 text-[var(--color-muted-foreground)]" />
                   </button>
                 </div>

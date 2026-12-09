@@ -257,7 +257,7 @@ export default function NotificationsPage() {
             </button>
 
             <div className="flex items-baseline gap-2.5">
-              <h1 className="text-2xl sm:text-[28px] md:text-3xl font-bold tracking-tight text-foreground leading-[1.2]">
+              <h1 className="compact-page-heading text-xl sm:text-2xl font-semibold tracking-tight text-foreground leading-[1.2]">
                 {isBn ? "নোটিফিকেশন" : "Notifications"}
               </h1>
               {unreadCount > 0 && (

@@ -1,14 +1,13 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.3",
-  "versionCode": 10103,
-  "minNativeVersion": "1.1.3",
+  "versionName": "1.1.5",
+  "versionCode": 10105,
+  "minNativeVersion": "1.1.5",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "ইন-অ্যাপ APK আপডেট ও অটো-ইনস্টলার যোগ করা হয়েছে",
-    "ফোকাস পজ/রিজিউম ও ফোন কল সুরক্ষাসহ ডিস্ট্র্যাকশন ব্লকার আরও উন্নত হয়েছে",
-    "গ্লোরির বাংলা ফোকাস ওয়ার্নিং ও নোটিফিকেশন সিঙ্ক যুক্ত করা হয়েছে"
+    "ভয়েস টাইপিং ইঞ্জিন Groq Whisper-এ আপগ্রেড করা হয়েছে (বাংলা ও ইংরেজি আরও নির্ভুল)",
+    "অবিচ্ছিন্ন ডিক্টেশন ও অডিও পারমিশন আরও উন্নত করা হয়েছে"
   ]
 }

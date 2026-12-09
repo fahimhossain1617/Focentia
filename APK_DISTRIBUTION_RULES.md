@@ -40,6 +40,7 @@
    - *Standard Permissions:*
      - `android.permission.INTERNET` — Encrypted sync, authentication, Glory AI, and update checks.
      - `android.permission.RECORD_AUDIO` — Voice dictation when the user taps the mic.
+     - `android.permission.MODIFY_AUDIO_SETTINGS` — Audio routing/capture inside Capacitor WebView for Groq Whisper voice dictation (owner-approved December 8, 2026).
      - `android.permission.POST_NOTIFICATIONS` — Study session, task, and reminder notifications.
      - `android.permission.VIBRATE` — Gentle haptic feedback on timer completion.
      - `android.permission.RECEIVE_BOOT_COMPLETED` — Restores reminders and blocker state after device restart.

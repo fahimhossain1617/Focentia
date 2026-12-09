@@ -160,7 +160,7 @@ export default function DiaryHome({ onOpenSidebar }: DiaryHomeProps) {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-80px)] motion-page">
+    <div className="w-full min-h-[calc(100dvh-80px)] motion-page">
       {activeTopic ? (
         <DiaryTopicView
           key={activeTopic.id}

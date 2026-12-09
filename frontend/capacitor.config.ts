@@ -12,19 +12,22 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,
-      backgroundColor: "#090c19",
+      backgroundColor: "#F3F7FC",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
     },
+    SystemBars: {
+      insetsHandling: "css",
+      style: "LIGHT",
+      initialViewportFitValueHint: "cover",
+    },
     StatusBar: {
-      overlaysWebView: false,
-      style: "DARK",
-      backgroundColor: "#090c19",
+      overlaysWebView: true,
+      style: "LIGHT",
     },
     Keyboard: {
       resize: "body" as unknown as KeyboardResize,
-      resizeOnFullScreen: true,
     },
     LocalNotifications: {
       iconColor: "#3B82F6",

@@ -51,6 +51,7 @@ data class BlockerConfig(
     val schedules: List<BlockSchedule> = emptyList(),
     val unblockDuringBreaks: Boolean = false,
     val strictMode: Boolean = false,
+    val language: String = "en",
     val theme: BlockTheme? = null,
 )
 

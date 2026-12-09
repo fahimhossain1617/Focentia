@@ -1,12 +1,15 @@
 package com.focentia.app.blocker
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.TimeZone
 
 /**
@@ -61,9 +64,11 @@ class BlockActivity : AppCompatActivity() {
     private fun renderFromIntent(src: Intent) {
         handler.removeCallbacks(ticker)
 
+        val cfg = store.loadConfig()
+        val isBn = cfg.language == "bn"
         val pkg = src.getStringExtra(EXTRA_PACKAGE).orEmpty()
         val label = src.getStringExtra(EXTRA_APP_LABEL).orEmpty().ifBlank {
-            if (pkg.isNotBlank()) InstalledAppsProvider.getAppLabel(packageManager, pkg) else "অ্যাপ"
+            if (pkg.isNotBlank()) InstalledAppsProvider.getAppLabel(packageManager, pkg) else (if (isBn) "অ্যাপ" else "App")
         }
         val reasonName = src.getStringExtra(EXTRA_REASON)
         val reason = try {
@@ -72,7 +77,18 @@ class BlockActivity : AppCompatActivity() {
             BlockReason.ALWAYS
         }
 
-        val cfg = store.loadConfig()
+        // Sync Android status/navigation bar icon contrast with block screen background
+        try {
+            val bgColor = cfg.theme?.background?.let { Color.parseColor(it.trim()) }
+                ?: Color.parseColor("#F3F7FC")
+            val isLightBg = ColorUtils.calculateLuminance(bgColor) > 0.5
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = isLightBg
+                isAppearanceLightNavigationBars = isLightBg
+            }
+        } catch (_: Throwable) {
+        }
+
         val focus = store.loadFocusState()
         val now = System.currentTimeMillis()
         val decision = BlockEngine(

@@ -1,11 +1,13 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import {
-  VoiceSessionManager,
-  VoiceState,
-  SupportedSpeechLang,
-} from "@/services/voice/voiceSessionManager";
+'use client';
 
-export type SpeechLanguage = "bn-BD" | "en-US" | "auto" | "bn" | "en";
+import { useCallback } from 'react';
+import {
+  useVoiceToText,
+  type VoiceState,
+  type SupportedSpeechLang,
+} from '@/hooks/useVoiceToText';
+
+export type SpeechLanguage = SupportedSpeechLang;
 
 interface UseSpeechRecognitionProps {
   onResult?: (text: string, isFinal: boolean, isFullReplacement?: boolean) => void;
@@ -15,11 +17,11 @@ interface UseSpeechRecognitionProps {
   language?: SpeechLanguage;
 }
 
-function readSavedSpeechLanguage(fallback: SpeechLanguage = "bn-BD"): SpeechLanguage {
-  if (typeof window === "undefined") return fallback;
+function readSavedSpeechLanguage(fallback: SpeechLanguage = 'bn-BD'): SpeechLanguage {
+  if (typeof window === 'undefined') return fallback;
   try {
-    const saved = localStorage.getItem("focusforge_speech_lang") as SpeechLanguage | null;
-    if (saved === "bn-BD" || saved === "en-US" || saved === "bn" || saved === "en") {
+    const saved = localStorage.getItem('focusforge_speech_lang') as SpeechLanguage | null;
+    if (saved === 'bn-BD' || saved === 'en-US' || saved === 'bn' || saved === 'en') {
       return saved;
     }
   } catch {
@@ -35,145 +37,87 @@ export function useSpeechRecognition({
   onStateChange,
   language: initialLanguage,
 }: UseSpeechRecognitionProps = {}) {
-  const [isSupported, setIsSupported] = useState(true);
-  const [voiceState, setVoiceState] = useState<VoiceState>("IDLE");
-  const [transcript, setTranscript] = useState("");
-  const [interimText, setInterimText] = useState("");
-  const [error, setErrorState] = useState<string | null>(null);
-
-  const [speechLanguage, setSpeechLanguageState] = useState<SpeechLanguage>(() => {
-    if (initialLanguage) return initialLanguage;
-    return readSavedSpeechLanguage("bn-BD");
+  const {
+    text: transcript,
+    interimText,
+    isListening,
+    isPaused,
+    isFinalizing,
+    isProcessing,
+    voiceState,
+    lang: speechLanguage,
+    setLang,
+    isSupported,
+    mediaStream,
+    error,
+    setError,
+    startListening: baseStart,
+    pauseListening,
+    resumeListening: baseResume,
+    stopListening,
+    abortListening,
+    setManualText,
+  } = useVoiceToText({
+    initialLang: initialLanguage || readSavedSpeechLanguage('bn-BD'),
+    onTranscriptChange: (_fullText, newChunk) => {
+      if (newChunk) {
+        onResult?.(newChunk, true, false);
+      }
+    },
+    onInterimChange: (interim) => {
+      onInterimResult?.(interim);
+    },
+    onError,
+    onStateChange,
   });
 
-  const sessionManagerRef = useRef<VoiceSessionManager | null>(null);
-
-  const onResultRef = useRef(onResult);
-  const onInterimResultRef = useRef(onInterimResult);
-  const onErrorRef = useRef(onError);
-  const onStateChangeRef = useRef(onStateChange);
-
-  useEffect(() => {
-    onResultRef.current = onResult;
-  }, [onResult]);
-
-  useEffect(() => {
-    onInterimResultRef.current = onInterimResult;
-  }, [onInterimResult]);
-
-  useEffect(() => {
-    onErrorRef.current = onError;
-  }, [onError]);
-
-  useEffect(() => {
-    onStateChangeRef.current = onStateChange;
-  }, [onStateChange]);
-
-  useEffect(() => {
-    const manager = new VoiceSessionManager({
-      onFinalCommit: (fullFinal, newChunk) => {
-        setTranscript(fullFinal);
-        setInterimText("");
-        onResultRef.current?.(newChunk, true, false);
-      },
-      onInterimChange: (interim) => {
-        setInterimText(interim);
-        onInterimResultRef.current?.(interim);
-      },
-      onStateChange: (newState) => {
-        setVoiceState(newState);
-        onStateChangeRef.current?.(newState);
-      },
-      onError: (errMsg) => {
-        setErrorState(errMsg);
-        onErrorRef.current?.(errMsg);
-      },
-    });
-
-    sessionManagerRef.current = manager;
-    setIsSupported(manager.isBrowserSupported());
-
-    return () => {
-      manager.destroy();
-      sessionManagerRef.current = null;
-    };
-  }, []);
-
-  const setSpeechLanguage = useCallback((newLang: SpeechLanguage) => {
-    setSpeechLanguageState(newLang);
-    sessionManagerRef.current?.setLanguage(newLang as SupportedSpeechLang);
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem("focusforge_speech_lang", newLang);
-      } catch {
-        /* ignore */
+  const setSpeechLanguage = useCallback(
+    (newLang: SpeechLanguage) => {
+      setLang(newLang);
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('focusforge_speech_lang', newLang);
+        } catch {
+          /* ignore */
+        }
       }
-    }
-  }, []);
+    },
+    [setLang]
+  );
 
   const cycleLanguage = useCallback(() => {
-    const order: SpeechLanguage[] = ["auto", "bn-BD", "en-US"];
+    const order: SpeechLanguage[] = ['auto', 'bn-BD', 'en-US'];
     const nextIdx = (order.indexOf(speechLanguage) + 1) % order.length;
     setSpeechLanguage(order[nextIdx]);
   }, [speechLanguage, setSpeechLanguage]);
 
   const startListening = useCallback(
     async (lang?: SpeechLanguage, options?: { reset?: boolean }) => {
-      setErrorState(null);
-      const targetLang = lang || speechLanguage || "auto";
-
+      setError(null);
+      const targetLang = lang || speechLanguage || 'auto';
       if (options?.reset !== false) {
-        setTranscript("");
-        setInterimText("");
+        setManualText('');
       }
-
-      await sessionManagerRef.current?.start({
-        language: targetLang as SupportedSpeechLang,
-        baseText: options?.reset !== false ? "" : transcript,
+      await baseStart({
+        language: targetLang,
+        baseText: options?.reset !== false ? '' : transcript,
       });
     },
-    [speechLanguage, transcript]
+    [setError, speechLanguage, setManualText, baseStart, transcript]
   );
 
-  const pauseListening = useCallback(async () => {
-    return await sessionManagerRef.current?.pause();
-  }, []);
-
   const resumeListening = useCallback(async () => {
-    await sessionManagerRef.current?.resume(transcript);
-  }, [transcript]);
-
-  const stopListening = useCallback(async (): Promise<string> => {
-    if (sessionManagerRef.current) {
-      const fullText = await sessionManagerRef.current.stop();
-      setTranscript(fullText);
-      setInterimText("");
-      return fullText;
-    }
-    return transcript;
-  }, [transcript]);
-
-  const abortListening = useCallback(() => {
-    sessionManagerRef.current?.abort();
-    setInterimText("");
-  }, []);
+    await baseResume(transcript);
+  }, [baseResume, transcript]);
 
   const resetTranscript = useCallback(() => {
-    setTranscript("");
-    setInterimText("");
-    sessionManagerRef.current?.setManualBaseText("");
-  }, []);
+    setManualText('');
+  }, [setManualText]);
 
-  const isListening = voiceState === "RECORDING" || voiceState === "STOPPING" || voiceState === "FINALIZING";
-  const isPaused = voiceState === "PAUSED";
   const isRecovering = false;
-  const isTranscribing = voiceState === "STOPPING" || voiceState === "FINALIZING";
+  const isTranscribing = isFinalizing || (isProcessing && !transcript);
   const isVoiceGlowActive = isListening;
-
-  const fullLiveText = (
-    transcript +
-    (interimText ? (transcript && !transcript.endsWith(" ") ? " " : "") + interimText : "")
-  ).trim();
+  const fullLiveText = transcript.trim();
 
   return {
     isSupported,
@@ -186,7 +130,7 @@ export function useSpeechRecognition({
     transcript,
     interimText,
     fullLiveText,
-    mediaStream: null,
+    mediaStream,
     error,
     speechLanguage,
     setSpeechLanguage,
@@ -200,4 +144,3 @@ export function useSpeechRecognition({
     clearVoiceBuffersSilent: resetTranscript,
   };
 }
-

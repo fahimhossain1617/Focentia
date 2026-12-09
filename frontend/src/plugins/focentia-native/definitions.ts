@@ -90,7 +90,28 @@ export interface InstallStagedApkOptions {
   versionCode?: number;
 }
 
+export interface GoogleNativeSignInOptions {
+  serverClientId: string;
+  hashedNonce?: string;
+}
+
+export interface GoogleNativeSignInResult {
+  cancelled: boolean;
+  idToken?: string;
+  email?: string;
+  displayName?: string;
+  profilePictureUri?: string;
+}
+
 export interface FocentiaNativePlugin {
+  // System bars background color sync (for Light/Dark theme on WebView < 140)
+  setSystemBarsBackgroundColor(options: { color: string }): Promise<{ applied: boolean }>;
+
+  // Native Google Sign-In
+  signInWithGoogleNative(
+    options: GoogleNativeSignInOptions
+  ): Promise<GoogleNativeSignInResult>;
+
   // Distraction Blocker API
   getPermissionStatus(): Promise<PermissionStatus>;
   openAccessibilitySettings(): Promise<OpenSettingsResult>;

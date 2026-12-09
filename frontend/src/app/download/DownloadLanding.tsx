@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowLeft,
   BookOpen,
   Calendar,
   ChevronDown,
@@ -74,9 +73,9 @@ function applyThemeToDom(mode: "dark" | "light") {
 export default function DownloadLanding({ config }: DownloadLandingProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const [lang, setLang] = useState<DownloadLang>("bn");
+  const [lang, setLang] = useState<DownloadLang>("en");
   const [isSwitchingLang, setIsSwitchingLang] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
   const [themeFallbackFade, setThemeFallbackFade] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(true);
@@ -88,33 +87,26 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
     }
   }, []);
 
-  // Initialize language (saved preference -> browser language -> Bangla fallback)
+  // Initialize language (saved preference -> English default)
   useEffect(() => {
-    let initial: DownloadLang = "bn";
+    let initial: DownloadLang = "en";
     try {
-      const saved = localStorage.getItem(LANG_STORAGE_KEY);
+      const saved = localStorage.getItem(LANG_STORAGE_KEY) || localStorage.getItem("focusforge_lang");
       if (saved === "en" || saved === "bn") {
         initial = saved;
-      } else if (typeof navigator !== "undefined") {
-        const browserLang = (navigator.language || "").toLowerCase();
-        initial = browserLang.startsWith("en") ? "en" : "bn";
       }
     } catch {}
     setLang(initial);
     document.documentElement.lang = initial;
   }, []);
 
-  // Initialize theme (saved preference -> system preference)
+  // Initialize theme (saved preference -> Light default; never follows system by default)
   useEffect(() => {
-    let resolved: "dark" | "light" = "dark";
+    let resolved: "dark" | "light" = "light";
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
       if (saved === "light" || saved === "dark") {
         resolved = saved;
-      } else {
-        resolved = window.matchMedia("(prefers-color-scheme: light)").matches
-          ? "light"
-          : "dark";
       }
     } catch {}
     setTheme(resolved);
@@ -279,11 +271,6 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
       <header className="dl-nav" data-scrolled={isScrolled ? "true" : "false"}>
         <nav className="dl-nav-inner" aria-label="Download page navigation">
           <div className="dl-nav-left">
-            <Link href="/app" className="dl-back-link">
-              <ArrowLeft size={15} strokeWidth={1.6} aria-hidden="true" />
-              <span>{copy.nav.backToApp}</span>
-            </Link>
-            <span className="dl-nav-divider" aria-hidden="true" />
             <span className="dl-wordmark">{config.appName}</span>
           </div>
 

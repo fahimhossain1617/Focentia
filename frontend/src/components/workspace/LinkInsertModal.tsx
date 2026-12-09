@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Link2, ExternalLink, X } from "lucide-react";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
+import { useTranslation } from "../../hooks/useTranslation";
 
 
 interface LinkInsertModalProps {
@@ -53,6 +54,8 @@ export const getLinkMetadata = (rawUrl: string) => {
 };
 
 export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInsertModalProps) {
+  const { lang } = useTranslation();
+  const isBn = lang === "bn";
   const { shouldRender, isExiting } = useAnimateExit(isOpen, 200);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -63,7 +66,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim()) {
-      setError("Please enter a valid URL");
+      setError(isBn ? "সঠিক একটি লিংক দিন" : "Please enter a valid URL");
       return;
     }
 
@@ -95,14 +98,20 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
       >
         <div className="flex items-start justify-between mb-5">
           <div>
-            <h3 className="text-base font-bold text-foreground leading-snug">Add External Link</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">Embed Google Drive, YouTube, Docs, or web resources</p>
+            <h3 className="text-base font-bold text-foreground leading-snug">
+              {isBn ? "লিংক যোগ করুন" : "Add External Link"}
+            </h3>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {isBn
+                ? "Google Drive, YouTube, Docs বা যেকোনো ওয়েব লিংক যুক্ত করুন"
+                : "Embed Google Drive, YouTube, Docs, or web resources"}
+            </p>
           </div>
           <button 
             type="button" 
             onClick={onClose}
             className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer -mt-0.5"
-            aria-label="Close modal"
+            aria-label={isBn ? "বন্ধ করুন" : "Close modal"}
           >
             <X size={18} />
           </button>
@@ -111,7 +120,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-zinc-300">
-              URL or Web Address <span className="text-red-500">*</span>
+              {isBn ? "লিংক বা ওয়েব ঠিকানা" : "URL or Web Address"} <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
@@ -129,13 +138,16 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
 
           <div>
             <label className="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-zinc-300">
-              Title / Resource Name <span className="text-muted-foreground font-normal">(Optional)</span>
+              {isBn ? "শিরোনাম / নাম" : "Title / Resource Name"}{" "}
+              <span className="text-muted-foreground font-normal">
+                {isBn ? "(ঐচ্ছিক)" : "(Optional)"}
+              </span>
             </label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Physics Chapter 3 Slides"
+              placeholder={isBn ? "যেমন: পদার্থবিজ্ঞান অধ্যায় ৩ স্লাইড" : "e.g. Physics Chapter 3 Slides"}
               className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-black/5 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-foreground placeholder:text-muted-foreground outline-none focus:border-blue-500 transition-colors"
             />
           </div>
@@ -146,14 +158,14 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 border border-slate-200 dark:border-white/5 transition-colors cursor-pointer"
             >
-              Cancel
+              {isBn ? "বাতিল" : "Cancel"}
             </button>
             <button
               type="submit"
               className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-all flex items-center gap-1.5 cursor-pointer shadow-none"
             >
               <ExternalLink size={13} />
-              Add Link
+              {isBn ? "লিংক যোগ করুন" : "Add Link"}
             </button>
           </div>
         </form>

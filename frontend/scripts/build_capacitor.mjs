@@ -10,11 +10,14 @@ const apiDir = path.join(frontendDir, 'src', 'app', 'api');
 const apiStashDir = path.join(frontendDir, '.capacitor-api-stash');
 const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 const downloadsStashDir = path.join(frontendDir, '.capacitor-downloads-stash');
+const proxyFile = path.join(frontendDir, 'src', 'proxy.ts');
+const proxyStashFile = path.join(frontendDir, '.capacitor-proxy-stash.ts');
 const nextDir = path.join(frontendDir, '.next');
 const outDir = path.join(frontendDir, 'out');
 
 let movedApi = false;
 let movedDownloads = false;
+let movedProxy = false;
 
 function restoreStashedDirs() {
   if (fs.existsSync(apiStashDir) && !fs.existsSync(apiDir)) {
@@ -26,6 +29,11 @@ function restoreStashedDirs() {
     fs.renameSync(downloadsStashDir, downloadsDir);
     movedDownloads = false;
     console.log('[Capacitor Build] Restored public/downloads');
+  }
+  if (fs.existsSync(proxyStashFile) && !fs.existsSync(proxyFile)) {
+    fs.renameSync(proxyStashFile, proxyFile);
+    movedProxy = false;
+    console.log('[Capacitor Build] Restored src/proxy.ts');
   }
 }
 
@@ -62,6 +70,13 @@ try {
     fs.renameSync(downloadsDir, downloadsStashDir);
     movedDownloads = true;
     console.log('[Capacitor Build] Temporarily stashed public/downloads to exclude APK from bundle');
+  }
+
+  // Temporarily stash Next.js Proxy (web-only route blocker) so static export succeeds cleanly
+  if (fs.existsSync(proxyFile)) {
+    fs.renameSync(proxyFile, proxyStashFile);
+    movedProxy = true;
+    console.log('[Capacitor Build] Temporarily stashed src/proxy.ts for static export');
   }
 
   const env = {
@@ -105,7 +120,14 @@ try {
     }
   }
 } finally {
-  if (movedApi || movedDownloads || fs.existsSync(apiStashDir) || fs.existsSync(downloadsStashDir)) {
+  if (
+    movedApi ||
+    movedDownloads ||
+    movedProxy ||
+    fs.existsSync(apiStashDir) ||
+    fs.existsSync(downloadsStashDir) ||
+    fs.existsSync(proxyStashFile)
+  ) {
     restoreStashedDirs();
   }
 }

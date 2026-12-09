@@ -11,13 +11,20 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/download", "/login", "/signup", "/privacy", "/terms"],
+        allow: ["/", "/download", "/privacy", "/terms"],
         disallow: [
           "/api/",
+          "/app",
+          "/app/",
+          "/admin",
+          "/admin/",
+          "/login",
+          "/signup",
           "/supervisor",
           "/supervisor/",
           "/verify",
           "/verify/",
+          "/reset-pin",
           "/auth/",
           "/_next/",
         ],

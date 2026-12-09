@@ -10,7 +10,6 @@ import { AuthProvider } from "../context/AuthContext";
 import { AdminAuthProvider } from "../context/AdminAuthContext";
 import TelemetryInitializer from "../components/telemetry/TelemetryInitializer";
 import ServiceWorkerRegister from "../components/pwa/ServiceWorkerRegister";
-import PWAUpdater from "../components/pwa/PWAUpdater";
 import MobilePwaZoomLock from "../components/pwa/MobilePwaZoomLock";
 import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
@@ -23,10 +22,7 @@ const notoSansBengali = Noto_Sans_Bengali({
 });
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#090c19" },
-    { media: "(prefers-color-scheme: light)", color: "#F3F7FC" },
-  ],
+  themeColor: "#F3F7FC",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -48,7 +44,6 @@ export const metadata: Metadata = {
   },
   description:
     "Capture thoughts, organize tasks, plan your day, focus deeply, and track where your time goes.",
-  manifest: "/manifest.json",
   applicationName: "Focentia",
   alternates: {
     canonical: "/",
@@ -79,11 +74,6 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "Focentia",
-  },
   icons: {
     icon: [
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
@@ -103,7 +93,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className="light" data-theme="light" suppressHydrationWarning>
       <PreHydrationScripts />
       <body
         suppressHydrationWarning
@@ -144,9 +134,8 @@ export default function RootLayout({
               <TelemetryInitializer />
               <CapacitorBridge />
               <ServiceWorkerRegister />
-              <PWAUpdater />
               <MobilePwaZoomLock />
-              <div id="app-shell" suppressHydrationWarning className="relative z-10 h-screen h-dvh max-h-screen max-h-dvh overflow-hidden w-full">
+              <div id="app-shell" suppressHydrationWarning className="relative z-10 h-full w-full overflow-hidden">
                 {children}
               </div>
             </AdminAuthProvider>

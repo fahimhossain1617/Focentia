@@ -1,377 +1,404 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
-import { useAppContext } from "../../context/AppContext";
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { motion, AnimatePresence, LayoutGroup, useReducedMotion } from "framer-motion";
 import {
   Home as HomeIcon,
+  CalendarDays as PlannerIcon,
   Target as FocusIcon,
   Plus,
-  CalendarDays as PlannerIcon,
   Files,
   Clock,
   BookOpenText,
-  ShieldCheck,
+  Bell,
+  User,
+  Settings,
 } from "lucide-react";
+import { useAppContext } from "../../context/AppContext";
+import { useTranslation } from "../../hooks/useTranslation";
+import { useSubViewBack } from "../../hooks/useSubViewBack";
+import { hapticImpact, hapticSelection } from "../../lib/native/haptics";
 import { MindSpaceIcon } from "../icons/MindSpaceIcon";
 import { GloryOrbIcon } from "../icons/GloryOrbIcon";
+import styles from "./bottom-nav.module.css";
+
+interface NavDestination {
+  id: string;
+  label: string;
+  fullLabel?: string;
+  renderIcon: (active: boolean) => React.ReactNode;
+}
 
 export default function BottomNav() {
   const { state, navigateTo } = useAppContext();
-  const [isActionsOpen, setIsActionsOpen] = useState(false);
-  const [justSelectedTab, setJustSelectedTab] = useState<string | null>(null);
+  const { lang } = useTranslation();
+  const prefersReducedMotion = useReducedMotion();
 
-  const navRef = useRef<HTMLDivElement>(null);
-  const actionsRef = useRef<HTMLDivElement>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [isWebKeyboardOpen, setIsWebKeyboardOpen] = useState(false);
+
+  const dockRowRef = useRef<HTMLDivElement>(null);
+  const plusBtnRef = useRef<HTMLButtonElement>(null);
+  const firstTileRef = useRef<HTMLButtonElement>(null);
+  const wasExpandedRef = useRef(false);
 
   const activePage = state.activePage || "today";
-  const isLight = state.theme?.mode === "light";
-  const isBn = state.lang === "bn";
+  const isBn = lang === "bn";
 
-  // Close menus on outside click
+  const closeMenu = useCallback(() => {
+    setIsExpanded(false);
+  }, []);
+
+  // Android hardware back / browser back closes the expanded box first
+  useSubViewBack({
+    active: isExpanded,
+    subViewName: "bottom-nav-more-menu",
+    page: activePage,
+    onBack: closeMenu,
+  });
+
+  // Hide bottom nav on mobile web browsers when the virtual keyboard opens
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
+    if (typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const checkKeyboard = () => {
+      if (window.innerWidth >= 768) {
+        setIsWebKeyboardOpen(false);
+        return;
+      }
+      setIsWebKeyboardOpen(window.innerHeight - vv.height > 140);
+    };
+    checkKeyboard();
+    vv.addEventListener("resize", checkKeyboard);
+    return () => {
+      vv.removeEventListener("resize", checkKeyboard);
+    };
+  }, []);
+
+  // Focus management: move focus into box on open, return to (+) button on close
+  useEffect(() => {
+    if (isExpanded) {
+      wasExpandedRef.current = true;
+      const timer = setTimeout(() => {
+        firstTileRef.current?.focus();
+      }, 60);
+      return () => clearTimeout(timer);
+    } else if (wasExpandedRef.current) {
+      wasExpandedRef.current = false;
+      plusBtnRef.current?.focus();
+    }
+  }, [isExpanded]);
+
+  // Close on outside click or Escape key
+  useEffect(() => {
+    if (!isExpanded) return;
+    const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        isActionsOpen &&
-        actionsRef.current &&
-        !actionsRef.current.contains(target) &&
-        navRef.current &&
-        !navRef.current.contains(target)
-      ) {
-        setIsActionsOpen(false);
+      if (dockRowRef.current && !dockRowRef.current.contains(target)) {
+        setIsExpanded(false);
       }
-    }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsExpanded(false);
+    };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [isActionsOpen]);
-
-  // Close menus on Escape key
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        if (isActionsOpen) setIsActionsOpen(false);
-      }
-    }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isActionsOpen]);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isExpanded]);
+
+  // Close box whenever active page changes
+  useEffect(() => {
+    setIsExpanded(false);
+  }, [activePage]);
 
   const handleNav = (pageId: string) => {
-    if (pageId !== activePage) {
-      setJustSelectedTab(pageId);
-    }
+    void hapticSelection();
     navigateTo(pageId);
-    setIsActionsOpen(false);
+    setIsExpanded(false);
   };
 
-  const toggleActions = () => {
-    setIsActionsOpen((prev) => !prev);
+  const handleToggleExpand = () => {
+    void hapticImpact("light");
+    setIsExpanded((prev) => !prev);
   };
 
-  // Secondary features in (+) Action popup
-  const secondaryFeatures = [
+  // Primary 4 destinations inside the left floating pill
+  const primaryTabs: NavDestination[] = [
+    {
+      id: "today",
+      label: isBn ? "হোম" : "Home",
+      renderIcon: (active) => (
+        <HomeIcon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.9} />
+      ),
+    },
+    {
+      id: "planner",
+      label: isBn ? "প্ল্যানার" : "Planner",
+      renderIcon: (active) => (
+        <PlannerIcon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.9} />
+      ),
+    },
+    {
+      id: "focus",
+      label: isBn ? "ফোকাস" : "Focus",
+      renderIcon: (active) => (
+        <FocusIcon className="w-[20px] h-[20px]" strokeWidth={active ? 2.25 : 1.9} />
+      ),
+    },
+    {
+      id: "ai-agent",
+      label: isBn ? "গ্লোরি" : "Glory AI",
+      renderIcon: (active) => (
+        <GloryOrbIcon className="w-[21px] h-[21px]" strokeWidth={active ? 2.2 : 1.9} />
+      ),
+    },
+  ];
+
+  // ALL remaining real Focentia destinations inside the morphing (+) box grid
+  const boxDestinations: NavDestination[] = [
     {
       id: "tasks",
-      label: isBn ? "নোটস ও ফাইল" : "Notes & files",
-      icon: Files,
+      label: isBn ? "নোটস" : "Notes",
+      fullLabel: isBn ? "নোটস ও ফাইল" : "Notes & Files",
+      renderIcon: () => <Files className="w-[21px] h-[21px]" strokeWidth={1.9} />,
     },
     {
       id: "mind",
-      label: isBn ? "মাইন্ড স্পেস" : "Mind Space",
-      icon: MindSpaceIcon,
+      label: isBn ? "মাইন্ড" : "Mind",
+      fullLabel: isBn ? "মাইন্ড স্পেস" : "Mind Space",
+      renderIcon: () => <MindSpaceIcon className="w-[21px] h-[21px]" strokeWidth={1.9} />,
     },
     {
       id: "diary",
-      label: isBn ? "মাই ডায়েরি" : "My Diary",
-      icon: BookOpenText,
+      label: isBn ? "ডায়েরি" : "Diary",
+      fullLabel: isBn ? "মাই ডায়েরি" : "My Diary",
+      renderIcon: () => <BookOpenText className="w-[21px] h-[21px]" strokeWidth={1.9} />,
     },
     {
       id: "learning",
       label: isBn ? "টাইম লগ" : "Time Log",
-      icon: Clock,
+      fullLabel: isBn ? "টাইম লগ ও লার্নিং" : "Time Log & Learning",
+      renderIcon: () => <Clock className="w-[21px] h-[21px]" strokeWidth={1.9} />,
+    },
+    {
+      id: "notifications",
+      label: isBn ? "অ্যালার্ট" : "Alerts",
+      fullLabel: isBn ? "নোটিফিকেশন" : "Notifications",
+      renderIcon: () => <Bell className="w-[21px] h-[21px]" strokeWidth={1.9} />,
+    },
+    {
+      id: "profile",
+      label: isBn ? "প্রোফাইল" : "Profile",
+      fullLabel: isBn ? "প্রোফাইল" : "Profile",
+      renderIcon: () => <User className="w-[21px] h-[21px]" strokeWidth={1.9} />,
+    },
+    {
+      id: "settings",
+      label: isBn ? "সেটিংস" : "Settings",
+      fullLabel: isBn ? "সেটিংস" : "Settings",
+      renderIcon: () => <Settings className="w-[21px] h-[21px]" strokeWidth={1.9} />,
     },
   ];
 
+  if (isWebKeyboardOpen) {
+    return null;
+  }
+
   return (
-    <>
-      {/* ============================================================ */}
-      {/* BACKDROP OVERLAY WHEN EXPANDED MENU IS OPEN (Transparent)   */}
-      {/* ============================================================ */}
+    <div className={`${styles.dockRoot} cap-bottom-nav md:hidden`}>
+      {/* Light dark scrim behind the morphing box (no heavy blur) */}
       <AnimatePresence>
-        {isActionsOpen && (
+        {isExpanded && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setIsActionsOpen(false)}
-            className="fixed inset-0 z-40 bg-transparent md:hidden"
+            transition={{ duration: prefersReducedMotion ? 0.01 : 0.2 }}
+            onClick={closeMenu}
+            className={styles.backdrop}
             aria-hidden="true"
           />
         )}
       </AnimatePresence>
 
-      {/* ============================================================ */}
-      {/* SECONDARY FEATURES EXPANDED ACTION MENU                      */}
-      {/* ============================================================ */}
-      <AnimatePresence>
-        {isActionsOpen && (
-          <motion.div
-            ref={actionsRef}
-            initial={{ opacity: 0, scale: 0.3, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.3, y: 12 }}
-            transition={{
-              duration: isActionsOpen ? 0.22 : 0.18,
-              ease: isActionsOpen ? [0.16, 1, 0.3, 1] : [0.4, 0, 1, 1],
-            }}
-            style={{ transformOrigin: "bottom center" }}
-            className={`fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 w-[calc(100vw-2rem)] max-w-[300px] rounded-3xl p-3 border shadow-none md:hidden ${
-              isLight
-                ? "bg-white border-[#DCE5F0] shadow-none"
-                : "bg-[#0B101E] border-white/[0.12] shadow-none"
-            }`}
-            role="dialog"
-            aria-label="Secondary Features Navigation"
-          >
-            <div className={`grid ${secondaryFeatures.length > 4 ? "grid-cols-5" : "grid-cols-4"} gap-2`}>
-              {secondaryFeatures.map((feature) => {
-                const Icon = feature.icon;
-                const isItemActive = activePage === feature.id;
-
-                const handleClick = () => {
-                  handleNav(feature.id);
-                };
-
-                return (
-                  <button
-                    key={feature.id}
-                    type="button"
-                    onClick={handleClick}
-                    className="flex flex-col items-center justify-center p-1.5 rounded-2xl transition-transform active:scale-92 cursor-pointer group outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    aria-label={feature.label}
-                  >
-                    {/* Monochromatic Normal Icon Container */}
-                    <div
-                      className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all shadow-none group-hover:scale-105 group-active:scale-95 ${
-                        isItemActive
-                          ? isLight
-                            ? "bg-[#5B8DEF]/15 border border-[#5B8DEF]/30 text-[#223A5E] shadow-none"
-                            : "bg-blue-600/20 border border-blue-500/40 text-blue-300 shadow-none"
-                          : isLight
-                          ? "bg-[#EDF2F9] border border-[#DCE5F0] text-slate-600 group-hover:bg-[#E2EAF5] group-hover:text-slate-900"
-                          : "bg-[#131B2E] border border-white/[0.08] text-slate-300 group-hover:bg-[#1A253E] group-hover:text-white"
-                      }`}
+      {/* Floating Two-Piece Dock + Morphing Box anchored to the left pill footprint */}
+      <div className={styles.dockContainer}>
+        <div ref={dockRowRef} className={styles.dockRow}>
+          <div className={styles.leftSlot}>
+            {/* Main 4-Tab Pill (fades & blurs out cleanly when box unfolds) */}
+            <nav
+              role="navigation"
+              aria-label={isBn ? "নিচের নেভিগেশন বার" : "Bottom Navigation"}
+              aria-hidden={isExpanded}
+              className={`${styles.pill} ${isExpanded ? styles.pillHidden : ""}`}
+            >
+              <LayoutGroup id="focentia-floating-bottom-nav">
+                {primaryTabs.map((tab) => {
+                  const isActive = activePage === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      tabIndex={isExpanded ? -1 : 0}
+                      onClick={() => handleNav(tab.id)}
+                      aria-current={isActive ? "page" : undefined}
+                      aria-label={tab.label}
+                      className={styles.tabButton}
                     >
-                      <Icon size={20} strokeWidth={2} />
-                    </div>
+                      {isActive && (
+                        <motion.span
+                          layoutId="focentia-nav-active-capsule"
+                          className={styles.activeCapsule}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0.01 }
+                              : {
+                                  type: "spring",
+                                  stiffness: 420,
+                                  damping: 34,
+                                  mass: 0.75,
+                                }
+                          }
+                        />
+                      )}
+                      <span
+                        className={`${styles.tabIcon} ${isActive ? styles.tabIconActive : ""}`}
+                        aria-hidden="true"
+                      >
+                        {tab.renderIcon(isActive)}
+                      </span>
+                      <span
+                        className={`${styles.tabLabel} ${isActive ? styles.tabLabelActive : ""}`}
+                      >
+                        {tab.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </LayoutGroup>
+            </nav>
 
-                    {/* Single-line Name text below icon */}
-                    <span
-                      className={`text-[10.5px] font-medium leading-tight text-center truncate w-full mt-1.5 tracking-tight ${
-                        isItemActive
-                          ? isLight
-                            ? "text-[#223A5E] font-bold"
-                            : "text-blue-300 font-bold"
-                          : isLight
-                          ? "text-slate-600 group-hover:text-slate-900"
-                          : "text-slate-400 group-hover:text-slate-200"
-                      }`}
-                    >
-                      {feature.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ============================================================ */}
-      {/* FULL EDGE-TO-EDGE MOBILE PERMANENT FIXED BOTTOM NAV BAR      */}
-      {/* ============================================================ */}
-      <nav
-        ref={navRef}
-        aria-label="Mobile Bottom Navigation"
-        className={`fixed bottom-0 left-0 right-0 w-full z-50 border-t backdrop-blur-xl select-none md:hidden transition-colors ${
-          isLight
-            ? "bg-white/95 border-[#DCE5F0] text-slate-700 shadow-none"
-            : "bg-[#0A0E1A]/95 border-white/[0.08] text-slate-200 shadow-none"
-        }`}
-        style={{
-          paddingBottom: "env(safe-area-inset-bottom, 0px)",
-        }}
-      >
-        <LayoutGroup id="bottom-nav-sliding-group">
-          <div className="relative flex items-center justify-between h-16 w-full max-w-lg mx-auto px-1 sm:px-2">
-            {/* 1. HOME TAB */}
-            <NavTabButton
-              id="today"
-              label={isBn ? "হোম" : "Home"}
-              icon={HomeIcon}
-              isActive={activePage === "today"}
-              isJustSelected={justSelectedTab === "today"}
-              onAnimationDone={() => setJustSelectedTab(null)}
-              isLight={isLight}
-              onClick={() => handleNav("today")}
-            />
-
-            {/* 2. FOCUS TAB */}
-            <NavTabButton
-              id="focus"
-              label={isBn ? "ফোকাস" : "Focus"}
-              icon={FocusIcon}
-              isActive={activePage === "focus"}
-              isJustSelected={justSelectedTab === "focus"}
-              onAnimationDone={() => setJustSelectedTab(null)}
-              isLight={isLight}
-              onClick={() => handleNav("focus")}
-            />
-
-            {/* 3. CENTER ACTION (+) BUTTON - In-line with other icons & sleek dark tone */}
-            <div className="relative flex items-center justify-center flex-1 min-w-0 h-full">
-              <button
-                type="button"
-                onClick={toggleActions}
-                aria-expanded={isActionsOpen}
-                aria-label={isActionsOpen ? "Close extra navigation features" : "Open extra navigation features"}
-                className={`relative flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full cursor-pointer shadow-none outline-none focus-visible:ring-2 focus-visible:ring-blue-500 border active:scale-92 transition-all ${
-                  isActionsOpen
-                    ? isLight
-                      ? "bg-[#1E293B] text-white border-[#334155] shadow-none"
-                      : "bg-[#1A253E] text-white border-white/20 shadow-none"
-                    : isLight
-                    ? "bg-[#0F172A] text-white border-[#1E293B] hover:bg-[#1E293B]"
-                    : "bg-[#131B2E] text-white border-white/10 hover:bg-[#1A253E]"
-                }`}
-              >
+            {/* Single Morphing Rounded Box Panel (unfolds from pill's exact bottom footprint) */}
+            <AnimatePresence>
+              {isExpanded && (
                 <motion.div
-                  animate={{ rotate: isActionsOpen ? 45 : 0 }}
-                  transition={{ duration: 0.12, ease: "easeInOut" }}
-                  className="flex items-center justify-center"
+                  id="focentia-bottom-nav-more-menu"
+                  role="menu"
+                  aria-label={isBn ? "সব ফিচার" : "All destinations"}
+                  initial={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scaleY: 0.34, scaleX: 0.94, y: 12 }
+                  }
+                  animate={
+                    prefersReducedMotion
+                      ? { opacity: 1 }
+                      : { opacity: 1, scaleY: 1, scaleX: 1, y: 0 }
+                  }
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, scaleY: 0.34, scaleX: 0.94, y: 12 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.08 }
+                      : {
+                          duration: 0.28,
+                          ease: [0.22, 1, 0.36, 1],
+                        }
+                  }
+                  className={styles.menuBox}
                 >
-                  <Plus size={22} strokeWidth={2.4} />
+                  <div className={styles.tileGrid}>
+                    {boxDestinations.map((item, idx) => {
+                      const isItemActive = activePage === item.id;
+                      return (
+                        <motion.button
+                          key={item.id}
+                          ref={idx === 0 ? firstTileRef : undefined}
+                          type="button"
+                          role="menuitem"
+                          aria-label={item.fullLabel || item.label}
+                          aria-current={isItemActive ? "page" : undefined}
+                          onClick={() => handleNav(item.id)}
+                          initial={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, scale: 0.92 }
+                          }
+                          animate={
+                            prefersReducedMotion
+                              ? { opacity: 1 }
+                              : { opacity: 1, scale: 1 }
+                          }
+                          exit={{ opacity: 0 }}
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0.05 }
+                              : {
+                                  duration: 0.16,
+                                  delay: 0.04 + idx * 0.02,
+                                  ease: [0.22, 1, 0.36, 1],
+                                }
+                          }
+                          className={styles.tileButton}
+                        >
+                          <span
+                            className={`${styles.tileIconWell} ${
+                              isItemActive ? styles.tileIconWellActive : ""
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {item.renderIcon(isItemActive)}
+                          </span>
+                          <span
+                            className={`${styles.tileLabel} ${
+                              isItemActive ? styles.tileLabelActive : ""
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </div>
                 </motion.div>
-              </button>
-            </div>
-
-            {/* 4. GLORY AI TAB */}
-            <NavTabButton
-              id="ai-agent"
-              label={isBn ? "গ্লোরি এআই" : "Glory AI"}
-              icon={GloryOrbIcon}
-              isActive={activePage === "ai-agent"}
-              isJustSelected={justSelectedTab === "ai-agent"}
-              onAnimationDone={() => setJustSelectedTab(null)}
-              isLight={isLight}
-              onClick={() => handleNav("ai-agent")}
-            />
-
-            {/* 5. PLANNER TAB */}
-            <NavTabButton
-              id="planner"
-              label={isBn ? "প্ল্যানার" : "Planner"}
-              icon={PlannerIcon}
-              isActive={activePage === "planner"}
-              isJustSelected={justSelectedTab === "planner"}
-              onAnimationDone={() => setJustSelectedTab(null)}
-              isLight={isLight}
-              onClick={() => handleNav("planner")}
-            />
+              )}
+            </AnimatePresence>
           </div>
-        </LayoutGroup>
-      </nav>
-    </>
-  );
-}
 
-interface NavTabButtonProps {
-  id: string;
-  label: string;
-  icon: React.ElementType;
-  isActive: boolean;
-  isJustSelected: boolean;
-  isLight: boolean;
-  onAnimationDone: () => void;
-  onClick: () => void;
-}
-
-function NavTabButton({
-  id,
-  label,
-  icon: Icon,
-  isActive,
-  isJustSelected,
-  isLight,
-  onAnimationDone,
-  onClick,
-}: NavTabButtonProps) {
-  return (
-    <div className="relative flex-1 min-w-0 flex items-center justify-center h-full">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={label}
-        aria-current={isActive ? "page" : undefined}
-        className={`relative flex flex-col items-center justify-center w-full max-w-[68px] h-[50px] py-1 px-1 rounded-2xl cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.95] transition-colors duration-150 ${
-          isActive
-            ? isLight
-              ? "text-[#1E293B]"
-              : "text-blue-400"
-            : isLight
-            ? "text-slate-500 hover:text-slate-800"
-            : "text-slate-400 hover:text-white"
-        }`}
-      >
-        {/* Sliding Indicator (Clean Matte Glass Capsule - Zero Glow, Zero Shadow) */}
-        {isActive && (
-          <motion.div
-            layoutId="mobile-nav-sliding-pill"
-            className={`absolute inset-0 w-full h-full rounded-2xl pointer-events-none ${
-              isLight
-                ? "bg-[#223A5E]/10 border border-[#223A5E]/15"
-                : "bg-white/[0.08] border border-white/[0.12]"
-            }`}
-            transition={{
-              type: "spring",
-              stiffness: 420,
-              damping: 32,
-            }}
-          />
-        )}
-
-        {/* Icon */}
-        <div
-          className={`relative z-10 flex items-center justify-center transition-colors duration-150 ${
-            isActive
-              ? isLight
-                ? "text-[#1E293B]"
-                : "text-blue-400"
-              : isLight
-              ? "text-slate-500"
-              : "text-slate-400"
-          }`}
-        >
-          <Icon size={21} strokeWidth={isActive ? 2.25 : 1.8} />
+          {/* Right Standalone Circular (+) / (x) Button */}
+          <button
+            ref={plusBtnRef}
+            type="button"
+            onClick={handleToggleExpand}
+            aria-label={
+              isExpanded
+                ? isBn
+                  ? "মেনু বন্ধ করুন"
+                  : "Close menu"
+                : isBn
+                ? "আরও ফিচার খুলুন"
+                : "Open more features"
+            }
+            aria-expanded={isExpanded}
+            aria-haspopup="menu"
+            aria-controls="focentia-bottom-nav-more-menu"
+            className={`${styles.plusButton} ${isExpanded ? styles.plusButtonOpen : ""}`}
+          >
+            <span
+              className={`${styles.plusIconWrap} ${isExpanded ? styles.plusIconOpen : ""}`}
+              aria-hidden="true"
+            >
+              <Plus className="w-[24px] h-[24px]" strokeWidth={2.4} />
+            </span>
+          </button>
         </div>
-
-        {/* Tab Label */}
-        <span
-          className={`relative z-10 text-[10.5px] tracking-tight mt-0.5 transition-colors duration-150 leading-tight truncate max-w-full text-center px-0.5 ${
-            isActive
-              ? isLight
-                ? "text-[#1E293B] font-bold"
-                : "text-blue-300 font-bold"
-              : isLight
-              ? "text-slate-500 font-medium"
-              : "text-slate-400 font-medium"
-          }`}
-        >
-          {label}
-        </span>
-      </button>
+      </div>
     </div>
   );
 }

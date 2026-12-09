@@ -665,19 +665,33 @@ export default function SettingsPage() {
   const handleLanguageChange = (lang: "en" | "bn") => {
     if (state.lang === lang) return;
     updateState({ lang });
-    showToast(t.settings.preferences.toastLanguage, "success");
+    showToast(
+      lang === "bn" ? "ভাষা বাংলায় পরিবর্তন করা হয়েছে" : "Language switched to English",
+      "success"
+    );
   };
 
   const handleThemeChange = (mode: "light" | "dark" | "system", e?: React.MouseEvent) => {
     if (state.theme.mode === mode) return;
-    toggleThemeWithCircularTransition(e, () => {
-      updateState({
-        theme: {
-          ...state.theme,
-          mode,
-        },
-      });
-    });
+    const resolvedTarget: "light" | "dark" =
+      mode === "system"
+        ? (typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+        : mode;
+    toggleThemeWithCircularTransition(
+      e,
+      () => {
+        try {
+          localStorage.setItem("focusforge_theme", mode);
+        } catch {}
+        updateState({
+          theme: {
+            ...state.theme,
+            mode,
+          },
+        });
+      },
+      resolvedTarget
+    );
     if (mode === "light") {
       showToast(t.settings.preferences.toastThemeLight, "info");
     } else if (mode === "dark") {

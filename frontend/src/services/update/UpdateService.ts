@@ -234,6 +234,45 @@ export async function readStreamWithRealProgress(
   return merged;
 }
 
+function isBnActive(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const saved = localStorage.getItem("focusforge_lang");
+    if (saved === "bn") return true;
+    if (saved === "en") return false;
+    return document.documentElement.lang === "bn";
+  } catch {
+    return false;
+  }
+}
+
+export function mapErrorToEnglish(code: UpdateErrorCode): string {
+  switch (code) {
+    case "OFFLINE":
+      return "No internet connection. Please reconnect and try again.";
+    case "UNREACHABLE":
+      return "Could not reach the update server. Please try again in a moment.";
+    case "INTERRUPTED":
+      return "Download was interrupted. Tap Try Again to resume where it left off.";
+    case "CHECKSUM_MISMATCH":
+      return "Downloaded file verification failed (checksum mismatch).";
+    case "LOW_STORAGE":
+      return "Not enough free storage on your device. Free up a little space and try again.";
+    case "RATE_LIMIT":
+      return "Too many requests right now. Please try again shortly.";
+    case "INVALID_BUNDLE":
+      return "The update package is incomplete. Your current version is still safe.";
+    case "ROLLBACK":
+      return "The new version could not start, so we safely restored your previous version.";
+    default:
+      return "Update could not be completed. Your current version is still running safely.";
+  }
+}
+
+export function mapErrorToMessage(code: UpdateErrorCode, isBn = isBnActive()): string {
+  return isBn ? mapErrorToBangla(code) : mapErrorToEnglish(code);
+}
+
 export function mapErrorToBangla(code: UpdateErrorCode): string {
   switch (code) {
     case "OFFLINE":
@@ -395,7 +434,12 @@ export class UpdateService {
       const persisted = loadPersistedState();
       persisted.justUpdatedVersion = null;
       savePersistedState(persisted);
-      handler(`আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${v}`, "success");
+      handler(
+        isBnActive()
+          ? `আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${v}`
+          : `Update complete — now on v${v}`,
+        "success"
+      );
     } else if (handler && this.snapshot.rolledBackVersion) {
       this.emit({ rolledBackVersion: null });
       handler(mapErrorToBangla("ROLLBACK"), "info");
@@ -457,11 +501,16 @@ export class UpdateService {
 
     if (justUpdatedVersion && this.toastHandler) {
       this.emit({ justUpdatedVersion: null });
-      this.notifyToast(`আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${justUpdatedVersion}`, "success");
+      this.notifyToast(
+        isBnActive()
+          ? `আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${justUpdatedVersion}`
+          : `Update complete — now on v${justUpdatedVersion}`,
+        "success"
+      );
     }
     if (rolledBackVersion && this.toastHandler) {
       this.emit({ rolledBackVersion: null });
-      this.notifyToast(mapErrorToBangla("ROLLBACK"), "info");
+      this.notifyToast(mapErrorToMessage("ROLLBACK"), "info");
     }
 
     // Track typing and voice activity for critical-moment deferral
@@ -520,7 +569,12 @@ export class UpdateService {
                 progress: 100,
                 stagedApkPath: null,
               });
-              this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+              this.notifyToast(
+        isBnActive()
+          ? "ইনস্টলার খোলা হয়েছে — Update চাপুন"
+          : "Installer opened — tap Update",
+        "info"
+      );
             }
           }
         );
@@ -554,7 +608,7 @@ export class UpdateService {
               bundleUrl: `${window.location.origin}/app`,
               sha256: "0".repeat(64),
               sizeBytes: 180_000,
-              releaseNotes: ["নতুন ওয়েব সংস্করণ প্রস্তুত আছে"],
+              releaseNotes: [isBnActive() ? "নতুন ওয়েব সংস্করণ প্রস্তুত আছে" : "A new web version is ready"],
               mandatory: false,
             },
             { manual: false, isSimulated: false }
@@ -809,7 +863,12 @@ export class UpdateService {
         if (res.errorCode === "OFFLINE" || res.errorCode === "RATE_LIMIT") {
           this.notifyToast(mapErrorToBangla(res.errorCode), "error");
         } else {
-          this.notifyToast("আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে", "info");
+          this.notifyToast(
+        isBnActive()
+          ? "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে"
+          : "You're already on the latest version",
+        "info"
+      );
         }
       }
       return this.snapshot;
@@ -841,7 +900,12 @@ export class UpdateService {
     if (!Capacitor.isNativePlatform() && isDirectApkPayload && !isSimulated) {
       this.emit({ isChecking: false });
       if (manual) {
-        this.notifyToast("আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে", "info");
+        this.notifyToast(
+        isBnActive()
+          ? "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে"
+          : "You're already on the latest version",
+        "info"
+      );
       }
       return this.snapshot;
     }
@@ -855,7 +919,12 @@ export class UpdateService {
     if (!hasNewerUpdate) {
       this.emit({ isChecking: false });
       if (manual) {
-        this.notifyToast("আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে", "info");
+        this.notifyToast(
+        isBnActive()
+          ? "আপনার অ্যাপটি সর্বশেষ ভার্সনে আছে"
+          : "You're already on the latest version",
+        "info"
+      );
       }
       return this.snapshot;
     }
@@ -1019,7 +1088,12 @@ export class UpdateService {
           errorCode: null,
           errorMessageBn: null,
         });
-        this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+        this.notifyToast(
+        isBnActive()
+          ? "ইনস্টলার খোলা হয়েছে — Update চাপুন"
+          : "Installer opened — tap Update",
+        "info"
+      );
       }
     } catch (err) {
       const code = classifyError(err);
@@ -1053,7 +1127,12 @@ export class UpdateService {
           isPopupOpen: false,
           stagedApkPath: null,
         });
-        this.notifyToast("ইনস্টলার খোলা হয়েছে — Update চাপুন", "info");
+        this.notifyToast(
+        isBnActive()
+          ? "ইনস্টলার খোলা হয়েছে — Update চাপুন"
+          : "Installer opened — tap Update",
+        "info"
+      );
       }
     } catch (err) {
       const code = classifyError(err);
@@ -1287,7 +1366,12 @@ export class UpdateService {
         installedBuildNumber: manifest.buildNumber,
         isSimulated: false,
       });
-      this.notifyToast(`আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${manifest.version}`, "success");
+      this.notifyToast(
+        isBnActive()
+          ? `আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন ${manifest.version}`
+          : `Update complete — now on v${manifest.version}`,
+        "success"
+      );
       return;
     }
 
@@ -1405,7 +1489,7 @@ export class UpdateService {
           bundleUrl: "https://example.invalid/bundle.zip",
           sha256: "0".repeat(64),
           sizeBytes: 240_000,
-          releaseNotes: ["নিরাপদ রোলব্যাক পরীক্ষা"],
+          releaseNotes: [isBnActive() ? "নিরাপদ রোলব্যাক পরীক্ষা" : "Safe rollback test"],
           mandatory: false,
         },
         isSimulated: true,
@@ -1446,11 +1530,17 @@ export class UpdateService {
       bundleUrl: `https://github.com/${REPO_OWNER}/${PRIMARY_REPO}/releases/download/v${nextVersion}/bundle.zip`,
       sha256: scenario === "checksum_error" ? "f".repeat(64) : validSha,
       sizeBytes: total,
-      releaseNotes: [
-        "নতুন অরব অ্যানিমেশন ও দ্রুত সিঙ্ক যোগ করা হয়েছে",
-        "ডার্ক ও লাইট মোডের ভিজ্যুয়াল আরও মসৃণ করা হয়েছে",
-        "ফোকাস টাইমারের পারফরম্যান্স উন্নত হয়েছে",
-      ],
+      releaseNotes: isBnActive()
+        ? [
+            "নতুন অরব অ্যানিমেশন ও দ্রুত সিঙ্ক যোগ করা হয়েছে",
+            "ডার্ক ও লাইট মোডের ভিজ্যুয়াল আরও মসৃণ করা হয়েছে",
+            "ফোকাস টাইমারের পারফরম্যান্স উন্নত হয়েছে",
+          ]
+        : [
+            "Added smoother orb animations and faster sync",
+            "Refined light and dark mode visuals",
+            "Improved Focus timer performance",
+          ],
       mandatory: scenario === "mandatory",
       apkUrl: DEFAULT_APK_URL,
     };

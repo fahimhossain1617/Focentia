@@ -8,39 +8,13 @@ import { instrumentSerif, jetbrainsMono } from "../app/download/downloadFonts";
 import "../app/download/download.css";
 import WebAppShell from "./WebAppShell";
 
-function shouldOpenWebApp(): boolean {
-  if (typeof window === "undefined") return false;
-  if (isNativePlatform()) return true;
-
-  const isStandalone =
-    (typeof window.matchMedia === "function" &&
-      (window.matchMedia("(display-mode: standalone)").matches ||
-        window.matchMedia("(display-mode: fullscreen)").matches ||
-        window.matchMedia("(display-mode: minimal-ui)").matches ||
-        window.matchMedia("(display-mode: window-controls-overlay)").matches)) ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true ||
-    document.referrer.startsWith("android-app://");
-
-  if (isStandalone) return true;
-
-  const search = window.location.search || "";
-  const hash = window.location.hash || "";
-
-  return (
-    search.includes("source=pwa") ||
-    search.includes("mode=app") ||
-    search.includes("shared_note=") ||
-    search.includes("page=") ||
-    search.includes("type=recovery") ||
-    hash.includes("type=recovery")
-  );
-}
+const IS_CAPACITOR_EXPORT = process.env.NEXT_PUBLIC_CAPACITOR_BUILD === "true";
 
 export default function RootRouteGate() {
-  const [openApp, setOpenApp] = useState(false);
+  const [openApp, setOpenApp] = useState<boolean>(IS_CAPACITOR_EXPORT);
 
   useEffect(() => {
-    if (shouldOpenWebApp()) {
+    if (IS_CAPACITOR_EXPORT || isNativePlatform()) {
       setOpenApp(true);
     }
   }, []);

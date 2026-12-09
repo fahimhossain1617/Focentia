@@ -90,7 +90,7 @@ const defaultState: AppState = {
   activeFocusTaskId: null,
   learningFolders: [],
   learningLogs: [],
-  theme: { accent: '#2563EB', background: '#08090C', preset: 'Obsidian Kinetic', mode: 'dark' },
+  theme: { accent: '#5B8DEF', background: '#F3F7FC', preset: 'Daylight Clean', mode: 'light' },
   routineTemplates: [],
   diaryTopics: [],
   focusTaskHistory: []
@@ -408,6 +408,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         dailyBig3: (backup.dailyBig3 || []).filter(Boolean),
         distractions: (backup.distractions || []).filter(Boolean),
         categories: backup.categories && backup.categories.length > 0 ? backup.categories : [...defaultCategories],
+        lang: (savedPrefs?.lang === 'bn' || savedPrefs?.lang === 'en') ? savedPrefs.lang : ((backup.lang === 'bn' || backup.lang === 'en') ? backup.lang : defaultState.lang),
         notifPreferences: { ...defaultState.notifPreferences, ...(backup.notifPreferences || {}), ...(savedPrefs?.notifPreferences || {}) },
         calendarPreferences: { ...defaultState.calendarPreferences, ...(backup.calendarPreferences || {}), ...(savedPrefs?.calendarPreferences || {}) },
         theme: { ...defaultState.theme, ...(backup.theme || {}), ...(savedPrefs?.theme || {}) }
@@ -678,6 +679,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (updates.theme?.mode && typeof window !== 'undefined') {
       try {
         localStorage.setItem('focusforge_theme', updates.theme.mode);
+      } catch { }
+    }
+    if (updates.lang && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('focusforge_lang', updates.lang);
+        document.documentElement.lang = updates.lang === 'bn' ? 'bn' : 'en';
       } catch { }
     }
     setState((prev) => ({ ...prev, ...updates }));

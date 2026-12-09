@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,19 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import com.focentia.app.blocker.BlockerEventBridge
 import com.focentia.app.blocker.BlockerJsonCodec
 import com.focentia.app.blocker.BlockerStore
@@ -53,6 +67,7 @@ class FocentiaNativePlugin : Plugin() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val otaExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val store by lazy { BlockerStore(context) }
 
     override fun load() {
@@ -106,9 +121,101 @@ class FocentiaNativePlugin : Plugin() {
     override fun handleOnDestroy() {
         BlockerEventBridge.setListener(null)
         mainHandler.removeCallbacksAndMessages(null)
+        pluginScope.cancel()
         ioExecutor.shutdownNow()
         otaExecutor.shutdownNow()
         super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun setSystemBarsBackgroundColor(call: PluginCall) {
+        val hex = call.getString("color")?.trim().orEmpty()
+        val hostActivity = activity
+        if (hex.isEmpty() || hostActivity == null) {
+            call.resolve(JSObject().put("applied", false))
+            return
+        }
+        mainHandler.post {
+            try {
+                hostActivity.window?.decorView?.setBackgroundColor(Color.parseColor(hex))
+                call.resolve(JSObject().put("applied", true))
+            } catch (_: Throwable) {
+                call.resolve(JSObject().put("applied", false))
+            }
+        }
+    }
+
+    // =========================================================================
+    // Native Google Sign-In (Android Credential Manager)
+    // =========================================================================
+
+    @PluginMethod
+    fun signInWithGoogleNative(call: PluginCall) {
+        val serverClientId = call.getString("serverClientId")?.trim().orEmpty()
+        val hashedNonce = call.getString("hashedNonce")?.trim()
+
+        if (serverClientId.isEmpty()) {
+            call.reject("Google Web Client ID is required", "MISSING_CLIENT_ID")
+            return
+        }
+
+        val hostActivity = activity
+        if (hostActivity == null) {
+            call.reject("Active Android activity is required for Google Sign-In", "NO_ACTIVITY")
+            return
+        }
+
+        val googleIdOptionBuilder = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(serverClientId)
+            .setAutoSelectEnabled(false)
+
+        if (!hashedNonce.isNullOrEmpty()) {
+            googleIdOptionBuilder.setNonce(hashedNonce)
+        }
+
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOptionBuilder.build())
+            .build()
+
+        val credentialManager = CredentialManager.create(hostActivity)
+
+        pluginScope.launch {
+            try {
+                val result = credentialManager.getCredential(
+                    request = request,
+                    context = hostActivity
+                )
+                val credential = result.credential
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                    call.resolve(
+                        JSObject().apply {
+                            put("cancelled", false)
+                            put("idToken", googleIdTokenCredential.idToken)
+                            put("email", googleIdTokenCredential.id)
+                            put("displayName", googleIdTokenCredential.displayName ?: "")
+                            put("profilePictureUri", googleIdTokenCredential.profilePictureUri?.toString() ?: "")
+                        }
+                    )
+                } else {
+                    call.reject("Unexpected credential type returned", "UNEXPECTED_CREDENTIAL")
+                }
+            } catch (_: GetCredentialCancellationException) {
+                call.resolve(JSObject().put("cancelled", true))
+            } catch (_: NoCredentialException) {
+                call.reject(
+                    "No Google account found on this device. Please add a Google account in Android Settings.",
+                    "NO_CREDENTIAL"
+                )
+            } catch (err: GetCredentialException) {
+                call.reject(err.message ?: "Google Sign-In failed", "GOOGLE_SIGNIN_FAILED")
+            } catch (err: Throwable) {
+                call.reject(err.message ?: "Unexpected Google Sign-In error", "GOOGLE_SIGNIN_ERROR")
+            }
+        }
     }
 
     // =========================================================================
@@ -143,11 +250,12 @@ class FocentiaNativePlugin : Plugin() {
 
             val opened = launchFirstAvailableIntent(listOf(highlighted, plain))
             if (opened) {
+                val isBn = store.loadConfig().language == "bn"
                 mainHandler.post {
                     try {
                         Toast.makeText(
                             context.applicationContext,
-                            "Focentia খুঁজে চালু করো",
+                            if (isBn) "Focentia খুঁজে চালু করো" else "Find Focentia and turn it on",
                             Toast.LENGTH_LONG
                         ).show()
                     } catch (_: Throwable) {
