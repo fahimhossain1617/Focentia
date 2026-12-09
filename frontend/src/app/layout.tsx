@@ -22,10 +22,7 @@ const notoSansBengali = Noto_Sans_Bengali({
 });
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#090c19" },
-    { media: "(prefers-color-scheme: light)", color: "#F3F7FC" },
-  ],
+  themeColor: "#F3F7FC",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -96,7 +93,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" className="light" data-theme="light" suppressHydrationWarning>
       <PreHydrationScripts />
       <body
         suppressHydrationWarning

@@ -27,17 +27,26 @@ import kotlin.math.roundToInt
 class GloryMotivationBag(
     private val random: Random = Random(),
 ) {
-    private val queues = HashMap<BlockReason, ArrayDeque<String>>()
-    private val lastLine = HashMap<BlockReason, String>()
+    private val queues = HashMap<String, ArrayDeque<String>>()
+    private val lastLine = HashMap<String, String>()
 
     @Synchronized
-    fun nextLine(reason: BlockReason): String {
-        val pool = when (reason) {
-            BlockReason.FOCUS -> FOCUS_LINES
-            BlockReason.SCHEDULE -> SCHEDULE_LINES
-            BlockReason.ALWAYS -> ALWAYS_LINES
+    fun nextLine(reason: BlockReason, isBn: Boolean = true): String {
+        val pool = if (isBn) {
+            when (reason) {
+                BlockReason.FOCUS -> FOCUS_LINES
+                BlockReason.SCHEDULE -> SCHEDULE_LINES
+                BlockReason.ALWAYS -> ALWAYS_LINES
+            }
+        } else {
+            when (reason) {
+                BlockReason.FOCUS -> FOCUS_LINES_EN
+                BlockReason.SCHEDULE -> SCHEDULE_LINES_EN
+                BlockReason.ALWAYS -> ALWAYS_LINES_EN
+            }
         }
-        val queue = queues.getOrPut(reason) { ArrayDeque() }
+        val key = "${reason.name}_${if (isBn) "bn" else "en"}"
+        val queue = queues.getOrPut(key) { ArrayDeque() }
         if (queue.isEmpty()) {
             val shuffled = pool.toMutableList()
             for (i in shuffled.size - 1 downTo 1) {
@@ -46,7 +55,7 @@ class GloryMotivationBag(
                 shuffled[i] = shuffled[j]
                 shuffled[j] = tmp
             }
-            val prev = lastLine[reason]
+            val prev = lastLine[key]
             if (shuffled.size > 1 && shuffled.first() == prev) {
                 val swapIdx = 1 + random.nextInt(shuffled.size - 1)
                 val tmp = shuffled[0]
@@ -56,7 +65,7 @@ class GloryMotivationBag(
             shuffled.forEach { queue.addLast(it) }
         }
         val picked = queue.removeFirst()
-        lastLine[reason] = picked
+        lastLine[key] = picked
         return picked
     }
 
@@ -93,12 +102,46 @@ class GloryMotivationBag(
             "তোমার লক্ষ্য পরিষ্কার, তাই এই বাধাটা তোমাকে নিরাপদ রাখছে।",
             "আজ যেটা ছাড়তে পারছো, সেটাই তোমাকে অন্যদের থেকে আলাদা করবে।",
         )
+
+        val FOCUS_LINES_EN = listOf(
+            "Focus is active — your goals are bigger than endless scrolling.",
+            "Stay with it. A few focused minutes right now will take you far.",
+            "Returning to your work now builds real respect for yourself.",
+            "Reels and feeds can wait — your focus time cannot.",
+            "You started this session with purpose. Finish it strong.",
+            "Give it five calm minutes and your mind will settle right back in.",
+            "Small discipline today builds the big wins tomorrow.",
+            "Even when your mind wanders, hold onto your goal — I'm right here with you.",
+            "Put the phone down and get back to work — you've got this session.",
+            "Every distraction you skip moves you one step closer to your goal.",
+            "Don't let a quick check break your momentum — stay locked in.",
+            "You're already in the zone. Don't give up halfway.",
+        )
+
+        val SCHEDULE_LINES_EN = listOf(
+            "You set aside this time for focused work — protect it.",
+            "Stay calm until your schedule ends; you can check this later.",
+            "Keeping the rules you set for yourself builds real confidence.",
+            "It's your scheduled focus window — skip the feed for now.",
+            "Respect your time, and the results will follow naturally.",
+            "Your routine is here to protect your attention. Let's finish strong.",
+        )
+
+        val ALWAYS_LINES_EN = listOf(
+            "You chose to keep this app blocked to protect your focus.",
+            "Staying away from distractions was your own smart decision — keep it up.",
+            "Need a quick reset? Take a sip of water or rest your eyes for a minute.",
+            "Your time is valuable — spend it on yourself instead of scrolling.",
+            "Your goals are clear, and this boundary is keeping you on track.",
+            "What you say no to today is what sets you apart tomorrow.",
+        )
     }
 }
 
 object GloryMotivation {
     private val bag = GloryMotivationBag()
-    fun nextLine(reason: BlockReason?): String = bag.nextLine(reason ?: BlockReason.ALWAYS)
+    fun nextLine(reason: BlockReason?, isBn: Boolean = false): String =
+        bag.nextLine(reason ?: BlockReason.ALWAYS, isBn)
 }
 
 /**
@@ -159,11 +202,41 @@ object BlockScreenFormatter {
             toBanglaDigits(String.format(Locale.US, "বাকি %d সেকেন্ড", secs))
         }
     }
+    fun formatTimeEn(minutesFromMidnight: Int): String {
+        val safe = minutesFromMidnight.coerceIn(0, 1439)
+        val h24 = safe / 60
+        val m = safe % 60
+        val period = if (h24 >= 12) "PM" else "AM"
+        val h12 = if (h24 % 12 == 0) 12 else h24 % 12
+        return String.format(Locale.US, "%d:%02d %s", h12, m, period)
+    }
+
+    fun formatScheduleWindow(schedule: BlockSchedule?, isBn: Boolean): String {
+        if (isBn) return formatScheduleWindowBn(schedule)
+        if (schedule == null) return "Scheduled time"
+        return "${formatTimeEn(schedule.startMin)} – ${formatTimeEn(schedule.endMin)}"
+    }
+
+    fun formatRemaining(remainingMillis: Long, isBn: Boolean): String {
+        if (isBn) return formatRemainingBn(remainingMillis)
+        val totalSec = (remainingMillis / 1000L).coerceAtLeast(0L)
+        val hours = totalSec / 3600L
+        val mins = (totalSec % 3600L) / 60L
+        val secs = totalSec % 60L
+        return if (hours > 0) {
+            String.format(Locale.US, "%dh %02dm left", hours, mins)
+        } else if (mins > 0) {
+            String.format(Locale.US, "%dm %02ds left", mins, secs)
+        } else {
+            String.format(Locale.US, "%ds left", secs)
+        }
+    }
 }
 
 class BlockScreenViewHolder(
     val rootView: View,
     private val remainingView: TextView,
+    private val isBn: Boolean = false,
 ) {
     fun updateRemaining(endsAtMillis: Long, nowMillis: Long = System.currentTimeMillis()) {
         if (endsAtMillis <= 0L) {
@@ -172,7 +245,7 @@ class BlockScreenViewHolder(
         }
         val rem = (endsAtMillis - nowMillis).coerceAtLeast(0L)
         remainingView.visibility = View.VISIBLE
-        remainingView.text = BlockScreenFormatter.formatRemainingBn(rem)
+        remainingView.text = BlockScreenFormatter.formatRemaining(rem, isBn)
     }
 }
 
@@ -186,6 +259,7 @@ object BlockScreenViewFactory {
         onGoHome: () -> Unit,
         onConfirmEndFocus: () -> Unit,
     ): BlockScreenViewHolder {
+        val isBn = config.language == "bn"
         val bg = parseColorSafe(
             config.theme?.background,
             ContextCompat.getColor(context, R.color.blocker_bg)
@@ -238,10 +312,18 @@ object BlockScreenViewFactory {
         }
 
         val warningBadge = TextView(context).apply {
-            text = when (decision.reason) {
-                BlockReason.FOCUS -> "Glory • ফোকাস সতর্কতা"
-                BlockReason.SCHEDULE -> "Glory • শিডিউল সতর্কতা"
-                BlockReason.ALWAYS, null -> "Glory • ব্লক সতর্কতা"
+            text = if (isBn) {
+                when (decision.reason) {
+                    BlockReason.FOCUS -> "Glory • ফোকাস সতর্কতা"
+                    BlockReason.SCHEDULE -> "Glory • শিডিউল সতর্কতা"
+                    BlockReason.ALWAYS, null -> "Glory • ব্লক সতর্কতা"
+                }
+            } else {
+                when (decision.reason) {
+                    BlockReason.FOCUS -> "Glory • Focus Guard"
+                    BlockReason.SCHEDULE -> "Glory • Schedule Guard"
+                    BlockReason.ALWAYS, null -> "Glory • App Blocked"
+                }
             }
             setTextColor(primary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -278,7 +360,7 @@ object BlockScreenViewFactory {
         }
 
         val appBadge = TextView(context).apply {
-            text = appLabel.ifBlank { "অ্যাপ" }
+            text = appLabel.ifBlank { if (isBn) "অ্যাপ" else "App" }
             setTextColor(muted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -298,7 +380,7 @@ object BlockScreenViewFactory {
         }
 
         val titleView = TextView(context).apply {
-            text = "এই অ্যাপ এখন ব্লক করা আছে"
+            text = if (isBn) "এই অ্যাপ এখন ব্লক করা আছে" else "This app is blocked right now"
             setTextColor(fg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 23f)
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -312,7 +394,7 @@ object BlockScreenViewFactory {
             }
         }
 
-        val subtitleText = GloryMotivation.nextLine(decision.reason)
+        val subtitleText = GloryMotivation.nextLine(decision.reason, isBn)
 
         val subtitleView = TextView(context).apply {
             text = subtitleText
@@ -330,7 +412,11 @@ object BlockScreenViewFactory {
 
         val scheduleWindowView = if (decision.reason == BlockReason.SCHEDULE) {
             TextView(context).apply {
-                text = "শিডিউল: ${BlockScreenFormatter.formatScheduleWindowBn(decision.schedule)}"
+                text = if (isBn) {
+                    "শিডিউল: ${BlockScreenFormatter.formatScheduleWindow(decision.schedule, true)}"
+                } else {
+                    "Schedule: ${BlockScreenFormatter.formatScheduleWindow(decision.schedule, false)}"
+                }
                 setTextColor(primary)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -362,8 +448,9 @@ object BlockScreenViewFactory {
 
         if (decision.reason == BlockReason.FOCUS && decision.focusEndsAtMillis > 0L) {
             remainingView.visibility = View.VISIBLE
-            remainingView.text = BlockScreenFormatter.formatRemainingBn(
-                (decision.focusEndsAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+            remainingView.text = BlockScreenFormatter.formatRemaining(
+                (decision.focusEndsAtMillis - System.currentTimeMillis()).coerceAtLeast(0L),
+                isBn
             )
         } else {
             subtitleView.layoutParams = (subtitleView.layoutParams as LinearLayout.LayoutParams).apply {
@@ -375,7 +462,7 @@ object BlockScreenViewFactory {
             isAllCaps = false
             minHeight = dp(52)
             minimumHeight = dp(52)
-            text = "পড়ায় ফিরে যাই"
+            text = if (isBn) "পড়ায় ফিরে যাই" else "Back to Focus"
             setTextColor(onPrimary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -430,7 +517,7 @@ object BlockScreenViewFactory {
                 isAllCaps = false
                 minHeight = dp(48)
                 minimumHeight = dp(48)
-                text = "ফোকাস শেষ করো"
+                text = if (isBn) "ফোকাস শেষ করো" else "End Focus Session"
                 setTextColor(muted)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
                 background = null
@@ -442,7 +529,7 @@ object BlockScreenViewFactory {
             }
 
             val confirmText = TextView(context).apply {
-                text = "নিশ্চিত? এখন ফোকাস শেষ করলে ব্লক উঠে যাবে।"
+                text = if (isBn) "নিশ্চিত? এখন ফোকাস শেষ করলে ব্লক উঠে যাবে।" else "Are you sure? Ending focus now will lift the block."
                 setTextColor(fg)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 gravity = Gravity.CENTER
@@ -465,7 +552,7 @@ object BlockScreenViewFactory {
             val cancelBtn = Button(context).apply {
                 isAllCaps = false
                 minHeight = dp(46)
-                text = "না, পড়ায় থাকি"
+                text = if (isBn) "না, পড়ায় থাকি" else "Stay Focused"
                 setTextColor(fg)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 stateListAnimator = null
@@ -485,7 +572,7 @@ object BlockScreenViewFactory {
             val yesEndBtn = Button(context).apply {
                 isAllCaps = false
                 minHeight = dp(46)
-                text = "হ্যাঁ, শেষ করো"
+                text = if (isBn) "হ্যাঁ, শেষ করো" else "Yes, End Focus"
                 setTextColor(Color.WHITE)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -516,7 +603,7 @@ object BlockScreenViewFactory {
         scroll.addView(outer)
         root.addView(scroll)
 
-        return BlockScreenViewHolder(root, remainingView)
+        return BlockScreenViewHolder(root, remainingView, isBn)
     }
 
     private fun parseColorSafe(hex: String?, fallback: Int): Int {

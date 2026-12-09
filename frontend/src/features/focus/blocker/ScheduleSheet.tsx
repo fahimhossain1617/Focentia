@@ -3,14 +3,16 @@
 import React, { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
+import { useTranslation } from "@/hooks/useTranslation";
 import { AppPickerSheet } from "./AppPickerSheet";
 import { BlockerSheet } from "./BlockerSheet";
 import {
-  BLOCKER_STRINGS,
-  ISO_DAY_SHORT_BN,
-  SCHEDULE_QUICK_PRESETS,
-  formatSchedulePreviewBn,
-  toBanglaDigits,
+  formatNumberByLang,
+  formatSchedulePreview,
+  getBlockerStrings,
+  getIsoDayShort,
+  getScheduleQuickPresets,
+  type ScheduleQuickPreset,
 } from "./blockerStrings";
 import {
   ALL_ISO_DAYS,
@@ -40,6 +42,10 @@ export function ScheduleSheet({
   onDelete,
   onClose,
 }: ScheduleSheetProps) {
+  const { lang } = useTranslation();
+  const bLang = lang === "bn" ? "bn" : "en";
+  const S = getBlockerStrings(bLang);
+  const quickPresets = getScheduleQuickPresets(bLang);
   const [name, setName] = useState("");
   const [startMin, setStartMin] = useState(7 * 60);
   const [endMin, setEndMin] = useState(21 * 60);
@@ -77,7 +83,7 @@ export function ScheduleSheet({
     );
   };
 
-  const applyPreset = (preset: (typeof SCHEDULE_QUICK_PRESETS)[number]) => {
+  const applyPreset = (preset: ScheduleQuickPreset) => {
     void hapticSelection();
     setName((prev) => (prev.trim() ? prev : preset.name));
     setStartMin(preset.startMin);
@@ -105,7 +111,7 @@ export function ScheduleSheet({
     onClose();
   };
 
-  const previewText = formatSchedulePreviewBn(days, startMin, endMin);
+  const previewText = formatSchedulePreview(days, startMin, endMin, bLang);
 
   return (
     <>
@@ -114,8 +120,8 @@ export function ScheduleSheet({
         onClose={onClose}
         title={
           initialSchedule
-            ? BLOCKER_STRINGS.scheduleEditTitle
-            : BLOCKER_STRINGS.scheduleNewTitle
+            ? S.scheduleEditTitle
+            : S.scheduleNewTitle
         }
         subViewName="blocker-schedule-sheet"
         footer={
@@ -127,11 +133,11 @@ export function ScheduleSheet({
                   onDelete(initialSchedule.id);
                   onClose();
                 }}
-                aria-label={BLOCKER_STRINGS.scheduleDelete}
+                aria-label={S.scheduleDelete}
                 className={`${styles.focusRing} min-h-[48px] px-4 rounded-xl border border-[var(--color-danger)]/40 text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 text-sm font-semibold flex items-center gap-1.5 cursor-pointer`}
               >
                 <Trash2 className="w-4 h-4" />
-                <span>{BLOCKER_STRINGS.scheduleDelete}</span>
+                <span>{S.scheduleDelete}</span>
               </button>
             )}
             <button
@@ -139,7 +145,7 @@ export function ScheduleSheet({
               onClick={handleSave}
               className={`${styles.focusRing} btn-primary flex-1 min-h-[48px] rounded-xl text-[15px] font-bold cursor-pointer`}
             >
-              {BLOCKER_STRINGS.scheduleSave}
+              {S.scheduleSave}
             </button>
           </div>
         }
@@ -147,7 +153,7 @@ export function ScheduleSheet({
         <div className="space-y-4">
           {/* Quick Presets */}
           <div className="flex flex-wrap gap-2">
-            {SCHEDULE_QUICK_PRESETS.map((preset) => (
+            {quickPresets.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
@@ -167,13 +173,13 @@ export function ScheduleSheet({
           {/* Optional Name */}
           <div>
             <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
-              {BLOCKER_STRINGS.scheduleNameLabel}
+              {S.scheduleNameLabel}
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={BLOCKER_STRINGS.scheduleNamePlaceholder}
+              placeholder={S.scheduleNamePlaceholder}
               className={`${styles.focusRing} w-full min-h-[48px] px-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
             />
           </div>
@@ -182,7 +188,7 @@ export function ScheduleSheet({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
-                {BLOCKER_STRINGS.scheduleStartLabel}
+                {S.scheduleStartLabel}
               </label>
               <input
                 type="time"
@@ -193,7 +199,7 @@ export function ScheduleSheet({
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
-                {BLOCKER_STRINGS.scheduleEndLabel}
+                {S.scheduleEndLabel}
               </label>
               <input
                 type="time"
@@ -207,7 +213,7 @@ export function ScheduleSheet({
           {/* Weekday Chips */}
           <div>
             <div className="text-xs font-semibold text-[var(--color-muted-foreground)] mb-2">
-              {BLOCKER_STRINGS.scheduleDaysLabel}
+              {S.scheduleDaysLabel}
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {ISO_DAY_ORDER.map((iso) => {
@@ -224,14 +230,14 @@ export function ScheduleSheet({
                         : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted-foreground)]"
                     }`}
                   >
-                    {ISO_DAY_SHORT_BN[iso]}
+                    {getIsoDayShort(iso, bLang)}
                   </button>
                 );
               })}
             </div>
             {dayError && (
               <p className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
-                {BLOCKER_STRINGS.scheduleErrorNoDay}
+                {S.scheduleErrorNoDay}
               </p>
             )}
           </div>
@@ -239,7 +245,7 @@ export function ScheduleSheet({
           {/* App Scope */}
           <div className="space-y-2">
             <div className="text-xs font-semibold text-[var(--color-muted-foreground)]">
-              {BLOCKER_STRINGS.scheduleAppsLabel}
+              {S.scheduleAppsLabel}
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -251,7 +257,7 @@ export function ScheduleSheet({
                     : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)]"
                 }`}
               >
-                {BLOCKER_STRINGS.scheduleAppsUseFocus} ({toBanglaDigits(focusApps.length)})
+                {S.scheduleAppsUseFocus} ({formatNumberByLang(focusApps.length, bLang)})
               </button>
               <button
                 type="button"
@@ -262,7 +268,7 @@ export function ScheduleSheet({
                     : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)]"
                 }`}
               >
-                {BLOCKER_STRINGS.scheduleAppsCustom} ({toBanglaDigits(customApps.length)})
+                {S.scheduleAppsCustom} ({formatNumberByLang(customApps.length, bLang)})
               </button>
             </div>
 
@@ -272,7 +278,7 @@ export function ScheduleSheet({
                 onClick={() => setShowCustomPicker(true)}
                 className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] cursor-pointer`}
               >
-                {BLOCKER_STRINGS.schedulePickCustomApps} ({toBanglaDigits(customApps.length)})
+                {S.schedulePickCustomApps} ({formatNumberByLang(customApps.length, bLang)})
               </button>
             )}
           </div>
@@ -282,7 +288,7 @@ export function ScheduleSheet({
       <AppPickerSheet
         isOpen={showCustomPicker}
         onClose={() => setShowCustomPicker(false)}
-        title={BLOCKER_STRINGS.schedulePickCustomApps}
+        title={S.schedulePickCustomApps}
         focusApps={customApps}
         onSaveFocusApps={(pkgs) => setCustomApps(pkgs)}
       />

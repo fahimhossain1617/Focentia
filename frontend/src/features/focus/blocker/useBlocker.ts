@@ -41,7 +41,8 @@ export function useBlocker(options?: UseBlockerOptions) {
   const { user } = useAuth();
 
   const cleanUserId = user?.id?.trim() || "guest";
-  const themeMode = state?.theme?.mode || "dark";
+  const themeMode = state?.theme?.mode || "light";
+  const appLang: "en" | "bn" = state?.lang === "bn" ? "bn" : "en";
   const isAndroidSupported = isAppBlockerSupported();
 
   const [config, setConfig] = useState<BlockerConfig>(() => createDefaultBlockerConfig());
@@ -98,6 +99,7 @@ export function useBlocker(options?: UseBlockerOptions) {
     ): BlockerConfig => {
       const next: BlockerConfig = {
         ...updater(configRef.current),
+        language: appLang,
         theme: readLiveBlockTheme(themeMode),
       };
       configRef.current = next;
@@ -118,7 +120,7 @@ export function useBlocker(options?: UseBlockerOptions) {
       }
       return next;
     },
-    [pushConfigToNative, themeMode]
+    [pushConfigToNative, themeMode, appLang]
   );
 
   useEffect(() => {
@@ -192,6 +194,7 @@ export function useBlocker(options?: UseBlockerOptions) {
 
         const withTheme: BlockerConfig = {
           ...resolvedConfig,
+          language: appLang,
           theme: readLiveBlockTheme(themeMode),
         };
         setConfig(withTheme);
@@ -206,6 +209,7 @@ export function useBlocker(options?: UseBlockerOptions) {
         if (cancelled) return;
         const withTheme: BlockerConfig = {
           ...resolvedConfig,
+          language: appLang,
           theme: readLiveBlockTheme(themeMode),
         };
         setConfig(withTheme);
@@ -221,25 +225,26 @@ export function useBlocker(options?: UseBlockerOptions) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleanUserId, isAndroidSupported]);
 
-  // Keep native theme tokens synced silently when theme changes
+  // Keep native theme tokens and language synced silently when theme or language changes
   useEffect(() => {
     if (!hasLoadedRef.current) return;
     const nextTheme = readLiveBlockTheme(themeMode);
     const cur = configRef.current.theme;
-    const same =
+    const sameTheme =
       cur &&
       cur.background === nextTheme.background &&
       cur.foreground === nextTheme.foreground &&
       cur.muted === nextTheme.muted &&
       cur.primary === nextTheme.primary &&
       cur.onPrimary === nextTheme.onPrimary;
-    if (!same) {
-      commitConfig((prev) => ({ ...prev, theme: nextTheme }), {
+    const sameLang = configRef.current.language === appLang;
+    if (!sameTheme || !sameLang) {
+      commitConfig((prev) => ({ ...prev, language: appLang, theme: nextTheme }), {
         immediate: true,
         silent: true,
       });
     }
-  }, [themeMode, commitConfig]);
+  }, [themeMode, appLang, commitConfig]);
 
   // Listen to native events + app resume
   useEffect(() => {

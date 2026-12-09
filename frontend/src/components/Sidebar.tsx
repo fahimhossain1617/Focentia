@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppContext } from "../context/AppContext";
+import { resolveIsLightTheme } from "../utils/resolveTheme";
 import { useTranslation } from "../hooks/useTranslation";
 import { useSubViewBack } from "../hooks/useSubViewBack";
 import { 
@@ -144,7 +145,7 @@ export default function Sidebar({
 
   const [isGuestMode] = [!user || isGuest];
 
-  const isLight = state.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state.theme?.mode);
   const logoSrc = isLight ? "/logo-light.png" : "/logo.png";
 
   const effectiveAvatar = user?.avatarUrl || (isGuestMode ? guestProfile?.avatarUrl : null);

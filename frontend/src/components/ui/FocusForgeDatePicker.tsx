@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, ChevronDown, Check } from "lucide-react";
+import { useAppContext } from "../../context/AppContext";
 
 export interface FocusForgeDatePickerProps {
   value: string; // "YYYY-MM-DD"
@@ -25,12 +26,18 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 
+const MONTH_NAMES_BN = [
+  "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+  "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"
+];
+
 const MONTH_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
 ];
 
 const WEEKDAY_NAMES = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const WEEKDAY_NAMES_BN = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহঃ", "শুক্র", "শনি"];
 
 function parseDateStr(str?: string): Date | null {
   if (!str) return null;
@@ -48,20 +55,20 @@ function formatDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatDisplayDate(dateStr: string): string {
+function formatDisplayDate(dateStr: string, isBn = false): string {
   const d = parseDateStr(dateStr);
   if (!d) return "";
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString(isBn ? "bn-BD" : "en-US", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
-function formatHeaderDate(dateStr: string): string {
+function formatHeaderDate(dateStr: string, isBn = false): string {
   const d = parseDateStr(dateStr);
-  if (!d) return "Select date";
-  return d.toLocaleDateString("en-US", {
+  if (!d) return isBn ? "তারিখ বাছাই করুন" : "Select date";
+  return d.toLocaleDateString(isBn ? "bn-BD" : "en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -74,7 +81,7 @@ export default function FocusForgeDatePicker({
   onChange,
   minDate,
   maxDate,
-  placeholder = "Select date",
+  placeholder,
   disabled = false,
   className = "",
   id,
@@ -83,6 +90,19 @@ export default function FocusForgeDatePicker({
   required = false,
   clearable = true,
 }: FocusForgeDatePickerProps) {
+  let isBn = false;
+  try {
+    const appCtx = useAppContext();
+    isBn = appCtx?.state?.lang === "bn";
+  } catch {
+    if (typeof document !== "undefined") {
+      isBn = document.documentElement.lang === "bn";
+    }
+  }
+  const resolvedPlaceholder = placeholder ?? (isBn ? "তারিখ বাছাই করুন" : "Select date");
+  const monthNames = isBn ? MONTH_NAMES_BN : MONTH_NAMES;
+  const weekdayNames = isBn ? WEEKDAY_NAMES_BN : WEEKDAY_NAMES;
+
   const [isOpen, setIsOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"calendar" | "year" | "month">("calendar");
 
@@ -349,7 +369,7 @@ export default function FocusForgeDatePicker({
             className="shrink-0 text-blue-500 dark:text-blue-400"
           />
           <span className="truncate font-medium">
-            {value ? formatDisplayDate(value) : placeholder}
+            {value ? formatDisplayDate(value, isBn) : resolvedPlaceholder}
           </span>
         </div>
 
@@ -386,7 +406,7 @@ export default function FocusForgeDatePicker({
             <span 
               className="text-base font-bold tracking-tight text-[#111827] dark:text-white"
             >
-              {formatHeaderDate(tempDate)}
+              {formatHeaderDate(tempDate, isBn)}
             </span>
           </div>
 
@@ -398,7 +418,7 @@ export default function FocusForgeDatePicker({
               className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-bold text-[#111827] dark:text-white hover:bg-[#E8F1FC] dark:hover:bg-white/5 transition-colors cursor-pointer"
               title="Click to jump to a year"
             >
-              <span>{MONTH_NAMES[activeMonth]} {activeYear}</span>
+              <span>{monthNames[activeMonth]} {activeYear}</span>
               <ChevronDown size={14} className={`text-blue-500 dark:text-blue-400 transition-transform ${viewMode === "year" ? "rotate-180" : ""}`} />
             </button>
 
@@ -429,7 +449,7 @@ export default function FocusForgeDatePicker({
             <div className="p-2.5">
               {/* Weekday headers */}
               <div className="grid grid-cols-7 mb-1 text-center">
-                {WEEKDAY_NAMES.map((d, i) => (
+                {weekdayNames.map((d, i) => (
                   <span
                     key={i}
                     className="text-[11px] font-bold py-1 text-[#52627A] dark:text-zinc-400"

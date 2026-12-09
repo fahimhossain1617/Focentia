@@ -25,18 +25,24 @@ export default function AuthLayout({
 }: AuthLayoutProps) {
   const router = useRouter();
   const { state } = useAppContext();
-  const [themeMode, setThemeMode] = useState<"dark" | "light">("dark");
+  const [themeMode, setThemeMode] = useState<"dark" | "light">("light");
   const [legalModalOpen, setLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<"terms" | "privacy">("terms");
 
   useEffect(() => {
-    // Check saved theme in localStorage or state or document
-    let isLight = state?.theme?.mode === "light";
-    if (typeof window !== "undefined") {
+    // Default to light unless dark is explicitly saved/selected
+    const stateMode = state?.theme?.mode;
+    let isLight = true;
+    if (stateMode === "dark") isLight = false;
+    else if (stateMode === "light") isLight = true;
+    else if (stateMode === "system" && typeof window !== "undefined") {
+      isLight = !window.matchMedia("(prefers-color-scheme: dark)").matches;
+    } else if (typeof window !== "undefined") {
       const storedTheme = localStorage.getItem("focusforge_theme") || localStorage.getItem("theme");
-      if (storedTheme === "light") isLight = true;
-      else if (storedTheme === "dark") isLight = false;
-      else if (document.documentElement.classList.contains("light")) isLight = true;
+      if (storedTheme === "dark") isLight = false;
+      else if (storedTheme === "light") isLight = true;
+      else if (storedTheme === "system") isLight = !window.matchMedia("(prefers-color-scheme: dark)").matches;
+      else if (document.documentElement.classList.contains("dark")) isLight = false;
     }
     setThemeMode(isLight ? "light" : "dark");
   }, [state?.theme?.mode]);

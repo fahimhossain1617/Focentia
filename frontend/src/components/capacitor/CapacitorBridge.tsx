@@ -170,7 +170,7 @@ export default function CapacitorBridge() {
   useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
 
-    const themeMode = state?.theme?.mode || "dark";
+    const themeMode = state?.theme?.mode || "light";
     const isLight =
       themeMode === "light" ||
       (themeMode === "system" &&

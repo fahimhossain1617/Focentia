@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Clock, Keyboard, Check } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
+import { resolveIsLightTheme } from "../../utils/resolveTheme";
 
 export interface FocusForgeTimePickerProps {
   value: string;
@@ -55,13 +56,16 @@ export default function FocusForgeTimePicker({
   value, onChange, placeholder = "Select time", disabled = false,
   className = "", id, name, ariaLabel, required = false, clearable = true,
 }: FocusForgeTimePickerProps) {
-  let isLight = false;
+  let isLight = true;
+  let isBn = false;
   try {
     const appContext = useAppContext();
-    isLight = appContext?.state?.theme?.mode === "light";
+    isLight = resolveIsLightTheme(appContext?.state?.theme?.mode);
+    isBn = appContext?.state?.lang === "bn";
   } catch {
     if (typeof document !== "undefined") {
-      isLight = document.documentElement.getAttribute("data-theme") === "light";
+      isLight = !document.documentElement.classList.contains("dark");
+      isBn = document.documentElement.lang === "bn";
     }
   }
 

@@ -5,7 +5,8 @@ import { AlertTriangle, ChevronRight } from "lucide-react";
 import { App } from "@capacitor/app";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { appBlocker, isAppBlockerSupported } from "@/lib/native/appBlocker";
-import { BLOCKER_STRINGS } from "./blockerStrings";
+import { useTranslation } from "@/hooks/useTranslation";
+import { getBlockerStrings } from "./blockerStrings";
 import { SetupSheet } from "./SetupSheet";
 import type { PermissionStatus } from "./types";
 
@@ -21,6 +22,8 @@ const INITIAL_PERMS: PermissionStatus = {
  * is disabled, shows a red banner that opens the 3-tap Setup sheet directly.
  */
 export function BlockerWatchdogBanner() {
+  const { lang } = useTranslation();
+  const S = getBlockerStrings(lang === "bn" ? "bn" : "en");
   const isAndroid = isAppBlockerSupported();
   const [configEnabled, setConfigEnabled] = useState(false);
   const [permissions, setPermissions] = useState<PermissionStatus>(INITIAL_PERMS);
@@ -85,7 +88,7 @@ export function BlockerWatchdogBanner() {
       >
         <span className="flex items-center gap-2 min-w-0">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span className="truncate">{BLOCKER_STRINGS.watchdogBanner}</span>
+          <span className="truncate">{S.watchdogBanner}</span>
         </span>
         <ChevronRight className="w-4 h-4 shrink-0" />
       </button>

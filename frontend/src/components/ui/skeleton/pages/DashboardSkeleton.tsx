@@ -9,14 +9,11 @@ export default function DashboardSkeleton() {
       aria-busy="true"
       aria-label="Loading Dashboard"
       role="status"
-      className="w-full max-w-[1680px] mx-auto pb-16 space-y-6 select-none fade-in"
+      className="w-full max-w-[1680px] mx-auto pb-16 space-y-3 sm:space-y-5 select-none fade-in"
     >
-      {/* 1. Header: Greeting & Subtitle */}
-      <div className="pt-2 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1.5">
-          <Skeleton variant="rounded" className="h-8 sm:h-10 w-72 sm:w-96 max-w-full" />
-          <Skeleton variant="rounded" className="h-4 w-60 sm:w-80 max-w-full" />
-        </div>
+      {/* 1. Header: Single-Line Compact Greeting */}
+      <div className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 mb-2.5 sm:mb-3.5">
+        <Skeleton variant="rounded" className="h-6 w-52 sm:w-64 max-w-full" />
       </div>
 
       {/* 2. Top 3 Balanced Cards Grid (Today's Tasks, Today's Focus, Current Skills) */}

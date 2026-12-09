@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { useUpdate } from "../../hooks/useUpdate";
-import type { SimulationScenario } from "../../services/update/UpdateService";
+import { useTranslation } from "../../hooks/useTranslation";
+import { mapErrorToMessage, type SimulationScenario } from "../../services/update/UpdateService";
 import styles from "./update-popup.module.css";
 
 const ORB_SIZE = 42;
@@ -19,6 +20,7 @@ export default function UpdatePopup() {
     status,
     manifest,
     progress,
+    errorCode,
     errorMessageBn,
     requiresNewApk,
     isPopupOpen,
@@ -30,6 +32,9 @@ export default function UpdatePopup() {
     openApkDownload,
     simulateScenario,
   } = useUpdate();
+  const { lang } = useTranslation();
+  const isBn = lang === "bn";
+  const resolvedErrorMessage = errorCode ? mapErrorToMessage(errorCode, isBn) : errorMessageBn;
 
   const isNativeAndroid = Capacitor.isNativePlatform();
 
@@ -147,10 +152,10 @@ export default function UpdatePopup() {
               <span>v{manifest.version}</span>
             </div>
             <h2 id="focentia-ota-title" className={styles.title}>
-              নতুন আপডেট এসেছে
+              {isBn ? "নতুন আপডেট এসেছে" : "New Update Available"}
             </h2>
             <p className={styles.subtitle}>
-              ভার্সন {manifest.version} · {formatSizeMb(manifest.sizeBytes)} MB
+              {isBn ? `ভার্সন ${manifest.version}` : `Version ${manifest.version}`} · {formatSizeMb(manifest.sizeBytes)} MB
             </p>
           </div>
 
@@ -217,14 +222,14 @@ export default function UpdatePopup() {
                 <div className={styles.progressMeta}>
                   <span>
                     {isReady
-                      ? "আপডেট সম্পন্ন!"
+                      ? (isBn ? "আপডেট সম্পন্ন!" : "Update complete!")
                       : status === "verifying"
-                      ? "ফাইল যাচাই হচ্ছে (SHA-256)..."
+                      ? (isBn ? "ফাইল যাচাই হচ্ছে (SHA-256)..." : "Verifying file (SHA-256)...")
                       : status === "installing"
-                      ? "ইনস্টলার খোলা হচ্ছে..."
+                      ? (isBn ? "ইনস্টলার খোলা হচ্ছে..." : "Opening installer...")
                       : requiresNewApk
-                      ? "APK ডাউনলোড হচ্ছে..."
-                      : "আপডেট হচ্ছে..."}
+                      ? (isBn ? "APK ডাউনলোড হচ্ছে..." : "Downloading APK...")
+                      : (isBn ? "আপডেট হচ্ছে..." : "Updating...")}
                   </span>
                   <span className={styles.percentText}>{clampedProgress}%</span>
                 </div>
@@ -235,22 +240,26 @@ export default function UpdatePopup() {
           {/* Native APK Update Required Message */}
           {requiresNewApk && !isNativeAndroid && !isAwaitingInstallPermission && (
             <div className={styles.statusBanner}>
-              এই আপডেটের জন্য নতুন APK ডাউনলোড করতে হবে
+              {isBn
+                ? "এই আপডেটের জন্য নতুন APK ডাউনলোড করতে হবে"
+                : "This update requires downloading the latest APK"}
             </div>
           )}
 
           {isAwaitingInstallPermission && (
             <div className={styles.statusBanner}>
-              &apos;Allow from this source&apos; চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে
+              {isBn
+                ? "'Allow from this source' চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে"
+                : "Enable 'Allow from this source', then tap the button below to install"}
             </div>
           )}
 
           {/* Error Banner */}
           {isError && (
             <div className={`${styles.statusBanner} ${styles.statusError}`}>
-              <div className="font-semibold">আপডেট করা যায়নি</div>
-              {errorMessageBn && (
-                <div className="mt-0.5 text-[12px] opacity-90">{errorMessageBn}</div>
+              <div className="font-semibold">{isBn ? "আপডেট করা যায়নি" : "Update Failed"}</div>
+              {resolvedErrorMessage && (
+                <div className="mt-0.5 text-[12px] opacity-90">{resolvedErrorMessage}</div>
               )}
             </div>
           )}
@@ -258,7 +267,7 @@ export default function UpdatePopup() {
           {/* Ready Banner */}
           {isReady && (
             <div className={`${styles.statusBanner} ${styles.statusSuccess}`}>
-              আপডেট সম্পন্ন! অ্যাপ চালু হচ্ছে...
+              {isBn ? "আপডেট সম্পন্ন! অ্যাপ চালু হচ্ছে..." : "Update complete! Restarting app..."}
             </div>
           )}
 
@@ -271,14 +280,14 @@ export default function UpdatePopup() {
                   className={styles.primaryBtn}
                   onClick={() => void retryInstallStagedApk()}
                 >
-                  এখন ইনস্টল করো
+                  {isBn ? "এখন ইনস্টল করো" : "Install Now"}
                 </button>
                 <button
                   type="button"
                   className={styles.secondaryBtn}
                   onClick={openApkDownload}
                 >
-                  ব্রাউজার থেকে ডাউনলোড
+                  {isBn ? "ব্রাউজার থেকে ডাউনলোড" : "Download in Browser"}
                 </button>
               </>
             ) : isDownloading ? (
@@ -288,7 +297,7 @@ export default function UpdatePopup() {
                   className={styles.secondaryBtn}
                   onClick={runInBackground}
                 >
-                  ব্যাকগ্রাউন্ডে চালান
+                  {isBn ? "ব্যাকগ্রাউন্ডে চালান" : "Run in Background"}
                 </button>
               ) : null
             ) : isReady ? (
@@ -297,7 +306,7 @@ export default function UpdatePopup() {
                 className={styles.primaryBtn}
                 onClick={() => void applyAndRestart()}
               >
-                চালু করো
+                {isBn ? "চালু করো" : "Restart Now"}
               </button>
             ) : isError ? (
               <>
@@ -306,7 +315,7 @@ export default function UpdatePopup() {
                   className={styles.primaryBtn}
                   onClick={() => void startUpdate()}
                 >
-                  আবার চেষ্টা করুন
+                  {isBn ? "আবার চেষ্টা করুন" : "Try Again"}
                 </button>
                 {!isMandatory && (
                   <button
@@ -314,7 +323,7 @@ export default function UpdatePopup() {
                     className={styles.secondaryBtn}
                     onClick={postponeUpdate}
                   >
-                    পরে
+                    {isBn ? "পরে" : "Later"}
                   </button>
                 )}
               </>
@@ -325,7 +334,7 @@ export default function UpdatePopup() {
                   className={styles.primaryBtn}
                   onClick={openApkDownload}
                 >
-                  নতুন APK ডাউনলোড করুন
+                  {isBn ? "নতুন APK ডাউনলোড করুন" : "Download New APK"}
                 </button>
                 {!isMandatory && (
                   <button
@@ -333,7 +342,7 @@ export default function UpdatePopup() {
                     className={styles.secondaryBtn}
                     onClick={postponeUpdate}
                   >
-                    পরে
+                    {isBn ? "পরে" : "Later"}
                   </button>
                 )}
               </>
@@ -344,7 +353,9 @@ export default function UpdatePopup() {
                   className={styles.primaryBtn}
                   onClick={() => void startUpdate()}
                 >
-                  {requiresNewApk ? "আপডেট ইনস্টল করো" : "আপডেট নাও"}
+                  {requiresNewApk
+                    ? (isBn ? "আপডেট ইনস্টল করো" : "Install Update")
+                    : (isBn ? "আপডেট নাও" : "Update Now")}
                 </button>
                 {!isMandatory && (
                   <button
@@ -352,7 +363,7 @@ export default function UpdatePopup() {
                     className={styles.secondaryBtn}
                     onClick={postponeUpdate}
                   >
-                    পরে
+                    {isBn ? "পরে" : "Later"}
                   </button>
                 )}
               </>

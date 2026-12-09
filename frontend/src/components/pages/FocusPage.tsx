@@ -42,7 +42,7 @@ import { SetupSheet } from "../../features/focus/blocker/SetupSheet";
 import { AppPickerSheet } from "../../features/focus/blocker/AppPickerSheet";
 import { useBlocker } from "../../features/focus/blocker/useBlocker";
 import {
-  BLOCKER_STRINGS,
+  getBlockerStrings,
   formatFocusChipBlocked,
 } from "../../features/focus/blocker/blockerStrings";
 
@@ -62,7 +62,9 @@ export default function FocusPage() {
     registerFocusLock, 
     unregisterFocusLock 
   } = useAppContext();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const bLang = lang === "bn" ? "bn" : "en";
+  const blockerS = getBlockerStrings(bLang);
 
   const [focusTab, setFocusTab] = useState<"focus" | "timer">(() => {
     if (typeof window !== "undefined") {
@@ -102,7 +104,7 @@ export default function FocusPage() {
 
   const onRemoteFocusEndedRef = useRef<() => void>(() => {});
   const blocker = useBlocker({
-    onSaved: () => showToast(BLOCKER_STRINGS.savedToast, "success"),
+    onSaved: () => showToast(blockerS.savedToast, "success"),
     onFocusEndedFromBlockScreen: () => onRemoteFocusEndedRef.current(),
   });
   const blockerRef = useRef(blocker);
@@ -110,7 +112,7 @@ export default function FocusPage() {
   const reconciledNativeSessionRef = useRef<string | null>(null);
 
   const armedStatusText = blocker.isFocusBlockingReady
-    ? formatFocusChipBlocked(blocker.config.focusApps.length)
+    ? formatFocusChipBlocked(blocker.config.focusApps.length, bLang)
     : null;
 
   // Custom Task History (synced with Supabase state & local fallback)
@@ -824,7 +826,7 @@ export default function FocusPage() {
           <button
             type="button"
             onClick={() => setIsDeepFocus(false)}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
             aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             title={state.lang === "bn" ? "ফিরে যান" : "Back"}
           >
@@ -844,7 +846,7 @@ export default function FocusPage() {
           </h2>
 
           {selectedTask.category && (
-            <span className="text-xs px-3 py-1 rounded-full mb-6 border border-white/10 bg-white/5 text-zinc-400">
+            <span className="text-xs px-3 py-1 rounded-full mb-6 border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted-foreground)]">
               {selectedTask.category}
             </span>
           )}
@@ -984,7 +986,7 @@ export default function FocusPage() {
                     </button>
                     <button
                       onClick={() => setShowPauseModal(false)}
-                      className="w-full py-3 rounded-xl font-medium text-zinc-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                      className="w-full py-3 rounded-xl font-medium text-slate-700 bg-black/[0.04] border border-slate-200 hover:bg-black/[0.08] hover:text-slate-900 dark:text-zinc-300 dark:bg-white/5 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       {t.focus.stillPause}
                     </button>
@@ -1006,7 +1008,7 @@ export default function FocusPage() {
                     </button>
                     <button
                       onClick={handleConfirmPause}
-                      className="w-full py-3 rounded-xl font-medium text-zinc-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+                      className="w-full py-3 rounded-xl font-medium text-slate-700 bg-black/[0.04] border border-slate-200 hover:bg-black/[0.08] hover:text-slate-900 dark:text-zinc-300 dark:bg-white/5 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
                     >
                       {t.focus.pauseTimer}
                     </button>
@@ -1085,7 +1087,7 @@ export default function FocusPage() {
                       className="w-2 h-2 rounded-full bg-[var(--color-success)] shrink-0"
                     />
                   )}
-                  <span>{BLOCKER_STRINGS.pageTitle}</span>
+                  <span>{blockerS.pageTitle}</span>
                   <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
                 </button>
 
@@ -1504,7 +1506,7 @@ export default function FocusPage() {
                     <div className="mt-3 flex justify-center">
                       {blocker.isFocusBlockingReady ? (
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted-foreground)]">
-                          {formatFocusChipBlocked(blocker.config.focusApps.length)}
+                          {formatFocusChipBlocked(blocker.config.focusApps.length, bLang)}
                         </span>
                       ) : (
                         <button
@@ -1515,7 +1517,7 @@ export default function FocusPage() {
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
                         >
-                          <span>{BLOCKER_STRINGS.focusChipEnableBlocker}</span>
+                          <span>{blockerS.focusChipEnableBlocker}</span>
                         </button>
                       )}
                     </div>
@@ -1539,7 +1541,7 @@ export default function FocusPage() {
             <button
               type="button"
               onClick={handleSessionBack}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
               title={state.lang === "bn" ? "ফিরে যান" : "Back"}
               aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             >
@@ -1570,7 +1572,7 @@ export default function FocusPage() {
                   {selectedTask.name}
                 </h2>
                 {selectedTask.category && (
-                  <span className="inline-block text-xs px-3 py-0.5 rounded-full bg-white/5 border border-white/10 text-zinc-400">
+                  <span className="inline-block text-xs px-3 py-0.5 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted-foreground)]">
                     {selectedTask.category}
                   </span>
                 )}
@@ -1700,7 +1702,7 @@ export default function FocusPage() {
                       }}
                       className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
                     >
-                      <span>{BLOCKER_STRINGS.focusChipEnableBlocker}</span>
+                      <span>{blockerS.focusChipEnableBlocker}</span>
                     </button>
                   </div>
                 ) : null}
@@ -1798,7 +1800,7 @@ export default function FocusPage() {
             <button
               type="button"
               onClick={handleSessionBack}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
               title={state.lang === "bn" ? "ফিরে যান" : "Back"}
               aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             >

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useTranslation } from "@/hooks/useTranslation";
 import { onboardingStorage } from "@/services/onboardingStorage";
 import { userService } from "@/services/userService";
 import styles from "./onboarding.module.css";
@@ -19,6 +20,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 }) => {
   const router = useRouter();
   const { user } = useAuth();
+  const { lang } = useTranslation();
+  const isBn = lang === "bn";
   const [isExiting, setIsExiting] = useState(false);
 
   // Lock document scrolling while onboarding screen is open & prefetch login
@@ -63,10 +66,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   return (
     <div
-      className={`${styles.onboardingRoot} ${isExiting ? styles.isExiting : ""}`}
+      className={`${styles.onboardingRoot} ${isExiting ? styles.isExiting : ""} ${isBn ? "font-bengali" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Welcome to Focentia"
+      aria-label={isBn ? "Focentia-তে স্বাগতম" : "Welcome to Focentia"}
     >
       {/* Background Gradient Atmosphere */}
       <div className={styles.backgroundAtmosphere} aria-hidden="true" />
@@ -78,20 +81,34 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
         {/* Text Block: Headline, Accent Line, Subtitle */}
         <div className={styles.textBlock}>
-          <h1 className={styles.headline}>
-            <span className={styles.headlineLine}>PLAN,</span>
-            <span className={styles.headlineLine}>FOCUS &amp;</span>
-            <span className={styles.headlineLine}>GROW</span>
-            <span className={styles.withFocentiaLine}>
-              <span className={styles.withWord}>WITH </span>
-              <span className={styles.focentiaWord}>FOCENTIA</span>
-            </span>
-          </h1>
+          {isBn ? (
+            <h1 className={styles.headline}>
+              <span className={styles.headlineLine}>পরিকল্পনা,</span>
+              <span className={styles.headlineLine}>মনোযোগ ও</span>
+              <span className={styles.headlineLine}>এগিয়ে চলা</span>
+              <span className={styles.withFocentiaLine}>
+                <span className={styles.focentiaWord}>FOCENTIA</span>
+                <span className={styles.withWord}>-এর সাথে</span>
+              </span>
+            </h1>
+          ) : (
+            <h1 className={styles.headline}>
+              <span className={styles.headlineLine}>PLAN,</span>
+              <span className={styles.headlineLine}>FOCUS &amp;</span>
+              <span className={styles.headlineLine}>GROW</span>
+              <span className={styles.withFocentiaLine}>
+                <span className={styles.withWord}>WITH </span>
+                <span className={styles.focentiaWord}>FOCENTIA</span>
+              </span>
+            </h1>
+          )}
 
           <div className={styles.accentLine} aria-hidden="true" />
 
           <p className={styles.subtitle}>
-            Plan your day, focus deeply, track your progress, and keep your notes and ideas organized—all in one place.
+            {isBn
+              ? "দিনটা গুছিয়ে প্ল্যান করো, গভীর মনোযোগে কাজ করো, উন্নতি ট্র্যাক করো এবং সব নোট আর আইডিয়া রাখো এক জায়গাতেই।"
+              : "Plan your day, focus deeply, track your progress, and keep your notes and ideas organized—all in one place."}
           </p>
         </div>
 
@@ -101,9 +118,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             type="button"
             className={styles.getStartedButton}
             onClick={handleGetStarted}
-            aria-label="Get Started"
+            aria-label={isBn ? "শুরু করুন" : "Get Started"}
           >
-            <span className={styles.buttonText}>Get Started</span>
+            <span className={styles.buttonText}>{isBn ? "শুরু করুন" : "Get Started"}</span>
             <div className={styles.buttonIconCircle} aria-hidden="true">
               <ArrowUpRight className={styles.arrowIcon} strokeWidth={2.5} />
             </div>

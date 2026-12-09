@@ -35,6 +35,7 @@ import { useNotificationCenter } from "../../hooks/useNotificationCenter";
 import { getLocalDateString } from "../../services/taskService";
 import { formatTimeRange } from "../../utils/timeUtils";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
+import { resolveIsLightTheme } from "../../utils/resolveTheme";
 import { DashboardSkeleton } from "../ui/skeleton";
 import GloryCheckIcon from "../ui/GloryCheckIcon";
 import UpdateNavButton from "../update/UpdateNavButton";
@@ -63,23 +64,88 @@ interface SkillDisplay {
   iconBg: string;
 }
 
-function greetingText(name: string, lang?: string) {
+const HONORIFIC_PREFIXES = new Set([
+  "md",
+  "md.",
+  "mohammad",
+  "muhammad",
+  "mohammed",
+  "mr",
+  "mr.",
+  "mrs",
+  "mrs.",
+  "ms",
+  "ms.",
+  "dr",
+  "dr.",
+  "মোঃ",
+  "মো.",
+  "মোহাম্মদ",
+  "মুহাম্মদ",
+]);
+
+/**
+ * Extracts a clean, single-word short nickname from a display name or email prefix
+ * so the one-line greeting never overflows or shows "..." dots.
+ */
+function extractShortNickname(rawInput: string | undefined | null, lang?: string): string {
+  const fallback = lang === "bn" ? "চ্যাম্পিয়ন" : "Champion";
+  if (!rawInput) return fallback;
+
+  // Replace email/handle separators with spaces and strip trailing digits
+  const normalized = rawInput
+    .split("@")[0]
+    .replace(/[._-]+/g, " ")
+    .trim();
+
+  if (!normalized) return fallback;
+
+  const parts = normalized.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return fallback;
+
+  // Skip common prefixes like "Md." / "Mohammad" when another name word follows
+  let chosen = parts[0];
+  if (parts.length > 1 && HONORIFIC_PREFIXES.has(chosen.toLowerCase())) {
+    chosen = parts[1];
+  }
+
+  // Strip trailing numbers from email-derived handles (e.g. "fahim1617" -> "fahim")
+  const withoutTrailingDigits = chosen.replace(/\d+$/, "");
+  if (withoutTrailingDigits.length >= 2) {
+    chosen = withoutTrailingDigits;
+  }
+
+  // Keep a short single nickname word (max 12 chars, no ellipsis dots)
+  if (chosen.length > 12) {
+    chosen = chosen.slice(0, 12);
+  }
+
+  // Capitalize first letter if Latin lowercase
+  if (/^[a-z]/.test(chosen)) {
+    chosen = chosen.charAt(0).toUpperCase() + chosen.slice(1);
+  }
+
+  return chosen || fallback;
+}
+
+function greetingText(rawName: string, lang?: string) {
   const hour = new Date().getHours();
-  if (lang === 'bn') {
+  const nickname = extractShortNickname(rawName, lang);
+  if (lang === "bn") {
     let timeGreeting = "শুভ সন্ধ্যা";
-    if (hour < 12) timeGreeting = "শুভ সকাল";
-    else if (hour < 17) timeGreeting = "শুভ অপরাহ্ন";
-    else if (hour < 21) timeGreeting = "শুভ সন্ধ্যা";
+    if (hour >= 4 && hour < 12) timeGreeting = "শুভ সকাল";
+    else if (hour >= 12 && hour < 17) timeGreeting = "শুভ দুপুর";
+    else if (hour >= 17 && hour < 21) timeGreeting = "শুভ সন্ধ্যা";
     else timeGreeting = "শুভ রাত্রি";
-    return `${timeGreeting}, ${name.split(" ")[0]}`;
+    return `${timeGreeting}, ${nickname}`;
   }
   let timeGreeting = "Good Evening";
-  if (hour < 12) timeGreeting = "Good Morning";
-  else if (hour < 17) timeGreeting = "Good Afternoon";
-  else if (hour < 21) timeGreeting = "Good Evening";
+  if (hour >= 4 && hour < 12) timeGreeting = "Good Morning";
+  else if (hour >= 12 && hour < 17) timeGreeting = "Good Afternoon";
+  else if (hour >= 17 && hour < 21) timeGreeting = "Good Evening";
   else timeGreeting = "Good Night";
 
-  return `${timeGreeting}, ${name.split(" ")[0]}`;
+  return `${timeGreeting}, ${nickname}`;
 }
 
 function formatMinutes(totalMins: number): string {
@@ -121,17 +187,21 @@ export default function DashboardPage() {
   const { t } = useTranslation();
   const today = getLocalDateString();
 
-  const isLight = state.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state.theme?.mode);
   const toggleTheme = (e?: React.MouseEvent<HTMLElement>) => {
     const newMode = isLight ? "dark" : "light";
-    toggleThemeWithCircularTransition(e, () => {
-      updateState({
-        theme: {
-          ...state.theme,
-          mode: newMode,
-        },
-      });
-    });
+    toggleThemeWithCircularTransition(
+      e,
+      () => {
+        updateState({
+          theme: {
+            ...state.theme,
+            mode: newMode,
+          },
+        });
+      },
+      newMode
+    );
   };
 
   const [progressView, setProgressView] = useState<ProgressView>("weekly");
@@ -143,12 +213,13 @@ export default function DashboardPage() {
 
   // Dynamic user display name
   const userName = useMemo(() => {
-    return (
-      user?.displayName ||
-      user?.identifier?.split("@")[0] ||
-      "Champion"
-    );
-  }, [user]);
+    const raw =
+      user?.displayName?.trim() ||
+      user?.identifier?.split("@")[0]?.trim() ||
+      "";
+    if (raw) return raw;
+    return state.lang === "bn" ? "চ্যাম্পিয়ন" : "Champion";
+  }, [user, state.lang]);
 
   // Dynamic 7-day Weekly Data (Ending Today)
   const weeklyData = useMemo(() => {
@@ -525,19 +596,16 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
+  const fullGreeting = greetingText(userName, state.lang);
+
   return (
-    <main className="w-full max-w-[1600px] mx-auto pb-4 md:pb-6 space-y-4 sm:space-y-6 text-foreground select-none">
-      {/* Top Header: Clean, dynamic greeting with NO emojis */}
-      <header className="pt-1 px-0.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-6 md:mb-8">
-        <div>
-          <h1 className="text-[26px] sm:text-[28px] md:text-[32px] font-bold tracking-tight text-foreground leading-[1.2] break-words">
-            {greetingText(userName, state.lang)}
-          </h1>
-          <p className="mt-1.5 sm:mt-2 text-xs sm:text-sm md:text-[15px] text-muted-foreground font-normal leading-relaxed">
-            {state.lang === 'bn' ? "আপনার আজকের মনোযোগ আগামীকালের ভবিষ্যৎ তৈরি করে।" : "Your focus today builds your future tomorrow."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 sm:gap-2.5 self-start sm:self-auto sm:pt-0.5 md:pt-1">
+    <main className="w-full max-w-[1600px] mx-auto pb-4 md:pb-6 space-y-3 sm:space-y-5 text-foreground select-none">
+      {/* Top Header: Single-line compact dynamic greeting (no subtitle) */}
+      <header className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 mb-2.5 sm:mb-3.5">
+        <h1 className="dashboard-greeting min-w-0 flex-1 text-foreground overflow-hidden">
+          {fullGreeting}
+        </h1>
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {/* In-App OTA Update Button (PC top bar, shown when update is postponed) */}
           <UpdateNavButton compact className="hidden sm:inline-flex" />
 

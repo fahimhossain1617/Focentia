@@ -117,18 +117,18 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
   return (
     <div className="motion-page w-full max-w-3xl mx-auto px-4 sm:px-6 pt-1 pb-16">
       {/* ── Top Section: Heading, Category Buttons, Writing Box ── */}
-      <div className="w-full mb-10 isolate">
-        <div className="mb-7 text-center mt-0">
-          <h1 className="text-2xl md:text-3xl lg:text-4xl font-bold tracking-tight text-foreground mb-2">
+      <div className="w-full mb-6 isolate">
+        <div className="mb-3.5 text-center mt-0">
+          <h1 className="compact-page-heading text-xl sm:text-2xl font-semibold tracking-tight text-foreground mb-1">
             {t.myMind.title}
           </h1>
-          <p className="text-sm font-normal text-muted-foreground">
+          <p className="text-xs sm:text-sm font-normal text-muted-foreground">
             {t.myMind.subtitle}
           </p>
         </div>
 
         {/* Category Tabs - Centered row with smooth horizontal scroll if needed */}
-        <div className="flex items-center justify-center gap-2 sm:gap-2.5 mb-7 overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
+        <div className="flex items-center justify-center gap-2 sm:gap-2.5 mb-4 overflow-x-auto no-scrollbar py-1 whitespace-nowrap">
           <button 
             type="button"
             onClick={() => setActiveMode('mind')} 

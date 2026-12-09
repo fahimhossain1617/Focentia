@@ -69,6 +69,15 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Allow direct app preview on localhost/127.0.0.1 during local development
+  const host = request.nextUrl.hostname;
+  if (
+    process.env.NODE_ENV === "development" &&
+    (host === "localhost" || host === "127.0.0.1")
+  ) {
+    return NextResponse.next();
+  }
+
   // Redirect all web app routes (/app, /admin, /supervisor, /login, /signup, /verify, /reset-pin, demos, etc.)
   return NextResponse.redirect(new URL("/download", request.url));
 }

@@ -282,3 +282,65 @@
   height: 20px;
   color: #FFFFFF;
 }
+
+/* ==========================================================================
+   LIGHT MODE THEME (Default for new users)
+   ========================================================================== */
+:global(html.light) .onboardingRoot,
+:global(html[data-theme="light"]) .onboardingRoot {
+  background-color: #F3F7FC;
+}
+
+:global(html.light) .backgroundAtmosphere,
+:global(html[data-theme="light"]) .backgroundAtmosphere {
+  background:
+    radial-gradient(ellipse 120% 80% at 85% 12%, rgba(91, 141, 239, 0.16) 0%, rgba(91, 141, 239, 0.06) 40%, transparent 75%),
+    radial-gradient(ellipse 90% 70% at 12% 20%, rgba(34, 58, 94, 0.08) 0%, transparent 70%),
+    #F3F7FC;
+}
+
+:global(html.light) .headline,
+:global(html[data-theme="light"]) .headline {
+  color: #0F172A;
+}
+
+:global(html.light) .withWord,
+:global(html[data-theme="light"]) .withWord {
+  color: #223A5E;
+}
+
+:global(html.light) .focentiaWord,
+:global(html[data-theme="light"]) .focentiaWord {
+  background: linear-gradient(90deg, #1E3A8A 0%, #2563EB 50%, #3B82F6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+:global(html.light) .accentLine,
+:global(html[data-theme="light"]) .accentLine {
+  background: linear-gradient(90deg, #223A5E 0%, #5B8DEF 68%, transparent 100%);
+}
+
+:global(html.light) .subtitle,
+:global(html[data-theme="light"]) .subtitle {
+  color: #475569;
+}
+
+:global(html.light) .getStartedButton,
+:global(html[data-theme="light"]) .getStartedButton,
+:global(html.light) .getStartedButton:hover,
+:global(html.light) .getStartedButton:active,
+:global(html.light) .getStartedButton:focus,
+:global(html[data-theme="light"]) .getStartedButton:hover,
+:global(html[data-theme="light"]) .getStartedButton:active,
+:global(html[data-theme="light"]) .getStartedButton:focus {
+  background: #223A5E;
+  border-color: #223A5E;
+  box-shadow: 0 8px 24px rgba(34, 58, 94, 0.18);
+}
+
+:global(html.light) .buttonIconCircle,
+:global(html[data-theme="light"]) .buttonIconCircle {
+  background: #3B82F6;
+}

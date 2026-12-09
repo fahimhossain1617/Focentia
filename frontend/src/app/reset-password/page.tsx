@@ -616,7 +616,7 @@ function ResetPasswordContent() {
         {/* Live Password Strength Meter */}
         {password.length > 0 && (
           <div className="mb-3 px-1">
-            <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden mt-1.5">
+            <div className="w-full bg-slate-200 dark:bg-white/10 rounded-full h-1.5 overflow-hidden mt-1.5">
               <div
                 className="h-full transition-all duration-300 rounded-full"
                 style={{

@@ -17,13 +17,29 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 **MANDATORY APK & UPDATE RULE:** Before ANY task, update, or git push, read `APK_DISTRIBUTION_RULES.md` fully and follow every rule in it. These rules are permanent. If a rule ever needs to be broken, obtain explicit permission from the owner first.
 
 From this point forward, every AI agent working on this codebase MUST operate using:
-`AGENTS.md` + `APK_DISTRIBUTION_RULES.md` + `.agent/*`
+`AGENTS.md` + `APK_DISTRIBUTION_RULES.md` + `PROJECT_RULES.md` + `.agent/*` + `.agents/*`
 as the authoritative, permanent project-control system.
 
 - Never rely solely on conversational memory.
 - Never assume that previous AI conversations are still available.
 - Never assume that code existence means functionality works.
 - Never claim successful completion without evidence.
+
+---
+
+## PROJECT IDENTITY & VERIFIED STACK
+
+- **Product:** **Focentia** (internal package/DB identifiers also use `FocusForge`) — Local-first, E2EE personal productivity & AI workspace (daily planner, tasks, habit routines, notes, mind capture, diary, deep focus timer, distraction blocker, learning hub).
+- **Platform Strategy (App-Only):** Distributed as a signed Android APK (`com.focentia.app`) from `https://focentia.vercel.app/download`. Public web routes (`/app`, `/admin`, `/login`, `/signup`, `/verify`) redirect to `/download`; `/`, `/download`, `/privacy`, `/terms`, `/version.json`, `/downloads/*`, and `/api/*` remain active.
+- **Verified Stack:**
+  - **Frontend / Mobile Shell:** Next.js `16.5.1` (App Router + `CAPACITOR_BUILD=true` static export), React `19.2.8`, TypeScript `5`, Tailwind CSS `v4`, Capacitor `8.6.3` (`frontend/android/`, Kotlin + Gradle).
+  - **Dual Backend:** Next.js Serverless Catch-All (`frontend/src/app/api/[...path]/route.ts`) + `/api/transcribe`, and companion Express `5.2.1` server (`backend/src/server.ts`, WebSocket ASR).
+  - **Database & Auth:** PostgreSQL via `pg.Pool` on Supabase, Supabase Auth (`@supabase/supabase-js` `2.115.0`), 24 immutable migrations (`supabase/migrations/001`–`024`), local IndexedDB (`dexie` `4.4.6`, `focusforge_local_v3`) + Web Crypto AES-256-GCM E2EE sync.
+  - **AI & Speech:** Google Gemini (`@google/genai` `2.21.0`) + Groq Whisper (`whisper-large-v3` via `POST /api/transcribe`).
+- **Modular Rules & Skills (Progressive Disclosure):**
+  - Domain rules live in `.agents/rules/*.md` (activated via `always_on`, `glob`, or `model_decision`).
+  - Specialized multi-step workflows live in `.agents/skills/<name>/SKILL.md` (`project-analysis`, `implementation-planning`, `code-review`, `security-audit`, `debugging`, `testing-qa`, `frontend-ui-review`, `database-api-review`, `performance-analysis`, `release-readiness`). Activate only the skills relevant to the current task.
+  - Engineering workflow & baseline docs live in `docs/engineering/` alongside `.agent/` project memory.
 
 ---
 

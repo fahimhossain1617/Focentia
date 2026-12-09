@@ -250,11 +250,12 @@ class FocentiaNativePlugin : Plugin() {
 
             val opened = launchFirstAvailableIntent(listOf(highlighted, plain))
             if (opened) {
+                val isBn = store.loadConfig().language == "bn"
                 mainHandler.post {
                     try {
                         Toast.makeText(
                             context.applicationContext,
-                            "Focentia খুঁজে চালু করো",
+                            if (isBn) "Focentia খুঁজে চালু করো" else "Find Focentia and turn it on",
                             Toast.LENGTH_LONG
                         ).show()
                     } catch (_: Throwable) {

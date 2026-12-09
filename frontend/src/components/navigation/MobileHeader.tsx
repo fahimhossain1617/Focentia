@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppContext } from "../../context/AppContext";
+import { resolveIsLightTheme } from "../../utils/resolveTheme";
 import { useAuth } from "../../context/AuthContext";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 import { useTranslation } from "../../hooks/useTranslation";
@@ -51,7 +52,7 @@ export default function MobileHeader() {
   const menuRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
-  const isLight = state.theme?.mode === "light";
+  const isLight = resolveIsLightTheme(state.theme?.mode);
   const logoSrc = isLight ? "/logo-light.png" : "/logo.png";
   const isBn = state.lang === "bn";
   const isGuestMode = !user || isGuest;

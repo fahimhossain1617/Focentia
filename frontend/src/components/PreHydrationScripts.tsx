@@ -20,7 +20,7 @@ export default function PreHydrationScripts() {
         <script
           id="ff-theme-prehydration"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('focusforge_theme');var isDark=true;if(t){if(t==='light'){isDark=false;}else if(t==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=true;}}else{var d=localStorage.getItem('focusforge_data');if(d){var s=JSON.parse(d);if(s&&s.theme&&s.theme.mode){if(s.theme.mode==='light'){isDark=false;}else if(s.theme.mode==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=true;}}else{isDark=true;}}else{isDark=true;}}var root=document.documentElement;var themeHex=isDark?'#090c19':'#F3F7FC';if(isDark){root.dataset.theme='dark';root.classList.add('dark');root.classList.remove('light');root.style.colorScheme='dark';}else{root.dataset.theme='light';root.classList.remove('dark');root.classList.add('light');root.style.colorScheme='light';}var metaTheme=document.getElementById('ff-theme-color');if(metaTheme){metaTheme.setAttribute('content',themeHex);}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('focusforge_theme');var isDark=false;if(t){if(t==='dark'){isDark=true;}else if(t==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}else{var d=localStorage.getItem('focusforge_data');if(d){var s=JSON.parse(d);if(s&&s.theme&&s.theme.mode){if(s.theme.mode==='dark'){isDark=true;}else if(s.theme.mode==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}}}var root=document.documentElement;var savedLang=localStorage.getItem('focusforge_lang');if(savedLang==='bn'||savedLang==='en'){root.lang=savedLang;}var themeHex=isDark?'#090c19':'#F3F7FC';if(isDark){root.dataset.theme='dark';root.classList.add('dark');root.classList.remove('light');root.style.colorScheme='dark';}else{root.dataset.theme='light';root.classList.remove('dark');root.classList.add('light');root.style.colorScheme='light';}var metaTheme=document.getElementById('ff-theme-color');if(metaTheme){metaTheme.setAttribute('content',themeHex);}}catch(e){}})();`,
           }}
         />
 
@@ -32,20 +32,20 @@ export default function PreHydrationScripts() {
                 margin: 0;
                 padding: 0;
               }
-              html.light, html.light body, html[data-theme="light"], html[data-theme="light"] body {
+              html.light, html.light body, html[data-theme="light"], html[data-theme="light"] body, html:not(.dark), html:not(.dark) body {
                 background: #F3F7FC !important;
                 background-color: #F3F7FC !important;
                 color-scheme: light;
               }
-              html.dark, html.dark body, html:not(.light), html:not(.light) body {
+              html.dark, html.dark body, html[data-theme="dark"], html[data-theme="dark"] body {
                 background: #090c19 !important;
                 background-color: #090c19 !important;
                 color-scheme: dark;
               }
-              html.light #ff-boot-layer, html[data-theme="light"] #ff-boot-layer {
+              html.light #ff-boot-layer, html[data-theme="light"] #ff-boot-layer, html:not(.dark) #ff-boot-layer {
                 background-color: #F3F7FC !important;
               }
-              html.dark #ff-boot-layer, html:not(.light) #ff-boot-layer {
+              html.dark #ff-boot-layer, html[data-theme="dark"] #ff-boot-layer {
                 background-color: #090c19 !important;
               }
             `,
@@ -145,7 +145,7 @@ export default function PreHydrationScripts() {
                 inset: 0;
                 width: 100vw;
                 height: 100dvh;
-                background-color: #090c19;
+                background-color: #F3F7FC;
                 z-index: 999999;
                 display: flex;
                 align-items: center;

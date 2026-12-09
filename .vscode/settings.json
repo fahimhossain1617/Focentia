@@ -1,5 +1,14 @@
 {
   "css.lint.unknownAtRules": "ignore",
   "github-actions.validation.enabled": false,
-  "java.configuration.updateBuildConfiguration": "automatic"
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "python.testing.unittestArgs": [
+    "-v",
+    "-s",
+    "./backend",
+    "-p",
+    "*_test.py"
+  ],
+  "python.testing.pytestEnabled": false,
+  "python.testing.unittestEnabled": true
 }

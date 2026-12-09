@@ -161,6 +161,7 @@ object BlockerJsonCodec {
         obj.put("schedules", schedArr)
         obj.put("unblockDuringBreaks", cfg.unblockDuringBreaks)
         obj.put("strictMode", cfg.strictMode)
+        obj.put("language", if (cfg.language == "bn") "bn" else "en")
 
         cfg.theme?.let { t ->
             obj.put(
@@ -184,6 +185,7 @@ object BlockerJsonCodec {
         val alwaysApps = readStringSet(obj.optJSONArray("alwaysApps"))
         val unblockDuringBreaks = obj.optBoolean("unblockDuringBreaks", false)
         val strictMode = obj.optBoolean("strictMode", false)
+        val language = if (obj.optString("language", "en") == "bn") "bn" else "en"
 
         val schedules = mutableListOf<BlockSchedule>()
         val schedArr = obj.optJSONArray("schedules")
@@ -233,6 +235,7 @@ object BlockerJsonCodec {
             schedules = schedules,
             unblockDuringBreaks = unblockDuringBreaks,
             strictMode = strictMode,
+            language = language,
             theme = theme,
         )
     }

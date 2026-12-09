@@ -404,14 +404,29 @@ class NotificationService {
     return `focusforge-${notifId}`;
   }
 
+  private isBanglaActive(): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+      const stored = localStorage.getItem("focusforge_lang");
+      if (stored === "bn") return true;
+      if (stored === "en") return false;
+      return document.documentElement.lang === "bn";
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Build native Android/Web Notification Actions matching the semantic category
    */
   private buildNativeActions(payload: NotificationPayload): Array<{ action: string; title: string; icon?: string }> {
+    const isBn = this.isBanglaActive();
+    const dismissLabel = isBn ? "বাদ দিন" : "Dismiss";
+
     if (payload.actions && payload.actions.length > 0) {
       return payload.actions.slice(0, 2).map((a) => ({
         action: a.action || a.label || "view",
-        title: a.title || a.label || "View",
+        title: a.title || a.label || (isBn ? "দেখুন" : "View"),
         icon: a.icon,
       }));
     }
@@ -420,44 +435,44 @@ class NotificationService {
     switch (category) {
       case "daily_plan":
         return [
-          { action: "view_plan", title: "View Plan" },
-          { action: "dismiss", title: "Dismiss" },
+          { action: "view_plan", title: isBn ? "প্ল্যান দেখুন" : "View Plan" },
+          { action: "dismiss", title: dismissLabel },
         ];
       case "focus_reminder":
         return [
-          { action: "start_focus", title: "Start Focus" },
-          { action: "dismiss", title: "Dismiss" },
+          { action: "start_focus", title: isBn ? "ফোকাস শুরু" : "Start Focus" },
+          { action: "dismiss", title: dismissLabel },
         ];
       case "task_start":
       case "task_pre_reminder":
       case "task_incomplete":
         return [
-          { action: "open_task", title: "Open Task" },
-          { action: "dismiss", title: "Dismiss" },
+          { action: "open_task", title: isBn ? "কাজ খুলুন" : "Open Task" },
+          { action: "dismiss", title: dismissLabel },
         ];
       case "skill_reminder":
         return [
-          { action: "open_learning", title: "Practice" },
-          { action: "dismiss", title: "Dismiss" },
+          { action: "open_learning", title: isBn ? "অনুশীলন" : "Practice" },
+          { action: "dismiss", title: dismissLabel },
         ];
       case "diary_reminder":
         return [
-          { action: "open_diary", title: "Open Diary" },
-          { action: "dismiss", title: "Dismiss" },
+          { action: "open_diary", title: isBn ? "ডায়েরি খুলুন" : "Open Diary" },
+          { action: "dismiss", title: dismissLabel },
         ];
       case "task_completed":
       case "focus_completed":
       case "streak_milestone":
         return [
-          { action: "view_stats", title: "View Progress" },
+          { action: "view_stats", title: isBn ? "অগ্রগতি দেখুন" : "View Progress" },
         ];
       case "break_time":
         return [
-          { action: "dismiss", title: "Dismiss" },
+          { action: "dismiss", title: dismissLabel },
         ];
       default:
         return payload.actionRoute
-          ? [{ action: "open_route", title: "Open" }, { action: "dismiss", title: "Dismiss" }]
+          ? [{ action: "open_route", title: isBn ? "খুলুন" : "Open" }, { action: "dismiss", title: dismissLabel }]
           : [];
     }
   }
