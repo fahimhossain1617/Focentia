@@ -133,7 +133,7 @@ const nextConfig: NextConfig = {
               ],
             },
             {
-              source: "/downloads/:apkFile(Focentia-.*\\.apk)",
+              source: "/downloads/:apkFile((?:Focentia-|focentia-v).*\\.apk)",
               headers: [
                 {
                   key: "Content-Type",
@@ -190,6 +190,14 @@ const nextConfig: NextConfig = {
                   value: "nosniff",
                 },
               ],
+            },
+          ];
+        },
+        async rewrites() {
+          return [
+            {
+              source: "/downloads/focentia-v:ver.apk",
+              destination: "/downloads/Focentia-:ver.apk",
             },
           ];
         },

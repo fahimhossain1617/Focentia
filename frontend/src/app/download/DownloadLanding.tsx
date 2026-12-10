@@ -356,7 +356,9 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
             <p className="dl-meta-line">
               {copy.hero.metaLine(
                 config.version,
+                config.buildNumber,
                 config.sizeMB,
+                config.sizeBytes,
                 config.minAndroid,
                 formattedDate
               )}
@@ -520,8 +522,24 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
                 </div>
                 <code className="dl-hash-code">{config.certFingerprint}</code>
               </div>
+
+              <p className="dl-quiet-note">
+                {copy.verify.howToVerify(config.apkFileName)}
+              </p>
             </div>
           )}
+        </section>
+
+        {/* 7B. Privacy Note */}
+        <section
+          className="dl-section dl-container-prose dl-reveal"
+          data-reveal=""
+          aria-labelledby="dl-privacy-heading"
+        >
+          <h2 id="dl-privacy-heading" className="dl-section-heading">
+            {copy.privacyNote.heading}
+          </h2>
+          <p className="dl-quiet-note">{copy.privacyNote.body}</p>
         </section>
 
         {/* 8. Minimal Footer */}

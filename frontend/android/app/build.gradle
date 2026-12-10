@@ -53,22 +53,26 @@ android {
 
     def keystorePropertiesFile = rootProject.file('keystore.properties')
     def keystoreProps = new Properties()
-    def hasReleaseKeystore = false
+    def storeFilePath = System.getenv('FOCENTIA_KEYSTORE_FILE') ?: ''
+    def storePasswordVal = System.getenv('FOCENTIA_KEYSTORE_PASSWORD') ?: ''
+    def keyAliasVal = System.getenv('FOCENTIA_KEY_ALIAS') ?: ''
+    def keyPasswordVal = System.getenv('FOCENTIA_KEY_PASSWORD') ?: ''
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.withInputStream { keystoreProps.load(it) }
-        def storeFilePath = keystoreProps.getProperty('storeFile')
-        if (storeFilePath && file(storeFilePath).exists()) {
-            hasReleaseKeystore = true
-        }
+        if (!storeFilePath) storeFilePath = keystoreProps.getProperty('storeFile') ?: ''
+        if (!storePasswordVal) storePasswordVal = keystoreProps.getProperty('storePassword') ?: ''
+        if (!keyAliasVal) keyAliasVal = keystoreProps.getProperty('keyAlias') ?: ''
+        if (!keyPasswordVal) keyPasswordVal = keystoreProps.getProperty('keyPassword') ?: ''
     }
+    def hasReleaseKeystore = storeFilePath && file(storeFilePath).exists() && storePasswordVal && keyAliasVal && keyPasswordVal
 
     signingConfigs {
         if (hasReleaseKeystore) {
             release {
-                storeFile file(keystoreProps.getProperty('storeFile'))
-                storePassword keystoreProps.getProperty('storePassword')
-                keyAlias keystoreProps.getProperty('keyAlias')
-                keyPassword keystoreProps.getProperty('keyPassword')
+                storeFile file(storeFilePath)
+                storePassword storePasswordVal
+                keyAlias keyAliasVal
+                keyPassword keyPasswordVal
                 enableV1Signing true
                 enableV2Signing true
                 enableV3Signing true

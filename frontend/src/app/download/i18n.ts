@@ -13,7 +13,14 @@ export interface DownloadCopy {
     tagline: string;
     description: string;
     downloadLabel: (sizeMB: number) => string;
-    metaLine: (version: string, sizeMB: number, minAndroid: string, date: string) => string;
+    metaLine: (
+      version: string,
+      buildNumber: number,
+      sizeMB: number,
+      sizeBytes: number,
+      minAndroid: string,
+      date: string
+    ) => string;
   };
   features: {
     heading: string;
@@ -39,8 +46,13 @@ export interface DownloadCopy {
     toggleLabel: string;
     apkShaLabel: string;
     certShaLabel: string;
+    howToVerify: (fileName: string) => string;
     copyLabel: string;
     copiedLabel: string;
+  };
+  privacyNote: {
+    heading: string;
+    body: string;
   };
   footer: {
     privacy: string;
@@ -62,10 +74,10 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
       title: "Focentia",
       tagline: "Plan. Focus. Grow — privately.",
       description:
-        "A calm, local-first study and productivity companion for Android with Glory AI.",
+        "A calm, local-first study and productivity app for Android — combining your daily planner, focus timer with Distraction Blocker, notes, diary, and Glory AI mentor.",
       downloadLabel: (sizeMB) => `Download APK · ${sizeMB.toFixed(2)} MB`,
-      metaLine: (version, sizeMB, minAndroid, date) =>
-        `v${version} · ${sizeMB.toFixed(2)} MB · ${minAndroid} · ${date}`,
+      metaLine: (version, buildNumber, sizeMB, sizeBytes, minAndroid, date) =>
+        `v${version} (build ${buildNumber}) · ${sizeMB.toFixed(2)} MB (${sizeBytes.toLocaleString("en-US")} bytes) · ${minAndroid} · ${date}`,
     },
     features: {
       heading: "What is Focentia",
@@ -105,11 +117,17 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
         "If you installed an earlier test build, uninstall it first — unsynced local data will be lost.",
     },
     verify: {
-      toggleLabel: "Verify download",
+      toggleLabel: "Verify download & checksum",
       apkShaLabel: "APK SHA-256",
       certShaLabel: "Signer certificate fingerprint",
+      howToVerify: (fileName) =>
+        `How to verify: run sha256sum ${fileName} (Linux/macOS/Termux) or Get-FileHash ${fileName} -Algorithm SHA256 (Windows PowerShell) and confirm the output matches the APK SHA-256 above.`,
       copyLabel: "Copy",
       copiedLabel: "Copied",
+    },
+    privacyNote: {
+      heading: "Privacy at a glance",
+      body: "Local-first by design: your tasks, notes, diary, mind space, learning logs, and blocker rules live on your device in IndexedDB. Optional cross-device sync is end-to-end encrypted on your device (AES-256-GCM) before anything leaves your phone — our servers store only your account login and opaque encrypted sync blobs, while Glory AI and voice dictation transmit only the prompt or audio clip you actively send.",
     },
     footer: {
       privacy: "Privacy Policy",
@@ -129,10 +147,10 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
       title: "Focentia",
       tagline: "পরিকল্পনা, মনোযোগ ও উন্নতি — সম্পূর্ণ ব্যক্তিগতভাবে।",
       description:
-        "পড়াশোনা ও দৈনন্দিন কাজের জন্য Glory AI-সমৃদ্ধ শান্ত, লোকাল-ফার্স্ট অ্যান্ড্রয়েড অ্যাপ।",
+        "পড়াশোনা ও প্রতিদিনের কাজের জন্য শান্ত, লোকাল-ফার্স্ট অ্যান্ড্রয়েড অ্যাপ — যেখানে ডেইলি প্ল্যানার, ডিস্ট্র্যাকশন ব্লকারসহ ফোকাস টাইমার, নোটস, ডায়েরি ও Glory AI একসাথে পাচ্ছেন।",
       downloadLabel: (sizeMB) => `APK ডাউনলোড · ${sizeMB.toFixed(2)} MB`,
-      metaLine: (version, sizeMB, minAndroid, date) =>
-        `v${version} · ${sizeMB.toFixed(2)} MB · ${minAndroid} · ${date}`,
+      metaLine: (version, buildNumber, sizeMB, sizeBytes, minAndroid, date) =>
+        `v${version} (বিল্ড ${buildNumber}) · ${sizeMB.toFixed(2)} MB (${sizeBytes.toLocaleString("en-US")} bytes) · ${minAndroid} · ${date}`,
     },
     features: {
       heading: "Focentia কী",
@@ -172,11 +190,17 @@ export const downloadDictionary: Record<DownloadLang, DownloadCopy> = {
         "আগে কোনো টেস্ট বা ডিবাগ বিল্ড ইনস্টল করা থাকলে সেটি আগে আনইনস্টল করুন — সিঙ্ক না করা লোকাল ডেটা মুছে যাবে।",
     },
     verify: {
-      toggleLabel: "ফাইল যাচাই করুন",
+      toggleLabel: "ফাইল ও চেকসাম যাচাই করুন",
       apkShaLabel: "APK SHA-256",
       certShaLabel: "সাইনার সার্টিফিকেট ফিঙ্গারপ্রিন্ট",
+      howToVerify: (fileName) =>
+        `চেকসাম মিলিয়ে দেখার নিয়ম: টার্মিনালে sha256sum ${fileName} (Linux/macOS/Termux) অথবা Get-FileHash ${fileName} -Algorithm SHA256 (Windows PowerShell) চালিয়ে উপরের APK SHA-256 হ্যাশের সাথে মিলিয়ে নিন।`,
       copyLabel: "কপি",
       copiedLabel: "কপি হয়েছে",
+    },
+    privacyNote: {
+      heading: "প্রাইভেসি নোট",
+      body: "লোকাল-ফার্স্ট ডিজাইন: আপনার টাস্ক, নোটস, ডায়েরি, মাইন্ড স্পেস, টাইম লগ ও ব্লকার সেটিংস আপনার ফোনের ভেতরেই (IndexedDB) সেভ থাকে। ক্রস-ডিভাইস সিঙ্ক চালু করলে সব ডেটা ফোনেই AES-256-GCM এন্ড-টু-এন্ড এনক্রিপ্ট হয়ে সার্ভারে যায় — সার্ভারে শুধু অ্যাকাউন্ট লগইন তথ্য ও এনক্রিপ্টেড ব্লব থাকে, আর Glory AI বা ভয়েস টাইপিং ব্যবহার করলে শুধু আপনার পাঠানো প্রম্পট বা ভয়েস ক্লিপ প্রসেস হয়।",
     },
     footer: {
       privacy: "প্রাইভেসি পলিসি",

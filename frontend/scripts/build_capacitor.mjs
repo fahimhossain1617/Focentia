@@ -12,12 +12,21 @@ const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 const downloadsStashDir = path.join(frontendDir, '.capacitor-downloads-stash');
 const proxyFile = path.join(frontendDir, 'src', 'proxy.ts');
 const proxyStashFile = path.join(frontendDir, '.capacitor-proxy-stash.ts');
+const demoRouteNames = [
+  'device-sync-demo',
+  'notifications-demo',
+  'onboarding-demo',
+  'roadmap-demo',
+  'update-demo',
+];
+const demoStashDir = path.join(frontendDir, '.capacitor-demos-stash');
 const nextDir = path.join(frontendDir, '.next');
 const outDir = path.join(frontendDir, 'out');
 
 let movedApi = false;
 let movedDownloads = false;
 let movedProxy = false;
+let movedDemos = false;
 
 function restoreStashedDirs() {
   if (fs.existsSync(apiStashDir) && !fs.existsSync(apiDir)) {
@@ -34,6 +43,20 @@ function restoreStashedDirs() {
     fs.renameSync(proxyStashFile, proxyFile);
     movedProxy = false;
     console.log('[Capacitor Build] Restored src/proxy.ts');
+  }
+  if (fs.existsSync(demoStashDir)) {
+    for (const entry of fs.readdirSync(demoStashDir)) {
+      const stashedPath = path.join(demoStashDir, entry);
+      const originalPath = path.join(frontendDir, 'src', 'app', entry);
+      if (!fs.existsSync(originalPath)) {
+        fs.renameSync(stashedPath, originalPath);
+      }
+    }
+    if (fs.readdirSync(demoStashDir).length === 0) {
+      fs.rmdirSync(demoStashDir);
+    }
+    movedDemos = false;
+    console.log('[Capacitor Build] Restored demo routes');
   }
 }
 
@@ -77,6 +100,19 @@ try {
     fs.renameSync(proxyFile, proxyStashFile);
     movedProxy = true;
     console.log('[Capacitor Build] Temporarily stashed src/proxy.ts for static export');
+  }
+
+  // Temporarily stash dev/demo routes so zero test/demo pages are shipped inside the release APK
+  for (const name of demoRouteNames) {
+    const routeDir = path.join(frontendDir, 'src', 'app', name);
+    if (fs.existsSync(routeDir)) {
+      fs.mkdirSync(demoStashDir, { recursive: true });
+      fs.renameSync(routeDir, path.join(demoStashDir, name));
+      movedDemos = true;
+    }
+  }
+  if (movedDemos) {
+    console.log('[Capacitor Build] Temporarily stashed demo routes to exclude from APK bundle');
   }
 
   const env = {
@@ -124,9 +160,11 @@ try {
     movedApi ||
     movedDownloads ||
     movedProxy ||
+    movedDemos ||
     fs.existsSync(apiStashDir) ||
     fs.existsSync(downloadsStashDir) ||
-    fs.existsSync(proxyStashFile)
+    fs.existsSync(proxyStashFile) ||
+    fs.existsSync(demoStashDir)
   ) {
     restoreStashedDirs();
   }

@@ -146,6 +146,8 @@ function runCheck() {
     const pubVer = readJson(PATHS.publicVersionJson);
     const expectedApkUrl = `${siteUrl}/downloads/Focentia-${versionName}.apk`;
     if (
+      pubVer.latestVersionName !== versionName ||
+      Number(pubVer.latestVersionCode) !== versionCode ||
       pubVer.latestVersion !== versionName ||
       pubVer.version !== versionName ||
       Number(pubVer.versionCode) !== versionCode ||
@@ -271,17 +273,22 @@ function runSync(args) {
 
   // 7. Write frontend/public/version.json
   const relCfg = readJson(PATHS.releaseConfig);
+  const minSupportedVersionCode = computeVersionCode(minNativeVersion);
   const publicVersionPayload = {
     appName: relCfg.appName || 'Focentia',
     packageName: relCfg.packageName || 'com.focentia.app',
+    latestVersionName: versionName,
+    latestVersionCode: versionCode,
     latestVersion: versionName,
     version: versionName,
     versionName,
     versionCode,
     buildNumber: versionCode,
+    minSupportedVersionCode,
     minNativeVersion,
     apkFileName,
     apkUrl,
+    directApkAliasUrl: `${siteUrl}/downloads/focentia-v${versionName}.apk`,
     downloadPageUrl: `${siteUrl}/download`,
     bundleUrl: apkUrl,
     sha256: relCfg.sha256 || sha256,
@@ -290,6 +297,7 @@ function runSync(args) {
     signerCertSha256: relCfg.certFingerprint || updatedManifest.signerCertSha256 || '',
     mandatory,
     releaseDate: relCfg.releaseDate || updatedManifest.releaseDate || new Date().toISOString().slice(0, 10),
+    changelog: releaseNotes,
     releaseNotes,
   };
   writeJson(PATHS.publicVersionJson, publicVersionPayload);

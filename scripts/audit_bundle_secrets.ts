@@ -23,6 +23,8 @@ async function auditSecrets() {
   const cronSecret = process.env.CRON_SECRET || '';
   const adminLogSalt = process.env.ADMIN_LOG_SALT || '';
   const dbUrl = process.env.DATABASE_URL || '';
+  const geminiKey = process.env.GEMINI_API_KEY || '';
+  const groqKey = process.env.GROQ_API_KEY || '';
 
   // Extract database password from connection string
   let dbPassword = '';
@@ -59,6 +61,8 @@ async function auditSecrets() {
   let leakedCronSecret = false;
   let leakedAdminSalt = false;
   let leakedDbPassword = false;
+  let leakedGeminiKey = false;
+  let leakedGroqKey = false;
 
   for (const file of bundleFiles) {
     const content = fs.readFileSync(file, 'utf8');
@@ -79,12 +83,47 @@ async function auditSecrets() {
       console.error(`🚨 LEAK DETECTED: Database Password found in ${file}`);
       leakedDbPassword = true;
     }
+    if ((geminiKey && geminiKey.length > 12 && content.includes(geminiKey)) || /AIzaSy[A-Za-z0-9_-]{25,}/.test(content)) {
+      console.error(`🚨 LEAK DETECTED: GEMINI_API_KEY found in ${file}`);
+      leakedGeminiKey = true;
+    }
+    if ((groqKey && groqKey.length > 12 && content.includes(groqKey)) || /gsk_[A-Za-z0-9]{25,}/.test(content)) {
+      console.error(`🚨 LEAK DETECTED: GROQ_API_KEY found in ${file}`);
+      leakedGroqKey = true;
+    }
   }
 
   assert(!leakedServiceRole, 'SUPABASE_SERVICE_ROLE_KEY is NOT leaked in client bundle');
   assert(!leakedCronSecret, 'CRON_SECRET is NOT leaked in client bundle');
   assert(!leakedAdminSalt, 'ADMIN_LOG_SALT is NOT leaked in client bundle');
   assert(!leakedDbPassword, 'DATABASE_URL / Database Password is NOT leaked in client bundle');
+  assert(!leakedGeminiKey, 'GEMINI_API_KEY is NOT leaked in client bundle');
+  assert(!leakedGroqKey, 'GROQ_API_KEY is NOT leaked in client bundle');
+
+  // 1b. Audit Capacitor Android assets directory if built (frontend/android/app/src/main/assets/public)
+  const capAssetsDir = path.resolve(__dirname, '../frontend/android/app/src/main/assets/public');
+  if (fs.existsSync(capAssetsDir)) {
+    const capFiles = getAllFiles(capAssetsDir);
+    console.log(` - Scanning ${capFiles.length} Capacitor APK asset files in android/app/src/main/assets/public...`);
+    let capLeak = false;
+    for (const file of capFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      if (
+        (serviceRoleKey && serviceRoleKey.length > 20 && content.includes(serviceRoleKey)) ||
+        (cronSecret && cronSecret.length > 8 && content.includes(cronSecret)) ||
+        (adminLogSalt && adminLogSalt.length > 8 && content.includes(adminLogSalt)) ||
+        (dbPassword && dbPassword.length > 6 && content.includes(dbPassword)) ||
+        (geminiKey && geminiKey.length > 12 && content.includes(geminiKey)) ||
+        (groqKey && groqKey.length > 12 && content.includes(groqKey)) ||
+        /AIzaSy[A-Za-z0-9_-]{25,}/.test(content) ||
+        /gsk_[A-Za-z0-9]{25,}/.test(content)
+      ) {
+        console.error(`🚨 LEAK DETECTED in Capacitor APK asset: ${file}`);
+        capLeak = true;
+      }
+    }
+    assert(!capLeak, 'Zero server secrets/API keys leaked inside Capacitor APK assets');
+  }
 
   // 2. Audit NEXT_PUBLIC_ variables in frontend/.env.local
   const envLocalPath = path.resolve(__dirname, '../frontend/.env.local');

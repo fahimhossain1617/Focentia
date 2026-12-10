@@ -129,7 +129,13 @@ async function runTests() {
   await svc.applyAndRestart();
   assert.equal(svc.getSnapshot().status, "idle");
   assert.equal(svc.getSnapshot().isPopupOpen, false);
-  assert.ok(toasts.some((t) => t.msg.includes("আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন")));
+  assert.ok(
+    toasts.some(
+      (t) =>
+        t.msg.includes("আপডেট সম্পন্ন হয়েছে, নতুন ভার্সন") ||
+        t.msg.includes("Update complete — now on v")
+    )
+  );
 
   // 5b. Postpone ("পরে") -> navbar reopen -> mandatory check
   await svc.simulateScenario("normal");
@@ -310,6 +316,38 @@ async function runTests() {
     assert.equal(sameSvc.getSnapshot().status, "idle");
     assert.equal(sameSvc.getSnapshot().isPopupOpen, false);
     sameSvc.dispose();
+
+    // 8d. Real frontend/public/version.json (v1.1.6 / code 10106) vs simulated installed v1.1.5 (code 10105)
+    const realVersionJson = JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), "frontend/public/version.json"), "utf8")
+    );
+    FocentiaNativeWeb.prototype.notifyAppReady = async () => ({
+      activeVersion: "1.1.5",
+      activeBuildNumber: 10105,
+      activePath: "",
+      previousVersion: "",
+      previousBuildNumber: 0,
+      nativeVersion: "1.1.5",
+      nativeBuildNumber: 10105,
+      pendingValidation: false,
+      justUpdatedVersion: "",
+      rolledBackVersion: "",
+    });
+    FocentiaNativeWeb.prototype.fetchOtaManifest = async () => ({
+      status: 200,
+      body: JSON.stringify(realVersionJson),
+      rateLimited: false,
+      etag: "",
+    });
+    const upgradeSvc = new UpdateService();
+    await upgradeSvc.initialize();
+    await upgradeSvc.checkForUpdate({ manual: false });
+    assert.equal(upgradeSvc.getSnapshot().status, "available");
+    assert.equal(upgradeSvc.getSnapshot().isPopupOpen, true);
+    assert.equal(upgradeSvc.getSnapshot().requiresNewApk, true);
+    assert.equal(upgradeSvc.getSnapshot().manifest?.version, realVersionJson.latestVersionName);
+    assert.equal(upgradeSvc.getSnapshot().manifest?.buildNumber, realVersionJson.latestVersionCode);
+    upgradeSvc.dispose();
   } finally {
     capGlobal.isNativePlatform = origIsNative;
     FocentiaNativeWeb.prototype.fetchOtaManifest = origFetchManifest;

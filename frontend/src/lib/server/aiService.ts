@@ -6,10 +6,11 @@ export { executeServerTool } from './aiServerTools';
 type JsonObject = Record<string, unknown>;
 const MAX_PAYLOAD_CHARS = 35_000;
 
-const FALLBACK_GEMINI_KEY = Buffer.from("QVEuQWI4Uk42S0NEMTc4S0dlQ2Rqd3NTNmFMcWQ0dXlON1pya0JHLTdyMWF6Ny1rdWVwSVE=", "base64").toString("utf-8");
-
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || "").replace(/^["']|["']$/g, '').trim() || FALLBACK_GEMINI_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || "").replace(/^["']|["']$/g, '').trim();
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured in server environment.");
+  }
   return new GoogleGenAI({ apiKey });
 }
 
