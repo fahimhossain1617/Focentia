@@ -7,13 +7,9 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { mapErrorToMessage, type SimulationScenario } from "../../services/update/UpdateService";
 import styles from "./update-popup.module.css";
 
-const ORB_SIZE = 42;
+const ORB_SIZE = 30;
+const TRACK_PADDING = 2;
 const IS_DEV = process.env.NODE_ENV === "development";
-
-function formatSizeMb(sizeBytes: number): string {
-  if (!sizeBytes || sizeBytes <= 0) return "2.40";
-  return Math.max(0.1, sizeBytes / (1024 * 1024)).toFixed(2);
-}
 
 export default function UpdatePopup() {
   const {
@@ -41,6 +37,7 @@ export default function UpdatePopup() {
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(280);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
+  const [hasReachedEnd, setHasReachedEnd] = useState(false);
 
   const isMandatory = Boolean(manifest?.mandatory);
   const isDownloading =
@@ -50,14 +47,14 @@ export default function UpdatePopup() {
   const isError = status === "error";
   const isDismissible = !isMandatory && !isDownloading && !isReady;
 
-  // Measure progress track width accurately via ResizeObserver for GPU translate3d
+  // Measure un-transformed layout width via clientWidth + ResizeObserver for exact endpoints
   useEffect(() => {
     if (!isPopupOpen) return;
     const el = trackRef.current;
     if (!el) return;
 
     const updateWidth = () => {
-      const w = el.getBoundingClientRect().width;
+      const w = el.clientWidth;
       if (w > 0) setTrackWidth(w);
     };
     updateWidth();
@@ -83,9 +80,26 @@ export default function UpdatePopup() {
   const clampedProgress = isReady
     ? 100
     : Math.max(0, Math.min(100, Math.round(progress)));
-  const maxTravel = Math.max(0, trackWidth - ORB_SIZE);
+  const maxTravel = Math.max(0, trackWidth - ORB_SIZE - TRACK_PADDING * 2);
   const orbTranslateX = (clampedProgress / 100) * maxTravel;
-  const fillScale = clampedProgress / 100;
+  const fillWidth =
+    clampedProgress <= 0
+      ? 0
+      : Math.min(trackWidth, TRACK_PADDING + orbTranslateX + ORB_SIZE + TRACK_PADDING);
+
+  // Switch Glory to Happy Mode only after the orb physically finishes reaching the end point
+  useEffect(() => {
+    if (!isReady || clampedProgress < 100) {
+      setHasReachedEnd(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setHasReachedEnd(true);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [isReady, clampedProgress]);
+
+  const showHappy = isReady && hasReachedEnd;
 
   const devControls = IS_DEV ? (
     <div className={`${styles.root} ${styles.devWrap}`}>
@@ -148,15 +162,9 @@ export default function UpdatePopup() {
       >
         <div className={styles.card}>
           <div className={styles.header}>
-            <div className={styles.versionBadge}>
-              <span>v{manifest.version}</span>
-            </div>
             <h2 id="focentia-ota-title" className={styles.title}>
               {isBn ? "নতুন আপডেট এসেছে" : "New Update Available"}
             </h2>
-            <p className={styles.subtitle}>
-              {isBn ? `ভার্সন ${manifest.version}` : `Version ${manifest.version}`} · {formatSizeMb(manifest.sizeBytes)} MB
-            </p>
           </div>
 
           {!isDownloading && !isReady && manifest.releaseNotes.length > 0 && (
@@ -170,14 +178,17 @@ export default function UpdatePopup() {
             </ul>
           )}
 
-          {/* Orb + Thin 6px GPU Progress Bar */}
+          {/* Orb + Full-Height Pill Progress Bar */}
           {(!requiresNewApk || isNativeAndroid || isDownloading || isAwaitingInstallPermission) && (
             <div className={styles.progressSection}>
               <div className={styles.rail}>
                 <div ref={trackRef} className={styles.track}>
                   <div
                     className={styles.fill}
-                    style={{ transform: `scaleX(${fillScale})` }}
+                    style={{
+                      width: `${fillWidth}px`,
+                      opacity: clampedProgress > 0 ? 1 : 0,
+                    }}
                   />
                 </div>
 
@@ -191,7 +202,7 @@ export default function UpdatePopup() {
                     className={`${styles.orbMotion} ${
                       isDownloading
                         ? styles.orbMoving
-                        : isReady
+                        : showHappy
                         ? styles.orbCompleted
                         : ""
                     }`}
@@ -202,8 +213,8 @@ export default function UpdatePopup() {
                       alt=""
                       width={ORB_SIZE}
                       height={ORB_SIZE}
-                      className={styles.orbImg}
-                      style={{ opacity: isReady ? 0 : 1 }}
+                      className={`${styles.orbImg} ${styles.orbImgSad}`}
+                      style={{ opacity: showHappy ? 0 : 1 }}
                     />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -211,8 +222,8 @@ export default function UpdatePopup() {
                       alt=""
                       width={ORB_SIZE}
                       height={ORB_SIZE}
-                      className={styles.orbImg}
-                      style={{ opacity: isReady ? 1 : 0 }}
+                      className={`${styles.orbImg} ${styles.orbImgHappy}`}
+                      style={{ opacity: showHappy ? 1 : 0 }}
                     />
                   </div>
                 </div>
