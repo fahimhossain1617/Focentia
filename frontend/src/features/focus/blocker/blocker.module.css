@@ -47,3 +47,15 @@
   font-weight: 600 !important;
   letter-spacing: normal !important;
 }
+
+/* Disable press scale/translate/bounce/ripple animations inside Distraction Blocker only */
+.noPressEffect :is(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost),
+.noPressEffect :is(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost):active {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.noPressEffect :is(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost):active {
+  transform: none !important;
+  transition: none !important;
+  animation: none !important;
+}

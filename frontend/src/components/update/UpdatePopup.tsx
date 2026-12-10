@@ -18,6 +18,7 @@ export default function UpdatePopup() {
     progress,
     errorCode,
     errorMessageBn,
+    errorDetail,
     requiresNewApk,
     isPopupOpen,
     startUpdate,
@@ -272,6 +273,9 @@ export default function UpdatePopup() {
               {resolvedErrorMessage && (
                 <div className="mt-0.5 text-[12px] opacity-90">{resolvedErrorMessage}</div>
               )}
+              {errorDetail && (
+                <div className="mt-1 text-[11px] opacity-70 break-words font-mono">{errorDetail}</div>
+              )}
             </div>
           )}
 
@@ -293,13 +297,15 @@ export default function UpdatePopup() {
                 >
                   {isBn ? "এখন ইনস্টল করো" : "Install Now"}
                 </button>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  onClick={openApkDownload}
-                >
-                  {isBn ? "ব্রাউজার থেকে ডাউনলোড" : "Download in Browser"}
-                </button>
+                {!isMandatory && (
+                  <button
+                    type="button"
+                    className={styles.secondaryBtn}
+                    onClick={postponeUpdate}
+                  >
+                    {isBn ? "পরে" : "Later"}
+                  </button>
+                )}
               </>
             ) : isDownloading ? (
               !isMandatory ? (

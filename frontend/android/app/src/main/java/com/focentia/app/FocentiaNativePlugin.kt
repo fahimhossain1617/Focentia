@@ -766,7 +766,9 @@ class FocentiaNativePlugin : Plugin() {
                 )
             } catch (err: Throwable) {
                 val code = (err as? OtaException)?.code ?: "DOWNLOAD_FAILED"
-                call.reject(code, err.message ?: "APK update download failed")
+                val msg = err.message ?: "APK update download failed"
+                android.util.Log.e("FocentiaNative", "downloadAndInstallApk failed [$code]: $msg", err)
+                call.reject(msg, code)
             }
         }
     }
@@ -786,7 +788,9 @@ class FocentiaNativePlugin : Plugin() {
             )
         } catch (err: Throwable) {
             val code = (err as? OtaException)?.code ?: "ERR_INSTALL_APK"
-            call.reject(code, err.message ?: "Failed to launch APK installer")
+            val msg = err.message ?: "Failed to launch APK installer"
+            android.util.Log.e("FocentiaNative", "installStagedApk failed [$code]: $msg", err)
+            call.reject(msg, code)
         }
     }
 }

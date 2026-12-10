@@ -68,7 +68,7 @@ export function BlockerSheet({
       aria-label={title || "Sheet"}
       className={`${
         isExiting ? "motion-exit-fade" : "motion-overlay"
-      } fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-0 sm:p-4`}
+      } ${styles.noPressEffect} fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-0 sm:p-4`}
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}

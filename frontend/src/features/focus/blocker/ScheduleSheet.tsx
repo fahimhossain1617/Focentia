@@ -251,7 +251,7 @@ export function ScheduleSheet({
               <button
                 type="button"
                 onClick={() => setShowCustomPicker(true)}
-                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] active:scale-[0.98] active:bg-[var(--color-surface-hover)] transition-all text-[var(--color-foreground)] flex items-center justify-between gap-3 cursor-pointer`}
+                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] flex items-center justify-between gap-3 cursor-pointer`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <LayoutGrid className="w-4 h-4 text-[var(--color-accent)] shrink-0" />

@@ -31,6 +31,7 @@ interface AppTileProps {
 
 const ROW_HEIGHT_PX = 108;
 const COLS = 4;
+const EMPTY_PACKAGES: string[] = [];
 
 const AppTile = React.memo(function AppTile({ app, selected, onToggle }: AppTileProps) {
   const [iconBase64, setIconBase64] = useState<string | null>(
@@ -106,7 +107,7 @@ export function AppPickerSheet({
   showModeTabs = false,
   initialTab = "focus",
   focusApps,
-  alwaysApps = [],
+  alwaysApps = EMPTY_PACKAGES,
   onSaveFocusApps,
   onSaveAlwaysApps,
 }: AppPickerSheetProps) {
@@ -125,16 +126,22 @@ export function AppPickerSheet({
 
   // Virtualized scroll state
   const gridContainerRef = useRef<HTMLDivElement | null>(null);
+  const wasOpenRef = useRef(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(420);
 
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (justOpened) {
       setActiveTab(initialTab);
       setDraftFocus(new Set(focusApps));
       setDraftAlways(new Set(alwaysApps));
       setSearchQuery("");
       setScrollTop(0);
+      if (gridContainerRef.current) {
+        gridContainerRef.current.scrollTop = 0;
+      }
     }
   }, [isOpen, initialTab, focusApps, alwaysApps]);
 
@@ -225,7 +232,7 @@ export function AppPickerSheet({
     return chunked;
   }, [orderedApps]);
 
-  const totalHeight = rows.length * ROW_HEIGHT_PX;
+  const totalHeight = rows.length > 0 ? Math.max(0, rows.length * ROW_HEIGHT_PX - 10) : 0;
   const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT_PX) - 2);
   const visibleRowCount = Math.ceil(viewportHeight / ROW_HEIGHT_PX) + 5;
   const endRow = Math.min(rows.length, startRow + visibleRowCount);
@@ -289,8 +296,8 @@ export function AppPickerSheet({
           )}
 
           {/* Instant Search */}
-          <div className="relative">
-            <Search className="w-5 h-5 text-[var(--color-muted-foreground)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 text-[var(--color-muted-foreground)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
             <input
               type="search"
               value={searchQuery}
@@ -300,7 +307,8 @@ export function AppPickerSheet({
                 if (gridContainerRef.current) gridContainerRef.current.scrollTop = 0;
               }}
               placeholder={S.pickerSearchPlaceholder}
-              className={`${styles.focusRing} w-full min-h-[48px] pl-12 pr-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
+              style={{ paddingLeft: "2.5rem", paddingRight: "1rem" }}
+              className={`${styles.focusRing} w-full min-h-[48px] rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
             />
           </div>
 

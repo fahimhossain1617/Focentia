@@ -1,14 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.8",
-  "versionCode": 10108,
-  "minNativeVersion": "1.1.8",
+  "versionName": "1.1.9",
+  "versionCode": 10109,
+  "minNativeVersion": "1.1.9",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "অ্যাপ ব্লকার ফুল-স্ক্রিন, ব্যাক বাটন ও ৫ মিনিটের সাময়িক আনলকসহ আপগ্রেড করা হয়েছে",
-    "Glory AI কানেকশন, কীবোর্ড লেআউট ও বাংলা ভয়েস টাইপিং উন্নত করা হয়েছে",
-    "নোট এডিটর সেফ-এরিয়া, সময় বাছাই (১২ ঘণ্টা) ও লাইট থিম বাটন ঠিক করা হয়েছে"
+    "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
+    "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
+    "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
   ]
 }

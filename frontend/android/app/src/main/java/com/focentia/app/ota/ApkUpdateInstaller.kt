@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.StatFs
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import java.io.BufferedInputStream
@@ -71,13 +72,19 @@ object ApkUpdateCore {
  * Native Android APK downloader, SHA-256 verifier, and FileProvider PackageInstaller launcher.
  */
 object ApkUpdateInstaller {
+    private const val TAG = "FocentiaApkUpdater"
     private const val APK_PREFS_NAME = "focentia_apk_installer_prefs"
     private const val KEY_PENDING_APK_PATH = "pendingApkPath"
     private const val KEY_PENDING_VERSION_CODE = "pendingVersionCode"
 
-    private const val CONNECT_TIMEOUT_MS = 12_000
-    private const val READ_TIMEOUT_MS = 25_000
+    private const val CONNECT_TIMEOUT_MS = 20_000
+    private const val READ_TIMEOUT_MS = 45_000
     private const val MAX_REDIRECTS = 6
+
+    private fun appendCacheBuster(rawUrl: String): String {
+        val sep = if (rawUrl.contains("?")) "&" else "?"
+        return "$rawUrl${sep}_t=${System.currentTimeMillis()}"
+    }
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(APK_PREFS_NAME, Context.MODE_PRIVATE)
@@ -157,17 +164,24 @@ object ApkUpdateInstaller {
         val safeVer = OtaBundleCore.sanitizeVersionSegment(versionName)
         val finalApkFile = File(apkDir, "Focentia-$safeVer.apk")
 
-        // Fast-path: if exact SHA-256 verified APK is already staged on disk, skip re-download
+        // Fast-path: if exact size & SHA-256 verified APK is already staged on disk, skip re-download
         if (finalApkFile.isFile) {
-            val existingSha = try {
-                OtaBundleCore.computeSha256(finalApkFile)
-            } catch (_: Throwable) {
+            val sizeOk = expectedSizeBytes <= 0L || finalApkFile.length() == expectedSizeBytes
+            val existingSha = if (sizeOk) {
+                try {
+                    OtaBundleCore.computeSha256(finalApkFile)
+                } catch (_: Throwable) {
+                    ""
+                }
+            } else {
                 ""
             }
-            if (existingSha == cleanSha) {
+            if (sizeOk && existingSha == cleanSha) {
+                Log.i(TAG, "Using verified staged APK: ${finalApkFile.absolutePath} (${finalApkFile.length()} bytes)")
                 onProgress(OtaProgressEvent("ready", 100, finalApkFile.length(), finalApkFile.length()))
                 return installStagedApk(context, finalApkFile, versionCode)
             } else {
+                Log.w(TAG, "Deleting stale/corrupt staged APK: sizeOk=$sizeOk shaMatch=${existingSha == cleanSha}")
                 finalApkFile.delete()
             }
         }
@@ -179,75 +193,70 @@ object ApkUpdateInstaller {
         }
         val minRequired = maxOf(expectedSizeBytes * 2L, 80L * 1024L * 1024L)
         if (freeBytes < minRequired) {
-            throw OtaException("LOW_STORAGE", "Insufficient free storage on device")
+            throw OtaException("LOW_STORAGE", "Insufficient free storage on device ($freeBytes < $minRequired)")
         }
 
         val partFile = File(apkDir, "Focentia-$safeVer.apk.part")
         val metaFile = File(apkDir, "Focentia-$safeVer.apk.meta")
-        val metaSig = "$versionName|$cleanSha"
+        // Always start clean from a fresh cache-busted URL so stale/corrupt partial files never loop
+        partFile.delete()
+        metaFile.delete()
+        metaFile.writeText("$versionName|$cleanSha")
 
-        var existingLen = 0L
-        if (partFile.isFile && metaFile.isFile && metaFile.readText() == metaSig) {
-            existingLen = partFile.length()
-        } else {
-            partFile.delete()
-            metaFile.writeText(metaSig)
-        }
+        val freshUrl = appendCacheBuster(apkUrl)
+        Log.i(TAG, "Starting APK download: url=$freshUrl expectedBytes=$expectedSizeBytes")
+        onProgress(OtaProgressEvent("downloading", 0, 0L, expectedSizeBytes))
 
-        onProgress(OtaProgressEvent("downloading", 0, existingLen, expectedSizeBytes))
-
-        val (conn, status) = openConnectionFollowingRedirects(apkUrl, rangeStart = existingLen)
         try {
-            val remaining = conn.getHeaderField("X-RateLimit-Remaining")
-            if (status == 429 || (status == 403 && remaining == "0")) {
-                throw OtaException("RATE_LIMIT", "Download rate limit reached")
-            }
-            if (status == 416 && existingLen > 0L) {
-                conn.disconnect()
-                partFile.delete()
-                val retry = openConnectionFollowingRedirects(apkUrl, rangeStart = 0L)
-                try {
-                    streamToPart(
-                        conn = retry.first,
-                        status = retry.second,
-                        partFile = partFile,
-                        expectedSizeBytes = expectedSizeBytes,
-                        existingLen = 0L,
-                        onProgress = onProgress,
-                    )
-                } finally {
-                    retry.first.disconnect()
+            val (conn, status) = openConnectionFollowingRedirects(freshUrl, rangeStart = 0L)
+            try {
+                val remaining = conn.getHeaderField("X-RateLimit-Remaining")
+                if (status == 429 || (status == 403 && remaining == "0")) {
+                    throw OtaException("RATE_LIMIT", "Download rate limit reached (HTTP $status)")
                 }
-            } else {
                 streamToPart(
                     conn = conn,
                     status = status,
                     partFile = partFile,
                     expectedSizeBytes = expectedSizeBytes,
-                    existingLen = existingLen,
+                    existingLen = 0L,
                     onProgress = onProgress,
                 )
+            } finally {
+                conn.disconnect()
             }
-        } finally {
-            conn.disconnect()
-        }
 
-        onProgress(OtaProgressEvent("verifying", 96, partFile.length(), maxOf(expectedSizeBytes, partFile.length())))
-        ApkUpdateCore.verifyApkSha256OrDelete(partFile, cleanSha, metaFile)
+            val downloadedSize = partFile.length()
+            if (expectedSizeBytes > 0L && downloadedSize != expectedSizeBytes) {
+                throw OtaException(
+                    "DOWNLOAD_INTERRUPTED",
+                    "Incomplete APK download: got $downloadedSize bytes, expected $expectedSizeBytes bytes",
+                )
+            }
 
-        onProgress(OtaProgressEvent("installing", 98, partFile.length(), maxOf(expectedSizeBytes, partFile.length())))
-        if (finalApkFile.exists()) {
-            finalApkFile.delete()
-        }
-        if (!partFile.renameTo(finalApkFile)) {
-            partFile.copyTo(finalApkFile, overwrite = true)
+            onProgress(OtaProgressEvent("verifying", 96, downloadedSize, maxOf(expectedSizeBytes, downloadedSize)))
+            ApkUpdateCore.verifyApkSha256OrDelete(partFile, cleanSha, metaFile)
+
+            onProgress(OtaProgressEvent("installing", 98, downloadedSize, maxOf(expectedSizeBytes, downloadedSize)))
+            if (finalApkFile.exists()) {
+                finalApkFile.delete()
+            }
+            if (!partFile.renameTo(finalApkFile)) {
+                partFile.copyTo(finalApkFile, overwrite = true)
+                partFile.delete()
+            }
+            metaFile.delete()
+            ApkUpdateCore.pruneApksInDir(apkDir, keepFileName = finalApkFile.name)
+
+            Log.i(TAG, "APK verified (${finalApkFile.length()} bytes). Launching installer.")
+            onProgress(OtaProgressEvent("ready", 100, finalApkFile.length(), finalApkFile.length()))
+            return installStagedApk(context, finalApkFile, versionCode)
+        } catch (err: Throwable) {
+            Log.e(TAG, "APK download/verify/install failed: ${err.message}", err)
             partFile.delete()
+            metaFile.delete()
+            throw err
         }
-        metaFile.delete()
-        ApkUpdateCore.pruneApksInDir(apkDir, keepFileName = finalApkFile.name)
-
-        onProgress(OtaProgressEvent("ready", 100, finalApkFile.length(), finalApkFile.length()))
-        return installStagedApk(context, finalApkFile, versionCode)
     }
 
     fun installStagedApkFromPath(
@@ -307,7 +316,16 @@ object ApkUpdateInstaller {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
         }
-        appCtx.startActivity(installIntent)
+        try {
+            appCtx.startActivity(installIntent)
+        } catch (err: Throwable) {
+            Log.e(TAG, "Failed to launch PackageInstaller: ${err.message}", err)
+            throw OtaException(
+                "INSTALL_LAUNCH_FAILED",
+                err.message ?: "Could not open Android package installer",
+                err,
+            )
+        }
         return ApkInstallResult(
             launched = true,
             needsPermission = false,
@@ -407,7 +425,9 @@ object ApkUpdateInstaller {
                 }
             }
         } catch (err: IOException) {
-            throw OtaException("DOWNLOAD_INTERRUPTED", err.message ?: "Download interrupted", err)
+            val detail = "${err.javaClass.simpleName}: ${err.message ?: "Download interrupted"} (received $receivedBytes/$totalBytes bytes)"
+            Log.e(TAG, "streamToPart IOException: $detail", err)
+            throw OtaException("DOWNLOAD_INTERRUPTED", detail, err)
         }
     }
 

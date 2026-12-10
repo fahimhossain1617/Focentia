@@ -192,7 +192,7 @@ export function BlockerPage({
     isAndroidSupported && (!permissions.usageAccess || !permissions.overlay);
 
   return (
-    <div className={`${styles.fadeIn} w-full max-w-2xl mx-auto pb-16 space-y-4`}>
+    <div className={`${styles.fadeIn} ${styles.noPressEffect} w-full max-w-2xl mx-auto pb-16 space-y-4`}>
       {/* Header */}
       <div className="flex items-center gap-3 pb-3 border-b border-[var(--color-border)]">
         <button

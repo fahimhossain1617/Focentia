@@ -57,6 +57,7 @@ export interface UpdateSnapshot {
   totalBytes: number;
   errorCode: UpdateErrorCode | null;
   errorMessageBn: string | null;
+  errorDetail?: string | null;
   requiresNewApk: boolean;
   isPopupOpen: boolean;
   isBackgrounded: boolean;
@@ -258,7 +259,7 @@ export function mapErrorToEnglish(code: UpdateErrorCode): string {
     case "UNREACHABLE":
       return "Could not reach the update server. Please try again in a moment.";
     case "INTERRUPTED":
-      return "Download was interrupted. Tap Try Again to resume where it left off.";
+      return "Download was interrupted. Partial file cleared — tap Try Again for a fresh download.";
     case "CHECKSUM_MISMATCH":
       return "Downloaded file verification failed (checksum mismatch).";
     case "LOW_STORAGE":
@@ -285,7 +286,7 @@ export function mapErrorToBangla(code: UpdateErrorCode): string {
     case "UNREACHABLE":
       return "আপডেট সার্ভারে পৌঁছানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।";
     case "INTERRUPTED":
-      return "ডাউনলোড মাঝপথে বন্ধ হয়েছে। পুনরায় চেষ্টা করলে বাকি অংশ থেকে শুরু হবে।";
+      return "ডাউনলোড মাঝপথে বন্ধ হয়েছে। অসম্পূর্ণ ফাইল মুছে ফেলা হয়েছে — আবার চেষ্টা করুন।";
     case "CHECKSUM_MISMATCH":
       return "ডাউনলোড করা ফাইল যাচাইয়ে সমস্যা হয়েছে (Checksum মেলেনি)।";
     case "LOW_STORAGE":
@@ -393,6 +394,7 @@ export class UpdateService {
     totalBytes: 0,
     errorCode: null,
     errorMessageBn: null,
+    errorDetail: null,
     requiresNewApk: false,
     isPopupOpen: false,
     isBackgrounded: false,
@@ -1017,6 +1019,7 @@ export class UpdateService {
       totalBytes: manifest.sizeBytes,
       errorCode: null,
       errorMessageBn: null,
+      errorDetail: null,
       isPopupOpen: true,
       isBackgrounded: false,
     });
@@ -1102,10 +1105,16 @@ export class UpdateService {
       }
     } catch (err) {
       const code = classifyError(err);
+      const rawDetail =
+        err && typeof err === "object"
+          ? `${(err as { code?: string }).code ? `[${(err as { code?: string }).code}] ` : ""}${(err as { message?: string }).message || ""}`.trim()
+          : String(err || "").trim();
+      console.error("[UpdateService] Native APK update failed:", err);
       this.emit({
         status: "error",
         errorCode: code,
         errorMessageBn: mapErrorToBangla(code),
+        errorDetail: rawDetail || null,
         isPopupOpen: true,
         isBackgrounded: false,
       });
@@ -1141,10 +1150,16 @@ export class UpdateService {
       }
     } catch (err) {
       const code = classifyError(err);
+      const rawDetail =
+        err && typeof err === "object"
+          ? `${(err as { code?: string }).code ? `[${(err as { code?: string }).code}] ` : ""}${(err as { message?: string }).message || ""}`.trim()
+          : String(err || "").trim();
+      console.error("[UpdateService] retryInstallStagedApk failed:", err);
       this.emit({
         status: "error",
         errorCode: code,
         errorMessageBn: mapErrorToBangla(code),
+        errorDetail: rawDetail || null,
         isPopupOpen: true,
       });
     }
@@ -1181,10 +1196,16 @@ export class UpdateService {
       this.finishReadyAndAutoRestart(manifest.version);
     } catch (err) {
       const code = classifyError(err);
+      const rawDetail =
+        err && typeof err === "object"
+          ? `${(err as { code?: string }).code ? `[${(err as { code?: string }).code}] ` : ""}${(err as { message?: string }).message || ""}`.trim()
+          : String(err || "").trim();
+      console.error("[UpdateService] Native APK update failed:", err);
       this.emit({
         status: "error",
         errorCode: code,
         errorMessageBn: mapErrorToBangla(code),
+        errorDetail: rawDetail || null,
         isPopupOpen: true,
         isBackgrounded: false,
       });
@@ -1245,10 +1266,16 @@ export class UpdateService {
       this.finishReadyAndAutoRestart(manifest.version);
     } catch (err) {
       const code = classifyError(err);
+      const rawDetail =
+        err && typeof err === "object"
+          ? `${(err as { code?: string }).code ? `[${(err as { code?: string }).code}] ` : ""}${(err as { message?: string }).message || ""}`.trim()
+          : String(err || "").trim();
+      console.error("[UpdateService] Native APK update failed:", err);
       this.emit({
         status: "error",
         errorCode: code,
         errorMessageBn: mapErrorToBangla(code),
+        errorDetail: rawDetail || null,
         isPopupOpen: true,
         isBackgrounded: false,
       });
@@ -1316,10 +1343,16 @@ export class UpdateService {
       this.finishReadyAndAutoRestart(manifest.version);
     } catch (err) {
       const code = classifyError(err);
+      const rawDetail =
+        err && typeof err === "object"
+          ? `${(err as { code?: string }).code ? `[${(err as { code?: string }).code}] ` : ""}${(err as { message?: string }).message || ""}`.trim()
+          : String(err || "").trim();
+      console.error("[UpdateService] retryInstallStagedApk failed:", err);
       this.emit({
         status: "error",
         errorCode: code,
         errorMessageBn: mapErrorToBangla(code),
+        errorDetail: rawDetail || null,
         isPopupOpen: true,
       });
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CalendarDays,
@@ -597,12 +597,42 @@ export default function DashboardPage() {
   }
 
   const fullGreeting = greetingText(userName, state.lang);
+  const greetingRef = useRef<HTMLHeadingElement>(null);
+
+  useLayoutEffect(() => {
+    const el = greetingRef.current;
+    if (!el) return;
+
+    const fitGreeting = () => {
+      el.style.removeProperty("--greeting-font-size");
+      const available = el.clientWidth;
+      if (available <= 0) return;
+      if (el.scrollWidth <= available) return;
+
+      const computed = Number.parseFloat(window.getComputedStyle(el).fontSize) || 22;
+      let nextSize = Math.max(12, Math.floor((computed * (available / el.scrollWidth)) * 2) / 2);
+      el.style.setProperty("--greeting-font-size", `${nextSize}px`);
+
+      let guard = 0;
+      while (el.scrollWidth > el.clientWidth && nextSize > 12 && guard < 20) {
+        nextSize -= 0.5;
+        el.style.setProperty("--greeting-font-size", `${nextSize}px`);
+        guard++;
+      }
+    };
+
+    fitGreeting();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fitGreeting);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fullGreeting]);
 
   return (
     <main className="w-full max-w-[1600px] mx-auto pb-4 md:pb-6 space-y-3 sm:space-y-5 text-foreground select-none">
       {/* Top Header: Single-line compact dynamic greeting (no subtitle) */}
       <header className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 mb-2.5 sm:mb-3.5">
-        <h1 className="dashboard-greeting min-w-0 flex-1 text-foreground overflow-hidden">
+        <h1 ref={greetingRef} className="dashboard-greeting min-w-0 flex-1 text-foreground whitespace-nowrap">
           {fullGreeting}
         </h1>
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">

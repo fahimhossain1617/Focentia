@@ -2178,7 +2178,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
 
 /* Compact single-line Dashboard greeting override (prevents global 36px/44px h1 !important inflation) */
 h1.dashboard-greeting {
-  font-size: clamp(17px, 4.4vw, 22px) !important;
+  font-size: var(--greeting-font-size, clamp(21px, 5.4vw, 26px)) !important;
   font-weight: 600 !important;
   line-height: 1.25 !important;
   letter-spacing: -0.015em !important;
