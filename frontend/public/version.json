@@ -30,5 +30,15 @@
     "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
     "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
     "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
+  ],
+  "releaseNotesEn": [
+    "Fixed in-app APK updater download and installation with verified URL and file checks",
+    "Fixed Distraction Blocker custom apps picker, search bar, and button press effects",
+    "Enlarged Home screen greeting text with single-line auto-fit"
+  ],
+  "releaseNotesBn": [
+    "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
+    "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
+    "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
   ]
 }

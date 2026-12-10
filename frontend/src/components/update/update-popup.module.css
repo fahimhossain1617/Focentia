@@ -287,6 +287,31 @@
   font-weight: 600;
 }
 
+.installGuide {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--ota-border);
+  text-align: left;
+  color: var(--ota-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.installGuideTitle {
+  font-weight: 700;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.installGuideList {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--ota-text-muted);
+}
+
 .actions {
   margin-top: 20px;
   display: flex;

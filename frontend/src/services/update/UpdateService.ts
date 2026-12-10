@@ -35,6 +35,8 @@ export interface OtaVersionManifest {
   sha256: string;
   sizeBytes: number;
   releaseNotes: string[];
+  releaseNotesEn?: string[];
+  releaseNotesBn?: string[];
   mandatory: boolean;
   apkUrl?: string;
   downloadPageUrl?: string;
@@ -163,15 +165,23 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
   }
 
   const buildNumber = Number(obj.latestVersionCode ?? obj.versionCode ?? obj.buildNumber) || 0;
-  const rawNotes = Array.isArray(obj.releaseNotes)
-    ? obj.releaseNotes
-    : Array.isArray(obj.changelog)
-    ? obj.changelog
-    : [];
-  const notes = rawNotes
-    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    .map((item) => item.trim())
-    .slice(0, 3);
+  const normalizeNotesList = (input: unknown): string[] =>
+    Array.isArray(input)
+      ? input
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim())
+          .slice(0, 3)
+      : [];
+
+  const notes = normalizeNotesList(
+    Array.isArray(obj.releaseNotes) ? obj.releaseNotes : obj.changelog
+  );
+  const notesEn = normalizeNotesList(
+    obj.releaseNotesEn ?? obj.releaseNotes_en ?? obj.changelogEn ?? obj.changelog_en
+  );
+  const notesBn = normalizeNotesList(
+    obj.releaseNotesBn ?? obj.releaseNotes_bn ?? obj.changelogBn ?? obj.changelog_bn
+  );
 
   return {
     version,
@@ -184,6 +194,8 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
     sha256,
     sizeBytes: Math.max(0, Number(obj.sizeBytes) || 0),
     releaseNotes: notes,
+    ...(notesEn.length > 0 ? { releaseNotesEn: notesEn } : {}),
+    ...(notesBn.length > 0 ? { releaseNotesBn: notesBn } : {}),
     mandatory: Boolean(obj.mandatory),
     apkUrl: resolvedApkUrl || DEFAULT_APK_URL,
     downloadPageUrl:
@@ -191,6 +203,23 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
         ? obj.downloadPageUrl.trim()
         : DEFAULT_APK_URL,
   };
+}
+
+/**
+ * Return release notes matching the active app language, falling back to default releaseNotes.
+ */
+export function getLocalizedReleaseNotes(
+  manifest: Pick<OtaVersionManifest, "releaseNotes" | "releaseNotesEn" | "releaseNotesBn">,
+  isBn: boolean
+): string[] {
+  if (isBn) {
+    return manifest.releaseNotesBn && manifest.releaseNotesBn.length > 0
+      ? manifest.releaseNotesBn
+      : manifest.releaseNotes;
+  }
+  return manifest.releaseNotesEn && manifest.releaseNotesEn.length > 0
+    ? manifest.releaseNotesEn
+    : manifest.releaseNotes;
 }
 
 export async function sha256Hex(buffer: ArrayBuffer): Promise<string> {

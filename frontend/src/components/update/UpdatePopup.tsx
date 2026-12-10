@@ -4,7 +4,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { useUpdate } from "../../hooks/useUpdate";
 import { useTranslation } from "../../hooks/useTranslation";
-import { mapErrorToMessage, type SimulationScenario } from "../../services/update/UpdateService";
+import {
+  getLocalizedReleaseNotes,
+  mapErrorToMessage,
+  type SimulationScenario,
+} from "../../services/update/UpdateService";
 import styles from "./update-popup.module.css";
 
 const ORB_SIZE = 30;
@@ -101,6 +105,44 @@ export default function UpdatePopup() {
   }, [isReady, clampedProgress]);
 
   const showHappy = isReady && hasReachedEnd;
+  const localizedNotes = manifest ? getLocalizedReleaseNotes(manifest, isBn) : [];
+
+  const installPermissionGuide = isNativeAndroid ? (
+    <div className={styles.installGuide}>
+      <div className={styles.installGuideTitle}>
+        {isBn
+          ? "সেটিংস থেকে আপডেট পারমিশন চালু করার নিয়ম:"
+          : "How to enable updates in Settings:"}
+      </div>
+      <ol className={styles.installGuideList}>
+        <li>
+          {isBn
+            ? "ফোনের Settings খুলে উপরের Search বারে যান।"
+            : "Open phone Settings and tap the Search bar at the top."}
+        </li>
+        <li>
+          {isBn
+            ? '"Install unknown apps" লিখে সার্চ করে অপশনটি খুলুন।'
+            : 'Search for "Install unknown apps" and open it.'}
+        </li>
+        <li>
+          {isBn
+            ? "তালিকা থেকে Focentia খুঁজে বের করে ট্যাপ করুন।"
+            : "Find and tap Focentia in the list."}
+        </li>
+        <li>
+          {isBn
+            ? '"Allow from this source" অপশনটি ON (চালু) করুন।'
+            : 'Turn ON "Allow from this source".'}
+        </li>
+        <li>
+          {isBn
+            ? "অ্যাপে ফিরে এসে আবার চেষ্টা করুন / এখন ইনস্টল করো-তে ট্যাপ করুন।"
+            : "Return to Focentia and tap Try Again or Install Now."}
+        </li>
+      </ol>
+    </div>
+  ) : null;
 
   const devControls = IS_DEV ? (
     <div className={`${styles.root} ${styles.devWrap}`}>
@@ -168,9 +210,9 @@ export default function UpdatePopup() {
             </h2>
           </div>
 
-          {!isDownloading && !isReady && manifest.releaseNotes.length > 0 && (
+          {!isDownloading && !isReady && localizedNotes.length > 0 && (
             <ul className={styles.notesList}>
-              {manifest.releaseNotes.slice(0, 3).map((note, idx) => (
+              {localizedNotes.slice(0, 3).map((note, idx) => (
                 <li key={idx} className={styles.notesItem}>
                   <span className={styles.notesDot} aria-hidden="true" />
                   <span>{note}</span>
@@ -260,9 +302,12 @@ export default function UpdatePopup() {
 
           {isAwaitingInstallPermission && (
             <div className={styles.statusBanner}>
-              {isBn
-                ? "'Allow from this source' চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে"
-                : "Enable 'Allow from this source', then tap the button below to install"}
+              <div>
+                {isBn
+                  ? "'Allow from this source' চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে"
+                  : "Enable 'Allow from this source', then tap the button below to install"}
+              </div>
+              {installPermissionGuide}
             </div>
           )}
 
@@ -276,6 +321,7 @@ export default function UpdatePopup() {
               {errorDetail && (
                 <div className="mt-1 text-[11px] opacity-70 break-words font-mono">{errorDetail}</div>
               )}
+              {installPermissionGuide}
             </div>
           )}
 
