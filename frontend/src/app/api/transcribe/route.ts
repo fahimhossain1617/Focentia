@@ -34,7 +34,7 @@ function buildCorsHeaders(req: NextRequest): Record<string, string> {
   return {
     "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-user-id",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-user-id, x-guest-id, x-app-lang",
     "Access-Control-Expose-Headers": "Retry-After",
     Vary: "Origin",
   };

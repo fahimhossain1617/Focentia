@@ -22,7 +22,11 @@ import com.focentia.app.R
 object FocusNotificationHelper {
 
     private const val CHANNEL_ID = "focentia_focus_block"
+    private const val WARNING_CHANNEL_ID = "focentia_temp_pass_warning"
     const val NOTIFICATION_ID = 4401
+    const val WARNING_NOTIFICATION_ID = 4402
+    const val ACTION_EXTEND_TEMP_PASS = "com.focentia.app.action.EXTEND_TEMP_PASS"
+    const val EXTRA_PACKAGE = "extra_package"
 
     fun buildForegroundNotification(
         context: Context,
@@ -114,6 +118,91 @@ object FocusNotificationHelper {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } catch (_: Throwable) {
         }
+    }
+
+    fun showTempPassWarning(
+        context: Context,
+        packageName: String,
+        appLabel: String,
+        isBn: Boolean,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
+
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled()) return
+
+        ensureWarningChannel(context, isBn)
+
+        val safeLabel = appLabel.ifBlank { if (isBn) "অ্যাপ" else "App" }
+        val title = if (isBn) {
+            "$safeLabel ২ মিনিটে বন্ধ হবে"
+        } else {
+            "$safeLabel closes in 2 minutes"
+        }
+        val body = if (isBn) {
+            "সময় শেষ হলে অ্যাপটি আবার ব্লক হয়ে যাবে।"
+        } else {
+            "The app will be blocked again when time runs out."
+        }
+        val actionTitle = if (isBn) "আরও ৫ মিনিট ব্যবহার করো" else "Use 5 more minutes"
+
+        val extendIntent = Intent(context, com.focentia.app.FocentiaBlockerService::class.java).apply {
+            action = ACTION_EXTEND_TEMP_PASS
+            putExtra(EXTRA_PACKAGE, packageName)
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val extendPendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(context, 4402, extendIntent, piFlags)
+        } else {
+            PendingIntent.getService(context, 4402, extendIntent, piFlags)
+        }
+
+        val notification = NotificationCompat.Builder(context, WARNING_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .addAction(0, actionTitle, extendPendingIntent)
+            .build()
+
+        try {
+            nm.notify(WARNING_NOTIFICATION_ID, notification)
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun cancelTempPassWarning(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(WARNING_NOTIFICATION_ID)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun ensureWarningChannel(context: Context, isBn: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val channel = NotificationChannel(
+            WARNING_CHANNEL_ID,
+            if (isBn) "অ্যাপ ব্যবহারের সময় সতর্কতা" else "App Time Warnings",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = if (isBn) {
+                "সাময়িক আনলক শেষ হওয়ার ২ মিনিট আগে সতর্কতা"
+            } else {
+                "Heads-up warning 2 minutes before temporary app access ends"
+            }
+            enableVibration(true)
+        }
+        nm.createNotificationChannel(channel)
     }
 
     private fun ensureChannel(context: Context, isBn: Boolean) {

@@ -290,7 +290,7 @@ export function AppPickerSheet({
 
           {/* Instant Search */}
           <div className="relative">
-            <Search className="w-4 h-4 text-[var(--color-muted-foreground)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-5 h-5 text-[var(--color-muted-foreground)] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
@@ -300,7 +300,7 @@ export function AppPickerSheet({
                 if (gridContainerRef.current) gridContainerRef.current.scrollTop = 0;
               }}
               placeholder={S.pickerSearchPlaceholder}
-              className={`${styles.focusRing} w-full min-h-[48px] pl-10 pr-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
+              className={`${styles.focusRing} w-full min-h-[48px] pl-12 pr-4 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
             />
           </div>
 

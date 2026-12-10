@@ -435,27 +435,41 @@ export function AIAgentPage() {
     }
   }, [tokenStatus?.resetAt, nowTime, isSystemBn]);
 
-  // Measure visual viewport for mobile keyboard awareness
+  // Measure visual viewport + Capacitor native keyboard events for mobile keyboard awareness
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const vv = window.visualViewport;
-    if (!vv) return;
 
-    const handleResize = () => {
-      const windowH = window.innerHeight;
-      const vvH = vv.height;
-      // On mobile devices, virtual keyboard decreases visual viewport height by > 140px
-      const isKb = windowH - vvH > 140;
-      setIsKeyboardOpen(isKb);
+    const syncKbState = () => {
+      const hasCapClass = document.documentElement.classList.contains("cap-keyboard-open");
+      const vvKb = vv ? (window.innerHeight - vv.height > 140) : false;
+      const open = hasCapClass || vvKb;
+      setIsKeyboardOpen(open);
+      if (open && chatAreaRef.current) {
+        requestAnimationFrame(() => {
+          if (chatAreaRef.current) {
+            chatAreaRef.current.scrollTop = chatAreaRef.current.scrollHeight;
+          }
+        });
+      }
     };
 
-    vv.addEventListener("resize", handleResize);
-    vv.addEventListener("scroll", handleResize);
+    const handleCustomKb = () => syncKbState();
+    window.addEventListener("focentia:keyboard", handleCustomKb);
+    if (vv) {
+      vv.addEventListener("resize", syncKbState);
+      vv.addEventListener("scroll", syncKbState);
+    }
+    syncKbState();
+
     return () => {
-      vv.removeEventListener("resize", handleResize);
-      vv.removeEventListener("scroll", handleResize);
+      window.removeEventListener("focentia:keyboard", handleCustomKb);
+      if (vv) {
+        vv.removeEventListener("resize", syncKbState);
+        vv.removeEventListener("scroll", syncKbState);
+      }
     };
   }, []);
 

@@ -779,6 +779,7 @@ export default function PlannerPage() {
           <div 
             ref={drawerContentRef}
             className={`planner-drawer ${drawerAnim.isExiting ? "motion-exit-drawer" : "motion-drawer"} fixed top-0 right-0 h-full w-full max-w-[420px] z-[9999] flex flex-col p-6 overflow-y-auto shadow-none bg-white dark:bg-[#0c1424] border-l border-slate-200 dark:border-blue-500/15`}
+            style={{ paddingTop: "calc(24px + var(--safe-area-top, env(safe-area-inset-top, 0px)))" }}
           >
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold text-foreground">

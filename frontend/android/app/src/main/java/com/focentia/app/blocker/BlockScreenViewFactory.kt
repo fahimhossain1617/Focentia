@@ -1,22 +1,38 @@
 package com.focentia.app.blocker
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.focentia.app.R
 import java.util.Locale
 import java.util.Random
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -251,6 +267,131 @@ class BlockScreenViewHolder(
 
 object BlockScreenViewFactory {
 
+    private const val COUNTDOWN_TOTAL_MS = 30_000L
+
+    private class BlockerRootLayout(
+        context: Context,
+        private val isLightBg: Boolean,
+        private val onBackAction: () -> Unit,
+        private val onDetachCleanup: () -> Unit,
+    ) : FrameLayout(context) {
+
+        private var backCallback: Any? = null
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    onBackAction()
+                }
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            requestFocus()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                try {
+                    val appearance = if (isLightBg) {
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    } else {
+                        0
+                    }
+                    windowInsetsController?.setSystemBarsAppearance(
+                        appearance,
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    )
+                } catch (_: Throwable) {
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                var vis = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                if (isLightBg && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    @Suppress("DEPRECATION")
+                    vis = vis or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                }
+                if (isLightBg && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    @Suppress("DEPRECATION")
+                    vis = vis or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                }
+                @Suppress("DEPRECATION")
+                systemUiVisibility = vis
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    val dispatcher = findOnBackInvokedDispatcher()
+                    if (dispatcher != null && backCallback == null) {
+                        val cb = OnBackInvokedCallback { onBackAction() }
+                        dispatcher.registerOnBackInvokedCallback(
+                            OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                            cb
+                        )
+                        backCallback = cb
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+
+        override fun onDetachedFromWindow() {
+            onDetachCleanup()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    val cb = backCallback as? OnBackInvokedCallback
+                    if (cb != null) {
+                        findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(cb)
+                    }
+                } catch (_: Throwable) {
+                }
+                backCallback = null
+            }
+            super.onDetachedFromWindow()
+        }
+    }
+
+    private class CountdownRingView(
+        context: Context,
+        private val ringColor: Int,
+        private val trackColor: Int,
+        strokeWidthPx: Float,
+    ) : View(context) {
+
+        private var progressFraction: Float = 1f
+        private val rect = RectF()
+
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeWidthPx
+            color = trackColor
+        }
+
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeWidthPx
+            strokeCap = Paint.Cap.ROUND
+            color = ringColor
+        }
+
+        fun setProgress(fraction: Float) {
+            progressFraction = fraction.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val pad = trackPaint.strokeWidth / 2f + 2f
+            rect.set(pad, pad, width - pad, height - pad)
+            canvas.drawOval(rect, trackPaint)
+            canvas.drawArc(rect, -90f, 360f * progressFraction, false, arcPaint)
+        }
+    }
+
     fun create(
         context: Context,
         appLabel: String,
@@ -258,6 +399,7 @@ object BlockScreenViewFactory {
         config: BlockerConfig,
         onGoHome: () -> Unit,
         onConfirmEndFocus: () -> Unit,
+        onUseFiveMinutes: () -> Unit = {},
     ): BlockScreenViewHolder {
         val isBn = config.language == "bn"
         val bg = parseColorSafe(
@@ -280,15 +422,32 @@ object BlockScreenViewFactory {
             config.theme?.onPrimary,
             ContextCompat.getColor(context, R.color.blocker_on_primary)
         )
+        val isLightBg = ColorUtils.calculateLuminance(bg) > 0.5
 
         val dm = context.resources.displayMetrics
         fun dp(v: Int): Int =
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm).roundToInt()
 
-        val root = FrameLayout(context).apply {
+        val countdownHandler = Handler(Looper.getMainLooper())
+        var countdownTicker: Runnable? = null
+        val cancelCountdown = {
+            countdownTicker?.let { countdownHandler.removeCallbacks(it) }
+            countdownTicker = null
+        }
+
+        val root = BlockerRootLayout(
+            context = context,
+            isLightBg = isLightBg,
+            onBackAction = {
+                cancelCountdown()
+                onGoHome()
+            },
+            onDetachCleanup = { cancelCountdown() }
+        ).apply {
             setBackgroundColor(bg)
             isClickable = true
             isFocusable = true
+            isFocusableInTouchMode = true
         }
 
         val scroll = ScrollView(context).apply {
@@ -296,8 +455,20 @@ object BlockScreenViewFactory {
             isVerticalScrollBarEnabled = false
         }
 
+        val basePadH = dp(24)
+        val basePadV = dp(48)
         val outer = FrameLayout(context).apply {
-            setPadding(dp(24), dp(40), dp(24), dp(40))
+            setPadding(basePadH, basePadV, basePadH, basePadV)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(outer) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(
+                basePadH + bars.left,
+                maxOf(basePadV, bars.top + dp(24)),
+                basePadH + bars.right,
+                maxOf(basePadV, bars.bottom + dp(24))
+            )
+            insets
         }
 
         val maxColWidth = min(dp(440), dm.widthPixels - dp(32)).coerceAtLeast(dp(260))
@@ -478,7 +649,10 @@ object BlockScreenViewFactory {
             ).apply {
                 bottomMargin = dp(12)
             }
-            setOnClickListener { onGoHome() }
+            setOnClickListener {
+                cancelCountdown()
+                onGoHome()
+            }
         }
 
         column.addView(warningBadge)
@@ -490,7 +664,136 @@ object BlockScreenViewFactory {
             column.addView(scheduleWindowView)
         }
         column.addView(remainingView)
-        column.addView(primaryButton)
+
+        // 30-second calm countdown panel (shown when "Use app for 5 minutes" is tapped)
+        var useFiveMinButton: Button? = null
+        if (!config.strictMode) {
+            val countdownBox = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                visibility = View.GONE
+                setPadding(dp(20), dp(20), dp(20), dp(20))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(Color.argb(18, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                    setStroke(dp(1), Color.argb(36, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(14)
+                }
+            }
+
+            val ringContainer = FrameLayout(context).apply {
+                val size = dp(84)
+                layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                    bottomMargin = dp(12)
+                }
+            }
+
+            val ringView = CountdownRingView(
+                context = context,
+                ringColor = primary,
+                trackColor = Color.argb(40, Color.red(fg), Color.green(fg), Color.blue(fg)),
+                strokeWidthPx = dp(5).toFloat()
+            ).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            val countdownSecText = TextView(context).apply {
+                text = if (isBn) BlockScreenFormatter.toBanglaDigits("30") else "30"
+                setTextColor(fg)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            }
+
+            ringContainer.addView(ringView)
+            ringContainer.addView(countdownSecText)
+
+            val breathLine = TextView(context).apply {
+                text = if (isBn) {
+                    "একটু শ্বাস নাও। এটা কি সত্যিই দরকার?"
+                } else {
+                    "Take a breath. Do you really need this?"
+                }
+                setTextColor(muted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                setLineSpacing(0f, 1.35f)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+
+            countdownBox.addView(ringContainer)
+            countdownBox.addView(breathLine)
+            column.addView(countdownBox)
+
+            column.addView(primaryButton)
+
+            useFiveMinButton = Button(context).apply {
+                isAllCaps = false
+                minHeight = dp(50)
+                minimumHeight = dp(50)
+                text = if (isBn) "৫ মিনিট ব্যবহার করো" else "Use app for 5 minutes"
+                setTextColor(fg)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                stateListAnimator = null
+                setPadding(dp(24), dp(12), dp(24), dp(12))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.argb(14, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                    setStroke(dp(1), Color.argb(56, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+                setOnClickListener {
+                    visibility = View.GONE
+                    countdownBox.visibility = View.VISIBLE
+                    cancelCountdown()
+                    val endElapsed = SystemClock.elapsedRealtime() + COUNTDOWN_TOTAL_MS
+                    val tick = object : Runnable {
+                        override fun run() {
+                            val remMs = (endElapsed - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                            val secs = ceil(remMs / 1000.0).toInt().coerceIn(0, 30)
+                            countdownSecText.text = if (isBn) {
+                                BlockScreenFormatter.toBanglaDigits(secs.toString())
+                            } else {
+                                secs.toString()
+                            }
+                            ringView.setProgress(remMs.toFloat() / COUNTDOWN_TOTAL_MS.toFloat())
+                            if (remMs <= 0L) {
+                                cancelCountdown()
+                                onUseFiveMinutes()
+                            } else {
+                                countdownHandler.postDelayed(this, 250L)
+                            }
+                        }
+                    }
+                    countdownTicker = tick
+                    countdownHandler.post(tick)
+                }
+            }
+            column.addView(useFiveMinButton)
+        } else {
+            column.addView(primaryButton)
+        }
 
         // Secondary action ONLY when Strict Mode is OFF and reason is FOCUS.
         // Uses an inline confirmation panel inside the same overlay view (never AlertDialog

@@ -130,9 +130,9 @@ export default function MobileHeader() {
         style={{
           backgroundColor: isLight ? "rgba(243, 247, 252, 0.94)" : "rgba(10, 14, 26, 0.85)",
           borderColor: isLight ? "#DCE5F0" : "var(--color-border-subtle)",
-          paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))",
-          paddingLeft: "max(0.75rem, env(safe-area-inset-left, 0px))",
-          paddingRight: "max(0.75rem, env(safe-area-inset-right, 0px))",
+          paddingTop: "calc(0.5rem + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
+          paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))",
+          paddingRight: "max(1rem, env(safe-area-inset-right, 0px))",
         }}
       >
         {/* Unified Brand Unit: [ App Icon ] [ FocusForge ] */}

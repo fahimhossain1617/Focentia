@@ -2,14 +2,18 @@ package com.focentia.app.blocker
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.focentia.app.FocentiaBlockerService
 import java.util.TimeZone
 
 /**
@@ -40,6 +44,14 @@ class BlockActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         store = BlockerStore(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -119,6 +131,13 @@ class BlockActivity : AppCompatActivity() {
             onConfirmEndFocus = {
                 store.endFocusFromBlockScreen()
                 finish()
+            },
+            onUseFiveMinutes = {
+                if (!cfg.strictMode && pkg.isNotBlank()) {
+                    store.grantTempPass(pkg, label, SystemClock.elapsedRealtime())
+                    FocentiaBlockerService.syncServiceState(this)
+                    finish()
+                }
             }
         )
         viewHolder = holder

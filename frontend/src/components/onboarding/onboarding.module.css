@@ -335,12 +335,22 @@
 :global(html[data-theme="light"]) .getStartedButton:hover,
 :global(html[data-theme="light"]) .getStartedButton:active,
 :global(html[data-theme="light"]) .getStartedButton:focus {
-  background: #223A5E;
-  border-color: #223A5E;
-  box-shadow: 0 8px 24px rgba(34, 58, 94, 0.18);
+  background: #FFFFFF;
+  border-color: rgba(34, 58, 94, 0.18);
+  box-shadow: 0 8px 24px rgba(34, 58, 94, 0.10);
+}
+
+:global(html.light) .buttonText,
+:global(html[data-theme="light"]) .buttonText {
+  color: #0F172A;
 }
 
 :global(html.light) .buttonIconCircle,
 :global(html[data-theme="light"]) .buttonIconCircle {
   background: #3B82F6;
+}
+
+:global(html.light) .arrowIcon,
+:global(html[data-theme="light"]) .arrowIcon {
+  color: #FFFFFF;
 }

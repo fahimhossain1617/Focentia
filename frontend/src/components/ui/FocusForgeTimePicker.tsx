@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { Clock, Keyboard, Check } from "lucide-react";
+import { Clock, Keyboard, Check, ChevronDown } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
 import { resolveIsLightTheme } from "../../utils/resolveTheme";
 
@@ -266,7 +266,7 @@ export default function FocusForgeTimePicker({
         aria-label={ariaLabel || placeholder}
         aria-required={required}
         aria-expanded={isOpen}
-        className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors outline-none cursor-pointer border shadow-none ${
+        className={`group flex items-center justify-between w-full min-h-[48px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors outline-none cursor-pointer border shadow-none ${
           isLight
             ? "bg-slate-50 border-slate-200 hover:border-[#223A5E] text-slate-900"
             : "bg-slate-900/80 border-slate-700/80 hover:border-blue-500/50 text-slate-100"
@@ -286,6 +286,12 @@ export default function FocusForgeTimePicker({
             {value ? format12Display(value) : placeholder}
           </span>
         </div>
+        <ChevronDown
+          size={16}
+          className={`shrink-0 ml-2 transition-transform ${isOpen ? "rotate-180" : ""} ${
+            isLight ? "text-slate-500" : "text-slate-400"
+          }`}
+        />
       </button>
 
       {/* Dropdown Panel */}

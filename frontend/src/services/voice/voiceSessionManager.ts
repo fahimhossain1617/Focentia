@@ -55,8 +55,8 @@ export interface VoiceSessionCallbacks {
 
 // ── VAD & Segmentation Constants ──
 const VAD_TICK_MS = 40;
-const SPEECH_RMS_THRESHOLD = 0.016;
-const MIN_SPEECH_FRAMES = 4; // ~160ms of speech to filter clicks/taps
+const SPEECH_RMS_THRESHOLD = 0.005;
+const MIN_SPEECH_FRAMES = 3; // ~120ms of speech to capture quiet voices while filtering clicks
 const MIN_AUDIO_BLOB_BYTES = 1200;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB safety guard
 
@@ -72,7 +72,7 @@ const PURE_SILENCE_ROTATE_MS = 15000; // Discard silent buffer periodically so m
 const FETCH_TIMEOUT_MS = 25000;
 const MAX_429_RETRIES = 2;
 const MAX_TRANSIENT_RETRIES = 1;
-const AUDIO_BITRATE_BPS = 32000; // ~100 KB per 25s Opus clip
+const AUDIO_BITRATE_BPS = 48000; // ~150 KB per 25s Opus clip for crisp Bangla consonants
 
 const HALLUCINATION_PATTERNS = [
   /^thank you\.?$/i,
@@ -82,6 +82,8 @@ const HALLUCINATION_PATTERNS = [
   /^you$/i,
   /^\.+$/,
   /^ধন্যবাদ\.?$/,
+  /^সবাইকে ধন্যবাদ\.?$/,
+  /^ভিডিওটি দেখার জন্য ধন্যবাদ\.?$/,
   /^সাবস্ক্রাইব করুন\.?$/,
   /^সাবস্ক্রাইব\.?$/,
 ];
@@ -341,10 +343,11 @@ export class VoiceSessionManager {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
+          echoCancellation: false,
+          noiseSuppression: false,
           autoGainControl: true,
           channelCount: 1,
+          sampleRate: { ideal: 16000 },
         },
       });
 

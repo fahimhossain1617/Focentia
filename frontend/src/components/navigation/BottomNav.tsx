@@ -17,7 +17,6 @@ import {
 import { useAppContext } from "../../context/AppContext";
 import { useTranslation } from "../../hooks/useTranslation";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
-import { hapticImpact, hapticSelection } from "../../lib/native/haptics";
 import { MindSpaceIcon } from "../icons/MindSpaceIcon";
 import { GloryOrbIcon } from "../icons/GloryOrbIcon";
 import styles from "./bottom-nav.module.css";
@@ -115,13 +114,11 @@ export default function BottomNav() {
   }, [activePage]);
 
   const handleNav = (pageId: string) => {
-    void hapticSelection();
     navigateTo(pageId);
     setIsExpanded(false);
   };
 
   const handleToggleExpand = () => {
-    void hapticImpact("light");
     setIsExpanded((prev) => !prev);
   };
 

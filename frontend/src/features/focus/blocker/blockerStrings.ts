@@ -101,75 +101,6 @@ export function formatSchedulePreviewBn(
   return formatSchedulePreview(days, startMin, endMin, "bn");
 }
 
-export interface ScheduleQuickPreset {
-  id: string;
-  chipLabel: string;
-  name: string;
-  startMin: number;
-  endMin: number;
-  days: readonly number[];
-}
-
-export function getScheduleQuickPresets(lang: BlockerLang = "en"): readonly ScheduleQuickPreset[] {
-  if (lang === "bn") {
-    return [
-      {
-        id: "daytime",
-        chipLabel: "সকাল ৭ – রাত ৯",
-        name: "দিনের পড়াশোনা",
-        startMin: 7 * 60,
-        endMin: 21 * 60,
-        days: [1, 2, 3, 4, 5, 6, 7],
-      },
-      {
-        id: "school",
-        chipLabel: "স্কুল/কলেজ টাইম",
-        name: "স্কুল/কলেজ টাইম",
-        startMin: 8 * 60,
-        endMin: 15 * 60,
-        days: [1, 2, 3, 4, 7],
-      },
-      {
-        id: "night_study",
-        chipLabel: "রাতের পড়া",
-        name: "রাতের পড়া",
-        startMin: 19 * 60,
-        endMin: 23 * 60,
-        days: [1, 2, 3, 4, 5, 6, 7],
-      },
-    ];
-  }
-
-  return [
-    {
-      id: "daytime",
-      chipLabel: "7 AM – 9 PM",
-      name: "Daytime Focus",
-      startMin: 7 * 60,
-      endMin: 21 * 60,
-      days: [1, 2, 3, 4, 5, 6, 7],
-    },
-    {
-      id: "school",
-      chipLabel: "School / College",
-      name: "School / College",
-      startMin: 8 * 60,
-      endMin: 15 * 60,
-      days: [1, 2, 3, 4, 7],
-    },
-    {
-      id: "night_study",
-      chipLabel: "Evening Study",
-      name: "Evening Study",
-      startMin: 19 * 60,
-      endMin: 23 * 60,
-      days: [1, 2, 3, 4, 5, 6, 7],
-    },
-  ];
-}
-
-export const SCHEDULE_QUICK_PRESETS = getScheduleQuickPresets("en");
-
 export function getPresetCategoryLabel(
   id: Exclude<AppCategory, "other">,
   lang: BlockerLang = "en"
@@ -355,11 +286,11 @@ const BLOCKER_STRINGS_EN: BlockerStringsSet = {
   modeAlwaysRemoveAria: "Remove from list",
 
   moreOptionsTitle: "More Options",
-  unblockBreakLabel: "Allow apps during breaks",
-  unblockBreakDesc: "Temporarily allow Focus apps while you're on a Pomodoro break.",
-  strictModeLabel: "Strict Mode — no bypass while blocked",
-  strictModeDesc: "Disables ending focus from the block screen and sends you straight to Home.",
-  keepAliveTipsLink: "Keep-alive tips",
+  unblockBreakLabel: "Unlock apps during breaks",
+  unblockBreakDesc: "Your Focus apps open normally during a Pomodoro break. They are blocked again when the break ends.",
+  strictModeLabel: "Strict Mode",
+  strictModeDesc: "For when you often give in. The block screen gives no way to keep using the app or to end your focus session.",
+  keepAliveTipsLink: "Keep blocking running",
 
   setupTitle: "Enable App Blocking",
   setupSubtitle: "Allow Usage Access and Display over other apps below to start blocking.",
@@ -384,13 +315,13 @@ const BLOCKER_STRINGS_EN: BlockerStringsSet = {
   setupStep3Desc: "Shows an active blocking status while you focus.",
   setupStep3Button: "Allow",
 
-  keepAliveTitle: "Keep-alive tips",
+  keepAliveTitle: "Keep blocking running",
   keepAliveSubtitle:
-    "On Xiaomi, Oppo, Vivo, Realme, or Samsung phones, enable these settings so blocking stays reliable:",
+    "Some phones close apps in the background to save battery. See how to stop that.",
   keepAliveSteps: [
-    "1. Enable Autostart / Auto-launch for Focentia.",
-    "2. Set Battery saver to 'No restrictions' or 'Unrestricted'.",
-    "3. Lock Focentia in your Recents screen if your phone supports it.",
+    "1. Tap 'Disable battery optimization' below and allow Unrestricted access.",
+    "2. Open your phone's Autostart / Battery settings and turn on Autostart for Focentia.",
+    "3. Optional: Lock Focentia in your Recents screen so it stays active.",
   ],
   keepAliveBatteryBtn: "Disable battery optimization",
   keepAliveOemBtn: "Open device Autostart / Battery settings",
@@ -467,11 +398,11 @@ const BLOCKER_STRINGS_BN: BlockerStringsSet = {
   modeAlwaysRemoveAria: "তালিকা থেকে সরাও",
 
   moreOptionsTitle: "আরও অপশন",
-  unblockBreakLabel: "ব্রেকের সময় অ্যাপ খুলতে দাও",
-  unblockBreakDesc: "পমোডোরো ব্রেক চলাকালে ফোকাস অ্যাপগুলো সাময়িকভাবে খোলা যাবে।",
-  strictModeLabel: "কড়া মোড (Strict) — ব্লকের সময় বাইপাস নেই",
-  strictModeDesc: "ব্লক স্ক্রিন থেকে ফোকাস শেষ করা যাবে না এবং সরাসরি হোম স্ক্রিনে পাঠাবে।",
-  keepAliveTipsLink: "Keep-alive টিপস",
+  unblockBreakLabel: "ব্রেকের সময় অ্যাপ আনলক রাখো",
+  unblockBreakDesc: "পমোডোরো ব্রেকের সময় তোমার ফোকাস অ্যাপগুলো স্বাভাবিকভাবে খোলা যাবে। ব্রেক শেষ হলে আবার ব্লক হয়ে যাবে।",
+  strictModeLabel: "স্ট্রিক্ট মোড (Strict Mode)",
+  strictModeDesc: "যখন বারবার মন ভেঙে যায়। ব্লক স্ক্রিন থেকে অ্যাপ ব্যবহার করার বা ফোকাস সেশন শেষ করার কোনো সুযোগ থাকবে না।",
+  keepAliveTipsLink: "ব্লকিং চালু রাখো",
 
   setupTitle: "ব্লকিং চালু করো",
   setupSubtitle: "ব্লকিং চালু করতে নিচের Usage Access ও Display over other apps অনুমতি দাও।",
@@ -496,13 +427,13 @@ const BLOCKER_STRINGS_BN: BlockerStringsSet = {
   setupStep3Desc: "ফোকাস চলাকালীন স্ট্যাটাস দেখাতে সাহায্য করে।",
   setupStep3Button: "অনুমতি দাও",
 
-  keepAliveTitle: "Keep-alive টিপস",
+  keepAliveTitle: "ব্লকিং চালু রাখো",
   keepAliveSubtitle:
-    "Xiaomi, Oppo, Vivo, Realme বা Samsung ফোনে ব্যাকগ্রাউন্ড সার্ভিস সচল রাখতে নিচের সেটিংস চালু রাখো:",
+    "কিছু ফোন ব্যাটারি বাঁচাতে ব্যাকগ্রাউন্ডে অ্যাপ বন্ধ করে দেয়। কীভাবে এটি বন্ধ করবে দেখে নাও:",
   keepAliveSteps: [
-    "১. অটো-স্টার্ট (Autostart / Auto-launch) অপশন চালু করো।",
-    "২. ব্যাটারি সেভারে 'No restrictions' বা 'Unrestricted' নির্বাচন করো।",
-    "৩. Recents স্ক্রিনে Focentia কার্ডে লক আইকন থাকলে লক করে রাখো।",
+    "১. নিচের 'ব্যাটারি অপটিমাইজেশন বন্ধ করো' বাটনে চাপ দিয়ে Unrestricted অনুমতি দাও।",
+    "২. ফোনের Autostart / Battery সেটিংস থেকে Focentia-র জন্য Autostart চালু করো।",
+    "৩. ঐচ্ছিক: Recents স্ক্রিনে Focentia কার্ডে লক আইকন থাকলে লক করে রাখো।",
   ],
   keepAliveBatteryBtn: "ব্যাটারি অপটিমাইজেশন বন্ধ করো",
   keepAliveOemBtn: "ডিভাইস অটো-স্টার্ট / ব্যাটারি খুলো",

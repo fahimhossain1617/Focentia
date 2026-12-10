@@ -96,8 +96,9 @@ export default function CapacitorBridge() {
       }
 
       try {
-        const kbShowHandle = await Keyboard.addListener("keyboardDidShow", () => {
+        const onKbShow = () => {
           document.documentElement.classList.add("cap-keyboard-open");
+          window.dispatchEvent(new CustomEvent("focentia:keyboard", { detail: { open: true } }));
           const active = document.activeElement as HTMLElement | null;
           if (
             active &&
@@ -107,19 +108,26 @@ export default function CapacitorBridge() {
           ) {
             setTimeout(() => {
               try {
-                active.scrollIntoView({ block: "center", behavior: "smooth" });
+                active.scrollIntoView({ block: "nearest", behavior: "smooth" });
               } catch {}
             }, 60);
           }
-        });
-        const kbHideHandle = await Keyboard.addListener("keyboardDidHide", () => {
+        };
+        const onKbHide = () => {
           document.documentElement.classList.remove("cap-keyboard-open");
-        });
+          window.dispatchEvent(new CustomEvent("focentia:keyboard", { detail: { open: false } }));
+        };
+        const kbWillShowHandle = await Keyboard.addListener("keyboardWillShow", onKbShow);
+        const kbShowHandle = await Keyboard.addListener("keyboardDidShow", onKbShow);
+        const kbWillHideHandle = await Keyboard.addListener("keyboardWillHide", onKbHide);
+        const kbHideHandle = await Keyboard.addListener("keyboardDidHide", onKbHide);
         if (isDisposed) {
+          void kbWillShowHandle.remove();
           void kbShowHandle.remove();
+          void kbWillHideHandle.remove();
           void kbHideHandle.remove();
         } else {
-          listeners.push(kbShowHandle, kbHideHandle);
+          listeners.push(kbWillShowHandle, kbShowHandle, kbWillHideHandle, kbHideHandle);
         }
       } catch {
         // Ignore keyboard listener errors

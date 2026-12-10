@@ -104,7 +104,7 @@ export function BlockerSheet({
                 type="button"
                 onClick={onClose}
                 aria-label={S.closeLabel}
-                className={`${styles.focusRing} w-11 h-11 min-w-[44px] min-h-[44px] -mr-2 -mt-1 flex items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0`}
+                className={`${styles.focusRing} w-12 h-12 min-w-[48px] min-h-[48px] -mr-1 -mt-1 flex items-center justify-center rounded-xl text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer shrink-0`}
               >
                 <X className="w-5 h-5" />
               </button>

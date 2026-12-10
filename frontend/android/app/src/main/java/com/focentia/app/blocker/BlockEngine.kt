@@ -91,6 +91,7 @@ class BlockEngine(
     private val focus: FocusState,
     private val safePackages: Set<String> = emptySet(),
     private val ownPackage: String = "",
+    private val tempPassPackages: Set<String> = emptySet(),
 ) {
 
     fun isBlocked(pkg: String, nowMillis: Long, zone: TimeZone): BlockDecision {
@@ -98,6 +99,7 @@ class BlockEngine(
         if (!config.enabled) return BlockDecision.allow("master_off")
         if (pkg == ownPackage) return BlockDecision.allow("own_package")
         if (pkg in safePackages) return BlockDecision.allow("safe_list")
+        if (!config.strictMode && pkg in tempPassPackages) return BlockDecision.allow("temp_pass")
 
         // Priority: ALWAYS > SCHEDULE > FOCUS, so that "end focus" on the block screen is only
         // offered when ending focus would actually unblock the app.

@@ -4,6 +4,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.focentia.app.ota.ApkUpdateInstaller;
 import com.focentia.app.ota.OtaUpdateManager;
 import com.getcapacitor.BridgeActivity;
@@ -29,6 +32,23 @@ public class MainActivity extends BridgeActivity {
             if (settings != null) {
                 settings.setMediaPlaybackRequiresUserGesture(false);
             }
+
+            ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
+                Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                );
+                float density = getResources().getDisplayMetrics().density;
+                if (density <= 0f) density = 1f;
+                int topDp = Math.round(bars.top / density);
+                int bottomDp = Math.round(bars.bottom / density);
+                String js = "try{var r=document.documentElement.style;" +
+                    "r.setProperty('--ff-safe-top','" + topDp + "px');" +
+                    "r.setProperty('--ff-safe-bottom','" + bottomDp + "px');" +
+                    "}catch(e){}";
+                webView.post(() -> webView.evaluateJavascript(js, null));
+                return insets;
+            });
+            ViewCompat.requestApplyInsets(webView);
         }
     }
 }

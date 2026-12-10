@@ -48,13 +48,23 @@ export function SetupSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Poll permissions every 1s while the Setup sheet is open
+  // Poll permissions every 1s and refresh immediately on resume while the Setup sheet is open
   useEffect(() => {
     if (!isOpen) return;
-    const id = setInterval(() => {
+    const refreshNow = () => {
       void onRefreshPermissions();
-    }, 1000);
-    return () => clearInterval(id);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refreshNow();
+    };
+    const id = setInterval(refreshNow, 1000);
+    window.addEventListener("focus", refreshNow);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", refreshNow);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [isOpen, onRefreshPermissions]);
 
   // Auto-close with success animation when both Usage Access and Overlay are granted
@@ -74,6 +84,8 @@ export function SetupSheet({
     }
   }, [isOpen, allRequiredGranted, onPermissionsGranted, onClose]);
 
+  const isBn = lang === "bn";
+
   return (
     <BlockerSheet
       isOpen={isOpen}
@@ -81,15 +93,6 @@ export function SetupSheet({
       title={justCompleted ? S.setupDoneTitle : S.setupTitle}
       subtitle={justCompleted ? S.setupDoneSubtitle : S.setupSubtitle}
       subViewName="blocker-setup-sheet"
-      footer={
-        <button
-          type="button"
-          onClick={onClose}
-          className={`${styles.focusRing} w-full min-h-[48px] rounded-xl text-sm font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer`}
-        >
-          {S.setupLater}
-        </button>
-      }
     >
       {justCompleted ? (
         <div className="py-8 flex flex-col items-center justify-center text-center gap-3">
@@ -291,6 +294,57 @@ export function SetupSheet({
               </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${styles.focusRing} w-full min-h-[48px] rounded-xl text-sm font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer`}
+          >
+            {S.setupLater}
+          </button>
+
+          {!allRequiredGranted && (
+            <div className="pt-4 mt-2 border-t border-[var(--color-border)]">
+              <p className={`text-sm font-semibold text-[var(--color-foreground)] mb-2 ${styles.banglaBody}`}>
+                {isBn ? "এনাবেল করতে পারছেন না?" : "Can't enable it?"}
+              </p>
+              <div className={`divide-y divide-[var(--color-border)]/60 text-xs text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
+                <p className="py-2">
+                  {isBn
+                    ? "১. উপরের \"Allow\" চেপে অন করার চেষ্টা করুন। \"App was denied access\" দেখালে \"Close\" চেপে ফিরে আসুন।"
+                    : "1. Tap \"Allow\" above and try to turn it on. If you see \"App was denied access\", tap \"Close\" and come back."}
+                </p>
+                <div className="py-2">
+                  <p>{isBn ? "২. App info খুলুন।" : "2. Open App info."}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void hapticImpact("light");
+                      void appBlocker.openAppInfo();
+                    }}
+                    className={`${styles.focusRing} mt-1 py-1 text-xs font-semibold text-[var(--color-accent)] hover:underline cursor-pointer`}
+                  >
+                    {isBn ? "App info খুলুন" : "Open App info"}
+                  </button>
+                </div>
+                <p className="py-2">
+                  {isBn
+                    ? "৩. উপরের ⋮ চাপুন, তারপর \"Allow restricted settings\" চাপুন।"
+                    : "3. Tap ⋮ at the top, then tap \"Allow restricted settings\"."}
+                </p>
+                <p className="py-2">
+                  {isBn
+                    ? "৪. ফিঙ্গারপ্রিন্ট বা PIN দিন।"
+                    : "4. Use your fingerprint or PIN."}
+                </p>
+                <p className="pt-2">
+                  {isBn
+                    ? "৫. ফিরে এসে আবার \"Allow\" চাপুন।"
+                    : "5. Come back and tap \"Allow\" again."}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </BlockerSheet>

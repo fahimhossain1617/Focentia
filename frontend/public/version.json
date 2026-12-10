@@ -1,24 +1,34 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersion": "1.1.7",
-  "version": "1.1.7",
-  "versionName": "1.1.7",
-  "versionCode": 10107,
-  "buildNumber": 10107,
-  "minNativeVersion": "1.1.7",
-  "apkFileName": "Focentia-1.1.7.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.7.apk",
+  "latestVersionName": "1.1.8",
+  "latestVersionCode": 10108,
+  "latestVersion": "1.1.8",
+  "version": "1.1.8",
+  "versionName": "1.1.8",
+  "versionCode": 10108,
+  "buildNumber": 10108,
+  "minSupportedVersionCode": 10108,
+  "minNativeVersion": "1.1.8",
+  "apkFileName": "Focentia-1.1.8.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.8.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.8.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.7.apk",
-  "sha256": "0537c0713477dde0b33045b7fa280b255de4092d3b5b45a1df46907afb4d93c1",
-  "sizeBytes": 66205022,
-  "sizeMB": 63.14,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.8.apk",
+  "sha256": "675e9aea155184ab0904dfa1a9d5f1bcf9d759290624f19563315dcaa3ecfe97",
+  "sizeBytes": 66030197,
+  "sizeMB": 62.97,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-10",
+  "changelog": [
+    "অ্যাপ ব্লকার ফুল-স্ক্রিন, ব্যাক বাটন ও ৫ মিনিটের সাময়িক আনলকসহ আপগ্রেড করা হয়েছে",
+    "Glory AI কানেকশন, কীবোর্ড লেআউট ও বাংলা ভয়েস টাইপিং উন্নত করা হয়েছে",
+    "নোট এডিটর সেফ-এরিয়া, সময় বাছাই (১২ ঘণ্টা) ও লাইট থিম বাটন ঠিক করা হয়েছে"
+  ],
   "releaseNotes": [
-    "অ্যাপ ব্লকার Usage Access ও Overlay-তে আপগ্রেড করা হয়েছে (Play Protect নিরাপদ)",
-    "ফোরগ্রাউন্ড সার্ভিসসহ রিয়েল-টাইম অ্যাপ ব্লকিং উন্নত করা হয়েছে"
+    "অ্যাপ ব্লকার ফুল-স্ক্রিন, ব্যাক বাটন ও ৫ মিনিটের সাময়িক আনলকসহ আপগ্রেড করা হয়েছে",
+    "Glory AI কানেকশন, কীবোর্ড লেআউট ও বাংলা ভয়েস টাইপিং উন্নত করা হয়েছে",
+    "নোট এডিটর সেফ-এরিয়া, সময় বাছাই (১২ ঘণ্টা) ও লাইট থিম বাটন ঠিক করা হয়েছে"
   ]
 }

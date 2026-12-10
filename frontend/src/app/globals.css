@@ -7,6 +7,11 @@
   font-family: 'Hind Siliguri', sans-serif !important;
 }
 
+:root {
+  --safe-area-top: max(env(safe-area-inset-top, 0px), var(--ff-safe-top, 0px));
+  --safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--ff-safe-bottom, 0px));
+}
+
 @theme inline {
   /* ── Semantic Design Tokens ── */
   --color-background: #0A0E1A;
@@ -3703,9 +3708,18 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 
 :root[data-theme="light"] .note-editor-screen__header,
 .light .note-editor-screen__header {
-  background: rgba(243, 247, 252, 0.85) !important;
+  background: rgba(243, 247, 252, 0.94) !important;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
   backdrop-filter: blur(16px) saturate(180%) !important;
+}
+
+:root[data-theme="light"] input,
+:root[data-theme="light"] textarea,
+:root[data-theme="light"] [contenteditable="true"],
+.light input,
+.light textarea,
+.light [contenteditable="true"] {
+  caret-color: var(--color-foreground, #0F172A);
 }
 
 :root[data-theme="light"] .note-editor-title,

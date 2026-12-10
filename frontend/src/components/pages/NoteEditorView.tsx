@@ -647,11 +647,18 @@ export default function NoteEditorView({
       />
 
       {/* Header */}
-      <header className="note-editor-screen__header sticky top-0 z-50 flex items-center justify-between gap-3 py-2.5 px-3 sm:px-6 mb-2">
+      <header
+        className="note-editor-screen__header sticky top-0 z-50 flex items-center justify-between gap-3 px-4 sm:px-6 mb-2"
+        style={{
+          paddingTop: "calc(8px + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
+          paddingBottom: "8px",
+          minHeight: "calc(56px + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
+        }}
+      >
         <button 
           type="button" 
           onClick={goBack} 
-          className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] -ml-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer shrink-0"
           aria-label={isBn ? "ফিরে যান" : "Back"}
           title={isBn ? "ফিরে যান" : "Back"}
         >
@@ -679,7 +686,7 @@ export default function NoteEditorView({
             <>
               <button 
                 type="button" 
-                className="note-header-icon note-header-icon--danger cursor-pointer p-1.5 rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors" 
+                className="note-header-icon note-header-icon--danger cursor-pointer w-12 h-12 min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors" 
                 onClick={() => setConfirmDelete(true)} 
                 aria-label="Delete note"
                 title={isBn ? "নোট মুছুন" : "Delete note"}
@@ -699,7 +706,7 @@ export default function NoteEditorView({
           <div className="relative z-[9999]" ref={moreMenuRef}>
             <button 
               type="button" 
-              className="note-header-icon cursor-pointer p-1.5 rounded-xl text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors" 
+              className="note-header-icon cursor-pointer w-12 h-12 min-w-[48px] min-h-[48px] -mr-2 inline-flex items-center justify-center rounded-xl text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors" 
               onClick={() => setMoreOpen((open) => !open)} 
               aria-label="More options"
               title={isBn ? "আরও অপশন" : "More options"}

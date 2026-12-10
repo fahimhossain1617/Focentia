@@ -144,7 +144,10 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
   return (
     <div className="min-h-screen min-h-dvh flex flex-col bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] transition-colors">
       {/* ── Fixed Clean Navbar ── */}
-      <header className="sticky top-0 z-50 w-full border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
+      <header
+        className="sticky top-0 z-50 w-full border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between"
+        style={{ paddingTop: "calc(12px + var(--safe-area-top, env(safe-area-inset-top, 0px)))" }}
+      >
         {/* Brand */}
         <div className="flex items-center gap-2.5 select-none">
           <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center bg-[#2563EB]/15 border border-[#2563EB]/30 shrink-0">

@@ -126,13 +126,113 @@ class BlockerStore(context: Context) {
         return (nowMs - ts) in 0L..windowMs
     }
 
+    @Synchronized
+    fun grantTempPass(
+        packageName: String,
+        appLabel: String,
+        nowElapsedMs: Long,
+        durationMs: Long = TEMP_PASS_DURATION_MS,
+    ): TempPassState {
+        val state = TempPassState(
+            packageName = packageName,
+            appLabel = appLabel,
+            grantedAtElapsedMs = nowElapsedMs,
+            expiresAtElapsedMs = nowElapsedMs + durationMs,
+            extendedForExpiryElapsedMs = 0L,
+            warningShownForExpiryElapsedMs = 0L,
+        )
+        saveTempPass(state)
+        return state
+    }
+
+    @Synchronized
+    fun extendTempPass(
+        packageName: String,
+        nowElapsedMs: Long,
+        extraMs: Long = TEMP_PASS_DURATION_MS,
+    ): TempPassState? {
+        val current = loadTempPass(nowElapsedMs) ?: return null
+        if (current.packageName != packageName) return null
+        if (current.extendedForExpiryElapsedMs == current.expiresAtElapsedMs) return current
+        val next = current.copy(
+            expiresAtElapsedMs = current.expiresAtElapsedMs + extraMs,
+            extendedForExpiryElapsedMs = current.expiresAtElapsedMs,
+        )
+        saveTempPass(next)
+        return next
+    }
+
+    @Synchronized
+    fun markTempPassWarningShown(expiryElapsedMs: Long, nowElapsedMs: Long) {
+        val current = loadTempPass(nowElapsedMs) ?: return
+        if (current.expiresAtElapsedMs != expiryElapsedMs) return
+        saveTempPass(current.copy(warningShownForExpiryElapsedMs = expiryElapsedMs))
+    }
+
+    @Synchronized
+    fun loadTempPass(nowElapsedMs: Long): TempPassState? {
+        val raw = prefs.getString(KEY_TEMP_PASS_JSON, null) ?: return null
+        val parsed = try {
+            val obj = JSONObject(raw)
+            TempPassState(
+                packageName = obj.optString("packageName", "").trim(),
+                appLabel = obj.optString("appLabel", "").trim(),
+                grantedAtElapsedMs = obj.optLong("grantedAtElapsedMs", 0L),
+                expiresAtElapsedMs = obj.optLong("expiresAtElapsedMs", 0L),
+                extendedForExpiryElapsedMs = obj.optLong("extendedForExpiryElapsedMs", 0L),
+                warningShownForExpiryElapsedMs = obj.optLong("warningShownForExpiryElapsedMs", 0L),
+            )
+        } catch (_: Throwable) {
+            clearTempPass()
+            return null
+        }
+        if (parsed.packageName.isEmpty() ||
+            nowElapsedMs < parsed.grantedAtElapsedMs ||
+            nowElapsedMs >= parsed.expiresAtElapsedMs
+        ) {
+            clearTempPass()
+            return null
+        }
+        return parsed
+    }
+
+    @Synchronized
+    fun clearTempPass() {
+        prefs.edit().remove(KEY_TEMP_PASS_JSON).commit()
+    }
+
+    @Synchronized
+    private fun saveTempPass(state: TempPassState) {
+        val obj = JSONObject().apply {
+            put("packageName", state.packageName)
+            put("appLabel", state.appLabel)
+            put("grantedAtElapsedMs", state.grantedAtElapsedMs)
+            put("expiresAtElapsedMs", state.expiresAtElapsedMs)
+            put("extendedForExpiryElapsedMs", state.extendedForExpiryElapsedMs)
+            put("warningShownForExpiryElapsedMs", state.warningShownForExpiryElapsedMs)
+        }
+        prefs.edit().putString(KEY_TEMP_PASS_JSON, obj.toString()).commit()
+    }
+
     companion object {
         private const val PREFS_NAME = "focentia_blocker_store"
         private const val KEY_CONFIG_JSON = "blocker_config_json"
         private const val KEY_FOCUS_JSON = "focus_state_json"
         private const val KEY_LAST_OPENED_A11Y_MS = "last_opened_a11y_ms"
+        private const val KEY_TEMP_PASS_JSON = "temp_pass_state_json"
+        const val TEMP_PASS_DURATION_MS = 5L * 60L * 1000L
+        const val TEMP_PASS_WARNING_BEFORE_MS = 2L * 60L * 1000L
     }
 }
+
+data class TempPassState(
+    val packageName: String,
+    val appLabel: String,
+    val grantedAtElapsedMs: Long,
+    val expiresAtElapsedMs: Long,
+    val extendedForExpiryElapsedMs: Long = 0L,
+    val warningShownForExpiryElapsedMs: Long = 0L,
+)
 
 object BlockerJsonCodec {
 

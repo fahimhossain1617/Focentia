@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ChevronRight, LayoutGrid, Trash2 } from "lucide-react";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
 import { useTranslation } from "@/hooks/useTranslation";
+import FocusForgeTimePicker from "@/components/ui/FocusForgeTimePicker";
 import { AppPickerSheet } from "./AppPickerSheet";
 import { BlockerSheet } from "./BlockerSheet";
 import {
@@ -11,8 +12,6 @@ import {
   formatSchedulePreview,
   getBlockerStrings,
   getIsoDayShort,
-  getScheduleQuickPresets,
-  type ScheduleQuickPreset,
 } from "./blockerStrings";
 import {
   ALL_ISO_DAYS,
@@ -45,7 +44,6 @@ export function ScheduleSheet({
   const { lang } = useTranslation();
   const bLang = lang === "bn" ? "bn" : "en";
   const S = getBlockerStrings(bLang);
-  const quickPresets = getScheduleQuickPresets(bLang);
   const [name, setName] = useState("");
   const [startMin, setStartMin] = useState(7 * 60);
   const [endMin, setEndMin] = useState(21 * 60);
@@ -81,15 +79,6 @@ export function ScheduleSheet({
     setDays((prev) =>
       prev.includes(isoDay) ? prev.filter((d) => d !== isoDay) : [...prev, isoDay].sort((a, b) => a - b)
     );
-  };
-
-  const applyPreset = (preset: ScheduleQuickPreset) => {
-    void hapticSelection();
-    setName((prev) => (prev.trim() ? prev : preset.name));
-    setStartMin(preset.startMin);
-    setEndMin(preset.endMin);
-    setDays([...preset.days]);
-    setDayError(false);
   };
 
   const handleSave = () => {
@@ -151,22 +140,8 @@ export function ScheduleSheet({
         }
       >
         <div className="space-y-4">
-          {/* Quick Presets */}
-          <div className="flex flex-wrap gap-2">
-            {quickPresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => applyPreset(preset)}
-                className={`${styles.focusRing} min-h-[40px] px-3 py-1.5 rounded-full text-xs font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] cursor-pointer`}
-              >
-                {preset.chipLabel}
-              </button>
-            ))}
-          </div>
-
           {/* Live Friendly Preview */}
-          <div className="rounded-xl border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 px-3.5 py-2.5 text-sm font-semibold text-[var(--color-foreground)]">
+          <div className="rounded-xl border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 px-4 py-2.5 text-sm font-semibold text-[var(--color-foreground)]">
             {previewText}
           </div>
 
@@ -190,22 +165,22 @@ export function ScheduleSheet({
               <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
                 {S.scheduleStartLabel}
               </label>
-              <input
-                type="time"
+              <FocusForgeTimePicker
                 value={minutesToHHMM(startMin)}
-                onChange={(e) => setStartMin(hhmmToMinutes(e.target.value))}
-                className={`${styles.focusRing} w-full min-h-[48px] px-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm font-semibold text-[var(--color-foreground)]`}
+                onChange={(val) => setStartMin(hhmmToMinutes(typeof val === "string" ? val : val?.target?.value || "07:00"))}
+                ariaLabel={S.scheduleStartLabel}
+                clearable={false}
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
                 {S.scheduleEndLabel}
               </label>
-              <input
-                type="time"
+              <FocusForgeTimePicker
                 value={minutesToHHMM(endMin)}
-                onChange={(e) => setEndMin(hhmmToMinutes(e.target.value))}
-                className={`${styles.focusRing} w-full min-h-[48px] px-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm font-semibold text-[var(--color-foreground)]`}
+                onChange={(val) => setEndMin(hhmmToMinutes(typeof val === "string" ? val : val?.target?.value || "21:00"))}
+                ariaLabel={S.scheduleEndLabel}
+                clearable={false}
               />
             </div>
           </div>
@@ -276,9 +251,15 @@ export function ScheduleSheet({
               <button
                 type="button"
                 onClick={() => setShowCustomPicker(true)}
-                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] cursor-pointer`}
+                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] active:scale-[0.98] active:bg-[var(--color-surface-hover)] transition-all text-[var(--color-foreground)] flex items-center justify-between gap-3 cursor-pointer`}
               >
-                {S.schedulePickCustomApps} ({formatNumberByLang(customApps.length, bLang)})
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <LayoutGrid className="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                  <span className="truncate">
+                    {S.schedulePickCustomApps} ({formatNumberByLang(customApps.length, bLang)})
+                  </span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
               </button>
             )}
           </div>
