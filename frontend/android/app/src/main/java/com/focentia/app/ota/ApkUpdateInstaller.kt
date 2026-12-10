@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -368,29 +369,40 @@ object ApkUpdateInstaller {
 
         var receivedBytes = if (appendMode) existingLen else 0L
         var lastEmitAt = 0L
-        val buf = ByteArray(16 * 1024)
+        val buf = ByteArray(64 * 1024)
 
         try {
-            BufferedInputStream(conn.inputStream).use { input ->
+            BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->
                 FileOutputStream(partFile, appendMode).use { fos ->
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        fos.write(buf, 0, read)
-                        receivedBytes += read
-                        val now = System.currentTimeMillis()
-                        if (now - lastEmitAt >= 60L) {
-                            lastEmitAt = now
-                            onProgress(
-                                OtaProgressEvent(
-                                    phase = "downloading",
-                                    percent = ApkUpdateCore.computeApkDownloadPercent(receivedBytes, totalBytes),
-                                    receivedBytes = receivedBytes,
-                                    totalBytes = totalBytes,
+                    BufferedOutputStream(fos, 64 * 1024).use { bos ->
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            bos.write(buf, 0, read)
+                            receivedBytes += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitAt >= 40L) {
+                                lastEmitAt = now
+                                onProgress(
+                                    OtaProgressEvent(
+                                        phase = "downloading",
+                                        percent = ApkUpdateCore.computeApkDownloadPercent(receivedBytes, totalBytes),
+                                        receivedBytes = receivedBytes,
+                                        totalBytes = totalBytes,
+                                    )
                                 )
-                            )
+                            }
                         }
+                        bos.flush()
                     }
+                    onProgress(
+                        OtaProgressEvent(
+                            phase = "downloading",
+                            percent = ApkUpdateCore.computeApkDownloadPercent(receivedBytes, totalBytes),
+                            receivedBytes = receivedBytes,
+                            totalBytes = totalBytes,
+                        )
+                    )
                     fos.fd.sync()
                 }
             }

@@ -147,7 +147,7 @@
   flex-shrink: 0;
 }
 
-/* ==================== Orb + 6px Progress Rail ==================== */
+/* ==================== Orb + Full-Height Pill Progress Rail ==================== */
 
 .progressSection {
   margin-top: 20px;
@@ -156,7 +156,7 @@
 .rail {
   position: relative;
   width: 100%;
-  height: 44px;
+  height: 34px;
   display: flex;
   align-items: center;
 }
@@ -164,29 +164,30 @@
 .track {
   position: relative;
   width: 100%;
-  height: 6px;
+  height: 34px;
   border-radius: 9999px;
   background: var(--ota-track);
+  border: 1px solid var(--ota-border);
   overflow: hidden;
 }
 
 .fill {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  bottom: 0;
   border-radius: 9999px;
   background: var(--ota-accent);
-  transform-origin: left center;
-  will-change: transform;
-  transition: transform 120ms linear;
+  will-change: width;
+  transition: width 120ms linear, opacity 120ms ease;
 }
 
 .orbAnchor {
   position: absolute;
-  left: 0;
-  top: 50%;
-  width: 42px;
-  height: 42px;
-  margin-top: -21px;
+  left: 2px;
+  top: 2px;
+  width: 30px;
+  height: 30px;
   will-change: transform;
   transition: transform 120ms linear;
   pointer-events: none;
@@ -196,33 +197,35 @@
 
 .orbMotion {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  overflow: hidden;
 }
 
 .orbMoving {
-  animation: orbBobRoll 0.9s ease-in-out infinite;
+  animation: orbBobRoll 0.85s ease-in-out infinite;
 }
 
 .orbCompleted {
-  animation: orbHappyPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: orbHappyPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
 }
 
 @keyframes orbBobRoll {
   0%, 100% {
-    transform: translate3d(0, 0, 0) rotate(-3deg);
+    transform: rotate(-4deg);
   }
   50% {
-    transform: translate3d(0, -3px, 0) rotate(4deg);
+    transform: rotate(4deg);
   }
 }
 
 @keyframes orbHappyPop {
   0% {
-    transform: scale(0.88);
+    transform: scale(0.9);
   }
   55% {
-    transform: scale(1.16);
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
@@ -232,12 +235,20 @@
 .orbImg {
   position: absolute;
   inset: 0;
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
-  transition: opacity 220ms ease;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 200ms ease;
   pointer-events: none;
   user-select: none;
+}
+
+.orbImgSad {
+  transform: scale(1.44);
+}
+
+.orbImgHappy {
+  transform: scale(1.26);
 }
 
 .progressMeta {

@@ -1254,7 +1254,7 @@ export class UpdateService {
 
   private async runSimulatedStreamUpdate(manifest: OtaVersionManifest): Promise<void> {
     const total = Math.max(manifest.sizeBytes || 240_000, 120_000);
-    const chunkSize = Math.ceil(total / 20);
+    const chunkSize = Math.ceil(total / 30);
     let sent = 0;
 
     // Build an authentic ReadableStream to exercise real streaming progress + SHA-256 verification
@@ -1264,7 +1264,7 @@ export class UpdateService {
           controller.close();
           return;
         }
-        await new Promise((r) => setTimeout(r, 75));
+        await new Promise((r) => setTimeout(r, 35));
         const size = Math.min(chunkSize, total - sent);
         const chunk = new Uint8Array(size);
         chunk.fill((sent & 0xff) ^ 0x42);
@@ -1289,7 +1289,7 @@ export class UpdateService {
 
       this.emit({ status: "verifying", progress: 93 });
       const actualDigest = await sha256Hex(payload.buffer as ArrayBuffer);
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 150));
 
       if (this.simulatedWrongSha || actualDigest !== manifest.sha256) {
         // Flip back simulatedWrongSha so "আবার চেষ্টা করুন" succeeds on retry
@@ -1307,7 +1307,7 @@ export class UpdateService {
       }
 
       this.emit({ status: "installing", progress: 97 });
-      await new Promise((r) => setTimeout(r, 250));
+      await new Promise((r) => setTimeout(r, 150));
       this.finishReadyAndAutoRestart(manifest.version);
     } catch (err) {
       const code = classifyError(err);
@@ -1499,7 +1499,7 @@ export class UpdateService {
 
     // Compute real SHA-256 of the deterministic simulated stream so happy path verifies honestly
     const total = 240_000;
-    const chunkSize = Math.ceil(total / 20);
+    const chunkSize = Math.ceil(total / 30);
     const full = new Uint8Array(total);
     let offset = 0;
     let sent = 0;
