@@ -137,7 +137,9 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
   const rawVersion =
-    typeof obj.latestVersion === "string"
+    typeof obj.latestVersionName === "string"
+      ? obj.latestVersionName
+      : typeof obj.latestVersion === "string"
       ? obj.latestVersion
       : typeof obj.version === "string"
       ? obj.version
@@ -159,13 +161,16 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
     return null;
   }
 
-  const buildNumber = Number(obj.versionCode ?? obj.buildNumber) || 0;
-  const notes = Array.isArray(obj.releaseNotes)
+  const buildNumber = Number(obj.latestVersionCode ?? obj.versionCode ?? obj.buildNumber) || 0;
+  const rawNotes = Array.isArray(obj.releaseNotes)
     ? obj.releaseNotes
-        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-        .map((item) => item.trim())
-        .slice(0, 3)
+    : Array.isArray(obj.changelog)
+    ? obj.changelog
     : [];
+  const notes = rawNotes
+    .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    .map((item) => item.trim())
+    .slice(0, 3);
 
   return {
     version,

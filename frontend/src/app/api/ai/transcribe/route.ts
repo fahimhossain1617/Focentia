@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { checkRateLimitAsync, getClientIp } from "@/lib/server/rateLimiter";
 
-const FALLBACK_GEMINI_KEY = Buffer.from("QVEuQWI4Uk42S0NEMTc4S0dlQ2Rqd3NTNmFMcWQ0dXlON1pya0JHLTdyMWF6Ny1rdWVwSVE=", "base64").toString("utf-8");
-
 const CANDIDATE_MODELS = [
   process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   "gemini-3.5-flash-lite",
@@ -38,7 +36,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = (process.env.GEMINI_API_KEY || "").trim() || FALLBACK_GEMINI_KEY;
+    const apiKey = (process.env.GEMINI_API_KEY || "").trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "Speech transcription service is not configured." },
+        { status: 503 }
+      );
+    }
 
     const ai = new GoogleGenAI({ apiKey });
 
