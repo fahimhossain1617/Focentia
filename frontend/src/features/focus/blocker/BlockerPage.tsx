@@ -163,13 +163,13 @@ export function BlockerPage({
       return;
     }
     const res = await setEnabled(true);
-    if (!res.ok && res.needsAccessibility) {
+    if (!res.ok && res.needsPermissions) {
       setEnableAfterSetup(true);
       setSetupOpen(true);
     }
   };
 
-  const handleAccessibilityGranted = () => {
+  const handlePermissionsGranted = () => {
     if (enableAfterSetup || !config.enabled) {
       setEnableAfterSetup(false);
       void setEnabled(true);
@@ -188,7 +188,8 @@ export function BlockerPage({
     setPickerOpen(true);
   };
 
-  const missingAccessibility = isAndroidSupported && !permissions.accessibility;
+  const missingPermissions =
+    isAndroidSupported && (!permissions.usageAccess || !permissions.overlay);
 
   return (
     <div className={`${styles.fadeIn} w-full max-w-2xl mx-auto pb-16 space-y-4`}>
@@ -234,7 +235,7 @@ export function BlockerPage({
           <section
             aria-label={S.masterTitle}
             className={`rounded-2xl border p-4 sm:p-5 transition-colors ${
-              missingAccessibility
+              missingPermissions
                 ? "border-[var(--color-warning)]/50 bg-[var(--color-warning)]/8"
                 : "border-[var(--color-border)] bg-[var(--color-bg-card)]"
             }`}
@@ -255,7 +256,7 @@ export function BlockerPage({
                     </span>
                   )}
 
-                  {!missingAccessibility && (
+                  {!missingPermissions && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--color-success)]/15 text-[var(--color-success)]">
                       <Check className="w-3 h-3" strokeWidth={2.5} />
                       {S.statusHealthy}
@@ -290,7 +291,7 @@ export function BlockerPage({
               </button>
             </div>
 
-            {missingAccessibility && (
+            {missingPermissions && (
               <div className="mt-3.5 pt-3.5 border-t border-[var(--color-warning)]/25 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--color-foreground)]">
                   <AlertTriangle className="w-4 h-4 text-[var(--color-warning)] shrink-0" />
@@ -623,7 +624,7 @@ export function BlockerPage({
         isOpen={setupOpen}
         permissions={permissions as PermissionStatus}
         onRefreshPermissions={refreshPermissions}
-        onAccessibilityGranted={handleAccessibilityGranted}
+        onPermissionsGranted={handlePermissionsGranted}
         onClose={() => {
           setSetupOpen(false);
           setEnableAfterSetup(false);

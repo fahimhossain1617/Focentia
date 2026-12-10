@@ -1,7 +1,6 @@
 package com.focentia.app.blocker
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.ComponentName
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -12,13 +11,12 @@ import android.graphics.drawable.BitmapDrawable
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.provider.Settings
 import android.provider.Telephony
 import android.telecom.TelecomManager
 import android.util.Base64
-import android.view.accessibility.AccessibilityManager
 import android.view.inputmethod.InputMethodManager
-import com.focentia.app.FocentiaBlockerService
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 
@@ -30,8 +28,8 @@ data class InstalledAppEntry(
 )
 
 /**
- * Resolves the safe-list (packages that must never be blocked), checks AccessibilityService
- * activation, and enumerates launchable user apps with cached 96x96 PNG icons and categories.
+ * Resolves the safe-list (packages that must never be blocked), checks Usage Access &
+ * Display-over-other-apps permissions, and enumerates launchable user apps with cached 96x96 PNG icons and categories.
  */
 object InstalledAppsProvider {
 
@@ -242,42 +240,43 @@ object InstalledAppsProvider {
         return pkg in getEnabledImePackages(context)
     }
 
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val component = ComponentName(context, FocentiaBlockerService::class.java)
-        val fullName = component.flattenToString()
-        val shortName = component.flattenToShortString()
-
-        try {
-            val enabledServices = Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            )
-            if (!enabledServices.isNullOrBlank()) {
-                val entries = enabledServices.split(':')
-                if (entries.any {
-                        it.equals(fullName, ignoreCase = true) ||
-                            it.equals(shortName, ignoreCase = true)
-                    }
-                ) {
-                    return true
-                }
-            }
-        } catch (_: Throwable) {
-        }
-
+    fun hasUsageStatsPermission(context: Context): Boolean {
         return try {
-            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            val list = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                ?: emptyList()
-            list.any {
-                val svcInfo = it.resolveInfo?.serviceInfo
-                svcInfo != null &&
-                    svcInfo.packageName == context.packageName &&
-                    svcInfo.name == FocentiaBlockerService::class.java.name
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(),
+                    context.packageName
+                )
             }
+            mode == AppOpsManager.MODE_ALLOWED
         } catch (_: Throwable) {
             false
         }
+    }
+
+    fun hasOverlayPermission(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                Settings.canDrawOverlays(context)
+            } catch (_: Throwable) {
+                false
+            }
+        } else {
+            true
+        }
+    }
+
+    fun hasBlockerPermissions(context: Context): Boolean {
+        return hasUsageStatsPermission(context) && hasOverlayPermission(context)
     }
 
     fun getLaunchableApps(context: Context, includeIcons: Boolean = true): List<InstalledAppEntry> {

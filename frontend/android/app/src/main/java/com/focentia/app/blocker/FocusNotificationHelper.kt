@@ -1,6 +1,7 @@
 package com.focentia.app.blocker
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,18 +16,78 @@ import com.focentia.app.MainActivity
 import com.focentia.app.R
 
 /**
- * Shows a subtle ongoing notification ONLY while a Focus session is active (never outside sessions).
- * Uses standard notifications without requiring FOREGROUND_SERVICE permissions.
+ * Builds and syncs the ongoing blocker/focus notification.
+ * Used by FocentiaBlockerService for startForeground() and for non-service status updates.
  */
 object FocusNotificationHelper {
 
     private const val CHANNEL_ID = "focentia_focus_block"
-    private const val NOTIFICATION_ID = 4401
+    const val NOTIFICATION_ID = 4401
+
+    fun buildForegroundNotification(
+        context: Context,
+        config: BlockerConfig,
+        focus: FocusState,
+    ): Notification {
+        val isBn = config.language == "bn"
+        ensureChannel(context, isBn)
+
+        val launchIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val contentIntent = PendingIntent.getActivity(context, 0, launchIntent, piFlags)
+
+        val now = System.currentTimeMillis()
+        val isFocusLive = config.focusModeEnabled &&
+            config.focusApps.isNotEmpty() &&
+            BlockEngine.isFocusLive(focus, now)
+
+        val title = if (isBn) "Focentia অ্যাপ ব্লকার" else "Focentia App Blocker"
+        val text = if (isFocusLive) {
+            val appCount = config.focusApps.size
+            if (isBn) {
+                val countBn = BlockScreenFormatter.toBanglaDigits(appCount.toString())
+                if (focus.phase == FocusState.PHASE_BREAK) {
+                    "ব্রেক চলছে • $countBn টি অ্যাপ ব্লকড"
+                } else {
+                    "ফোকাস চলছে • $countBn টি অ্যাপ ব্লকড"
+                }
+            } else {
+                val appWord = if (appCount == 1) "app" else "apps"
+                if (focus.phase == FocusState.PHASE_BREAK) {
+                    "Break active • $appCount $appWord blocked"
+                } else {
+                    "Focus active • $appCount $appWord blocked"
+                }
+            }
+        } else {
+            if (isBn) {
+                "অ্যাপ ব্লকার সক্রিয় আছে"
+            } else {
+                "App Blocker protection active"
+            }
+        }
+
+        return NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(contentIntent)
+            .build()
+    }
 
     fun sync(context: Context, config: BlockerConfig, focus: FocusState) {
         val now = System.currentTimeMillis()
         if (!config.enabled || !config.focusModeEnabled || config.focusApps.isEmpty() || !BlockEngine.isFocusLive(focus, now)) {
-            cancel(context)
+            if (!config.enabled) {
+                cancel(context)
+            }
             return
         }
 
@@ -41,44 +102,7 @@ object FocusNotificationHelper {
         val nm = NotificationManagerCompat.from(context)
         if (!nm.areNotificationsEnabled()) return
 
-        val isBn = config.language == "bn"
-        ensureChannel(context, isBn)
-
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
-        val contentIntent = PendingIntent.getActivity(context, 0, launchIntent, piFlags)
-
-        val appCount = config.focusApps.size
-        val title = if (isBn) "Focentia অ্যাপ ব্লকার" else "Focentia App Blocker"
-        val text = if (isBn) {
-            val countBn = BlockScreenFormatter.toBanglaDigits(appCount.toString())
-            if (focus.phase == FocusState.PHASE_BREAK) {
-                "ব্রেক চলছে • $countBn টি অ্যাপ ব্লকড"
-            } else {
-                "ফোকাস চলছে • $countBn টি অ্যাপ ব্লকড"
-            }
-        } else {
-            val appWord = if (appCount == 1) "app" else "apps"
-            if (focus.phase == FocusState.PHASE_BREAK) {
-                "Break active • $appCount $appWord blocked"
-            } else {
-                "Focus active • $appCount $appWord blocked"
-            }
-        }
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(true)
-            .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setContentIntent(contentIntent)
-            .build()
-
+        val notification = buildForegroundNotification(context, config, focus)
         try {
             nm.notify(NOTIFICATION_ID, notification)
         } catch (_: Throwable) {

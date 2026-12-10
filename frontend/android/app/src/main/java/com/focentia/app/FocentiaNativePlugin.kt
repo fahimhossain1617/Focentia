@@ -100,6 +100,7 @@ class FocentiaNativePlugin : Plugin() {
                 }
             }
         })
+        FocentiaBlockerService.syncServiceState(context)
     }
 
     override fun handleOnResume() {
@@ -109,6 +110,7 @@ class FocentiaNativePlugin : Plugin() {
             val cfg = store.loadConfig()
             val focus = store.loadFocusState()
             FocusNotificationHelper.sync(context, cfg, focus)
+            FocentiaBlockerService.syncServiceState(context)
             if (ApkUpdateInstaller.resumePendingInstallIfPermitted(context)) {
                 notifyListeners("apkInstallerLaunched", JSObject().put("launched", true))
             }
@@ -232,30 +234,28 @@ class FocentiaNativePlugin : Plugin() {
     }
 
     @PluginMethod
-    fun openAccessibilitySettings(call: PluginCall) {
+    fun openUsageAccessSettings(call: PluginCall) {
         try {
-            store.markOpenedAccessibilitySettings()
-            val serviceComponent = "${context.packageName}/${FocentiaBlockerService::class.java.name}"
-
-            val highlighted = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                putExtra(":settings:fragment_args_key", serviceComponent)
-                putExtra(
-                    ":settings:show_fragment_args",
-                    Bundle().apply {
-                        putString(":settings:fragment_args_key", serviceComponent)
-                    }
+            val intents = mutableListOf<Intent>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                intents.add(
+                    Intent(
+                        Settings.ACTION_USAGE_ACCESS_SETTINGS,
+                        Uri.parse("package:${context.packageName}")
+                    )
                 )
             }
-            val plain = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            intents.add(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            intents.add(appDetailsIntent())
 
-            val opened = launchFirstAvailableIntent(listOf(highlighted, plain))
+            val opened = launchFirstAvailableIntent(intents)
             if (opened) {
                 val isBn = store.loadConfig().language == "bn"
                 mainHandler.post {
                     try {
                         Toast.makeText(
                             context.applicationContext,
-                            if (isBn) "Focentia খুঁজে চালু করো" else "Find Focentia and turn it on",
+                            if (isBn) "Focentia খুঁজে Usage Access চালু করো" else "Find Focentia and allow Usage Access",
                             Toast.LENGTH_LONG
                         ).show()
                     } catch (_: Throwable) {
@@ -264,7 +264,42 @@ class FocentiaNativePlugin : Plugin() {
             }
             call.resolve(JSObject().put("opened", opened))
         } catch (err: Throwable) {
-            call.reject("ERR_OPEN_ACCESSIBILITY", err.message ?: "Failed to open accessibility settings")
+            call.reject("ERR_OPEN_USAGE_ACCESS", err.message ?: "Failed to open usage access settings")
+        }
+    }
+
+    @PluginMethod
+    fun openOverlaySettings(call: PluginCall) {
+        try {
+            val intents = mutableListOf<Intent>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                intents.add(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                )
+                intents.add(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            }
+            intents.add(appDetailsIntent())
+
+            val opened = launchFirstAvailableIntent(intents)
+            if (opened) {
+                val isBn = store.loadConfig().language == "bn"
+                mainHandler.post {
+                    try {
+                        Toast.makeText(
+                            context.applicationContext,
+                            if (isBn) "Focentia খুঁজে অন্য অ্যাপের উপরে দেখার অনুমতি দাও" else "Find Focentia and allow Display over other apps",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            call.resolve(JSObject().put("opened", opened))
+        } catch (err: Throwable) {
+            call.reject("ERR_OPEN_OVERLAY", err.message ?: "Failed to open overlay settings")
         }
     }
 
@@ -395,7 +430,7 @@ class FocentiaNativePlugin : Plugin() {
             store.saveConfig(cfg)
             val focus = store.loadFocusState()
             FocusNotificationHelper.sync(context, cfg, focus)
-            FocentiaBlockerService.instance?.reevaluateOverlay()
+            FocentiaBlockerService.syncServiceState(context)
             notifyListeners("blockerStateChanged", buildBlockerStatePayload())
             call.resolve(JSObject().put("saved", true))
         } catch (err: Throwable) {
@@ -422,7 +457,7 @@ class FocentiaNativePlugin : Plugin() {
             store.saveFocusState(state)
             val cfg = store.loadConfig()
             FocusNotificationHelper.sync(context, cfg, state)
-            FocentiaBlockerService.instance?.reevaluateOverlay()
+            FocentiaBlockerService.syncServiceState(context)
             notifyListeners("blockerStateChanged", buildBlockerStatePayload())
             call.resolve(JSObject().put("saved", true))
         } catch (err: Throwable) {
@@ -442,7 +477,8 @@ class FocentiaNativePlugin : Plugin() {
     }
 
     private fun buildPermissionStatusPayload(): JSObject {
-        val accessibility = InstalledAppsProvider.isAccessibilityServiceEnabled(context)
+        val usageAccess = InstalledAppsProvider.hasUsageStatsPermission(context)
+        val overlay = InstalledAppsProvider.hasOverlayPermission(context)
         val notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
         val batteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -451,7 +487,8 @@ class FocentiaNativePlugin : Plugin() {
             true
         }
         return JSObject().apply {
-            put("accessibility", accessibility)
+            put("usageAccess", usageAccess)
+            put("overlay", overlay)
             put("batteryOptimizationIgnored", batteryIgnored)
             put("notifications", notifications)
             put("sdkInt", Build.VERSION.SDK_INT)

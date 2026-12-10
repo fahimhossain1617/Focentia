@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.6",
-  "buildNumber": 10106,
-  "apkFileName": "Focentia-1.1.6.apk",
-  "apkUrl": "/downloads/Focentia-1.1.6.apk",
-  "sizeMB": 62.96,
-  "sizeBytes": 66019712,
+  "version": "1.1.7",
+  "buildNumber": 10107,
+  "apkFileName": "Focentia-1.1.7.apk",
+  "apkUrl": "/downloads/Focentia-1.1.7.apk",
+  "sizeMB": 63.14,
+  "sizeBytes": 66205022,
   "releaseDate": "2026-12-10",
   "minAndroid": "Android 7.0+",
-  "sha256": "e91607d80127b1fd2ca1bee007d0b247f830732985f87c383abf503408aabc72",
+  "sha256": "0537c0713477dde0b33045b7fa280b255de4092d3b5b45a1df46907afb4d93c1",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
@@ -61,6 +61,38 @@
       "androidPermission": "android.permission.REQUEST_INSTALL_PACKAGES"
     },
     {
+      "id": "usage-access",
+      "title_en": "Usage Access (optional, for Distraction Blocker)",
+      "title_bn": "Usage Access (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
+      "reason_en": "Detects only which app is currently in the foreground during Focus or scheduled blocks",
+      "reason_bn": "শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা আছে তা দেখে ব্লক করার জন্য",
+      "androidPermission": "android.permission.PACKAGE_USAGE_STATS"
+    },
+    {
+      "id": "display-over-apps",
+      "title_en": "Display over other apps (optional, for Distraction Blocker)",
+      "title_bn": "অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
+      "reason_en": "Shows the block screen overlay when you open a blocked app",
+      "reason_bn": "ব্লক করা অ্যাপ খুললে তার উপরে ব্লক স্ক্রিন দেখানোর জন্য",
+      "androidPermission": "android.permission.SYSTEM_ALERT_WINDOW"
+    },
+    {
+      "id": "foreground-service",
+      "title_en": "Foreground service",
+      "title_bn": "ব্যাকগ্রাউন্ড সার্ভিস",
+      "reason_en": "Keeps the Distraction Blocker running reliably during active Focus or schedules",
+      "reason_bn": "ফোকাস বা শিডিউল চলাকালে ডিস্ট্র্যাকশন ব্লকার সচল রাখতে",
+      "androidPermission": "android.permission.FOREGROUND_SERVICE"
+    },
+    {
+      "id": "foreground-service-special-use",
+      "title_en": "Blocker foreground service",
+      "title_bn": "ব্লকার ফোরগ্রাউন্ড সার্ভিস",
+      "reason_en": "Required by Android 14+ to run the Distraction Blocker foreground service",
+      "reason_bn": "Android 14+ এ ডিস্ট্র্যাকশন ব্লকার সার্ভিস চালানোর জন্য প্রয়োজনীয়",
+      "androidPermission": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+    },
+    {
       "id": "vibrate",
       "title_en": "Vibration",
       "title_bn": "ভাইব্রেশন",
@@ -91,14 +123,6 @@
       "reason_en": "Fires study and task reminders at the exact minute you set",
       "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে",
       "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM"
-    },
-    {
-      "id": "accessibility-service",
-      "title_en": "Accessibility Service (optional, for Distraction Blocker)",
-      "title_bn": "অ্যাক্সেসিবিলিটি সার্ভিস (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
-      "reason_en": "Detects only which app opens during Focus or scheduled blocks — never reads screen text, messages, or passwords",
-      "reason_bn": "শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা হচ্ছে তা দেখে ব্লক করে — কখনো স্ক্রিনের লেখা বা পাসওয়ার্ড পড়ে না",
-      "androidPermission": "android.permission.BIND_ACCESSIBILITY_SERVICE"
     }
   ]
 }

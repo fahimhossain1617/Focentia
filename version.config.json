@@ -1,14 +1,13 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.6",
-  "versionCode": 10106,
-  "minNativeVersion": "1.1.6",
+  "versionName": "1.1.7",
+  "versionCode": 10107,
+  "minNativeVersion": "1.1.7",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "ইংরেজি ও লাইট থিম ডিফল্ট, দ্বিভাষিক সিস্টেম এবং ফ্লোটিং গ্লাস বটম নেভিগেশন যুক্ত করা হয়েছে",
-    "ইন-অ্যাপ আপডেট পপআপের প্রগ্রেস বার, Glory অরব অ্যালাইনমেন্ট ও ডাউনলোড বাফারিং উন্নত হয়েছে",
-    "নেটিভ Google সাইন-ইন, Groq Whisper ভয়েস টাইপিং ও ডিস্ট্র্যাকশন ব্লকার আরও স্থিতিশীল করা হয়েছে"
+    "অ্যাপ ব্লকার Usage Access ও Overlay-তে আপগ্রেড করা হয়েছে (Play Protect নিরাপদ)",
+    "ফোরগ্রাউন্ড সার্ভিসসহ রিয়েল-টাইম অ্যাপ ব্লকিং উন্নত করা হয়েছে"
   ]
 }

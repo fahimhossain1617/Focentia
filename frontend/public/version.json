@@ -1,34 +1,24 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.6",
-  "latestVersionCode": 10106,
-  "latestVersion": "1.1.6",
-  "version": "1.1.6",
-  "versionName": "1.1.6",
-  "versionCode": 10106,
-  "buildNumber": 10106,
-  "minSupportedVersionCode": 10106,
-  "minNativeVersion": "1.1.6",
-  "apkFileName": "Focentia-1.1.6.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.6.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.6.apk",
+  "latestVersion": "1.1.7",
+  "version": "1.1.7",
+  "versionName": "1.1.7",
+  "versionCode": 10107,
+  "buildNumber": 10107,
+  "minNativeVersion": "1.1.7",
+  "apkFileName": "Focentia-1.1.7.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.7.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.6.apk",
-  "sha256": "e91607d80127b1fd2ca1bee007d0b247f830732985f87c383abf503408aabc72",
-  "sizeBytes": 66019712,
-  "sizeMB": 62.96,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.7.apk",
+  "sha256": "0537c0713477dde0b33045b7fa280b255de4092d3b5b45a1df46907afb4d93c1",
+  "sizeBytes": 66205022,
+  "sizeMB": 63.14,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-10",
-  "changelog": [
-    "ইংরেজি ও লাইট থিম ডিফল্ট, দ্বিভাষিক সিস্টেম এবং ফ্লোটিং গ্লাস বটম নেভিগেশন যুক্ত করা হয়েছে",
-    "ইন-অ্যাপ আপডেট পপআপের প্রগ্রেস বার, Glory অরব অ্যালাইনমেন্ট ও ডাউনলোড বাফারিং উন্নত হয়েছে",
-    "নেটিভ Google সাইন-ইন, Groq Whisper ভয়েস টাইপিং ও ডিস্ট্র্যাকশন ব্লকার আরও স্থিতিশীল করা হয়েছে"
-  ],
   "releaseNotes": [
-    "ইংরেজি ও লাইট থিম ডিফল্ট, দ্বিভাষিক সিস্টেম এবং ফ্লোটিং গ্লাস বটম নেভিগেশন যুক্ত করা হয়েছে",
-    "ইন-অ্যাপ আপডেট পপআপের প্রগ্রেস বার, Glory অরব অ্যালাইনমেন্ট ও ডাউনলোড বাফারিং উন্নত হয়েছে",
-    "নেটিভ Google সাইন-ইন, Groq Whisper ভয়েস টাইপিং ও ডিস্ট্র্যাকশন ব্লকার আরও স্থিতিশীল করা হয়েছে"
+    "অ্যাপ ব্লকার Usage Access ও Overlay-তে আপগ্রেড করা হয়েছে (Play Protect নিরাপদ)",
+    "ফোরগ্রাউন্ড সার্ভিসসহ রিয়েল-টাইম অ্যাপ ব্লকিং উন্নত করা হয়েছে"
   ]
 }

@@ -128,7 +128,7 @@ for (const line of (aaptRes.stdout || '').split(/\r?\n/)) {
 }
 
 const forbiddenReleasePerms = new Set([
-  'android.permission.PACKAGE_USAGE_STATS',
+  'android.permission.BIND_ACCESSIBILITY_SERVICE',
   'android.permission.ACCESS_NOTIFICATION_POLICY',
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
@@ -136,10 +136,7 @@ const forbiddenReleasePerms = new Set([
   'android.permission.READ_CALL_LOG',
   'android.permission.WRITE_CALL_LOG',
   'android.permission.PROCESS_OUTGOING_CALLS',
-  'android.permission.SYSTEM_ALERT_WINDOW',
   'android.permission.QUERY_ALL_PACKAGES',
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
   'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
   'android.permission.BIND_DEVICE_ADMIN',
 ]);
@@ -164,8 +161,11 @@ const mergedManifestPath = path.join(
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   const forbiddenManifestPatterns = [
+    { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService' },
     { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
     { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
+    { token: 'RECEIVE_SMS', label: 'RECEIVE_SMS' },
+    { token: 'READ_SMS', label: 'READ_SMS' },
   ];
   for (const check of forbiddenManifestPatterns) {
     if (mergedXml.includes(check.token)) {

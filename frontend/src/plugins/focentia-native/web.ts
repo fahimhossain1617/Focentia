@@ -41,13 +41,18 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
 
   async getPermissionStatus(): Promise<PermissionStatus> {
     return {
-      accessibility: false,
+      usageAccess: false,
+      overlay: false,
       batteryOptimizationIgnored: false,
       notifications: false,
     };
   }
 
-  async openAccessibilitySettings(): Promise<OpenSettingsResult> {
+  async openUsageAccessSettings(): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
+  async openOverlaySettings(): Promise<OpenSettingsResult> {
     return { opened: false };
   }
 

@@ -11,15 +11,16 @@ import { SetupSheet } from "./SetupSheet";
 import type { PermissionStatus } from "./types";
 
 const INITIAL_PERMS: PermissionStatus = {
-  accessibility: true,
+  usageAccess: true,
+  overlay: true,
   batteryOptimizationIgnored: true,
   notifications: true,
 };
 
 /**
  * Watchdog banner (Section 2.4):
- * On app start / resume, if config.enabled is true but the Android AccessibilityService
- * is disabled, shows a red banner that opens the 3-tap Setup sheet directly.
+ * On app start / resume, if config.enabled is true but Usage Access or Display over other apps
+ * is disabled, shows a red banner that opens the Setup sheet directly.
  */
 export function BlockerWatchdogBanner() {
   const { lang } = useTranslation();
@@ -75,7 +76,7 @@ export function BlockerWatchdogBanner() {
     };
   }, [isAndroid, checkWatchdog]);
 
-  if (!isAndroid || !configEnabled || permissions.accessibility) {
+  if (!isAndroid || !configEnabled || (permissions.usageAccess && permissions.overlay)) {
     return null;
   }
 

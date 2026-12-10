@@ -1512,7 +1512,9 @@ export default function FocusPage() {
                         <button
                           type="button"
                           onClick={() => {
-                            setOpenBlockerSetupOnMount(!blocker.permissions.accessibility);
+                            setOpenBlockerSetupOnMount(
+                              !blocker.permissions.usageAccess || !blocker.permissions.overlay
+                            );
                             setShowBlockerSettings(true);
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
@@ -1694,7 +1696,7 @@ export default function FocusPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (!blocker.permissions.accessibility) {
+                        if (!blocker.permissions.usageAccess || !blocker.permissions.overlay) {
                           setInlineSetupOpen(true);
                         } else {
                           setInlinePickerOpen(true);
@@ -2118,7 +2120,7 @@ export default function FocusPage() {
         isOpen={inlineSetupOpen}
         permissions={blocker.permissions}
         onRefreshPermissions={blocker.refreshPermissions}
-        onAccessibilityGranted={() => {
+        onPermissionsGranted={() => {
           void blocker.setEnabled(true);
           if (blocker.config.focusApps.length === 0) {
             setInlinePickerOpen(true);
@@ -2133,7 +2135,12 @@ export default function FocusPage() {
         focusApps={blocker.config.focusApps}
         onSaveFocusApps={(pkgs) => {
           blocker.setFocusApps(pkgs);
-          if (pkgs.length > 0 && !blocker.config.enabled && blocker.permissions.accessibility) {
+          if (
+            pkgs.length > 0 &&
+            !blocker.config.enabled &&
+            blocker.permissions.usageAccess &&
+            blocker.permissions.overlay
+          ) {
             void blocker.setEnabled(true);
           }
         }}

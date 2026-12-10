@@ -16,7 +16,8 @@ import {
 } from "@/features/focus/blocker/types";
 
 const EMPTY_PERMISSIONS: PermissionStatus = {
-  accessibility: false,
+  usageAccess: false,
+  overlay: false,
   batteryOptimizationIgnored: false,
   notifications: false,
 };
@@ -132,10 +133,20 @@ export const appBlocker = {
     }
   },
 
-  async openAccessibilitySettings(): Promise<boolean> {
+  async openUsageAccessSettings(): Promise<boolean> {
     if (!isAppBlockerSupported()) return false;
     try {
-      const res = await FocentiaNative.openAccessibilitySettings();
+      const res = await FocentiaNative.openUsageAccessSettings();
+      return Boolean(res?.opened);
+    } catch {
+      return false;
+    }
+  },
+
+  async openOverlaySettings(): Promise<boolean> {
+    if (!isAppBlockerSupported()) return false;
+    try {
+      const res = await FocentiaNative.openOverlaySettings();
       return Boolean(res?.opened);
     } catch {
       return false;

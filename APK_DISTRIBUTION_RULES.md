@@ -32,11 +32,11 @@
    - After every deploy, verify the real live URL with `curl -I` (or `curl.exe -I`).
 
 5. **No unnecessary risky permissions.**
-   - Never include SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), notification interception (`BIND_NOTIFICATION_LISTENER_SERVICE`), `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, or `FOREGROUND_SERVICE*`.
-   - Accessibility Service or other special permissions are allowed ONLY if a core feature truly requires it AND the owner explicitly approves it.
+   - Never include SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), notification interception (`BIND_NOTIFICATION_LISTENER_SERVICE`), `BIND_ACCESSIBILITY_SERVICE`, `QUERY_ALL_PACKAGES`, or `ACCESS_NOTIFICATION_POLICY`.
+   - Special permissions are allowed ONLY if a core feature truly requires it AND the owner explicitly approves it.
    - Before every build, inspect the permission list in `frontend/android/app/src/main/AndroidManifest.xml` (and `aapt dump permissions` on the compiled release APK) and tell the owner exactly what is in it.
 
-   **Owner-Approved Permissions Register (Approved December 7, 2026):**
+   **Owner-Approved Permissions Register (Updated December 10, 2026):**
    - *Standard Permissions:*
      - `android.permission.INTERNET` — Encrypted sync, authentication, Glory AI, and update checks.
      - `android.permission.RECORD_AUDIO` — Voice dictation when the user taps the mic.
@@ -46,8 +46,10 @@
      - `android.permission.RECEIVE_BOOT_COMPLETED` — Restores reminders and blocker state after device restart.
      - `android.permission.WAKE_LOCK` — Reliable scheduled alarm delivery.
      - `android.permission.SCHEDULE_EXACT_ALARM` — Exact-minute task and study reminders.
-   - *Owner-Approved Special Permissions / Services:*
-     - `FocentiaBlockerService` (`android.permission.BIND_ACCESSIBILITY_SERVICE`, `android:canRetrieveWindowContent="false"`) — Core Distraction Blocker (Focus Mode, Schedules, Always Block). Only inspects foreground `packageName` and renders `TYPE_ACCESSIBILITY_OVERLAY`; never reads screen text, messages, or passwords.
+   - *Owner-Approved Special Permissions / Services (Updated December 10, 2026):*
+     - `android.permission.PACKAGE_USAGE_STATS` — Core Distraction Blocker (Focus Mode, Schedules, Always Block). Reads only foreground package transitions via `UsageStatsManager`; never reads screen text, messages, or passwords.
+     - `android.permission.SYSTEM_ALERT_WINDOW` — Displays the Distraction Blocker overlay (`TYPE_APPLICATION_OVERLAY`) over blocked apps.
+     - `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — Keeps `FocentiaBlockerService` running reliably during active blocking.
      - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Prevents Android/OEM battery savers from killing Distraction Blocker during active Focus sessions or schedules.
      - `android.permission.REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
 

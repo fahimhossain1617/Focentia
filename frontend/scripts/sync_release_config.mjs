@@ -64,12 +64,33 @@ const KNOWN_PERMISSIONS = {
     reason_en: 'Installs SHA-256 verified Focentia APK updates directly from inside the app',
     reason_bn: 'অ্যাপের ভেতর থেকেই যাচাইকৃত নতুন Focentia আপডেট ইনস্টল করতে',
   },
-  'android.permission.BIND_ACCESSIBILITY_SERVICE': {
-    id: 'accessibility-service',
-    title_en: 'Accessibility Service (optional, for Distraction Blocker)',
-    title_bn: 'অ্যাক্সেসিবিলিটি সার্ভিস (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
-    reason_en: 'Detects only which app opens during Focus or scheduled blocks — never reads screen text, messages, or passwords',
-    reason_bn: 'শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা হচ্ছে তা দেখে ব্লক করে — কখনো স্ক্রিনের লেখা বা পাসওয়ার্ড পড়ে না',
+  'android.permission.PACKAGE_USAGE_STATS': {
+    id: 'usage-access',
+    title_en: 'Usage Access (optional, for Distraction Blocker)',
+    title_bn: 'Usage Access (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
+    reason_en: 'Detects only which app is currently in the foreground during Focus or scheduled blocks',
+    reason_bn: 'শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা আছে তা দেখে ব্লক করার জন্য',
+  },
+  'android.permission.SYSTEM_ALERT_WINDOW': {
+    id: 'display-over-apps',
+    title_en: 'Display over other apps (optional, for Distraction Blocker)',
+    title_bn: 'অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
+    reason_en: 'Shows the block screen overlay when you open a blocked app',
+    reason_bn: 'ব্লক করা অ্যাপ খুললে তার উপরে ব্লক স্ক্রিন দেখানোর জন্য',
+  },
+  'android.permission.FOREGROUND_SERVICE': {
+    id: 'foreground-service',
+    title_en: 'Foreground service',
+    title_bn: 'ব্যাকগ্রাউন্ড সার্ভিস',
+    reason_en: 'Keeps the Distraction Blocker running reliably during active Focus or schedules',
+    reason_bn: 'ফোকাস বা শিডিউল চলাকালে ডিস্ট্র্যাকশন ব্লকার সচল রাখতে',
+  },
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE': {
+    id: 'foreground-service-special-use',
+    title_en: 'Blocker foreground service',
+    title_bn: 'ব্লকার ফোরগ্রাউন্ড সার্ভিস',
+    reason_en: 'Required by Android 14+ to run the Distraction Blocker foreground service',
+    reason_bn: 'Android 14+ এ ডিস্ট্র্যাকশন ব্লকার সার্ভিস চালানোর জন্য প্রয়োজনীয়',
   },
   'android.permission.VIBRATE': {
     id: 'vibrate',
@@ -118,11 +139,6 @@ function extractManifestPermissions(xmlText) {
   while ((match = regex.exec(xmlText)) !== null) {
     if (match[1] && !perms.includes(match[1])) {
       perms.push(match[1]);
-    }
-  }
-  if (/android:permission="android\.permission\.BIND_ACCESSIBILITY_SERVICE"/.test(xmlText)) {
-    if (!perms.includes('android.permission.BIND_ACCESSIBILITY_SERVICE')) {
-      perms.push('android.permission.BIND_ACCESSIBILITY_SERVICE');
     }
   }
   return perms;

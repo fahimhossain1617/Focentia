@@ -26,7 +26,8 @@ import {
 const BLOCKER_PREF_ID = "distraction_blocker";
 
 const INITIAL_PERMS: PermissionStatus = {
-  accessibility: false,
+  usageAccess: false,
+  overlay: false,
   batteryOptimizationIgnored: false,
   notifications: false,
 };
@@ -313,11 +314,11 @@ export function useBlocker(options?: UseBlockerOptions) {
 
   // Config mutations
   const setEnabled = useCallback(
-    async (enabled: boolean): Promise<{ ok: boolean; needsAccessibility?: boolean }> => {
+    async (enabled: boolean): Promise<{ ok: boolean; needsPermissions?: boolean }> => {
       if (enabled && isAndroidSupported) {
         const perms = await refreshPermissions();
-        if (!perms.accessibility) {
-          return { ok: false, needsAccessibility: true };
+        if (!perms.usageAccess || !perms.overlay) {
+          return { ok: false, needsPermissions: true };
         }
       }
       commitConfig((prev) => ({ ...prev, enabled }), { immediate: true });
@@ -469,22 +470,36 @@ export function useBlocker(options?: UseBlockerOptions) {
   const isFocusBlockingReady = useMemo(() => {
     return (
       isAndroidSupported &&
-      permissions.accessibility &&
+      permissions.usageAccess &&
+      permissions.overlay &&
       config.enabled &&
       config.focusModeEnabled &&
       config.focusApps.length > 0
     );
   }, [
     isAndroidSupported,
-    permissions.accessibility,
+    permissions.usageAccess,
+    permissions.overlay,
     config.enabled,
     config.focusModeEnabled,
     config.focusApps.length,
   ]);
 
   const isBlockerHealthy = useMemo(() => {
-    return isAndroidSupported && permissions.accessibility && config.enabled && totalSelectedApps > 0;
-  }, [isAndroidSupported, permissions.accessibility, config.enabled, totalSelectedApps]);
+    return (
+      isAndroidSupported &&
+      permissions.usageAccess &&
+      permissions.overlay &&
+      config.enabled &&
+      totalSelectedApps > 0
+    );
+  }, [
+    isAndroidSupported,
+    permissions.usageAccess,
+    permissions.overlay,
+    config.enabled,
+    totalSelectedApps,
+  ]);
 
   const isFocusSessionLive = useMemo(() => isFocusLiveNow(focusState), [focusState]);
 

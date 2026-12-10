@@ -261,13 +261,11 @@ export interface BlockerStringsSet {
   setupLater: string;
   setupStep1Title: string;
   setupStep1BadgeRequired: string;
+  setupStep1Desc: string;
   setupStep1Button: string;
-  setupStep1Disclosure: string;
-  setupStep1DisclosureConfirm: string;
-  setupStep1Cancel: string;
-  setupRestrictedToggle: string;
-  setupRestrictedBody: string;
-  setupRestrictedButton: string;
+  setupStep1bTitle: string;
+  setupStep1bDesc: string;
+  setupStep1bButton: string;
 
   setupStep2Title: string;
   setupStep2BadgeRec: string;
@@ -364,21 +362,17 @@ const BLOCKER_STRINGS_EN: BlockerStringsSet = {
   keepAliveTipsLink: "Keep-alive tips",
 
   setupTitle: "Enable App Blocking",
-  setupSubtitle: "Turn on Step 1 below and Focentia will start blocking distractions.",
+  setupSubtitle: "Allow Usage Access and Display over other apps below to start blocking.",
   setupDoneTitle: "All Set! ✓",
   setupDoneSubtitle: "App Blocking is now active and protecting your focus.",
   setupLater: "Later",
-  setupStep1Title: "Turn on App Blocking service",
+  setupStep1Title: "Allow Usage Access",
   setupStep1BadgeRequired: "Required",
-  setupStep1Button: "Enable",
-  setupStep1Disclosure:
-    "Focentia only checks which app is currently open. It never reads screen text, passwords, or messages.",
-  setupStep1DisclosureConfirm: "Got it, enable now",
-  setupStep1Cancel: "Cancel",
-  setupRestrictedToggle: "Having trouble? Toggle greyed out?",
-  setupRestrictedBody:
-    "If the toggle is disabled: open Focentia App info → ⋮ (top right) → 'Allow restricted settings' → then turn it on again.",
-  setupRestrictedButton: "Open App info",
+  setupStep1Desc: "Lets Focentia see which app is currently open so it can block distractions.",
+  setupStep1Button: "Allow",
+  setupStep1bTitle: "Allow Display over other apps",
+  setupStep1bDesc: "Lets Focentia show the block screen over blocked apps.",
+  setupStep1bButton: "Allow",
 
   setupStep2Title: "Disable battery restrictions",
   setupStep2BadgeRec: "Recommended",
@@ -480,21 +474,17 @@ const BLOCKER_STRINGS_BN: BlockerStringsSet = {
   keepAliveTipsLink: "Keep-alive টিপস",
 
   setupTitle: "ব্লকিং চালু করো",
-  setupSubtitle: "নিচের ১ নম্বর ধাপটি চালু করলেই ব্লকিং কাজ শুরু করবে।",
+  setupSubtitle: "ব্লকিং চালু করতে নিচের Usage Access ও Display over other apps অনুমতি দাও।",
   setupDoneTitle: "সব প্রস্তুত! ✓",
   setupDoneSubtitle: "অ্যাপ ব্লকিং এখন পুরোপুরি সক্রিয় আছে।",
   setupLater: "পরে",
-  setupStep1Title: "অ্যাপ ব্লকিং চালু করুন",
+  setupStep1Title: "Usage Access অনুমতি দিন",
   setupStep1BadgeRequired: "আবশ্যিক",
-  setupStep1Button: "চালু করো",
-  setupStep1Disclosure:
-    "Focentia শুধু দেখে কোন অ্যাপ খোলা আছে। স্ক্রিনের লেখা, পাসওয়ার্ড বা মেসেজ কখনো পড়ে না।",
-  setupStep1DisclosureConfirm: "বুঝেছি, চালু করি",
-  setupStep1Cancel: "বাতিল",
-  setupRestrictedToggle: "সমস্যা হচ্ছে? টগল ধূসর?",
-  setupRestrictedBody:
-    "টগল ধূসর হলে: Focentia App info খুলো → ⋮ (উপরে ডানে) → 'Restricted settings অনুমতি দাও' → আবার চালু করো",
-  setupRestrictedButton: "App info খুলো",
+  setupStep1Desc: "কোন অ্যাপ খোলা আছে তা দেখে ব্লক করার জন্য প্রয়োজন।",
+  setupStep1Button: "অনুমতি দাও",
+  setupStep1bTitle: "অন্য অ্যাপের উপরে দেখার অনুমতি",
+  setupStep1bDesc: "ব্লক করা অ্যাপের উপরে ব্লক স্ক্রিন দেখানোর জন্য প্রয়োজন।",
+  setupStep1bButton: "অনুমতি দাও",
 
   setupStep2Title: "ব্যাটারি সীমা বন্ধ করুন",
   setupStep2BadgeRec: "প্রস্তাবিত",

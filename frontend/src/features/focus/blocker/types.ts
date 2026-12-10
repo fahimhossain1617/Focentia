@@ -43,7 +43,8 @@ export interface FocusState {
 }
 
 export interface PermissionStatus {
-  accessibility: boolean;
+  usageAccess: boolean;
+  overlay: boolean;
   batteryOptimizationIgnored: boolean;
   notifications: boolean;
   sdkInt?: number;

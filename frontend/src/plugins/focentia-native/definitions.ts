@@ -114,7 +114,8 @@ export interface FocentiaNativePlugin {
 
   // Distraction Blocker API
   getPermissionStatus(): Promise<PermissionStatus>;
-  openAccessibilitySettings(): Promise<OpenSettingsResult>;
+  openUsageAccessSettings(): Promise<OpenSettingsResult>;
+  openOverlaySettings(): Promise<OpenSettingsResult>;
   openAppInfo(): Promise<OpenSettingsResult>;
   requestIgnoreBatteryOptimizations(): Promise<OpenSettingsResult>;
   openOemBatterySettings(): Promise<OpenSettingsResult>;

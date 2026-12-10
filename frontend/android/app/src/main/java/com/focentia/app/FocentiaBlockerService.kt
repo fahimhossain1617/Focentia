@@ -1,16 +1,24 @@
 package com.focentia.app
 
-import android.accessibilityservice.AccessibilityService
+import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.WindowManager
-import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 import com.focentia.app.blocker.BlockActivity
 import com.focentia.app.blocker.BlockDecision
 import com.focentia.app.blocker.BlockEngine
@@ -26,13 +34,13 @@ import com.focentia.app.blocker.InstalledAppsProvider
 import java.util.TimeZone
 
 /**
- * Core Distraction Blocker service.
+ * Core Distraction Blocker Foreground Service.
  *
- * Privacy: `canRetrieveWindowContent="false"` in `accessibility_service_config.xml`.
- * Only reads `event.packageName` to identify the foreground app. Never reads screen text,
- * passwords, or keystrokes.
+ * Uses UsageStatsManager (PACKAGE_USAGE_STATS) to identify the current foreground package
+ * and displays a full-screen overlay (SYSTEM_ALERT_WINDOW) when a blocked app is opened.
+ * Never reads screen text, passwords, or notifications.
  */
-class FocentiaBlockerService : AccessibilityService() {
+class FocentiaBlockerService : Service() {
 
     private lateinit var store: BlockerStore
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -49,163 +57,243 @@ class FocentiaBlockerService : AccessibilityService() {
     private var overlayPkg: String? = null
     private var overlayDecision: BlockDecision? = null
 
+    private var isScreenOn = true
+    private var isPolling = false
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    isScreenOn = false
+                    stopPolling()
+                    removeOverlay()
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    isScreenOn = true
+                    startPolling()
+                }
+            }
+        }
+    }
+
     private val focusExpiryRunnable = Runnable {
         if (!::store.isInitialized) return@Runnable
         val now = System.currentTimeMillis()
         val cfg = store.loadConfig()
         val focus = store.loadFocusState(now)
-        FocusNotificationHelper.sync(this@FocentiaBlockerService, cfg, focus)
+        updateForegroundNotification(cfg, focus)
         reevaluateOverlay()
         BlockerEventBridge.notifyBlockerStateChanged()
     }
 
-    private val watchdogRunnable = object : Runnable {
+    private val pollRunnable = object : Runnable {
         override fun run() {
-            val shownPkg = overlayPkg ?: return
-            if (InstalledAppsProvider.isCellularCallActive(this@FocentiaBlockerService)) {
-                Log.d(TAG, "watchdog clear for active cellular call")
-                removeOverlay()
-                return
+            if (!isPolling || !isScreenOn) return
+            try {
+                checkForegroundAndEnforce()
+            } catch (err: Throwable) {
+                Log.w(TAG, "poll error: ${err.message}")
             }
-            val now = System.currentTimeMillis()
-            val cfg = store.loadConfig()
-            val focus = store.loadFocusState(now)
-            refreshSafePackages(force = false)
-
-            val engine = BlockEngine(cfg, focus, cachedSafePackages, packageName)
-            val currentFg = lastForegroundPkg ?: shownPkg
-            val decision = engine.isBlocked(currentFg, now, TimeZone.getDefault())
-
-            if (!decision.blocked || currentFg != shownPkg) {
-                Log.d(TAG, "watchdog clear pkg=$shownPkg fg=$currentFg note=${decision.note}")
-                removeOverlay()
-                return
+            if (isPolling && isScreenOn) {
+                mainHandler.postDelayed(this, POLL_INTERVAL_MS)
             }
-
-            if (decision.reason == BlockReason.FOCUS && decision.focusEndsAtMillis > 0L) {
-                overlayHolder?.updateRemaining(decision.focusEndsAtMillis, now)
-            }
-            mainHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
 
-    override fun onServiceConnected() {
-        super.onServiceConnected()
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
         instance = this
         store = BlockerStore(this)
         refreshSafePackages(force = true)
+
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        isScreenOn = pm?.isInteractive ?: true
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+
         val now = System.currentTimeMillis()
         val cfg = store.loadConfig()
         val focus = store.loadFocusState(now)
-        FocusNotificationHelper.sync(this, cfg, focus)
+        startForegroundWithNotification(cfg, focus)
         scheduleFocusExpiryCleanup(focus, now)
-        Log.d(TAG, "service connected")
         BlockerEventBridge.notifyPermissionChanged()
-
-        // Bring Focentia back to front automatically when user just came from our Setup sheet
-        if (store.consumeRecentAccessibilitySettingsOpen()) {
-            try {
-                val returnIntent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    )
-                }
-                startActivity(returnIntent)
-            } catch (err: Throwable) {
-                Log.w(TAG, "auto-return MainActivity failed: ${err.message}")
-            }
-        }
+        BlockerEventBridge.notifyBlockerStateChanged()
+        Log.d(TAG, "foreground service created")
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            return
-        }
-        val pkg = event.packageName?.toString()?.trim().orEmpty()
-        if (pkg.isEmpty()) return
-
-        // Ignore transient overlays (notification shade, volume bar, keyboard, permission dialog)
-        if (InstalledAppsProvider.isTransientSystemPackage(this, pkg)) {
-            return
-        }
-
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!::store.isInitialized) {
             store = BlockerStore(this)
         }
-        if (InstalledAppsProvider.isCellularCallActive(this)) {
-            removeOverlay()
-            return
-        }
-        refreshSafePackages(force = false)
-
-        lastForegroundPkg = pkg
-
         val now = System.currentTimeMillis()
         val cfg = store.loadConfig()
         val focus = store.loadFocusState(now)
-        scheduleFocusExpiryCleanup(focus, now)
-        val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName)
-            .isBlocked(pkg, now, TimeZone.getDefault())
 
-        Log.d(TAG, "pkg=$pkg blocked=${decision.blocked} reason=${decision.reason ?: decision.note}")
+        startForegroundWithNotification(cfg, focus)
 
-        if (decision.blocked) {
-            showBlockForPackage(pkg, decision, cfg, bypassDebounce = false)
-        } else {
+        if (!cfg.enabled || !InstalledAppsProvider.hasBlockerPermissions(this)) {
+            Log.d(TAG, "stopping service: enabled=${cfg.enabled} perms=${InstalledAppsProvider.hasBlockerPermissions(this)}")
+            stopPolling()
             removeOverlay()
+            stopSelf()
+            return START_NOT_STICKY
         }
-    }
 
-    override fun onInterrupt() {
-        removeOverlay()
-    }
-
-    override fun onUnbind(intent: Intent?): Boolean {
-        removeOverlay()
-        instance = null
-        BlockerEventBridge.notifyPermissionChanged()
-        return super.onUnbind(intent)
+        refreshSafePackages(force = false)
+        scheduleFocusExpiryCleanup(focus, now)
+        if (isScreenOn) {
+            startPolling()
+        }
+        return START_STICKY
     }
 
     override fun onDestroy() {
+        stopPolling()
         removeOverlay()
         mainHandler.removeCallbacksAndMessages(null)
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Throwable) {
+        }
         instance = null
         BlockerEventBridge.notifyPermissionChanged()
+        BlockerEventBridge.notifyBlockerStateChanged()
         super.onDestroy()
     }
 
     /**
-     * Re-evaluates the last known foreground app when config or focus state changes.
+     * Re-evaluates the current foreground app when config or focus state changes.
      */
     fun reevaluateOverlay() {
         mainHandler.post {
             if (!::store.isInitialized) {
                 store = BlockerStore(this)
             }
-            refreshSafePackages(force = false)
             val now = System.currentTimeMillis()
             val cfg = store.loadConfig()
             val focus = store.loadFocusState(now)
+            updateForegroundNotification(cfg, focus)
             scheduleFocusExpiryCleanup(focus, now)
+
+            if (!cfg.enabled || !InstalledAppsProvider.hasBlockerPermissions(this)) {
+                stopPolling()
+                removeOverlay()
+                stopSelf()
+                return@post
+            }
+
             if (InstalledAppsProvider.isCellularCallActive(this)) {
                 removeOverlay()
                 return@post
             }
-            val pkg = overlayPkg ?: lastForegroundPkg ?: return@post
+
+            refreshSafePackages(force = false)
+            val pkg = detectForegroundPackage(now) ?: overlayPkg ?: lastForegroundPkg ?: return@post
             val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName)
                 .isBlocked(pkg, now, TimeZone.getDefault())
 
             if (decision.blocked) {
-                if (overlayView == null || overlayDecision?.reason != decision.reason) {
+                if (overlayView == null || overlayPkg != pkg || overlayDecision?.reason != decision.reason) {
                     showBlockForPackage(pkg, decision, cfg, bypassDebounce = true)
                 }
             } else {
                 removeOverlay()
             }
         }
+    }
+
+    private fun startPolling() {
+        if (isPolling) return
+        isPolling = true
+        mainHandler.removeCallbacks(pollRunnable)
+        mainHandler.post(pollRunnable)
+    }
+
+    private fun stopPolling() {
+        isPolling = false
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
+    private fun checkForegroundAndEnforce() {
+        if (InstalledAppsProvider.isCellularCallActive(this)) {
+            removeOverlay()
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val cfg = store.loadConfig()
+        val focus = store.loadFocusState(now)
+
+        if (!cfg.enabled || !InstalledAppsProvider.hasBlockerPermissions(this)) {
+            stopPolling()
+            removeOverlay()
+            stopSelf()
+            return
+        }
+
+        val pkg = detectForegroundPackage(now) ?: return
+        refreshSafePackages(force = false)
+
+        val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName)
+            .isBlocked(pkg, now, TimeZone.getDefault())
+
+        if (decision.blocked) {
+            if (overlayView != null && overlayPkg == pkg && overlayDecision?.reason == decision.reason) {
+                if (decision.reason == BlockReason.FOCUS && decision.focusEndsAtMillis > 0L) {
+                    overlayHolder?.updateRemaining(decision.focusEndsAtMillis, now)
+                }
+                return
+            }
+            Log.d(TAG, "blocking pkg=$pkg reason=${decision.reason ?: decision.note}")
+            showBlockForPackage(pkg, decision, cfg, bypassDebounce = false)
+        } else {
+            removeOverlay()
+        }
+    }
+
+    private fun detectForegroundPackage(nowMs: Long): String? {
+        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return lastForegroundPkg
+
+        val lookbackMs = if (lastForegroundPkg == null) INITIAL_LOOKBACK_MS else POLL_LOOKBACK_MS
+        val events = try {
+            usm.queryEvents(nowMs - lookbackMs, nowMs)
+        } catch (_: Throwable) {
+            return lastForegroundPkg
+        } ?: return lastForegroundPkg
+
+        val event = UsageEvents.Event()
+        var latestPkg: String? = null
+        var latestTs = 0L
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            @Suppress("DEPRECATION")
+            val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            if (!isResumed) continue
+
+            val pkg = event.packageName?.trim().orEmpty()
+            if (pkg.isEmpty()) continue
+            if (InstalledAppsProvider.isTransientSystemPackage(this, pkg)) continue
+
+            if (event.timeStamp >= latestTs) {
+                latestTs = event.timeStamp
+                latestPkg = pkg
+            }
+        }
+
+        if (latestPkg != null) {
+            lastForegroundPkg = latestPkg
+        }
+        return lastForegroundPkg
     }
 
     private fun showBlockForPackage(
@@ -237,14 +325,14 @@ class FocentiaBlockerService : AccessibilityService() {
         val shownOverlay = tryShowOverlay(pkg, appLabel, decision, cfg)
         if (!shownOverlay) {
             launchFallbackActivity(pkg, appLabel, decision)
-            mainHandler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, STRICT_HOME_DELAY_MS)
+            mainHandler.postDelayed({ navigateHome() }, STRICT_HOME_DELAY_MS)
             return
         }
 
         if (cfg.strictMode) {
             mainHandler.postDelayed({
                 if (overlayPkg == pkg) {
-                    performGlobalAction(GLOBAL_ACTION_HOME)
+                    navigateHome()
                 }
             }, STRICT_HOME_DELAY_MS)
         }
@@ -256,7 +344,7 @@ class FocentiaBlockerService : AccessibilityService() {
         decision: BlockDecision,
         cfg: BlockerConfig,
     ): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP_MR1) {
+        if (!InstalledAppsProvider.hasOverlayPermission(this)) {
             return false
         }
         val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return false
@@ -268,7 +356,7 @@ class FocentiaBlockerService : AccessibilityService() {
             decision = decision,
             config = cfg,
             onGoHome = {
-                mainHandler.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 40L)
+                navigateHome()
                 removeOverlay()
             },
             onConfirmEndFocus = {
@@ -277,10 +365,17 @@ class FocentiaBlockerService : AccessibilityService() {
             }
         )
 
+        val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            windowType,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.OPAQUE
@@ -292,12 +387,22 @@ class FocentiaBlockerService : AccessibilityService() {
             overlayHolder = holder
             overlayPkg = pkg
             overlayDecision = decision
-            mainHandler.removeCallbacks(watchdogRunnable)
-            mainHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS)
             true
         } catch (err: Throwable) {
             Log.w(TAG, "overlay add failed, using fallback activity: ${err.message}")
             false
+        }
+    }
+
+    private fun navigateHome() {
+        try {
+            val home = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(home)
+        } catch (err: Throwable) {
+            Log.w(TAG, "navigateHome failed: ${err.message}")
         }
     }
 
@@ -320,6 +425,30 @@ class FocentiaBlockerService : AccessibilityService() {
         }
     }
 
+    private fun startForegroundWithNotification(cfg: BlockerConfig, focus: FocusState) {
+        val notification = FocusNotificationHelper.buildForegroundNotification(this, cfg, focus)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                FocusNotificationHelper.NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(FocusNotificationHelper.NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun updateForegroundNotification(cfg: BlockerConfig, focus: FocusState) {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            nm?.notify(
+                FocusNotificationHelper.NOTIFICATION_ID,
+                FocusNotificationHelper.buildForegroundNotification(this, cfg, focus)
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun scheduleFocusExpiryCleanup(focus: FocusState, nowMs: Long = System.currentTimeMillis()) {
         mainHandler.removeCallbacks(focusExpiryRunnable)
         if (focus.active && focus.endsAtMillis > nowMs) {
@@ -329,7 +458,6 @@ class FocentiaBlockerService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
-        mainHandler.removeCallbacks(watchdogRunnable)
         lastBlockedPkg = null
         lastBlockedElapsedMs = 0L
         val view = overlayView
@@ -356,12 +484,34 @@ class FocentiaBlockerService : AccessibilityService() {
 
     companion object {
         private const val TAG = "FocentiaBlock"
+        private const val POLL_INTERVAL_MS = 500L
+        private const val POLL_LOOKBACK_MS = 15_000L
+        private const val INITIAL_LOOKBACK_MS = 600_000L
         private const val DEBOUNCE_MS = 300L
         private const val STRICT_HOME_DELAY_MS = 150L
-        private const val WATCHDOG_INTERVAL_MS = 1000L
 
         @Volatile
         var instance: FocentiaBlockerService? = null
             private set
+
+        fun syncServiceState(context: Context) {
+            val appCtx = context.applicationContext
+            val cfg = BlockerStore(appCtx).loadConfig()
+            val shouldRun = cfg.enabled && InstalledAppsProvider.hasBlockerPermissions(appCtx)
+            val svcIntent = Intent(appCtx, FocentiaBlockerService::class.java)
+            if (shouldRun) {
+                try {
+                    ContextCompat.startForegroundService(appCtx, svcIntent)
+                    instance?.reevaluateOverlay()
+                } catch (err: Throwable) {
+                    Log.w(TAG, "failed to start foreground blocker service: ${err.message}")
+                }
+            } else {
+                try {
+                    appCtx.stopService(svcIntent)
+                } catch (_: Throwable) {
+                }
+            }
+        }
     }
 }
