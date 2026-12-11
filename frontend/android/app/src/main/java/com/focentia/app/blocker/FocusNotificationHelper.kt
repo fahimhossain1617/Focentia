@@ -141,16 +141,16 @@ object FocusNotificationHelper {
 
         val safeLabel = appLabel.ifBlank { if (isBn) "অ্যাপ" else "App" }
         val title = if (isBn) {
-            "$safeLabel ২ মিনিটে বন্ধ হবে"
+            "$safeLabel — আর ২ মিনিট বাকি"
         } else {
-            "$safeLabel closes in 2 minutes"
+            "$safeLabel — 2 minutes left"
         }
         val body = if (isBn) {
             "সময় শেষ হলে অ্যাপটি আবার ব্লক হয়ে যাবে।"
         } else {
-            "The app will be blocked again when time runs out."
+            "This app will be blocked again when time runs out."
         }
-        val actionTitle = if (isBn) "আরও ৫ মিনিট ব্যবহার করো" else "Use 5 more minutes"
+        val actionTitle = if (isBn) "+৫ মিনিট" else "+5 minutes"
 
         val extendIntent = Intent(context, com.focentia.app.FocentiaBlockerService::class.java).apply {
             action = ACTION_EXTEND_TEMP_PASS

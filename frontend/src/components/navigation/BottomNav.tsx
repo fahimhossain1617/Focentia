@@ -10,8 +10,6 @@ import {
   Files,
   Clock,
   BookOpenText,
-  Bell,
-  User,
   Settings,
 } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
@@ -179,18 +177,6 @@ export default function BottomNav() {
       label: isBn ? "টাইম লগ" : "Time Log",
       fullLabel: isBn ? "টাইম লগ ও লার্নিং" : "Time Log & Learning",
       renderIcon: () => <Clock className="w-[21px] h-[21px]" strokeWidth={1.9} />,
-    },
-    {
-      id: "notifications",
-      label: isBn ? "অ্যালার্ট" : "Alerts",
-      fullLabel: isBn ? "নোটিফিকেশন" : "Notifications",
-      renderIcon: () => <Bell className="w-[21px] h-[21px]" strokeWidth={1.9} />,
-    },
-    {
-      id: "profile",
-      label: isBn ? "প্রোফাইল" : "Profile",
-      fullLabel: isBn ? "প্রোফাইল" : "Profile",
-      renderIcon: () => <User className="w-[21px] h-[21px]" strokeWidth={1.9} />,
     },
     {
       id: "settings",

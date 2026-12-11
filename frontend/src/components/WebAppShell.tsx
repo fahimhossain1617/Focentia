@@ -328,10 +328,10 @@ export default function WebAppShell() {
               state.activePage === 'ai-agent'
                 ? 'flex-1 flex flex-col p-0 min-h-0 max-w-none w-full h-full overflow-hidden'
                 : state.activePage === 'planner'
-                ? 'flex-1 flex flex-col p-0 max-w-none pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0'
+                ? 'flex-1 flex flex-col p-0 max-w-none pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-0'
                 : state.activePage === 'today'
-                ? 'flex-1 px-3.5 sm:px-6 md:px-8 pt-2 sm:pt-3 md:pt-4 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-8 max-w-[1600px] mx-auto'
-                : 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 max-w-7xl mx-auto'
+                ? 'flex-1 px-3.5 sm:px-6 md:px-8 pt-2 sm:pt-3 md:pt-4 pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-8 max-w-[1600px] mx-auto'
+                : 'flex-1 px-3.5 sm:px-6 md:px-8 pt-3 sm:pt-4 md:pt-5 pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-10 max-w-7xl mx-auto'
             }`}>
               <Suspense fallback={<PageSkeleton page={state.activePage} />}>
                 {isPageLoading ? (

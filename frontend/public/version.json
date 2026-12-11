@@ -1,44 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.9",
-  "latestVersionCode": 10109,
-  "latestVersion": "1.1.9",
-  "version": "1.1.9",
-  "versionName": "1.1.9",
-  "versionCode": 10109,
-  "buildNumber": 10109,
-  "minSupportedVersionCode": 10109,
-  "minNativeVersion": "1.1.9",
-  "apkFileName": "Focentia-1.1.9.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.9.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.9.apk",
+  "latestVersionName": "1.1.12",
+  "latestVersionCode": 10112,
+  "latestVersion": "1.1.12",
+  "version": "1.1.12",
+  "versionName": "1.1.12",
+  "versionCode": 10112,
+  "buildNumber": 10112,
+  "minSupportedVersionCode": 10112,
+  "minNativeVersion": "1.1.12",
+  "apkFileName": "Focentia-1.1.12.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.12.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.12.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.9.apk",
-  "sha256": "a59378be5d4f40f65ebcb26bcad9b22139b411043eaa07724ac0cfa433e1f077",
-  "sizeBytes": 66031323,
-  "sizeMB": 62.97,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.12.apk",
+  "sha256": "dcf8ca1515cc6121779e67fd15546e9f2abfe56f01f2b70fe5467fa829130552",
+  "sizeBytes": 66040328,
+  "sizeMB": 62.98,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-10",
+  "releaseDate": "2026-12-11",
   "changelog": [
-    "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
-    "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
-    "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
+    "নিচের নেভিগেশন বার ও + মেনু কিছুটা উপরে তোলা হয়েছে যাতে জেসচার বারের সাথে পর্যাপ্ত জায়গা থাকে; ড্যাশবোর্ডের গ্রিটিং অটো-ফিট ও নিকনেম ইনপুট ২০ অক্ষরে সীমিত করা হয়েছে; + মেনু থেকে অ্যালার্ট ও প্রোফাইল সরিয়ে লেআউট পরিচ্ছন্ন করা হয়েছে"
   ],
   "releaseNotes": [
-    "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
-    "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
-    "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
-  ],
-  "releaseNotesEn": [
-    "Fixed in-app APK updater download and installation with verified URL and file checks",
-    "Fixed Distraction Blocker custom apps picker, search bar, and button press effects",
-    "Enlarged Home screen greeting text with single-line auto-fit"
-  ],
-  "releaseNotesBn": [
-    "অ্যাপের ভেতরের APK আপডেটারে নতুন URL ও ফাইল যাচাইসহ ডাউনলোড ও ইনস্টল ঠিক করা হয়েছে",
-    "Distraction Blocker-এর Custom apps পিকার, সার্চ বার ও বাটন প্রেস ইফেক্ট ঠিক করা হয়েছে",
-    "হোম স্ক্রিনের গ্রিটিং টেক্সট বড় ও এক লাইনে অটো-ফিট করা হয়েছে"
+    "নিচের নেভিগেশন বার ও + মেনু কিছুটা উপরে তোলা হয়েছে যাতে জেসচার বারের সাথে পর্যাপ্ত জায়গা থাকে; ড্যাশবোর্ডের গ্রিটিং অটো-ফিট ও নিকনেম ইনপুট ২০ অক্ষরে সীমিত করা হয়েছে; + মেনু থেকে অ্যালার্ট ও প্রোফাইল সরিয়ে লেআউট পরিচ্ছন্ন করা হয়েছে"
   ]
 }

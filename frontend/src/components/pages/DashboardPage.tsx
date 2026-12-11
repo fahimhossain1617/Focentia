@@ -64,61 +64,27 @@ interface SkillDisplay {
   iconBg: string;
 }
 
-const HONORIFIC_PREFIXES = new Set([
-  "md",
-  "md.",
-  "mohammad",
-  "muhammad",
-  "mohammed",
-  "mr",
-  "mr.",
-  "mrs",
-  "mrs.",
-  "ms",
-  "ms.",
-  "dr",
-  "dr.",
-  "মোঃ",
-  "মো.",
-  "মোহাম্মদ",
-  "মুহাম্মদ",
-]);
-
 /**
- * Extracts a clean, single-word short nickname from a display name or email prefix
- * so the one-line greeting never overflows or shows "..." dots.
+ * Formats a clean, full nickname from a display name or email prefix
+ * without truncating characters (auto-fit handles width on one line).
  */
 function extractShortNickname(rawInput: string | undefined | null, lang?: string): string {
   const fallback = lang === "bn" ? "চ্যাম্পিয়ন" : "Champion";
   if (!rawInput) return fallback;
 
-  // Replace email/handle separators with spaces and strip trailing digits
-  const normalized = rawInput
-    .split("@")[0]
-    .replace(/[._-]+/g, " ")
-    .trim();
+  const trimmed = rawInput.trim();
+  if (!trimmed) return fallback;
 
-  if (!normalized) return fallback;
+  // If it looks like an email/handle, clean separators and trailing digits
+  let chosen = trimmed.includes("@")
+    ? trimmed
+        .split("@")[0]
+        .replace(/[._-]+/g, " ")
+        .replace(/\d+$/, "")
+        .trim()
+    : trimmed.replace(/\s+/g, " ");
 
-  const parts = normalized.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return fallback;
-
-  // Skip common prefixes like "Md." / "Mohammad" when another name word follows
-  let chosen = parts[0];
-  if (parts.length > 1 && HONORIFIC_PREFIXES.has(chosen.toLowerCase())) {
-    chosen = parts[1];
-  }
-
-  // Strip trailing numbers from email-derived handles (e.g. "fahim1617" -> "fahim")
-  const withoutTrailingDigits = chosen.replace(/\d+$/, "");
-  if (withoutTrailingDigits.length >= 2) {
-    chosen = withoutTrailingDigits;
-  }
-
-  // Keep a short single nickname word (max 12 chars, no ellipsis dots)
-  if (chosen.length > 12) {
-    chosen = chosen.slice(0, 12);
-  }
+  if (!chosen) return fallback;
 
   // Capitalize first letter if Latin lowercase
   if (/^[a-z]/.test(chosen)) {
@@ -603,35 +569,54 @@ export default function DashboardPage() {
     const el = greetingRef.current;
     if (!el) return;
 
+    let cancelled = false;
+
     const fitGreeting = () => {
+      if (cancelled) return;
       el.style.removeProperty("--greeting-font-size");
       const available = el.clientWidth;
       if (available <= 0) return;
       if (el.scrollWidth <= available) return;
 
-      const computed = Number.parseFloat(window.getComputedStyle(el).fontSize) || 22;
-      let nextSize = Math.max(12, Math.floor((computed * (available / el.scrollWidth)) * 2) / 2);
+      const computed = Number.parseFloat(window.getComputedStyle(el).fontSize) || 25;
+      const minSize = 8;
+      let nextSize = Math.max(minSize, Math.floor((computed * (available / el.scrollWidth)) * 2) / 2);
       el.style.setProperty("--greeting-font-size", `${nextSize}px`);
 
       let guard = 0;
-      while (el.scrollWidth > el.clientWidth && nextSize > 12 && guard < 20) {
-        nextSize -= 0.5;
+      while (el.scrollWidth > el.clientWidth && nextSize > minSize && guard < 48) {
+        nextSize = Math.max(minSize, nextSize - 0.5);
         el.style.setProperty("--greeting-font-size", `${nextSize}px`);
         guard++;
       }
     };
 
     fitGreeting();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(fitGreeting);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [fullGreeting]);
+
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fitGreeting) : null;
+    observer?.observe(el);
+    if (document.documentElement) {
+      observer?.observe(document.documentElement);
+    }
+
+    window.addEventListener("resize", fitGreeting);
+    window.visualViewport?.addEventListener("resize", fitGreeting);
+    document.fonts?.addEventListener?.("loadingdone", fitGreeting);
+    document.fonts?.ready?.then(fitGreeting).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      window.removeEventListener("resize", fitGreeting);
+      window.visualViewport?.removeEventListener("resize", fitGreeting);
+      document.fonts?.removeEventListener?.("loadingdone", fitGreeting);
+    };
+  }, [fullGreeting, isLoaded]);
 
   return (
     <main className="w-full max-w-[1600px] mx-auto pb-4 md:pb-6 space-y-3 sm:space-y-5 text-foreground select-none">
       {/* Top Header: Single-line compact dynamic greeting (no subtitle) */}
-      <header className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 mb-2.5 sm:mb-3.5">
+      <header className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 mb-2.5 sm:mb-3.5 min-h-[40px]">
         <h1 ref={greetingRef} className="dashboard-greeting min-w-0 flex-1 text-foreground whitespace-nowrap">
           {fullGreeting}
         </h1>

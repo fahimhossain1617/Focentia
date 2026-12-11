@@ -2,7 +2,7 @@
   "repoOwner": "fahimhossain1617",
   "repoName": "Focentia",
   "fallbackRepoName": "FocusForge",
-  "minNativeVersion": "1.1.9",
+  "minNativeVersion": "1.1.12",
   "mandatory": false,
   "apkDownloadUrl": "https://focentia.vercel.app/download"
 }

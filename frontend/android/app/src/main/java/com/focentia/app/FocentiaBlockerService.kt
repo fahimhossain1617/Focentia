@@ -1,5 +1,7 @@
 package com.focentia.app
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -9,6 +11,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -16,6 +21,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
@@ -51,11 +57,16 @@ class FocentiaBlockerService : Service() {
     private var lastForegroundPkg: String? = null
     private var lastBlockedPkg: String? = null
     private var lastBlockedElapsedMs: Long = 0L
+    private var lastTraceKey: String? = null
 
     private var overlayView: View? = null
     private var overlayHolder: BlockScreenViewHolder? = null
     private var overlayPkg: String? = null
     private var overlayDecision: BlockDecision? = null
+
+    private var warningBannerView: View? = null
+    private var warningBannerPkg: String? = null
+    private var audioFocusRequestObj: Any? = null
 
     private var isScreenOn = true
     private var isPolling = false
@@ -67,6 +78,7 @@ class FocentiaBlockerService : Service() {
                     isScreenOn = false
                     stopPolling()
                     removeOverlay()
+                    removeWarningBanner()
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     isScreenOn = true
@@ -74,6 +86,10 @@ class FocentiaBlockerService : Service() {
                 }
             }
         }
+    }
+
+    private val warningBannerAutoHideRunnable = Runnable {
+        removeWarningBanner()
     }
 
     private val focusExpiryRunnable = Runnable {
@@ -89,23 +105,30 @@ class FocentiaBlockerService : Service() {
     private val tempPassWarningRunnable = Runnable {
         if (!::store.isInitialized) return@Runnable
         val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
         val cfg = store.loadConfig()
         if (cfg.strictMode) return@Runnable
-        val pass = store.loadTempPass(nowElapsed) ?: return@Runnable
-        if (pass.warningShownForExpiryElapsedMs == pass.expiresAtElapsedMs) return@Runnable
-        store.markTempPassWarningShown(pass.expiresAtElapsedMs, nowElapsed)
-        FocusNotificationHelper.showTempPassWarning(
-            context = this,
-            packageName = pass.packageName,
-            appLabel = pass.appLabel,
-            isBn = cfg.language == "bn"
-        )
+        val passes = store.loadAllActiveTempPasses(nowElapsed, nowWall)
+        val currentPkg = detectForegroundPackage(nowWall)
+        val pass = (if (currentPkg != null) passes[currentPkg] else null) ?: passes.values.minByOrNull { it.endsAtElapsedMs } ?: return@Runnable
+        val remMs = pass.endsAtElapsedMs - nowElapsed
+        if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
+            pass.warningShownForEndsAtElapsedMs != pass.endsAtElapsedMs
+        ) {
+            triggerTempPassWarning(pass.packageName, pass.appLabel, pass.endsAtElapsedMs, cfg, nowElapsed, nowWall)
+        }
     }
 
     private val tempPassExpiryRunnable = Runnable {
         if (!::store.isInitialized) return@Runnable
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
+        Log.d(TAG, "temp pass expiry timer fired at elapsed=$nowElapsed")
+        removeWarningBanner()
         FocusNotificationHelper.cancelTempPassWarning(this)
-        store.clearTempPass()
+        store.loadAllActiveTempPasses(nowElapsed, nowWall) // prunes expired passes
+        val cfg = store.loadConfig()
+        scheduleTempPassTimers(cfg)
         reevaluateOverlay()
     }
 
@@ -172,23 +195,48 @@ class FocentiaBlockerService : Service() {
         if (intent?.action == FocusNotificationHelper.ACTION_EXTEND_TEMP_PASS && !cfg.strictMode) {
             val targetPkg = intent.getStringExtra(FocusNotificationHelper.EXTRA_PACKAGE).orEmpty()
             if (targetPkg.isNotEmpty()) {
-                store.extendTempPass(targetPkg, SystemClock.elapsedRealtime())
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val extended = store.extendTempPass(targetPkg, nowElapsed, now)
+                Log.d(TAG, "temp pass extended via notification: pkg=$targetPkg newEndsAtElapsed=${extended?.endsAtElapsedMs}")
+                removeWarningBanner()
                 FocusNotificationHelper.cancelTempPassWarning(this)
             }
+        } else if (intent?.action == ACTION_SCHEDULE_BOUNDARY) {
+            Log.d(TAG, "schedule boundary alarm fired at $now")
+        } else if (intent?.action == ACTION_TEMP_PASS_TICK) {
+            Log.d(TAG, "temp pass alarm fired at elapsed=${SystemClock.elapsedRealtime()}")
         }
+
+        val schedSummary = cfg.schedules.joinToString("; ") { s ->
+            "id=${s.id},en=${s.enabled},days=${s.days},win=${s.startMin}..${s.endMin},useFocus=${s.useFocusApps},apps=${s.apps.size}"
+        }
+        Log.d(TAG, "onStartCommand: enabled=${cfg.enabled}, focusApps=${cfg.focusApps.size}, alwaysApps=${cfg.alwaysApps.size}, schedules=[$schedSummary]")
 
         refreshSafePackages(force = false)
         scheduleFocusExpiryCleanup(focus, now)
         scheduleTempPassTimers(cfg)
+        scheduleNextBoundaryAlarm(cfg, now)
         if (isScreenOn) {
             startPolling()
+            reevaluateOverlay()
         }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        if (!::store.isInitialized) store = BlockerStore(this)
+        val cfg = store.loadConfig()
+        if (cfg.enabled && InstalledAppsProvider.hasBlockerPermissions(this)) {
+            Log.d(TAG, "onTaskRemoved: scheduling service restart")
+            scheduleServiceAlarm(this, System.currentTimeMillis() + 600L, ACTION_RESTART_SERVICE, REQ_RESTART_ALARM)
+        }
     }
 
     override fun onDestroy() {
         stopPolling()
         removeOverlay()
+        removeWarningBanner()
         mainHandler.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(screenReceiver)
@@ -228,20 +276,24 @@ class FocentiaBlockerService : Service() {
 
             refreshSafePackages(force = false)
             scheduleTempPassTimers(cfg)
+            scheduleNextBoundaryAlarm(cfg, now)
             val pkg = detectForegroundPackage(now) ?: overlayPkg ?: lastForegroundPkg ?: return@post
-            val activePassPkg = if (cfg.strictMode) {
+            val activePassPkgs = if (cfg.strictMode) {
                 store.clearTempPass()
+                removeWarningBanner()
                 FocusNotificationHelper.cancelTempPassWarning(this)
                 emptySet()
             } else {
-                val pass = store.loadTempPass(SystemClock.elapsedRealtime())
-                if (pass != null) setOf(pass.packageName) else emptySet()
+                store.loadAllActiveTempPasses(SystemClock.elapsedRealtime(), now).keys
             }
-            val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName, activePassPkg)
+            val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName, activePassPkgs)
                 .isBlocked(pkg, now, TimeZone.getDefault())
 
             if (decision.blocked) {
                 if (overlayView == null || overlayPkg != pkg || overlayDecision?.reason != decision.reason) {
+                    if (decision.reason == BlockReason.SCHEDULE) {
+                        Log.d(TAG, "schedule match: pkg=$pkg schedule=${decision.schedule?.id} (${decision.schedule?.startMin}-${decision.schedule?.endMin})")
+                    }
                     showBlockForPackage(pkg, decision, cfg, bypassDebounce = true)
                 }
             } else {
@@ -283,31 +335,42 @@ class FocentiaBlockerService : Service() {
         refreshSafePackages(force = false)
 
         val nowElapsed = SystemClock.elapsedRealtime()
-        val activePassPkg = if (cfg.strictMode) {
-            emptySet()
+        val activePasses = if (cfg.strictMode) {
+            emptyMap()
         } else {
-            val pass = store.loadTempPass(nowElapsed)
-            if (pass != null) {
-                val remMs = pass.expiresAtElapsedMs - nowElapsed
+            store.loadAllActiveTempPasses(nowElapsed, now)
+        }
+
+        if (!cfg.strictMode) {
+            val activeForPkg = activePasses[pkg]
+            if (activeForPkg != null) {
+                val remMs = activeForPkg.endsAtElapsedMs - nowElapsed
                 if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
-                    pass.warningShownForExpiryElapsedMs != pass.expiresAtElapsedMs
+                    activeForPkg.warningShownForEndsAtElapsedMs != activeForPkg.endsAtElapsedMs
                 ) {
-                    store.markTempPassWarningShown(pass.expiresAtElapsedMs, nowElapsed)
-                    FocusNotificationHelper.showTempPassWarning(
-                        context = this,
-                        packageName = pass.packageName,
-                        appLabel = pass.appLabel,
-                        isBn = cfg.language == "bn"
+                    triggerTempPassWarning(
+                        pkg = activeForPkg.packageName,
+                        appLabel = activeForPkg.appLabel,
+                        endsAtElapsedMs = activeForPkg.endsAtElapsedMs,
+                        cfg = cfg,
+                        nowElapsedMs = nowElapsed,
+                        nowWallMs = now
                     )
                 }
-                setOf(pass.packageName)
-            } else {
-                emptySet()
             }
         }
 
-        val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName, activePassPkg)
+        val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName, activePasses.keys)
             .isBlocked(pkg, now, TimeZone.getDefault())
+
+        val traceKey = "$pkg|${decision.blocked}|${decision.reason}|${decision.note}|${cfg.schedules.size}"
+        if (traceKey != lastTraceKey) {
+            lastTraceKey = traceKey
+            val cal = java.util.Calendar.getInstance(TimeZone.getDefault()).apply { timeInMillis = now }
+            val nowMin = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+            val isoDay = BlockEngine.isoWeekday(cal)
+            Log.d(TAG, "eval pkg=$pkg nowMin=$nowMin isoDay=$isoDay blocked=${decision.blocked} reason=${decision.reason} note=${decision.note} schedCount=${cfg.schedules.size}")
+        }
 
         if (decision.blocked) {
             if (overlayView != null && overlayPkg == pkg && overlayDecision?.reason == decision.reason) {
@@ -315,6 +378,9 @@ class FocentiaBlockerService : Service() {
                     overlayHolder?.updateRemaining(decision.focusEndsAtMillis, now)
                 }
                 return
+            }
+            if (decision.reason == BlockReason.SCHEDULE) {
+                Log.d(TAG, "schedule match: pkg=$pkg schedule=${decision.schedule?.id} (${decision.schedule?.startMin}-${decision.schedule?.endMin})")
             }
             Log.d(TAG, "blocking pkg=$pkg reason=${decision.reason ?: decision.note}")
             showBlockForPackage(pkg, decision, cfg, bypassDebounce = false)
@@ -331,31 +397,63 @@ class FocentiaBlockerService : Service() {
         val events = try {
             usm.queryEvents(nowMs - lookbackMs, nowMs)
         } catch (_: Throwable) {
-            return lastForegroundPkg
-        } ?: return lastForegroundPkg
+            null
+        }
 
-        val event = UsageEvents.Event()
         var latestPkg: String? = null
         var latestTs = 0L
 
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            @Suppress("DEPRECATION")
-            val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
-                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
-            if (!isResumed) continue
+        if (events != null) {
+            val event = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                @Suppress("DEPRECATION")
+                val isResumed = event.eventType == UsageEvents.Event.ACTIVITY_RESUMED ||
+                    event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+                if (!isResumed) continue
 
-            val pkg = event.packageName?.trim().orEmpty()
-            if (pkg.isEmpty()) continue
-            if (InstalledAppsProvider.isTransientSystemPackage(this, pkg)) continue
+                val pkg = event.packageName?.trim().orEmpty()
+                if (pkg.isEmpty()) continue
+                if (InstalledAppsProvider.isTransientSystemPackage(this, pkg)) continue
 
-            if (event.timeStamp >= latestTs) {
-                latestTs = event.timeStamp
-                latestPkg = pkg
+                if (event.timeStamp >= latestTs) {
+                    latestTs = event.timeStamp
+                    latestPkg = pkg
+                }
             }
         }
 
-        if (latestPkg != null) {
+        // Fallback when service just started/restarted and the user has been in the current app > lookbackMs
+        if (latestPkg == null && lastForegroundPkg == null) {
+            try {
+                val stats = usm.queryUsageStats(
+                    UsageStatsManager.INTERVAL_DAILY,
+                    nowMs - 12L * 3600_000L,
+                    nowMs
+                )
+                var bestPkg: String? = null
+                var bestUsed = 0L
+                if (stats != null) {
+                    for (s in stats) {
+                        val pkg = s.packageName?.trim().orEmpty()
+                        if (pkg.isEmpty() || InstalledAppsProvider.isTransientSystemPackage(this, pkg)) continue
+                        if (s.lastTimeUsed > bestUsed) {
+                            bestUsed = s.lastTimeUsed
+                            bestPkg = pkg
+                        }
+                    }
+                }
+                if (bestPkg != null) {
+                    latestPkg = bestPkg
+                }
+            } catch (_: Throwable) {
+            }
+        }
+
+        if (latestPkg != null && latestPkg != lastForegroundPkg) {
+            Log.d(TAG, "detected app: $latestPkg (prev=$lastForegroundPkg)")
+            lastForegroundPkg = latestPkg
+        } else if (latestPkg != null) {
             lastForegroundPkg = latestPkg
         }
         return lastForegroundPkg
@@ -390,16 +488,6 @@ class FocentiaBlockerService : Service() {
         val shownOverlay = tryShowOverlay(pkg, appLabel, decision, cfg)
         if (!shownOverlay) {
             launchFallbackActivity(pkg, appLabel, decision)
-            mainHandler.postDelayed({ navigateHome() }, STRICT_HOME_DELAY_MS)
-            return
-        }
-
-        if (cfg.strictMode) {
-            mainHandler.postDelayed({
-                if (overlayPkg == pkg) {
-                    navigateHome()
-                }
-            }, STRICT_HOME_DELAY_MS)
         }
     }
 
@@ -430,7 +518,11 @@ class FocentiaBlockerService : Service() {
             },
             onUseFiveMinutes = {
                 if (!cfg.strictMode) {
-                    store.grantTempPass(pkg, appLabel, SystemClock.elapsedRealtime())
+                    val nowElapsed = SystemClock.elapsedRealtime()
+                    val nowWall = System.currentTimeMillis()
+                    val pass = store.grantTempPass(pkg, appLabel, nowElapsed, nowWall)
+                    Log.d(TAG, "pass start: pkg=$pkg endsAtElapsed=${pass.endsAtElapsedMs} endsAtWall=${pass.endsAtWallMs}")
+                    removeWarningBanner()
                     FocusNotificationHelper.cancelTempPassWarning(this)
                     scheduleTempPassTimers(cfg)
                     removeOverlay()
@@ -465,14 +557,110 @@ class FocentiaBlockerService : Service() {
         return try {
             wm.addView(holder.rootView, params)
             holder.rootView.requestFocus()
+            requestAudioFocusForBlock()
             overlayView = holder.rootView
             overlayHolder = holder
             overlayPkg = pkg
             overlayDecision = decision
+            Log.d(TAG, "overlay show: pkg=$pkg reason=${decision.reason}")
             true
         } catch (err: Throwable) {
             Log.w(TAG, "overlay add failed, using fallback activity: ${err.message}")
             false
+        }
+    }
+
+    private fun triggerTempPassWarning(
+        pkg: String,
+        appLabel: String,
+        endsAtElapsedMs: Long,
+        cfg: BlockerConfig,
+        nowElapsedMs: Long,
+        nowWallMs: Long,
+    ) {
+        store.markTempPassWarningShown(pkg, endsAtElapsedMs, nowElapsedMs, nowWallMs)
+        Log.d(TAG, "pass warning shown (2m left): pkg=$pkg endsAtElapsed=$endsAtElapsedMs")
+        showWarningBanner(pkg, appLabel, cfg)
+        FocusNotificationHelper.showTempPassWarning(
+            context = this,
+            packageName = pkg,
+            appLabel = appLabel,
+            isBn = cfg.language == "bn"
+        )
+    }
+
+    private fun showWarningBanner(
+        pkg: String,
+        appLabel: String,
+        cfg: BlockerConfig,
+    ) {
+        if (!InstalledAppsProvider.hasOverlayPermission(this)) return
+        val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return
+        removeWarningBanner()
+
+        val banner = BlockScreenViewFactory.createWarningBanner(
+            context = this,
+            appLabel = appLabel,
+            config = cfg,
+            onExtendFiveMinutes = {
+                val nowElapsed = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                val extended = store.extendTempPass(pkg, nowElapsed, nowWall)
+                Log.d(TAG, "pass extended (+5m): pkg=$pkg newEndsAtElapsed=${extended?.endsAtElapsedMs}")
+                removeWarningBanner()
+                FocusNotificationHelper.cancelTempPassWarning(this)
+                scheduleTempPassTimers(store.loadConfig())
+            },
+            onDismiss = {
+                removeWarningBanner()
+            }
+        )
+
+        val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            windowType,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
+        try {
+            wm.addView(banner, params)
+            warningBannerView = banner
+            warningBannerPkg = pkg
+            mainHandler.removeCallbacks(warningBannerAutoHideRunnable)
+            mainHandler.postDelayed(warningBannerAutoHideRunnable, WARNING_BANNER_AUTO_HIDE_MS)
+        } catch (err: Throwable) {
+            Log.w(TAG, "warning banner add failed: ${err.message}")
+        }
+    }
+
+    private fun removeWarningBanner() {
+        mainHandler.removeCallbacks(warningBannerAutoHideRunnable)
+        val view = warningBannerView
+        warningBannerView = null
+        warningBannerPkg = null
+        if (view != null) {
+            try {
+                val wm = getSystemService(WINDOW_SERVICE) as? WindowManager
+                wm?.removeViewImmediate(view)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -481,21 +669,121 @@ class FocentiaBlockerService : Service() {
         mainHandler.removeCallbacks(tempPassExpiryRunnable)
         if (cfg.strictMode) return
         val nowElapsed = SystemClock.elapsedRealtime()
-        val pass = store.loadTempPass(nowElapsed) ?: return
-        val remainingMs = (pass.expiresAtElapsedMs - nowElapsed).coerceAtLeast(0L)
-        if (remainingMs <= 0L) {
+        val nowWall = System.currentTimeMillis()
+        val passes = store.loadAllActiveTempPasses(nowElapsed, nowWall)
+        if (passes.isEmpty()) return
+
+        val earliestExpiry = passes.values.minByOrNull { it.endsAtElapsedMs } ?: return
+        val earliestRemainingMs = (earliestExpiry.endsAtElapsedMs - nowElapsed).coerceAtLeast(0L)
+        if (earliestRemainingMs <= 0L) {
             mainHandler.post(tempPassExpiryRunnable)
             return
         }
-        val warningDelayMs = remainingMs - BlockerStore.TEMP_PASS_WARNING_BEFORE_MS
-        if (pass.warningShownForExpiryElapsedMs != pass.expiresAtElapsedMs) {
-            if (warningDelayMs <= 0L) {
+        mainHandler.postDelayed(tempPassExpiryRunnable, earliestRemainingMs + 100L)
+
+        // Find the earliest unwarned pass for the 2-minute warning
+        val nextWarnPass = passes.values
+            .filter { it.warningShownForEndsAtElapsedMs != it.endsAtElapsedMs }
+            .minByOrNull { it.endsAtElapsedMs }
+
+        var nextAlarmAtElapsedMs = earliestExpiry.endsAtElapsedMs + 100L
+        if (nextWarnPass != null) {
+            val warnAtElapsedMs = nextWarnPass.endsAtElapsedMs - BlockerStore.TEMP_PASS_WARNING_BEFORE_MS
+            val warnDelayMs = warnAtElapsedMs - nowElapsed
+            if (warnDelayMs <= 0L) {
                 mainHandler.post(tempPassWarningRunnable)
             } else {
-                mainHandler.postDelayed(tempPassWarningRunnable, warningDelayMs)
+                mainHandler.postDelayed(tempPassWarningRunnable, warnDelayMs)
+                if (warnAtElapsedMs < nextAlarmAtElapsedMs) {
+                    nextAlarmAtElapsedMs = warnAtElapsedMs
+                }
             }
         }
-        mainHandler.postDelayed(tempPassExpiryRunnable, remainingMs + 100L)
+        scheduleServiceAlarm(
+            context = this,
+            triggerAtMs = nextAlarmAtElapsedMs,
+            action = ACTION_TEMP_PASS_TICK,
+            reqCode = REQ_TEMP_PASS_ALARM,
+            alarmType = AlarmManager.ELAPSED_REALTIME_WAKEUP
+        )
+    }
+
+    private fun scheduleNextBoundaryAlarm(cfg: BlockerConfig, nowMs: Long) {
+        if (!cfg.enabled) return
+        val zone = TimeZone.getDefault()
+        var earliestBoundaryMs: Long? = null
+
+        for (sched in cfg.schedules) {
+            if (!sched.enabled || sched.days.isEmpty()) continue
+            val times = listOf(sched.startMin, sched.endMin)
+            for (dayOffset in 0..7) {
+                val c = java.util.Calendar.getInstance(zone).apply {
+                    timeInMillis = nowMs
+                    add(java.util.Calendar.DAY_OF_YEAR, dayOffset)
+                }
+                val iso = BlockEngine.isoWeekday(c)
+                if (iso !in sched.days && !(sched.endMin <= sched.startMin && ((if (iso == 1) 7 else iso - 1) in sched.days))) {
+                    continue
+                }
+                for (m in times) {
+                    val target = java.util.Calendar.getInstance(zone).apply {
+                        timeInMillis = c.timeInMillis
+                        set(java.util.Calendar.HOUR_OF_DAY, m / 60)
+                        set(java.util.Calendar.MINUTE, m % 60)
+                        set(java.util.Calendar.SECOND, 0)
+                        set(java.util.Calendar.MILLISECOND, 0)
+                    }.timeInMillis
+                    if (target > nowMs + 1000L) {
+                        if (earliestBoundaryMs == null || target < earliestBoundaryMs) {
+                            earliestBoundaryMs = target
+                        }
+                    }
+                }
+                if (dayOffset > 0 && earliestBoundaryMs != null) break
+            }
+        }
+        if (earliestBoundaryMs != null) {
+            scheduleServiceAlarm(this, earliestBoundaryMs, ACTION_SCHEDULE_BOUNDARY, REQ_SCHEDULE_ALARM)
+        }
+    }
+
+    private fun requestAudioFocusForBlock() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .build()
+                am.requestAudioFocus(req)
+                audioFocusRequestObj = req
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun abandonAudioFocusForBlock() {
+        try {
+            val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val req = audioFocusRequestObj as? AudioFocusRequest
+                if (req != null) {
+                    am.abandonAudioFocusRequest(req)
+                }
+                audioFocusRequestObj = null
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(null)
+            }
+        } catch (_: Throwable) {
+        }
     }
 
     private fun navigateHome() {
@@ -564,12 +852,15 @@ class FocentiaBlockerService : Service() {
     private fun removeOverlay() {
         lastBlockedPkg = null
         lastBlockedElapsedMs = 0L
+        val prevPkg = overlayPkg
         val view = overlayView
         overlayView = null
         overlayHolder = null
         overlayPkg = null
         overlayDecision = null
         if (view != null) {
+            Log.d(TAG, "overlay hide: pkg=$prevPkg")
+            abandonAudioFocusForBlock()
             try {
                 val wm = getSystemService(WINDOW_SERVICE) as? WindowManager
                 wm?.removeViewImmediate(view)
@@ -592,16 +883,57 @@ class FocentiaBlockerService : Service() {
         private const val POLL_LOOKBACK_MS = 15_000L
         private const val INITIAL_LOOKBACK_MS = 600_000L
         private const val DEBOUNCE_MS = 300L
-        private const val STRICT_HOME_DELAY_MS = 150L
+        private const val WARNING_BANNER_AUTO_HIDE_MS = 8_000L
+        private const val ACTION_SCHEDULE_BOUNDARY = "com.focentia.app.action.SCHEDULE_BOUNDARY"
+        private const val ACTION_TEMP_PASS_TICK = "com.focentia.app.action.TEMP_PASS_TICK"
+        private const val ACTION_RESTART_SERVICE = "com.focentia.app.action.RESTART_SERVICE"
+        private const val REQ_SCHEDULE_ALARM = 4410
+        private const val REQ_TEMP_PASS_ALARM = 4411
+        private const val REQ_RESTART_ALARM = 4412
 
         @Volatile
         var instance: FocentiaBlockerService? = null
             private set
 
+        private fun scheduleServiceAlarm(
+            context: Context,
+            triggerAtMs: Long,
+            action: String,
+            reqCode: Int,
+            alarmType: Int = AlarmManager.RTC_WAKEUP,
+        ) {
+            try {
+                val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+                val intent = Intent(context, FocentiaBlockerService::class.java).apply {
+                    this.action = action
+                }
+                val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+                val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    PendingIntent.getForegroundService(context, reqCode, intent, piFlags)
+                } else {
+                    PendingIntent.getService(context, reqCode, intent, piFlags)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(alarmType, triggerAtMs, pi)
+                } else {
+                    am.set(alarmType, triggerAtMs, pi)
+                }
+            } catch (err: Throwable) {
+                Log.w(TAG, "scheduleServiceAlarm failed ($action): ${err.message}")
+            }
+        }
+
         fun syncServiceState(context: Context) {
             val appCtx = context.applicationContext
             val cfg = BlockerStore(appCtx).loadConfig()
-            val shouldRun = cfg.enabled && InstalledAppsProvider.hasBlockerPermissions(appCtx)
+            val hasUsage = InstalledAppsProvider.hasUsageStatsPermission(appCtx)
+            val hasOverlay = InstalledAppsProvider.hasOverlayPermission(appCtx)
+            val shouldRun = cfg.enabled && hasUsage && hasOverlay
+            Log.d(
+                TAG,
+                "syncServiceState: shouldRun=$shouldRun enabled=${cfg.enabled} usage=$hasUsage overlay=$hasOverlay schedules=${cfg.schedules.size} instance=${instance != null}"
+            )
             val svcIntent = Intent(appCtx, FocentiaBlockerService::class.java)
             if (shouldRun) {
                 try {

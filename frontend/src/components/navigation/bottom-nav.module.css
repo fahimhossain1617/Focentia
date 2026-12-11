@@ -21,7 +21,7 @@
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: max(34px, calc(14px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))));
   z-index: 50;
   display: flex;
   justify-content: center;

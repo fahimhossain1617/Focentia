@@ -426,14 +426,23 @@ class FocentiaNativePlugin : Plugin() {
     fun setBlockerConfig(call: PluginCall) {
         try {
             val rawObj = call.getObject("config") ?: call.data
+            android.util.Log.d("FocentiaBlock", "setBlockerConfig rawKeys=${rawObj?.length() ?: 0} hasConfigObj=${call.getObject("config") != null}")
             val cfg = BlockerJsonCodec.configFromJson(rawObj)
             store.saveConfig(cfg)
+            val schedSummary = cfg.schedules.joinToString("; ") { s ->
+                "id=${s.id},en=${s.enabled},days=${s.days},win=${s.startMin}..${s.endMin},useFocus=${s.useFocusApps},apps=${s.apps.size}"
+            }
+            android.util.Log.d(
+                "FocentiaBlock",
+                "setBlockerConfig saved: enabled=${cfg.enabled}, focusMode=${cfg.focusModeEnabled}, focusApps=${cfg.focusApps.size}, alwaysApps=${cfg.alwaysApps.size}, schedules=[$schedSummary]"
+            )
             val focus = store.loadFocusState()
             FocusNotificationHelper.sync(context, cfg, focus)
             FocentiaBlockerService.syncServiceState(context)
             notifyListeners("blockerStateChanged", buildBlockerStatePayload())
             call.resolve(JSObject().put("saved", true))
         } catch (err: Throwable) {
+            android.util.Log.e("FocentiaBlock", "setBlockerConfig error: ${err.message}", err)
             call.reject("ERR_SET_BLOCKER_CONFIG", err.message ?: "Failed to save blocker config")
         }
     }

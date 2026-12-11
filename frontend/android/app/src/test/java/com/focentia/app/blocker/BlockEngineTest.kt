@@ -347,4 +347,66 @@ class BlockEngineTest {
         assertTrue(bag.nextLine(BlockReason.SCHEDULE).isNotBlank())
         assertTrue(bag.nextLine(BlockReason.ALWAYS).isNotBlank())
     }
+
+    @Test
+    fun uiScheduleJsonEndToEndMatchesScheduleWithoutFocus() {
+        // Exact JSON structure produced by ScheduleSheet.tsx + useBlocker.ts -> FocentiaNative.setBlockerConfig
+        val uiJson = """
+            {
+              "enabled": true,
+              "focusModeEnabled": true,
+              "focusApps": ["$ig"],
+              "alwaysApps": [],
+              "schedules": [
+                {
+                  "id": "sched_ui_1",
+                  "name": "Morning Study",
+                  "enabled": true,
+                  "days": [1, 2, 3, 4, 5, 6, 7],
+                  "startMin": 420,
+                  "endMin": 1260,
+                  "useFocusApps": false,
+                  "apps": ["$yt"]
+                },
+                {
+                  "id": "sched_ui_2",
+                  "name": "Focus Apps Schedule",
+                  "enabled": true,
+                  "days": [5],
+                  "startMin": 1320,
+                  "endMin": 360,
+                  "useFocusApps": true,
+                  "apps": []
+                }
+              ],
+              "unblockDuringBreaks": false,
+              "strictMode": false,
+              "language": "en"
+            }
+        """.trimIndent()
+
+        val cfg = BlockerJsonCodec.configFromJson(org.json.JSONObject(uiJson))
+        val engine = BlockEngine(cfg, FocusState(active = false), safeList, own)
+
+        // Friday 2026-12-11: 10:30 AM (inside 7:00 AM - 9:00 PM) -> yt blocked by sched_ui_1, ig not blocked yet
+        val friMorning = epoch(2026, 12, 11, 10, 30)
+        val dYt = engine.isBlocked(yt, friMorning, tzDhaka)
+        assertTrue(dYt.blocked)
+        assertEquals(BlockReason.SCHEDULE, dYt.reason)
+        assertFalse(engine.isBlocked(ig, friMorning, tzDhaka).blocked)
+
+        // Friday 2026-12-11: 9:00 PM (exact endMin = 1260) -> yt unblocked
+        val friEnd = epoch(2026, 12, 11, 21, 0)
+        assertFalse(engine.isBlocked(yt, friEnd, tzDhaka).blocked)
+
+        // Friday 2026-12-11: 11:15 PM (inside overnight 10:00 PM - 6:00 AM on ISO day 5) -> ig blocked via useFocusApps
+        val friNight = epoch(2026, 12, 11, 23, 15)
+        val dIgNight = engine.isBlocked(ig, friNight, tzDhaka)
+        assertTrue(dIgNight.blocked)
+        assertEquals(BlockReason.SCHEDULE, dIgNight.reason)
+
+        // Saturday 2026-12-12: 5:30 AM (early morning spillover from Friday overnight) -> ig still blocked
+        val satEarly = epoch(2026, 12, 12, 5, 30)
+        assertTrue(engine.isBlocked(ig, satEarly, tzDhaka).blocked)
+    }
 }

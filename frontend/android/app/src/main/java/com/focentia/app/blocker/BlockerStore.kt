@@ -2,6 +2,10 @@ package com.focentia.app.blocker
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -130,88 +134,206 @@ class BlockerStore(context: Context) {
     fun grantTempPass(
         packageName: String,
         appLabel: String,
-        nowElapsedMs: Long,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowWallMs: Long = System.currentTimeMillis(),
         durationMs: Long = TEMP_PASS_DURATION_MS,
     ): TempPassState {
+        val bootCount = currentBootCount()
+        val passes = loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, bootCount).toMutableMap()
         val state = TempPassState(
             packageName = packageName,
             appLabel = appLabel,
             grantedAtElapsedMs = nowElapsedMs,
-            expiresAtElapsedMs = nowElapsedMs + durationMs,
-            extendedForExpiryElapsedMs = 0L,
-            warningShownForExpiryElapsedMs = 0L,
+            endsAtElapsedMs = nowElapsedMs + durationMs,
+            endsAtWallMs = nowWallMs + durationMs,
+            bootCount = bootCount,
+            warningShownForEndsAtElapsedMs = 0L,
         )
-        saveTempPass(state)
+        passes[packageName] = state
+        saveAllTempPassesLocked(passes)
         return state
     }
 
     @Synchronized
     fun extendTempPass(
         packageName: String,
-        nowElapsedMs: Long,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowWallMs: Long = System.currentTimeMillis(),
         extraMs: Long = TEMP_PASS_DURATION_MS,
     ): TempPassState? {
-        val current = loadTempPass(nowElapsedMs) ?: return null
-        if (current.packageName != packageName) return null
-        if (current.extendedForExpiryElapsedMs == current.expiresAtElapsedMs) return current
+        val bootCount = currentBootCount()
+        val passes = loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, bootCount).toMutableMap()
+        val current = passes[packageName] ?: return null
         val next = current.copy(
-            expiresAtElapsedMs = current.expiresAtElapsedMs + extraMs,
-            extendedForExpiryElapsedMs = current.expiresAtElapsedMs,
+            endsAtElapsedMs = current.endsAtElapsedMs + extraMs,
+            endsAtWallMs = current.endsAtWallMs + extraMs,
+            warningShownForEndsAtElapsedMs = 0L,
         )
-        saveTempPass(next)
+        passes[packageName] = next
+        saveAllTempPassesLocked(passes)
         return next
     }
 
     @Synchronized
-    fun markTempPassWarningShown(expiryElapsedMs: Long, nowElapsedMs: Long) {
-        val current = loadTempPass(nowElapsedMs) ?: return
-        if (current.expiresAtElapsedMs != expiryElapsedMs) return
-        saveTempPass(current.copy(warningShownForExpiryElapsedMs = expiryElapsedMs))
+    fun markTempPassWarningShown(
+        packageName: String,
+        endsAtElapsedMs: Long,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowWallMs: Long = System.currentTimeMillis(),
+    ) {
+        val bootCount = currentBootCount()
+        val passes = loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, bootCount).toMutableMap()
+        val current = passes[packageName] ?: return
+        if (current.endsAtElapsedMs != endsAtElapsedMs) return
+        passes[packageName] = current.copy(warningShownForEndsAtElapsedMs = endsAtElapsedMs)
+        saveAllTempPassesLocked(passes)
     }
 
     @Synchronized
-    fun loadTempPass(nowElapsedMs: Long): TempPassState? {
-        val raw = prefs.getString(KEY_TEMP_PASS_JSON, null) ?: return null
-        val parsed = try {
-            val obj = JSONObject(raw)
-            TempPassState(
-                packageName = obj.optString("packageName", "").trim(),
-                appLabel = obj.optString("appLabel", "").trim(),
-                grantedAtElapsedMs = obj.optLong("grantedAtElapsedMs", 0L),
-                expiresAtElapsedMs = obj.optLong("expiresAtElapsedMs", 0L),
-                extendedForExpiryElapsedMs = obj.optLong("extendedForExpiryElapsedMs", 0L),
-                warningShownForExpiryElapsedMs = obj.optLong("warningShownForExpiryElapsedMs", 0L),
-            )
+    fun loadTempPass(
+        packageName: String,
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowWallMs: Long = System.currentTimeMillis(),
+    ): TempPassState? {
+        if (packageName.isBlank()) return null
+        return loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, currentBootCount())[packageName]
+    }
+
+    @Synchronized
+    fun loadAllActiveTempPasses(
+        nowElapsedMs: Long = SystemClock.elapsedRealtime(),
+        nowWallMs: Long = System.currentTimeMillis(),
+    ): Map<String, TempPassState> {
+        return loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, currentBootCount())
+    }
+
+    @Synchronized
+    fun clearTempPass(packageName: String? = null) {
+        if (packageName.isNullOrBlank()) {
+            prefs.edit()
+                .remove(KEY_TEMP_PASS_JSON)
+                .remove(KEY_TEMP_PASSES_JSON)
+                .commit()
+            return
+        }
+        val passes = loadAllActiveTempPassesLocked(
+            SystemClock.elapsedRealtime(),
+            System.currentTimeMillis(),
+            currentBootCount()
+        ).toMutableMap()
+        if (passes.remove(packageName) != null) {
+            saveAllTempPassesLocked(passes)
+        }
+    }
+
+    private fun currentBootCount(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            } catch (_: Throwable) {
+                -1
+            }
+        } else {
+            -1
+        }
+    }
+
+    private fun loadAllActiveTempPassesLocked(
+        nowElapsedMs: Long,
+        nowWallMs: Long,
+        currentBoot: Int,
+    ): Map<String, TempPassState> {
+        // Clean up legacy single-pass key if present
+        if (prefs.contains(KEY_TEMP_PASS_JSON)) {
+            prefs.edit().remove(KEY_TEMP_PASS_JSON).commit()
+        }
+        val raw = prefs.getString(KEY_TEMP_PASSES_JSON, null) ?: return emptyMap()
+        val result = linkedMapOf<String, TempPassState>()
+        var dirty = false
+        try {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next().trim()
+                val obj = root.optJSONObject(pkg)
+                if (pkg.isEmpty() || obj == null) {
+                    dirty = true
+                    continue
+                }
+                val grantedElapsed = obj.optLong("grantedAtElapsedMs", 0L)
+                val endsAtElapsed = obj.optLong("endsAtElapsedMs", 0L)
+                val endsAtWall = obj.optLong("endsAtWallMs", 0L)
+                val savedBoot = obj.optInt("bootCount", -1)
+                val warnedFor = obj.optLong("warningShownForEndsAtElapsedMs", 0L)
+                val label = obj.optString("appLabel", "").trim()
+
+                // Expire immediately if device rebooted since pass was granted
+                val rebooted = if (currentBoot >= 0 && savedBoot >= 0) {
+                    currentBoot != savedBoot
+                } else {
+                    nowElapsedMs < grantedElapsed
+                }
+                if (rebooted) {
+                    Log.d("FocentiaBlock", "pass expired due to reboot: pkg=$pkg")
+                    dirty = true
+                    continue
+                }
+
+                val expired = if (endsAtElapsed > 0L) {
+                    nowElapsedMs >= endsAtElapsed
+                } else if (endsAtWall > 0L) {
+                    // Fallback to wall clock only if elapsed timestamp missing
+                    nowWallMs >= endsAtWall
+                } else {
+                    true
+                }
+                if (expired) {
+                    Log.d("FocentiaBlock", "pass expired: pkg=$pkg")
+                    dirty = true
+                    continue
+                }
+
+                result[pkg] = TempPassState(
+                    packageName = pkg,
+                    appLabel = label,
+                    grantedAtElapsedMs = grantedElapsed,
+                    endsAtElapsedMs = endsAtElapsed,
+                    endsAtWallMs = endsAtWall,
+                    bootCount = savedBoot,
+                    warningShownForEndsAtElapsedMs = warnedFor,
+                )
+            }
         } catch (_: Throwable) {
-            clearTempPass()
-            return null
+            prefs.edit().remove(KEY_TEMP_PASSES_JSON).commit()
+            return emptyMap()
         }
-        if (parsed.packageName.isEmpty() ||
-            nowElapsedMs < parsed.grantedAtElapsedMs ||
-            nowElapsedMs >= parsed.expiresAtElapsedMs
-        ) {
-            clearTempPass()
-            return null
+        if (dirty) {
+            saveAllTempPassesLocked(result)
         }
-        return parsed
+        return result
     }
 
-    @Synchronized
-    fun clearTempPass() {
-        prefs.edit().remove(KEY_TEMP_PASS_JSON).commit()
-    }
-
-    @Synchronized
-    private fun saveTempPass(state: TempPassState) {
-        val obj = JSONObject().apply {
-            put("packageName", state.packageName)
-            put("appLabel", state.appLabel)
-            put("grantedAtElapsedMs", state.grantedAtElapsedMs)
-            put("expiresAtElapsedMs", state.expiresAtElapsedMs)
-            put("extendedForExpiryElapsedMs", state.extendedForExpiryElapsedMs)
-            put("warningShownForExpiryElapsedMs", state.warningShownForExpiryElapsedMs)
+    private fun saveAllTempPassesLocked(passes: Map<String, TempPassState>) {
+        if (passes.isEmpty()) {
+            prefs.edit().remove(KEY_TEMP_PASSES_JSON).commit()
+            return
         }
-        prefs.edit().putString(KEY_TEMP_PASS_JSON, obj.toString()).commit()
+        val root = JSONObject()
+        for ((pkg, state) in passes) {
+            root.put(
+                pkg,
+                JSONObject().apply {
+                    put("packageName", state.packageName)
+                    put("appLabel", state.appLabel)
+                    put("grantedAtElapsedMs", state.grantedAtElapsedMs)
+                    put("endsAtElapsedMs", state.endsAtElapsedMs)
+                    put("endsAtWallMs", state.endsAtWallMs)
+                    put("bootCount", state.bootCount)
+                    put("warningShownForEndsAtElapsedMs", state.warningShownForEndsAtElapsedMs)
+                }
+            )
+        }
+        prefs.edit().putString(KEY_TEMP_PASSES_JSON, root.toString()).commit()
     }
 
     companion object {
@@ -220,6 +342,7 @@ class BlockerStore(context: Context) {
         private const val KEY_FOCUS_JSON = "focus_state_json"
         private const val KEY_LAST_OPENED_A11Y_MS = "last_opened_a11y_ms"
         private const val KEY_TEMP_PASS_JSON = "temp_pass_state_json"
+        private const val KEY_TEMP_PASSES_JSON = "temp_passes_map_json"
         const val TEMP_PASS_DURATION_MS = 5L * 60L * 1000L
         const val TEMP_PASS_WARNING_BEFORE_MS = 2L * 60L * 1000L
     }
@@ -229,9 +352,10 @@ data class TempPassState(
     val packageName: String,
     val appLabel: String,
     val grantedAtElapsedMs: Long,
-    val expiresAtElapsedMs: Long,
-    val extendedForExpiryElapsedMs: Long = 0L,
-    val warningShownForExpiryElapsedMs: Long = 0L,
+    val endsAtElapsedMs: Long,
+    val endsAtWallMs: Long,
+    val bootCount: Int = -1,
+    val warningShownForEndsAtElapsedMs: Long = 0L,
 )
 
 object BlockerJsonCodec {

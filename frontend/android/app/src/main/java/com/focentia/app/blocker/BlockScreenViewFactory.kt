@@ -515,14 +515,13 @@ object BlockScreenViewFactory {
         }
 
         val glorySize = min((dm.heightPixels * 0.22f).roundToInt(), dp(176)).coerceAtLeast(dp(104))
+        val initialGloryRes = if (decision.reason == BlockReason.FOCUS || config.strictMode) {
+            R.drawable.glory_stern
+        } else {
+            R.drawable.glory_calm
+        }
         val gloryView = ImageView(context).apply {
-            setImageResource(
-                if (decision.reason == BlockReason.FOCUS || config.strictMode) {
-                    R.drawable.glory_stern
-                } else {
-                    R.drawable.glory_calm
-                }
-            )
+            setImageResource(initialGloryRes)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Glory"
             layoutParams = LinearLayout.LayoutParams(glorySize, glorySize).apply {
@@ -665,16 +664,20 @@ object BlockScreenViewFactory {
         }
         column.addView(remainingView)
 
-        // 30-second calm countdown panel (shown when "Use app for 5 minutes" is tapped)
+        // 30-second calm countdown panel (replaces main block screen content when "Use for 5 minutes" is tapped)
         var useFiveMinButton: Button? = null
+        var endFocusButtonRef: Button? = null
+        var confirmBoxRef: LinearLayout? = null
+        val hadRemaining = decision.reason == BlockReason.FOCUS && decision.focusEndsAtMillis > 0L
+
         if (!config.strictMode) {
             val countdownBox = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 visibility = View.GONE
-                setPadding(dp(20), dp(20), dp(20), dp(20))
+                setPadding(dp(20), dp(22), dp(20), dp(22))
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(16).toFloat()
+                    cornerRadius = dp(18).toFloat()
                     setColor(Color.argb(18, Color.red(fg), Color.green(fg), Color.blue(fg)))
                     setStroke(dp(1), Color.argb(36, Color.red(fg), Color.green(fg), Color.blue(fg)))
                 }
@@ -687,9 +690,9 @@ object BlockScreenViewFactory {
             }
 
             val ringContainer = FrameLayout(context).apply {
-                val size = dp(84)
+                val size = dp(96)
                 layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                    bottomMargin = dp(12)
+                    bottomMargin = dp(14)
                 }
             }
 
@@ -697,7 +700,7 @@ object BlockScreenViewFactory {
                 context = context,
                 ringColor = primary,
                 trackColor = Color.argb(40, Color.red(fg), Color.green(fg), Color.blue(fg)),
-                strokeWidthPx = dp(5).toFloat()
+                strokeWidthPx = dp(6).toFloat()
             ).apply {
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
@@ -708,7 +711,7 @@ object BlockScreenViewFactory {
             val countdownSecText = TextView(context).apply {
                 text = if (isBn) BlockScreenFormatter.toBanglaDigits("30") else "30"
                 setTextColor(fg)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 gravity = Gravity.CENTER
                 layoutParams = FrameLayout.LayoutParams(
@@ -726,27 +729,38 @@ object BlockScreenViewFactory {
                 } else {
                     "Take a breath. Do you really need this?"
                 }
-                setTextColor(muted)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                setTextColor(fg)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 setLineSpacing(0f, 1.35f)
                 gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                )
+                ).apply {
+                    bottomMargin = dp(18)
+                }
             }
 
-            countdownBox.addView(ringContainer)
-            countdownBox.addView(breathLine)
-            column.addView(countdownBox)
+            val restoreBlockScreen = {
+                cancelCountdown()
+                countdownBox.visibility = View.GONE
+                gloryView.setImageResource(initialGloryRes)
+                titleView.visibility = View.VISIBLE
+                subtitleView.visibility = View.VISIBLE
+                scheduleWindowView?.visibility = View.VISIBLE
+                if (hadRemaining) remainingView.visibility = View.VISIBLE
+                useFiveMinButton?.visibility = View.VISIBLE
+                primaryButton.visibility = View.VISIBLE
+                endFocusButtonRef?.visibility = View.VISIBLE
+                confirmBoxRef?.visibility = View.GONE
+            }
 
-            column.addView(primaryButton)
-
-            useFiveMinButton = Button(context).apply {
+            val cancelWaitButton = Button(context).apply {
                 isAllCaps = false
-                minHeight = dp(50)
-                minimumHeight = dp(50)
-                text = if (isBn) "৫ মিনিট ব্যবহার করো" else "Use app for 5 minutes"
+                minHeight = dp(48)
+                minimumHeight = dp(48)
+                text = if (isBn) "বাতিল করো" else "Cancel"
                 setTextColor(fg)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
                 typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
@@ -754,18 +768,56 @@ object BlockScreenViewFactory {
                 setPadding(dp(24), dp(12), dp(24), dp(12))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(14).toFloat()
-                    setColor(Color.argb(14, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                    setColor(Color.argb(20, Color.red(fg), Color.green(fg), Color.blue(fg)))
                     setStroke(dp(1), Color.argb(56, Color.red(fg), Color.green(fg), Color.blue(fg)))
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                setOnClickListener {
+                    restoreBlockScreen()
+                }
+            }
+
+            countdownBox.addView(ringContainer)
+            countdownBox.addView(breathLine)
+            countdownBox.addView(cancelWaitButton)
+            column.addView(countdownBox)
+
+            useFiveMinButton = Button(context).apply {
+                isAllCaps = false
+                minHeight = dp(50)
+                minimumHeight = dp(50)
+                text = if (isBn) "৫ মিনিটের জন্য ব্যবহার করো" else "Use for 5 minutes"
+                setTextColor(fg)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                stateListAnimator = null
+                setPadding(dp(24), dp(12), dp(24), dp(12))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(1.5f.roundToInt().coerceAtLeast(1)), Color.argb(72, Color.red(fg), Color.green(fg), Color.blue(fg)))
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = dp(8)
+                    bottomMargin = dp(12)
                 }
                 setOnClickListener {
+                    gloryView.setImageResource(R.drawable.glory_calm)
+                    titleView.visibility = View.GONE
+                    subtitleView.visibility = View.GONE
+                    scheduleWindowView?.visibility = View.GONE
+                    remainingView.visibility = View.GONE
                     visibility = View.GONE
+                    primaryButton.visibility = View.GONE
+                    endFocusButtonRef?.visibility = View.GONE
+                    confirmBoxRef?.visibility = View.GONE
                     countdownBox.visibility = View.VISIBLE
+                    ringView.setProgress(1f)
                     cancelCountdown()
                     val endElapsed = SystemClock.elapsedRealtime() + COUNTDOWN_TOTAL_MS
                     val tick = object : Runnable {
@@ -790,7 +842,9 @@ object BlockScreenViewFactory {
                     countdownHandler.post(tick)
                 }
             }
+            // [Use for 5 minutes] ABOVE [Back to Focus]
             column.addView(useFiveMinButton)
+            column.addView(primaryButton)
         } else {
             column.addView(primaryButton)
         }
@@ -898,6 +952,8 @@ object BlockScreenViewFactory {
                 confirmBox.visibility = View.VISIBLE
             }
 
+            endFocusButtonRef = endFocusButton
+            confirmBoxRef = confirmBox
             column.addView(endFocusButton)
             column.addView(confirmBox)
         }
@@ -907,6 +963,185 @@ object BlockScreenViewFactory {
         root.addView(scroll)
 
         return BlockScreenViewHolder(root, remainingView, isBn)
+    }
+
+    /**
+     * Builds the slide-down Glory warning card shown at the top of the screen
+     * when 2 minutes remain on a temporary 5-minute pass.
+     */
+    fun createWarningBanner(
+        context: Context,
+        appLabel: String,
+        config: BlockerConfig,
+        onExtendFiveMinutes: () -> Unit,
+        onDismiss: () -> Unit,
+    ): View {
+        val isBn = config.language == "bn"
+        val bg = parseColorSafe(
+            config.theme?.background,
+            ContextCompat.getColor(context, R.color.blocker_bg)
+        )
+        val fg = parseColorSafe(
+            config.theme?.foreground,
+            ContextCompat.getColor(context, R.color.blocker_fg)
+        )
+        val muted = parseColorSafe(
+            config.theme?.muted,
+            ContextCompat.getColor(context, R.color.blocker_muted)
+        )
+        val primary = parseColorSafe(
+            config.theme?.primary,
+            ContextCompat.getColor(context, R.color.blocker_primary)
+        )
+        val onPrimary = parseColorSafe(
+            config.theme?.onPrimary,
+            ContextCompat.getColor(context, R.color.blocker_on_primary)
+        )
+
+        val dm = context.resources.displayMetrics
+        fun dp(v: Int): Int =
+            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), dm).roundToInt()
+
+        val wrapper = FrameLayout(context).apply {
+            setPadding(dp(12), dp(10), dp(12), dp(6))
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(wrapper) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
+            v.setPadding(dp(12), maxOf(dp(10), bars.top + dp(6)), dp(12), dp(6))
+            insets
+        }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            elevation = dp(10).toFloat()
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(bg)
+                setStroke(dp(1), Color.argb(60, Color.red(primary), Color.green(primary), Color.blue(primary)))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                min(dp(440), dm.widthPixels - dp(24)),
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL
+            )
+            translationY = -dp(120).toFloat()
+            alpha = 0f
+            animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(260L)
+                .start()
+        }
+
+        val topRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+
+        val gloryIcon = ImageView(context).apply {
+            setImageResource(R.drawable.glory_calm)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Glory"
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply {
+                marginEnd = dp(10)
+            }
+        }
+
+        val textCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val safeLabel = appLabel.ifBlank { if (isBn) "অ্যাপ" else "App" }
+        val titleText = TextView(context).apply {
+            text = if (isBn) "আর ২ মিনিট বাকি" else "2 minutes left"
+            setTextColor(fg)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+
+        val subText = TextView(context).apply {
+            text = if (isBn) {
+                "$safeLabel ২ মিনিট পর আবার ব্লক হবে।"
+            } else {
+                "$safeLabel will be blocked again in 2 minutes."
+            }
+            setTextColor(muted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        }
+
+        textCol.addView(titleText)
+        textCol.addView(subText)
+        topRow.addView(gloryIcon)
+        topRow.addView(textCol)
+
+        val btnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val okBtn = Button(context).apply {
+            isAllCaps = false
+            minHeight = dp(38)
+            minimumHeight = dp(38)
+            text = if (isBn) "ঠিক আছে" else "OK"
+            setTextColor(fg)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            stateListAnimator = null
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.argb(20, Color.red(fg), Color.green(fg), Color.blue(fg)))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginEnd = dp(8)
+            }
+            setOnClickListener { onDismiss() }
+        }
+
+        val plusFiveBtn = Button(context).apply {
+            isAllCaps = false
+            minHeight = dp(38)
+            minimumHeight = dp(38)
+            text = if (isBn) "+৫ মিনিট" else "+5 minutes"
+            setTextColor(onPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            stateListAnimator = null
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(primary)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { onExtendFiveMinutes() }
+        }
+
+        btnRow.addView(okBtn)
+        btnRow.addView(plusFiveBtn)
+        card.addView(topRow)
+        card.addView(btnRow)
+        wrapper.addView(card)
+        return wrapper
     }
 
     private fun parseColorSafe(hex: String?, fallback: Int): Int {

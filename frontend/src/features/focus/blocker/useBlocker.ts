@@ -329,7 +329,7 @@ export function useBlocker(options?: UseBlockerOptions) {
 
   const setFocusModeEnabled = useCallback(
     (focusModeEnabled: boolean) => {
-      commitConfig((prev) => ({ ...prev, focusModeEnabled }));
+      commitConfig((prev) => ({ ...prev, focusModeEnabled }), { immediate: true });
     },
     [commitConfig]
   );
@@ -394,24 +394,27 @@ export function useBlocker(options?: UseBlockerOptions) {
 
   const toggleSchedule = useCallback(
     (id: string, enabled: boolean) => {
-      commitConfig((prev) => ({
-        ...prev,
-        schedules: prev.schedules.map((s) => (s.id === id ? { ...s, enabled } : s)),
-      }));
+      commitConfig(
+        (prev) => ({
+          ...prev,
+          schedules: prev.schedules.map((s) => (s.id === id ? { ...s, enabled } : s)),
+        }),
+        { immediate: true }
+      );
     },
     [commitConfig]
   );
 
   const setUnblockDuringBreaks = useCallback(
     (unblockDuringBreaks: boolean) => {
-      commitConfig((prev) => ({ ...prev, unblockDuringBreaks }));
+      commitConfig((prev) => ({ ...prev, unblockDuringBreaks }), { immediate: true });
     },
     [commitConfig]
   );
 
   const setStrictMode = useCallback(
     (strictMode: boolean) => {
-      commitConfig((prev) => ({ ...prev, strictMode }));
+      commitConfig((prev) => ({ ...prev, strictMode }), { immediate: true });
     },
     [commitConfig]
   );

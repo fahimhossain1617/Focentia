@@ -1291,6 +1291,7 @@ export default function SettingsPage() {
                           <input
                             ref={profileInputRefs.displayName}
                             type="text"
+                            maxLength={20}
                             value={profileForm.displayName}
                             onChange={(e) => setProfileForm({ ...profileForm, displayName: e.target.value })}
                             placeholder="e.g. alexmorgan"

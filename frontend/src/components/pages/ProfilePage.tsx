@@ -510,6 +510,7 @@ export default function ProfilePage() {
                   <input
                     ref={inputRefs.displayName}
                     type="text"
+                    maxLength={20}
                     value={formData.displayName}
                     onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                     placeholder="e.g. alexmorgan"
