@@ -503,11 +503,37 @@ export default function FocusPage() {
         setFocusTab(detail.tab);
       }
     };
+    const applyCustomFromNotch = (mins: number) => {
+      if (mins > 0 && mins <= 720) {
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        setCustomHours(h);
+        setCustomMinutes(m);
+        setHoursInputStr(String(h));
+        setMinutesInputStr(String(m));
+        timer.setPreset(mins);
+        setShowDurationError(false);
+      }
+    };
+    try {
+      const savedCustom = Number.parseInt(localStorage.getItem("focusforge_custom_focus_minutes") || "", 10);
+      if (Number.isFinite(savedCustom) && savedCustom > 0) {
+        applyCustomFromNotch(savedCustom);
+      }
+    } catch {}
+    const onCustomFocusUpdated = (ev: Event) => {
+      const mins = (ev as CustomEvent<{ minutes?: number }>)?.detail?.minutes;
+      if (typeof mins === "number" && mins > 0) {
+        applyCustomFromNotch(mins);
+      }
+    };
     window.addEventListener("focusforge:open_blocker", onOpenBlocker);
     window.addEventListener("focusforge:open_focus_tab", onOpenFocusTab);
+    window.addEventListener("focusforge:custom_focus_updated", onCustomFocusUpdated);
     return () => {
       window.removeEventListener("focusforge:open_blocker", onOpenBlocker);
       window.removeEventListener("focusforge:open_focus_tab", onOpenFocusTab);
+      window.removeEventListener("focusforge:custom_focus_updated", onCustomFocusUpdated);
     };
   }, []);
 

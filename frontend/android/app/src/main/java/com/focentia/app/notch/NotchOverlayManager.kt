@@ -992,7 +992,7 @@ class NotchOverlayManager(
         root.addView(topTimeWeatherRow)
 
         val dateTv = TextView(context).apply {
-            text = NotchTimerMath.formatHomeDate(now, isBn)
+            text = "${NotchTimerMath.formatDayPeriod(now, isBn)} · ${NotchTimerMath.formatHomeDate(now, isBn)}"
             setTextColor(palette.textSecondary)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             maxLines = 1
@@ -1308,24 +1308,6 @@ class NotchOverlayManager(
             root.addView(row)
         }
 
-        // Subtle MET Norway attribution when weather is active
-        if (NotchWeatherService.isCacheUsable(weatherCache, cfg, now)) {
-            root.addView(
-                TextView(context).apply {
-                    text = if (isBn) "আবহাওয়া তথ্য: MET Norway" else "Weather: MET Norway"
-                    setTextColor(palette.textMuted)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
-                    gravity = Gravity.END
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        topMargin = dp(4)
-                    }
-                }
-            )
-        }
-
         holder.addView(root)
     }
 
@@ -1587,6 +1569,237 @@ class NotchOverlayManager(
         setOverlayFocusable(false)
     }
 
+    private fun openCustomFocusPopup() {
+        val popup = addTaskPopupContainer ?: return
+        val cfg = store.loadConfig()
+        val isBn = cfg.language == "bn"
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
+
+        isAddPopupOpen = true
+        setOverlayFocusable(true)
+
+        popup.removeAllViews()
+        popup.setBackgroundColor(if (palette.isDark) Color.argb(145, 4, 8, 18) else Color.argb(95, 15, 23, 42))
+        popup.setOnClickListener { closeAddTaskPopup() }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            background = buildGlassDrawable(
+                surfaceColor = palette.popupSurface,
+                borderColor = palette.borderStroke,
+                glowColor = palette.accentGlow,
+                cornerRadiusPx = dp(18).toFloat(),
+                isDark = palette.isDark,
+            )
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ).apply {
+                setMargins(dp(14), dp(10), dp(14), dp(10))
+            }
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(8)
+            }
+        }
+        header.addView(
+            TextView(context).apply {
+                text = if (isBn) "কাস্টম ফোকাস সময়" else "Custom focus time"
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        )
+        header.addView(
+            createCompactIconButton(NotchIconKind.CLOSE, palette.textSecondary, palette.softTint) {
+                closeAddTaskPopup()
+            }
+        )
+
+        val initTotal = if (cfg.customFocusMinutes > 0) cfg.customFocusMinutes else 45
+        val initH = initTotal / 60
+        val initM = initTotal % 60
+
+        val fieldsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+
+        val hoursInput = EditText(context).apply {
+            setText(initH.toString())
+            hint = if (isBn) "ঘণ্টা" else "Hours"
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_NEXT
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+
+        val minsInput = EditText(context).apply {
+            setText(initM.toString())
+            hint = if (isBn) "মিনিট" else "Minutes"
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(9), dp(8), dp(9))
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_NUMBER
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val labelsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(4)
+            }
+        }
+        labelsRow.addView(
+            TextView(context).apply {
+                text = if (isBn) "ঘণ্টা (০–১২)" else "Hours (0–12)"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            }
+        )
+        labelsRow.addView(
+            TextView(context).apply {
+                text = if (isBn) "মিনিট (০–৫৯)" else "Minutes (0–59)"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        )
+        fieldsRow.addView(hoursInput)
+        fieldsRow.addView(minsInput)
+
+        val saveCustom = {
+            val h = (hoursInput.text?.toString()?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 12)
+            val m = (minsInput.text?.toString()?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 59)
+            val total = (h * 60 + m).coerceIn(1, 720)
+            val now = System.currentTimeMillis()
+            val updatedCfg = store.loadConfig().copy(customFocusMinutes = total)
+            store.saveConfig(updatedCfg)
+            focusPresetMinutes = total
+            store.enqueueAction(
+                NotchActionItem(
+                    actionId = UUID.randomUUID().toString(),
+                    type = "set_custom_focus",
+                    durationMinutes = total,
+                    clientTsMs = now,
+                )
+            )
+            closeAddTaskPopup()
+            renderExpandedTabContent(forceRebuild = true)
+        }
+
+        minsInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                saveCustom()
+                true
+            } else false
+        }
+
+        val actionsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        actionsRow.addView(
+            TextView(context).apply {
+                text = if (isBn) "বাতিল" else "Cancel"
+                gravity = Gravity.CENTER
+                minimumHeight = dp(40)
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                isClickable = true
+                setOnClickListener { closeAddTaskPopup() }
+            }
+        )
+        actionsRow.addView(
+            TextView(context).apply {
+                text = if (isBn) "সেভ করুন" else "Save"
+                gravity = Gravity.CENTER
+                minimumHeight = dp(40)
+                setPadding(dp(16), dp(6), dp(16), dp(6))
+                setTextColor(palette.onAccent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(11).toFloat()
+                    setColor(palette.accent)
+                }
+                isClickable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginStart = dp(6)
+                }
+                setOnClickListener { saveCustom() }
+            }
+        )
+
+        card.addView(header)
+        card.addView(labelsRow)
+        card.addView(fieldsRow)
+        card.addView(actionsRow)
+        popup.addView(card)
+        popup.visibility = View.VISIBLE
+
+        minsInput.post {
+            minsInput.requestFocus()
+            minsInput.selectAll()
+            try {
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(minsInput, InputMethodManager.SHOW_IMPLICIT)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     private fun sanitizeOptionalTime(raw: String): String {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return ""
@@ -1706,7 +1919,7 @@ class NotchOverlayManager(
                 chipsRow.addView(chip)
             }
 
-            // Small "Custom" chip opening the app's Focus screen
+            // Small "Custom" chip opens inline glass popup INSIDE the notch (just like Add Task)
             val customChip = TextView(context).apply {
                 text = if (isBn) "কাস্টম" else "Custom"
                 gravity = Gravity.CENTER
@@ -1724,8 +1937,7 @@ class NotchOverlayManager(
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
                 setOnClickListener {
-                    collapsePanel()
-                    openRouteInApp("focus_custom")
+                    openCustomFocusPopup()
                 }
             }
             chipsRow.addView(customChip)
@@ -2328,7 +2540,7 @@ class NotchOverlayManager(
             val (digits, period) = NotchTimerMath.formatHomeClock(now, isBn)
             homeClockTv?.text = digits
             homePeriodTv?.text = " $period"
-            homeDateTv?.text = NotchTimerMath.formatHomeDate(now, isBn)
+            homeDateTv?.text = "${NotchTimerMath.formatDayPeriod(now, isBn)} · ${NotchTimerMath.formatHomeDate(now, isBn)}"
             if (snap.active && homeRunningTimeTv != null) {
                 val ms = if (snap.isCountdown) snap.remainingMs else snap.elapsedMs
                 homeRunningTimeTv?.text = NotchTimerMath.formatCompactTime(ms, roundUpSeconds = snap.isCountdown, isBn = isBn)

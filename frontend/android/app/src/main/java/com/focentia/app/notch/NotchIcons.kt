@@ -22,7 +22,7 @@ enum class NotchIconKind {
     CHECK,
     PLUS,
     CLOSE,
-    // Home Quick Access & status icons
+    // Home Quick Access & status icons (exact 24x24 app SVG geometry)
     PLANNER,
     NOTES,
     MIND,
@@ -36,7 +36,9 @@ enum class NotchIconKind {
 }
 
 /**
- * Crisp consistent line-art vector icon view matching Lucide stroke proportions.
+ * Crisp consistent line-art vector icon view matching the exact 24x24 Lucide & custom SVG icons
+ * used in Focentia's Sidebar.tsx / BottomNav.tsx (CalendarDays, Files, MindSpaceIcon,
+ * BookOpenText, Clock, GloryOrbIcon, ShieldCheck).
  */
 class NotchIconView(
     context: Context,
@@ -79,210 +81,280 @@ class NotchIconView(
         val h = height.toFloat()
         if (w <= 4f || h <= 4f) return
 
-        val s = minOf(w, h) * 0.68f
+        val s = minOf(w, h) * 0.72f
         val cx = w / 2f
         val cy = h / 2f
         val l = cx - s / 2f
         val t = cy - s / 2f
         val r = cx + s / 2f
         val b = cy + s / 2f
-        strokePaint.strokeWidth = (s * 0.095f).coerceIn(1.5f, 3.6f)
+        val u = s / 24f // 24x24 SVG viewBox unit
+        fun x(v: Float) = l + v * u
+        fun y(v: Float) = t + v * u
+
+        strokePaint.strokeWidth = (u * 2.0f).coerceIn(1.5f, 3.6f)
 
         when (kind) {
             NotchIconKind.HOME -> {
                 path.reset()
-                path.moveTo(l + s * 0.08f, cy - s * 0.04f)
-                path.lineTo(cx, t + s * 0.08f)
-                path.lineTo(r - s * 0.08f, cy - s * 0.04f)
+                path.moveTo(x(3f), y(10f))
+                path.lineTo(x(12f), y(3f))
+                path.lineTo(x(21f), y(10f))
                 canvas.drawPath(path, strokePaint)
                 path.reset()
-                path.moveTo(l + s * 0.20f, cy - s * 0.02f)
-                path.lineTo(l + s * 0.20f, b - s * 0.12f)
-                path.quadTo(l + s * 0.20f, b - s * 0.06f, l + s * 0.28f, b - s * 0.06f)
-                path.lineTo(r - s * 0.28f, b - s * 0.06f)
-                path.quadTo(r - s * 0.20f, b - s * 0.06f, r - s * 0.20f, b - s * 0.12f)
-                path.lineTo(r - s * 0.20f, cy - s * 0.02f)
+                path.moveTo(x(5f), y(10f))
+                path.lineTo(x(5f), y(20f))
+                path.quadTo(x(5f), y(21f), x(6.5f), y(21f))
+                path.lineTo(x(17.5f), y(21f))
+                path.quadTo(x(19f), y(21f), x(19f), y(20f))
+                path.lineTo(x(19f), y(10f))
                 canvas.drawPath(path, strokePaint)
             }
             NotchIconKind.TASKS -> {
-                rect.set(l + s * 0.06f, t + s * 0.12f, l + s * 0.38f, t + s * 0.44f)
-                canvas.drawRoundRect(rect, s * 0.08f, s * 0.08f, strokePaint)
-                canvas.drawLine(l + s * 0.52f, t + s * 0.28f, r - s * 0.04f, t + s * 0.28f, strokePaint)
-                rect.set(l + s * 0.06f, b - s * 0.42f, l + s * 0.38f, b - s * 0.10f)
-                canvas.drawRoundRect(rect, s * 0.08f, s * 0.08f, strokePaint)
-                canvas.drawLine(l + s * 0.52f, b - s * 0.26f, r - s * 0.04f, b - s * 0.26f, strokePaint)
+                rect.set(x(3f), y(4f), x(9f), y(10f))
+                canvas.drawRoundRect(rect, u * 1.6f, u * 1.6f, strokePaint)
+                canvas.drawLine(x(13f), y(7f), x(21f), y(7f), strokePaint)
+                rect.set(x(3f), y(14f), x(9f), y(20f))
+                canvas.drawRoundRect(rect, u * 1.6f, u * 1.6f, strokePaint)
+                canvas.drawLine(x(13f), y(17f), x(21f), y(17f), strokePaint)
             }
             NotchIconKind.FOCUS -> {
-                canvas.drawCircle(cx, cy, s * 0.42f, strokePaint)
-                canvas.drawCircle(cx, cy, s * 0.21f, strokePaint)
-                canvas.drawCircle(cx, cy, s * 0.06f, fillPaint)
+                // Lucide Target
+                canvas.drawCircle(cx, cy, u * 10f, strokePaint)
+                canvas.drawCircle(cx, cy, u * 6f, strokePaint)
+                canvas.drawCircle(cx, cy, u * 2f, fillPaint)
             }
             NotchIconKind.TIMER -> {
-                canvas.drawLine(cx - s * 0.14f, t + s * 0.05f, cx + s * 0.14f, t + s * 0.05f, strokePaint)
-                canvas.drawLine(cx, t + s * 0.05f, cx, t + s * 0.16f, strokePaint)
-                canvas.drawCircle(cx, cy + s * 0.06f, s * 0.37f, strokePaint)
-                canvas.drawLine(cx, cy + s * 0.06f, cx + s * 0.15f, cy - s * 0.08f, strokePaint)
+                canvas.drawLine(x(10f), y(2f), x(14f), y(2f), strokePaint)
+                canvas.drawLine(x(12f), y(2f), x(12f), y(5f), strokePaint)
+                canvas.drawCircle(x(12f), y(14f), u * 8f, strokePaint)
+                canvas.drawLine(x(12f), y(14f), x(15.5f), y(10.5f), strokePaint)
             }
             NotchIconKind.OPEN_APP -> {
                 path.reset()
-                path.moveTo(cx, t + s * 0.14f)
-                path.lineTo(l + s * 0.22f, t + s * 0.14f)
-                path.quadTo(l + s * 0.08f, t + s * 0.14f, l + s * 0.08f, t + s * 0.28f)
-                path.lineTo(l + s * 0.08f, b - s * 0.18f)
-                path.quadTo(l + s * 0.08f, b - s * 0.06f, l + s * 0.22f, b - s * 0.06f)
-                path.lineTo(r - s * 0.28f, b - s * 0.06f)
-                path.quadTo(r - s * 0.14f, b - s * 0.06f, r - s * 0.14f, b - s * 0.18f)
-                path.lineTo(r - s * 0.14f, cy)
+                path.moveTo(x(12f), y(5f))
+                path.lineTo(x(6f), y(5f))
+                path.quadTo(x(4f), y(5f), x(4f), y(7f))
+                path.lineTo(x(4f), y(18f))
+                path.quadTo(x(4f), y(20f), x(6f), y(20f))
+                path.lineTo(x(17f), y(20f))
+                path.quadTo(x(19f), y(20f), x(19f), y(18f))
+                path.lineTo(x(19f), y(12f))
                 canvas.drawPath(path, strokePaint)
-                canvas.drawLine(cx - s * 0.04f, cy + s * 0.04f, r - s * 0.08f, t + s * 0.08f, strokePaint)
-                canvas.drawLine(r - s * 0.34f, t + s * 0.08f, r - s * 0.08f, t + s * 0.08f, strokePaint)
-                canvas.drawLine(r - s * 0.08f, t + s * 0.08f, r - s * 0.08f, t + s * 0.34f, strokePaint)
+                canvas.drawLine(x(11f), y(13f), x(20f), y(4f), strokePaint)
+                canvas.drawLine(x(15f), y(4f), x(20f), y(4f), strokePaint)
+                canvas.drawLine(x(20f), y(4f), x(20f), y(9f), strokePaint)
             }
             NotchIconKind.PLAY -> {
                 path.reset()
-                path.moveTo(l + s * 0.24f, t + s * 0.14f)
-                path.lineTo(r - s * 0.12f, cy)
-                path.lineTo(l + s * 0.24f, b - s * 0.14f)
+                path.moveTo(x(6f), y(4f))
+                path.lineTo(x(20f), y(12f))
+                path.lineTo(x(6f), y(20f))
                 path.close()
                 canvas.drawPath(path, fillPaint)
             }
             NotchIconKind.PAUSE -> {
-                val barW = s * 0.18f
-                rect.set(cx - s * 0.24f, t + s * 0.16f, cx - s * 0.24f + barW, b - s * 0.16f)
+                val barW = u * 4.2f
+                rect.set(x(6.5f), y(5f), x(6.5f) + barW, y(19f))
                 canvas.drawRoundRect(rect, barW / 2f, barW / 2f, fillPaint)
-                rect.set(cx + s * 0.24f - barW, t + s * 0.16f, cx + s * 0.24f, b - s * 0.16f)
+                rect.set(x(17.5f) - barW, y(5f), x(17.5f), y(19f))
                 canvas.drawRoundRect(rect, barW / 2f, barW / 2f, fillPaint)
             }
             NotchIconKind.PREV -> {
-                val barW = s * 0.10f
-                rect.set(l + s * 0.14f, t + s * 0.22f, l + s * 0.14f + barW, b - s * 0.22f)
+                val barW = u * 2.4f
+                rect.set(x(4.5f), y(6f), x(4.5f) + barW, y(18f))
                 canvas.drawRoundRect(rect, barW / 2f, barW / 2f, fillPaint)
                 path.reset()
-                path.moveTo(r - s * 0.14f, t + s * 0.20f)
-                path.lineTo(l + s * 0.30f, cy)
-                path.lineTo(r - s * 0.14f, b - s * 0.20f)
+                path.moveTo(x(19.5f), y(5.5f))
+                path.lineTo(x(8.5f), y(12f))
+                path.lineTo(x(19.5f), y(18.5f))
                 path.close()
                 canvas.drawPath(path, fillPaint)
             }
             NotchIconKind.NEXT -> {
-                val barW = s * 0.10f
-                rect.set(r - s * 0.14f - barW, t + s * 0.22f, r - s * 0.14f, b - s * 0.22f)
+                val barW = u * 2.4f
+                rect.set(x(19.5f) - barW, y(6f), x(19.5f), y(18f))
                 canvas.drawRoundRect(rect, barW / 2f, barW / 2f, fillPaint)
                 path.reset()
-                path.moveTo(l + s * 0.14f, t + s * 0.20f)
-                path.lineTo(r - s * 0.30f, cy)
-                path.lineTo(l + s * 0.14f, b - s * 0.20f)
+                path.moveTo(x(4.5f), y(5.5f))
+                path.lineTo(x(15.5f), y(12f))
+                path.lineTo(x(4.5f), y(18.5f))
                 path.close()
                 canvas.drawPath(path, fillPaint)
             }
             NotchIconKind.RESET -> {
-                rect.set(l + s * 0.14f, t + s * 0.14f, r - s * 0.14f, b - s * 0.14f)
+                rect.set(x(4f), y(4f), x(20f), y(20f))
                 canvas.drawArc(rect, -35f, 290f, false, strokePaint)
-                canvas.drawLine(r - s * 0.18f, t + s * 0.12f, r - s * 0.18f, t + s * 0.34f, strokePaint)
-                canvas.drawLine(r - s * 0.38f, t + s * 0.32f, r - s * 0.18f, t + s * 0.34f, strokePaint)
+                canvas.drawLine(x(19.5f), y(3.5f), x(19.5f), y(8.5f), strokePaint)
+                canvas.drawLine(x(14.5f), y(8f), x(19.5f), y(8.5f), strokePaint)
             }
             NotchIconKind.CHECK -> {
                 path.reset()
-                path.moveTo(l + s * 0.18f, cy + s * 0.02f)
-                path.lineTo(cx - s * 0.04f, b - s * 0.24f)
-                path.lineTo(r - s * 0.16f, t + s * 0.24f)
+                path.moveTo(x(5f), y(12.5f))
+                path.lineTo(x(10f), y(17.5f))
+                path.lineTo(x(19.5f), y(7f))
                 canvas.drawPath(path, strokePaint)
             }
             NotchIconKind.PLUS -> {
-                canvas.drawLine(cx, t + s * 0.18f, cx, b - s * 0.18f, strokePaint)
-                canvas.drawLine(l + s * 0.18f, cy, r - s * 0.18f, cy, strokePaint)
+                canvas.drawLine(x(12f), y(5f), x(12f), y(19f), strokePaint)
+                canvas.drawLine(x(5f), y(12f), x(19f), y(12f), strokePaint)
             }
             NotchIconKind.CLOSE -> {
-                canvas.drawLine(l + s * 0.22f, t + s * 0.22f, r - s * 0.22f, b - s * 0.22f, strokePaint)
-                canvas.drawLine(r - s * 0.22f, t + s * 0.22f, l + s * 0.22f, b - s * 0.22f, strokePaint)
+                canvas.drawLine(x(6f), y(6f), x(18f), y(18f), strokePaint)
+                canvas.drawLine(x(18f), y(6f), x(6f), y(18f), strokePaint)
             }
             NotchIconKind.PLANNER -> {
-                rect.set(l + s * 0.10f, t + s * 0.20f, r - s * 0.10f, b - s * 0.08f)
-                canvas.drawRoundRect(rect, s * 0.12f, s * 0.12f, strokePaint)
-                canvas.drawLine(l + s * 0.32f, t + s * 0.08f, l + s * 0.32f, t + s * 0.24f, strokePaint)
-                canvas.drawLine(r - s * 0.32f, t + s * 0.08f, r - s * 0.32f, t + s * 0.24f, strokePaint)
-                canvas.drawLine(l + s * 0.12f, t + s * 0.42f, r - s * 0.12f, t + s * 0.42f, strokePaint)
+                // Exact Lucide CalendarDays (Sidebar.tsx & BottomNav.tsx)
+                rect.set(x(3f), y(4f), x(21f), y(22f))
+                canvas.drawRoundRect(rect, u * 2.4f, u * 2.4f, strokePaint)
+                canvas.drawLine(x(8f), y(2f), x(8f), y(6f), strokePaint)
+                canvas.drawLine(x(16f), y(2f), x(16f), y(6f), strokePaint)
+                canvas.drawLine(x(3f), y(10f), x(21f), y(10f), strokePaint)
+                val dotR = (u * 1.0f).coerceAtLeast(1.1f)
+                canvas.drawCircle(x(8f), y(14f), dotR, fillPaint)
+                canvas.drawCircle(x(12f), y(14f), dotR, fillPaint)
+                canvas.drawCircle(x(16f), y(14f), dotR, fillPaint)
+                canvas.drawCircle(x(8f), y(18f), dotR, fillPaint)
+                canvas.drawCircle(x(12f), y(18f), dotR, fillPaint)
             }
             NotchIconKind.NOTES -> {
-                rect.set(l + s * 0.16f, t + s * 0.08f, r - s * 0.16f, b - s * 0.08f)
-                canvas.drawRoundRect(rect, s * 0.10f, s * 0.10f, strokePaint)
-                canvas.drawLine(l + s * 0.30f, t + s * 0.34f, r - s * 0.30f, t + s * 0.34f, strokePaint)
-                canvas.drawLine(l + s * 0.30f, cy + s * 0.02f, r - s * 0.30f, cy + s * 0.02f, strokePaint)
-                canvas.drawLine(l + s * 0.30f, b - s * 0.30f, cx + s * 0.06f, b - s * 0.30f, strokePaint)
+                // Exact Lucide Files (Sidebar.tsx & BottomNav.tsx)
+                // Front document sheet
+                path.reset()
+                path.moveTo(x(15f), y(2f))
+                path.lineTo(x(10f), y(2f))
+                path.quadTo(x(8f), y(2f), x(8f), y(4f))
+                path.lineTo(x(8f), y(16f))
+                path.quadTo(x(8f), y(18f), x(10f), y(18f))
+                path.lineTo(x(18f), y(18f))
+                path.quadTo(x(20f), y(18f), x(20f), y(16f))
+                path.lineTo(x(20f), y(7f))
+                path.close()
+                canvas.drawPath(path, strokePaint)
+                // Fold corner
+                path.reset()
+                path.moveTo(x(15f), y(2f))
+                path.lineTo(x(15f), y(7f))
+                path.lineTo(x(20f), y(7f))
+                canvas.drawPath(path, strokePaint)
+                // Back stacked sheet outline
+                path.reset()
+                path.moveTo(x(4f), y(7f))
+                path.lineTo(x(4f), y(20f))
+                path.quadTo(x(4f), y(22f), x(6f), y(22f))
+                path.lineTo(x(15f), y(22f))
+                canvas.drawPath(path, strokePaint)
             }
             NotchIconKind.MIND -> {
-                // Thought / brain-spark bulb
-                canvas.drawCircle(cx, cy - s * 0.08f, s * 0.28f, strokePaint)
-                canvas.drawLine(cx - s * 0.12f, b - s * 0.20f, cx + s * 0.12f, b - s * 0.20f, strokePaint)
-                canvas.drawLine(cx - s * 0.08f, b - s * 0.08f, cx + s * 0.08f, b - s * 0.08f, strokePaint)
+                // Exact MindSpaceIcon.tsx 24x24 brain + center stem + branches
+                path.reset()
+                path.moveTo(x(11f), y(4.5f))
+                path.cubicTo(x(8.5f), y(2.5f), x(5.5f), y(3.5f), x(4.5f), y(6.5f))
+                path.cubicTo(x(2.8f), y(8.8f), x(2.8f), y(12.2f), x(4.2f), y(14.2f))
+                path.cubicTo(x(3.8f), y(16.5f), x(5.2f), y(19.2f), x(8.5f), y(19.8f))
+                path.cubicTo(x(9.8f), y(20f), x(10.8f), y(19.5f), x(11f), y(19f))
+                canvas.drawPath(path, strokePaint)
+
+                path.reset()
+                path.moveTo(x(13f), y(4.5f))
+                path.cubicTo(x(15.5f), y(2.5f), x(18.5f), y(3.5f), x(19.5f), y(6.5f))
+                path.cubicTo(x(21.2f), y(8.8f), x(21.2f), y(12.2f), x(19.8f), y(14.2f))
+                path.cubicTo(x(20.2f), y(16.5f), x(18.8f), y(19.2f), x(15.5f), y(19.8f))
+                path.cubicTo(x(14.2f), y(20f), x(13.2f), y(19.5f), x(13f), y(19f))
+                canvas.drawPath(path, strokePaint)
+
+                canvas.drawLine(x(12f), y(3.8f), x(12f), y(20.2f), strokePaint)
+                path.reset()
+                path.moveTo(x(12f), y(13f))
+                path.cubicTo(x(9.2f), y(13f), x(7.5f), y(11.2f), x(7.5f), y(8.5f))
+                canvas.drawPath(path, strokePaint)
+
+                path.reset()
+                path.moveTo(x(12f), y(16.5f))
+                path.cubicTo(x(14.8f), y(16.5f), x(16.5f), y(14.8f), x(16.5f), y(12f))
+                canvas.drawPath(path, strokePaint)
             }
             NotchIconKind.DIARY -> {
-                // Closed notebook with spine (never leaks content)
-                rect.set(l + s * 0.16f, t + s * 0.08f, r - s * 0.14f, b - s * 0.08f)
-                canvas.drawRoundRect(rect, s * 0.10f, s * 0.10f, strokePaint)
-                canvas.drawLine(l + s * 0.32f, t + s * 0.08f, l + s * 0.32f, b - s * 0.08f, strokePaint)
+                // Exact Lucide BookOpenText (Sidebar.tsx & BottomNav.tsx)
+                canvas.drawLine(x(12f), y(7f), x(12f), y(21f), strokePaint)
+                path.reset()
+                path.moveTo(x(12f), y(7f))
+                path.quadTo(x(10f), y(3.5f), x(4f), y(3.5f))
+                path.lineTo(x(2.5f), y(3.5f))
+                path.lineTo(x(2.5f), y(18f))
+                path.lineTo(x(5.5f), y(18f))
+                path.quadTo(x(10f), y(18f), x(12f), y(21f))
+                path.quadTo(x(14f), y(18f), x(18.5f), y(18f))
+                path.lineTo(x(21.5f), y(18f))
+                path.lineTo(x(21.5f), y(3.5f))
+                path.lineTo(x(20f), y(3.5f))
+                path.quadTo(x(14f), y(3.5f), x(12f), y(7f))
+                canvas.drawPath(path, strokePaint)
+                // Page text lines
+                canvas.drawLine(x(5.5f), y(8.5f), x(8.8f), y(8.5f), strokePaint)
+                canvas.drawLine(x(5.5f), y(12.5f), x(8.8f), y(12.5f), strokePaint)
+                canvas.drawLine(x(15.2f), y(8.5f), x(18.5f), y(8.5f), strokePaint)
+                canvas.drawLine(x(15.2f), y(12.5f), x(18.5f), y(12.5f), strokePaint)
             }
-            NotchIconKind.LEARNING -> {
-                // Open book / study cap
-                path.reset()
-                path.moveTo(l + s * 0.06f, cy - s * 0.06f)
-                path.lineTo(cx, t + s * 0.14f)
-                path.lineTo(r - s * 0.06f, cy - s * 0.06f)
-                path.lineTo(cx, cy + s * 0.14f)
-                path.close()
-                canvas.drawPath(path, strokePaint)
-                path.reset()
-                path.moveTo(l + s * 0.22f, cy + s * 0.04f)
-                path.lineTo(l + s * 0.22f, b - s * 0.16f)
-                path.quadTo(cx, b - s * 0.04f, r - s * 0.22f, b - s * 0.16f)
-                path.lineTo(r - s * 0.22f, cy + s * 0.04f)
-                canvas.drawPath(path, strokePaint)
+            NotchIconKind.LEARNING, NotchIconKind.CLOCK -> {
+                // Exact Lucide Clock (Sidebar.tsx & BottomNav.tsx for Time Log / Learning)
+                canvas.drawCircle(x(12f), y(12f), u * 9.5f, strokePaint)
+                canvas.drawLine(x(12f), y(6.5f), x(12f), y(12f), strokePaint)
+                canvas.drawLine(x(12f), y(12f), x(16f), y(14.2f), strokePaint)
             }
             NotchIconKind.GLORY -> {
-                // Four-point AI spark
+                // Exact GloryOrbIcon.tsx 24x24 (circle face + oval eyes + curved brows + smile)
+                canvas.drawCircle(x(12f), y(12f), u * 9.2f, strokePaint)
+                canvas.drawOval(x(7.0f), y(9.3f), x(10.0f), y(13.7f), fillPaint)
+                canvas.drawOval(x(14.0f), y(9.3f), x(17.0f), y(13.7f), fillPaint)
+                val prevW = strokePaint.strokeWidth
+                strokePaint.strokeWidth = (u * 1.5f).coerceAtLeast(1.2f)
                 path.reset()
-                path.moveTo(cx, t + s * 0.06f)
-                path.quadTo(cx, cy, r - s * 0.06f, cy)
-                path.quadTo(cx, cy, cx, b - s * 0.06f)
-                path.quadTo(cx, cy, l + s * 0.06f, cy)
-                path.quadTo(cx, cy, cx, t + s * 0.06f)
-                path.close()
+                path.moveTo(x(7f), y(8f))
+                path.quadTo(x(8.5f), y(6.8f), x(10f), y(7.8f))
                 canvas.drawPath(path, strokePaint)
+                path.reset()
+                path.moveTo(x(14f), y(7.8f))
+                path.quadTo(x(15.5f), y(6.8f), x(17f), y(8f))
+                canvas.drawPath(path, strokePaint)
+                path.reset()
+                path.moveTo(x(10.1f), y(14.8f))
+                path.quadTo(x(12f), y(17.0f), x(13.9f), y(14.8f))
+                canvas.drawPath(path, strokePaint)
+                strokePaint.strokeWidth = prevW
             }
             NotchIconKind.BLOCKER -> {
-                // Shield
+                // Exact Lucide ShieldCheck (App Blocker shield with check)
                 path.reset()
-                path.moveTo(cx, t + s * 0.06f)
-                path.lineTo(r - s * 0.14f, t + s * 0.22f)
-                path.lineTo(r - s * 0.14f, cy + s * 0.08f)
-                path.quadTo(r - s * 0.14f, b - s * 0.14f, cx, b - s * 0.06f)
-                path.quadTo(l + s * 0.14f, b - s * 0.14f, l + s * 0.14f, cy + s * 0.08f)
-                path.lineTo(l + s * 0.14f, t + s * 0.22f)
+                path.moveTo(x(12f), y(2.5f))
+                path.lineTo(x(20f), y(6f))
+                path.lineTo(x(20f), y(12.2f))
+                path.quadTo(x(20f), y(18.2f), x(12f), y(21.5f))
+                path.quadTo(x(4f), y(18.2f), x(4f), y(12.2f))
+                path.lineTo(x(4f), y(6f))
                 path.close()
+                canvas.drawPath(path, strokePaint)
+                path.reset()
+                path.moveTo(x(8.8f), y(12.2f))
+                path.lineTo(x(11f), y(14.4f))
+                path.lineTo(x(15.6f), y(9.6f))
                 canvas.drawPath(path, strokePaint)
             }
             NotchIconKind.AUDIO -> {
-                // Three minimal equalizer bars
-                canvas.drawLine(cx - s * 0.24f, cy - s * 0.12f, cx - s * 0.24f, cy + s * 0.22f, strokePaint)
-                canvas.drawLine(cx, t + s * 0.16f, cx, b - s * 0.16f, strokePaint)
-                canvas.drawLine(cx + s * 0.24f, cy - s * 0.20f, cx + s * 0.24f, cy + s * 0.18f, strokePaint)
+                canvas.drawLine(x(7f), y(9f), x(7f), y(17f), strokePaint)
+                canvas.drawLine(x(12f), y(5f), x(12f), y(19f), strokePaint)
+                canvas.drawLine(x(17f), y(8f), x(17f), y(16f), strokePaint)
             }
             NotchIconKind.WEATHER -> {
-                // Cloud + subtle sun arc
-                rect.set(l + s * 0.10f, cy - s * 0.06f, r - s * 0.10f, b - s * 0.12f)
-                canvas.drawRoundRect(rect, s * 0.18f, s * 0.18f, strokePaint)
+                rect.set(x(3.5f), y(11f), x(20.5f), y(19.5f))
+                canvas.drawRoundRect(rect, u * 4.2f, u * 4.2f, strokePaint)
                 canvas.drawArc(
-                    RectF(cx - s * 0.22f, t + s * 0.14f, cx + s * 0.22f, cy + s * 0.16f),
+                    RectF(x(7f), y(5.5f), x(17f), y(14.5f)),
                     195f,
                     150f,
                     false,
                     strokePaint
                 )
-            }
-            NotchIconKind.CLOCK -> {
-                canvas.drawCircle(cx, cy, s * 0.40f, strokePaint)
-                canvas.drawLine(cx, cy, cx, cy - s * 0.20f, strokePaint)
-                canvas.drawLine(cx, cy, cx + s * 0.16f, cy + s * 0.08f, strokePaint)
             }
         }
     }

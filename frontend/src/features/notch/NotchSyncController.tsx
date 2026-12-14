@@ -201,6 +201,20 @@ export function NotchSyncController() {
           updateState({ focusSessions: nextSessions });
           void focusDbService.saveFocusSession(newSession, user?.id || "guest").catch(() => {});
         }
+        return;
+      }
+
+      if (action.type === "set_custom_focus" && action.durationMinutes > 0) {
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem("focusforge_custom_focus_minutes", String(action.durationMinutes));
+          } catch {}
+          window.dispatchEvent(
+            new CustomEvent("focusforge:custom_focus_updated", {
+              detail: { minutes: action.durationMinutes },
+            })
+          );
+        }
       }
     },
     [addTask, endFocusSession, startFocusSession, state.lang, updateState, updateTask, user?.id]

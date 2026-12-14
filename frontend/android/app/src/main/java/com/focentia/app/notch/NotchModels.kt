@@ -87,7 +87,7 @@ data class NotchHistoryItem(
 
 data class NotchActionItem(
     val actionId: String,
-    /** "tick_task" | "add_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" | "timer_done" */
+    /** "tick_task" | "add_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" | "timer_done" | "set_custom_focus" */
     val type: String,
     val taskId: Long = 0L,
     val completed: Boolean = false,

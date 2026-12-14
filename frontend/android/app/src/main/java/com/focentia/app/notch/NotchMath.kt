@@ -274,6 +274,27 @@ object NotchTimerMath {
         }
     }
 
+    fun formatDayPeriod(nowWallMs: Long, isBn: Boolean, zone: TimeZone = TimeZone.getDefault()): String {
+        val cal = Calendar.getInstance(zone).apply { timeInMillis = nowWallMs }
+        val h = cal.get(Calendar.HOUR_OF_DAY)
+        return if (isBn) {
+            when (h) {
+                in 5..11 -> "সকাল"
+                in 12..15 -> "দুপুর"
+                in 16..18 -> "বিকাল"
+                in 19..20 -> "সন্ধ্যা"
+                else -> "রাত"
+            }
+        } else {
+            when (h) {
+                in 5..11 -> "Morning"
+                in 12..16 -> "Afternoon"
+                in 17..20 -> "Evening"
+                else -> "Night"
+            }
+        }
+    }
+
     fun formatDurationChip(minutes: Int, isBn: Boolean): String {
         val safe = minutes.coerceAtLeast(1)
         val h = safe / 60

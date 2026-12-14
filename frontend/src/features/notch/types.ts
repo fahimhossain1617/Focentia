@@ -66,7 +66,8 @@ export interface NotchActionItem {
     | "focus_pause"
     | "focus_resume"
     | "focus_done"
-    | "timer_done";
+    | "timer_done"
+    | "set_custom_focus";
   taskId: number;
   completed: boolean;
   durationMinutes: number;
