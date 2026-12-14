@@ -310,8 +310,9 @@ class NotchEngineTest {
     fun weatherCachePolicyAndMetNorwayParsing() {
         val cfg = NotchConfig(weatherCity = "Dhaka", weatherLat = 23.81, weatherLon = 90.41)
         val t0 = 1_700_000_000_000L
+        assertEquals("Dhaka", NotchWeatherService.effectiveCity(NotchConfig(weatherCity = "")))
         assertTrue(NotchWeatherService.shouldRefresh(null, cfg, t0))
-        assertFalse(NotchWeatherService.shouldRefresh(null, NotchConfig(weatherCity = ""), t0))
+        assertTrue(NotchWeatherService.shouldRefresh(null, NotchConfig(weatherCity = ""), t0))
 
         val sampleJson = """
             {"properties":{"timeseries":[{"data":{"instant":{"details":{"air_temperature":27.6}},"next_1_hours":{"summary":{"symbol_code":"partlycloudy_day"}}}}]}}
@@ -319,12 +320,25 @@ class NotchEngineTest {
         val parsed = NotchWeatherService.parseMetNorwayCompactJson("Dhaka", sampleJson, t0)
         assertTrue(parsed != null && parsed.valid)
         assertEquals(28, parsed!!.tempC)
-        assertEquals("Partly cloudy", NotchWeatherService.formatCondition(parsed.symbolCode, isBn = false))
-        assertEquals("আংশিক মেঘলা", NotchWeatherService.formatCondition(parsed.symbolCode, isBn = true))
+        assertEquals("Cloudy", NotchWeatherService.formatCondition(parsed.symbolCode, parsed.tempC, isBn = false))
+        assertEquals("গরম", NotchWeatherService.formatCondition("clearsky_day", 34, isBn = true))
+        assertEquals("Cold", NotchWeatherService.formatCondition("clearsky_day", 12, isBn = false))
+        assertEquals("Rain", NotchWeatherService.formatCondition("lightrain_day", 24, isBn = false))
 
         assertFalse(NotchWeatherService.shouldRefresh(parsed, cfg, t0 + 30L * 60_000L))
         assertTrue(NotchWeatherService.shouldRefresh(parsed, cfg, t0 + 61L * 60_000L))
-        assertTrue(NotchWeatherService.isCacheUsable(parsed, cfg, t0 + 2L * 60L * 60_000L))
+        // Offline fallback keeps last known value usable
+        assertTrue(NotchWeatherService.isCacheUsable(parsed, cfg, t0 + 10L * 60L * 60_000L))
+
+        val headerExpiry = NotchWeatherService.parseExpiryMs("max-age=7200", null, t0)
+        assertEquals(t0 + 7_200_000L, headerExpiry)
+    }
+
+    @Test
+    fun gloryMoodRotationListAndIntervalAreValid() {
+        assertEquals(6, NotchGloryView.CUTE_ROTATION_MOODS.size)
+        assertTrue(NotchGloryView.MOOD_ROTATE_INTERVAL_MS in 20_000L..30_000L)
+        assertEquals(3, NotchTab.values().size)
     }
 
     @Test

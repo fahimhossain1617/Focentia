@@ -88,7 +88,9 @@ export function createDefaultNotchConfig(): NotchConfig {
     accentHex: "#5B8DEF",
     themeMode: "light",
     pillSize: "small",
-    weatherCity: "",
+    weatherCity: "Dhaka",
+    weatherLat: 23.8103,
+    weatherLon: 90.4125,
     customFocusMinutes: 0,
   };
 }

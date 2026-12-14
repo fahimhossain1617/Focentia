@@ -484,7 +484,7 @@ export default function FocusPage() {
     }
   };
 
-  // Open App Blocker directly when routed from Notch Quick Access
+  // Open App Blocker or specific Focus/Timer tab when routed from Notch
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
@@ -494,8 +494,21 @@ export default function FocusPage() {
       }
     } catch {}
     const onOpenBlocker = () => setShowBlockerSettings(true);
+    const onOpenFocusTab = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ tab?: "focus" | "timer" }>)?.detail;
+      if (detail?.tab === "timer" || detail?.tab === "focus") {
+        try {
+          localStorage.removeItem("focusforge_focus_initial_tab");
+        } catch {}
+        setFocusTab(detail.tab);
+      }
+    };
     window.addEventListener("focusforge:open_blocker", onOpenBlocker);
-    return () => window.removeEventListener("focusforge:open_blocker", onOpenBlocker);
+    window.addEventListener("focusforge:open_focus_tab", onOpenFocusTab);
+    return () => {
+      window.removeEventListener("focusforge:open_blocker", onOpenBlocker);
+      window.removeEventListener("focusforge:open_focus_tab", onOpenFocusTab);
+    };
   }, []);
 
   // Register focus lock with AppContext to intercept sidebar/global navigation ONLY while focus is active

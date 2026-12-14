@@ -3,8 +3,9 @@ package com.focentia.app.notch
 import android.graphics.Color
 
 /**
- * Exact Focentia theme tokens mirrored from frontend/src/app/globals.css
- * for both Light (default) and Dark glassmorphic notch surfaces.
+ * Focentia Notch V2 theme tokens:
+ * - Dark mode: slightly higher frosted alpha (+~8%) so background text is less distracting while still clearly glass.
+ * - Light mode: soft blue-stone glass tint for the notch only so the white Glory face stands out cleanly.
  */
 data class NotchPalette(
     val isDark: Boolean,
@@ -50,18 +51,18 @@ object NotchTheme {
         val b = Color.blue(accent)
 
         return if (isDark) {
-            // globals.css Dark tokens: #0A0E1A / #0F1729 / #111827, text #F5F7FA / #94A3B8 / #64748B
+            // Dark glass: slightly higher alpha (~+8%) so behind-panel widgets are softer, still clearly glass
             NotchPalette(
                 isDark = true,
                 accent = accent,
-                accentSoftBg = Color.argb(46, r, g, b),
+                accentSoftBg = Color.argb(48, r, g, b),
                 accentGlow = Color.argb(64, r, g, b),
-                pillSurface = Color.argb(226, 15, 23, 41),     // #0F1729 @ ~89% frosted
-                panelSurface = Color.argb(232, 15, 23, 41),    // #0F1729 @ ~91% frosted
-                popupSurface = Color.argb(246, 17, 24, 39),    // #111827 @ ~96%
-                softTint = Color.argb(18, 148, 163, 255),      // rgba(148,163,255,0.07)
-                softTintStrong = Color.argb(30, 148, 163, 255),
-                borderStroke = Color.argb(46, 255, 255, 255),  // soft glass highlight
+                pillSurface = Color.argb(238, 13, 20, 36),     // ~93% frosted dark glass
+                panelSurface = Color.argb(242, 13, 20, 36),    // ~95% frosted dark glass (+8% opacity)
+                popupSurface = Color.argb(248, 17, 24, 39),    // #111827 @ ~97%
+                softTint = Color.argb(20, 148, 163, 255),
+                softTintStrong = Color.argb(34, 148, 163, 255),
+                borderStroke = Color.argb(52, 255, 255, 255),
                 textPrimary = Color.parseColor("#F5F7FA"),
                 textSecondary = Color.parseColor("#94A3B8"),
                 textMuted = Color.parseColor("#64748B"),
@@ -71,22 +72,22 @@ object NotchTheme {
                 warning = Color.parseColor("#F59E0B"),
             )
         } else {
-            // globals.css Light tokens: #F3F7FC / #FFFFFF, text #111827 / #52627A / #8290A5
+            // Light glass (notch only): soft blue-stone tint so white Glory face contrasts cleanly
             NotchPalette(
                 isDark = false,
                 accent = accent,
-                accentSoftBg = Color.argb(34, r, g, b),
-                accentGlow = Color.argb(48, r, g, b),
-                pillSurface = Color.argb(236, 243, 247, 252),  // #F3F7FC @ ~93% frosted
-                panelSurface = Color.argb(240, 243, 247, 252), // #F3F7FC @ ~94% frosted
-                popupSurface = Color.argb(250, 255, 255, 255), // #FFFFFF @ ~98%
-                softTint = Color.argb(18, 34, 58, 94),         // very soft #223A5E tint
-                softTintStrong = Color.argb(30, 34, 58, 94),
-                borderStroke = Color.argb(190, 255, 255, 255), // crisp bright glass edge
+                accentSoftBg = Color.argb(36, r, g, b),
+                accentGlow = Color.argb(44, r, g, b),
+                pillSurface = Color.argb(238, 224, 234, 246),  // soft blue-stone frosted glass
+                panelSurface = Color.argb(240, 228, 237, 248), // soft blue-stone frosted panel
+                popupSurface = Color.argb(250, 247, 250, 254),
+                softTint = Color.argb(20, 34, 58, 94),
+                softTintStrong = Color.argb(34, 34, 58, 94),
+                borderStroke = Color.argb(150, 165, 188, 218), // subtle cool blue-stone edge
                 textPrimary = Color.parseColor("#111827"),
-                textSecondary = Color.parseColor("#52627A"),
-                textMuted = Color.parseColor("#8290A5"),
-                iconInactive = Color.parseColor("#52627A"),
+                textSecondary = Color.parseColor("#475569"),
+                textMuted = Color.parseColor("#64748B"),
+                iconInactive = Color.parseColor("#475569"),
                 onAccent = Color.WHITE,
                 success = Color.parseColor("#2E9B73"),
                 warning = Color.parseColor("#D99A32"),
