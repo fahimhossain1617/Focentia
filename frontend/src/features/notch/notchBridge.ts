@@ -23,8 +23,20 @@ export function isAndroidNotchSupported(): boolean {
   );
 }
 
+export function resolveEffectiveThemeMode(
+  themeMode?: "dark" | "light" | "system"
+): "light" | "dark" {
+  if (themeMode === "dark") return "dark";
+  if (themeMode === "light") return "light";
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  return "light";
+}
+
 export function readLiveAccentHex(themeMode?: "dark" | "light" | "system"): string {
-  const fallback = themeMode === "light" ? "#223A5E" : "#5B8DEF";
+  const effective = resolveEffectiveThemeMode(themeMode);
+  const fallback = effective === "dark" ? "#3B82F6" : "#5B8DEF";
   if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
     return fallback;
   }
@@ -103,10 +115,23 @@ export const notchBridge = {
     }
   },
 
-  async setThemeAndLang(accentHex: string, language: "en" | "bn"): Promise<void> {
+  async setThemeAndLang(
+    accentHex: string,
+    language: "en" | "bn",
+    themeMode: "light" | "dark" = "light"
+  ): Promise<void> {
     if (!isAndroidNotchSupported()) return;
     try {
-      await MediaNotch.setThemeAndLang({ accentHex, language });
+      await MediaNotch.setThemeAndLang({ accentHex, language, themeMode });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
+  async setCustomFocusMinutes(minutes: number): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setCustomFocusMinutes({ minutes: Math.max(0, Math.min(720, Math.round(minutes))) });
     } catch {
       // Ignore bridge error
     }

@@ -1,20 +1,44 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, ExternalLink, Layers, Bell, ShieldAlert, Smartphone } from "lucide-react";
+import { Check, CloudSun, ExternalLink, Layers, Bell, ShieldAlert, Smartphone, X } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
 import {
   isAndroidNotchSupported,
   notchBridge,
   readLiveAccentHex,
+  resolveEffectiveThemeMode,
 } from "./notchBridge";
 import { getNotchStrings } from "./notchStrings";
 import {
   createDefaultNotchConfig,
   type NotchConfig,
   type NotchPermissionStatus,
+  type NotchPillSize,
 } from "./types";
+
+interface CuratedCity {
+  name: string;
+  bn: string;
+  lat: number;
+  lon: number;
+}
+
+const CURATED_CITIES: CuratedCity[] = [
+  { name: "Dhaka", bn: "ঢাকা", lat: 23.8103, lon: 90.4125 },
+  { name: "Chattogram", bn: "চট্টগ্রাম", lat: 22.3569, lon: 91.7832 },
+  { name: "Sylhet", bn: "সিলেট", lat: 24.8949, lon: 91.8687 },
+  { name: "Rajshahi", bn: "রাজশাহী", lat: 24.3745, lon: 88.6042 },
+  { name: "Khulna", bn: "খুলনা", lat: 22.8456, lon: 89.5403 },
+  { name: "Barishal", bn: "বরিশাল", lat: 22.701, lon: 90.3535 },
+  { name: "Rangpur", bn: "রংপুর", lat: 25.7439, lon: 89.2752 },
+  { name: "Mymensingh", bn: "ময়মনসিংহ", lat: 24.7471, lon: 90.4203 },
+  { name: "Kolkata", bn: "কলকাতা", lat: 22.5726, lon: 88.3639 },
+  { name: "London", bn: "লন্ডন", lat: 51.5072, lon: -0.1276 },
+  { name: "New York", bn: "নিউ ইয়র্ক", lat: 40.7128, lon: -74.006 },
+  { name: "Dubai", bn: "দুবাই", lat: 25.2048, lon: 55.2708 },
+];
 
 function NotchSwitch({
   checked,
@@ -60,12 +84,15 @@ export default function NotchSettingsPage() {
   const isBn = state.lang === "bn";
   const S = getNotchStrings(state.lang);
   const isAndroid = isAndroidNotchSupported();
+  const resolvedTheme = resolveEffectiveThemeMode(state.theme?.mode);
 
   const [config, setConfig] = useState<NotchConfig>(() => ({
     ...createDefaultNotchConfig(),
     language: isBn ? "bn" : "en",
     accentHex: readLiveAccentHex(state.theme?.mode),
+    themeMode: resolvedTheme,
   }));
+  const [cityInput, setCityInput] = useState("");
   const [perms, setPerms] = useState<NotchPermissionStatus>({
     overlay: false,
     notifications: false,
@@ -79,11 +106,15 @@ export default function NotchSettingsPage() {
       notchBridge.getConfig(),
       notchBridge.getPermissions(),
     ]);
-    setConfig({
+    const nextCfg: NotchConfig = {
+      ...createDefaultNotchConfig(),
       ...cfg,
       language: isBn ? "bn" : "en",
       accentHex: readLiveAccentHex(state.theme?.mode),
-    });
+      themeMode: resolveEffectiveThemeMode(state.theme?.mode),
+    };
+    setConfig(nextCfg);
+    setCityInput(nextCfg.weatherCity || "");
     setPerms(p);
     setIsLoaded(true);
   }, [isAndroid, isBn, state.theme?.mode]);
@@ -113,6 +144,7 @@ export default function NotchSettingsPage() {
       ...next,
       language: isBn ? "bn" : "en",
       accentHex: readLiveAccentHex(state.theme?.mode),
+      themeMode: resolveEffectiveThemeMode(state.theme?.mode),
     };
     setConfig(withTokens);
     await notchBridge.setConfig(withTokens);
@@ -139,7 +171,32 @@ export default function NotchSettingsPage() {
     setTimeout(() => setPreviewing(false), 3500);
   };
 
-  // Web fallback
+  const handleSaveCity = async (rawName: string, lat?: number, lon?: number) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) {
+      await commitConfig({
+        ...config,
+        weatherCity: "",
+        weatherLat: undefined,
+        weatherLon: undefined,
+      });
+      setCityInput("");
+      showToast(S.weatherClearedToast, "info");
+      return;
+    }
+    const matched = CURATED_CITIES.find(
+      (c) => c.name.toLowerCase() === trimmed.toLowerCase() || c.bn === trimmed
+    );
+    await commitConfig({
+      ...config,
+      weatherCity: matched ? matched.name : trimmed,
+      weatherLat: lat ?? matched?.lat,
+      weatherLon: lon ?? matched?.lon,
+    });
+    setCityInput(matched ? matched.name : trimmed);
+    showToast(S.weatherSavedToast, "success");
+  };
+
   if (!isAndroid) {
     return (
       <div className="space-y-6">
@@ -168,6 +225,19 @@ export default function NotchSettingsPage() {
   }
 
   const accent = readLiveAccentHex(state.theme?.mode);
+  const isDarkPreview = resolvedTheme === "dark";
+  const pillHeightClass =
+    config.pillSize === "large"
+      ? "h-9 px-3 text-xs"
+      : config.pillSize === "medium"
+        ? "h-8 px-2.5 text-[11.5px]"
+        : "h-7 px-2 text-[11px]";
+  const glorySizeClass =
+    config.pillSize === "large"
+      ? "w-6 h-6"
+      : config.pillSize === "medium"
+        ? "w-5 h-5"
+        : "w-4 h-4";
 
   return (
     <div className="space-y-6 pb-8">
@@ -197,12 +267,12 @@ export default function NotchSettingsPage() {
         />
       </div>
 
-      {/* Visual Position Preview + Slider */}
-      <section className="space-y-3 pb-5 border-b border-[var(--color-border-subtle)]">
+      {/* Live Preview + Pill Size + Vertical Position */}
+      <section className="space-y-4 pb-5 border-b border-[var(--color-border-subtle)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-              {S.positionTitle}
+              {S.sizeTitle} &amp; {S.positionTitle}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
               {S.positionDesc} ({config.verticalOffsetDp} dp)
@@ -211,47 +281,90 @@ export default function NotchSettingsPage() {
           <button
             type="button"
             onClick={() => void handlePreview()}
-            className="min-h-[48px] px-4 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] cursor-pointer transition-colors"
+            className="min-h-[42px] px-3.5 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] cursor-pointer transition-colors"
           >
             {previewing ? S.previewActive : S.previewBtn}
           </button>
         </div>
 
-        {/* Minimal inline phone-top preview */}
+        {/* Live theme-matched phone-top preview */}
         <div
           aria-hidden="true"
-          className="relative h-24 rounded-2xl border border-[var(--color-border-subtle)] bg-slate-900/90 overflow-hidden flex flex-col items-center"
+          className={`relative h-24 rounded-2xl border border-[var(--color-border-subtle)] overflow-hidden flex flex-col items-center ${
+            isDarkPreview
+              ? "bg-gradient-to-b from-slate-900 to-slate-950"
+              : "bg-gradient-to-b from-sky-100 to-slate-100"
+          }`}
         >
-          <div className="w-full px-4 pt-1.5 flex items-center justify-between text-[10px] text-white/60">
+          <div
+            className={`w-full px-4 pt-1.5 flex items-center justify-between text-[10px] ${
+              isDarkPreview ? "text-white/60" : "text-slate-600"
+            }`}
+          >
             <span>9:41</span>
             <span className="w-2.5 h-2.5 rounded-full bg-black border border-white/15" />
             <span>84%</span>
           </div>
           <div
-            className="transition-all duration-150 flex items-center gap-2 px-2.5 h-8 rounded-full bg-[#18191C] border border-white/15 text-white text-xs font-medium"
+            className={`transition-all duration-150 flex items-center gap-1.5 rounded-full font-medium shadow-md backdrop-blur-md ${pillHeightClass} ${
+              isDarkPreview
+                ? "bg-[#0F1729]/90 border border-white/15 text-[#F5F7FA]"
+                : "bg-[#F3F7FC]/95 border border-white text-[#111827]"
+            }`}
             style={{
               marginTop: `${Math.max(2, Math.min(28, 6 + config.verticalOffsetDp * 0.5))}px`,
             }}
           >
             {config.showGlory && (
               <span
-                className="w-5 h-5 rounded-full bg-slate-100 inline-flex items-center justify-center shrink-0"
+                className={`${glorySizeClass} rounded-full bg-slate-100 inline-flex items-center justify-center shrink-0 border border-slate-300/70`}
                 style={{
                   boxShadow: config.showFocusTimer
-                    ? `0 0 0 2px ${accent}`
+                    ? `0 0 0 1.5px ${accent}`
                     : undefined,
                 }}
               >
-                <span className="w-1 h-1 rounded-full bg-slate-900 mr-1" />
+                <span className="w-1 h-1 rounded-full bg-slate-900 mr-0.5" />
                 <span className="w-1 h-1 rounded-full bg-slate-900" />
               </span>
             )}
             <span className="whitespace-nowrap">
-              {config.showFocusTimer ? "24:15" : S.previewPillTasks}
+              {config.showFocusTimer ? "24:15" : S.previewPillIdle}
             </span>
           </div>
         </div>
 
+        {/* Pill Size Segmented Selector */}
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ["small", S.sizeSmall],
+              ["medium", S.sizeMedium],
+              ["large", S.sizeLarge],
+            ] as [NotchPillSize, string][]
+          ).map(([sizeKey, label]) => {
+            const active = config.pillSize === sizeKey;
+            return (
+              <button
+                key={sizeKey}
+                type="button"
+                onClick={() => {
+                  void hapticSelection();
+                  void commitConfig({ ...config, pillSize: sizeKey });
+                }}
+                className={`min-h-[42px] rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Vertical Offset Slider */}
         <input
           type="range"
           min={-8}
@@ -265,6 +378,75 @@ export default function NotchSettingsPage() {
           }}
           className="w-full accent-[var(--color-accent)] cursor-pointer min-h-[40px]"
         />
+      </section>
+
+      {/* Weather City Selector (Zero location permission) */}
+      <section className="space-y-3 pb-5 border-b border-[var(--color-border-subtle)]">
+        <div className="flex items-start gap-2.5">
+          <CloudSun className="w-5 h-5 mt-0.5 text-[var(--color-accent)] shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+              {S.weatherTitle}
+            </p>
+            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+              {S.weatherDesc}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={cityInput}
+            onChange={(e) => setCityInput(e.target.value)}
+            placeholder={S.weatherPlaceholder}
+            className="flex-1 min-h-[42px] px-3 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent)]"
+          />
+          <button
+            type="button"
+            onClick={() => void handleSaveCity(cityInput)}
+            className="min-h-[42px] px-3.5 rounded-xl text-xs font-semibold bg-[var(--color-accent)] text-white cursor-pointer shrink-0"
+          >
+            {S.weatherSaveBtn}
+          </button>
+          {config.weatherCity && (
+            <button
+              type="button"
+              onClick={() => void handleSaveCity("")}
+              aria-label={S.weatherClearBtn}
+              className="min-h-[42px] w-10 rounded-xl flex items-center justify-center border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] cursor-pointer shrink-0"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {CURATED_CITIES.map((city) => {
+            const active = config.weatherCity.toLowerCase() === city.name.toLowerCase();
+            return (
+              <button
+                key={city.name}
+                type="button"
+                onClick={() => {
+                  void hapticSelection();
+                  void handleSaveCity(city.name, city.lat, city.lon);
+                }}
+                className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]"
+                }`}
+              >
+                {isBn ? city.bn : city.name}
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-[11px] text-[var(--color-text-muted)]">
+          {S.weatherCreditNote}
+        </p>
       </section>
 
       {/* Feature Toggles */}
@@ -348,7 +530,6 @@ export default function NotchSettingsPage() {
         </h2>
 
         <div className="divide-y divide-[var(--color-border-subtle)]">
-          {/* 1. Display over other apps (Required) */}
           <div className="py-3.5 flex items-center justify-between gap-3 min-h-[60px]">
             <div className="flex items-start gap-3 min-w-0">
               <Layers className="w-5 h-5 mt-0.5 text-[var(--color-text-secondary)] shrink-0" />
@@ -382,7 +563,6 @@ export default function NotchSettingsPage() {
             )}
           </div>
 
-          {/* 2. Notifications */}
           <div className="py-3.5 flex items-center justify-between gap-3 min-h-[60px]">
             <div className="flex items-start gap-3 min-w-0">
               <Bell className="w-5 h-5 mt-0.5 text-[var(--color-text-secondary)] shrink-0" />
@@ -412,7 +592,6 @@ export default function NotchSettingsPage() {
           </div>
         </div>
 
-        {/* Restricted Settings Help for sideloaded APKs */}
         {isLoaded && !perms.overlay && (
           <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
             <div className="flex items-start gap-2">

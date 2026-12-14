@@ -68,7 +68,26 @@ class NotchStore @JvmOverloads constructor(
 
     @Synchronized
     fun saveConfig(config: NotchConfig) {
+        val prev = loadConfig()
         prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(config).toString()).commit()
+        if (!prev.weatherCity.equals(config.weatherCity, ignoreCase = true)) {
+            prefs.edit().remove(KEY_WEATHER_JSON).commit()
+        }
+    }
+
+    @Synchronized
+    fun loadWeatherCache(): NotchWeatherSnapshot? {
+        val raw = prefs.getString(KEY_WEATHER_JSON, null) ?: return null
+        return try {
+            NotchJsonCodec.weatherFromJson(JSONObject(raw))
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun saveWeatherCache(snapshot: NotchWeatherSnapshot) {
+        prefs.edit().putString(KEY_WEATHER_JSON, NotchJsonCodec.weatherToJson(snapshot).toString()).commit()
     }
 
     @Synchronized
@@ -257,5 +276,6 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_ACTIONS_ENC = "notch_actions_enc"
         private const val KEY_PENDING_ROUTE = "notch_pending_route"
         private const val KEY_LAST_COMPLETION_CELEBRATION_MS = "notch_last_task_celebration_ms"
+        private const val KEY_WEATHER_JSON = "notch_weather_json"
     }
 }

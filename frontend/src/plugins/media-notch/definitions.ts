@@ -18,7 +18,11 @@ export interface MediaNotchPlugin {
   setThemeAndLang(options: {
     accentHex: string;
     language: "en" | "bn";
+    themeMode?: "light" | "dark";
   }): Promise<{ saved: boolean }>;
+  setCustomFocusMinutes(options: {
+    minutes: number;
+  }): Promise<{ saved: boolean; minutes: number }>;
   setTasksSnapshot(options: {
     tasks: NotchTaskItem[];
     date: string;

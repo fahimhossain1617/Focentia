@@ -203,11 +203,30 @@ class MediaNotchPlugin : Plugin() {
             val rawAccent = call.getString("accentHex")?.trim().orEmpty()
             val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else prev.accentHex
             val lang = if (call.getString("language") == "bn") "bn" else "en"
-            store.saveConfig(prev.copy(accentHex = safeAccent, language = lang))
+            val rawTheme = call.getString("themeMode")?.trim()?.lowercase()
+            val safeTheme = when (rawTheme) {
+                "dark" -> "dark"
+                "light" -> "light"
+                else -> prev.themeMode
+            }
+            store.saveConfig(prev.copy(accentHex = safeAccent, language = lang, themeMode = safeTheme))
             NotchService.syncServiceState(context)
             call.resolve(JSObject().put("saved", true))
         } catch (err: Throwable) {
             call.reject("ERR_NOTCH_THEME", err.message ?: "Failed to update theme/language")
+        }
+    }
+
+    @PluginMethod
+    fun setCustomFocusMinutes(call: PluginCall) {
+        try {
+            val mins = (call.getInt("minutes") ?: 0).coerceIn(0, 720)
+            val prev = store.loadConfig()
+            store.saveConfig(prev.copy(customFocusMinutes = mins))
+            NotchService.instance?.refreshOverlay(previewMode = false)
+            call.resolve(JSObject().put("saved", true).put("minutes", mins))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_CUSTOM_FOCUS", err.message ?: "Failed to save custom focus duration")
         }
     }
 

@@ -5,38 +5,47 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.focentia.app.MainActivity
+import java.util.Random
 import java.util.UUID
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Manages the WindowManager floating Dynamic Island overlay for Focentia Notch.
- *
- * Window bounds match only the visible notch size so underlying apps remain touchable.
- * Positioned centered horizontally, just BELOW the status bar / display cutout top inset.
+ * Focentia Notch V2 Overlay Manager:
+ * - Glassmorphic Light (default) & Dark surfaces using real app tokens (globals.css)
+ * - Compact unobtrusive pill (Small 27dp / Medium 31dp / Large 35dp)
+ * - 4-tab expanded panel (Home, Tasks, Focus, Timer) with slim left rail, zero divider lines,
+ *   inline glass add-task popup with temporary focusable keyboard mode, MET Norway weather,
+ *   30 Deep Work daily motivations, permission-free AudioManager media keys, and Quick Access grid.
  */
 class NotchOverlayManager(
     private val context: Context,
@@ -44,6 +53,8 @@ class NotchOverlayManager(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val rng = Random()
 
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
@@ -51,32 +62,37 @@ class NotchOverlayManager(
     private var pillRightText: TextView? = null
     private var promptLineView: TextView? = null
 
-    private var expandedPanel: LinearLayout? = null
+    private var expandedPanel: FrameLayout? = null
+    private var expandedInnerRow: LinearLayout? = null
     private var railContainer: LinearLayout? = null
-    private var railDividerView: View? = null
+    private var railHomeBtn: FrameLayout? = null
     private var railTasksBtn: FrameLayout? = null
     private var railFocusBtn: FrameLayout? = null
     private var railTimerBtn: FrameLayout? = null
+    private var railHomeIcon: NotchIconView? = null
     private var railTasksIcon: NotchIconView? = null
     private var railFocusIcon: NotchIconView? = null
     private var railTimerIcon: NotchIconView? = null
-    private var openAppBtn: LinearLayout? = null
-    private var openAppLabel: TextView? = null
-    private var headerRowView: LinearLayout? = null
-    private var headerDividerView: View? = null
+
+    private var openAppBtn: FrameLayout? = null
+    private var openAppIcon: NotchIconView? = null
     private var headerTitleView: TextView? = null
     private var rightContentContainer: FrameLayout? = null
+    private var addTaskPopupContainer: FrameLayout? = null
 
-    // Dynamic Focus/Timer live view refs
-    private var focusRemainingTv: TextView? = null
-    private var focusProgressBar: View? = null
-    private var focusProgressFill: View? = null
+    // Dynamic live views
+    private var homeClockTv: TextView? = null
+    private var homePeriodTv: TextView? = null
+    private var homeDateTv: TextView? = null
+    private var homeRunningTimeTv: TextView? = null
+    private var focusRingView: NotchFocusRingView? = null
     private var timerDigitsView: NotchRollingDigitsView? = null
 
     private var timerIsCountdownMode: Boolean = true
     private var timerPresetMinutes: Int = 10
     private var focusPresetMinutes: Int = 25
     private var lastRenderedTabKey: String = ""
+    private var lastAppliedThemeSig: String = ""
 
     private var priorityAlertText: String? = null
     private var priorityAlertUntilMs: Long = 0L
@@ -85,7 +101,8 @@ class NotchOverlayManager(
     private var morphAnimator: ValueAnimator? = null
 
     private var isExpanded: Boolean = false
-    private var activeTab: NotchTab = NotchTab.TASKS
+    private var isAddPopupOpen: Boolean = false
+    private var activeTab: NotchTab = NotchTab.HOME
     private var isPreviewMode: Boolean = false
     private var isScreenInteractive: Boolean = true
     private var isLandscapeOrFullscreen: Boolean = false
@@ -118,6 +135,7 @@ class NotchOverlayManager(
                 createAndAttachWindow(cfg)
             } else {
                 updateWindowPosition(cfg)
+                applyThemeAndPillSize(cfg)
             }
             refreshContent()
             startTicker()
@@ -142,6 +160,7 @@ class NotchOverlayManager(
     fun onConfigurationChanged(newConfig: Configuration) {
         isLandscapeOrFullscreen = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (isLandscapeOrFullscreen) {
+            closeAddTaskPopup()
             isExpanded = false
         }
         showOrUpdate(isPreviewMode)
@@ -165,8 +184,10 @@ class NotchOverlayManager(
         morphAnimator?.cancel()
         morphAnimator = null
         mainHandler.removeCallbacks(tickerRunnable)
+        isAddPopupOpen = false
         isExpanded = false
         lastRenderedTabKey = ""
+        lastAppliedThemeSig = ""
         val view = rootFrame
         rootFrame = null
         pillContainer = null
@@ -174,23 +195,26 @@ class NotchOverlayManager(
         pillRightText = null
         promptLineView = null
         expandedPanel = null
+        expandedInnerRow = null
         railContainer = null
-        railDividerView = null
+        railHomeBtn = null
         railTasksBtn = null
         railFocusBtn = null
         railTimerBtn = null
+        railHomeIcon = null
         railTasksIcon = null
         railFocusIcon = null
         railTimerIcon = null
         openAppBtn = null
-        openAppLabel = null
-        headerRowView = null
-        headerDividerView = null
+        openAppIcon = null
         headerTitleView = null
         rightContentContainer = null
-        focusRemainingTv = null
-        focusProgressBar = null
-        focusProgressFill = null
+        addTaskPopupContainer = null
+        homeClockTv = null
+        homePeriodTv = null
+        homeDateTv = null
+        homeRunningTimeTv = null
+        focusRingView = null
         timerDigitsView = null
         layoutParams = null
         if (view != null) {
@@ -201,13 +225,43 @@ class NotchOverlayManager(
         }
     }
 
+    private fun buildGlassDrawable(
+        surfaceColor: Int,
+        borderColor: Int,
+        glowColor: Int,
+        cornerRadiusPx: Float,
+        isDark: Boolean,
+    ): LayerDrawable {
+        val base = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+            setColor(surfaceColor)
+            setStroke(dp(1), borderColor)
+        }
+        val topHighlight = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                if (isDark) Color.argb(26, 255, 255, 255) else Color.argb(120, 255, 255, 255),
+                Color.TRANSPARENT,
+                glowColor and 0x22FFFFFF
+            )
+        ).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = cornerRadiusPx
+        }
+        return LayerDrawable(arrayOf(base, topHighlight))
+    }
+
     private fun createAndAttachWindow(cfg: NotchConfig) {
         val windowManager = wm ?: return
-        val accent = parseAccentColor(cfg.accentHex)
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
 
         val root = object : FrameLayout(context) {
             override fun onTouchEvent(event: MotionEvent?): Boolean {
                 if (event?.action == MotionEvent.ACTION_OUTSIDE && isExpanded) {
+                    if (isAddPopupOpen) {
+                        closeAddTaskPopup()
+                    }
                     collapsePanel()
                     return true
                 }
@@ -215,12 +269,12 @@ class NotchOverlayManager(
             }
 
             override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-                if (ev != null && isExpanded) {
+                if (ev != null && isExpanded && !isAddPopupOpen) {
                     when (ev.actionMasked) {
                         MotionEvent.ACTION_DOWN -> swipeStartY = ev.rawY
                         MotionEvent.ACTION_UP -> {
                             val dy = ev.rawY - swipeStartY
-                            if (dy < -dp(42).toFloat()) {
+                            if (dy < -dp(44).toFloat()) {
                                 collapsePanel()
                                 return true
                             }
@@ -238,35 +292,21 @@ class NotchOverlayManager(
         val pill = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(4), dp(12), dp(4))
-            minimumHeight = dp(34)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(999).toFloat()
-                setColor(Color.parseColor("#18191C"))
-                setStroke(dp(1), Color.argb(38, 255, 255, 255))
-            }
-            elevation = dp(6).toFloat()
+            elevation = dp(8).toFloat()
             isClickable = true
             isFocusable = false
-            setOnClickListener {
-                expandPanel()
-            }
+            setOnClickListener { expandPanel() }
         }
 
         val glory = NotchGloryView(context).apply {
-            setAccentColor(accent)
+            setAccentColor(palette.accent)
+            setDarkSurface(palette.isDark)
             setMovementEnabled(cfg.gloryMovement)
             setScreenInteractive(isScreenInteractive)
-            val size = dp(24)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginEnd = dp(8)
-            }
         }
 
         val rightText = TextView(context).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(palette.textPrimary)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -282,44 +322,34 @@ class NotchOverlayManager(
 
         // 2. Missing Permission 1-line prompt
         val missingPermPrompt = TextView(context).apply {
-            setTextColor(Color.parseColor("#FBBF24"))
+            setTextColor(palette.warning)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            minimumHeight = dp(32)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(999).toFloat()
-                setColor(Color.parseColor("#18191C"))
-                setStroke(dp(1), Color.argb(70, 251, 191, 36))
-            }
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            minimumHeight = dp(30)
             visibility = View.GONE
-            setOnClickListener { openNotchSettingsInApp() }
+            setOnClickListener { openRouteInApp("settings_notch") }
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER_HORIZONTAL or Gravity.TOP
             ).apply {
-                topMargin = dp(40)
+                topMargin = dp(38)
             }
         }
 
-        // 3. Expanded Panel (~92% width, max ~40% height, near-black #18191C)
+        // 3. Expanded Glass Panel (~92% width, max ~45% height, NO dividers)
         val dm = context.resources.displayMetrics
-        val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(460))
-        val maxExpandedHeight = (dm.heightPixels * 0.40f).roundToInt().coerceAtLeast(dp(240))
+        val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
+        val maxExpandedHeight = (dm.heightPixels * 0.45f).roundToInt().coerceAtLeast(dp(260))
 
-        val panel = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val panel = FrameLayout(context).apply {
             visibility = View.GONE
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.parseColor("#18191C"))
-                setStroke(dp(1), Color.argb(38, 255, 255, 255))
-            }
-            elevation = dp(12).toFloat()
+            elevation = dp(14).toFloat()
             isClickable = true
+            clipChildren = true
+            clipToPadding = true
             layoutParams = FrameLayout.LayoutParams(
                 expandedWidth,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -327,34 +357,38 @@ class NotchOverlayManager(
             )
         }
 
+        val innerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // Slim Left Rail (44dp wide, 4 tabs: Home, Tasks, Focus, Timer)
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(6), dp(10), dp(6), dp(10))
-            layoutParams = LinearLayout.LayoutParams(dp(56), LinearLayout.LayoutParams.WRAP_CONTENT)
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+            layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT)
         }
 
+        val (hBtn, hIcon) = createRailButton(NotchIconKind.HOME) { selectTab(NotchTab.HOME) }
         val (tBtn, tIcon) = createRailButton(NotchIconKind.TASKS) { selectTab(NotchTab.TASKS) }
         val (fBtn, fIcon) = createRailButton(NotchIconKind.FOCUS) { selectTab(NotchTab.FOCUS) }
         val (tmBtn, tmIcon) = createRailButton(NotchIconKind.TIMER) { selectTab(NotchTab.TIMER) }
+        rail.addView(hBtn)
         rail.addView(tBtn)
         rail.addView(fBtn)
         rail.addView(tmBtn)
 
-        val railDivider = View(context).apply {
-            setBackgroundColor(Color.argb(24, 255, 255, 255))
-            layoutParams = LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT).apply {
-                topMargin = dp(12)
-                bottomMargin = dp(12)
-            }
-        }
-
         val rightCol = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(14))
+            setPadding(dp(10), dp(10), dp(12), dp(12))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
+        // Compact header row (title left, small 30dp visual / 40dp touch Open App icon right)
         val headerRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -362,58 +396,42 @@ class NotchOverlayManager(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(8)
+                bottomMargin = dp(6)
             }
         }
 
         val titleTv = TextView(context).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        val openBtn = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(999).toFloat()
-                setColor(Color.argb(20, 255, 255, 255))
-            }
+        val openBtn = FrameLayout(context).apply {
+            val touchSize = dp(40)
+            layoutParams = LinearLayout.LayoutParams(touchSize, touchSize)
             isClickable = true
             setOnClickListener {
                 collapsePanel()
                 openFocentiaApp()
             }
         }
+        val openVisualPill = FrameLayout(context).apply {
+            val vis = dp(30)
+            layoutParams = FrameLayout.LayoutParams(vis, vis, Gravity.CENTER)
+        }
         val openIcon = NotchIconView(context, NotchIconKind.OPEN_APP).apply {
-            setTint(Color.WHITE)
-            layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
-                marginEnd = dp(6)
-            }
+            setTint(palette.textSecondary)
+            layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
         }
-        val openTv = TextView(context).apply {
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            maxLines = 1
-        }
-        openBtn.addView(openIcon)
-        openBtn.addView(openTv)
+        openVisualPill.addView(openIcon)
+        openBtn.addView(openVisualPill)
+        openBtn.tag = openVisualPill
 
         headerRow.addView(titleTv)
         headerRow.addView(openBtn)
-
-        val headerDivider = View(context).apply {
-            setBackgroundColor(Color.argb(20, 255, 255, 255))
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                bottomMargin = dp(10)
-            }
-        }
 
         val contentHolder = FrameLayout(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -422,22 +440,40 @@ class NotchOverlayManager(
             )
         }
 
-        val maxContentViewHeight = (maxExpandedHeight - dp(84)).coerceAtLeast(dp(150))
-        contentHolder.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            if (v.height > maxContentViewHeight) {
-                v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply {
-                    height = maxContentViewHeight
-                }
+        val maxContentHeight = (maxExpandedHeight - dp(66)).coerceAtLeast(dp(180))
+        val scrollWrapper = object : ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val capped = MeasureSpec.makeMeasureSpec(maxContentHeight, MeasureSpec.AT_MOST)
+                super.onMeasure(widthMeasureSpec, capped)
             }
+        }.apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
+        scrollWrapper.addView(contentHolder)
 
         rightCol.addView(headerRow)
-        rightCol.addView(headerDivider)
-        rightCol.addView(contentHolder)
+        rightCol.addView(scrollWrapper)
 
-        panel.addView(rail)
-        panel.addView(railDivider)
-        panel.addView(rightCol)
+        innerRow.addView(rail)
+        innerRow.addView(rightCol)
+
+        // Inline Add-Task Glass Popup Overlay inside expanded panel
+        val popupContainer = FrameLayout(context).apply {
+            visibility = View.GONE
+            isClickable = true
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        panel.addView(innerRow)
+        panel.addView(popupContainer)
 
         val pillParams = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -467,6 +503,7 @@ class NotchOverlayManager(
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = computeTopInsetPx(cfg)
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -481,25 +518,106 @@ class NotchOverlayManager(
             pillRightText = rightText
             promptLineView = missingPermPrompt
             expandedPanel = panel
+            expandedInnerRow = innerRow
             railContainer = rail
-            railDividerView = railDivider
+            railHomeBtn = hBtn
             railTasksBtn = tBtn
             railFocusBtn = fBtn
             railTimerBtn = tmBtn
+            railHomeIcon = hIcon
             railTasksIcon = tIcon
             railFocusIcon = fIcon
             railTimerIcon = tmIcon
             openAppBtn = openBtn
-            openAppLabel = openTv
-            headerRowView = headerRow
-            headerDividerView = headerDivider
+            openAppIcon = openIcon
             headerTitleView = titleTv
             rightContentContainer = contentHolder
+            addTaskPopupContainer = popupContainer
             layoutParams = params
 
+            applyThemeAndPillSize(cfg, force = true)
             renderExpandedTabContent(forceRebuild = true)
         } catch (_: Throwable) {
             rootFrame = null
+        }
+    }
+
+    private fun applyThemeAndPillSize(cfg: NotchConfig, force: Boolean = false) {
+        val sig = "${cfg.themeMode}:${cfg.accentHex}:${cfg.pillSize}:${cfg.showGlory}"
+        if (!force && sig == lastAppliedThemeSig) return
+        lastAppliedThemeSig = sig
+
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
+
+        // Pill dimensions per size option: Small (default 27dp), Medium (31dp), Large (35dp)
+        val (pillH, glorySize, textSp, padStart, padEnd) = when (cfg.pillSize) {
+            NotchConfig.PILL_SIZE_MEDIUM -> listOf(31, 22, 11.8f, 7, 11)
+            NotchConfig.PILL_SIZE_LARGE -> listOf(35, 25, 12.6f, 8, 12)
+            else -> listOf(27, 19, 11.0f, 6, 10)
+        }
+
+        pillContainer?.apply {
+            minimumHeight = dp(pillH as Int)
+            val startP = if (cfg.showGlory) dp(padStart as Int) else dp(padEnd as Int)
+            setPadding(startP, dp(2), dp(padEnd as Int), dp(2))
+            background = buildGlassDrawable(
+                surfaceColor = palette.pillSurface,
+                borderColor = palette.borderStroke,
+                glowColor = palette.accentGlow,
+                cornerRadiusPx = dp(999).toFloat(),
+                isDark = palette.isDark,
+            )
+        }
+
+        gloryView?.apply {
+            setAccentColor(palette.accent)
+            setDarkSurface(palette.isDark)
+            val gPx = dp(glorySize as Int)
+            layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
+                marginEnd = dp(6)
+            }
+        }
+
+        pillRightText?.apply {
+            setTextColor(palette.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp as Float)
+        }
+
+        promptLineView?.background = buildGlassDrawable(
+            surfaceColor = palette.pillSurface,
+            borderColor = palette.warning,
+            glowColor = Color.TRANSPARENT,
+            cornerRadiusPx = dp(999).toFloat(),
+            isDark = palette.isDark,
+        )
+
+        expandedPanel?.background = buildGlassDrawable(
+            surfaceColor = palette.panelSurface,
+            borderColor = palette.borderStroke,
+            glowColor = palette.accentGlow,
+            cornerRadiusPx = dp(24).toFloat(),
+            isDark = palette.isDark,
+        )
+
+        railContainer?.background = GradientDrawable().apply {
+            cornerRadii = floatArrayOf(
+                dp(24).toFloat(), dp(24).toFloat(),
+                0f, 0f,
+                0f, 0f,
+                dp(24).toFloat(), dp(24).toFloat(),
+            )
+            setColor(palette.softTint)
+        }
+
+        headerTitleView?.setTextColor(palette.textSecondary)
+        openAppIcon?.setTint(palette.textSecondary)
+        (openAppBtn?.tag as? FrameLayout)?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(palette.softTint)
+        }
+
+        if (isExpanded) {
+            renderExpandedTabContent(forceRebuild = true)
         }
     }
 
@@ -507,19 +625,26 @@ class NotchOverlayManager(
         kind: NotchIconKind,
         onClick: () -> Unit,
     ): Pair<FrameLayout, NotchIconView> {
+        // 40dp touch target wrapping a 30dp visible pill
         val btn = FrameLayout(context).apply {
-            val size = dp(48)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                bottomMargin = dp(6)
+            val touch = dp(40)
+            layoutParams = LinearLayout.LayoutParams(touch, touch).apply {
+                bottomMargin = dp(4)
             }
             isClickable = true
             setOnClickListener { onClick() }
         }
+        val visual = FrameLayout(context).apply {
+            val vis = dp(30)
+            layoutParams = FrameLayout.LayoutParams(vis, vis, Gravity.CENTER)
+        }
         val icon = NotchIconView(context, kind).apply {
-            val iconSize = dp(20)
+            val iconSize = dp(17)
             layoutParams = FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER)
         }
-        btn.addView(icon)
+        visual.addView(icon)
+        btn.addView(visual)
+        btn.tag = visual
         return btn to icon
     }
 
@@ -530,21 +655,21 @@ class NotchOverlayManager(
         val root = rootFrame ?: return
         val params = layoutParams ?: return
 
-        val cfg = store.loadConfig()
-        val now = System.currentTimeMillis()
-        val focusState = store.loadFocusState(now)
-        activeTab = when {
-            !cfg.showTasks && cfg.showFocusTimer -> NotchTab.FOCUS
-            focusState.mode == NotchFocusState.MODE_TIMER_COUNTDOWN ||
-                focusState.mode == NotchFocusState.MODE_TIMER_STOPWATCH -> NotchTab.TIMER
-            focusState.mode == NotchFocusState.MODE_FOCUS ||
-                focusState.mode == NotchFocusState.MODE_BREAK -> NotchTab.FOCUS
-            cfg.showTasks -> NotchTab.TASKS
-            else -> NotchTab.FOCUS
-        }
-
+        // Always open on Home per V2 spec
+        activeTab = NotchTab.HOME
         isExpanded = true
         promptLineView?.visibility = View.GONE
+        gloryView?.wakeUpForUser()
+
+        // Trigger hourly weather refresh only on panel open if city is configured
+        NotchWeatherService.refreshIfNeeded(context, store) {
+            mainHandler.post {
+                if (isExpanded && activeTab == NotchTab.HOME) {
+                    renderExpandedTabContent(forceRebuild = true)
+                }
+            }
+        }
+
         params.width = WindowManager.LayoutParams.MATCH_PARENT
         try {
             wm?.updateViewLayout(root, params)
@@ -565,20 +690,20 @@ class NotchOverlayManager(
         morphAnimator?.cancel()
         panel.visibility = View.VISIBLE
         panel.alpha = 0f
-        panel.scaleX = 0.72f
-        panel.scaleY = 0.65f
+        panel.scaleX = 0.78f
+        panel.scaleY = 0.68f
         panel.pivotX = panel.layoutParams.width / 2f
         panel.pivotY = 0f
         pill.visibility = View.GONE
 
         morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 280L
-            interpolator = OvershootInterpolator(0.75f)
+            duration = 290L
+            interpolator = OvershootInterpolator(0.85f)
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 panel.alpha = f.coerceIn(0f, 1f)
-                panel.scaleX = 0.72f + (1f - 0.72f) * f
-                panel.scaleY = 0.65f + (1f - 0.65f) * f
+                panel.scaleX = 0.78f + (1f - 0.78f) * f
+                panel.scaleY = 0.68f + (1f - 0.68f) * f
             }
             start()
         }
@@ -586,6 +711,7 @@ class NotchOverlayManager(
 
     private fun collapsePanel() {
         if (!isExpanded) return
+        closeAddTaskPopup()
         val pill = pillContainer ?: return
         val panel = expandedPanel ?: return
         val root = rootFrame ?: return
@@ -611,12 +737,13 @@ class NotchOverlayManager(
         }
 
         morphAnimator = ValueAnimator.ofFloat(1f, 0f).apply {
-            duration = 250L
+            duration = 210L
+            interpolator = DecelerateInterpolator()
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 panel.alpha = f.coerceIn(0f, 1f)
-                panel.scaleX = 0.75f + 0.25f * f
-                panel.scaleY = 0.65f + 0.35f * f
+                panel.scaleX = 0.80f + 0.20f * f
+                panel.scaleY = 0.70f + 0.30f * f
                 if (f <= 0.02f) {
                     finishCollapse()
                 }
@@ -627,33 +754,47 @@ class NotchOverlayManager(
 
     private fun selectTab(tab: NotchTab) {
         if (activeTab == tab) return
+        closeAddTaskPopup()
         activeTab = tab
-        renderExpandedTabContent(forceRebuild = true)
+        renderExpandedTabContent(forceRebuild = true, animateContent = true)
     }
 
-    private fun renderExpandedTabContent(forceRebuild: Boolean = false) {
+    private fun setOverlayFocusable(focusable: Boolean) {
+        val params = layoutParams ?: return
+        val root = rootFrame ?: return
+        val currentlyFocusable = (params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0
+        if (currentlyFocusable == focusable) return
+        params.flags = if (focusable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            wm?.updateViewLayout(root, params)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun renderExpandedTabContent(forceRebuild: Boolean = false, animateContent: Boolean = false) {
         val cfg = store.loadConfig()
         val now = System.currentTimeMillis()
         val focusState = store.loadFocusState(now)
         val isBn = cfg.language == "bn"
-        val accent = parseAccentColor(cfg.accentHex)
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
         val holder = rightContentContainer ?: return
 
-        railContainer?.visibility = View.VISIBLE
-        railDividerView?.visibility = View.VISIBLE
-        headerRowView?.visibility = View.VISIBLE
-        headerDividerView?.visibility = View.VISIBLE
-
+        railHomeBtn?.visibility = View.VISIBLE
         railTasksBtn?.visibility = if (cfg.showTasks) View.VISIBLE else View.GONE
         railFocusBtn?.visibility = if (cfg.showFocusTimer) View.VISIBLE else View.GONE
         railTimerBtn?.visibility = if (cfg.showFocusTimer) View.VISIBLE else View.GONE
-        openAppLabel?.text = if (isBn) "অ্যাপ খুলুন" else "Open app"
 
-        styleRailButton(railTasksBtn, railTasksIcon, activeTab == NotchTab.TASKS, accent)
-        styleRailButton(railFocusBtn, railFocusIcon, activeTab == NotchTab.FOCUS, accent)
-        styleRailButton(railTimerBtn, railTimerIcon, activeTab == NotchTab.TIMER, accent)
+        styleRailButton(railHomeBtn, railHomeIcon, activeTab == NotchTab.HOME, palette)
+        styleRailButton(railTasksBtn, railTasksIcon, activeTab == NotchTab.TASKS, palette)
+        styleRailButton(railFocusBtn, railFocusIcon, activeTab == NotchTab.FOCUS, palette)
+        styleRailButton(railTimerBtn, railTimerIcon, activeTab == NotchTab.TIMER, palette)
 
         headerTitleView?.text = when (activeTab) {
+            NotchTab.HOME -> if (isBn) "হোম" else "Home"
             NotchTab.TASKS -> if (isBn) "আজকের কাজ" else "Today's Tasks"
             NotchTab.FOCUS -> if (isBn) "ফোকাস" else "Focus"
             NotchTab.TIMER -> if (isBn) "টাইমার" else "Timer"
@@ -663,43 +804,430 @@ class NotchOverlayManager(
             focusState.mode == NotchFocusState.MODE_BREAK
         val isTimerSession = focusState.mode == NotchFocusState.MODE_TIMER_COUNTDOWN ||
             focusState.mode == NotchFocusState.MODE_TIMER_STOPWATCH
+        val isAudioActive = try {
+            audioManager?.isMusicActive == true
+        } catch (_: Throwable) {
+            false
+        }
+
+        val tasks = store.loadTasksSnapshot(now)
+        val tasksSig = tasks.joinToString(",") { "${it.id}:${it.completed}:${it.time}:${it.title.hashCode()}" }
+        val weatherCache = store.loadWeatherCache()
+        val weatherSig = if (NotchWeatherService.isCacheUsable(weatherCache, cfg, now)) {
+            "${weatherCache?.city}:${weatherCache?.tempC}:${weatherCache?.symbolCode}"
+        } else {
+            "none"
+        }
 
         val tabKey = when (activeTab) {
-            NotchTab.TASKS -> {
-                val tasks = store.loadTasksSnapshot(now)
-                val sig = tasks.joinToString(",") { "${it.id}:${it.completed}:${it.time}:${it.title.hashCode()}" }
-                "TASKS:${cfg.language}:${cfg.accentHex}:$sig"
-            }
-            NotchTab.FOCUS -> "FOCUS:${isFocusSession}:${focusState.running}:$focusPresetMinutes:${cfg.language}:${cfg.accentHex}"
-            NotchTab.TIMER -> "TIMER:${isTimerSession}:${focusState.mode}:${focusState.running}:$timerIsCountdownMode:$timerPresetMinutes:${cfg.language}:${cfg.accentHex}"
+            NotchTab.HOME -> "HOME:${cfg.themeMode}:${cfg.language}:${cfg.accentHex}:$weatherSig:${focusState.mode}:${focusState.running}:$isAudioActive:$tasksSig"
+            NotchTab.TASKS -> "TASKS:${cfg.themeMode}:${cfg.language}:${cfg.accentHex}:$tasksSig"
+            NotchTab.FOCUS -> "FOCUS:${cfg.themeMode}:${isFocusSession}:${focusState.running}:$focusPresetMinutes:${cfg.customFocusMinutes}:${cfg.language}:${cfg.accentHex}"
+            NotchTab.TIMER -> "TIMER:${cfg.themeMode}:${isTimerSession}:${focusState.mode}:${focusState.running}:$timerIsCountdownMode:$timerPresetMinutes:${cfg.language}:${cfg.accentHex}"
         }
 
         if (!forceRebuild && tabKey == lastRenderedTabKey) {
-            updateLiveFocusOrTimerViews(focusState, now, isBn)
+            updateLiveViews(focusState, now, isBn)
             return
         }
         lastRenderedTabKey = tabKey
 
         holder.removeAllViews()
-        focusRemainingTv = null
-        focusProgressBar = null
-        focusProgressFill = null
+        homeClockTv = null
+        homePeriodTv = null
+        homeDateTv = null
+        homeRunningTimeTv = null
+        focusRingView = null
         timerDigitsView = null
 
         when (activeTab) {
-            NotchTab.TASKS -> buildTasksTabView(holder, now, accent, isBn)
-            NotchTab.FOCUS -> buildFocusTabView(holder, focusState, now, accent, isBn)
-            NotchTab.TIMER -> buildTimerTabView(holder, focusState, now, accent, isBn)
+            NotchTab.HOME -> buildHomeTabView(holder, cfg, focusState, tasks, weatherCache, isAudioActive, now, palette, isBn)
+            NotchTab.TASKS -> buildTasksTabView(holder, tasks, palette, isBn)
+            NotchTab.FOCUS -> buildFocusTabView(holder, cfg, focusState, now, palette, isBn)
+            NotchTab.TIMER -> buildTimerTabView(holder, focusState, now, palette, isBn)
+        }
+
+        if (animateContent && !NotchGloryView.areSystemAnimationsDisabled(context)) {
+            holder.alpha = 0f
+            holder.translationY = dp(6).toFloat()
+            holder.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
         }
     }
 
-    private fun buildTasksTabView(
+    // -------------------------------------------------------------------------
+    // HOME TAB
+    // -------------------------------------------------------------------------
+
+    private fun buildHomeTabView(
         holder: FrameLayout,
+        cfg: NotchConfig,
+        focusState: NotchFocusState,
+        tasks: List<NotchTaskItem>,
+        weatherCache: NotchWeatherSnapshot?,
+        isAudioActive: Boolean,
         now: Long,
-        accent: Int,
+        palette: NotchPalette,
         isBn: Boolean,
     ) {
-        val tasks = store.loadTasksSnapshot(now)
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        // 1. Large Time + Date & Day + Weather line
+        val (clockDigits, clockPeriod) = NotchTimerMath.formatHomeClock(now, isBn)
+        val clockRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val clockTv = TextView(context).apply {
+            text = clockDigits
+            setTextColor(palette.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            includeFontPadding = false
+        }
+        val periodTv = TextView(context).apply {
+            text = " $clockPeriod"
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(3))
+        }
+        clockRow.addView(clockTv)
+        clockRow.addView(periodTv)
+        homeClockTv = clockTv
+        homePeriodTv = periodTv
+        root.addView(clockRow)
+
+        val dateWeatherRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(2)
+                bottomMargin = dp(10)
+            }
+        }
+        val dateTv = TextView(context).apply {
+            text = NotchTimerMath.formatHomeDate(now, isBn)
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        homeDateTv = dateTv
+        dateWeatherRow.addView(dateTv)
+
+        if (NotchWeatherService.isCacheUsable(weatherCache, cfg, now) && weatherCache != null) {
+            val tempStr = NotchTimerMath.localizeDigits("${weatherCache.tempC}°", isBn)
+            val condStr = NotchWeatherService.formatCondition(weatherCache.symbolCode, isBn)
+            val weatherTv = TextView(context).apply {
+                text = "$tempStr $condStr"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(8), 0, 0, 0)
+            }
+            dateWeatherRow.addView(weatherTv)
+        }
+        root.addView(dateWeatherRow)
+
+        // 2. Daily Deep Work Motivation (larger calm type, 1/day)
+        val motivationTv = TextView(context).apply {
+            text = NotchMotivation.getDailyMessage(now, isBn)
+            setTextColor(palette.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+        root.addView(motivationTv)
+
+        // 3. Now Running (active focus/timer/stopwatch OR other audio playing with media keys)
+        val snap = NotchTimerMath.compute(focusState, now)
+        if (snap.active) {
+            val runningRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(7), dp(8), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(palette.accentSoftBg)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            }
+            val labelCol = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val modeLabel = when (focusState.mode) {
+                NotchFocusState.MODE_FOCUS -> if (isBn) "ফোকাস চলছে" else "Focus running"
+                NotchFocusState.MODE_BREAK -> if (isBn) "বিরতি চলছে" else "Break"
+                NotchFocusState.MODE_TIMER_STOPWATCH -> if (isBn) "স্টপওয়াচ" else "Stopwatch"
+                else -> if (isBn) "টাইমার চলছে" else "Timer"
+            }
+            val modeTv = TextView(context).apply {
+                text = modeLabel
+                setTextColor(palette.accent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            }
+            val timeMs = if (snap.isCountdown) snap.remainingMs else snap.elapsedMs
+            val timeTv = TextView(context).apply {
+                text = NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = snap.isCountdown, isBn = isBn)
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            }
+            homeRunningTimeTv = timeTv
+            labelCol.addView(modeTv)
+            labelCol.addView(timeTv)
+
+            val toggleBtn = createCompactIconButton(
+                kind = if (focusState.running) NotchIconKind.PAUSE else NotchIconKind.PLAY,
+                tint = palette.onAccent,
+                bgColor = palette.accent,
+            ) {
+                toggleActiveFocusOrTimerPause()
+            }
+            runningRow.addView(labelCol)
+            runningRow.addView(toggleBtn)
+            root.addView(runningRow)
+        } else if (isAudioActive) {
+            val audioRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(4), dp(4), dp(4))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(palette.softTint)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(10)
+                }
+            }
+            val audioIcon = NotchIconView(context, NotchIconKind.AUDIO).apply {
+                setTint(palette.accent)
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(8) }
+            }
+            val audioTv = TextView(context).apply {
+                text = if (isBn) "অডিও চলছে" else "Audio playing"
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val prevBtn = createCompactIconButton(NotchIconKind.PREV, palette.textPrimary, Color.TRANSPARENT) {
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            }
+            val playPauseBtn = createCompactIconButton(NotchIconKind.PAUSE, palette.textPrimary, palette.softTintStrong) {
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            }
+            val nextBtn = createCompactIconButton(NotchIconKind.NEXT, palette.textPrimary, Color.TRANSPARENT) {
+                dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            }
+            audioRow.addView(audioIcon)
+            audioRow.addView(audioTv)
+            audioRow.addView(prevBtn)
+            audioRow.addView(playPauseBtn)
+            audioRow.addView(nextBtn)
+            root.addView(audioRow)
+        }
+
+        // 4. Today's tasks (first 3; if none, a single small "+" icon button)
+        if (cfg.showTasks) {
+            val tasksHeader = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(4)
+                }
+            }
+            val secLabel = TextView(context).apply {
+                text = if (isBn) "আজকের কাজ" else "Today's tasks"
+                setTextColor(palette.textMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            tasksHeader.addView(secLabel)
+
+            val pendingFirst = tasks.filter { !it.completed }.ifEmpty { tasks }.take(3)
+            if (pendingFirst.isEmpty()) {
+                val addSmallBtn = createCompactIconButton(
+                    kind = NotchIconKind.PLUS,
+                    tint = palette.accent,
+                    bgColor = palette.accentSoftBg,
+                ) {
+                    openAddTaskPopup()
+                }
+                tasksHeader.addView(addSmallBtn)
+                root.addView(tasksHeader)
+            } else {
+                root.addView(tasksHeader)
+                for (task in pendingFirst) {
+                    root.addView(buildTaskRowView(task, palette, isBn, compact = true))
+                }
+            }
+        }
+
+        // 5. Quick Access 4x2 Grid (Planner, Focus, Notes, My Mind, Diary, Learning Hub, Glory AI, App Blocker)
+        val qaLabel = TextView(context).apply {
+            text = if (isBn) "দ্রুত প্রবেশ" else "Quick access"
+            setTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(6)
+            }
+        }
+        root.addView(qaLabel)
+
+        val quickItems = listOf(
+            Triple(NotchIconKind.PLANNER, if (isBn) "প্ল্যানার" else "Planner", "planner"),
+            Triple(NotchIconKind.FOCUS, if (isBn) "ফোকাস" else "Focus", "focus"),
+            Triple(NotchIconKind.NOTES, if (isBn) "নোটস" else "Notes", "tasks"),
+            Triple(NotchIconKind.MIND, if (isBn) "মাইন্ড" else "My Mind", "mind"),
+            Triple(NotchIconKind.DIARY, if (isBn) "ডায়েরি" else "Diary", "diary"),
+            Triple(NotchIconKind.LEARNING, if (isBn) "লার্নিং" else "Learning", "learning"),
+            Triple(NotchIconKind.GLORY, if (isBn) "গ্লোরি AI" else "Glory AI", "ai-agent"),
+            Triple(NotchIconKind.BLOCKER, if (isBn) "ব্লকার" else "Blocker", "blocker"),
+        )
+
+        for (rowIdx in 0..1) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rowIdx == 0) bottomMargin = dp(4)
+                }
+            }
+            for (colIdx in 0..3) {
+                val (iconKind, label, route) = quickItems[rowIdx * 4 + colIdx]
+                val cell = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    minimumHeight = dp(48)
+                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                    isClickable = true
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener {
+                        collapsePanel()
+                        openRouteInApp(route)
+                    }
+                }
+                val iconWell = FrameLayout(context).apply {
+                    val vis = dp(30)
+                    layoutParams = LinearLayout.LayoutParams(vis, vis)
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(10).toFloat()
+                        setColor(palette.softTint)
+                    }
+                }
+                iconWell.addView(
+                    NotchIconView(context, iconKind).apply {
+                        setTint(palette.textPrimary)
+                        layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+                    }
+                )
+                val lbl = TextView(context).apply {
+                    text = label
+                    setTextColor(palette.textSecondary)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = dp(3)
+                    }
+                }
+                cell.addView(iconWell)
+                cell.addView(lbl)
+                row.addView(cell)
+            }
+            root.addView(row)
+        }
+
+        // Subtle MET Norway attribution when weather is active
+        if (NotchWeatherService.isCacheUsable(weatherCache, cfg, now)) {
+            root.addView(
+                TextView(context).apply {
+                    text = if (isBn) "আবহাওয়া তথ্য: MET Norway" else "Weather: MET Norway"
+                    setTextColor(palette.textMuted)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                    gravity = Gravity.END
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        topMargin = dp(4)
+                    }
+                }
+            )
+        }
+
+        holder.addView(root)
+    }
+
+    // -------------------------------------------------------------------------
+    // TASKS TAB + INLINE ADD-TASK GLASS POPUP
+    // -------------------------------------------------------------------------
+
+    private fun buildTasksTabView(
+        holder: FrameLayout,
+        tasks: List<NotchTaskItem>,
+        palette: NotchPalette,
+        isBn: Boolean,
+    ) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(
@@ -710,161 +1238,355 @@ class NotchOverlayManager(
 
         if (tasks.isEmpty()) {
             val emptyTv = TextView(context).apply {
-                setTextColor(Color.parseColor("#9CA3AF"))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                setPadding(dp(4), dp(14), dp(4), dp(14))
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(dp(2), dp(14), dp(2), dp(12))
                 text = if (isBn) {
-                    "আজ আর কোনো কাজ নেই — শান্ত মনে এগিয়ে যাও!"
+                    "আজ কোনো কাজ বাকি নেই — মনটা হালকা রাখো।"
                 } else {
-                    "No tasks left today — enjoy the calm."
+                    "All clear for today — enjoy the calm."
                 }
             }
             root.addView(emptyTv)
         } else {
-            val rowMaxHeight = dp(176)
-            val scroll = object : ScrollView(context) {
-                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                    val cappedSpec = MeasureSpec.makeMeasureSpec(rowMaxHeight, MeasureSpec.AT_MOST)
-                    super.onMeasure(widthMeasureSpec, cappedSpec)
-                }
-            }.apply {
-                isVerticalScrollBarEnabled = false
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
+            for (task in tasks) {
+                root.addView(buildTaskRowView(task, palette, isBn, compact = false))
             }
-
-            val listCol = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT
-                )
-            }
-
-            tasks.forEachIndexed { idx, task ->
-                if (idx > 0) {
-                    listCol.addView(
-                        View(context).apply {
-                            setBackgroundColor(Color.argb(18, 255, 255, 255))
-                            layoutParams = LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.MATCH_PARENT,
-                                dp(1)
-                            )
-                        }
-                    )
-                }
-
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(48)
-                    setPadding(dp(2), dp(6), dp(2), dp(6))
-                    isClickable = true
-                    setOnClickListener {
-                        toggleTaskFromNotch(task)
-                    }
-                }
-
-                val checkbox = FrameLayout(context).apply {
-                    val boxSize = dp(22)
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(7).toFloat()
-                        if (task.completed) {
-                            setColor(accent)
-                            setStroke(dp(1), accent)
-                        } else {
-                            setColor(Color.TRANSPARENT)
-                            setStroke(dp(2), Color.parseColor("#6B7280"))
-                        }
-                    }
-                    layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
-                        marginEnd = dp(12)
-                    }
-                }
-                if (task.completed) {
-                    checkbox.addView(
-                        NotchIconView(context, NotchIconKind.CHECK).apply {
-                            setTint(Color.WHITE)
-                            layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
-                        }
-                    )
-                }
-
-                val titleTv = TextView(context).apply {
-                    text = task.title
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    if (task.completed) {
-                        setTextColor(Color.parseColor("#6B7280"))
-                        paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
-                    } else {
-                        setTextColor(Color.WHITE)
-                    }
-                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(8)
-                    }
-                }
-
-                row.addView(checkbox)
-                row.addView(titleTv)
-
-                if (task.time.isNotBlank()) {
-                    val timeTv = TextView(context).apply {
-                        text = NotchTimerMath.format12HourTime(task.time, isBn)
-                        setTextColor(Color.parseColor("#9CA3AF"))
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                        maxLines = 1
-                    }
-                    row.addView(timeTv)
-                }
-
-                listCol.addView(row)
-            }
-
-            scroll.addView(listCol)
-            root.addView(scroll)
         }
 
-        root.addView(
-            View(context).apply {
-                setBackgroundColor(Color.argb(20, 255, 255, 255))
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                    topMargin = dp(4)
-                }
-            }
-        )
-
+        // Single "+" action (zero double plus) opening inline glass popup INSIDE the notch
         val addRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(48)
-            setPadding(dp(2), dp(6), dp(2), dp(2))
+            minimumHeight = dp(42)
+            setPadding(dp(6), dp(6), dp(10), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.accentSoftBg)
+            }
             isClickable = true
-            setOnClickListener {
-                collapsePanel()
-                openPlannerAddInApp()
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(8)
             }
+            setOnClickListener { openAddTaskPopup() }
         }
-        val plusIcon = NotchIconView(context, NotchIconKind.PLUS).apply {
-            setTint(accent)
-            layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply {
-                marginEnd = dp(8)
+        addRow.addView(
+            NotchIconView(context, NotchIconKind.PLUS).apply {
+                setTint(palette.accent)
+                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(6) }
             }
-        }
-        val addTv = TextView(context).apply {
-            text = if (isBn) "+ কাজ যোগ করুন" else "+ Add task"
-            setTextColor(accent)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-        }
-        addRow.addView(plusIcon)
-        addRow.addView(addTv)
+        )
+        addRow.addView(
+            TextView(context).apply {
+                text = if (isBn) "কাজ যোগ করুন" else "Add task"
+                setTextColor(palette.accent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            }
+        )
         root.addView(addRow)
 
         holder.addView(root)
+    }
+
+    private fun buildTaskRowView(
+        task: NotchTaskItem,
+        palette: NotchPalette,
+        isBn: Boolean,
+        compact: Boolean,
+    ): LinearLayout {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(if (compact) 38 else 42)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            isClickable = true
+            setOnClickListener { toggleTaskFromNotch(task) }
+        }
+
+        // Small round checkbox
+        val checkbox = FrameLayout(context).apply {
+            val boxSize = dp(18)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                if (task.completed) {
+                    setColor(palette.accent)
+                    setStroke(dp(1), palette.accent)
+                } else {
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(1) + 1, palette.textMuted)
+                }
+            }
+            layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
+                marginEnd = dp(10)
+            }
+        }
+        if (task.completed) {
+            checkbox.addView(
+                NotchIconView(context, NotchIconKind.CHECK).apply {
+                    setTint(palette.onAccent)
+                    layoutParams = FrameLayout.LayoutParams(dp(11), dp(11), Gravity.CENTER)
+                }
+            )
+        }
+
+        val titleTv = TextView(context).apply {
+            text = task.title
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 12.5f else 13f)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            if (task.completed) {
+                setTextColor(palette.textMuted)
+                paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            } else {
+                setTextColor(palette.textPrimary)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+
+        row.addView(checkbox)
+        row.addView(titleTv)
+
+        if (task.time.isNotBlank()) {
+            val timeTv = TextView(context).apply {
+                text = NotchTimerMath.format12HourTime(task.time, isBn)
+                setTextColor(palette.textMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                maxLines = 1
+            }
+            row.addView(timeTv)
+        }
+        return row
+    }
+
+    private fun openAddTaskPopup() {
+        val popup = addTaskPopupContainer ?: return
+        val cfg = store.loadConfig()
+        val isBn = cfg.language == "bn"
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
+
+        isAddPopupOpen = true
+        setOverlayFocusable(true)
+
+        popup.removeAllViews()
+        popup.setBackgroundColor(if (palette.isDark) Color.argb(140, 4, 8, 18) else Color.argb(95, 15, 23, 42))
+        popup.setOnClickListener { closeAddTaskPopup() }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            isClickable = true
+            background = buildGlassDrawable(
+                surfaceColor = palette.popupSurface,
+                borderColor = palette.borderStroke,
+                glowColor = palette.accentGlow,
+                cornerRadiusPx = dp(18).toFloat(),
+                isDark = palette.isDark,
+            )
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            ).apply {
+                setMargins(dp(14), dp(10), dp(14), dp(10))
+            }
+        }
+
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(8)
+            }
+        }
+        val titleLbl = TextView(context).apply {
+            text = if (isBn) "নতুন কাজ" else "New task"
+            setTextColor(palette.textPrimary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val closeBtn = createCompactIconButton(NotchIconKind.CLOSE, palette.textSecondary, palette.softTint) {
+            closeAddTaskPopup()
+        }
+        header.addView(titleLbl)
+        header.addView(closeBtn)
+
+        val titleInput = EditText(context).apply {
+            hint = if (isBn) "কাজের নাম লিখুন..." else "Task title..."
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(8)
+            }
+        }
+
+        val timeInput = EditText(context).apply {
+            hint = if (isBn) "সময় (ঐচ্ছিক, যেমন 18:30)" else "Time (optional, e.g. 18:30)"
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            inputType = InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_TIME
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        }
+
+        val submitTask = {
+            val rawTitle = titleInput.text?.toString()?.trim().orEmpty()
+            if (rawTitle.isNotEmpty()) {
+                val cleanTime = sanitizeOptionalTime(timeInput.text?.toString().orEmpty())
+                saveNewTaskFromNotch(rawTitle, cleanTime)
+                closeAddTaskPopup()
+            }
+        }
+
+        titleInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submitTask()
+                true
+            } else false
+        }
+        timeInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submitTask()
+                true
+            } else false
+        }
+
+        val actionsRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val cancelBtn = TextView(context).apply {
+            text = if (isBn) "বাতিল" else "Cancel"
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            isClickable = true
+            setOnClickListener { closeAddTaskPopup() }
+        }
+        val saveBtn = TextView(context).apply {
+            text = if (isBn) "সেভ করুন" else "Save"
+            gravity = Gravity.CENTER
+            minimumHeight = dp(40)
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            setTextColor(palette.onAccent)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(11).toFloat()
+                setColor(palette.accent)
+            }
+            isClickable = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(6)
+            }
+            setOnClickListener { submitTask() }
+        }
+        actionsRow.addView(cancelBtn)
+        actionsRow.addView(saveBtn)
+
+        card.addView(header)
+        card.addView(titleInput)
+        card.addView(timeInput)
+        card.addView(actionsRow)
+        popup.addView(card)
+        popup.visibility = View.VISIBLE
+
+        titleInput.post {
+            titleInput.requestFocus()
+            try {
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.showSoftInput(titleInput, InputMethodManager.SHOW_IMPLICIT)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun closeAddTaskPopup() {
+        val popup = addTaskPopupContainer
+        if (popup != null && popup.visibility == View.VISIBLE) {
+            try {
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                imm?.hideSoftInputFromWindow(popup.windowToken, 0)
+            } catch (_: Throwable) {
+            }
+            popup.visibility = View.GONE
+            popup.removeAllViews()
+        }
+        isAddPopupOpen = false
+        setOverlayFocusable(false)
+    }
+
+    private fun sanitizeOptionalTime(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val parts = trimmed.split(":")
+        if (parts.size < 2) return ""
+        val h = parts[0].toIntOrNull() ?: return ""
+        val m = parts[1].take(2).toIntOrNull() ?: return ""
+        if (h !in 0..23 || m !in 0..59) return ""
+        return String.format(java.util.Locale.US, "%02d:%02d", h, m)
+    }
+
+    private fun saveNewTaskFromNotch(title: String, time: String) {
+        val now = System.currentTimeMillis()
+        val taskId = now + rng.nextInt(9000)
+        val today = NotchTimerMath.todayDateString(now)
+        store.enqueueAction(
+            NotchActionItem(
+                actionId = UUID.randomUUID().toString(),
+                type = "add_task",
+                taskId = taskId,
+                taskTitle = title,
+                taskTime = time,
+                taskDate = today,
+                clientTsMs = now,
+            )
+        )
+        renderExpandedTabContent(forceRebuild = true)
+        refreshContent()
     }
 
     private fun toggleTaskFromNotch(task: NotchTaskItem) {
@@ -887,28 +1609,21 @@ class NotchOverlayManager(
         refreshContent()
     }
 
-    private fun openPlannerAddInApp() {
-        store.setPendingRoute("planner_add")
-        NotchEventBridge.notifyRouteRequested("planner_add")
-        try {
-            val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra("notch_route", "planner_add")
-            }
-            context.startActivity(intent)
-        } catch (_: Throwable) {
-        }
-    }
+    // -------------------------------------------------------------------------
+    // FOCUS TAB
+    // -------------------------------------------------------------------------
 
     private fun buildFocusTabView(
         holder: FrameLayout,
+        cfg: NotchConfig,
         focusState: NotchFocusState,
         now: Long,
-        accent: Int,
+        palette: NotchPalette,
         isBn: Boolean,
     ) {
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -919,41 +1634,41 @@ class NotchOverlayManager(
             focusState.mode == NotchFocusState.MODE_BREAK
 
         if (!isFocusActive) {
+            val presets = mutableListOf(
+                25 to NotchTimerMath.formatDurationChip(25, isBn),
+                50 to NotchTimerMath.formatDurationChip(50, isBn),
+                90 to NotchTimerMath.formatDurationChip(90, isBn),
+            )
+            if (cfg.customFocusMinutes > 0 && cfg.customFocusMinutes !in listOf(25, 50, 90)) {
+                presets.add(cfg.customFocusMinutes to NotchTimerMath.formatDurationChip(cfg.customFocusMinutes, isBn))
+            }
+
             val chipsRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = dp(12)
+                    bottomMargin = dp(8)
                 }
             }
-
-            val presets = listOf(
-                25 to (if (isBn) "২৫ মি" else "25m"),
-                50 to (if (isBn) "৫০ মি" else "50m"),
-                90 to (if (isBn) "১ঘ ৩০মি" else "1h 30m"),
-            )
 
             for ((mins, label) in presets) {
                 val selected = focusPresetMinutes == mins
                 val chip = TextView(context).apply {
                     text = label
                     gravity = Gravity.CENTER
-                    minimumHeight = dp(48)
-                    setTextColor(if (selected) Color.WHITE else Color.parseColor("#9CA3AF"))
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    minimumHeight = dp(40)
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    setTextColor(if (selected) palette.accent else palette.textSecondary)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     typeface = Typeface.create("sans-serif-medium", if (selected) Typeface.BOLD else Typeface.NORMAL)
                     background = GradientDrawable().apply {
-                        cornerRadius = dp(12).toFloat()
-                        setColor(
-                            if (selected) Color.argb(48, Color.red(accent), Color.green(accent), Color.blue(accent))
-                            else Color.argb(14, 255, 255, 255)
-                        )
-                        setStroke(dp(1), if (selected) accent else Color.argb(26, 255, 255, 255))
+                        cornerRadius = dp(11).toFloat()
+                        setColor(if (selected) palette.accentSoftBg else palette.softTint)
                     }
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(8)
+                        marginEnd = dp(6)
                     }
                     setOnClickListener {
                         focusPresetMinutes = mins
@@ -963,10 +1678,34 @@ class NotchOverlayManager(
                 chipsRow.addView(chip)
             }
 
+            // Small "Custom" chip opening the app's Focus screen
+            val customChip = TextView(context).apply {
+                text = if (isBn) "কাস্টম" else "Custom"
+                gravity = Gravity.CENTER
+                minimumHeight = dp(40)
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(11).toFloat()
+                    setColor(palette.softTint)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                setOnClickListener {
+                    collapsePanel()
+                    openRouteInApp("focus_custom")
+                }
+            }
+            chipsRow.addView(customChip)
+
             val startBtn = createActionButton(
                 label = if (isBn) "ফোকাস শুরু করুন" else "Start Focus",
-                bgColor = accent,
-                textColor = Color.WHITE
+                bgColor = palette.accent,
+                textColor = palette.onAccent,
             ) {
                 val startNow = System.currentTimeMillis()
                 val sessionId = "notch_" + UUID.randomUUID().toString().take(8)
@@ -999,48 +1738,19 @@ class NotchOverlayManager(
             root.addView(startBtn)
         } else {
             val snap = NotchTimerMath.compute(focusState, now)
-            val timeTv = TextView(context).apply {
-                text = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn)
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
-                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
+            val ring = NotchFocusRingView(context).apply {
+                applyPalette(palette)
+                update(
+                    progressFraction = snap.progressFraction,
+                    formattedTime = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn),
+                    subtitle = focusState.taskTitle.ifBlank { if (isBn) "ফোকাস" else "Deep Focus" },
                 )
-            }
-            val titleTv = TextView(context).apply {
-                text = focusState.taskTitle.ifBlank { if (isBn) "ফোকাস সেশন" else "Focus Session" }
-                setTextColor(Color.parseColor("#9CA3AF"))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    topMargin = dp(2)
+                layoutParams = LinearLayout.LayoutParams(dp(116), dp(116)).apply {
                     bottomMargin = dp(10)
                 }
             }
-
-            val barBg = FrameLayout(context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(999).toFloat()
-                    setColor(Color.argb(26, 255, 255, 255))
-                }
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(6)).apply {
-                    bottomMargin = dp(12)
-                }
-            }
-            val barFill = View(context).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(999).toFloat()
-                    setColor(accent)
-                }
-                layoutParams = FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT)
-            }
-            barBg.addView(barFill)
+            focusRingView = ring
+            root.addView(ring)
 
             val btnRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -1049,55 +1759,20 @@ class NotchOverlayManager(
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             }
-
             val pauseResumeBtn = createActionButton(
-                label = if (focusState.running) {
-                    if (isBn) "বিরতি" else "Pause"
-                } else {
-                    if (isBn) "চালিয়ে যান" else "Resume"
-                },
-                bgColor = Color.argb(22, 255, 255, 255),
-                textColor = Color.WHITE,
+                label = if (focusState.running) (if (isBn) "বিরতি" else "Pause") else (if (isBn) "চালিয়ে যান" else "Resume"),
+                bgColor = palette.softTintStrong,
+                textColor = palette.textPrimary,
                 weight = 1f,
-                marginEndDp = 8
+                marginEndDp = 8,
             ) {
-                val clickNow = System.currentTimeMillis()
-                val cur = store.loadFocusState(clickNow)
-                val next = if (cur.running) {
-                    val paused = NotchTimerMath.pause(cur, clickNow)
-                    store.enqueueAction(
-                        NotchActionItem(
-                            actionId = UUID.randomUUID().toString(),
-                            type = "focus_pause",
-                            sessionId = cur.sessionId,
-                            clientTsMs = clickNow,
-                        )
-                    )
-                    paused
-                } else {
-                    val resumed = NotchTimerMath.resume(cur, clickNow)
-                    store.enqueueAction(
-                        NotchActionItem(
-                            actionId = UUID.randomUUID().toString(),
-                            type = "focus_resume",
-                            sessionId = cur.sessionId,
-                            startedAtWallMs = resumed.startedAtWallMs,
-                            endsAtWallMs = resumed.endsAtWallMs,
-                            clientTsMs = clickNow,
-                        )
-                    )
-                    resumed
-                }
-                store.saveFocusState(next, syncToBlocker = true)
-                NotchEventBridge.notifyFocusStateChanged(next)
-                renderExpandedTabContent(forceRebuild = true)
+                toggleActiveFocusOrTimerPause()
             }
-
             val doneBtn = createActionButton(
                 label = if (isBn) "সম্পন্ন" else "Done",
-                bgColor = accent,
-                textColor = Color.WHITE,
-                weight = 1f
+                bgColor = palette.accent,
+                textColor = palette.onAccent,
+                weight = 1f,
             ) {
                 val doneNow = System.currentTimeMillis()
                 val cur = store.loadFocusState(doneNow)
@@ -1117,29 +1792,23 @@ class NotchOverlayManager(
                 NotchEventBridge.notifyFocusStateChanged(idle)
                 renderExpandedTabContent(forceRebuild = true)
             }
-
             btnRow.addView(pauseResumeBtn)
             btnRow.addView(doneBtn)
-
-            root.addView(timeTv)
-            root.addView(titleTv)
-            root.addView(barBg)
             root.addView(btnRow)
-
-            focusRemainingTv = timeTv
-            focusProgressBar = barBg
-            focusProgressFill = barFill
-            updateFocusProgressFill(snap.progressFraction)
         }
 
         holder.addView(root)
     }
 
+    // -------------------------------------------------------------------------
+    // TIMER TAB
+    // -------------------------------------------------------------------------
+
     private fun buildTimerTabView(
         holder: FrameLayout,
         focusState: NotchFocusState,
         now: Long,
-        accent: Int,
+        palette: NotchPalette,
         isBn: Boolean,
     ) {
         val root = LinearLayout(context).apply {
@@ -1158,31 +1827,32 @@ class NotchOverlayManager(
             timerIsCountdownMode
         }
 
+        // Compact segmented switch
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
-                setColor(Color.argb(14, 255, 255, 255))
+                cornerRadius = dp(11).toFloat()
+                setColor(palette.softTint)
             }
             setPadding(dp(3), dp(3), dp(3), dp(3))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = dp(10)
+                bottomMargin = dp(8)
             }
         }
 
         val cdBtn = TextView(context).apply {
             text = if (isBn) "কাউন্টডাউন" else "Countdown"
             gravity = Gravity.CENTER
-            minimumHeight = dp(38)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            minimumHeight = dp(34)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f)
             typeface = Typeface.create("sans-serif-medium", if (effectiveCountdown) Typeface.BOLD else Typeface.NORMAL)
-            setTextColor(if (effectiveCountdown) Color.WHITE else Color.parseColor("#9CA3AF"))
+            setTextColor(if (effectiveCountdown) palette.onAccent else palette.textSecondary)
             background = if (effectiveCountdown) GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(accent)
+                cornerRadius = dp(9).toFloat()
+                setColor(palette.accent)
             } else null
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
@@ -1196,13 +1866,13 @@ class NotchOverlayManager(
         val swBtn = TextView(context).apply {
             text = if (isBn) "স্টপওয়াচ" else "Stopwatch"
             gravity = Gravity.CENTER
-            minimumHeight = dp(38)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            minimumHeight = dp(34)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.8f)
             typeface = Typeface.create("sans-serif-medium", if (!effectiveCountdown) Typeface.BOLD else Typeface.NORMAL)
-            setTextColor(if (!effectiveCountdown) Color.WHITE else Color.parseColor("#9CA3AF"))
+            setTextColor(if (!effectiveCountdown) palette.onAccent else palette.textSecondary)
             background = if (!effectiveCountdown) GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(accent)
+                cornerRadius = dp(9).toFloat()
+                setColor(palette.accent)
             } else null
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener {
@@ -1223,7 +1893,7 @@ class NotchOverlayManager(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    bottomMargin = dp(10)
+                    bottomMargin = dp(8)
                 }
             }
             for (mins in listOf(5, 10, 15, 25, 45)) {
@@ -1231,13 +1901,13 @@ class NotchOverlayManager(
                 val chip = TextView(context).apply {
                     text = if (isBn) "${NotchTimerMath.toBanglaDigits(mins.toString())}মি" else "${mins}m"
                     gravity = Gravity.CENTER
-                    minimumHeight = dp(38)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTextColor(if (sel) Color.WHITE else Color.parseColor("#9CA3AF"))
+                    minimumHeight = dp(34)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    setTextColor(if (sel) palette.accent else palette.textSecondary)
+                    typeface = Typeface.create("sans-serif-medium", if (sel) Typeface.BOLD else Typeface.NORMAL)
                     background = GradientDrawable().apply {
-                        cornerRadius = dp(10).toFloat()
-                        setColor(if (sel) Color.argb(46, Color.red(accent), Color.green(accent), Color.blue(accent)) else Color.argb(12, 255, 255, 255))
-                        setStroke(dp(1), if (sel) accent else Color.argb(24, 255, 255, 255))
+                        cornerRadius = dp(9).toFloat()
+                        setColor(if (sel) palette.accentSoftBg else palette.softTint)
                     }
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                         marginEnd = dp(4)
@@ -1253,9 +1923,10 @@ class NotchOverlayManager(
         }
 
         val digits = NotchRollingDigitsView(context).apply {
+            applyPalette(palette)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(46)
+                dp(44)
             ).apply {
                 bottomMargin = dp(10)
             }
@@ -1291,10 +1962,10 @@ class NotchOverlayManager(
 
         val startPauseBtn = createActionButton(
             label = primaryLabel,
-            bgColor = accent,
-            textColor = Color.WHITE,
+            bgColor = palette.accent,
+            textColor = palette.onAccent,
             weight = 1f,
-            marginEndDp = if (isTimerActive) 8 else 0
+            marginEndDp = if (isTimerActive) 8 else 0,
         ) {
             val clickNow = System.currentTimeMillis()
             val cur = store.loadFocusState(clickNow)
@@ -1327,9 +1998,9 @@ class NotchOverlayManager(
         if (isTimerActive) {
             val resetBtn = createActionButton(
                 label = if (isBn) "রিসেট" else "Reset",
-                bgColor = Color.argb(22, 255, 255, 255),
-                textColor = Color.WHITE,
-                weight = 1f
+                bgColor = palette.softTintStrong,
+                textColor = palette.textPrimary,
+                weight = 1f,
             ) {
                 val resetNow = System.currentTimeMillis()
                 val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = resetNow)
@@ -1344,6 +2015,90 @@ class NotchOverlayManager(
         holder.addView(root)
     }
 
+    // -------------------------------------------------------------------------
+    // SHARED HELPERS & LIVE UPDATES
+    // -------------------------------------------------------------------------
+
+    private fun toggleActiveFocusOrTimerPause() {
+        val clickNow = System.currentTimeMillis()
+        val cur = store.loadFocusState(clickNow)
+        if (cur.mode == NotchFocusState.MODE_IDLE) return
+        val isFocus = cur.mode == NotchFocusState.MODE_FOCUS || cur.mode == NotchFocusState.MODE_BREAK
+        val next = if (cur.running) {
+            val paused = NotchTimerMath.pause(cur, clickNow)
+            if (isFocus) {
+                store.enqueueAction(
+                    NotchActionItem(
+                        actionId = UUID.randomUUID().toString(),
+                        type = "focus_pause",
+                        sessionId = cur.sessionId,
+                        clientTsMs = clickNow,
+                    )
+                )
+            }
+            paused
+        } else {
+            val resumed = NotchTimerMath.resume(cur, clickNow)
+            if (isFocus) {
+                store.enqueueAction(
+                    NotchActionItem(
+                        actionId = UUID.randomUUID().toString(),
+                        type = "focus_resume",
+                        sessionId = cur.sessionId,
+                        startedAtWallMs = resumed.startedAtWallMs,
+                        endsAtWallMs = resumed.endsAtWallMs,
+                        clientTsMs = clickNow,
+                    )
+                )
+            }
+            resumed
+        }
+        store.saveFocusState(next, syncToBlocker = true)
+        NotchEventBridge.notifyFocusStateChanged(next)
+        renderExpandedTabContent(forceRebuild = true)
+    }
+
+    private fun dispatchMediaKey(keyCode: Int) {
+        try {
+            val now = SystemClock.uptimeMillis()
+            audioManager?.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0))
+            audioManager?.dispatchMediaKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0))
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun createCompactIconButton(
+        kind: NotchIconKind,
+        tint: Int,
+        bgColor: Int,
+        onClick: () -> Unit,
+    ): FrameLayout {
+        val touch = FrameLayout(context).apply {
+            val s = dp(40)
+            layoutParams = LinearLayout.LayoutParams(s, s)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+        val vis = FrameLayout(context).apply {
+            val v = dp(30)
+            layoutParams = FrameLayout.LayoutParams(v, v, Gravity.CENTER)
+            if (bgColor != Color.TRANSPARENT) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(bgColor)
+                }
+            }
+        }
+        vis.addView(
+            NotchIconView(context, kind).apply {
+                setTint(tint)
+                layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
+            }
+        )
+        touch.addView(vis)
+        return touch
+    }
+
     private fun createActionButton(
         label: String,
         bgColor: Int,
@@ -1354,13 +2109,13 @@ class NotchOverlayManager(
     ): TextView = TextView(context).apply {
         text = label
         gravity = Gravity.CENTER
-        minimumHeight = dp(48)
-        setPadding(dp(12), dp(8), dp(12), dp(8))
+        minimumHeight = dp(40)
+        setPadding(dp(12), dp(7), dp(12), dp(7))
         setTextColor(textColor)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
         typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
         background = GradientDrawable().apply {
-            cornerRadius = dp(14).toFloat()
+            cornerRadius = dp(12).toFloat()
             setColor(bgColor)
         }
         layoutParams = if (weight > 0f) {
@@ -1379,15 +2134,28 @@ class NotchOverlayManager(
         setOnClickListener { onClick() }
     }
 
-    private fun updateLiveFocusOrTimerViews(
+    private fun updateLiveViews(
         focusState: NotchFocusState,
         now: Long,
         isBn: Boolean,
     ) {
         val snap = NotchTimerMath.compute(focusState, now)
-        if (activeTab == NotchTab.FOCUS && focusRemainingTv != null) {
-            focusRemainingTv?.text = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn)
-            updateFocusProgressFill(snap.progressFraction)
+        if (activeTab == NotchTab.HOME) {
+            val (digits, period) = NotchTimerMath.formatHomeClock(now, isBn)
+            homeClockTv?.text = digits
+            homePeriodTv?.text = " $period"
+            homeDateTv?.text = NotchTimerMath.formatHomeDate(now, isBn)
+            if (snap.active && homeRunningTimeTv != null) {
+                val ms = if (snap.isCountdown) snap.remainingMs else snap.elapsedMs
+                homeRunningTimeTv?.text = NotchTimerMath.formatCompactTime(ms, roundUpSeconds = snap.isCountdown, isBn = isBn)
+            }
+        }
+        if (activeTab == NotchTab.FOCUS && focusRingView != null) {
+            focusRingView?.update(
+                progressFraction = snap.progressFraction,
+                formattedTime = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn),
+                subtitle = focusState.taskTitle.ifBlank { if (isBn) "ফোকাস" else "Deep Focus" },
+            )
         }
         if (activeTab == NotchTab.TIMER && timerDigitsView != null) {
             val isTimerActive = focusState.mode == NotchFocusState.MODE_TIMER_COUNTDOWN ||
@@ -1404,38 +2172,23 @@ class NotchOverlayManager(
         }
     }
 
-    private fun updateFocusProgressFill(fraction: Float) {
-        val bar = focusProgressBar ?: return
-        val fill = focusProgressFill ?: return
-        bar.post {
-            val totalW = bar.width
-            if (totalW > 0) {
-                val targetW = (totalW * fraction.coerceIn(0f, 1f)).roundToInt()
-                if (fill.layoutParams.width != targetW) {
-                    fill.layoutParams = (fill.layoutParams as FrameLayout.LayoutParams).apply {
-                        width = targetW
-                    }
-                }
-            }
-        }
-    }
-
     private fun styleRailButton(
         btn: FrameLayout?,
         icon: NotchIconView?,
         selected: Boolean,
-        accent: Int,
+        palette: NotchPalette,
     ) {
         if (btn == null || icon == null) return
+        val visual = btn.tag as? FrameLayout
         if (selected) {
-            btn.background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
-                setColor(Color.argb(42, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            visual?.background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(palette.accentSoftBg)
             }
-            icon.setTint(accent)
+            icon.setTint(palette.accent)
         } else {
-            btn.background = null
-            icon.setTint(Color.parseColor("#9CA3AF"))
+            visual?.background = null
+            icon.setTint(palette.iconInactive)
         }
     }
 
@@ -1453,17 +2206,19 @@ class NotchOverlayManager(
     }
 
     private fun refreshContent() {
-        val pill = pillContainer ?: return
         val glory = gloryView ?: return
         val rightText = pillRightText ?: return
         val promptLine = promptLineView ?: return
 
         val cfg = store.loadConfig()
+        applyThemeAndPillSize(cfg)
+
         val now = System.currentTimeMillis()
         val isBn = cfg.language == "bn"
-        val accent = parseAccentColor(cfg.accentHex)
+        val palette = NotchTheme.resolve(cfg.themeMode, cfg.accentHex)
 
-        glory.setAccentColor(accent)
+        glory.setAccentColor(palette.accent)
+        glory.setDarkSurface(palette.isDark)
         glory.setMovementEnabled(cfg.gloryMovement)
 
         var focusState = store.loadFocusState(now)
@@ -1488,9 +2243,9 @@ class NotchOverlayManager(
                 )
             }
             priorityAlertText = if (completedMode == NotchFocusState.MODE_FOCUS) {
-                if (isBn) "ফোকাস সম্পন্ন!" else "Focus complete!"
+                if (isBn) "ফোকাস সম্পন্ন!" else "Focus done!"
             } else {
-                if (isBn) "টাইমার শেষ!" else "Timer finished!"
+                if (isBn) "টাইমার শেষ!" else "Time's up!"
             }
             priorityAlertUntilMs = now + 4500L
             NotchEventBridge.notifyFocusStateChanged(idle)
@@ -1503,7 +2258,6 @@ class NotchOverlayManager(
         val showTimer = cfg.showFocusTimer && timerSnap.active
         val isFocusMode = focusState.mode == NotchFocusState.MODE_FOCUS ||
             focusState.mode == NotchFocusState.MODE_BREAK
-
         val hasAlert = now < priorityAlertUntilMs && !priorityAlertText.isNullOrBlank()
 
         glory.visibility = if (cfg.showGlory) View.VISIBLE else View.GONE
@@ -1512,25 +2266,18 @@ class NotchOverlayManager(
             progressFraction = timerSnap.progressFraction
         )
 
-        if (hasAlert) {
-            rightText.text = priorityAlertText
-        } else if (showTimer) {
-            val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
-            rightText.text = NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
-        } else if (cfg.showTasks) {
-            rightText.text = if (isBn) {
-                "${NotchTimerMath.toBanglaDigits(pendingCount.toString())} কাজ"
-            } else {
-                if (pendingCount == 1) "1 task" else "$pendingCount tasks"
+        // Pill right text: alert -> running focus/timer -> pending tasks (>0) -> friendly idle prompt (NEVER "0 tasks")
+        rightText.text = when {
+            hasAlert -> priorityAlertText
+            showTimer -> {
+                val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
+                NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
             }
-        } else {
-            rightText.text = "Focentia"
-        }
-
-        if (cfg.showGlory) {
-            pill.setPadding(dp(8), dp(4), dp(12), dp(4))
-        } else {
-            pill.setPadding(dp(12), dp(4), dp(12), dp(4))
+            cfg.showTasks && pendingCount > 0 -> {
+                if (isBn) "${NotchTimerMath.toBanglaDigits(pendingCount.toString())} কাজ"
+                else if (pendingCount == 1) "1 task" else "$pendingCount tasks"
+            }
+            else -> NotchMotivation.getIdlePillPrompt(now, isBn)
         }
 
         val hasOverdue = tasks.any { NotchTimerMath.isTaskOverdue(it, now) }
@@ -1550,7 +2297,7 @@ class NotchOverlayManager(
                 promptLine.text = if (isBn) {
                     "অনুমতি বাকি — সেটিংস খুলতে ট্যাপ করো"
                 } else {
-                    "Permission needed — tap to open settings"
+                    "Permission needed — tap for settings"
                 }
                 promptLine.visibility = View.VISIBLE
             } else {
@@ -1558,7 +2305,9 @@ class NotchOverlayManager(
             }
         } else {
             promptLine.visibility = View.GONE
-            renderExpandedTabContent(forceRebuild = false)
+            if (!isAddPopupOpen) {
+                renderExpandedTabContent(forceRebuild = false)
+            }
         }
     }
 
@@ -1596,24 +2345,16 @@ class NotchOverlayManager(
         }
     }
 
-    private fun openNotchSettingsInApp() {
-        store.setPendingRoute("settings_notch")
-        NotchEventBridge.notifyRouteRequested("settings_notch")
+    private fun openRouteInApp(route: String) {
+        store.setPendingRoute(route)
+        NotchEventBridge.notifyRouteRequested(route)
         try {
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra("notch_route", "settings_notch")
+                putExtra("notch_route", route)
             }
             context.startActivity(intent)
         } catch (_: Throwable) {
-        }
-    }
-
-    private fun parseAccentColor(hex: String): Int {
-        return try {
-            Color.parseColor(hex)
-        } catch (_: Throwable) {
-            Color.parseColor("#5B8DEF")
         }
     }
 
