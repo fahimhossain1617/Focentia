@@ -5,6 +5,8 @@
 **Package ID:** `com.focentia.app`  
 **Platform Strategy:** **APP-ONLY** (Public web app is shut down; public site serves only landing page, `/download`, and legal pages).
 
+**Companion lightweight policy:** Read [`LIGHTWEIGHT_RULES.md`](./LIGHTWEIGHT_RULES.md) before every task that changes Android packaging, dependencies, bundled assets, background work, timers, notifications, or animations.
+
 ---
 
 ## 1. Strict Engineering Rules

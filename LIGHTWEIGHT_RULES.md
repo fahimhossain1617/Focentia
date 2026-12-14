@@ -1,0 +1,22 @@
+# LIGHTWEIGHT_RULES.md — Focentia APK Size & Battery Protection Rules
+
+**Status:** Mandatory permanent rulebook. Read with `PROJECT_RULES.md` and `APK_DISTRIBUTION_RULES.md` before every change that can affect APK contents or background work.
+
+## Baseline (measured 2026-12-14)
+
+- APK: `frontend/public/downloads/Focentia-1.1.12.apk`
+- Size: `66,040,328` bytes (`62.98 MiB`)
+- Largest known bundled group: `assets/public/splash-frames/` — 240 PNG files, `57,553,521` compressed bytes (`54.89 MiB`)
+- Battery baseline: **NOT MEASURED** — no Android device connected and `adb` is unavailable on the measurement machine. Do not invent battery, CPU, wake-lock, or background-runtime numbers.
+
+## Mandatory rules for every future update
+
+1. Measure the signed release APK size before and after the change. Record the exact bytes and the APK-analysis category totals.
+2. Explain every APK-size increase. If the signed APK increases by more than `1 MiB` (`1,048,576` bytes), stop and obtain explicit owner approval before release or push.
+3. Do not add a dependency, large asset, font, media file, native library, or duplicate resource without documenting why it is necessary and its measured APK impact.
+4. Do not add or widen a background service, polling loop, wake lock, alarm, WebSocket, microphone capture, overlay, notification worker, or continuous animation unless a core feature truly requires it.
+5. Every background mechanism must start only while its feature is active, pause or stop when it is not needed (including screen-off where feature reliability permits), and release callbacks, wake locks, receivers, timers, and resources on teardown.
+6. Focus timer, distraction blocker, reminders, notifications, voice input, offline storage, sync, and updates must remain accurate and reliable. Use timestamp/alarm-based correctness where applicable; do not trade correctness for a speculative battery reduction.
+7. Never remove, degrade, redesign, or break an existing feature, screen, offline capability, or visual behavior for size or battery work. If an optimization could change behavior, explain the trade-off and obtain owner approval first.
+8. Before release, inspect the final APK for bundled source maps, APKs, legacy/demo files, duplicates, unnecessary assets, native libraries, DEX size, and web assets. Only remove files or libraries after proving they are unused.
+9. Verify every optimization with a signed release build, targeted automated checks, and practical feature checks. When a device is available, compare `adb dumpsys batterystats`, `cpuinfo`, active services, alarms, and wake locks before and after under the same test scenario.
