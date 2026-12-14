@@ -5,8 +5,9 @@
 ## Baseline (measured 2026-12-14)
 
 - APK: `frontend/public/downloads/Focentia-1.1.12.apk`
-- Size: `66,040,328` bytes (`62.98 MiB`)
-- Largest known bundled group: `assets/public/splash-frames/` — 240 PNG files, `57,553,521` compressed bytes (`54.89 MiB`)
+- Current size: `11,306,149` bytes (`10.78 MiB`)
+- Previous size: `66,040,328` bytes (`62.98 MiB`); the 2026-12-14 WebP conversion saved `54,734,179` bytes (`52.20 MiB`, `82.88%`) in the final signed APK.
+- Largest known bundled group: `assets/public/splash-frames/` — 240 high-quality WebP files, `2,818,620` compressed bytes (`2.69 MiB`).
 - Battery baseline: **NOT MEASURED** — no Android device connected and `adb` is unavailable on the measurement machine. Do not invent battery, CPU, wake-lock, or background-runtime numbers.
 
 ## Mandatory rules for every future update

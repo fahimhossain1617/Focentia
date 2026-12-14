@@ -6,6 +6,17 @@
 
 ---
 
+## ADR-054: High-Quality WebP Splash-Frame Packaging
+
+- **Date:** December 14, 2026
+- **Status:** IMPLEMENTED — local signed APK verified; physical-phone visual verification pending.
+- **Decision:** Preserve the existing 240-frame, 720x1280, 3.4-second canvas splash animation while replacing only its packaged frame format from PNG to high-quality lossy WebP (`q=90`). `SplashScreen.tsx` retains the same frame naming sequence, count, preload behavior, canvas rendering, and timing; only `.png` changes to `.webp`.
+- **Reason:** The PNG sequence consumed 57,553,521 bytes (54.89 MiB) in the prior APK. The WebP sequence is 2,818,620 bytes (2.69 MiB), reducing the signed APK from 66,040,328 bytes (62.98 MiB) to 11,306,149 bytes (10.78 MiB) without changing app features.
+- **Evidence:** Four distributed-frame comparisons measured SSIM 0.996690–0.999319 and PSNR 51.29–57.13 dB. `npm run apk:release --prefix frontend` passed; `apkanalyzer` found 240 packaged WebP frames and zero packaged splash PNGs; v2/v3 signing matched the locked certificate.
+- **Do Not Change Without Approval:** Do not alter the 240-frame count, 720x1280 resolution, 3400ms duration, or degrade WebP quality without an owner-approved visual comparison and signed APK measurement.
+
+---
+
 ## ADR-001: Local-First IndexedDB Engine
 
 - **Date:** March 2026
