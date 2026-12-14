@@ -1,0 +1,15 @@
+{
+  "version": "1.1.12-rollback",
+  "buildNumber": 10112,
+  "minNativeVersion": "1.1.12",
+  "bundleUrl": "https://github.com/fahimhossain1617/Focentia/releases/download/v1.1.12-rollback/bundle.zip",
+  "sha256": "f4adca3fa3d5c4d94b15b5780cb12f79930eb6f08c3f5067bc1ead187afc34b5",
+  "sizeBytes": 3865565,
+  "releaseNotes": [
+    "Updated code via Antigravity",
+    "raise floating bottom navbar slightly for better thumb placement",
+    "add bilingual release notes and unknown-apps settings guide"
+  ],
+  "mandatory": false,
+  "apkUrl": "https://focentia.vercel.app/download"
+}
