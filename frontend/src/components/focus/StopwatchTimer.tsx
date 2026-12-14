@@ -25,6 +25,7 @@ import {
   History,
 } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
+import { notchBridge } from "../../features/notch/notchBridge";
 
 interface StopwatchTimerProps {
   onSessionSaved?: () => void;
@@ -316,16 +317,58 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     setViewMode("active");
     setIsRunning(true);
     onStopwatchStart?.();
+    const nowMs = Date.now();
+    void notchBridge.setFocusState({
+      mode: "timer_stopwatch",
+      running: true,
+      durationMs: 0,
+      startedAtWallMs: nowMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: topicName.trim(),
+      sessionId: "",
+      updatedAtWallMs: nowMs,
+    });
   };
 
   const handleStart = () => {
     setIsRunning(true);
     onStopwatchStart?.();
+    const nowMs = Date.now();
+    const elapsedMs = Math.max(0, Math.round(accumulatedMsRef.current));
+    void notchBridge.setFocusState({
+      mode: "timer_stopwatch",
+      running: true,
+      durationMs: 0,
+      startedAtWallMs: nowMs - elapsedMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: topicName.trim(),
+      sessionId: "",
+      updatedAtWallMs: nowMs,
+    });
   };
 
   const handlePause = () => {
     setIsRunning(false);
     onStopwatchStop?.();
+    const nowMs = Date.now();
+    const currentElapsedMs =
+      accumulatedMsRef.current + (startTimeRef.current ? performance.now() - startTimeRef.current : 0);
+    void notchBridge.setFocusState({
+      mode: "timer_stopwatch",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: nowMs - Math.max(0, Math.round(currentElapsedMs)),
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: nowMs,
+      endsAtWallMs: 0,
+      taskTitle: topicName.trim(),
+      sessionId: "",
+      updatedAtWallMs: nowMs,
+    });
   };
 
   // Instant reset without prompt
@@ -335,6 +378,18 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
     onStopwatchStop?.();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
   };
 
   const handleBackAttempt = useCallback(() => {
@@ -394,6 +449,18 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     setShowExitConfirm(false);
     setViewMode("setup");
     onStopwatchStop?.();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
   };
 
   const handleSaveAndStop = async () => {
@@ -409,6 +476,18 @@ export const StopwatchTimer = memo(function StopwatchTimer({
 
     setIsRunning(false);
     onStopwatchStop?.();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
 
     // Precise minutes calculation for database storage
     const durationMinutes = Math.round((elapsedSeconds / 60) * 100) / 100;

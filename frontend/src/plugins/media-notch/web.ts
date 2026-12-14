@@ -1,0 +1,88 @@
+import { WebPlugin } from "@capacitor/core";
+import {
+  createDefaultNotchConfig,
+  createDefaultNotchFocusState,
+  type NotchConfig,
+  type NotchFocusState,
+  type NotchPermissionStatus,
+  type NotchTaskItem,
+} from "../../features/notch/types";
+import type { MediaNotchPlugin } from "./definitions";
+
+export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
+  async getPermissions(): Promise<NotchPermissionStatus> {
+    return {
+      overlay: false,
+      notifications: false,
+      notificationAccess: false,
+    };
+  }
+
+  async openOverlaySettings(): Promise<{ opened: boolean }> {
+    return { opened: false };
+  }
+
+  async requestNotificationPermission(): Promise<{ granted: boolean }> {
+    return { granted: false };
+  }
+
+  async openNotificationListenerSettings(): Promise<{ opened: boolean }> {
+    return { opened: false };
+  }
+
+  async openAppInfo(): Promise<{ opened: boolean }> {
+    return { opened: false };
+  }
+
+  async getConfig(): Promise<NotchConfig> {
+    return createDefaultNotchConfig();
+  }
+
+  async setConfig(_options: { config: NotchConfig }): Promise<{ saved: boolean }> {
+    return { saved: false };
+  }
+
+  async setThemeAndLang(_options: {
+    accentHex: string;
+    language: "en" | "bn";
+  }): Promise<{ saved: boolean }> {
+    return { saved: false };
+  }
+
+  async setTasksSnapshot(_options: {
+    tasks: NotchTaskItem[];
+    date: string;
+  }): Promise<{ saved: boolean; count: number }> {
+    return { saved: false, count: 0 };
+  }
+
+  async setFocusState(_options: {
+    state: NotchFocusState;
+  }): Promise<{ saved: boolean }> {
+    return { saved: false };
+  }
+
+  async getFocusState(): Promise<NotchFocusState> {
+    return createDefaultNotchFocusState();
+  }
+
+  async drainPendingActions() {
+    return { actions: [] };
+  }
+
+  async clearUserData(): Promise<{ cleared: boolean }> {
+    return { cleared: false };
+  }
+
+  async previewNotch(): Promise<{ shown: boolean; needsOverlay?: boolean }> {
+    return { shown: false };
+  }
+
+  async stopPreview(): Promise<{ stopped: boolean }> {
+    return { stopped: false };
+  }
+
+  async consumePendingRoute(): Promise<{ route: string | null }> {
+    return { route: null };
+  }
+}

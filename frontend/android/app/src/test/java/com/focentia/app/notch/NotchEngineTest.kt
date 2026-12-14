@@ -1,0 +1,334 @@
+package com.focentia.app.notch
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+
+class NotchEngineTest {
+
+    private val tzDhaka = TimeZone.getTimeZone("Asia/Dhaka")
+
+    private fun epoch(
+        year: Int,
+        month: Int, // 1..12
+        day: Int,
+        hour: Int,
+        minute: Int,
+        zone: TimeZone = tzDhaka,
+    ): Long {
+        val cal = Calendar.getInstance(zone)
+        cal.clear()
+        cal.set(year, month - 1, day, hour, minute, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    // ------------------------------------------------------------------
+    // 1. Timer & Focus Clock-Based Maths
+    // ------------------------------------------------------------------
+
+    @Test
+    fun countdownComputesFromWallClockWithoutTicks() {
+        val t0 = 1_000_000_000L
+        val dur = 25L * 60_000L
+        val started = NotchTimerMath.startNew(
+            mode = NotchFocusState.MODE_FOCUS,
+            durationMs = dur,
+            taskTitle = "Deep work",
+            sessionId = "s-1",
+            nowWallMs = t0,
+        )
+
+        val mid = NotchTimerMath.compute(started, t0 + 10L * 60_000L)
+        assertTrue(mid.active)
+        assertTrue(mid.running)
+        assertTrue(mid.isCountdown)
+        assertEquals(15L * 60_000L, mid.remainingMs)
+        assertEquals(10L * 60_000L, mid.elapsedMs)
+        assertEquals(0.4f, mid.progressFraction, 0.0001f)
+        assertFalse(mid.completedNow)
+
+        val done = NotchTimerMath.compute(started, t0 + 26L * 60_000L)
+        assertTrue(done.active)
+        assertFalse(done.running)
+        assertEquals(0L, done.remainingMs)
+        assertEquals(dur, done.elapsedMs)
+        assertEquals(1.0f, done.progressFraction, 0.0001f)
+        assertTrue(done.completedNow)
+    }
+
+    @Test
+    fun multiplePauseAndResumeCyclesAccumulateAccurately() {
+        val t0 = 10_000_000L
+        val dur = 10L * 60_000L // 10 min
+        var state = NotchTimerMath.startNew(
+            mode = NotchFocusState.MODE_TIMER_COUNTDOWN,
+            durationMs = dur,
+            taskTitle = "",
+            sessionId = "",
+            nowWallMs = t0,
+        )
+
+        // Run 2 min -> pause for 5 min -> resume
+        state = NotchTimerMath.pause(state, t0 + 120_000L)
+        val whilePaused = NotchTimerMath.compute(state, t0 + 300_000L)
+        assertFalse(whilePaused.running)
+        assertEquals(8L * 60_000L, whilePaused.remainingMs)
+
+        state = NotchTimerMath.resume(state, t0 + 420_000L) // +5m paused
+        assertEquals(300_000L, state.accumulatedPausedMs)
+        assertEquals(t0 + dur + 300_000L, state.endsAtWallMs)
+
+        // Run 3 more min (total 5 min active elapsed, at t0 + 600_000L)
+        val afterSecondRun = NotchTimerMath.compute(state, t0 + 600_000L)
+        assertEquals(5L * 60_000L, afterSecondRun.elapsedMs)
+        assertEquals(5L * 60_000L, afterSecondRun.remainingMs)
+
+        // Pause again for 1 min -> resume -> check completion
+        state = NotchTimerMath.pause(state, t0 + 600_000L)
+        state = NotchTimerMath.resume(state, t0 + 660_000L)
+        assertEquals(360_000L, state.accumulatedPausedMs)
+
+        val endSnap = NotchTimerMath.compute(state, t0 + dur + 360_000L)
+        assertTrue(endSnap.completedNow)
+        assertEquals(0L, endSnap.remainingMs)
+    }
+
+    @Test
+    fun stopwatchCountsUpAndFreezesWhilePaused() {
+        val t0 = 50_000_000L
+        var sw = NotchTimerMath.startNew(
+            mode = NotchFocusState.MODE_TIMER_STOPWATCH,
+            durationMs = 0L,
+            taskTitle = "",
+            sessionId = "",
+            nowWallMs = t0,
+        )
+
+        val snap1 = NotchTimerMath.compute(sw, t0 + 75_000L)
+        assertTrue(snap1.active)
+        assertFalse(snap1.isCountdown)
+        assertEquals(75_000L, snap1.elapsedMs)
+        assertFalse(snap1.completedNow)
+
+        sw = NotchTimerMath.pause(sw, t0 + 75_000L)
+        val snapPaused = NotchTimerMath.compute(sw, t0 + 200_000L)
+        assertFalse(snapPaused.running)
+        assertEquals(75_000L, snapPaused.elapsedMs)
+
+        sw = NotchTimerMath.resume(sw, t0 + 200_000L)
+        val snap2 = NotchTimerMath.compute(sw, t0 + 225_000L)
+        assertTrue(snap2.running)
+        assertEquals(100_000L, snap2.elapsedMs)
+    }
+
+    @Test
+    fun formatting12HourOverdueAndLateNightRules() {
+        assertEquals("9:05 AM", NotchTimerMath.format12HourTime("09:05", isBn = false))
+        assertEquals("12:30 PM", NotchTimerMath.format12HourTime("12:30", isBn = false))
+        assertEquals("12:00 AM", NotchTimerMath.format12HourTime("00:00", isBn = false))
+        assertEquals("সকাল ৯:০৫", NotchTimerMath.format12HourTime("09:05", isBn = true))
+        assertEquals("দুপুর ১:১৫", NotchTimerMath.format12HourTime("13:15", isBn = true))
+
+        val now = epoch(2026, 12, 15, 14, 0)
+        assertTrue(
+            NotchTimerMath.isTaskOverdue(
+                NotchTaskItem(id = 1, title = "Past time", time = "13:30", date = "2026-12-15", completed = false),
+                now,
+                tzDhaka,
+            )
+        )
+        assertFalse(
+            NotchTimerMath.isTaskOverdue(
+                NotchTaskItem(id = 2, title = "Done task", time = "09:00", date = "2026-12-15", completed = true),
+                now,
+                tzDhaka,
+            )
+        )
+        assertFalse(
+            NotchTimerMath.isTaskOverdue(
+                NotchTaskItem(id = 3, title = "Later today", time = "16:00", date = "2026-12-15", completed = false),
+                now,
+                tzDhaka,
+            )
+        )
+
+        assertTrue(NotchTimerMath.isLateNight(epoch(2026, 12, 15, 23, 15), tzDhaka))
+        assertTrue(NotchTimerMath.isLateNight(epoch(2026, 12, 15, 3, 45), tzDhaka))
+        assertFalse(NotchTimerMath.isLateNight(epoch(2026, 12, 15, 5, 0), tzDhaka))
+        assertFalse(NotchTimerMath.isLateNight(epoch(2026, 12, 15, 22, 59), tzDhaka))
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Music 90-Second Pause Timeout & Multi-Session Priority
+    // ------------------------------------------------------------------
+
+    @Test
+    fun musicHoldLastsExactlyNinetySecondsOnPause() {
+        assertEquals(90_000L, NotchMusicTimeoutPolicy.PAUSE_HOLD_MS)
+
+        val pauseAt = 5_000_000L
+        val pausedMedia = NotchMediaState(
+            active = true,
+            isPlaying = false,
+            title = "Track A",
+            packageName = "com.spotify.music",
+            pausedSinceWallMs = pauseAt,
+            lastUpdatedWallMs = pauseAt,
+        )
+
+        assertTrue(NotchMusicTimeoutPolicy.shouldDisplayMusic(pausedMedia, pauseAt + 89_999L))
+        assertEquals(1L, NotchMusicTimeoutPolicy.remainingPauseHoldMs(pausedMedia, pauseAt + 89_999L))
+
+        assertFalse(NotchMusicTimeoutPolicy.shouldDisplayMusic(pausedMedia, pauseAt + 90_000L))
+        assertEquals(0L, NotchMusicTimeoutPolicy.remainingPauseHoldMs(pausedMedia, pauseAt + 90_000L))
+        assertFalse(NotchMusicTimeoutPolicy.shouldDisplayMusic(pausedMedia, pauseAt + 120_000L))
+    }
+
+    @Test
+    fun musicResumeDisplaysImmediatelyAndSessionEndStopsImmediately() {
+        val t0 = 8_000_000L
+        val resumed = NotchMediaState(
+            active = true,
+            isPlaying = true,
+            title = "Track B",
+            pausedSinceWallMs = 0L,
+            lastUpdatedWallMs = t0 + 100_000L,
+        )
+        assertTrue(NotchMusicTimeoutPolicy.shouldDisplayMusic(resumed, t0 + 100_000L))
+
+        val ended = resumed.copy(active = false, isPlaying = false)
+        assertFalse(NotchMusicTimeoutPolicy.shouldDisplayMusic(ended, t0 + 100_001L))
+    }
+
+    @Test
+    fun prefersPlayingSessionOverRecentlyPausedSession() {
+        val now = 20_000_000L
+        val recentlyPausedSpotify = NotchMediaState(
+            active = true,
+            isPlaying = false,
+            title = "Paused Song",
+            packageName = "com.spotify.music",
+            pausedSinceWallMs = now - 5_000L,
+            lastUpdatedWallMs = now - 5_000L,
+        )
+        val playingYouTube = NotchMediaState(
+            active = true,
+            isPlaying = true,
+            title = "Playing Video",
+            packageName = "com.google.android.youtube",
+            pausedSinceWallMs = 0L,
+            lastUpdatedWallMs = now - 20_000L,
+        )
+        val expiredPausedChrome = NotchMediaState(
+            active = true,
+            isPlaying = false,
+            title = "Expired",
+            packageName = "com.android.chrome",
+            pausedSinceWallMs = now - 95_000L,
+            lastUpdatedWallMs = now - 95_000L,
+        )
+
+        val picked = NotchMusicTimeoutPolicy.selectPreferredSession(
+            listOf(recentlyPausedSpotify, playingYouTube, expiredPausedChrome),
+            now,
+        )
+        assertEquals("com.google.android.youtube", picked?.packageName)
+
+        // When nothing is playing, pick the non-expired most recent paused session
+        val pickedPausedOnly = NotchMusicTimeoutPolicy.selectPreferredSession(
+            listOf(recentlyPausedSpotify, expiredPausedChrome),
+            now,
+        )
+        assertEquals("com.spotify.music", pickedPausedOnly?.packageName)
+
+        // When all paused sessions expired past 90s, return null
+        val pickedExpired = NotchMusicTimeoutPolicy.selectPreferredSession(
+            listOf(expiredPausedChrome),
+            now,
+        )
+        assertNull(pickedExpired)
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Action Queue Deduplication & Last-Write-Wins Reconciliation
+    // ------------------------------------------------------------------
+
+    @Test
+    fun actionQueueDeduplicatesActionIdAndCollapsesTaskTogglesLww() {
+        val a1 = NotchActionItem(
+            actionId = "act-1",
+            type = "tick_task",
+            taskId = 42L,
+            completed = true,
+            clientTsMs = 1_000L,
+        )
+        val a2 = NotchActionItem(
+            actionId = "act-2",
+            type = "tick_task",
+            taskId = 42L,
+            completed = false,
+            clientTsMs = 2_000L,
+        )
+        val focusAct = NotchActionItem(
+            actionId = "act-3",
+            type = "focus_start",
+            durationMinutes = 25,
+            sessionId = "s-1",
+            clientTsMs = 1_500L,
+        )
+
+        var queue = emptyList<NotchActionItem>()
+        queue = NotchActionQueueEngine.enqueue(queue, a1)
+        // Duplicate actionId ignored
+        queue = NotchActionQueueEngine.enqueue(queue, a1.copy(completed = false))
+        assertEquals(1, queue.size)
+        assertTrue(queue[0].completed)
+
+        // Interleave focus action + newer toggle on same taskId -> older tick replaced, sorted chronologically
+        queue = NotchActionQueueEngine.enqueue(queue, focusAct)
+        queue = NotchActionQueueEngine.enqueue(queue, a2)
+
+        assertEquals(2, queue.size)
+        assertEquals("act-3", queue[0].actionId)
+        assertEquals("act-2", queue[1].actionId)
+        assertFalse(queue[1].completed)
+
+        // Out-of-order older tick must not overwrite newer tick
+        val staleTick = NotchActionItem(
+            actionId = "act-stale",
+            type = "tick_task",
+            taskId = 42L,
+            completed = true,
+            clientTsMs = 1_200L,
+        )
+        val afterStale = NotchActionQueueEngine.enqueue(queue, staleTick)
+        // Only act-2 matches task 42 with clientTsMs > 1_200L, wait: verify enqueue keeps act-2 as newest
+        val tasks = listOf(NotchTaskItem(id = 42L, title = "Task 42", completed = false, updatedAtMs = 500L))
+        val reconciled = NotchActionQueueEngine.applySnapshotWithPendingActions(tasks, afterStale)
+        assertFalse(reconciled[0].completed)
+        assertEquals(2_000L, reconciled[0].updatedAtMs)
+    }
+
+    @Test
+    fun applySnapshotRespectsNewerSnapshotTimestampOverStaleQueuedTick() {
+        val snapshot = listOf(
+            NotchTaskItem(id = 10L, title = "App edited later", completed = true, updatedAtMs = 5_000L),
+            NotchTaskItem(id = 11L, title = "Notch edited later", completed = false, updatedAtMs = 1_000L),
+        )
+        val pending = listOf(
+            NotchActionItem(actionId = "q1", type = "tick_task", taskId = 10L, completed = false, clientTsMs = 3_000L),
+            NotchActionItem(actionId = "q2", type = "tick_task", taskId = 11L, completed = true, clientTsMs = 4_000L),
+        )
+
+        val result = NotchActionQueueEngine.applySnapshotWithPendingActions(snapshot, pending)
+        assertTrue(result[0].completed)
+        assertEquals(5_000L, result[0].updatedAtMs)
+        assertTrue(result[1].completed)
+        assertEquals(4_000L, result[1].updatedAtMs)
+    }
+}

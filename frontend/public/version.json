@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.12",
-  "latestVersionCode": 10112,
-  "latestVersion": "1.1.12",
-  "version": "1.1.12",
-  "versionName": "1.1.12",
-  "versionCode": 10112,
-  "buildNumber": 10112,
+  "latestVersionName": "1.1.13",
+  "latestVersionCode": 10113,
+  "latestVersion": "1.1.13",
+  "version": "1.1.13",
+  "versionName": "1.1.13",
+  "versionCode": 10113,
+  "buildNumber": 10113,
   "minSupportedVersionCode": 10112,
   "minNativeVersion": "1.1.12",
-  "apkFileName": "Focentia-1.1.12.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.12.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.12.apk",
+  "apkFileName": "Focentia-1.1.13.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.13.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.13.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.12.apk",
-  "sha256": "dcf8ca1515cc6121779e67fd15546e9f2abfe56f01f2b70fe5467fa829130552",
-  "sizeBytes": 66040328,
-  "sizeMB": 62.98,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.13.apk",
+  "sha256": "f8a1080e5f92fbca852a86519d29009334d2e7584bf6aa9a359684a6c95fc889",
+  "sizeBytes": 66124744,
+  "sizeMB": 63.06,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-11",
+  "releaseDate": "2026-12-14",
   "changelog": [
-    "নিচের নেভিগেশন বার ও + মেনু কিছুটা উপরে তোলা হয়েছে যাতে জেসচার বারের সাথে পর্যাপ্ত জায়গা থাকে; ড্যাশবোর্ডের গ্রিটিং অটো-ফিট ও নিকনেম ইনপুট ২০ অক্ষরে সীমিত করা হয়েছে; + মেনু থেকে অ্যালার্ট ও প্রোফাইল সরিয়ে লেআউট পরিচ্ছন্ন করা হয়েছে"
+    "Android-এ নতুন Focentia Notch ভাসমান পিল ও প্যানেল যুক্ত করা হয়েছে (আজকের টাস্ক, ফোকাস ও টাইমার, Glory মুড এবং ঐচ্ছিক মিউজিক কন্ট্রোল); Android-এ অ্যাপ ছাড়লেও ফোকাস টাইমার আর অটো-পজ হবে না"
   ],
   "releaseNotes": [
-    "নিচের নেভিগেশন বার ও + মেনু কিছুটা উপরে তোলা হয়েছে যাতে জেসচার বারের সাথে পর্যাপ্ত জায়গা থাকে; ড্যাশবোর্ডের গ্রিটিং অটো-ফিট ও নিকনেম ইনপুট ২০ অক্ষরে সীমিত করা হয়েছে; + মেনু থেকে অ্যালার্ট ও প্রোফাইল সরিয়ে লেআউট পরিচ্ছন্ন করা হয়েছে"
+    "Android-এ নতুন Focentia Notch ভাসমান পিল ও প্যানেল যুক্ত করা হয়েছে (আজকের টাস্ক, ফোকাস ও টাইমার, Glory মুড এবং ঐচ্ছিক মিউজিক কন্ট্রোল); Android-এ অ্যাপ ছাড়লেও ফোকাস টাইমার আর অটো-পজ হবে না"
   ]
 }

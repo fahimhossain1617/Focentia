@@ -162,7 +162,6 @@ if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   const forbiddenManifestPatterns = [
     { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService' },
-    { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
     { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
     { token: 'RECEIVE_SMS', label: 'RECEIVE_SMS' },
     { token: 'READ_SMS', label: 'READ_SMS' },
@@ -170,6 +169,20 @@ if (fs.existsSync(mergedManifestPath)) {
   for (const check of forbiddenManifestPatterns) {
     if (mergedXml.includes(check.token)) {
       console.error(`[APK Release] Forbidden release manifest declaration found: ${check.label} (${check.token})`);
+      process.exit(1);
+    }
+  }
+  // Allow BIND_NOTIFICATION_LISTENER_SERVICE ONLY on .notch.MediaSessionListenerService <service>, never as <uses-permission>
+  const listenerMatches = [...mergedXml.matchAll(/BIND_NOTIFICATION_LISTENER_SERVICE/g)];
+  if (listenerMatches.length > 0) {
+    const serviceTags = [...mergedXml.matchAll(/<service\b[\s\S]*?>/g)].map((m) => m[0]);
+    const validListenerTags = serviceTags.filter(
+      (tag) =>
+        /android:name="[^"]*\.notch\.MediaSessionListenerService"/.test(tag) &&
+        /android:permission="android\.permission\.BIND_NOTIFICATION_LISTENER_SERVICE"/.test(tag)
+    );
+    if (validListenerTags.length === 0 || validListenerTags.length !== listenerMatches.length) {
+      console.error('[APK Release] Unapproved BIND_NOTIFICATION_LISTENER_SERVICE declaration found in merged manifest!');
       process.exit(1);
     }
   }
