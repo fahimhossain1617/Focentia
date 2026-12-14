@@ -12,6 +12,29 @@ data class NotchConfig(
     val verticalOffsetDp: Int = 4,
     val language: String = "en",
     val accentHex: String = "#5B8DEF",
+    /** "light" | "dark" */
+    val themeMode: String = "light",
+    /** "small" | "medium" | "large" */
+    val pillSize: String = PILL_SIZE_SMALL,
+    val weatherCity: String = "",
+    val weatherLat: Double = Double.NaN,
+    val weatherLon: Double = Double.NaN,
+    /** Optional user-chosen custom focus duration saved from the app's Focus screen (0 = none). */
+    val customFocusMinutes: Int = 0,
+) {
+    companion object {
+        const val PILL_SIZE_SMALL = "small"
+        const val PILL_SIZE_MEDIUM = "medium"
+        const val PILL_SIZE_LARGE = "large"
+    }
+}
+
+data class NotchWeatherSnapshot(
+    val city: String = "",
+    val tempC: Int = 0,
+    val symbolCode: String = "",
+    val fetchedAtMs: Long = 0L,
+    val valid: Boolean = false,
 )
 
 data class NotchFocusState(
@@ -49,12 +72,14 @@ data class NotchTaskItem(
 
 data class NotchActionItem(
     val actionId: String,
-    /** "tick_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" */
+    /** "tick_task" | "add_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" */
     val type: String,
     val taskId: Long = 0L,
     val completed: Boolean = false,
     val durationMinutes: Int = 0,
     val taskTitle: String = "",
+    val taskTime: String = "",
+    val taskDate: String = "",
     val sessionId: String = "",
     val startedAtWallMs: Long = 0L,
     val endsAtWallMs: Long = 0L,
@@ -62,21 +87,8 @@ data class NotchActionItem(
     val clientTsMs: Long = 0L,
 )
 
-data class NotchMediaState(
-    val active: Boolean = false,
-    val isPlaying: Boolean = false,
-    val title: String = "",
-    val artist: String = "",
-    val packageName: String = "",
-    val appName: String = "",
-    val canPrev: Boolean = false,
-    val canPlayPause: Boolean = true,
-    val canNext: Boolean = false,
-    val pausedSinceWallMs: Long = 0L,
-    val lastUpdatedWallMs: Long = 0L,
-)
-
 enum class NotchTab {
+    HOME,
     TASKS,
     FOCUS,
     TIMER,
@@ -101,11 +113,19 @@ object NotchJsonCodec {
         put("verticalOffsetDp", cfg.verticalOffsetDp)
         put("language", if (cfg.language == "bn") "bn" else "en")
         put("accentHex", cfg.accentHex)
+        put("themeMode", if (cfg.themeMode == "dark") "dark" else "light")
+        put("pillSize", sanitizePillSize(cfg.pillSize))
+        put("weatherCity", cfg.weatherCity)
+        if (!cfg.weatherLat.isNaN()) put("weatherLat", cfg.weatherLat)
+        if (!cfg.weatherLon.isNaN()) put("weatherLon", cfg.weatherLon)
+        put("customFocusMinutes", cfg.customFocusMinutes.coerceIn(0, 720))
     }
 
     fun configFromJson(obj: JSONObject): NotchConfig {
         val rawAccent = obj.optString("accentHex", "#5B8DEF").trim()
         val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else "#5B8DEF"
+        val lat = if (obj.has("weatherLat") && !obj.isNull("weatherLat")) obj.optDouble("weatherLat", Double.NaN) else Double.NaN
+        val lon = if (obj.has("weatherLon") && !obj.isNull("weatherLon")) obj.optDouble("weatherLon", Double.NaN) else Double.NaN
         return NotchConfig(
             enabled = obj.optBoolean("enabled", false),
             showGlory = obj.optBoolean("showGlory", true),
@@ -115,8 +135,36 @@ object NotchJsonCodec {
             verticalOffsetDp = obj.optInt("verticalOffsetDp", 4).coerceIn(-8, 40),
             language = if (obj.optString("language", "en") == "bn") "bn" else "en",
             accentHex = safeAccent,
+            themeMode = if (obj.optString("themeMode", "light") == "dark") "dark" else "light",
+            pillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL)),
+            weatherCity = obj.optString("weatherCity", "").trim(),
+            weatherLat = lat,
+            weatherLon = lon,
+            customFocusMinutes = obj.optInt("customFocusMinutes", 0).coerceIn(0, 720),
         )
     }
+
+    fun sanitizePillSize(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.PILL_SIZE_MEDIUM -> NotchConfig.PILL_SIZE_MEDIUM
+        NotchConfig.PILL_SIZE_LARGE -> NotchConfig.PILL_SIZE_LARGE
+        else -> NotchConfig.PILL_SIZE_SMALL
+    }
+
+    fun weatherToJson(snap: NotchWeatherSnapshot): JSONObject = JSONObject().apply {
+        put("city", snap.city)
+        put("tempC", snap.tempC)
+        put("symbolCode", snap.symbolCode)
+        put("fetchedAtMs", snap.fetchedAtMs)
+        put("valid", snap.valid)
+    }
+
+    fun weatherFromJson(obj: JSONObject): NotchWeatherSnapshot = NotchWeatherSnapshot(
+        city = obj.optString("city", "").trim(),
+        tempC = obj.optInt("tempC", 0),
+        symbolCode = obj.optString("symbolCode", "").trim(),
+        fetchedAtMs = obj.optLong("fetchedAtMs", 0L),
+        valid = obj.optBoolean("valid", false),
+    )
 
     fun focusToJson(state: NotchFocusState): JSONObject = JSONObject().apply {
         put("mode", state.mode)
@@ -201,6 +249,8 @@ object NotchJsonCodec {
                     put("completed", a.completed)
                     put("durationMinutes", a.durationMinutes)
                     put("taskTitle", a.taskTitle)
+                    put("taskTime", a.taskTime)
+                    put("taskDate", a.taskDate)
                     put("sessionId", a.sessionId)
                     put("startedAtWallMs", a.startedAtWallMs)
                     put("endsAtWallMs", a.endsAtWallMs)
@@ -227,6 +277,8 @@ object NotchJsonCodec {
                     completed = obj.optBoolean("completed", false),
                     durationMinutes = obj.optInt("durationMinutes", 0),
                     taskTitle = obj.optString("taskTitle", "").trim(),
+                    taskTime = obj.optString("taskTime", "").trim(),
+                    taskDate = obj.optString("taskDate", "").trim(),
                     sessionId = obj.optString("sessionId", "").trim(),
                     startedAtWallMs = obj.optLong("startedAtWallMs", 0L),
                     endsAtWallMs = obj.optLong("endsAtWallMs", 0L),

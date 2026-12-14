@@ -240,4 +240,111 @@ class NotchEngineTest {
         assertTrue(result[1].completed)
         assertEquals(4_000L, result[1].updatedAtMs)
     }
+
+    @Test
+    fun addTaskActionMergesOptimisticallyWithoutDuplicatesAndSupportsTicks() {
+        val snapshot = listOf(
+            NotchTaskItem(id = 1L, title = "Existing task", time = "09:00", date = "2026-12-15", completed = false, updatedAtMs = 1_000L)
+        )
+        val addAct = NotchActionItem(
+            actionId = "add-1",
+            type = "add_task",
+            taskId = 99L,
+            taskTitle = "Read Deep Work",
+            taskTime = "18:30",
+            taskDate = "2026-12-15",
+            clientTsMs = 2_000L,
+        )
+        val tickNewAct = NotchActionItem(
+            actionId = "tick-99",
+            type = "tick_task",
+            taskId = 99L,
+            completed = true,
+            clientTsMs = 3_000L,
+        )
+
+        var queue = emptyList<NotchActionItem>()
+        queue = NotchActionQueueEngine.enqueue(queue, addAct)
+        queue = NotchActionQueueEngine.enqueue(queue, addAct.copy(actionId = "add-dup"))
+        queue = NotchActionQueueEngine.enqueue(queue, tickNewAct)
+
+        val merged = NotchActionQueueEngine.applySnapshotWithPendingActions(snapshot, queue)
+        assertEquals(2, merged.size)
+        val added = merged.first { it.id == 99L }
+        assertEquals("Read Deep Work", added.title)
+        assertEquals("18:30", added.time)
+        assertTrue(added.completed)
+
+        // Once the app round-trips task 99 in snapshot, pending add_task does not duplicate it
+        val roundTripped = NotchActionQueueEngine.applySnapshotWithPendingActions(merged, queue)
+        assertEquals(2, roundTripped.size)
+    }
+
+    @Test
+    fun motivationHas30MessagesRotatesDailyAndIdlePromptNeverSaysZeroTasks() {
+        assertEquals(30, NotchMotivation.DEEP_WORK_MESSAGES.size)
+        val day1 = epoch(2026, 12, 15, 10, 0)
+        val day1Later = epoch(2026, 12, 15, 21, 0)
+        val day2 = epoch(2026, 12, 16, 10, 0)
+
+        assertEquals(
+            NotchMotivation.getDailyMessage(day1, isBn = false, zone = tzDhaka),
+            NotchMotivation.getDailyMessage(day1Later, isBn = false, zone = tzDhaka),
+        )
+        assertTrue(
+            NotchMotivation.getDailyMessage(day1, isBn = false, zone = tzDhaka) !=
+                NotchMotivation.getDailyMessage(day2, isBn = false, zone = tzDhaka)
+        )
+        assertTrue(NotchMotivation.getDailyMessage(day1, isBn = true, zone = tzDhaka).isNotBlank())
+
+        for (slot in 0 until 12) {
+            val t = day1 + slot * 20L * 60_000L
+            val en = NotchMotivation.getIdlePillPrompt(t, isBn = false)
+            val bn = NotchMotivation.getIdlePillPrompt(t, isBn = true)
+            assertFalse(en.contains("0 task", ignoreCase = true))
+            assertFalse(bn.contains("০ কাজ"))
+        }
+    }
+
+    @Test
+    fun weatherCachePolicyAndMetNorwayParsing() {
+        val cfg = NotchConfig(weatherCity = "Dhaka", weatherLat = 23.81, weatherLon = 90.41)
+        val t0 = 1_700_000_000_000L
+        assertTrue(NotchWeatherService.shouldRefresh(null, cfg, t0))
+        assertFalse(NotchWeatherService.shouldRefresh(null, NotchConfig(weatherCity = ""), t0))
+
+        val sampleJson = """
+            {"properties":{"timeseries":[{"data":{"instant":{"details":{"air_temperature":27.6}},"next_1_hours":{"summary":{"symbol_code":"partlycloudy_day"}}}}]}}
+        """.trimIndent()
+        val parsed = NotchWeatherService.parseMetNorwayCompactJson("Dhaka", sampleJson, t0)
+        assertTrue(parsed != null && parsed.valid)
+        assertEquals(28, parsed!!.tempC)
+        assertEquals("Partly cloudy", NotchWeatherService.formatCondition(parsed.symbolCode, isBn = false))
+        assertEquals("আংশিক মেঘলা", NotchWeatherService.formatCondition(parsed.symbolCode, isBn = true))
+
+        assertFalse(NotchWeatherService.shouldRefresh(parsed, cfg, t0 + 30L * 60_000L))
+        assertTrue(NotchWeatherService.shouldRefresh(parsed, cfg, t0 + 61L * 60_000L))
+        assertTrue(NotchWeatherService.isCacheUsable(parsed, cfg, t0 + 2L * 60L * 60_000L))
+    }
+
+    @Test
+    fun configCodecRoundTripsV2Fields() {
+        val orig = NotchConfig(
+            enabled = true,
+            themeMode = "dark",
+            pillSize = NotchConfig.PILL_SIZE_MEDIUM,
+            weatherCity = "Dhaka",
+            weatherLat = 23.8103,
+            weatherLon = 90.4125,
+            customFocusMinutes = 40,
+            language = "bn",
+            accentHex = "#3B82F6",
+        )
+        val roundTrip = NotchJsonCodec.configFromJson(NotchJsonCodec.configToJson(orig))
+        assertEquals(orig.themeMode, roundTrip.themeMode)
+        assertEquals(orig.pillSize, roundTrip.pillSize)
+        assertEquals(orig.weatherCity, roundTrip.weatherCity)
+        assertEquals(orig.customFocusMinutes, roundTrip.customFocusMinutes)
+        assertEquals(orig.language, roundTrip.language)
+    }
 }

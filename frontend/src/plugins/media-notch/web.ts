@@ -40,8 +40,15 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
   async setThemeAndLang(_options: {
     accentHex: string;
     language: "en" | "bn";
+    themeMode?: "light" | "dark";
   }): Promise<{ saved: boolean }> {
     return { saved: false };
+  }
+
+  async setCustomFocusMinutes(_options: {
+    minutes: number;
+  }): Promise<{ saved: boolean; minutes: number }> {
+    return { saved: false, minutes: 0 };
   }
 
   async setTasksSnapshot(_options: {

@@ -18,11 +18,26 @@ export interface NotchStrings {
   showFocusTitle: string;
   showFocusDesc: string;
 
+  sizeTitle: string;
+  sizeDesc: string;
+  sizeSmall: string;
+  sizeMedium: string;
+  sizeLarge: string;
+
   positionTitle: string;
   positionDesc: string;
   previewBtn: string;
   previewActive: string;
-  previewPillTasks: string;
+  previewPillIdle: string;
+
+  weatherTitle: string;
+  weatherDesc: string;
+  weatherPlaceholder: string;
+  weatherSaveBtn: string;
+  weatherClearBtn: string;
+  weatherSavedToast: string;
+  weatherClearedToast: string;
+  weatherCreditNote: string;
 
   permissionsTitle: string;
   allowBtn: string;
@@ -43,7 +58,7 @@ export interface NotchStrings {
 const EN: NotchStrings = {
   navLabel: "Notch",
   pageTitle: "Focentia Notch",
-  pageDesc: "A calm floating pill near the camera cutout for tasks, focus, and timer.",
+  pageDesc: "A calm glassy floating pill near the camera cutout for home, tasks, focus, and timer.",
   webOnlyTitle: "Available in the Android app",
   webOnlyDesc: "Install the Focentia Android app to use the floating Notch overlay over other apps.",
   enableTitle: "Enable Notch",
@@ -54,17 +69,32 @@ const EN: NotchStrings = {
   showGloryTitle: "Show Glory face",
   showGloryDesc: "Display Glory's face and focus progress ring in the pill",
   gloryMoveTitle: "Glory movement",
-  gloryMoveDesc: "Subtle blinking, glances, and mood reactions",
+  gloryMoveDesc: "Lively glances, blinking, breathing, and mood reactions",
   showTasksTitle: "Show tasks",
-  showTasksDesc: "View and tick off today's tasks from the expanded notch",
+  showTasksDesc: "View, add, and complete today's tasks inside the notch",
   showFocusTitle: "Show focus & timer",
   showFocusDesc: "Control active focus sessions, countdown, and stopwatch",
+
+  sizeTitle: "Pill size",
+  sizeDesc: "Choose how compact the collapsed pill appears",
+  sizeSmall: "Small",
+  sizeMedium: "Medium",
+  sizeLarge: "Large",
 
   positionTitle: "Vertical position",
   positionDesc: "Adjust how far below the status bar the pill sits",
   previewBtn: "Preview on screen",
   previewActive: "Previewing...",
-  previewPillTasks: "3 tasks",
+  previewPillIdle: "Ready?",
+
+  weatherTitle: "Weather city",
+  weatherDesc: "Optional city for Home weather (no location permission needed)",
+  weatherPlaceholder: "Type a city (e.g. Dhaka, Chattogram, London)",
+  weatherSaveBtn: "Save",
+  weatherClearBtn: "Hide",
+  weatherSavedToast: "Weather city saved.",
+  weatherClearedToast: "Weather hidden from Notch.",
+  weatherCreditNote: "Uses MET Norway (refreshes at most hourly when opened; hidden offline).",
 
   permissionsTitle: "Permissions",
   allowBtn: "Allow",
@@ -85,7 +115,7 @@ const EN: NotchStrings = {
 const BN: NotchStrings = {
   navLabel: "নচ (Notch)",
   pageTitle: "Focentia নচ",
-  pageDesc: "ক্যামেরা কাটআউটের নিচে টাস্ক, ফোকাস ও টাইমারের শান্ত ফ্লোটিং পিল।",
+  pageDesc: "ক্যামেরা কাটআউটের নিচে হোম, টাস্ক, ফোকাস ও টাইমারের মসৃণ গ্লাসি ফ্লোটিং পিল।",
   webOnlyTitle: "Android অ্যাপে উপলব্ধ",
   webOnlyDesc: "অন্য অ্যাপের উপরে ফ্লোটিং নচ ব্যবহার করতে Focentia-র Android অ্যাপটি ইনস্টল করুন।",
   enableTitle: "নচ চালু করুন",
@@ -96,17 +126,32 @@ const BN: NotchStrings = {
   showGloryTitle: "Glory-র মুখ দেখান",
   showGloryDesc: "পিলে Glory-র মুখ ও ফোকাস প্রগ্রেস রিং দেখান",
   gloryMoveTitle: "Glory-র নড়াচড়া",
-  gloryMoveDesc: "চোখ পিটপিট করা, এদিক-ওদিক তাকানো ও মুডের অভিব্যক্তি",
+  gloryMoveDesc: "চোখ পিটপিট, এদিক-ওদিক তাকানো, শ্বাস ও মুডের অভিব্যক্তি",
   showTasksTitle: "টাস্ক দেখান",
-  showTasksDesc: "নচ বড় করে আজকের কাজগুলো দেখুন ও টিক দিন",
+  showTasksDesc: "নচের ভেতর থেকেই আজকের কাজ দেখুন, যোগ করুন ও সম্পন্ন করুন",
   showFocusTitle: "ফোকাস ও টাইমার দেখান",
   showFocusDesc: "ফোকাস সেশন, কাউন্টডাউন ও স্টপওয়াচ নিয়ন্ত্রণ করুন",
+
+  sizeTitle: "পিলের সাইজ",
+  sizeDesc: "ছোট অবস্থায় পিলটি কতটা কমপ্যাক্ট হবে তা ঠিক করুন",
+  sizeSmall: "ছোট",
+  sizeMedium: "মাঝারি",
+  sizeLarge: "বড়",
 
   positionTitle: "উপর-নিচ অবস্থান",
   positionDesc: "স্ট্যাটাস বার থেকে নচটি কতটা নিচে থাকবে তা ঠিক করুন",
   previewBtn: "স্ক্রিনে প্রিভিউ দেখুন",
   previewActive: "প্রিভিউ চলছে...",
-  previewPillTasks: "৩ কাজ",
+  previewPillIdle: "চলো শুরু করি",
+
+  weatherTitle: "আবহাওয়ার শহর",
+  weatherDesc: "হোম ট্যাবে আবহাওয়া দেখাতে শহর বেছে নিন বা লিখুন (লোকেশন অনুমতি লাগে না)",
+  weatherPlaceholder: "শহরের নাম লিখুন (যেমন: Dhaka, Sylhet, London)",
+  weatherSaveBtn: "সেভ",
+  weatherClearBtn: "লুকান",
+  weatherSavedToast: "আবহাওয়ার শহর সেভ হয়েছে।",
+  weatherClearedToast: "নচ থেকে আবহাওয়া লুকানো হয়েছে।",
+  weatherCreditNote: "তথ্যসূত্র: MET Norway (প্যানেল খুললে ঘণ্টায় সর্বোচ্চ একবার আপডেট হয়; অফলাইনে লুকানো থাকে)।",
 
   permissionsTitle: "অনুমতিসমূহ",
   allowBtn: "অনুমতি দিন",

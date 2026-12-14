@@ -7,16 +7,19 @@ import {
   isAndroidNotchSupported,
   notchBridge,
   readLiveAccentHex,
+  resolveEffectiveThemeMode,
 } from "./notchBridge";
 import type { NotchActionItem, NotchTaskItem } from "./types";
 
 /**
- * Headless bridge keeping Android Notch synchronized with today's tasks, theme/language,
- * pending native actions (tick, focus start/done), and deep-link routes.
+ * Headless bridge keeping Android Notch V2 synchronized with today's tasks,
+ * Light/Dark theme + accent + language, pending native actions (add_task, tick_task,
+ * focus start/done), and all Quick Access deep-link routes.
  */
 export function NotchSyncController() {
   const {
     state,
+    addTask,
     updateTask,
     startFocusSession,
     endFocusSession,
@@ -57,10 +60,27 @@ export function NotchSyncController() {
       if (processedActionIdsRef.current.has(action.actionId)) return;
       processedActionIdsRef.current.add(action.actionId);
 
-      // Cap memory growth
       if (processedActionIdsRef.current.size > 400) {
         const first = processedActionIdsRef.current.values().next().value;
         if (first) processedActionIdsRef.current.delete(first);
+      }
+
+      if (action.type === "add_task" && action.taskId && action.taskTitle?.trim()) {
+        const alreadyExists = (tasksRef.current || []).some((t) => t.id === action.taskId);
+        if (!alreadyExists) {
+          const targetDate = action.taskDate?.trim() || getLocalDateString();
+          addTask({
+            id: action.taskId,
+            name: action.taskTitle.trim(),
+            title: action.taskTitle.trim(),
+            time: (action.taskTime || "").trim(),
+            targetDate,
+            date: targetDate,
+            completed: false,
+            status: "not_started",
+          });
+        }
+        return;
       }
 
       if (action.type === "tick_task" && action.taskId) {
@@ -112,7 +132,7 @@ export function NotchSyncController() {
         }
       }
     },
-    [endFocusSession, startFocusSession, state.lang, updateTask]
+    [addTask, endFocusSession, startFocusSession, state.lang, updateTask]
   );
 
   const drainActions = useCallback(async () => {
@@ -148,27 +168,60 @@ export function NotchSyncController() {
         navigateTo("planner");
         return;
       }
-      if (route === "focus") {
+      if (route === "blocker") {
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem("focusforge_focus_open_blocker", "true");
+          } catch {}
+          window.dispatchEvent(new CustomEvent("focusforge:open_blocker"));
+        }
         navigateTo("focus");
+        return;
+      }
+      if (route === "focus_custom") {
+        navigateTo("focus");
+        return;
+      }
+      const directRoutes = new Set([
+        "planner",
+        "focus",
+        "tasks",
+        "mind",
+        "diary",
+        "learning",
+        "ai-agent",
+        "today",
+      ]);
+      if (directRoutes.has(route)) {
+        navigateTo(route);
       }
     },
     [navigateTo]
   );
 
-  // Sync tasks snapshot whenever tasks change
   useEffect(() => {
     pushTasksSnapshot();
   }, [state.tasks, pushTasksSnapshot]);
 
-  // Sync theme accent & language
+  // Sync resolved Light/Dark theme, accent & language immediately
   useEffect(() => {
     if (!isAndroid) return;
-    const lang: "en" | "bn" = state.lang === "bn" ? "bn" : "en";
-    const accent = readLiveAccentHex(state.theme?.mode);
-    void notchBridge.setThemeAndLang(accent, lang);
+    const pushTheme = () => {
+      const lang: "en" | "bn" = state.lang === "bn" ? "bn" : "en";
+      const themeMode = resolveEffectiveThemeMode(state.theme?.mode);
+      const accent = readLiveAccentHex(state.theme?.mode);
+      void notchBridge.setThemeAndLang(accent, lang, themeMode);
+    };
+    pushTheme();
+
+    if (state.theme?.mode === "system" && typeof window !== "undefined" && window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      mq.addEventListener("change", pushTheme);
+      return () => mq.removeEventListener("change", pushTheme);
+    }
   }, [isAndroid, state.lang, state.theme?.mode, state.theme?.accent]);
 
-  // Midnight day rollover check so today's task snapshot stays fresh
+  // Midnight day rollover check
   useEffect(() => {
     if (!isAndroid) return;
     const id = setInterval(() => {

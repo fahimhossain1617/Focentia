@@ -232,13 +232,74 @@ object NotchTimerMath {
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         return hour >= 23 || hour < 5
     }
+
+    fun formatHomeClock(nowWallMs: Long, isBn: Boolean, zone: TimeZone = TimeZone.getDefault()): Pair<String, String> {
+        val cal = Calendar.getInstance(zone).apply { timeInMillis = nowWallMs }
+        val h24 = cal.get(Calendar.HOUR_OF_DAY)
+        val min = cal.get(Calendar.MINUTE)
+        val h12 = if (h24 % 12 == 0) 12 else h24 % 12
+        val digits = String.format(Locale.US, "%d:%02d", h12, min)
+        val period = if (isBn) {
+            when {
+                h24 in 4..11 -> "সকাল"
+                h24 in 12..15 -> "দুপুর"
+                h24 in 16..18 -> "বিকাল"
+                else -> "রাত"
+            }
+        } else {
+            if (h24 >= 12) "PM" else "AM"
+        }
+        return localizeDigits(digits, isBn) to period
+    }
+
+    fun formatHomeDate(nowWallMs: Long, isBn: Boolean, zone: TimeZone = TimeZone.getDefault()): String {
+        val cal = Calendar.getInstance(zone).apply { timeInMillis = nowWallMs }
+        val dow = cal.get(Calendar.DAY_OF_WEEK)
+        val dom = cal.get(Calendar.DAY_OF_MONTH)
+        val month = cal.get(Calendar.MONTH)
+        return if (isBn) {
+            val days = arrayOf("", "রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার")
+            val months = arrayOf(
+                "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+                "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"
+            )
+            "${days[dow]}, ${toBanglaDigits(dom.toString())} ${months[month]}"
+        } else {
+            val days = arrayOf("", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+            val months = arrayOf(
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+            )
+            "${days[dow]}, ${months[month]} $dom"
+        }
+    }
+
+    fun formatDurationChip(minutes: Int, isBn: Boolean): String {
+        val safe = minutes.coerceAtLeast(1)
+        val h = safe / 60
+        val m = safe % 60
+        return if (isBn) {
+            when {
+                h > 0 && m > 0 -> "${toBanglaDigits(h.toString())}ঘ ${toBanglaDigits(m.toString())}মি"
+                h > 0 -> "${toBanglaDigits(h.toString())}ঘ"
+                else -> "${toBanglaDigits(m.toString())} মি"
+            }
+        } else {
+            when {
+                h > 0 && m > 0 -> "${h}h ${m}m"
+                h > 0 -> "${h}h"
+                else -> "${m}m"
+            }
+        }
+    }
 }
 
 /**
  * Pure Kotlin queue engine ensuring:
  * 1) No duplicate actionIds.
  * 2) Last-write-wins collapse for repeated toggles on the same taskId.
- * 3) Stable chronological ordering by clientTsMs.
+ * 3) Optimistic inclusion of pending `add_task` items without duplicates.
+ * 4) Stable chronological ordering by clientTsMs.
  */
 object NotchActionQueueEngine {
 
@@ -252,6 +313,8 @@ object NotchActionQueueEngine {
                     it.taskId == incoming.taskId &&
                     it.clientTsMs <= incoming.clientTsMs
             }
+        } else if (incoming.type == "add_task" && incoming.taskId != 0L) {
+            existing.filterNot { it.type == "add_task" && it.taskId == incoming.taskId }
         } else {
             existing
         }
@@ -263,6 +326,29 @@ object NotchActionQueueEngine {
         pendingActions: List<NotchActionItem>,
     ): List<NotchTaskItem> {
         if (pendingActions.isEmpty()) return snapshotTasks
+
+        val merged = snapshotTasks.toMutableList()
+        val existingIds = HashSet<Long>(snapshotTasks.size)
+        for (t in snapshotTasks) existingIds.add(t.id)
+
+        // Append pending add_task items that have not yet round-tripped from the app
+        for (action in pendingActions) {
+            if (action.type == "add_task" && action.taskId != 0L && action.taskTitle.isNotBlank()) {
+                if (existingIds.add(action.taskId)) {
+                    merged.add(
+                        NotchTaskItem(
+                            id = action.taskId,
+                            title = action.taskTitle.trim(),
+                            time = action.taskTime.trim(),
+                            date = action.taskDate.trim(),
+                            completed = false,
+                            updatedAtMs = action.clientTsMs,
+                        )
+                    )
+                }
+            }
+        }
+
         val latestTickByTask = HashMap<Long, NotchActionItem>()
         for (action in pendingActions) {
             if (action.type == "tick_task" && action.taskId != 0L) {
@@ -272,7 +358,7 @@ object NotchActionQueueEngine {
                 }
             }
         }
-        return snapshotTasks.map { task ->
+        return merged.map { task ->
             val pending = latestTickByTask[task.id]
             if (pending != null && pending.clientTsMs >= task.updatedAtMs) {
                 task.copy(completed = pending.completed, updatedAtMs = pending.clientTsMs)

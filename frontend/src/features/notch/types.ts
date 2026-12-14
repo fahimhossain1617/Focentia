@@ -1,3 +1,6 @@
+export type NotchPillSize = "small" | "medium" | "large";
+export type NotchThemeMode = "light" | "dark";
+
 export interface NotchConfig {
   enabled: boolean;
   showGlory: boolean;
@@ -7,6 +10,12 @@ export interface NotchConfig {
   verticalOffsetDp: number;
   language: "en" | "bn";
   accentHex: string;
+  themeMode: NotchThemeMode;
+  pillSize: NotchPillSize;
+  weatherCity: string;
+  weatherLat?: number;
+  weatherLon?: number;
+  customFocusMinutes: number;
 }
 
 export type NotchMode =
@@ -42,6 +51,7 @@ export interface NotchActionItem {
   actionId: string;
   type:
     | "tick_task"
+    | "add_task"
     | "focus_start"
     | "focus_pause"
     | "focus_resume"
@@ -50,6 +60,8 @@ export interface NotchActionItem {
   completed: boolean;
   durationMinutes: number;
   taskTitle: string;
+  taskTime?: string;
+  taskDate?: string;
   sessionId: string;
   startedAtWallMs: number;
   endsAtWallMs: number;
@@ -74,6 +86,10 @@ export function createDefaultNotchConfig(): NotchConfig {
     verticalOffsetDp: 4,
     language: "en",
     accentHex: "#5B8DEF",
+    themeMode: "light",
+    pillSize: "small",
+    weatherCity: "",
+    customFocusMinutes: 0,
   };
 }
 

@@ -466,7 +466,10 @@ export default function FocusPage() {
     setHoursInputStr(String(validH));
     const total = validH * 60 + customMinutes;
     timer.setPreset(total);
-    if (total > 0) setShowDurationError(false);
+    if (total > 0) {
+      setShowDurationError(false);
+      void notchBridge.setCustomFocusMinutes(total);
+    }
   };
 
   const handleCustomMinutesChange = (m: number) => {
@@ -475,8 +478,25 @@ export default function FocusPage() {
     setMinutesInputStr(String(validM));
     const total = customHours * 60 + validM;
     timer.setPreset(total);
-    if (total > 0) setShowDurationError(false);
+    if (total > 0) {
+      setShowDurationError(false);
+      void notchBridge.setCustomFocusMinutes(total);
+    }
   };
+
+  // Open App Blocker directly when routed from Notch Quick Access
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (sessionStorage.getItem("focusforge_focus_open_blocker") === "true") {
+        sessionStorage.removeItem("focusforge_focus_open_blocker");
+        setShowBlockerSettings(true);
+      }
+    } catch {}
+    const onOpenBlocker = () => setShowBlockerSettings(true);
+    window.addEventListener("focusforge:open_blocker", onOpenBlocker);
+    return () => window.removeEventListener("focusforge:open_blocker", onOpenBlocker);
+  }, []);
 
   // Register focus lock with AppContext to intercept sidebar/global navigation ONLY while focus is active
   useEffect(() => {

@@ -13,8 +13,8 @@ import android.view.animation.DecelerateInterpolator
 import kotlin.math.roundToInt
 
 /**
- * Native large rolling-digit display matching Focentia's RollingDigit.tsx.
- * Each numeric digit animates smoothly along a vertical 0..9 strip.
+ * Native rolling-digit display matching Focentia's theme tokens (Light & Dark).
+ * Uses soft tinted digit wells with no harsh borders.
  */
 class NotchRollingDigitsView(context: Context) : View(context) {
 
@@ -24,25 +24,27 @@ class NotchRollingDigitsView(context: Context) : View(context) {
     private val digitAnimators = arrayOfNulls<ValueAnimator>(8)
 
     private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(18, 255, 255, 255)
-    }
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = dp(1).toFloat()
-        color = Color.argb(30, 255, 255, 255)
+        color = Color.argb(18, 34, 58, 94)
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = Color.parseColor("#111827")
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
     private val colonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#9CA3AF")
+        color = Color.parseColor("#52627A")
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
     private val boxRect = RectF()
     private var isBn: Boolean = false
+
+    fun applyPalette(palette: NotchPalette) {
+        boxPaint.color = palette.softTint
+        textPaint.color = palette.textPrimary
+        colonPaint.color = palette.textMuted
+        invalidate()
+    }
 
     fun setDisplay(formattedHhMmSs: String, banglaDigits: Boolean) {
         isBn = banglaDigits
@@ -62,7 +64,7 @@ class NotchRollingDigitsView(context: Context) : View(context) {
                     } else {
                         val startVal = digitPositions[i]
                         digitAnimators[i] = ValueAnimator.ofFloat(startVal, target.toFloat()).apply {
-                            duration = 210L
+                            duration = 200L
                             interpolator = DecelerateInterpolator()
                             addUpdateListener { anim ->
                                 digitPositions[i] = anim.animatedValue as Float
@@ -78,8 +80,8 @@ class NotchRollingDigitsView(context: Context) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val desiredW = dp(248)
-        val desiredH = dp(48)
+        val desiredW = dp(240)
+        val desiredH = dp(44)
         setMeasuredDimension(
             resolveSize(desiredW, widthMeasureSpec),
             resolveSize(desiredH, heightMeasureSpec)
@@ -100,15 +102,14 @@ class NotchRollingDigitsView(context: Context) : View(context) {
         val h = height.toFloat()
         if (w <= 10f || h <= 10f) return
 
-        // Layout: 6 digit boxes + 2 colon slots ("HH:MM:SS")
         val colonW = w * 0.055f
-        val gap = w * 0.014f
+        val gap = w * 0.016f
         val boxW = ((w - colonW * 2f - gap * 7f) / 6f).coerceAtLeast(10f)
         val boxH = (h - dp(2)).coerceAtLeast(24f)
         val top = (h - boxH) / 2f
-        val radius = dp(8).toFloat()
+        val radius = dp(10).toFloat()
 
-        textPaint.textSize = (boxH * 0.56f).coerceIn(sp(16f), sp(26f))
+        textPaint.textSize = (boxH * 0.56f).coerceIn(sp(15f), sp(24f))
         colonPaint.textSize = textPaint.textSize
         val fm = textPaint.fontMetrics
         val baselineOffset = -(fm.ascent + fm.descent) / 2f
@@ -122,7 +123,6 @@ class NotchRollingDigitsView(context: Context) : View(context) {
             } else {
                 boxRect.set(cursorX, top, cursorX + boxW, top + boxH)
                 canvas.drawRoundRect(boxRect, radius, radius, boxPaint)
-                canvas.drawRoundRect(boxRect, radius, radius, borderPaint)
 
                 canvas.save()
                 canvas.clipRect(boxRect)
