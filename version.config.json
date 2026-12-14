@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.12",
-  "versionCode": 10112,
-  "minNativeVersion": "1.1.12",
+  "versionName": "1.1.13",
+  "versionCode": 10113,
+  "minNativeVersion": "1.1.13",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "নিচের নেভিগেশন বার ও + মেনু কিছুটা উপরে তোলা হয়েছে যাতে জেসচার বারের সাথে পর্যাপ্ত জায়গা থাকে; ড্যাশবোর্ডের গ্রিটিং অটো-ফিট ও নিকনেম ইনপুট ২০ অক্ষরে সীমিত করা হয়েছে; + মেনু থেকে অ্যালার্ট ও প্রোফাইল সরিয়ে লেআউট পরিচ্ছন্ন করা হয়েছে"
+    "Splash animation-এর 240টি frame একই quality, resolution ও timing রেখে WebP করা হয়েছে; APK size উল্লেখযোগ্যভাবে কমেছে"
   ]
 }
