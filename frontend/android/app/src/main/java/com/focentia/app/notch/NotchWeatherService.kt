@@ -7,7 +7,9 @@ import android.net.NetworkCapabilities
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -17,27 +19,32 @@ import kotlin.math.roundToInt
  * Terms compliance (CC BY 4.0, commercial use permitted):
  * - HTTPS only
  * - Identifying User-Agent header with app name, version, and website
- * - Strictly cached for >= 1 hour; only refreshes when panel opens and city is configured
- * - Zero location permission: uses user-selected city coordinates (curated list or Android Geocoder)
+ * - Strictly cached and respects MET Norway Expires / Cache-Control max-age headers (>= 1 hour)
+ * - Defaults to Dhaka if no city is configured; zero location permission
+ * - Offline: returns the last cached snapshot for the configured city
  */
 object NotchWeatherService {
 
-    const val CACHE_TTL_MS = 60L * 60_000L
+    const val MIN_CACHE_TTL_MS = 60L * 60_000L
     private const val USER_AGENT = "Focentia/1.1.14 (https://focentia.vercel.app)"
     private val executor = Executors.newSingleThreadExecutor()
 
     @Volatile
     private var inFlight: Boolean = false
 
+    fun effectiveCity(cfg: NotchConfig): String =
+        cfg.weatherCity.trim().ifEmpty { NotchConfig.DEFAULT_WEATHER_CITY }
+
     fun shouldRefresh(
         cached: NotchWeatherSnapshot?,
         cfg: NotchConfig,
         nowWallMs: Long,
     ): Boolean {
-        if (cfg.weatherCity.isBlank()) return false
+        val city = effectiveCity(cfg)
         if (cached == null || !cached.valid) return true
-        if (!cached.city.equals(cfg.weatherCity, ignoreCase = true)) return true
-        return (nowWallMs - cached.fetchedAtMs) >= CACHE_TTL_MS
+        if (!cached.city.equals(city, ignoreCase = true)) return true
+        val expiryBoundary = maxOf(cached.fetchedAtMs + MIN_CACHE_TTL_MS, cached.expiresAtMs)
+        return nowWallMs >= expiryBoundary
     }
 
     fun isCacheUsable(
@@ -45,10 +52,11 @@ object NotchWeatherService {
         cfg: NotchConfig,
         nowWallMs: Long,
     ): Boolean {
-        if (cfg.weatherCity.isBlank() || cached == null || !cached.valid) return false
-        if (!cached.city.equals(cfg.weatherCity, ignoreCase = true)) return false
-        // Allow stale cache up to 6 hours if offline, otherwise refresh hourly when online
-        return (nowWallMs - cached.fetchedAtMs) < 6L * 60L * 60_000L
+        if (cached == null || !cached.valid) return false
+        val city = effectiveCity(cfg)
+        if (!cached.city.equals(city, ignoreCase = true)) return false
+        // Always usable (including offline fallback showing last known value)
+        return cached.fetchedAtMs <= nowWallMs + 60_000L
     }
 
     fun refreshIfNeeded(
@@ -57,7 +65,7 @@ object NotchWeatherService {
         onUpdated: () -> Unit,
     ) {
         val cfg = store.loadConfig()
-        if (cfg.weatherCity.isBlank()) return
+        val city = effectiveCity(cfg)
         val now = System.currentTimeMillis()
         val cached = store.loadWeatherCache()
         if (!shouldRefresh(cached, cfg, now)) return
@@ -67,10 +75,10 @@ object NotchWeatherService {
         inFlight = true
         executor.execute {
             try {
-                val coords = resolveCoordinates(context, cfg)
+                val coords = resolveCoordinates(context, cfg, city)
                 if (coords != null) {
                     val (lat, lon) = coords
-                    val snap = fetchFromMetNorway(cfg.weatherCity, lat, lon, System.currentTimeMillis())
+                    val snap = fetchFromMetNorway(city, lat, lon, System.currentTimeMillis())
                     if (snap != null && snap.valid) {
                         store.saveWeatherCache(snap)
                         onUpdated()
@@ -84,7 +92,16 @@ object NotchWeatherService {
     }
 
     @Suppress("DEPRECATION")
-    private fun resolveCoordinates(context: Context, cfg: NotchConfig): Pair<Double, Double>? {
+    private fun resolveCoordinates(
+        context: Context,
+        cfg: NotchConfig,
+        city: String,
+    ): Pair<Double, Double>? {
+        if (city.equals(NotchConfig.DEFAULT_WEATHER_CITY, ignoreCase = true) &&
+            (cfg.weatherLat.isNaN() || cfg.weatherLon.isNaN())
+        ) {
+            return NotchConfig.DEFAULT_WEATHER_LAT to NotchConfig.DEFAULT_WEATHER_LON
+        }
         if (!cfg.weatherLat.isNaN() && !cfg.weatherLon.isNaN() &&
             cfg.weatherLat in -90.0..90.0 && cfg.weatherLon in -180.0..180.0
         ) {
@@ -93,7 +110,7 @@ object NotchWeatherService {
         return try {
             if (!Geocoder.isPresent()) return null
             val geocoder = Geocoder(context, Locale.ENGLISH)
-            val list = geocoder.getFromLocationName(cfg.weatherCity, 1)
+            val list = geocoder.getFromLocationName(city, 1)
             val first = list?.firstOrNull() ?: return null
             first.latitude to first.longitude
         } catch (_: Throwable) {
@@ -113,22 +130,56 @@ object NotchWeatherService {
         val conn = (url.openConnection() as? HttpURLConnection) ?: return null
         return try {
             conn.requestMethod = "GET"
-            conn.connectTimeout = 6000
-            conn.readTimeout = 6000
+            conn.connectTimeout = 7000
+            conn.readTimeout = 7000
             conn.setRequestProperty("User-Agent", USER_AGENT)
             conn.setRequestProperty("Accept", "application/json")
             if (conn.responseCode !in 200..299) return null
+            val expiresAt = parseExpiryMs(
+                cacheControl = conn.getHeaderField("Cache-Control"),
+                expiresHeader = conn.getHeaderField("Expires"),
+                nowWallMs = nowWallMs
+            )
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            parseMetNorwayCompactJson(city, body, nowWallMs)
+            parseMetNorwayCompactJson(city, body, nowWallMs, expiresAt)
         } finally {
             conn.disconnect()
         }
+    }
+
+    fun parseExpiryMs(
+        cacheControl: String?,
+        expiresHeader: String?,
+        nowWallMs: Long,
+    ): Long {
+        val minExpiry = nowWallMs + MIN_CACHE_TTL_MS
+        if (!cacheControl.isNullOrBlank()) {
+            val match = Regex("max-age=(\\d+)").find(cacheControl.lowercase(Locale.US))
+            val sec = match?.groupValues?.getOrNull(1)?.toLongOrNull()
+            if (sec != null && sec > 0L) {
+                return maxOf(minExpiry, nowWallMs + sec * 1000L)
+            }
+        }
+        if (!expiresHeader.isNullOrBlank()) {
+            try {
+                val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("GMT")
+                }
+                val parsed = fmt.parse(expiresHeader)?.time
+                if (parsed != null && parsed > minExpiry) {
+                    return parsed
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return minExpiry
     }
 
     fun parseMetNorwayCompactJson(
         city: String,
         rawJson: String,
         nowWallMs: Long,
+        expiresAtMs: Long = nowWallMs + MIN_CACHE_TTL_MS,
     ): NotchWeatherSnapshot? {
         return try {
             val root = JSONObject(rawJson)
@@ -155,6 +206,7 @@ object NotchWeatherService {
                 tempC = tempC,
                 symbolCode = symbol,
                 fetchedAtMs = nowWallMs,
+                expiresAtMs = maxOf(expiresAtMs, nowWallMs + MIN_CACHE_TTL_MS),
                 valid = true,
             )
         } catch (_: Throwable) {
@@ -162,22 +214,19 @@ object NotchWeatherService {
         }
     }
 
-    fun formatCondition(symbolCode: String, isBn: Boolean): String {
+    fun formatCondition(symbolCode: String, tempC: Int, isBn: Boolean): String {
         val base = symbolCode.lowercase(Locale.US)
             .removeSuffix("_day")
             .removeSuffix("_night")
             .removeSuffix("_polartwilight")
         return when {
-            base.contains("thunder") -> if (isBn) "বজ্রবৃষ্টি" else "Thunderstorm"
-            base.contains("heavyrain") -> if (isBn) "ভারী বৃষ্টি" else "Heavy rain"
-            base.contains("lightrain") -> if (isBn) "হালকা বৃষ্টি" else "Light rain"
+            base.contains("thunder") -> if (isBn) "বজ্রবৃষ্টি" else "Storm"
             base.contains("rain") -> if (isBn) "বৃষ্টি" else "Rain"
-            base.contains("snow") || base.contains("sleet") -> if (isBn) "তুষারপাত" else "Snow"
+            base.contains("snow") || base.contains("sleet") -> if (isBn) "তুষার" else "Snow"
             base.contains("fog") -> if (isBn) "কুয়াশা" else "Foggy"
-            base == "clearsky" -> if (isBn) "পরিষ্কার" else "Clear"
-            base == "fair" -> if (isBn) "রোদেলা" else "Fair"
-            base == "partlycloudy" -> if (isBn) "আংশিক মেঘলা" else "Partly cloudy"
-            base == "cloudy" -> if (isBn) "মেঘলা" else "Cloudy"
+            base.contains("cloudy") -> if (isBn) "মেঘলা" else "Cloudy"
+            tempC >= 32 -> if (isBn) "গরম" else "Hot"
+            tempC <= 16 -> if (isBn) "ঠান্ডা" else "Cold"
             else -> if (isBn) "স্বাভাবিক" else "Clear"
         }
     }

@@ -178,7 +178,23 @@ export function NotchSyncController() {
         navigateTo("focus");
         return;
       }
-      if (route === "focus_custom") {
+      if (route === "focus_custom" || route === "focus") {
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem("focusforge_focus_initial_tab", "focus");
+          } catch {}
+          window.dispatchEvent(new CustomEvent("focusforge:open_focus_tab", { detail: { tab: "focus" } }));
+        }
+        navigateTo("focus");
+        return;
+      }
+      if (route === "focus_timer") {
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem("focusforge_focus_initial_tab", "timer");
+          } catch {}
+          window.dispatchEvent(new CustomEvent("focusforge:open_focus_tab", { detail: { tab: "timer" } }));
+        }
         navigateTo("focus");
         return;
       }

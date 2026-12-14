@@ -16,9 +16,9 @@ data class NotchConfig(
     val themeMode: String = "light",
     /** "small" | "medium" | "large" */
     val pillSize: String = PILL_SIZE_SMALL,
-    val weatherCity: String = "",
-    val weatherLat: Double = Double.NaN,
-    val weatherLon: Double = Double.NaN,
+    val weatherCity: String = DEFAULT_WEATHER_CITY,
+    val weatherLat: Double = DEFAULT_WEATHER_LAT,
+    val weatherLon: Double = DEFAULT_WEATHER_LON,
     /** Optional user-chosen custom focus duration saved from the app's Focus screen (0 = none). */
     val customFocusMinutes: Int = 0,
 ) {
@@ -26,6 +26,9 @@ data class NotchConfig(
         const val PILL_SIZE_SMALL = "small"
         const val PILL_SIZE_MEDIUM = "medium"
         const val PILL_SIZE_LARGE = "large"
+        const val DEFAULT_WEATHER_CITY = "Dhaka"
+        const val DEFAULT_WEATHER_LAT = 23.8103
+        const val DEFAULT_WEATHER_LON = 90.4125
     }
 }
 
@@ -34,6 +37,7 @@ data class NotchWeatherSnapshot(
     val tempC: Int = 0,
     val symbolCode: String = "",
     val fetchedAtMs: Long = 0L,
+    val expiresAtMs: Long = 0L,
     val valid: Boolean = false,
 )
 
@@ -89,13 +93,18 @@ data class NotchActionItem(
 
 enum class NotchTab {
     HOME,
-    TASKS,
     FOCUS,
     TIMER,
 }
 
 enum class NotchGloryMood {
     IDLE,
+    ATTENTIVE,
+    THINKING,
+    HAPPY,
+    EXCITED,
+    PROUD,
+    SUCCESS,
     FOCUS,
     TASK_COMPLETED,
     SLEEPY,
@@ -137,9 +146,10 @@ object NotchJsonCodec {
             accentHex = safeAccent,
             themeMode = if (obj.optString("themeMode", "light") == "dark") "dark" else "light",
             pillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL)),
-            weatherCity = obj.optString("weatherCity", "").trim(),
-            weatherLat = lat,
-            weatherLon = lon,
+            weatherCity = obj.optString("weatherCity", NotchConfig.DEFAULT_WEATHER_CITY).trim()
+                .ifEmpty { NotchConfig.DEFAULT_WEATHER_CITY },
+            weatherLat = if (lat.isNaN()) NotchConfig.DEFAULT_WEATHER_LAT else lat,
+            weatherLon = if (lon.isNaN()) NotchConfig.DEFAULT_WEATHER_LON else lon,
             customFocusMinutes = obj.optInt("customFocusMinutes", 0).coerceIn(0, 720),
         )
     }
@@ -155,6 +165,7 @@ object NotchJsonCodec {
         put("tempC", snap.tempC)
         put("symbolCode", snap.symbolCode)
         put("fetchedAtMs", snap.fetchedAtMs)
+        put("expiresAtMs", snap.expiresAtMs)
         put("valid", snap.valid)
     }
 
@@ -163,6 +174,7 @@ object NotchJsonCodec {
         tempC = obj.optInt("tempC", 0),
         symbolCode = obj.optString("symbolCode", "").trim(),
         fetchedAtMs = obj.optLong("fetchedAtMs", 0L),
+        expiresAtMs = obj.optLong("expiresAtMs", 0L),
         valid = obj.optBoolean("valid", false),
     )
 
