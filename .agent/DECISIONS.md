@@ -3123,3 +3123,21 @@
   3. **True In-App APK Download & Installer (`ApkUpdateInstaller.kt`, `UpdateService.ts`, `UpdatePopup.tsx`, `FocentiaNativePlugin.kt`):** Added streaming APK downloader with HTTP `Range` resume, full SHA-256 verification before `FileProvider` install intent, `ACTION_MANAGE_UNKNOWN_APP_SOURCES` settings flow + `handleOnResume` auto-resume, launch + 30s-cooldown foreground checks against `https://focentia.vercel.app/version.json`, and `nativeBuildNumber` vs server `versionCode` comparison.
   4. **Distraction Blocker Hardening (`FocusPage.tsx`, `StopwatchTimer.tsx`, `InstalledAppsProvider.kt`, `FocentiaBlockerService.kt`, `BlockScreenViewFactory.kt`):** Synced pause/resume states, protected incoming/active cellular calls (`AudioManager.MODE_RINGTONE`/`MODE_IN_CALL` + `InCallService` package discovery), fixed 300ms debounce so active overlays stay locked, added post-reboot `FocusNotificationHelper` sync & timer-expiry cleanup, and added `GloryMotivationBag` non-repeating Bangla warnings.
   5. **Release Packaging (`v1.1.3`, `versionCode: 10103`):** Restored `gradle-wrapper.properties` to `gradle-8.14.3-bin.zip`, built signed `Focentia-1.1.3.apk` (`64.67 MB`, `67813273` bytes, SHA-256 `3d65d6ab912bfcad2d3bd28e09c015faafa8f35cb0015c8e130654772fb8e068`), verified `apksigner` & `aapt dump permissions`, and ran full Part 3 production verification (noting `GEMINI_API_KEY` currently returns `401 ACCOUNT_STATE_INVALID` pending key replacement by owner).
+
+
+---
+
+## ADR-054: Focentia Notch Native Android Overlay, Shared Clock Timer & Optional Notification Listener Exception (`feat/focentia-notch`)
+
+- **Date:** December 15, 2026
+- **Status:** **IMPLEMENTED — PARTIAL VERIFICATION (JVM Unit Tests 25/25, TypeScript, ESLint, Next.js Build, Signed Preview `Focentia-1.1.12.apk` & `aapt` Audit Verified; Physical Android Phone Play Protect/Runtime & Owner Push Pending)**
+- **Context:**
+  - The user requested **Focentia Notch**, a native Dynamic Island-style Android overlay (`com.focentia.app`, no product flavors/no separate `notchtest` APK) providing collapsed pill + compact panel access to today's tasks, Focus presets/controls, Countdown/Stopwatch Timer, Glory moods, Open App deep-link, and optional Music controls, while ensuring leaving Focentia on Android never auto-pauses Focus.
+- **Decisions:**
+  1. **Single Release Variant + Approved Optional Listener Exception (`APK_DISTRIBUTION_RULES.md`, `PERMISSION_POLICY.md`, `RELEASE_RULES.md`, `build_apk_release.mjs`):**
+     - Kept `com.focentia.app` signed with locked release keystore (`7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`).
+     - Added `<service android:name=".notch.MediaSessionListenerService" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />` strictly on `<service>` (never `<uses-permission>`); `onNotificationPosted`/`onNotificationRemoved` are empty and media metadata stays purely in memory. Music mode & Notification Access are off by default behind an explicit consent disclosure.
+  2. **Native Keystore Encryption, Clock-Based Shared Timer & Background Focus Continuity:**
+     - `NotchCrypto` + `NotchStore` encrypt today's task snapshot and queued Notch actions at rest using Android Keystore (`AES/GCM/NoPadding`), wiped on logout/account switch (`AuthContext.tsx`).
+     - `NotchTimerMath` computes remaining/elapsed Focus & Timer values from wall clock timestamps (`startedAtWallMs`, `accumulatedPausedMs`, `durationMs`) rather than tick counters; removed Android-only `visibilitychange` auto-pause & early-exit modal in `FocusPage.tsx` (web stays unchanged).
+     - Verified with 9 unit tests in `NotchEngineTest.kt` + 16 in `BlockEngineTest.kt` (25/25 passing) and `aapt dump permissions` parity vs `backups/rollback-v1.1.12/Focentia-1.1.12.apk`.

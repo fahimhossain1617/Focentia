@@ -1,5 +1,6 @@
 package com.focentia.app;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -7,6 +8,9 @@ import android.webkit.WebView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import com.focentia.app.notch.MediaNotchPlugin;
+import com.focentia.app.notch.NotchEventBridge;
+import com.focentia.app.notch.NotchStore;
 import com.focentia.app.ota.ApkUpdateInstaller;
 import com.focentia.app.ota.OtaUpdateManager;
 import com.getcapacitor.BridgeActivity;
@@ -17,9 +21,11 @@ public class MainActivity extends BridgeActivity {
         // Reconcile pending OTA / native upgrade state BEFORE Capacitor Bridge reads serverBasePath
         OtaUpdateManager.INSTANCE.reconcileBeforeBridgeCreate(this);
         ApkUpdateInstaller.INSTANCE.cleanupInstalledOrStaleApks(this);
-        // Register local FocentiaNative plugin before BridgeActivity.onCreate
+        // Register local plugins before BridgeActivity.onCreate
         registerPlugin(FocentiaNativePlugin.class);
+        registerPlugin(MediaNotchPlugin.class);
         super.onCreate(savedInstanceState);
+        handleNotchRouteIntent(getIntent());
 
         // Arm 10-second rollback watchdog if booting into a newly applied OTA bundle
         OtaUpdateManager.INSTANCE.armBootWatchdogIfPending(this, this.bridge);
@@ -49,6 +55,24 @@ public class MainActivity extends BridgeActivity {
                 return insets;
             });
             ViewCompat.requestApplyInsets(webView);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotchRouteIntent(intent);
+    }
+
+    private void handleNotchRouteIntent(Intent intent) {
+        if (intent == null) return;
+        String route = intent.getStringExtra("notch_route");
+        if (route != null && !route.trim().isEmpty()) {
+            String trimmed = route.trim();
+            new NotchStore(this).setPendingRoute(trimmed);
+            NotchEventBridge.INSTANCE.notifyRouteRequested(trimmed);
+            intent.removeExtra("notch_route");
         }
     }
 }

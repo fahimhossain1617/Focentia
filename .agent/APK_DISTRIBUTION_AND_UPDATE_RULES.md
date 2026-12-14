@@ -35,16 +35,19 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
 - Serve `https://focentia.vercel.app/version.json` with `Cache-Control: no-cache, no-store, must-revalidate, max-age=0`.
 - Verify live headers on every deploy with `curl -I`.
 
-### Rule 5 — Permissions & Owner-Approved Special Declarations (Updated December 7, 2026)
+### Rule 5 — Permissions & Owner-Approved Special Declarations (Updated December 15, 2026)
 - **STRICTLY FORBIDDEN in `src/main/AndroidManifest.xml` & release APK:**
-  - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`, `BIND_DEVICE_ADMIN`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `SYSTEM_ALERT_WINDOW`, `QUERY_ALL_PACKAGES`, `PACKAGE_USAGE_STATS`, `ACCESS_NOTIFICATION_POLICY`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`.
-- **PERMITTED release permissions & services (Explicitly Approved by Owner on December 7, 2026):**
-  - Standard: `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`.
+  - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`, `BIND_DEVICE_ADMIN`, `BIND_ACCESSIBILITY_SERVICE`, `QUERY_ALL_PACKAGES`, `ACCESS_NOTIFICATION_POLICY`, and `<uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />`.
+- **PERMITTED release permissions & services (Explicitly Approved by Owner):**
+  - Standard: `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`.
   - Owner-Approved Special Declarations:
-    1. `FocentiaBlockerService` (`BIND_ACCESSIBILITY_SERVICE`, `canRetrieveWindowContent="false"`, package name + `TYPE_ACCESSIBILITY_OVERLAY` only) — Distraction Blocker.
-    2. `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Distraction Blocker keep-alive.
-    3. `android.permission.REQUEST_INSTALL_PACKAGES` — In-App APK Auto-Update via `FileProvider` after SHA-256 verification.
-- Before every build, inspect `frontend/android/app/src/main/AndroidManifest.xml` and `aapt dump permissions` and report the exact list to the owner. `frontend/scripts/build_apk_release.mjs` fails the build if any forbidden permission or service appears.
+    1. `android.permission.PACKAGE_USAGE_STATS` — Distraction Blocker foreground package detection (`UsageStatsManager`).
+    2. `android.permission.SYSTEM_ALERT_WINDOW` — Distraction Blocker and Focentia Notch overlays (`TYPE_APPLICATION_OVERLAY`).
+    3. `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — `FocentiaBlockerService` & `NotchService`.
+    4. `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Distraction Blocker keep-alive.
+    5. `android.permission.REQUEST_INSTALL_PACKAGES` — In-App APK Auto-Update via `FileProvider` after SHA-256 verification.
+    6. `MediaSessionListenerService` (`android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"` on `<service>` ONLY) — Owner-approved exception (December 15, 2026) for optional Music in Notch (`onNotificationPosted`/`onNotificationRemoved` empty, zero notification content read/stored/sent, off by default with disclosure).
+- Before every build, inspect `frontend/android/app/src/main/AndroidManifest.xml` and `aapt dump permissions` and report the exact list to the owner. `frontend/scripts/build_apk_release.mjs` fails the build if any forbidden permission or unapproved service appears.
 
 ### Rule 6 — Transparent `/download` Page Metadata & Automatic Sync
 - `frontend/src/config/release.config.json` and `frontend/public/version.json` MUST be updated automatically on every build/release from the single version source and computed directly from the final APK (exact Version, File size, SHA-256, permissions, and installation instructions including "Unknown sources").

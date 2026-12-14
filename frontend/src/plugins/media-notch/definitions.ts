@@ -1,0 +1,53 @@
+import type { PluginListenerHandle } from "@capacitor/core";
+import type {
+  NotchActionItem,
+  NotchConfig,
+  NotchFocusState,
+  NotchPermissionStatus,
+  NotchTaskItem,
+} from "../../features/notch/types";
+
+export interface MediaNotchPlugin {
+  getPermissions(): Promise<NotchPermissionStatus>;
+  openOverlaySettings(): Promise<{ opened: boolean }>;
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
+  openNotificationListenerSettings(): Promise<{ opened: boolean }>;
+  openAppInfo(): Promise<{ opened: boolean }>;
+
+  getConfig(): Promise<NotchConfig>;
+  setConfig(options: { config: NotchConfig }): Promise<{ saved: boolean }>;
+  setThemeAndLang(options: {
+    accentHex: string;
+    language: "en" | "bn";
+  }): Promise<{ saved: boolean }>;
+  setTasksSnapshot(options: {
+    tasks: NotchTaskItem[];
+    date: string;
+  }): Promise<{ saved: boolean; count: number }>;
+  setFocusState(options: { state: NotchFocusState }): Promise<{ saved: boolean }>;
+  getFocusState(): Promise<NotchFocusState>;
+  drainPendingActions(): Promise<{ actions: NotchActionItem[] }>;
+  clearUserData(): Promise<{ cleared: boolean }>;
+  previewNotch(options?: {
+    durationMs?: number;
+  }): Promise<{ shown: boolean; needsOverlay?: boolean }>;
+  stopPreview(): Promise<{ stopped: boolean }>;
+  consumePendingRoute(): Promise<{ route: string | null }>;
+
+  addListener(
+    eventName: "notchActionQueued",
+    listenerFunc: (action: NotchActionItem) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "notchFocusStateChanged",
+    listenerFunc: (state: NotchFocusState) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "notchPermissionChanged",
+    listenerFunc: (status: NotchPermissionStatus) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "openRouteFromNotch",
+    listenerFunc: (payload: { route: string }) => void
+  ): Promise<PluginListenerHandle>;
+}

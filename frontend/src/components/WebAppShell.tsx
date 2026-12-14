@@ -49,6 +49,7 @@ import PageErrorBoundary from "./ui/PageErrorBoundary";
 import SharedNoteStandaloneView from "./workspace/SharedNoteStandaloneView";
 import UpdatePopup from "./update/UpdatePopup";
 import { BlockerWatchdogBanner } from "../features/focus/blocker/BlockerWatchdogBanner";
+import { NotchSyncController } from "../features/notch/NotchSyncController";
 
 const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () => void }>> = {
   today: DashboardPage,
@@ -385,6 +386,7 @@ export default function WebAppShell() {
 
         {/* In-App GitHub-Driven OTA Update Popup */}
         <UpdatePopup />
+        <NotchSyncController />
       </div>
     </PageErrorBoundary>
   );

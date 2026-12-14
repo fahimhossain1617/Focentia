@@ -63,6 +63,7 @@ import { syncService } from "../../services/syncService";
 import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
 import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
+import NotchSettingsPage from "../../features/notch/NotchSettingsPage";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { subscribeUserToPush, getPushDiagnostics } from "../../utils/pushSubscription";
 import { useUpdate } from "../../hooks/useUpdate";
@@ -87,6 +88,7 @@ export type SettingsSubItem =
   // Preferences
   | "language" 
   | "theme" 
+  | "notch"
   | "about"
   // Support
   | "getting-started" 
@@ -1002,6 +1004,7 @@ export default function SettingsPage() {
       subItems: [
         { id: "language", label: t.settings.preferences.languageTitle },
         { id: "theme", label: t.settings.preferences.themeTitle },
+        { id: "notch", label: isBn ? "নচ (Notch)" : "Notch" },
         { id: "about", label: t.settings.about.title },
       ]
     },
@@ -2351,6 +2354,13 @@ export default function SettingsPage() {
             </div>
           </div>
         );
+      }
+
+      // ---------------------------------------------------------------------
+      // PREFERENCES > NOTCH
+      // ---------------------------------------------------------------------
+      case "notch": {
+        return <NotchSettingsPage />;
       }
 
       // ---------------------------------------------------------------------

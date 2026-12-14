@@ -1,0 +1,366 @@
+package com.focentia.app.notch
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.getcapacitor.JSArray
+import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
+import com.getcapacitor.Plugin
+import com.getcapacitor.PluginCall
+import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * MediaNotchPlugin
+ *
+ * Capacitor bridge for Focentia Notch (floating Dynamic Island overlay).
+ */
+@CapacitorPlugin(
+    name = "MediaNotch",
+    permissions = [
+        Permission(
+            alias = "notifications",
+            strings = [Manifest.permission.POST_NOTIFICATIONS]
+        )
+    ]
+)
+class MediaNotchPlugin : Plugin() {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val store by lazy { NotchStore(context) }
+    private var previewStopRunnable: Runnable? = null
+
+    override fun load() {
+        super.load()
+        NotchEventBridge.setListener(object : NotchEventBridge.Listener {
+            override fun onActionQueued(action: NotchActionItem) {
+                mainHandler.post {
+                    try {
+                        notifyListeners(
+                            "notchActionQueued",
+                            JSObject.fromJSONObject(
+                                NotchJsonCodec.actionsToJsonArray(listOf(action)).getJSONObject(0)
+                            )
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            override fun onFocusStateChanged(state: NotchFocusState) {
+                mainHandler.post {
+                    try {
+                        notifyListeners(
+                            "notchFocusStateChanged",
+                            JSObject.fromJSONObject(NotchJsonCodec.focusToJson(state))
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            override fun onPermissionChanged() {
+                mainHandler.post {
+                    try {
+                        notifyListeners("notchPermissionChanged", buildPermissionsPayload())
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            override fun onRouteRequested(route: String) {
+                mainHandler.post {
+                    try {
+                        notifyListeners("openRouteFromNotch", JSObject().put("route", route))
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+        })
+        NotchService.syncServiceState(context)
+    }
+
+    override fun handleOnResume() {
+        super.handleOnResume()
+        try {
+            notifyListeners("notchPermissionChanged", buildPermissionsPayload())
+            val state = store.loadFocusState()
+            notifyListeners(
+                "notchFocusStateChanged",
+                JSObject.fromJSONObject(NotchJsonCodec.focusToJson(state))
+            )
+            NotchService.syncServiceState(context)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun handleOnDestroy() {
+        NotchEventBridge.setListener(null)
+        mainHandler.removeCallbacksAndMessages(null)
+        super.handleOnDestroy()
+    }
+
+    @PluginMethod
+    fun getPermissions(call: PluginCall) {
+        try {
+            call.resolve(buildPermissionsPayload())
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_PERMS", err.message ?: "Failed to read permissions")
+        }
+    }
+
+    @PluginMethod
+    fun openOverlaySettings(call: PluginCall) {
+        try {
+            val intent = NotchPermissionsHelper.buildOverlayIntent(context)
+            val opened = launchIntent(intent)
+            if (opened) {
+                val isBn = store.loadConfig().language == "bn"
+                showToast(
+                    if (isBn) "Focentia খুঁজে 'Display over other apps' চালু করুন"
+                    else "Find Focentia and allow Display over other apps"
+                )
+            }
+            call.resolve(JSObject().put("opened", opened))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_OVERLAY", err.message ?: "Failed to open overlay settings")
+        }
+    }
+
+    @PluginMethod
+    fun requestNotificationPermission(call: PluginCall) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                val granted = NotchPermissionsHelper.hasNotificationsPermission(context)
+                call.resolve(JSObject().put("granted", granted))
+                return
+            }
+            if (getPermissionState("notifications") == PermissionState.GRANTED ||
+                NotchPermissionsHelper.hasNotificationsPermission(context)
+            ) {
+                call.resolve(JSObject().put("granted", true))
+                return
+            }
+            requestPermissionForAlias("notifications", call, "notificationsCallback")
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_NOTIF", err.message ?: "Failed to request notification permission")
+        }
+    }
+
+    @PermissionCallback
+    private fun notificationsCallback(call: PluginCall) {
+        val granted = NotchPermissionsHelper.hasNotificationsPermission(context)
+        notifyListeners("notchPermissionChanged", buildPermissionsPayload())
+        NotchService.syncServiceState(context)
+        call.resolve(JSObject().put("granted", granted))
+    }
+
+    @PluginMethod
+    fun openNotificationListenerSettings(call: PluginCall) {
+        try {
+            val opened = launchIntent(NotchPermissionsHelper.buildNotificationListenerIntent())
+            if (opened) {
+                val isBn = store.loadConfig().language == "bn"
+                showToast(
+                    if (isBn) "Focentia খুঁজে Notification access চালু করুন"
+                    else "Find Focentia and allow Notification access"
+                )
+            }
+            call.resolve(JSObject().put("opened", opened))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_LISTENER", err.message ?: "Failed to open notification listener settings")
+        }
+    }
+
+    @PluginMethod
+    fun openAppInfo(call: PluginCall) {
+        try {
+            val opened = launchIntent(NotchPermissionsHelper.buildAppInfoIntent(context))
+            call.resolve(JSObject().put("opened", opened))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_APP_INFO", err.message ?: "Failed to open App info")
+        }
+    }
+
+    @PluginMethod
+    fun getConfig(call: PluginCall) {
+        try {
+            val cfg = store.loadConfig()
+            call.resolve(JSObject.fromJSONObject(NotchJsonCodec.configToJson(cfg)))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_GET_CFG", err.message ?: "Failed to load notch config")
+        }
+    }
+
+    @PluginMethod
+    fun setConfig(call: PluginCall) {
+        try {
+            val raw = call.getObject("config") ?: call.data ?: JSONObject()
+            val cfg = NotchJsonCodec.configFromJson(raw)
+            store.saveConfig(cfg)
+            NotchService.syncServiceState(context)
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_SET_CFG", err.message ?: "Failed to save notch config")
+        }
+    }
+
+    @PluginMethod
+    fun setThemeAndLang(call: PluginCall) {
+        try {
+            val prev = store.loadConfig()
+            val rawAccent = call.getString("accentHex")?.trim().orEmpty()
+            val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else prev.accentHex
+            val lang = if (call.getString("language") == "bn") "bn" else "en"
+            store.saveConfig(prev.copy(accentHex = safeAccent, language = lang))
+            NotchService.syncServiceState(context)
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_THEME", err.message ?: "Failed to update theme/language")
+        }
+    }
+
+    @PluginMethod
+    fun setTasksSnapshot(call: PluginCall) {
+        try {
+            val arr = call.getArray("tasks") ?: JSONArray()
+            val dateStr = call.getString("date")?.trim().orEmpty()
+                .ifEmpty { NotchTimerMath.todayDateString(System.currentTimeMillis()) }
+            val parsed = NotchJsonCodec.tasksFromJsonArray(arr)
+            store.saveTasksSnapshot(parsed, dateStr)
+            NotchService.instance?.refreshOverlay(previewMode = false)
+            call.resolve(JSObject().put("saved", true).put("count", parsed.size))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_TASKS", err.message ?: "Failed to save task snapshot")
+        }
+    }
+
+    @PluginMethod
+    fun setFocusState(call: PluginCall) {
+        try {
+            val raw = call.getObject("state") ?: call.data ?: JSONObject()
+            val state = NotchJsonCodec.focusFromJson(raw)
+            store.saveFocusState(state, syncToBlocker = true)
+            NotchService.instance?.refreshOverlay(previewMode = false)
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_FOCUS", err.message ?: "Failed to save focus state")
+        }
+    }
+
+    @PluginMethod
+    fun getFocusState(call: PluginCall) {
+        try {
+            val state = store.loadFocusState()
+            call.resolve(JSObject.fromJSONObject(NotchJsonCodec.focusToJson(state)))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_GET_FOCUS", err.message ?: "Failed to load focus state")
+        }
+    }
+
+    @PluginMethod
+    fun drainPendingActions(call: PluginCall) {
+        try {
+            val actions = store.drainPendingActions()
+            val jsArr = JSArray()
+            val rawArr = NotchJsonCodec.actionsToJsonArray(actions)
+            for (i in 0 until rawArr.length()) {
+                jsArr.put(JSObject.fromJSONObject(rawArr.getJSONObject(i)))
+            }
+            call.resolve(JSObject().put("actions", jsArr))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_DRAIN", err.message ?: "Failed to drain actions")
+        }
+    }
+
+    @PluginMethod
+    fun clearUserData(call: PluginCall) {
+        try {
+            store.clearUserScopedData()
+            NotchService.instance?.refreshOverlay(previewMode = false)
+            call.resolve(JSObject().put("cleared", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_CLEAR", err.message ?: "Failed to clear user data")
+        }
+    }
+
+    @PluginMethod
+    fun previewNotch(call: PluginCall) {
+        try {
+            val durationMs = (call.getInt("durationMs") ?: 3500).coerceIn(1000, 10000).toLong()
+            if (!NotchPermissionsHelper.hasOverlayPermission(context)) {
+                call.resolve(JSObject().put("shown", false).put("needsOverlay", true))
+                return
+            }
+            previewStopRunnable?.let { mainHandler.removeCallbacks(it) }
+            NotchService.syncServiceState(context, preview = true)
+            val stopTask = Runnable {
+                NotchService.syncServiceState(context, preview = false)
+            }
+            previewStopRunnable = stopTask
+            mainHandler.postDelayed(stopTask, durationMs)
+            call.resolve(JSObject().put("shown", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_PREVIEW", err.message ?: "Failed to preview notch")
+        }
+    }
+
+    @PluginMethod
+    fun stopPreview(call: PluginCall) {
+        previewStopRunnable?.let { mainHandler.removeCallbacks(it) }
+        previewStopRunnable = null
+        NotchService.syncServiceState(context, preview = false)
+        call.resolve(JSObject().put("stopped", true))
+    }
+
+    @PluginMethod
+    fun consumePendingRoute(call: PluginCall) {
+        val route = store.consumePendingRoute()
+        call.resolve(JSObject().put("route", route ?: JSObject.NULL))
+    }
+
+    private fun buildPermissionsPayload(): JSObject {
+        val status = NotchPermissionsHelper.getStatus(context)
+        return JSObject().apply {
+            put("overlay", status.overlay)
+            put("notifications", status.notifications)
+            put("notificationAccess", status.notificationAccess)
+            put("sdkInt", status.sdkInt)
+            put("manufacturer", status.manufacturer)
+        }
+    }
+
+    private fun launchIntent(intent: Intent): Boolean {
+        return try {
+            val host = activity ?: context
+            if (activity == null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(context.packageManager) != null) {
+                host.startActivity(intent)
+                true
+            } else {
+                false
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun showToast(text: String) {
+        mainHandler.post {
+            try {
+                Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+}

@@ -152,17 +152,31 @@ export default function PlannerPage() {
 
     window.addEventListener("focusforge:open_planner_date", handleOpenDate);
 
+    const handleOpenAddFromNotch = () => {
+      const today = formatLocalDate(new Date());
+      setSelectedDateStr(today);
+      setCurrentDate(parseLocalDate(today));
+      setShowAddTaskModal(true);
+    };
+    window.addEventListener("focusforge:open_planner_add", handleOpenAddFromNotch);
+
     // Check sessionStorage on mount
     const savedDate = sessionStorage.getItem("focusforge_planner_selected_date");
     const shouldOpenDrawer = sessionStorage.getItem("focusforge_planner_open_drawer");
+    const shouldOpenAdd = sessionStorage.getItem("focusforge_planner_open_add");
     if (savedDate) {
       applySelectedDate(savedDate, shouldOpenDrawer === "true");
       sessionStorage.removeItem("focusforge_planner_selected_date");
       sessionStorage.removeItem("focusforge_planner_open_drawer");
     }
+    if (shouldOpenAdd === "true") {
+      sessionStorage.removeItem("focusforge_planner_open_add");
+      handleOpenAddFromNotch();
+    }
 
     return () => {
       window.removeEventListener("focusforge:open_planner_date", handleOpenDate);
+      window.removeEventListener("focusforge:open_planner_add", handleOpenAddFromNotch);
     };
   }, []);
   

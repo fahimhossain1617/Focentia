@@ -37,7 +37,9 @@ import { motion } from "framer-motion";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import StopwatchTimer from "../focus/StopwatchTimer";
+import { Capacitor } from "@capacitor/core";
 import { BlockerPage } from "../../features/focus/blocker/BlockerPage";
+import { notchBridge } from "../../features/notch/notchBridge";
 import { SetupSheet } from "../../features/focus/blocker/SetupSheet";
 import { AppPickerSheet } from "../../features/focus/blocker/AppPickerSheet";
 import { useBlocker } from "../../features/focus/blocker/useBlocker";
@@ -243,6 +245,18 @@ export default function FocusPage() {
     setIsDeepFocus(false);
     setSessionPhase("break_selection");
     void blockerRef.current.syncFocusPhase("break", 0);
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
 
     try {
       confetti({
@@ -267,6 +281,18 @@ export default function FocusPage() {
     addBreakTime(duration, lastCompletedSessionIdRef.current || undefined);
     setSessionPhase("break_completed");
     void blockerRef.current.syncFocusStop();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
 
     try {
       confetti({
@@ -312,9 +338,24 @@ export default function FocusPage() {
     const remSec = Math.max(1, timer.remaining || (timer.workMinutes || 25) * 60);
     timer.start();
     if (sessionPhaseRef.current === "focus_active") {
+      const nowMs = Date.now();
+      const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
+      const elapsedMs = Math.max(0, totalMs - remSec * 1000);
       void blockerRef.current.syncFocusStart({
-        endsAtMillis: Date.now() + remSec * 1000,
-        startedAtMillis: Date.now(),
+        endsAtMillis: nowMs + remSec * 1000,
+        startedAtMillis: nowMs,
+      });
+      void notchBridge.setFocusState({
+        mode: "focus",
+        running: true,
+        durationMs: totalMs,
+        startedAtWallMs: nowMs - elapsedMs,
+        accumulatedPausedMs: 0,
+        pausedAtWallMs: 0,
+        endsAtWallMs: nowMs + remSec * 1000,
+        taskTitle: selectedTaskRef.current.name || "",
+        sessionId: activeSessionIdRef.current || "",
+        updatedAtWallMs: nowMs,
       });
     }
   }, [timer]);
@@ -322,12 +363,43 @@ export default function FocusPage() {
   const handlePauseBreak = useCallback(() => {
     timer.pause();
     void blockerRef.current.syncFocusStop();
+    const nowMs = Date.now();
+    const remSec = Math.max(0, timer.remaining);
+    const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
+    const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+    void notchBridge.setFocusState({
+      mode: "break",
+      running: false,
+      durationMs: totalMs,
+      startedAtWallMs: nowMs - elapsedMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: nowMs,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: lastCompletedSessionIdRef.current || "",
+      updatedAtWallMs: nowMs,
+    });
   }, [timer]);
 
   const handleResumeBreak = useCallback(() => {
     const remSec = Math.max(1, timer.remaining || (selectedBreakDurationRef.current || 5) * 60);
     timer.start();
-    void blockerRef.current.syncFocusPhase("break", Date.now() + remSec * 1000);
+    const nowMs = Date.now();
+    const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
+    const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+    void blockerRef.current.syncFocusPhase("break", nowMs + remSec * 1000);
+    void notchBridge.setFocusState({
+      mode: "break",
+      running: true,
+      durationMs: totalMs,
+      startedAtWallMs: nowMs - elapsedMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: nowMs + remSec * 1000,
+      taskTitle: "",
+      sessionId: lastCompletedSessionIdRef.current || "",
+      updatedAtWallMs: nowMs,
+    });
   }, [timer]);
 
   const timerWorkMinutesRef = useRef(timer.workMinutes);
@@ -457,6 +529,18 @@ export default function FocusPage() {
             endsAtMillis: Date.now() + mins * 60_000,
             startedAtMillis: Date.now(),
           });
+          void notchBridge.setFocusState({
+            mode: "focus",
+            running: true,
+            durationMs: mins * 60_000,
+            startedAtWallMs: Date.now(),
+            accumulatedPausedMs: 0,
+            pausedAtWallMs: 0,
+            endsAtWallMs: Date.now() + mins * 60_000,
+            taskTitle: taskName,
+            sessionId,
+            updatedAtWallMs: Date.now(),
+          });
 
           showToast(
             state.lang === "bn"
@@ -471,8 +555,9 @@ export default function FocusPage() {
     }
   }, [saveToHistory, startFocusSession, timer, showToast, state.lang]);
 
-  // App Switch / Tab Switch Detection: Warn user if switching away during active session
+  // App Switch / Tab Switch Detection: Web only — on Android, leaving the app must NEVER pause Focus
   useEffect(() => {
+    if (Capacitor.getPlatform() === "android") return;
     if (sessionPhase !== "focus_active" || !activeSessionId) return;
 
     const handleVisibilityChange = () => {
@@ -546,9 +631,22 @@ export default function FocusPage() {
     setSelectedTask({ id: selectedTask.id, name: finalTaskName, category: finalCategory });
     setSessionPhase("focus_active");
     timer.start(effectiveDuration);
+    const startNow = Date.now();
     void blocker.syncFocusStart({
-      endsAtMillis: Date.now() + effectiveDuration * 60_000,
-      startedAtMillis: Date.now(),
+      endsAtMillis: startNow + effectiveDuration * 60_000,
+      startedAtMillis: startNow,
+    });
+    void notchBridge.setFocusState({
+      mode: "focus",
+      running: true,
+      durationMs: effectiveDuration * 60_000,
+      startedAtWallMs: startNow,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: startNow + effectiveDuration * 60_000,
+      taskTitle: finalTaskName,
+      sessionId,
+      updatedAtWallMs: startNow,
     });
   };
 
@@ -561,6 +659,22 @@ export default function FocusPage() {
     timer.pause();
     setShowPauseModal(false);
     void blocker.syncFocusStop();
+    const nowMs = Date.now();
+    const remSec = Math.max(0, timer.remaining);
+    const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
+    const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+    void notchBridge.setFocusState({
+      mode: "focus",
+      running: false,
+      durationMs: totalMs,
+      startedAtWallMs: nowMs - elapsedMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: nowMs,
+      endsAtWallMs: 0,
+      taskTitle: selectedTask.name || "",
+      sessionId: activeSessionId || "",
+      updatedAtWallMs: nowMs,
+    });
   };
 
   const isSessionActive = sessionPhase === "focus_active" || sessionPhase === "break_active" || sessionPhase === "break_selection";
@@ -606,6 +720,55 @@ export default function FocusPage() {
   });
 
   // Reconcile UI timer if app was reopened while a native Focus/Stopwatch session is still running
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== "android") return;
+    let cancelled = false;
+
+    const reconcileFromNotch = async () => {
+      const ns = await notchBridge.getFocusState();
+      if (cancelled) return;
+      if (ns.mode === "focus" && ns.startedAtWallMs > 0) {
+        const key = `notch:${ns.mode}:${ns.startedAtWallMs}:${ns.endsAtWallMs}:${ns.running}`;
+        if (reconciledNativeSessionRef.current === key) return;
+        reconciledNativeSessionRef.current = key;
+
+        if (ns.running && ns.endsAtWallMs > Date.now()) {
+          const resumed = timer.resumeFromEpoch(ns.endsAtWallMs, ns.startedAtWallMs);
+          if (resumed) {
+            const fallbackName = state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session";
+            setSelectedTask((prev) => ({
+              id: prev.id,
+              name: ns.taskTitle || prev.name || fallbackName,
+              category: prev.category || "",
+            }));
+            setActiveSessionId(ns.sessionId || `resumed_${ns.startedAtWallMs}`);
+            setSessionPhase("focus_active");
+          }
+        } else if (!ns.running && ns.pausedAtWallMs > 0 && sessionPhaseRef.current === "focus_active") {
+          timer.pause();
+        }
+      } else if (ns.mode === "idle" && sessionPhaseRef.current === "focus_active" && activeSessionIdRef.current) {
+        unregisterFocusLock();
+        setActiveSessionId(null);
+        timer.reset();
+        setIsDeepFocus(false);
+        setSessionPhase("setup");
+      } else if (ns.mode === "timer_stopwatch" && ns.startedAtWallMs > 0 && sessionPhaseRef.current === "setup") {
+        setFocusTab("timer");
+        setReconcileStopwatchStartedAt(ns.startedAtWallMs + ns.accumulatedPausedMs);
+      }
+    };
+
+    void reconcileFromNotch();
+    const subPromise = notchBridge.addFocusStateListener(() => {
+      void reconcileFromNotch();
+    });
+    return () => {
+      cancelled = true;
+      void subPromise.then((h) => h?.remove());
+    };
+  }, [timer, state.lang, unregisterFocusLock]);
+
   useEffect(() => {
     if (blocker.isLoading || !blocker.isAndroidSupported) return;
     if (sessionPhase !== "setup" || activeSessionId) return;
@@ -697,6 +860,18 @@ export default function FocusPage() {
     }
     unregisterFocusLock();
     void blocker.syncFocusStop();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -723,6 +898,18 @@ export default function FocusPage() {
     }
     unregisterFocusLock();
     void blocker.syncFocusStop();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
@@ -753,7 +940,20 @@ export default function FocusPage() {
     selectedBreakDurationRef.current = durationMins;
     timer.startBreak(durationMins);
     setSessionPhase("break_active");
-    void blocker.syncFocusPhase("break", Date.now() + durationMins * 60_000);
+    const nowMs = Date.now();
+    void blocker.syncFocusPhase("break", nowMs + durationMins * 60_000);
+    void notchBridge.setFocusState({
+      mode: "break",
+      running: true,
+      durationMs: durationMins * 60_000,
+      startedAtWallMs: nowMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: nowMs + durationMins * 60_000,
+      taskTitle: "",
+      sessionId: lastCompletedSessionIdRef.current || "",
+      updatedAtWallMs: nowMs,
+    });
   };
 
   const handleSkipBreak = () => {
@@ -763,6 +963,18 @@ export default function FocusPage() {
     }
     timer.skipBreak();
     void blocker.syncFocusStop();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
     setSessionPhase("setup");
     setSelectedTask({ name: "", category: "" });
     setCompletedSessionData(null);

@@ -1,0 +1,261 @@
+package com.focentia.app.notch
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.focentia.app.FocentiaBlockerService
+import com.focentia.app.blocker.BlockerStore
+import com.focentia.app.blocker.FocusNotificationHelper
+import com.focentia.app.blocker.FocusState
+import org.json.JSONArray
+import org.json.JSONObject
+
+object NotchEventBridge {
+    interface Listener {
+        fun onActionQueued(action: NotchActionItem)
+        fun onFocusStateChanged(state: NotchFocusState)
+        fun onPermissionChanged()
+        fun onRouteRequested(route: String)
+    }
+
+    @Volatile
+    private var listener: Listener? = null
+
+    fun setListener(l: Listener?) {
+        listener = l
+    }
+
+    fun notifyActionQueued(action: NotchActionItem) {
+        listener?.onActionQueued(action)
+    }
+
+    fun notifyFocusStateChanged(state: NotchFocusState) {
+        listener?.onFocusStateChanged(state)
+    }
+
+    fun notifyPermissionChanged() {
+        listener?.onPermissionChanged()
+    }
+
+    fun notifyRouteRequested(route: String) {
+        listener?.onRouteRequested(route)
+    }
+}
+
+/**
+ * Thread-safe persistent native store for Notch config, clock-based Focus/Timer state,
+ * Keystore-encrypted today's task snapshot, and Keystore-encrypted pending action queue.
+ */
+class NotchStore @JvmOverloads constructor(
+    context: Context,
+    private val cipher: NotchCipher = AndroidKeystoreNotchCipher(),
+) {
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(
+        PREFS_NAME,
+        Context.MODE_PRIVATE
+    )
+    private val blockerStore by lazy { BlockerStore(appContext) }
+
+    @Synchronized
+    fun loadConfig(): NotchConfig {
+        val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return NotchConfig()
+        return try {
+            NotchJsonCodec.configFromJson(JSONObject(raw))
+        } catch (_: Throwable) {
+            NotchConfig()
+        }
+    }
+
+    @Synchronized
+    fun saveConfig(config: NotchConfig) {
+        prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(config).toString()).commit()
+    }
+
+    @Synchronized
+    fun loadFocusState(nowWallMs: Long = System.currentTimeMillis()): NotchFocusState {
+        val raw = prefs.getString(KEY_FOCUS_JSON, null) ?: return NotchFocusState()
+        val parsed = try {
+            NotchJsonCodec.focusFromJson(JSONObject(raw))
+        } catch (_: Throwable) {
+            return NotchFocusState()
+        }
+        val snap = NotchTimerMath.compute(parsed, nowWallMs)
+        if (parsed.mode == NotchFocusState.MODE_FOCUS || parsed.mode == NotchFocusState.MODE_BREAK) {
+            if (snap.completedNow) {
+                val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = nowWallMs)
+                saveFocusStateInternal(idle, syncToBlocker = true)
+                return idle
+            }
+        }
+        return parsed
+    }
+
+    @Synchronized
+    fun saveFocusState(state: NotchFocusState, syncToBlocker: Boolean = true) {
+        saveFocusStateInternal(state, syncToBlocker)
+    }
+
+    private fun saveFocusStateInternal(state: NotchFocusState, syncToBlocker: Boolean) {
+        prefs.edit().putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(state).toString()).commit()
+        if (syncToBlocker) {
+            syncBlockerFocus(state)
+        }
+    }
+
+    private fun syncBlockerFocus(state: NotchFocusState) {
+        try {
+            val blockerFocus = when {
+                state.mode == NotchFocusState.MODE_FOCUS && state.running -> {
+                    FocusState(
+                        active = true,
+                        phase = FocusState.PHASE_FOCUS,
+                        endsAtMillis = state.endsAtWallMs,
+                        startedAtMillis = state.startedAtWallMs,
+                    )
+                }
+                state.mode == NotchFocusState.MODE_BREAK && state.running -> {
+                    FocusState(
+                        active = true,
+                        phase = FocusState.PHASE_BREAK,
+                        endsAtMillis = state.endsAtWallMs,
+                        startedAtMillis = state.startedAtWallMs,
+                    )
+                }
+                state.mode == NotchFocusState.MODE_TIMER_STOPWATCH && state.running -> {
+                    FocusState(
+                        active = true,
+                        phase = FocusState.PHASE_FOCUS,
+                        endsAtMillis = 0L,
+                        startedAtMillis = state.startedAtWallMs - state.accumulatedPausedMs,
+                    )
+                }
+                else -> FocusState(active = false, phase = FocusState.PHASE_FOCUS, endsAtMillis = 0L, startedAtMillis = 0L)
+            }
+            blockerStore.saveFocusState(blockerFocus)
+            val cfg = blockerStore.loadConfig()
+            FocusNotificationHelper.sync(appContext, cfg, blockerFocus)
+            FocentiaBlockerService.syncServiceState(appContext)
+        } catch (_: Throwable) {
+        }
+    }
+
+    @Synchronized
+    fun saveTasksSnapshot(tasks: List<NotchTaskItem>, dateStr: String) {
+        val arr = NotchJsonCodec.tasksToJsonArray(tasks).toString()
+        val encrypted = cipher.encrypt(arr)
+        prefs.edit()
+            .putString(KEY_TASKS_ENC, encrypted)
+            .putString(KEY_TASKS_DATE, dateStr)
+            .commit()
+    }
+
+    @Synchronized
+    fun loadTasksSnapshot(nowWallMs: Long = System.currentTimeMillis()): List<NotchTaskItem> {
+        val savedDate = prefs.getString(KEY_TASKS_DATE, "") ?: ""
+        val today = NotchTimerMath.todayDateString(nowWallMs)
+        val rawEnc = prefs.getString(KEY_TASKS_ENC, null) ?: return emptyList()
+        val decrypted = cipher.decrypt(rawEnc) ?: return emptyList()
+        val parsed = try {
+            NotchJsonCodec.tasksFromJsonArray(JSONArray(decrypted))
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        val dateFiltered = if (savedDate.isNotEmpty() && savedDate != today) {
+            parsed.filter { it.date.isEmpty() || it.date == today }
+        } else {
+            parsed
+        }
+        return NotchActionQueueEngine.applySnapshotWithPendingActions(
+            dateFiltered,
+            loadPendingActionsLocked()
+        )
+    }
+
+    @Synchronized
+    fun enqueueAction(action: NotchActionItem) {
+        val current = loadPendingActionsLocked()
+        val updated = NotchActionQueueEngine.enqueue(current, action)
+        savePendingActionsLocked(updated)
+        NotchEventBridge.notifyActionQueued(action)
+    }
+
+    @Synchronized
+    fun drainPendingActions(): List<NotchActionItem> {
+        val list = loadPendingActionsLocked()
+        if (list.isNotEmpty()) {
+            prefs.edit().remove(KEY_ACTIONS_ENC).commit()
+        }
+        return list
+    }
+
+    @Synchronized
+    fun peekPendingActions(): List<NotchActionItem> = loadPendingActionsLocked()
+
+    @Synchronized
+    fun clearUserScopedData() {
+        val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = System.currentTimeMillis())
+        prefs.edit()
+            .remove(KEY_TASKS_ENC)
+            .remove(KEY_TASKS_DATE)
+            .remove(KEY_ACTIONS_ENC)
+            .remove(KEY_LAST_COMPLETION_CELEBRATION_MS)
+            .putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(idle).toString())
+            .commit()
+        syncBlockerFocus(idle)
+    }
+
+    @Synchronized
+    fun markTaskCompletionBounce(nowWallMs: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_LAST_COMPLETION_CELEBRATION_MS, nowWallMs).commit()
+    }
+
+    @Synchronized
+    fun getLastTaskCompletionBounceMs(): Long =
+        prefs.getLong(KEY_LAST_COMPLETION_CELEBRATION_MS, 0L)
+
+    @Synchronized
+    fun setPendingRoute(route: String?) {
+        if (route.isNullOrBlank()) {
+            prefs.edit().remove(KEY_PENDING_ROUTE).commit()
+        } else {
+            prefs.edit().putString(KEY_PENDING_ROUTE, route.trim()).commit()
+        }
+    }
+
+    @Synchronized
+    fun consumePendingRoute(): String? {
+        val r = prefs.getString(KEY_PENDING_ROUTE, null)
+        if (r != null) prefs.edit().remove(KEY_PENDING_ROUTE).commit()
+        return r
+    }
+
+    private fun loadPendingActionsLocked(): List<NotchActionItem> {
+        val enc = prefs.getString(KEY_ACTIONS_ENC, null) ?: return emptyList()
+        val dec = cipher.decrypt(enc) ?: return emptyList()
+        return try {
+            NotchJsonCodec.actionsFromJsonArray(JSONArray(dec))
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun savePendingActionsLocked(actions: List<NotchActionItem>) {
+        if (actions.isEmpty()) {
+            prefs.edit().remove(KEY_ACTIONS_ENC).commit()
+            return
+        }
+        val enc = cipher.encrypt(NotchJsonCodec.actionsToJsonArray(actions).toString())
+        prefs.edit().putString(KEY_ACTIONS_ENC, enc).commit()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "focentia_notch_store"
+        private const val KEY_CONFIG_JSON = "notch_config_json"
+        private const val KEY_FOCUS_JSON = "notch_focus_json"
+        private const val KEY_TASKS_ENC = "notch_tasks_enc"
+        private const val KEY_TASKS_DATE = "notch_tasks_date"
+        private const val KEY_ACTIONS_ENC = "notch_actions_enc"
+        private const val KEY_PENDING_ROUTE = "notch_pending_route"
+        private const val KEY_LAST_COMPLETION_CELEBRATION_MS = "notch_last_task_celebration_ms"
+    }
+}
