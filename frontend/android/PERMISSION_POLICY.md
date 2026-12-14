@@ -12,11 +12,10 @@ Only minimal permissions required for core functionality and explicitly approved
   - `FOREGROUND_SERVICE` & `FOREGROUND_SERVICE_SPECIAL_USE` — Runs `FocentiaBlockerService` and `NotchService` reliably when enabled.
   - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Keeps Distraction Blocker alive during Focus sessions and schedules.
   - `REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
-  - `MediaSessionListenerService` (`android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"` on the `<service>` attribute ONLY — NOT in `<uses-permission>`) — Owner-approved exception (December 15, 2026) solely so `MediaSessionManager.getActiveSessions()` works for optional Music in Notch. `onNotificationPosted` and `onNotificationRemoved` are empty; zero notification contents are read, stored, or sent; optional, off by default, with explicit disclosure before enabling.
 
 ## Strictly Forbidden in Direct-Download Release APKs
-The following MUST NEVER appear in `src/main/AndroidManifest.xml` or the compiled release APK:
-- `<uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />`
+The following MUST NEVER appear in `src/main/AndroidManifest.xml` or the compiled release APK (strictly no notification interception):
+- `BIND_NOTIFICATION_LISTENER_SERVICE` (`NotificationListenerService` / notification interception)
 - `BIND_ACCESSIBILITY_SERVICE`, `BIND_DEVICE_ADMIN`
 - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`
 - `QUERY_ALL_PACKAGES`, `ACCESS_NOTIFICATION_POLICY`

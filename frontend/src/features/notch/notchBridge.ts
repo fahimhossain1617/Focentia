@@ -13,7 +13,6 @@ import {
 const EMPTY_PERMS: NotchPermissionStatus = {
   overlay: false,
   notifications: false,
-  notificationAccess: false,
 };
 
 export function isAndroidNotchSupported(): boolean {
@@ -70,16 +69,6 @@ export const notchBridge = {
     try {
       const res = await MediaNotch.requestNotificationPermission();
       return Boolean(res?.granted);
-    } catch {
-      return false;
-    }
-  },
-
-  async openNotificationListenerSettings(): Promise<boolean> {
-    if (!isAndroidNotchSupported()) return false;
-    try {
-      const res = await MediaNotch.openNotificationListenerSettings();
-      return Boolean(res?.opened);
     } catch {
       return false;
     }

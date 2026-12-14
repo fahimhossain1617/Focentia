@@ -32,8 +32,7 @@
    - After every deploy, verify the real live URL with `curl -I` (or `curl.exe -I`).
 
 5. **No unnecessary risky permissions.**
-   - Never include SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), `BIND_ACCESSIBILITY_SERVICE`, `QUERY_ALL_PACKAGES`, or `ACCESS_NOTIFICATION_POLICY`.
-   - `BIND_NOTIFICATION_LISTENER_SERVICE` is prohibited in `<uses-permission>`, and allowed ONLY as the `android:permission` attribute on `.notch.MediaSessionListenerService` (approved exception for optional Focentia Notch Music Mode, off by default, with explicit disclosure and empty `onNotificationPosted`/`onNotificationRemoved` so zero notification contents are ever read, stored, or transmitted).
+   - Never include SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE`, `QUERY_ALL_PACKAGES`, or `ACCESS_NOTIFICATION_POLICY` (strictly no notification interception).
    - Special permissions are allowed ONLY if a core feature truly requires it AND the owner explicitly approves it.
    - Before every build, inspect the permission list in `frontend/android/app/src/main/AndroidManifest.xml` (and `aapt dump permissions` on the compiled release APK) and tell the owner exactly what is in it.
 
@@ -53,7 +52,6 @@
      - `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — Keeps `FocentiaBlockerService` and `NotchService` running reliably when enabled.
      - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Prevents Android/OEM battery savers from killing Distraction Blocker during active Focus sessions or schedules.
      - `android.permission.REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
-     - `MediaSessionListenerService` (`android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"` on `<service>` only, NOT in `<uses-permission>`) — Owner-approved exception (December 15, 2026) solely so `MediaSessionManager.getActiveSessions()` works for optional Music in Notch. `onNotificationPosted` and `onNotificationRemoved` are empty; zero notification contents are read, stored, or sent; optional, off by default, gated by explicit disclosure.
 
 6. **The download page must clearly show:**
    - App name (`Focentia`)

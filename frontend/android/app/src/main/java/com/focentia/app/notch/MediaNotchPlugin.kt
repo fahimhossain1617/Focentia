@@ -164,23 +164,6 @@ class MediaNotchPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun openNotificationListenerSettings(call: PluginCall) {
-        try {
-            val opened = launchIntent(NotchPermissionsHelper.buildNotificationListenerIntent())
-            if (opened) {
-                val isBn = store.loadConfig().language == "bn"
-                showToast(
-                    if (isBn) "Focentia খুঁজে Notification access চালু করুন"
-                    else "Find Focentia and allow Notification access"
-                )
-            }
-            call.resolve(JSObject().put("opened", opened))
-        } catch (err: Throwable) {
-            call.reject("ERR_NOTCH_LISTENER", err.message ?: "Failed to open notification listener settings")
-        }
-    }
-
-    @PluginMethod
     fun openAppInfo(call: PluginCall) {
         try {
             val opened = launchIntent(NotchPermissionsHelper.buildAppInfoIntent(context))
@@ -332,7 +315,6 @@ class MediaNotchPlugin : Plugin() {
         return JSObject().apply {
             put("overlay", status.overlay)
             put("notifications", status.notifications)
-            put("notificationAccess", status.notificationAccess)
             put("sdkInt", status.sdkInt)
             put("manufacturer", status.manufacturer)
         }

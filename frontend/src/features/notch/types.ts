@@ -4,8 +4,6 @@ export interface NotchConfig {
   gloryMovement: boolean;
   showTasks: boolean;
   showFocusTimer: boolean;
-  musicInNotch: boolean;
-  musicDisclosureAccepted: boolean;
   verticalOffsetDp: number;
   language: "en" | "bn";
   accentHex: string;
@@ -62,7 +60,6 @@ export interface NotchActionItem {
 export interface NotchPermissionStatus {
   overlay: boolean;
   notifications: boolean;
-  notificationAccess: boolean;
   sdkInt?: number;
   manufacturer?: string;
 }
@@ -74,8 +71,6 @@ export function createDefaultNotchConfig(): NotchConfig {
     gloryMovement: true,
     showTasks: true,
     showFocusTimer: true,
-    musicInNotch: false,
-    musicDisclosureAccepted: false,
     verticalOffsetDp: 4,
     language: "en",
     accentHex: "#5B8DEF",

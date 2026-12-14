@@ -48,9 +48,7 @@ class NotchOverlayManager(
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
     private var gloryView: NotchGloryView? = null
-    private var pillArtView: ImageView? = null
     private var pillRightText: TextView? = null
-    private var pillMiniWave: NotchWaveView? = null
     private var promptLineView: TextView? = null
 
     private var expandedPanel: LinearLayout? = null
@@ -74,17 +72,11 @@ class NotchOverlayManager(
     private var focusProgressBar: View? = null
     private var focusProgressFill: View? = null
     private var timerDigitsView: NotchRollingDigitsView? = null
-    private var musicWaveView: NotchWaveView? = null
 
     private var timerIsCountdownMode: Boolean = true
     private var timerPresetMinutes: Int = 10
     private var focusPresetMinutes: Int = 25
     private var lastRenderedTabKey: String = ""
-
-    private var currentMedia: LiveNotchMedia? = null
-    private var onMediaPrev: (() -> Unit)? = null
-    private var onMediaPlayPause: (() -> Unit)? = null
-    private var onMediaNext: (() -> Unit)? = null
 
     private var priorityAlertText: String? = null
     private var priorityAlertUntilMs: Long = 0L
@@ -105,25 +97,6 @@ class NotchOverlayManager(
             refreshContent()
             if (rootFrame != null && isScreenInteractive) {
                 mainHandler.postDelayed(this, 250L)
-            }
-        }
-    }
-
-    fun setMediaActions(
-        onPrev: () -> Unit,
-        onPlayPause: () -> Unit,
-        onNext: () -> Unit,
-    ) {
-        onMediaPrev = onPrev
-        onMediaPlayPause = onPlayPause
-        onMediaNext = onNext
-    }
-
-    fun updateMedia(media: LiveNotchMedia?) {
-        mainHandler.post {
-            currentMedia = media
-            if (rootFrame != null) {
-                refreshContent()
             }
         }
     }
@@ -159,8 +132,6 @@ class NotchOverlayManager(
     fun setScreenInteractive(interactive: Boolean) {
         isScreenInteractive = interactive
         gloryView?.setScreenInteractive(interactive)
-        pillMiniWave?.setScreenInteractive(interactive)
-        musicWaveView?.setScreenInteractive(interactive)
         if (!interactive) {
             mainHandler.removeCallbacks(tickerRunnable)
         } else if (rootFrame != null) {
@@ -200,9 +171,7 @@ class NotchOverlayManager(
         rootFrame = null
         pillContainer = null
         gloryView = null
-        pillArtView = null
         pillRightText = null
-        pillMiniWave = null
         promptLineView = null
         expandedPanel = null
         railContainer = null
@@ -223,7 +192,6 @@ class NotchOverlayManager(
         focusProgressBar = null
         focusProgressFill = null
         timerDigitsView = null
-        musicWaveView = null
         layoutParams = null
         if (view != null) {
             try {
@@ -296,21 +264,6 @@ class NotchOverlayManager(
             }
         }
 
-        val artThumb = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            visibility = View.GONE
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
-                }
-            }
-            clipToOutline = true
-            val size = dp(24)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply {
-                marginEnd = dp(8)
-            }
-        }
-
         val rightText = TextView(context).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
@@ -324,19 +277,8 @@ class NotchOverlayManager(
             )
         }
 
-        val miniWave = NotchWaveView(context, compact = true).apply {
-            visibility = View.GONE
-            setAccentColor(accent)
-            setScreenInteractive(isScreenInteractive)
-            layoutParams = LinearLayout.LayoutParams(dp(20), dp(16)).apply {
-                marginStart = dp(8)
-            }
-        }
-
         pill.addView(glory)
-        pill.addView(artThumb)
         pill.addView(rightText)
-        pill.addView(miniWave)
 
         // 2. Missing Permission 1-line prompt
         val missingPermPrompt = TextView(context).apply {
@@ -536,9 +478,7 @@ class NotchOverlayManager(
             rootFrame = root
             pillContainer = pill
             gloryView = glory
-            pillArtView = artThumb
             pillRightText = rightText
-            pillMiniWave = miniWave
             promptLineView = missingPermPrompt
             expandedPanel = panel
             railContainer = rail
@@ -691,13 +631,6 @@ class NotchOverlayManager(
         renderExpandedTabContent(forceRebuild = true)
     }
 
-    private fun isMusicModeActive(cfg: NotchConfig, now: Long): Boolean {
-        if (!cfg.musicInNotch) return false
-        if (now < priorityAlertUntilMs) return false
-        val media = currentMedia ?: return false
-        return NotchMusicTimeoutPolicy.shouldDisplayMusic(media.state, now)
-    }
-
     private fun renderExpandedTabContent(forceRebuild: Boolean = false) {
         val cfg = store.loadConfig()
         val now = System.currentTimeMillis()
@@ -705,30 +638,6 @@ class NotchOverlayManager(
         val isBn = cfg.language == "bn"
         val accent = parseAccentColor(cfg.accentHex)
         val holder = rightContentContainer ?: return
-
-        val musicActive = isMusicModeActive(cfg, now)
-        if (musicActive) {
-            railContainer?.visibility = View.GONE
-            railDividerView?.visibility = View.GONE
-            headerRowView?.visibility = View.GONE
-            headerDividerView?.visibility = View.GONE
-
-            val m = currentMedia!!
-            val musicKey = "MUSIC:${m.state.packageName}:${m.state.title}:${m.state.artist}:${m.state.isPlaying}:${m.state.canPrev}:${m.state.canPlayPause}:${m.state.canNext}:${cfg.accentHex}"
-            if (!forceRebuild && musicKey == lastRenderedTabKey) {
-                musicWaveView?.setPlaying(m.state.isPlaying)
-                return
-            }
-            lastRenderedTabKey = musicKey
-            holder.removeAllViews()
-            focusRemainingTv = null
-            focusProgressBar = null
-            focusProgressFill = null
-            timerDigitsView = null
-            musicWaveView = null
-            buildMusicExpandedView(holder, m, accent)
-            return
-        }
 
         railContainer?.visibility = View.VISIBLE
         railDividerView?.visibility = View.VISIBLE
@@ -776,228 +685,11 @@ class NotchOverlayManager(
         focusProgressBar = null
         focusProgressFill = null
         timerDigitsView = null
-        musicWaveView = null
 
         when (activeTab) {
             NotchTab.TASKS -> buildTasksTabView(holder, now, accent, isBn)
             NotchTab.FOCUS -> buildFocusTabView(holder, focusState, now, accent, isBn)
             NotchTab.TIMER -> buildTimerTabView(holder, focusState, now, accent, isBn)
-        }
-    }
-
-    private fun buildMusicExpandedView(
-        holder: FrameLayout,
-        media: LiveNotchMedia,
-        accent: Int,
-    ) {
-        val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val topRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(10)
-            }
-        }
-
-        val artView = ImageView(context).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            if (media.artwork != null) {
-                setImageBitmap(media.artwork)
-            } else if (media.appIcon != null) {
-                setImageDrawable(media.appIcon)
-            }
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(14).toFloat())
-                }
-            }
-            clipToOutline = true
-            isClickable = true
-            setOnClickListener {
-                collapsePanel()
-                openSourceApp(media.state.packageName)
-            }
-            layoutParams = LinearLayout.LayoutParams(dp(58), dp(58)).apply {
-                marginEnd = dp(12)
-            }
-        }
-
-        val metaCol = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-
-        val titleTv = TextView(context).apply {
-            text = media.state.title
-            setTextColor(Color.WHITE)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-        }
-
-        val artistTv = TextView(context).apply {
-            text = media.state.artist.ifBlank { media.state.appName }
-            setTextColor(Color.parseColor("#9CA3AF"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(2)
-            }
-        }
-
-        val sourceRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = dp(4)
-            }
-        }
-        if (media.appIcon != null) {
-            sourceRow.addView(
-                ImageView(context).apply {
-                    setImageDrawable(media.appIcon)
-                    layoutParams = LinearLayout.LayoutParams(dp(14), dp(14)).apply {
-                        marginEnd = dp(5)
-                    }
-                }
-            )
-        }
-        sourceRow.addView(
-            TextView(context).apply {
-                text = media.state.appName
-                setTextColor(Color.parseColor("#6B7280"))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                maxLines = 1
-            }
-        )
-
-        metaCol.addView(titleTv)
-        metaCol.addView(artistTv)
-        metaCol.addView(sourceRow)
-
-        topRow.addView(artView)
-        topRow.addView(metaCol)
-
-        val wave = NotchWaveView(context, compact = false).apply {
-            setAccentColor(accent)
-            setPlaying(media.state.isPlaying)
-            setScreenInteractive(isScreenInteractive)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(26)
-            ).apply {
-                bottomMargin = dp(10)
-            }
-        }
-        musicWaveView = wave
-
-        val controlsRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val prevBtn = createMediaIconBtn(
-            kind = NotchIconKind.PREV,
-            sizeDp = 48,
-            bgColor = Color.argb(18, 255, 255, 255),
-            enabled = media.state.canPrev
-        ) {
-            onMediaPrev?.invoke()
-        }
-
-        val playPauseBtn = createMediaIconBtn(
-            kind = if (media.state.isPlaying) NotchIconKind.PAUSE else NotchIconKind.PLAY,
-            sizeDp = 56,
-            bgColor = accent,
-            enabled = media.state.canPlayPause,
-            marginHorizontalDp = 18
-        ) {
-            onMediaPlayPause?.invoke()
-        }
-
-        val nextBtn = createMediaIconBtn(
-            kind = NotchIconKind.NEXT,
-            sizeDp = 48,
-            bgColor = Color.argb(18, 255, 255, 255),
-            enabled = media.state.canNext
-        ) {
-            onMediaNext?.invoke()
-        }
-
-        controlsRow.addView(prevBtn)
-        controlsRow.addView(playPauseBtn)
-        controlsRow.addView(nextBtn)
-
-        root.addView(topRow)
-        root.addView(wave)
-        root.addView(controlsRow)
-        holder.addView(root)
-    }
-
-    private fun createMediaIconBtn(
-        kind: NotchIconKind,
-        sizeDp: Int,
-        bgColor: Int,
-        enabled: Boolean,
-        marginHorizontalDp: Int = 0,
-        onClick: () -> Unit,
-    ): FrameLayout = FrameLayout(context).apply {
-        val px = dp(sizeDp)
-        layoutParams = LinearLayout.LayoutParams(px, px).apply {
-            marginStart = dp(marginHorizontalDp)
-            marginEnd = dp(marginHorizontalDp)
-        }
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(bgColor)
-        }
-        alpha = if (enabled) 1f else 0.35f
-        isEnabled = enabled
-        isClickable = enabled
-        setOnClickListener {
-            if (enabled) onClick()
-        }
-        addView(
-            NotchIconView(context, kind).apply {
-                setTint(Color.WHITE)
-                val iconPx = dp((sizeDp * 0.44f).roundToInt())
-                layoutParams = FrameLayout.LayoutParams(iconPx, iconPx, Gravity.CENTER)
-            }
-        )
-    }
-
-    private fun openSourceApp(pkg: String) {
-        if (pkg.isBlank()) return
-        try {
-            val launchIntent = context.packageManager.getLaunchIntentForPackage(pkg)?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (launchIntent != null) {
-                context.startActivity(launchIntent)
-            }
-        } catch (_: Throwable) {
         }
     }
 
@@ -1763,9 +1455,7 @@ class NotchOverlayManager(
     private fun refreshContent() {
         val pill = pillContainer ?: return
         val glory = gloryView ?: return
-        val artView = pillArtView ?: return
         val rightText = pillRightText ?: return
-        val miniWave = pillMiniWave ?: return
         val promptLine = promptLineView ?: return
 
         val cfg = store.loadConfig()
@@ -1815,78 +1505,48 @@ class NotchOverlayManager(
             focusState.mode == NotchFocusState.MODE_BREAK
 
         val hasAlert = now < priorityAlertUntilMs && !priorityAlertText.isNullOrBlank()
-        val musicActive = !hasAlert && isMusicModeActive(cfg, now)
 
-        if (musicActive) {
-            val m = currentMedia!!
-            glory.visibility = View.GONE
-            artView.visibility = View.VISIBLE
-            if (m.artwork != null) {
-                artView.setImageBitmap(m.artwork)
-            } else if (m.appIcon != null) {
-                artView.setImageDrawable(m.appIcon)
+        glory.visibility = if (cfg.showGlory) View.VISIBLE else View.GONE
+        glory.setFocusRing(
+            show = cfg.showGlory && showTimer && isFocusMode && timerSnap.isCountdown,
+            progressFraction = timerSnap.progressFraction
+        )
+
+        if (hasAlert) {
+            rightText.text = priorityAlertText
+        } else if (showTimer) {
+            val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
+            rightText.text = NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
+        } else if (cfg.showTasks) {
+            rightText.text = if (isBn) {
+                "${NotchTimerMath.toBanglaDigits(pendingCount.toString())} কাজ"
+            } else {
+                if (pendingCount == 1) "1 task" else "$pendingCount tasks"
             }
-            rightText.text = m.state.title
-            rightText.maxWidth = dp(130)
-            rightText.ellipsize = TextUtils.TruncateAt.MARQUEE
-            rightText.marqueeRepeatLimit = -1
-            rightText.isSingleLine = true
-            rightText.isSelected = true
-
-            miniWave.visibility = View.VISIBLE
-            miniWave.setAccentColor(accent)
-            miniWave.setPlaying(m.state.isPlaying)
-            pill.setPadding(dp(8), dp(4), dp(10), dp(4))
         } else {
-            artView.visibility = View.GONE
-            miniWave.visibility = View.GONE
-            rightText.maxWidth = Integer.MAX_VALUE
-            rightText.ellipsize = TextUtils.TruncateAt.END
-            rightText.isSelected = false
-
-            glory.visibility = if (cfg.showGlory) View.VISIBLE else View.GONE
-            glory.setFocusRing(
-                show = cfg.showGlory && showTimer && isFocusMode && timerSnap.isCountdown,
-                progressFraction = timerSnap.progressFraction
-            )
-
-            if (hasAlert) {
-                rightText.text = priorityAlertText
-            } else if (showTimer) {
-                val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
-                rightText.text = NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
-            } else if (cfg.showTasks) {
-                rightText.text = if (isBn) {
-                    "${NotchTimerMath.toBanglaDigits(pendingCount.toString())} কাজ"
-                } else {
-                    if (pendingCount == 1) "1 task" else "$pendingCount tasks"
-                }
-            } else {
-                rightText.text = "Focentia"
-            }
-
-            if (cfg.showGlory) {
-                pill.setPadding(dp(8), dp(4), dp(12), dp(4))
-            } else {
-                pill.setPadding(dp(12), dp(4), dp(12), dp(4))
-            }
-
-            val hasOverdue = tasks.any { NotchTimerMath.isTaskOverdue(it, now) }
-            val isRecentComplete = (now - store.getLastTaskCompletionBounceMs()) in 0L..3500L
-            val nextMood = when {
-                hasAlert || isRecentComplete -> NotchGloryMood.TASK_COMPLETED
-                showTimer && isFocusMode -> NotchGloryMood.FOCUS
-                NotchTimerMath.isLateNight(now) -> NotchGloryMood.SLEEPY
-                hasOverdue -> NotchGloryMood.OVERDUE
-                else -> NotchGloryMood.IDLE
-            }
-            glory.setMood(nextMood)
+            rightText.text = "Focentia"
         }
+
+        if (cfg.showGlory) {
+            pill.setPadding(dp(8), dp(4), dp(12), dp(4))
+        } else {
+            pill.setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+
+        val hasOverdue = tasks.any { NotchTimerMath.isTaskOverdue(it, now) }
+        val isRecentComplete = (now - store.getLastTaskCompletionBounceMs()) in 0L..3500L
+        val nextMood = when {
+            hasAlert || isRecentComplete -> NotchGloryMood.TASK_COMPLETED
+            showTimer && isFocusMode -> NotchGloryMood.FOCUS
+            NotchTimerMath.isLateNight(now) -> NotchGloryMood.SLEEPY
+            hasOverdue -> NotchGloryMood.OVERDUE
+            else -> NotchGloryMood.IDLE
+        }
+        glory.setMood(nextMood)
 
         if (!isExpanded) {
             val missingNotifications = !NotchPermissionsHelper.hasNotificationsPermission(context)
-            val missingMusicAccess = cfg.musicInNotch && !NotchPermissionsHelper.hasNotificationListenerPermission(context)
-            if (missingNotifications || missingMusicAccess) {
+            if (missingNotifications) {
                 promptLine.text = if (isBn) {
                     "অনুমতি বাকি — সেটিংস খুলতে ট্যাপ করো"
                 } else {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, ExternalLink, Layers, Bell, Music, ShieldAlert, Smartphone } from "lucide-react";
+import { Check, ExternalLink, Layers, Bell, ShieldAlert, Smartphone } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
 import {
@@ -69,12 +69,9 @@ export default function NotchSettingsPage() {
   const [perms, setPerms] = useState<NotchPermissionStatus>({
     overlay: false,
     notifications: false,
-    notificationAccess: false,
   });
   const [isLoaded, setIsLoaded] = useState(false);
   const [previewing, setPreviewing] = useState(false);
-  const [showDisclosureModal, setShowDisclosureModal] = useState(false);
-  const [enableMusicAfterDisclosure, setEnableMusicAfterDisclosure] = useState(false);
 
   const refreshState = useCallback(async () => {
     if (!isAndroid) return;
@@ -128,39 +125,6 @@ export default function NotchSettingsPage() {
       return;
     }
     await commitConfig({ ...config, enabled: next });
-  };
-
-  const handleToggleMusic = async (next: boolean) => {
-    if (!next) {
-      await commitConfig({ ...config, musicInNotch: false });
-      return;
-    }
-    if (!perms.notificationAccess) {
-      setEnableMusicAfterDisclosure(true);
-      setShowDisclosureModal(true);
-      return;
-    }
-    await commitConfig({
-      ...config,
-      musicInNotch: true,
-      musicDisclosureAccepted: true,
-    });
-  };
-
-  const handleRequestNotificationAccess = () => {
-    setEnableMusicAfterDisclosure(false);
-    setShowDisclosureModal(true);
-  };
-
-  const handleConfirmDisclosure = async () => {
-    setShowDisclosureModal(false);
-    const updated: NotchConfig = {
-      ...config,
-      musicDisclosureAccepted: true,
-      musicInNotch: enableMusicAfterDisclosure ? true : config.musicInNotch,
-    };
-    await commitConfig(updated);
-    await notchBridge.openNotificationListenerSettings();
   };
 
   const handlePreview = async () => {
@@ -374,22 +338,6 @@ export default function NotchSettingsPage() {
               onChange={(v) => void commitConfig({ ...config, showFocusTimer: v })}
             />
           </div>
-
-          <div className="py-3.5 flex items-center justify-between gap-4 min-h-[56px]">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                {S.musicInNotchTitle}
-              </p>
-              <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                {S.musicInNotchDesc}
-              </p>
-            </div>
-            <NotchSwitch
-              checked={config.musicInNotch}
-              ariaLabel={S.musicInNotchTitle}
-              onChange={(v) => void handleToggleMusic(v)}
-            />
-          </div>
         </div>
       </section>
 
@@ -462,44 +410,10 @@ export default function NotchSettingsPage() {
               </button>
             )}
           </div>
-
-          {/* 3. Notification Access (Optional, music only) */}
-          <div className="py-3.5 flex items-center justify-between gap-3 min-h-[60px]">
-            <div className="flex items-start gap-3 min-w-0">
-              <Music className="w-5 h-5 mt-0.5 text-[var(--color-text-secondary)] shrink-0" />
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
-                    {S.permMusicTitle}
-                  </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--color-text-secondary)]">
-                    {S.optionalBadge}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
-                  {S.permMusicDesc}
-                </p>
-              </div>
-            </div>
-            {perms.notificationAccess ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
-                <Check size={14} />
-                {S.grantedBadge}
-              </span>
-            ) : (
-              <button
-                type="button"
-                onClick={handleRequestNotificationAccess}
-                className="min-h-[48px] px-4 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] shrink-0 cursor-pointer"
-              >
-                {S.allowBtn}
-              </button>
-            )}
-          </div>
         </div>
 
         {/* Restricted Settings Help for sideloaded APKs */}
-        {isLoaded && (!perms.overlay || !perms.notificationAccess) && (
+        {isLoaded && !perms.overlay && (
           <div className="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
             <div className="flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0 text-[var(--color-text-muted)]" />
@@ -521,40 +435,6 @@ export default function NotchSettingsPage() {
           </div>
         )}
       </section>
-
-      {/* Notification Access Disclosure Modal */}
-      {showDisclosureModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-black/50"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-surface)] p-6 space-y-4">
-            <h3 className="text-base font-bold text-[var(--color-text-primary)]">
-              {S.disclosureTitle}
-            </h3>
-            <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
-              {S.disclosureBody}
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowDisclosureModal(false)}
-                className="min-h-[48px] px-4 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)] cursor-pointer"
-              >
-                {S.disclosureCancelBtn}
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleConfirmDisclosure()}
-                className="btn-primary min-h-[48px] px-5 rounded-xl text-xs font-semibold cursor-pointer"
-              >
-                {S.disclosureAgreeBtn}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

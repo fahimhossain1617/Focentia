@@ -14,7 +14,6 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
     return {
       overlay: false,
       notifications: false,
-      notificationAccess: false,
     };
   }
 
@@ -24,10 +23,6 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
 
   async requestNotificationPermission(): Promise<{ granted: boolean }> {
     return { granted: false };
-  }
-
-  async openNotificationListenerSettings(): Promise<{ opened: boolean }> {
-    return { opened: false };
   }
 
   async openAppInfo(): Promise<{ opened: boolean }> {

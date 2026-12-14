@@ -17,8 +17,6 @@ export interface NotchStrings {
   showTasksDesc: string;
   showFocusTitle: string;
   showFocusDesc: string;
-  musicInNotchTitle: string;
-  musicInNotchDesc: string;
 
   positionTitle: string;
   positionDesc: string;
@@ -36,23 +34,16 @@ export interface NotchStrings {
   permOverlayDesc: string;
   permNotifTitle: string;
   permNotifDesc: string;
-  permMusicTitle: string;
-  permMusicDesc: string;
 
   restrictedTitle: string;
   restrictedSteps: string;
   openAppInfoBtn: string;
-
-  disclosureTitle: string;
-  disclosureBody: string;
-  disclosureAgreeBtn: string;
-  disclosureCancelBtn: string;
 }
 
 const EN: NotchStrings = {
   navLabel: "Notch",
   pageTitle: "Focentia Notch",
-  pageDesc: "A calm floating pill near the camera cutout for tasks, focus, timer, and music.",
+  pageDesc: "A calm floating pill near the camera cutout for tasks, focus, and timer.",
   webOnlyTitle: "Available in the Android app",
   webOnlyDesc: "Install the Focentia Android app to use the floating Notch overlay over other apps.",
   enableTitle: "Enable Notch",
@@ -68,8 +59,6 @@ const EN: NotchStrings = {
   showTasksDesc: "View and tick off today's tasks from the expanded notch",
   showFocusTitle: "Show focus & timer",
   showFocusDesc: "Control active focus sessions, countdown, and stopwatch",
-  musicInNotchTitle: "Music in notch",
-  musicInNotchDesc: "Show active music playback with album art and controls",
 
   positionTitle: "Vertical position",
   positionDesc: "Adjust how far below the status bar the pill sits",
@@ -87,24 +76,16 @@ const EN: NotchStrings = {
   permOverlayDesc: "Needed to float the notch pill above other apps.",
   permNotifTitle: "Notifications",
   permNotifDesc: "Shows a quiet ongoing notice so Android keeps the notch running.",
-  permMusicTitle: "Notification Access",
-  permMusicDesc: "Optional, used only for music playback info and controls.",
 
   restrictedTitle: "Setting greyed out on sideloaded install?",
   restrictedSteps: "App info > menu > Allow restricted settings",
   openAppInfoBtn: "Open App info",
-
-  disclosureTitle: "Before enabling Notification Access",
-  disclosureBody:
-    "Used only to show and control what is playing. Notification contents are not read or stored. Nothing leaves your phone.",
-  disclosureAgreeBtn: "Continue & Allow",
-  disclosureCancelBtn: "Cancel",
 };
 
 const BN: NotchStrings = {
   navLabel: "নচ (Notch)",
   pageTitle: "Focentia নচ",
-  pageDesc: "ক্যামেরা কাটআউটের নিচে টাস্ক, ফোকাস, টাইমার ও মিউজিকের শান্ত ফ্লোটিং পিল।",
+  pageDesc: "ক্যামেরা কাটআউটের নিচে টাস্ক, ফোকাস ও টাইমারের শান্ত ফ্লোটিং পিল।",
   webOnlyTitle: "Android অ্যাপে উপলব্ধ",
   webOnlyDesc: "অন্য অ্যাপের উপরে ফ্লোটিং নচ ব্যবহার করতে Focentia-র Android অ্যাপটি ইনস্টল করুন।",
   enableTitle: "নচ চালু করুন",
@@ -120,8 +101,6 @@ const BN: NotchStrings = {
   showTasksDesc: "নচ বড় করে আজকের কাজগুলো দেখুন ও টিক দিন",
   showFocusTitle: "ফোকাস ও টাইমার দেখান",
   showFocusDesc: "ফোকাস সেশন, কাউন্টডাউন ও স্টপওয়াচ নিয়ন্ত্রণ করুন",
-  musicInNotchTitle: "নচে মিউজিক",
-  musicInNotchDesc: "অ্যালবাম আর্ট ও কন্ট্রোলসহ মিউজিক প্লেব্যাক দেখান",
 
   positionTitle: "উপর-নিচ অবস্থান",
   positionDesc: "স্ট্যাটাস বার থেকে নচটি কতটা নিচে থাকবে তা ঠিক করুন",
@@ -139,18 +118,10 @@ const BN: NotchStrings = {
   permOverlayDesc: "অন্য অ্যাপের উপরে নচ পিল ভাসিয়ে রাখার জন্য প্রয়োজন।",
   permNotifTitle: "নোটিফিকেশন",
   permNotifDesc: "নচ সার্ভিস চালু রাখতে একটি নীরব চলমান নোটিশ দেখানোর জন্য।",
-  permMusicTitle: "Notification Access",
-  permMusicDesc: "ঐচ্ছিক — শুধু মিউজিক মোডের জন্য ব্যবহৃত হয়।",
 
   restrictedTitle: "সাইডলোড ইনস্টলে সেটিংটি ধূসর (greyed out) দেখাচ্ছে?",
   restrictedSteps: "App info > মেনু (⋮) > Allow restricted settings",
   openAppInfoBtn: "App info খুলুন",
-
-  disclosureTitle: "Notification Access চালু করার আগে",
-  disclosureBody:
-    "শুধু এখন কী বাজছে তা দেখানো ও নিয়ন্ত্রণ করার জন্য ব্যবহৃত হয়। কোনো নোটিফিকেশনের লেখা পড়া বা সংরক্ষণ করা হয় না। কোনো তথ্যই আপনার ফোন থেকে বাইরে যায় না।",
-  disclosureAgreeBtn: "সম্মত হয়ে অনুমতি দিন",
-  disclosureCancelBtn: "বাতিল",
 };
 
 export function getNotchStrings(lang?: string): NotchStrings {

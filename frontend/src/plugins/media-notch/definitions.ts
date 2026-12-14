@@ -11,7 +11,6 @@ export interface MediaNotchPlugin {
   getPermissions(): Promise<NotchPermissionStatus>;
   openOverlaySettings(): Promise<{ opened: boolean }>;
   requestNotificationPermission(): Promise<{ granted: boolean }>;
-  openNotificationListenerSettings(): Promise<{ opened: boolean }>;
   openAppInfo(): Promise<{ opened: boolean }>;
 
   getConfig(): Promise<NotchConfig>;

@@ -37,7 +37,7 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
 
 ### Rule 5 — Permissions & Owner-Approved Special Declarations (Updated December 15, 2026)
 - **STRICTLY FORBIDDEN in `src/main/AndroidManifest.xml` & release APK:**
-  - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`, `BIND_DEVICE_ADMIN`, `BIND_ACCESSIBILITY_SERVICE`, `QUERY_ALL_PACKAGES`, `ACCESS_NOTIFICATION_POLICY`, and `<uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />`.
+  - `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`, `BIND_DEVICE_ADMIN`, `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE` (no notification interception), `QUERY_ALL_PACKAGES`, `ACCESS_NOTIFICATION_POLICY`.
 - **PERMITTED release permissions & services (Explicitly Approved by Owner):**
   - Standard: `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS`, `VIBRATE`, `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `SCHEDULE_EXACT_ALARM`.
   - Owner-Approved Special Declarations:
@@ -46,7 +46,6 @@ Every release build (`npm run apk:release`) and every future update MUST obey al
     3. `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — `FocentiaBlockerService` & `NotchService`.
     4. `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Distraction Blocker keep-alive.
     5. `android.permission.REQUEST_INSTALL_PACKAGES` — In-App APK Auto-Update via `FileProvider` after SHA-256 verification.
-    6. `MediaSessionListenerService` (`android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"` on `<service>` ONLY) — Owner-approved exception (December 15, 2026) for optional Music in Notch (`onNotificationPosted`/`onNotificationRemoved` empty, zero notification content read/stored/sent, off by default with disclosure).
 - Before every build, inspect `frontend/android/app/src/main/AndroidManifest.xml` and `aapt dump permissions` and report the exact list to the owner. `frontend/scripts/build_apk_release.mjs` fails the build if any forbidden permission or unapproved service appears.
 
 ### Rule 6 — Transparent `/download` Page Metadata & Automatic Sync

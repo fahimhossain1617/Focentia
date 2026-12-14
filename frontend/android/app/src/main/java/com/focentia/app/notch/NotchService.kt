@@ -26,7 +26,6 @@ class NotchService : Service() {
 
     private lateinit var store: NotchStore
     private lateinit var overlayManager: NotchOverlayManager
-    private lateinit var mediaController: NotchMediaController
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -53,16 +52,6 @@ class NotchService : Service() {
         instance = this
         store = NotchStore(this)
         overlayManager = NotchOverlayManager(this, store)
-        mediaController = NotchMediaController(this) { media ->
-            if (::overlayManager.isInitialized) {
-                overlayManager.updateMedia(media)
-            }
-        }
-        overlayManager.setMediaActions(
-            onPrev = { mediaController.skipPrevious() },
-            onPlayPause = { mediaController.playPause() },
-            onNext = { mediaController.skipNext() },
-        )
 
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         overlayManager.setScreenInteractive(pm?.isInteractive ?: true)
@@ -98,18 +87,8 @@ class NotchService : Service() {
             return START_NOT_STICKY
         }
 
-        syncMediaListener(cfg)
         overlayManager.showOrUpdate(previewMode = isPreview)
         return START_STICKY
-    }
-
-    private fun syncMediaListener(cfg: NotchConfig) {
-        if (!::mediaController.isInitialized) return
-        if (cfg.enabled && cfg.musicInNotch && NotchPermissionsHelper.hasNotificationListenerPermission(this)) {
-            mediaController.start()
-        } else {
-            mediaController.stop()
-        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -120,9 +99,6 @@ class NotchService : Service() {
     }
 
     override fun onDestroy() {
-        if (::mediaController.isInitialized) {
-            mediaController.stop()
-        }
         if (::overlayManager.isInitialized) {
             overlayManager.destroy()
         }
@@ -135,9 +111,6 @@ class NotchService : Service() {
     }
 
     fun refreshOverlay(previewMode: Boolean = false) {
-        if (::store.isInitialized) {
-            syncMediaListener(store.loadConfig())
-        }
         if (::overlayManager.isInitialized) {
             overlayManager.showOrUpdate(previewMode)
         }

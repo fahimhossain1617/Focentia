@@ -9,8 +9,6 @@ data class NotchConfig(
     val gloryMovement: Boolean = true,
     val showTasks: Boolean = true,
     val showFocusTimer: Boolean = true,
-    val musicInNotch: Boolean = false,
-    val musicDisclosureAccepted: Boolean = false,
     val verticalOffsetDp: Int = 4,
     val language: String = "en",
     val accentHex: String = "#5B8DEF",
@@ -100,8 +98,6 @@ object NotchJsonCodec {
         put("gloryMovement", cfg.gloryMovement)
         put("showTasks", cfg.showTasks)
         put("showFocusTimer", cfg.showFocusTimer)
-        put("musicInNotch", cfg.musicInNotch)
-        put("musicDisclosureAccepted", cfg.musicDisclosureAccepted)
         put("verticalOffsetDp", cfg.verticalOffsetDp)
         put("language", if (cfg.language == "bn") "bn" else "en")
         put("accentHex", cfg.accentHex)
@@ -116,8 +112,6 @@ object NotchJsonCodec {
             gloryMovement = obj.optBoolean("gloryMovement", true),
             showTasks = obj.optBoolean("showTasks", true),
             showFocusTimer = obj.optBoolean("showFocusTimer", true),
-            musicInNotch = obj.optBoolean("musicInNotch", false),
-            musicDisclosureAccepted = obj.optBoolean("musicDisclosureAccepted", false),
             verticalOffsetDp = obj.optInt("verticalOffsetDp", 4).coerceIn(-8, 40),
             language = if (obj.optString("language", "en") == "bn") "bn" else "en",
             accentHex = safeAccent,

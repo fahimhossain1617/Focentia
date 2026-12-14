@@ -282,37 +282,3 @@ object NotchActionQueueEngine {
         }
     }
 }
-
-/**
- * Enforces the 90-second music pause retention rule and multi-session priority.
- */
-object NotchMusicTimeoutPolicy {
-
-    const val PAUSE_HOLD_MS = 90_000L
-
-    fun shouldDisplayMusic(media: NotchMediaState, nowWallMs: Long): Boolean {
-        if (!media.active) return false
-        if (media.isPlaying) return true
-        val pausedAt = media.pausedSinceWallMs
-        if (pausedAt <= 0L) return false
-        return (nowWallMs - pausedAt) < PAUSE_HOLD_MS
-    }
-
-    fun remainingPauseHoldMs(media: NotchMediaState, nowWallMs: Long): Long {
-        if (!media.active || media.isPlaying || media.pausedSinceWallMs <= 0L) return 0L
-        return (PAUSE_HOLD_MS - (nowWallMs - media.pausedSinceWallMs)).coerceAtLeast(0L)
-    }
-
-    /**
-     * Prefers an actively playing session; if multiple are paused, picks the most recently active.
-     */
-    fun selectPreferredSession(sessions: List<NotchMediaState>, nowWallMs: Long): NotchMediaState? {
-        val visible = sessions.filter { shouldDisplayMusic(it, nowWallMs) }
-        if (visible.isEmpty()) return null
-        val playing = visible.filter { it.isPlaying }
-        if (playing.isNotEmpty()) {
-            return playing.maxByOrNull { it.lastUpdatedWallMs }
-        }
-        return visible.maxByOrNull { it.lastUpdatedWallMs }
-    }
-}
