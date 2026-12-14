@@ -3,6 +3,7 @@ import type {
   NotchActionItem,
   NotchConfig,
   NotchFocusState,
+  NotchHistoryItem,
   NotchPermissionStatus,
   NotchTaskItem,
 } from "../../features/notch/types";
@@ -25,6 +26,10 @@ export interface MediaNotchPlugin {
   }): Promise<{ saved: boolean; minutes: number }>;
   setTasksSnapshot(options: {
     tasks: NotchTaskItem[];
+    date: string;
+  }): Promise<{ saved: boolean; count: number }>;
+  setHistorySnapshot(options: {
+    items: NotchHistoryItem[];
     date: string;
   }): Promise<{ saved: boolean; count: number }>;
   setFocusState(options: { state: NotchFocusState }): Promise<{ saved: boolean }>;

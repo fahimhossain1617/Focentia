@@ -337,8 +337,54 @@ class NotchEngineTest {
     @Test
     fun gloryMoodRotationListAndIntervalAreValid() {
         assertEquals(6, NotchGloryView.CUTE_ROTATION_MOODS.size)
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.HAPPY))
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.PLAYFUL))
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.CARING))
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.THINKING))
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.CURIOUS))
+        assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.PROUD))
         assertTrue(NotchGloryView.MOOD_ROTATE_INTERVAL_MS in 20_000L..30_000L)
         assertEquals(3, NotchTab.values().size)
+    }
+
+    @Test
+    fun historyMergesFocusAndTimerDoneActionsWithoutDuplicates() {
+        val snap = listOf(
+            NotchHistoryItem(
+                id = "s-1",
+                sessionType = "focus",
+                taskName = "Deep Work",
+                durationMinutes = 25,
+                elapsedSeconds = 1500L,
+                completedAtMs = 1_000L,
+                date = "2026-12-15",
+            )
+        )
+        val pending = listOf(
+            NotchActionItem(
+                actionId = "a-dup",
+                type = "focus_done",
+                sessionId = "s-1",
+                taskTitle = "Deep Work",
+                durationMinutes = 25,
+                elapsedSeconds = 1500L,
+                clientTsMs = 1_000L,
+            ),
+            NotchActionItem(
+                actionId = "a-timer",
+                type = "timer_done",
+                sessionId = "timer-1",
+                taskTitle = "Countdown",
+                durationMinutes = 10,
+                elapsedSeconds = 600L,
+                clientTsMs = 2_000L,
+            )
+        )
+        val merged = NotchActionQueueEngine.mergeHistoryWithPendingActions(snap, pending, "2026-12-15")
+        assertEquals(2, merged.size)
+        assertEquals("timer-1", merged[0].id)
+        assertEquals("timer", merged[0].sessionType)
+        assertEquals("s-1", merged[1].id)
     }
 
     @Test

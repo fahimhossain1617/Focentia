@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useAppContext } from "@/context/AppContext";
+import { useAuth } from "@/context/AuthContext";
+import { focusDbService } from "@/services/focusDbService";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
 import {
   isAndroidNotchSupported,
@@ -9,7 +11,7 @@ import {
   readLiveAccentHex,
   resolveEffectiveThemeMode,
 } from "./notchBridge";
-import type { NotchActionItem, NotchTaskItem } from "./types";
+import type { NotchActionItem, NotchHistoryItem, NotchTaskItem } from "./types";
 
 /**
  * Headless bridge keeping Android Notch V2 synchronized with today's tasks,
@@ -19,16 +21,20 @@ import type { NotchActionItem, NotchTaskItem } from "./types";
 export function NotchSyncController() {
   const {
     state,
+    updateState,
     addTask,
     updateTask,
     startFocusSession,
     endFocusSession,
     navigateTo,
   } = useAppContext();
+  const { user } = useAuth();
 
   const isAndroid = isAndroidNotchSupported();
   const tasksRef = useRef(state.tasks);
   tasksRef.current = state.tasks;
+  const sessionsRef = useRef(state.focusSessions);
+  sessionsRef.current = state.focusSessions;
 
   const processedActionIdsRef = useRef<Set<string>>(new Set());
   const nativeSessionMapRef = useRef<Map<string, string>>(new Map());
@@ -52,6 +58,38 @@ export function NotchSyncController() {
         };
       });
     void notchBridge.setTasksSnapshot(payload, todayStr);
+  }, [isAndroid]);
+
+  const pushHistorySnapshot = useCallback(() => {
+    if (!isAndroid) return;
+    const todayStr = getLocalDateString();
+    const sessions = sessionsRef.current || [];
+    const items: NotchHistoryItem[] = sessions
+      .filter((s) => {
+        if (!s || !s.id) return false;
+        const d = s.date || (s.startedAt ? s.startedAt.split("T")[0] : "");
+        return d === todayStr;
+      })
+      .map((s) => {
+        const isTimer = s.sessionType === "timer" || s.category === "Timer";
+        const tsStr = s.endedAt || s.startedAt;
+        const tsMs = tsStr ? Date.parse(tsStr) : Date.now();
+        const elapsedSec =
+          typeof s.elapsedSeconds === "number" && s.elapsedSeconds > 0
+            ? s.elapsedSeconds
+            : Math.round((s.durationMinutes || 0) * 60);
+        return {
+          id: String(s.id),
+          sessionType: (isTimer ? "timer" : "focus") as "focus" | "timer",
+          taskName: (s.taskName || "").trim(),
+          durationMinutes: Math.max(0, Math.round(s.durationMinutes || 0)),
+          elapsedSeconds: Math.max(0, elapsedSec),
+          completedAtMs: Number.isFinite(tsMs) ? tsMs : Date.now(),
+          date: todayStr,
+        };
+      })
+      .sort((a, b) => b.completedAtMs - a.completedAtMs);
+    void notchBridge.setHistorySnapshot(items, todayStr);
   }, [isAndroid]);
 
   const applyPendingAction = useCallback(
@@ -130,9 +168,42 @@ export function NotchSyncController() {
           );
           endFocusSession(sid, durationMins, true, action.elapsedSeconds);
         }
+        return;
+      }
+
+      if (action.type === "timer_done") {
+        const sid = action.sessionId || action.actionId;
+        const alreadyExists = (sessionsRef.current || []).some((s) => String(s.id) === sid);
+        if (!alreadyExists && action.elapsedSeconds >= 5) {
+          const todayStr = getLocalDateString();
+          const completedIso = new Date(action.clientTsMs || Date.now()).toISOString();
+          const startedIso = new Date(
+            Math.max(0, (action.clientTsMs || Date.now()) - action.elapsedSeconds * 1000)
+          ).toISOString();
+          const durationMins =
+            action.durationMinutes > 0
+              ? action.durationMinutes
+              : Math.max(1, Math.round(action.elapsedSeconds / 60));
+          const newSession = {
+            id: sid,
+            taskName: action.taskTitle || (state.lang === "bn" ? "টাইমার" : "Timer"),
+            category: "Timer",
+            sessionType: "timer" as const,
+            durationMinutes: durationMins,
+            elapsedSeconds: action.elapsedSeconds,
+            startedAt: startedIso,
+            endedAt: completedIso,
+            date: todayStr,
+            completed: true,
+            distractions: [],
+          };
+          const nextSessions = [newSession, ...(sessionsRef.current || [])];
+          updateState({ focusSessions: nextSessions });
+          void focusDbService.saveFocusSession(newSession, user?.id || "guest").catch(() => {});
+        }
       }
     },
-    [addTask, endFocusSession, startFocusSession, state.lang, updateTask]
+    [addTask, endFocusSession, startFocusSession, state.lang, updateState, updateTask, user?.id]
   );
 
   const drainActions = useCallback(async () => {
@@ -218,6 +289,10 @@ export function NotchSyncController() {
   useEffect(() => {
     pushTasksSnapshot();
   }, [state.tasks, pushTasksSnapshot]);
+
+  useEffect(() => {
+    pushHistorySnapshot();
+  }, [state.focusSessions, pushHistorySnapshot]);
 
   // Sync resolved Light/Dark theme, accent & language immediately
   useEffect(() => {

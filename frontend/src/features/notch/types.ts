@@ -47,6 +47,16 @@ export interface NotchTaskItem {
   updatedAtMs: number;
 }
 
+export interface NotchHistoryItem {
+  id: string;
+  sessionType: "focus" | "timer";
+  taskName: string;
+  durationMinutes: number;
+  elapsedSeconds: number;
+  completedAtMs: number;
+  date: string;
+}
+
 export interface NotchActionItem {
   actionId: string;
   type:
@@ -55,7 +65,8 @@ export interface NotchActionItem {
     | "focus_start"
     | "focus_pause"
     | "focus_resume"
-    | "focus_done";
+    | "focus_done"
+    | "timer_done";
   taskId: number;
   completed: boolean;
   durationMinutes: number;

@@ -367,4 +367,40 @@ object NotchActionQueueEngine {
             }
         }
     }
+
+    /**
+     * Merges today's focus/timer history snapshot with queued focus_done / timer_done actions,
+     * deduplicated by sessionId, sorted latest-first.
+     */
+    fun mergeHistoryWithPendingActions(
+        snapshotItems: List<NotchHistoryItem>,
+        pendingActions: List<NotchActionItem>,
+        todayStr: String,
+    ): List<NotchHistoryItem> {
+        val merged = snapshotItems.toMutableList()
+        val seenIds = HashSet<String>(snapshotItems.size)
+        for (item in snapshotItems) seenIds.add(item.id)
+
+        for (action in pendingActions) {
+            if (action.type == "focus_done" || action.type == "timer_done") {
+                val sid = action.sessionId.ifBlank { action.actionId }
+                if (seenIds.add(sid)) {
+                    merged.add(
+                        NotchHistoryItem(
+                            id = sid,
+                            sessionType = if (action.type == "timer_done") "timer" else "focus",
+                            taskName = action.taskTitle.trim(),
+                            durationMinutes = action.durationMinutes.coerceAtLeast(
+                                ((action.elapsedSeconds + 30L) / 60L).toInt()
+                            ),
+                            elapsedSeconds = action.elapsedSeconds,
+                            completedAtMs = action.clientTsMs,
+                            date = todayStr,
+                        )
+                    )
+                }
+            }
+        }
+        return merged.sortedByDescending { it.completedAtMs }
+    }
 }

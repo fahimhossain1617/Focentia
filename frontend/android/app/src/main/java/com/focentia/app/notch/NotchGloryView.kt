@@ -19,15 +19,19 @@ import java.util.Random
 import kotlin.math.min
 
 /**
- * Native Canvas rendering of Glory's Orb face matching AIOrbFace.tsx & useOrbMood.ts:
- * - Always: natural blinking, eyes looking left/right/up, subtle breathing & slight head tilt.
- * - Calm mood rotation every MOOD_ROTATE_INTERVAL_MS (24s) across 6 cute app moods:
- *   HAPPY, EXCITED (wink), ATTENTIVE (curious), THINKING, PROUD, SUCCESS (caring smile),
- *   never repeating the same mood twice in a row. No angry mood.
- * - Night (11pm-5am): SLEEPY with occasional brief peek.
- * - Task done: TASK_COMPLETED (happy + caring reaction with bounce).
- * - Focus running: FOCUS (calm, attentive + progress ring).
- * - Battery-light: short bursts only, stops immediately when screen is off or animations disabled.
+ * Native Canvas rendering of Glory matching AIOrbFace.tsx & useOrbMood.ts:
+ * - Rotates 6 distinct cute app moods every MOOD_ROTATE_INTERVAL_MS (24s):
+ *   HAPPY (^ ^ eyes + open joyful smile & pink tongue),
+ *   PLAYFUL (left anime eye + right winking eye with lashes + playful tongue smile),
+ *   CARING (soft sympathetic arched brows + warm gentle smile + rosy cheeks),
+ *   THINKING (left brow lowered, right brow high quizzical arch + up-right gaze + wondering 'o'),
+ *   CURIOUS (left brow high arch, right brow level + curious gaze + cute open 'o'),
+ *   PROUD (high confident brows + bright upward gaze + wide proud smile + rosy cheeks).
+ * - Never repeats the same mood twice in a row. No angry mood.
+ * - Between moods: natural blinking, eyes looking left/right/up, subtle breathing & head tilt.
+ * - Night (11pm-5am): SLEEPY (peaceful closed eyes + yawning mouth). Focus: FOCUS (calm).
+ * - Task done: TASK_COMPLETED (happy + caring bounce).
+ * - Includes cycleDebugMood() so the owner can quickly inspect every mood on screen (even at night).
  */
 class NotchGloryView(context: Context) : View(context) {
 
@@ -40,6 +44,10 @@ class NotchGloryView(context: Context) : View(context) {
     private var lastRotatedMood: NotchGloryMood? = null
     private var movementEnabled: Boolean = true
     private var screenInteractive: Boolean = true
+
+    private var debugMoodOverride: NotchGloryMood? = null
+    private var debugMoodIndex: Int = -1
+    private var debugOverrideUntilMs: Long = 0L
 
     private var gazeX: Float = 0f
     private var gazeY: Float = 0f
@@ -71,7 +79,7 @@ class NotchGloryView(context: Context) : View(context) {
     private val moodRotateRunnable = object : Runnable {
         override fun run() {
             if (!canAnimate()) return
-            if (mood == NotchGloryMood.IDLE) {
+            if (mood == NotchGloryMood.IDLE && System.currentTimeMillis() > debugOverrideUntilMs) {
                 triggerNextCuteMood()
             }
             animHandler.postDelayed(this, MOOD_ROTATE_INTERVAL_MS)
@@ -80,6 +88,14 @@ class NotchGloryView(context: Context) : View(context) {
 
     private val clearRotatingMoodRunnable = Runnable {
         activeRotatingMood = null
+        animateGazeTo(0f, 0f)
+        animateHeadTiltTo(0f)
+        invalidate()
+    }
+
+    private val clearDebugMoodRunnable = Runnable {
+        debugMoodOverride = null
+        debugOverrideUntilMs = 0L
         animateGazeTo(0f, 0f)
         animateHeadTiltTo(0f)
         invalidate()
@@ -121,7 +137,7 @@ class NotchGloryView(context: Context) : View(context) {
         color = Color.parseColor("#080D1A")
     }
     private val irisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(105, 2, 132, 199)
+        color = Color.argb(115, 2, 132, 199)
     }
     private val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -139,6 +155,10 @@ class NotchGloryView(context: Context) : View(context) {
     private val mouthFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
         color = Color.parseColor("#FF4D79")
+    }
+    private val mouthDarkFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#0B1328")
     }
 
     private val ringRect = RectF()
@@ -193,17 +213,35 @@ class NotchGloryView(context: Context) : View(context) {
         }
     }
 
+    /**
+     * Temporary debug helper to cycle through every Glory mood immediately (works even at night).
+     * Returns the human-readable mood name shown.
+     */
+    fun cycleDebugMood(): String {
+        val allDebug = CUTE_ROTATION_MOODS + listOf(NotchGloryMood.SAD, NotchGloryMood.SLEEPY)
+        debugMoodIndex = (debugMoodIndex + 1) % allDebug.size
+        val next = allDebug[debugMoodIndex]
+        debugMoodOverride = next
+        debugOverrideUntilMs = System.currentTimeMillis() + 8_000L
+        applyMoodPose(next)
+        triggerBreathPulse()
+        invalidate()
+        animHandler.removeCallbacks(clearDebugMoodRunnable)
+        animHandler.postDelayed(clearDebugMoodRunnable, 8_000L)
+        return next.name.lowercase()
+    }
+
     fun wakeUpForUser() {
         wakeAlertUntilMs = System.currentTimeMillis() + 6500L
         nightPeeking = false
         activeRotatingMood = NotchGloryMood.HAPPY
-        animateGazeTo(0f, 0.06f)
+        animateGazeTo(0f, 0.05f)
         animateHeadTiltTo(0f)
         triggerBreathPulse()
         if (canAnimate()) {
             animHandler.postDelayed({ triggerBlink() }, 220L)
             animHandler.removeCallbacks(clearRotatingMoodRunnable)
-            animHandler.postDelayed(clearRotatingMoodRunnable, 2600L)
+            animHandler.postDelayed(clearRotatingMoodRunnable, 2800L)
         }
         invalidate()
     }
@@ -305,12 +343,41 @@ class NotchGloryView(context: Context) : View(context) {
         animHandler.removeCallbacks(microTickRunnable)
         if (!canAnimate()) return
         val delayMs = when (mood) {
-            NotchGloryMood.IDLE -> if (initialShortDelay) 1600L + rng.nextInt(1400).toLong() else 3200L + rng.nextInt(3200).toLong()
+            NotchGloryMood.IDLE -> if (initialShortDelay) 1600L + rng.nextInt(1200).toLong() else 3000L + rng.nextInt(3000).toLong()
             NotchGloryMood.SLEEPY -> 7000L + rng.nextInt(5500).toLong()
             NotchGloryMood.FOCUS, NotchGloryMood.OVERDUE -> 6000L + rng.nextInt(3500).toLong()
             else -> 4000L
         }
         animHandler.postDelayed(microTickRunnable, delayMs)
+    }
+
+    private fun applyMoodPose(target: NotchGloryMood) {
+        when (target) {
+            NotchGloryMood.THINKING -> {
+                animateGazeTo(0.45f, -0.52f)
+                animateHeadTiltTo(7f)
+            }
+            NotchGloryMood.CURIOUS -> {
+                animateGazeTo(-0.35f, -0.40f)
+                animateHeadTiltTo(-6f)
+            }
+            NotchGloryMood.PROUD -> {
+                animateGazeTo(0.25f, -0.35f)
+                animateHeadTiltTo(4f)
+            }
+            NotchGloryMood.PLAYFUL -> {
+                animateGazeTo(0.22f, -0.20f)
+                animateHeadTiltTo(-5f)
+            }
+            NotchGloryMood.SAD -> {
+                animateGazeTo(0f, 0.35f)
+                animateHeadTiltTo(-4f)
+            }
+            else -> {
+                animateGazeTo(0f, 0f)
+                animateHeadTiltTo(0f)
+            }
+        }
     }
 
     private fun triggerNextCuteMood() {
@@ -319,24 +386,8 @@ class NotchGloryView(context: Context) : View(context) {
         val chosen = candidates[rng.nextInt(candidates.size)]
         lastRotatedMood = chosen
         activeRotatingMood = chosen
-
-        when (chosen) {
-            NotchGloryMood.THINKING -> {
-                animateGazeTo(0.45f, -0.52f)
-                animateHeadTiltTo(6f)
-            }
-            NotchGloryMood.ATTENTIVE -> {
-                animateGazeTo(-0.35f, -0.35f)
-                animateHeadTiltTo(-5f)
-            }
-            NotchGloryMood.PROUD -> {
-                animateGazeTo(0f, -0.15f)
-                triggerBreathPulse()
-            }
-            else -> {
-                triggerBreathPulse()
-            }
-        }
+        applyMoodPose(chosen)
+        triggerBreathPulse()
         invalidate()
         animHandler.removeCallbacks(clearRotatingMoodRunnable)
         animHandler.postDelayed(clearRotatingMoodRunnable, MOOD_HOLD_DURATION_MS)
@@ -344,6 +395,7 @@ class NotchGloryView(context: Context) : View(context) {
 
     private fun runMicroExpressionTick() {
         if (!canAnimate()) return
+        if (System.currentTimeMillis() <= debugOverrideUntilMs) return
 
         if (mood == NotchGloryMood.SLEEPY && System.currentTimeMillis() > wakeAlertUntilMs) {
             if (rng.nextInt(4) == 0) {
@@ -371,9 +423,9 @@ class NotchGloryView(context: Context) : View(context) {
             return
         }
 
-        if (mood != NotchGloryMood.IDLE) return
+        if (mood != NotchGloryMood.IDLE || activeRotatingMood != null) return
 
-        // Natural blinking + looking left, right, up + slight body movement
+        // Between moods: natural blinking, looking left/right/up, slight body movement
         when (rng.nextInt(6)) {
             0 -> triggerBlink()
             1 -> {
@@ -418,7 +470,7 @@ class NotchGloryView(context: Context) : View(context) {
     private fun triggerBreathPulse() {
         if (!canAnimate()) return
         breathAnimator?.cancel()
-        breathAnimator = ValueAnimator.ofFloat(1f, 1.045f, 1f).apply {
+        breathAnimator = ValueAnimator.ofFloat(1f, 1.05f, 1f).apply {
             duration = 950L
             interpolator = DecelerateInterpolator()
             addUpdateListener {
@@ -521,7 +573,6 @@ class NotchGloryView(context: Context) : View(context) {
             canvas.rotate(headTiltDeg, cx, cy)
         }
 
-        // Gentle contrasting outer ring on Light surface so white Glory pops cleanly
         if (!isDarkSurface && !showProgressRing) {
             canvas.drawCircle(cx, cy + 0.8f, orbRadius + 0.8f, lightContrastShadowPaint)
         }
@@ -540,8 +591,10 @@ class NotchGloryView(context: Context) : View(context) {
         )
         canvas.restore()
 
+        val now = System.currentTimeMillis()
         val effectiveMood = when {
-            mood == NotchGloryMood.SLEEPY && System.currentTimeMillis() <= wakeAlertUntilMs -> NotchGloryMood.HAPPY
+            debugMoodOverride != null && now <= debugOverrideUntilMs -> debugMoodOverride!!
+            mood == NotchGloryMood.SLEEPY && now <= wakeAlertUntilMs -> NotchGloryMood.HAPPY
             mood == NotchGloryMood.IDLE && activeRotatingMood != null -> activeRotatingMood!!
             else -> mood
         }
@@ -549,14 +602,15 @@ class NotchGloryView(context: Context) : View(context) {
         val gx = if (movementEnabled) gazeX * orbRadius * 0.095f else 0f
         val gy = if (movementEnabled) gazeY * orbRadius * 0.075f else 0f
 
-        val blushRx = orbRadius * 0.145f
-        val blushRy = orbRadius * 0.088f
+        val blushRx = orbRadius * 0.15f
+        val blushRy = orbRadius * 0.09f
         val blushY = cy + orbRadius * 0.07f
         val blushLx = cx - orbRadius * 0.57f + gx * 0.4f
         val blushRxPos = cx + orbRadius * 0.57f + gx * 0.4f
         val blushAlpha = when (effectiveMood) {
-            NotchGloryMood.TASK_COMPLETED, NotchGloryMood.HAPPY, NotchGloryMood.SUCCESS, NotchGloryMood.PROUD -> 155
-            else -> 110
+            NotchGloryMood.TASK_COMPLETED, NotchGloryMood.HAPPY, NotchGloryMood.PLAYFUL,
+            NotchGloryMood.CARING, NotchGloryMood.PROUD -> 165
+            else -> 112
         }
         blushPaint.shader = RadialGradient(
             blushLx, blushY, blushRx,
@@ -577,24 +631,23 @@ class NotchGloryView(context: Context) : View(context) {
 
         val effectiveSleepy = effectiveMood == NotchGloryMood.SLEEPY && !nightPeeking
 
-        browPaint.strokeWidth = (orbRadius * 0.042f).coerceAtLeast(1.1f)
+        browPaint.strokeWidth = (orbRadius * 0.045f).coerceAtLeast(1.1f)
         drawBrows(canvas, eyeLx, eyeRx, eyeY, orbRadius, effectiveMood, effectiveSleepy)
 
+        mouthPaint.strokeWidth = (orbRadius * 0.052f).coerceAtLeast(1.3f)
         when {
             effectiveSleepy -> {
                 drawClosedSleepingEye(canvas, eyeLx, eyeY, eyeW)
                 drawClosedSleepingEye(canvas, eyeRx, eyeY, eyeW)
             }
-            effectiveMood == NotchGloryMood.TASK_COMPLETED ||
-                effectiveMood == NotchGloryMood.HAPPY ||
-                effectiveMood == NotchGloryMood.SUCCESS -> {
+            effectiveMood == NotchGloryMood.TASK_COMPLETED || effectiveMood == NotchGloryMood.HAPPY -> {
                 drawHappyArchEye(canvas, eyeLx, eyeY, eyeW)
                 drawHappyArchEye(canvas, eyeRx, eyeY, eyeW)
             }
-            effectiveMood == NotchGloryMood.EXCITED -> {
-                // Cute wink: left eye open, right eye happy arch
-                drawAnimeEye(canvas, eyeLx, eyeY, eyeW, eyeH, gx, gy)
-                drawHappyArchEye(canvas, eyeRx, eyeY, eyeW)
+            effectiveMood == NotchGloryMood.PLAYFUL -> {
+                // AIOrbFace Playful: left open shiny anime eye, right cute winking curve + lash
+                drawAnimeEye(canvas, eyeLx, eyeY, eyeW, eyeH, gx, gy, teary = false)
+                drawWinkEye(canvas, eyeRx, eyeY, eyeW)
             }
             blinkProgress > 0.72f -> {
                 drawBlinkLine(canvas, eyeLx, eyeY, eyeW)
@@ -603,14 +656,15 @@ class NotchGloryView(context: Context) : View(context) {
             else -> {
                 val baseOpen = if (nightPeeking) 0.58f else 1f
                 val scaleY = ((1f - blinkProgress * 0.85f) * baseOpen).coerceAtLeast(0.15f)
-                drawAnimeEye(canvas, eyeLx, eyeY, eyeW, eyeH * scaleY, gx, gy)
-                drawAnimeEye(canvas, eyeRx, eyeY, eyeW, eyeH * scaleY, gx, gy)
+                val isTeary = effectiveMood == NotchGloryMood.SAD
+                drawAnimeEye(canvas, eyeLx, eyeY, eyeW, eyeH * scaleY, gx, gy, teary = isTeary)
+                drawAnimeEye(canvas, eyeRx, eyeY, eyeW, eyeH * scaleY, gx, gy, teary = isTeary)
             }
         }
 
         val mouthCx = cx + gx * 0.5f
-        val mouthCy = cy + orbRadius * 0.09f + gy * 0.4f
-        mouthPaint.strokeWidth = (orbRadius * 0.042f).coerceAtLeast(1.1f)
+        val mouthCy = cy + orbRadius * 0.10f + gy * 0.4f
+        mouthPaint.strokeWidth = (orbRadius * 0.046f).coerceAtLeast(1.2f)
         drawMouth(canvas, mouthCx, mouthCy, orbRadius, effectiveMood, effectiveSleepy)
 
         canvas.restore()
@@ -630,16 +684,45 @@ class NotchGloryView(context: Context) : View(context) {
         browPath.reset()
         when {
             effectiveSleepy -> {
-                browPath.moveTo(eyeLx - bw, browY + r * 0.04f)
-                browPath.quadTo(eyeLx, browY + r * 0.08f, eyeLx + bw, browY + r * 0.05f)
-                browPath.moveTo(eyeRx - bw, browY + r * 0.05f)
-                browPath.quadTo(eyeRx, browY + r * 0.08f, eyeRx + bw, browY + r * 0.04f)
+                browPath.moveTo(eyeLx - bw, browY + r * 0.05f)
+                browPath.quadTo(eyeLx, browY + r * 0.09f, eyeLx + bw, browY + r * 0.06f)
+                browPath.moveTo(eyeRx - bw, browY + r * 0.06f)
+                browPath.quadTo(eyeRx, browY + r * 0.09f, eyeRx + bw, browY + r * 0.05f)
             }
-            effectiveMood == NotchGloryMood.OVERDUE -> {
+            effectiveMood == NotchGloryMood.SAD || effectiveMood == NotchGloryMood.OVERDUE -> {
+                // Worried inverted slanted brows
+                browPath.moveTo(eyeLx - bw, browY + r * 0.06f)
+                browPath.quadTo(eyeLx, browY - r * 0.04f, eyeLx + bw, browY + r * 0.02f)
+                browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
+                browPath.quadTo(eyeRx, browY - r * 0.04f, eyeRx + bw, browY + r * 0.06f)
+            }
+            effectiveMood == NotchGloryMood.CARING -> {
+                // Soft sympathetic upward slant in the middle
+                browPath.moveTo(eyeLx - bw, browY + r * 0.04f)
+                browPath.quadTo(eyeLx, browY - r * 0.05f, eyeLx + bw, browY + r * 0.02f)
+                browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
+                browPath.quadTo(eyeRx, browY - r * 0.05f, eyeRx + bw, browY + r * 0.04f)
+            }
+            effectiveMood == NotchGloryMood.CURIOUS -> {
+                // Left brow raised high arch, right brow level
+                browPath.moveTo(eyeLx - bw, browY - r * 0.06f)
+                browPath.quadTo(eyeLx, browY - r * 0.16f, eyeLx + bw, browY - r * 0.05f)
+                browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
+                browPath.quadTo(eyeRx, browY - r * 0.01f, eyeRx + bw, browY + r * 0.03f)
+            }
+            effectiveMood == NotchGloryMood.THINKING -> {
+                // Left brow lowered pensive, right brow high quizzical arch
                 browPath.moveTo(eyeLx - bw, browY + r * 0.03f)
-                browPath.quadTo(eyeLx, browY - r * 0.06f, eyeLx + bw, browY + r * 0.01f)
-                browPath.moveTo(eyeRx - bw, browY + r * 0.01f)
-                browPath.quadTo(eyeRx, browY - r * 0.06f, eyeRx + bw, browY + r * 0.03f)
+                browPath.quadTo(eyeLx, browY - r * 0.01f, eyeLx + bw, browY + r * 0.04f)
+                browPath.moveTo(eyeRx - bw, browY - r * 0.05f)
+                browPath.quadTo(eyeRx, browY - r * 0.16f, eyeRx + bw, browY - r * 0.04f)
+            }
+            effectiveMood == NotchGloryMood.PROUD -> {
+                // Confident high arched brows
+                browPath.moveTo(eyeLx - bw, browY - r * 0.04f)
+                browPath.quadTo(eyeLx, browY - r * 0.13f, eyeLx + bw, browY - r * 0.04f)
+                browPath.moveTo(eyeRx - bw, browY - r * 0.04f)
+                browPath.quadTo(eyeRx, browY - r * 0.13f, eyeRx + bw, browY - r * 0.04f)
             }
             effectiveMood == NotchGloryMood.FOCUS -> {
                 browPath.moveTo(eyeLx - bw, browY - r * 0.01f)
@@ -647,17 +730,11 @@ class NotchGloryView(context: Context) : View(context) {
                 browPath.moveTo(eyeRx + bw, browY - r * 0.01f)
                 browPath.lineTo(eyeRx - bw, browY + r * 0.03f)
             }
-            effectiveMood == NotchGloryMood.THINKING || effectiveMood == NotchGloryMood.ATTENTIVE -> {
-                browPath.moveTo(eyeLx - bw, browY + r * 0.02f)
-                browPath.quadTo(eyeLx, browY - r * 0.02f, eyeLx + bw, browY + r * 0.03f)
-                browPath.moveTo(eyeRx - bw, browY - r * 0.04f)
-                browPath.quadTo(eyeRx, browY - r * 0.13f, eyeRx + bw, browY - r * 0.03f)
-            }
             else -> {
                 browPath.moveTo(eyeLx - bw, browY)
-                browPath.quadTo(eyeLx, browY - r * 0.07f, eyeLx + bw, browY)
+                browPath.quadTo(eyeLx, browY - r * 0.08f, eyeLx + bw, browY)
                 browPath.moveTo(eyeRx - bw, browY)
-                browPath.quadTo(eyeRx, browY - r * 0.07f, eyeRx + bw, browY)
+                browPath.quadTo(eyeRx, browY - r * 0.08f, eyeRx + bw, browY)
             }
         }
         canvas.drawPath(browPath, browPaint)
@@ -671,25 +748,37 @@ class NotchGloryView(context: Context) : View(context) {
         ry: Float,
         gx: Float,
         gy: Float,
+        teary: Boolean,
     ) {
         canvas.drawOval(ex - rx, ey - ry, ex + rx, ey + ry, eyePaint)
         canvas.drawOval(ex - rx * 0.68f, ey + ry * 0.12f, ex + rx * 0.68f, ey + ry * 0.72f, irisPaint)
-        val glintR = (rx * 0.34f).coerceAtLeast(1.2f)
+        val glintR = (rx * 0.35f).coerceAtLeast(1.2f)
         canvas.drawCircle(ex + rx * 0.24f + gx * 0.3f, ey - ry * 0.28f + gy * 0.3f, glintR, glintPaint)
-        canvas.drawCircle(ex - rx * 0.24f + gx * 0.2f, ey + ry * 0.22f + gy * 0.2f, glintR * 0.44f, glintPaint)
+        canvas.drawCircle(ex - rx * 0.24f + gx * 0.2f, ey + ry * 0.22f + gy * 0.2f, glintR * 0.46f, glintPaint)
+        if (teary) {
+            canvas.drawCircle(ex + rx * 0.10f, ey + ry * 0.42f, glintR * 0.34f, glintPaint)
+        }
     }
 
     private fun drawHappyArchEye(canvas: Canvas, ex: Float, ey: Float, w: Float) {
         mouthPath.reset()
-        mouthPath.moveTo(ex - w, ey + w * 0.15f)
-        mouthPath.quadTo(ex, ey - w * 0.85f, ex + w, ey + w * 0.15f)
+        mouthPath.moveTo(ex - w, ey + w * 0.16f)
+        mouthPath.quadTo(ex, ey - w * 0.90f, ex + w, ey + w * 0.16f)
         canvas.drawPath(mouthPath, mouthPaint)
+    }
+
+    private fun drawWinkEye(canvas: Canvas, ex: Float, ey: Float, w: Float) {
+        mouthPath.reset()
+        mouthPath.moveTo(ex - w, ey)
+        mouthPath.quadTo(ex, ey + w * 0.68f, ex + w, ey)
+        canvas.drawPath(mouthPath, mouthPaint)
+        canvas.drawLine(ex + w, ey, ex + w * 1.25f, ey - w * 0.35f, mouthPaint)
     }
 
     private fun drawClosedSleepingEye(canvas: Canvas, ex: Float, ey: Float, w: Float) {
         mouthPath.reset()
         mouthPath.moveTo(ex - w, ey)
-        mouthPath.quadTo(ex, ey + w * 0.6f, ex + w, ey)
+        mouthPath.quadTo(ex, ey + w * 0.62f, ex + w, ey)
         canvas.drawPath(mouthPath, mouthPaint)
     }
 
@@ -705,37 +794,49 @@ class NotchGloryView(context: Context) : View(context) {
         effectiveMood: NotchGloryMood,
         effectiveSleepy: Boolean,
     ) {
-        val mw = r * 0.115f
+        val mw = r * 0.13f
         mouthPath.reset()
         when {
             effectiveMood == NotchGloryMood.TASK_COMPLETED ||
                 effectiveMood == NotchGloryMood.HAPPY ||
-                effectiveMood == NotchGloryMood.EXCITED -> {
+                effectiveMood == NotchGloryMood.PLAYFUL -> {
+                // Joyful open smile with pink tongue (matches AIOrbFace happy/playful)
                 mouthPath.moveTo(mx - mw, my - r * 0.02f)
-                mouthPath.quadTo(mx, my + r * 0.16f, mx + mw, my - r * 0.02f)
+                mouthPath.quadTo(mx, my + r * 0.19f, mx + mw, my - r * 0.02f)
                 mouthPath.close()
                 canvas.drawPath(mouthPath, mouthFillPaint)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             effectiveSleepy -> {
-                canvas.drawOval(mx - mw * 0.52f, my - r * 0.03f, mx + mw * 0.52f, my + r * 0.075f, eyePaint)
+                // Peaceful yawning oval with tiny pink inner
+                canvas.drawOval(mx - mw * 0.62f, my - r * 0.04f, mx + mw * 0.62f, my + r * 0.11f, mouthDarkFillPaint)
+                canvas.drawOval(mx - mw * 0.38f, my + r * 0.03f, mx + mw * 0.38f, my + r * 0.09f, mouthFillPaint)
             }
-            effectiveMood == NotchGloryMood.OVERDUE -> {
-                mouthPath.moveTo(mx - mw * 0.85f, my + r * 0.03f)
-                mouthPath.quadTo(mx, my - r * 0.03f, mx + mw * 0.85f, my + r * 0.03f)
+            effectiveMood == NotchGloryMood.SAD || effectiveMood == NotchGloryMood.OVERDUE -> {
+                // Apologetic little frown
+                mouthPath.moveTo(mx - mw * 0.85f, my + r * 0.05f)
+                mouthPath.quadTo(mx, my - r * 0.04f, mx + mw * 0.85f, my + r * 0.05f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
-            effectiveMood == NotchGloryMood.THINKING || effectiveMood == NotchGloryMood.ATTENTIVE -> {
-                canvas.drawCircle(mx, my + r * 0.02f, (r * 0.035f).coerceAtLeast(1.2f), eyePaint)
+            effectiveMood == NotchGloryMood.CURIOUS || effectiveMood == NotchGloryMood.THINKING -> {
+                // Cute tiny open 'o' mouth
+                canvas.drawOval(mx - r * 0.045f, my - r * 0.02f, mx + r * 0.045f, my + r * 0.075f, mouthDarkFillPaint)
             }
-            effectiveMood == NotchGloryMood.PROUD || effectiveMood == NotchGloryMood.SUCCESS -> {
-                mouthPath.moveTo(mx - mw * 1.15f, my - r * 0.02f)
-                mouthPath.quadTo(mx, my + r * 0.13f, mx + mw * 1.15f, my - r * 0.02f)
+            effectiveMood == NotchGloryMood.PROUD -> {
+                // Confident wide proud smile
+                mouthPath.moveTo(mx - mw * 1.2f, my - r * 0.02f)
+                mouthPath.quadTo(mx, my + r * 0.15f, mx + mw * 1.2f, my - r * 0.02f)
+                canvas.drawPath(mouthPath, mouthPaint)
+            }
+            effectiveMood == NotchGloryMood.CARING -> {
+                // Soft warm caring smile
+                mouthPath.moveTo(mx - mw * 0.95f, my - r * 0.01f)
+                mouthPath.quadTo(mx, my + r * 0.11f, mx + mw * 0.95f, my - r * 0.01f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             else -> {
-                mouthPath.moveTo(mx - mw, my - r * 0.01f)
-                mouthPath.quadTo(mx, my + r * 0.085f, mx + mw, my - r * 0.01f)
+                mouthPath.moveTo(mx - mw * 0.9f, my - r * 0.01f)
+                mouthPath.quadTo(mx, my + r * 0.085f, mx + mw * 0.9f, my - r * 0.01f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
         }
@@ -744,15 +845,16 @@ class NotchGloryView(context: Context) : View(context) {
     companion object {
         /** One calm, consistent mood-rotation interval (24s, within 20-30s). */
         const val MOOD_ROTATE_INTERVAL_MS = 24_000L
-        const val MOOD_HOLD_DURATION_MS = 4_500L
+        const val MOOD_HOLD_DURATION_MS = 5_000L
 
+        /** 6 cute moods from AIOrbFace.tsx / useOrbMood.ts (no angry mood). */
         val CUTE_ROTATION_MOODS: List<NotchGloryMood> = listOf(
             NotchGloryMood.HAPPY,
-            NotchGloryMood.EXCITED,
-            NotchGloryMood.ATTENTIVE,
+            NotchGloryMood.PLAYFUL,
+            NotchGloryMood.CARING,
             NotchGloryMood.THINKING,
+            NotchGloryMood.CURIOUS,
             NotchGloryMood.PROUD,
-            NotchGloryMood.SUCCESS,
         )
 
         fun areSystemAnimationsDisabled(context: Context): Boolean {

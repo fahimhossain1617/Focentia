@@ -246,6 +246,21 @@ class MediaNotchPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun setHistorySnapshot(call: PluginCall) {
+        try {
+            val arr = call.getArray("items") ?: JSONArray()
+            val dateStr = call.getString("date")?.trim().orEmpty()
+                .ifEmpty { NotchTimerMath.todayDateString(System.currentTimeMillis()) }
+            val parsed = NotchJsonCodec.historyFromJsonArray(arr)
+            store.saveHistorySnapshot(parsed, dateStr)
+            NotchService.instance?.refreshOverlay(previewMode = false)
+            call.resolve(JSObject().put("saved", true).put("count", parsed.size))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_HISTORY", err.message ?: "Failed to save history snapshot")
+        }
+    }
+
+    @PluginMethod
     fun setFocusState(call: PluginCall) {
         try {
             val raw = call.getObject("state") ?: call.data ?: JSONObject()

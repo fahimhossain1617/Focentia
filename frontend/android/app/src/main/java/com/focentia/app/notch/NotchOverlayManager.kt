@@ -292,6 +292,20 @@ class NotchOverlayManager(
             isClickable = true
             isFocusable = false
             setOnClickListener { expandPanel() }
+            setOnLongClickListener {
+                val shownMood = gloryView?.cycleDebugMood()
+                if (!shownMood.isNullOrBlank()) {
+                    try {
+                        android.widget.Toast.makeText(
+                            context.applicationContext,
+                            "Glory mood: $shownMood",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (_: Throwable) {
+                    }
+                }
+                true
+            }
         }
 
         val glory = NotchGloryView(context).apply {
@@ -363,12 +377,12 @@ class NotchOverlayManager(
             )
         }
 
-        // Slim Left Rail (46dp wide, exactly 3 items always visible: Home, Focus, Timer)
+        // Slim Left Rail (46dp wide, pinned to TOP with fixed margin, identical in every section)
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
             minimumHeight = dp(176)
-            setPadding(dp(4), dp(12), dp(4), dp(12))
+            setPadding(dp(4), dp(10), dp(4), dp(10))
             layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.MATCH_PARENT)
         }
 
@@ -537,6 +551,13 @@ class NotchOverlayManager(
 
             applyThemeAndPillSize(cfg, force = true)
             renderExpandedTabContent(forceRebuild = true)
+            NotchWeatherService.refreshIfNeeded(context, store) {
+                mainHandler.post {
+                    if (isExpanded && activeTab == NotchTab.HOME) {
+                        renderExpandedTabContent(forceRebuild = true)
+                    }
+                }
+            }
         } catch (_: Throwable) {
             rootFrame = null
         }
@@ -809,17 +830,19 @@ class NotchOverlayManager(
 
         val tasks = store.loadTasksSnapshot(now)
         val tasksSig = tasks.joinToString(",") { "${it.id}:${it.completed}:${it.time}:${it.title.hashCode()}" }
+        val history = store.loadHistorySnapshot(now)
+        val historySig = history.take(10).joinToString(",") { "${it.id}:${it.sessionType}:${it.durationMinutes}" }
         val weatherCache = store.loadWeatherCache()
         val weatherSig = if (NotchWeatherService.isCacheUsable(weatherCache, cfg, now)) {
             "${weatherCache?.city}:${weatherCache?.tempC}:${weatherCache?.symbolCode}"
         } else {
-            "none"
+            "none:${NotchWeatherService.lastFetchFailed}"
         }
 
         val tabKey = when (activeTab) {
             NotchTab.HOME -> "HOME:${cfg.themeMode}:${cfg.language}:${cfg.accentHex}:$weatherSig:${focusState.mode}:${focusState.running}:$isAudioActive:$tasksSig"
-            NotchTab.FOCUS -> "FOCUS:${cfg.themeMode}:${isFocusSession}:${focusState.running}:$focusPresetMinutes:${cfg.customFocusMinutes}:${cfg.language}:${cfg.accentHex}"
-            NotchTab.TIMER -> "TIMER:${cfg.themeMode}:${isTimerSession}:${focusState.mode}:${focusState.running}:$timerIsCountdownMode:$timerPresetMinutes:${cfg.language}:${cfg.accentHex}"
+            NotchTab.FOCUS -> "FOCUS:${cfg.themeMode}:${isFocusSession}:${focusState.running}:$focusPresetMinutes:${cfg.customFocusMinutes}:${cfg.language}:${cfg.accentHex}:$historySig"
+            NotchTab.TIMER -> "TIMER:${cfg.themeMode}:${isTimerSession}:${focusState.mode}:${focusState.running}:$timerIsCountdownMode:$timerPresetMinutes:${cfg.language}:${cfg.accentHex}:$historySig"
         }
 
         if (!forceRebuild && tabKey == lastRenderedTabKey) {
@@ -951,6 +974,20 @@ class NotchOverlayManager(
             weatherCol.addView(weatherTop)
             weatherCol.addView(cityTv)
             topTimeWeatherRow.addView(weatherCol)
+        } else {
+            val fallbackTv = TextView(context).apply {
+                text = if (NotchWeatherService.lastFetchFailed) {
+                    if (isBn) "আবহাওয়া পাওয়া যায়নি" else "Weather unavailable"
+                } else {
+                    NotchWeatherService.effectiveCity(cfg)
+                }
+                setTextColor(palette.textMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(8), 0, 0, 0)
+            }
+            topTimeWeatherRow.addView(fallbackTv)
         }
         root.addView(topTimeWeatherRow)
 
@@ -1143,6 +1180,18 @@ class NotchOverlayManager(
                     setMovementEnabled(cfg.gloryMovement)
                     setScreenInteractive(isScreenInteractive)
                     setMood(if (NotchTimerMath.isLateNight(now)) NotchGloryMood.SLEEPY else NotchGloryMood.IDLE)
+                    isClickable = true
+                    setOnClickListener {
+                        val m = cycleDebugMood()
+                        try {
+                            android.widget.Toast.makeText(
+                                context.applicationContext,
+                                "Glory mood: $m",
+                                android.widget.Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (_: Throwable) {
+                        }
+                    }
                     layoutParams = LinearLayout.LayoutParams(dp(26), dp(26)).apply {
                         marginEnd = dp(8)
                     }
@@ -1165,18 +1214,18 @@ class NotchOverlayManager(
             }
         }
 
-        // 5. Quick Access 7 items (Focus removed since rail already has it)
+        // 5. Compact 4-column Quick Access tray (4 + 3 left-aligned in the exact same 4 columns)
         val qaLabel = TextView(context).apply {
             text = if (isBn) "দ্রুত প্রবেশ" else "Quick access"
             setTextColor(palette.textMuted)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = dp(8)
-                bottomMargin = dp(6)
+                topMargin = dp(6)
+                bottomMargin = dp(4)
             }
         }
         root.addView(qaLabel)
@@ -1184,31 +1233,31 @@ class NotchOverlayManager(
         val quickItems = listOf(
             Triple(NotchIconKind.PLANNER, if (isBn) "প্ল্যানার" else "Planner", "planner"),
             Triple(NotchIconKind.NOTES, if (isBn) "নোটস" else "Notes", "tasks"),
-            Triple(NotchIconKind.MIND, if (isBn) "মাইন্ড" else "My Mind", "mind"),
+            Triple(NotchIconKind.MIND, if (isBn) "মাইন্ড" else "Mind", "mind"),
             Triple(NotchIconKind.DIARY, if (isBn) "ডায়েরি" else "Diary", "diary"),
-            Triple(NotchIconKind.LEARNING, if (isBn) "লার্নিং" else "Learning", "learning"),
-            Triple(NotchIconKind.GLORY, if (isBn) "গ্লোরি AI" else "Glory AI", "ai-agent"),
-            Triple(NotchIconKind.BLOCKER, if (isBn) "ব্লকার" else "Blocker", "blocker"),
+            Triple(NotchIconKind.LEARNING, if (isBn) "লার্নিং" else "Learn", "learning"),
+            Triple(NotchIconKind.GLORY, if (isBn) "গ্লোরি" else "Glory", "ai-agent"),
+            Triple(NotchIconKind.BLOCKER, if (isBn) "ব্লকার" else "Block", "blocker"),
         )
 
         val rowsData = listOf(quickItems.subList(0, 4), quickItems.subList(4, 7))
         rowsData.forEachIndexed { rowIdx, itemsInRow ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_HORIZONTAL
+                gravity = Gravity.START
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (rowIdx == 0) bottomMargin = dp(4)
+                    if (rowIdx == 0) bottomMargin = dp(2)
                 }
             }
             for ((iconKind, label, route) in itemsInRow) {
                 val cell = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_HORIZONTAL
-                    minimumHeight = dp(48)
-                    setPadding(dp(2), dp(4), dp(2), dp(4))
+                    minimumHeight = dp(40)
+                    setPadding(dp(2), dp(3), dp(2), dp(3))
                     isClickable = true
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                     setOnClickListener {
@@ -1217,23 +1266,23 @@ class NotchOverlayManager(
                     }
                 }
                 val iconWell = FrameLayout(context).apply {
-                    val vis = dp(30)
+                    val vis = dp(26)
                     layoutParams = LinearLayout.LayoutParams(vis, vis)
                     background = GradientDrawable().apply {
-                        cornerRadius = dp(10).toFloat()
+                        cornerRadius = dp(8).toFloat()
                         setColor(palette.softTint)
                     }
                 }
                 iconWell.addView(
                     NotchIconView(context, iconKind).apply {
                         setTint(palette.textPrimary)
-                        layoutParams = FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER)
+                        layoutParams = FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER)
                     }
                 )
                 val lbl = TextView(context).apply {
                     text = label
                     setTextColor(palette.textSecondary)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f)
                     maxLines = 1
                     ellipsize = TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER
@@ -1241,12 +1290,20 @@ class NotchOverlayManager(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply {
-                        topMargin = dp(3)
+                        topMargin = dp(2)
                     }
                 }
                 cell.addView(iconWell)
                 cell.addView(lbl)
                 row.addView(cell)
+            }
+            // Pad remaining column(s) with invisible spacer so row 2 aligns left in the exact same 4 columns
+            repeat(4 - itemsInRow.size) {
+                row.addView(
+                    View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(1), 1f)
+                    }
+                )
             }
             root.addView(row)
         }
@@ -1291,30 +1348,17 @@ class NotchOverlayManager(
             setOnClickListener { toggleTaskFromNotch(task) }
         }
 
-        // Small round checkbox
-        val checkbox = FrameLayout(context).apply {
-            val boxSize = dp(18)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                if (task.completed) {
-                    setColor(palette.accent)
-                    setStroke(dp(1), palette.accent)
-                } else {
-                    setColor(Color.TRANSPARENT)
-                    setStroke(dp(1) + 1, palette.textMuted)
-                }
-            }
+        // Expressive Glory Check Icon matching GloryCheckIcon.tsx (sad when unchecked, happy + badge when checked)
+        val gloryCheck = NotchGloryCheckView(context).apply {
+            val boxSize = dp(24)
+            setState(task.completed, palette.accent, animate = false)
             layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
-                marginEnd = dp(10)
+                marginEnd = dp(8)
             }
         }
-        if (task.completed) {
-            checkbox.addView(
-                NotchIconView(context, NotchIconKind.CHECK).apply {
-                    setTint(palette.onAccent)
-                    layoutParams = FrameLayout.LayoutParams(dp(11), dp(11), Gravity.CENTER)
-                }
-            )
+        row.setOnClickListener {
+            gloryCheck.setState(!task.completed, palette.accent, animate = true)
+            toggleTaskFromNotch(task)
         }
 
         val titleTv = TextView(context).apply {
@@ -1333,7 +1377,7 @@ class NotchOverlayManager(
             }
         }
 
-        row.addView(checkbox)
+        row.addView(gloryCheck)
         row.addView(titleTv)
 
         if (task.time.isNotBlank()) {
@@ -1781,6 +1825,17 @@ class NotchOverlayManager(
             root.addView(btnRow)
         }
 
+        val focusHistory = store.loadHistorySnapshot(now).filter { it.sessionType != "timer" }
+        root.addView(
+            buildHistorySectionView(
+                items = focusHistory,
+                title = if (isBn) "আজকের ফোকাস হিস্ট্রি" else "Today's focus history",
+                emptyText = if (isBn) "আজ এখনো কোনো ফোকাস সেশন নেই" else "No focus sessions yet today",
+                palette = palette,
+                isBn = isBn,
+            )
+        )
+
         holder.addView(root)
     }
 
@@ -1987,8 +2042,29 @@ class NotchOverlayManager(
                 weight = 1f,
             ) {
                 val resetNow = System.currentTimeMillis()
+                val cur = store.loadFocusState(resetNow)
+                val snap = NotchTimerMath.compute(cur, resetNow)
+                val elapsedSec = snap.elapsedMs / 1000L
                 val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = resetNow)
                 store.saveFocusState(idle, syncToBlocker = true)
+                if (elapsedSec >= 5L) {
+                    val label = if (cur.mode == NotchFocusState.MODE_TIMER_STOPWATCH) {
+                        if (isBn) "স্টপওয়াচ" else "Stopwatch"
+                    } else {
+                        if (isBn) "টাইমার" else "Countdown"
+                    }
+                    store.enqueueAction(
+                        NotchActionItem(
+                            actionId = UUID.randomUUID().toString(),
+                            type = "timer_done",
+                            taskTitle = cur.taskTitle.ifBlank { label },
+                            sessionId = cur.sessionId.ifBlank { "timer_${resetNow}" },
+                            elapsedSeconds = elapsedSec,
+                            durationMinutes = ((elapsedSec + 30L) / 60L).toInt().coerceAtLeast(1),
+                            clientTsMs = resetNow,
+                        )
+                    )
+                }
                 NotchEventBridge.notifyFocusStateChanged(idle)
                 renderExpandedTabContent(forceRebuild = true)
             }
@@ -1996,7 +2072,131 @@ class NotchOverlayManager(
         }
 
         root.addView(controlsRow)
+
+        val timerHistory = store.loadHistorySnapshot(now).filter { it.sessionType == "timer" }
+        root.addView(
+            buildHistorySectionView(
+                items = timerHistory,
+                title = if (isBn) "আজকের টাইমার হিস্ট্রি" else "Today's timer history",
+                emptyText = if (isBn) "আজ এখনো কোনো টাইমার সেশন নেই" else "No timer sessions yet today",
+                palette = palette,
+                isBn = isBn,
+            )
+        )
+
         holder.addView(root)
+    }
+
+    private fun buildHistorySectionView(
+        items: List<NotchHistoryItem>,
+        title: String,
+        emptyText: String,
+        palette: NotchPalette,
+        isBn: Boolean,
+    ): LinearLayout {
+        val section = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+        section.addView(
+            TextView(context).apply {
+                text = title
+                setTextColor(palette.textMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(4)
+                }
+            }
+        )
+        if (items.isEmpty()) {
+            section.addView(
+                TextView(context).apply {
+                    text = emptyText
+                    setTextColor(palette.textMuted)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                    setPadding(dp(2), dp(4), dp(2), dp(2))
+                }
+            )
+            return section
+        }
+
+        // About 3 visible rows, then scroll inside
+        val maxListHeight = dp(96)
+        val scroll = object : ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxListHeight, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val listCol = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        for (item in items) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(5), dp(8), dp(5))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(10).toFloat()
+                    setColor(palette.softTint)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(4)
+                }
+            }
+            val durStr = if (item.durationMinutes > 0) {
+                if (isBn) "${NotchTimerMath.toBanglaDigits(item.durationMinutes.toString())} মি" else "${item.durationMinutes} min"
+            } else {
+                val secs = item.elapsedSeconds.coerceAtLeast(1L)
+                if (isBn) "${NotchTimerMath.toBanglaDigits(secs.toString())} সে" else "${secs}s"
+            }
+            val leftText = if (item.taskName.isNotBlank()) "$durStr · ${item.taskName}" else durStr
+            val nameTv = TextView(context).apply {
+                text = leftText
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            }
+            val (clockStr, periodStr) = NotchTimerMath.formatHomeClock(item.completedAtMs, isBn)
+            val timeTv = TextView(context).apply {
+                text = if (isBn) "$periodStr $clockStr" else "$clockStr $periodStr"
+                setTextColor(palette.textMuted)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                maxLines = 1
+            }
+            row.addView(nameTv)
+            row.addView(timeTv)
+            listCol.addView(row)
+        }
+        scroll.addView(listCol)
+        section.addView(scroll)
+        return section
     }
 
     // -------------------------------------------------------------------------
@@ -2219,9 +2419,22 @@ class NotchOverlayManager(
                     NotchActionItem(
                         actionId = UUID.randomUUID().toString(),
                         type = "focus_done",
+                        taskTitle = focusState.taskTitle,
                         sessionId = completedSession,
                         elapsedSeconds = elapsedSec,
-                        durationMinutes = (elapsedSec / 60L).toInt(),
+                        durationMinutes = (elapsedSec / 60L).toInt().coerceAtLeast(1),
+                        clientTsMs = now,
+                    )
+                )
+            } else if (completedMode == NotchFocusState.MODE_TIMER_COUNTDOWN) {
+                store.enqueueAction(
+                    NotchActionItem(
+                        actionId = UUID.randomUUID().toString(),
+                        type = "timer_done",
+                        taskTitle = focusState.taskTitle.ifBlank { if (isBn) "টাইমার" else "Countdown" },
+                        sessionId = completedSession.ifBlank { "timer_$now" },
+                        elapsedSeconds = elapsedSec,
+                        durationMinutes = (elapsedSec / 60L).toInt().coerceAtLeast(1),
                         clientTsMs = now,
                     )
                 )

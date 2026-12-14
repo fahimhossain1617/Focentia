@@ -74,9 +74,20 @@ data class NotchTaskItem(
     val updatedAtMs: Long = 0L,
 )
 
+data class NotchHistoryItem(
+    val id: String,
+    /** "focus" | "timer" */
+    val sessionType: String = "focus",
+    val taskName: String = "",
+    val durationMinutes: Int = 0,
+    val elapsedSeconds: Long = 0L,
+    val completedAtMs: Long = 0L,
+    val date: String = "",
+)
+
 data class NotchActionItem(
     val actionId: String,
-    /** "tick_task" | "add_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" */
+    /** "tick_task" | "add_task" | "focus_start" | "focus_pause" | "focus_resume" | "focus_done" | "timer_done" */
     val type: String,
     val taskId: Long = 0L,
     val completed: Boolean = false,
@@ -99,12 +110,13 @@ enum class NotchTab {
 
 enum class NotchGloryMood {
     IDLE,
-    ATTENTIVE,
-    THINKING,
     HAPPY,
-    EXCITED,
+    PLAYFUL,
+    CARING,
+    THINKING,
+    CURIOUS,
     PROUD,
-    SUCCESS,
+    SAD,
     FOCUS,
     TASK_COMPLETED,
     SLEEPY,
@@ -245,6 +257,44 @@ object NotchJsonCodec {
                     date = obj.optString("date", "").trim(),
                     completed = obj.optBoolean("completed", false),
                     updatedAtMs = obj.optLong("updatedAtMs", 0L),
+                )
+            )
+        }
+        return list
+    }
+
+    fun historyToJsonArray(items: List<NotchHistoryItem>): JSONArray = JSONArray().apply {
+        for (h in items) {
+            put(
+                JSONObject().apply {
+                    put("id", h.id)
+                    put("sessionType", h.sessionType)
+                    put("taskName", h.taskName)
+                    put("durationMinutes", h.durationMinutes)
+                    put("elapsedSeconds", h.elapsedSeconds)
+                    put("completedAtMs", h.completedAtMs)
+                    put("date", h.date)
+                }
+            )
+        }
+    }
+
+    fun historyFromJsonArray(arr: JSONArray?): List<NotchHistoryItem> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<NotchHistoryItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val id = obj.optString("id", "").trim()
+            if (id.isEmpty()) continue
+            list.add(
+                NotchHistoryItem(
+                    id = id,
+                    sessionType = if (obj.optString("sessionType", "focus") == "timer") "timer" else "focus",
+                    taskName = obj.optString("taskName", "").trim(),
+                    durationMinutes = obj.optInt("durationMinutes", 0).coerceAtLeast(0),
+                    elapsedSeconds = obj.optLong("elapsedSeconds", 0L).coerceAtLeast(0L),
+                    completedAtMs = obj.optLong("completedAtMs", 0L).coerceAtLeast(0L),
+                    date = obj.optString("date", "").trim(),
                 )
             )
         }

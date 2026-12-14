@@ -211,11 +211,48 @@ class NotchStore @JvmOverloads constructor(
     fun peekPendingActions(): List<NotchActionItem> = loadPendingActionsLocked()
 
     @Synchronized
+    fun saveHistorySnapshot(items: List<NotchHistoryItem>, dateStr: String) {
+        val enc = cipher.encrypt(NotchJsonCodec.historyToJsonArray(items).toString())
+        prefs.edit()
+            .putString(KEY_HISTORY_ENC, enc)
+            .putString(KEY_HISTORY_DATE, dateStr)
+            .commit()
+    }
+
+    @Synchronized
+    fun loadHistorySnapshot(nowWallMs: Long = System.currentTimeMillis()): List<NotchHistoryItem> {
+        val today = NotchTimerMath.todayDateString(nowWallMs)
+        val savedDate = prefs.getString(KEY_HISTORY_DATE, "") ?: ""
+        val parsed = prefs.getString(KEY_HISTORY_ENC, null)
+            ?.let { cipher.decrypt(it) }
+            ?.let {
+                try {
+                    NotchJsonCodec.historyFromJsonArray(JSONArray(it))
+                } catch (_: Throwable) {
+                    emptyList()
+                }
+            }
+            .orEmpty()
+        val todayItems = if (savedDate.isNotEmpty() && savedDate != today) {
+            parsed.filter { it.date.isEmpty() || it.date == today }
+        } else {
+            parsed
+        }
+        return NotchActionQueueEngine.mergeHistoryWithPendingActions(
+            todayItems,
+            loadPendingActionsLocked(),
+            today
+        )
+    }
+
+    @Synchronized
     fun clearUserScopedData() {
         val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = System.currentTimeMillis())
         prefs.edit()
             .remove(KEY_TASKS_ENC)
             .remove(KEY_TASKS_DATE)
+            .remove(KEY_HISTORY_ENC)
+            .remove(KEY_HISTORY_DATE)
             .remove(KEY_ACTIONS_ENC)
             .remove(KEY_LAST_COMPLETION_CELEBRATION_MS)
             .putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(idle).toString())
@@ -277,5 +314,7 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_PENDING_ROUTE = "notch_pending_route"
         private const val KEY_LAST_COMPLETION_CELEBRATION_MS = "notch_last_task_celebration_ms"
         private const val KEY_WEATHER_JSON = "notch_weather_json"
+        private const val KEY_HISTORY_ENC = "notch_history_enc"
+        private const val KEY_HISTORY_DATE = "notch_history_date"
     }
 }

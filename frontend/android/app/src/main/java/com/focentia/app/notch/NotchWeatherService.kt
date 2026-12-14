@@ -2,8 +2,6 @@ package com.focentia.app.notch
 
 import android.content.Context
 import android.location.Geocoder
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,12 +14,10 @@ import kotlin.math.roundToInt
 /**
  * Lightweight, privacy-first weather helper using MET Norway (api.met.no).
  *
- * Terms compliance (CC BY 4.0, commercial use permitted):
- * - HTTPS only
- * - Identifying User-Agent header with app name, version, and website
- * - Strictly cached and respects MET Norway Expires / Cache-Control max-age headers (>= 1 hour)
- * - Defaults to Dhaka if no city is configured; zero location permission
- * - Offline: returns the last cached snapshot for the configured city
+ * Root-cause fix (Round 2): Removed ConnectivityManager.getActiveNetwork() check because it
+ * requires ACCESS_NETWORK_STATE (not declared in AndroidManifest.xml), which previously threw
+ * SecurityException and silently blocked every weather request. Now uses direct HTTPS with
+ * clean IOException handling and zero extra permissions.
  */
 object NotchWeatherService {
 
@@ -31,6 +27,10 @@ object NotchWeatherService {
 
     @Volatile
     private var inFlight: Boolean = false
+
+    @Volatile
+    var lastFetchFailed: Boolean = false
+        private set
 
     fun effectiveCity(cfg: NotchConfig): String =
         cfg.weatherCity.trim().ifEmpty { NotchConfig.DEFAULT_WEATHER_CITY }
@@ -55,7 +55,6 @@ object NotchWeatherService {
         if (cached == null || !cached.valid) return false
         val city = effectiveCity(cfg)
         if (!cached.city.equals(city, ignoreCase = true)) return false
-        // Always usable (including offline fallback showing last known value)
         return cached.fetchedAtMs <= nowWallMs + 60_000L
     }
 
@@ -69,22 +68,28 @@ object NotchWeatherService {
         val now = System.currentTimeMillis()
         val cached = store.loadWeatherCache()
         if (!shouldRefresh(cached, cfg, now)) return
-        if (!isOnline(context)) return
         if (inFlight) return
 
         inFlight = true
         executor.execute {
             try {
                 val coords = resolveCoordinates(context, cfg, city)
-                if (coords != null) {
-                    val (lat, lon) = coords
-                    val snap = fetchFromMetNorway(city, lat, lon, System.currentTimeMillis())
-                    if (snap != null && snap.valid) {
-                        store.saveWeatherCache(snap)
-                        onUpdated()
-                    }
+                val snap = if (coords != null) {
+                    fetchFromMetNorway(city, coords.first, coords.second, System.currentTimeMillis())
+                } else {
+                    null
+                }
+                if (snap != null && snap.valid) {
+                    lastFetchFailed = false
+                    store.saveWeatherCache(snap)
+                    onUpdated()
+                } else {
+                    lastFetchFailed = true
+                    onUpdated()
                 }
             } catch (_: Throwable) {
+                lastFetchFailed = true
+                onUpdated()
             } finally {
                 inFlight = false
             }
@@ -130,8 +135,8 @@ object NotchWeatherService {
         val conn = (url.openConnection() as? HttpURLConnection) ?: return null
         return try {
             conn.requestMethod = "GET"
-            conn.connectTimeout = 7000
-            conn.readTimeout = 7000
+            conn.connectTimeout = 6000
+            conn.readTimeout = 6000
             conn.setRequestProperty("User-Agent", USER_AGENT)
             conn.setRequestProperty("Accept", "application/json")
             if (conn.responseCode !in 200..299) return null
@@ -226,20 +231,8 @@ object NotchWeatherService {
             base.contains("fog") -> if (isBn) "কুয়াশা" else "Foggy"
             base.contains("cloudy") -> if (isBn) "মেঘলা" else "Cloudy"
             tempC >= 32 -> if (isBn) "গরম" else "Hot"
-            tempC <= 16 -> if (isBn) "ঠান্ডা" else "Cold"
+            tempC <= 18 -> if (isBn) "ঠান্ডা" else "Cold"
             else -> if (isBn) "স্বাভাবিক" else "Clear"
-        }
-    }
-
-    fun isOnline(context: Context): Boolean {
-        return try {
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-            val net = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(net) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        } catch (_: Throwable) {
-            false
         }
     }
 }

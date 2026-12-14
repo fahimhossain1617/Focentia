@@ -4,6 +4,7 @@ import {
   createDefaultNotchFocusState,
   type NotchConfig,
   type NotchFocusState,
+  type NotchHistoryItem,
   type NotchPermissionStatus,
   type NotchTaskItem,
 } from "../../features/notch/types";
@@ -53,6 +54,13 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
 
   async setTasksSnapshot(_options: {
     tasks: NotchTaskItem[];
+    date: string;
+  }): Promise<{ saved: boolean; count: number }> {
+    return { saved: false, count: 0 };
+  }
+
+  async setHistorySnapshot(_options: {
+    items: NotchHistoryItem[];
     date: string;
   }): Promise<{ saved: boolean; count: number }> {
     return { saved: false, count: 0 };

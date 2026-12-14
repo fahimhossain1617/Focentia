@@ -6,6 +6,7 @@ import {
   type NotchActionItem,
   type NotchConfig,
   type NotchFocusState,
+  type NotchHistoryItem,
   type NotchPermissionStatus,
   type NotchTaskItem,
 } from "./types";
@@ -141,6 +142,15 @@ export const notchBridge = {
     if (!isAndroidNotchSupported()) return;
     try {
       await MediaNotch.setTasksSnapshot({ tasks, date });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
+  async setHistorySnapshot(items: NotchHistoryItem[], date: string): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setHistorySnapshot({ items, date });
     } catch {
       // Ignore bridge error
     }
