@@ -13,7 +13,7 @@ export interface SplashScreenProps {
   durationMs?: number;
   /**
    * Function to resolve the URL of each frame (0-indexed).
-   * Default resolves to `/splash-frames/frame_0001.png` ... `/splash-frames/frame_0240.png`.
+   * Default resolves to `/splash-frames/frame_0001.webp` ... `/splash-frames/frame_0240.webp`.
    */
   getFrameUrl?: (index: number) => string;
   /**
@@ -41,7 +41,7 @@ export interface SplashScreenProps {
 
 const DEFAULT_FRAME_URL = (index: number): string => {
   const frameNum = String(index + 1).padStart(4, "0");
-  return `/splash-frames/frame_${frameNum}.png`;
+  return `/splash-frames/frame_${frameNum}.webp`;
 };
 
 const SESSION_STORAGE_KEY = "focusforge_splash_shown";
