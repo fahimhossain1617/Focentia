@@ -67,6 +67,28 @@ export const learningDbService = {
           await localDb.softDelete("learning_logs", cleanUserId, log.id);
         }
       }
+
+      // Clean up device-local Study Pages notes & pages belonging to this folder
+      const studyNotes = await localDb.getAllForUser<{ id: string; folderId: string }>(
+        "study_notes",
+        cleanUserId,
+        false
+      );
+      for (const note of studyNotes) {
+        if (note.folderId === folderId) {
+          await localDb.hardDelete("study_notes", cleanUserId, note.id);
+        }
+      }
+      const studyPages = await localDb.getAllForUser<{ id: string; folderId: string }>(
+        "study_pages",
+        cleanUserId,
+        false
+      );
+      for (const page of studyPages) {
+        if (page.folderId === folderId) {
+          await localDb.hardDelete("study_pages", cleanUserId, page.id);
+        }
+      }
     } catch (err) {
       console.warn("[learningDbService] Exception deleting local folder:", err);
     }

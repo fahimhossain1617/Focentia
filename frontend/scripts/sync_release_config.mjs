@@ -120,6 +120,13 @@ const KNOWN_PERMISSIONS = {
     reason_en: 'Fires study and task reminders at the exact minute you set',
     reason_bn: 'আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে',
   },
+  'android.permission.ACCESS_NETWORK_STATE': {
+    id: 'network-state',
+    title_en: 'Network state',
+    title_bn: 'নেটওয়ার্ক অবস্থা',
+    reason_en: 'Checks whether internet is available for sync, AI OCR, and scanner module download',
+    reason_bn: 'সিঙ্ক, AI OCR ও স্ক্যানার মডিউল ডাউনলোডের আগে ইন্টারনেট আছে কি না তা দেখতে',
+  },
 };
 
 function readJsonIfExists(filePath) {

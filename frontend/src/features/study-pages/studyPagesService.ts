@@ -1,0 +1,497 @@
+import { db } from "../../lib/db";
+import { localDb } from "../../services/localDbService";
+import type {
+  StudyDiagramBox,
+  StudyDiagramItem,
+  StudyNoteRecord,
+  StudyPageRecord,
+  StudyPageSource,
+} from "./types";
+
+const MAX_IMAGE_DIMENSION = 1600;
+const JPEG_QUALITY = 0.8;
+const AI_CONSENT_KEY_PREFIX = "focentia_study_pages_ai_consent_v1::";
+const AI_USAGE_COUNT_KEY_PREFIX = "focentia_study_pages_ai_usage_v1::";
+
+function makeId(prefix: string): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function cleanUser(userId?: string | null): string {
+  return userId?.trim() || "guest";
+}
+
+export function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { name?: string; message?: string; code?: number };
+  return (
+    e.name === "QuotaExceededError" ||
+    e.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+    e.code === 22 ||
+    e.code === 1014 ||
+    (typeof e.message === "string" && /quota|storage|disk full|space/i.test(e.message))
+  );
+}
+
+/**
+ * Compresses an input image (Blob/File/DataURL) into a clean, reasonably sized JPEG Blob
+ * suitable for IndexedDB storage and fast A4 PDF generation.
+ */
+export async function compressImageToJpegBlob(
+  input: Blob | string,
+  maxDimension = MAX_IMAGE_DIMENSION,
+  quality = JPEG_QUALITY
+): Promise<{ blob: Blob; width: number; height: number }> {
+  const objectUrl =
+    typeof input === "string" ? input : URL.createObjectURL(input);
+  const shouldRevoke = typeof input !== "string";
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Failed to decode image"));
+      el.src = objectUrl;
+    });
+
+    const naturalW = img.naturalWidth || img.width || 1200;
+    const naturalH = img.naturalHeight || img.height || 1600;
+    const scale = Math.min(1, maxDimension / Math.max(naturalW, naturalH));
+    const targetW = Math.max(1, Math.round(naturalW * scale));
+    const targetH = Math.max(1, Math.round(naturalH * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas 2D context unavailable");
+    }
+
+    // White background so transparent PNGs don't turn black in JPEG
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (result) => {
+          if (result) resolve(result);
+          else reject(new Error("Image compression failed"));
+        },
+        "image/jpeg",
+        quality
+      );
+    });
+
+    return { blob, width: targetW, height: targetH };
+  } finally {
+    if (shouldRevoke) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+}
+
+/**
+ * Renders a StudyPageRecord image with its current rotation applied into a Canvas
+ * and returns a JPEG data URL or Blob (used for OCR, diagram cropping, and PDF export).
+ */
+export async function renderRotatedPageCanvas(
+  blob: Blob,
+  rotation: 0 | 90 | 180 | 270,
+  maxDimension = MAX_IMAGE_DIMENSION
+): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Failed to load page image"));
+      el.src = url;
+    });
+
+    const rawW = img.naturalWidth || img.width;
+    const rawH = img.naturalHeight || img.height;
+    const scale = Math.min(1, maxDimension / Math.max(rawW, rawH));
+    const drawW = Math.max(1, Math.round(rawW * scale));
+    const drawH = Math.max(1, Math.round(rawH * scale));
+
+    const swap = rotation === 90 || rotation === 270;
+    const canvas = document.createElement("canvas");
+    canvas.width = swap ? drawH : drawW;
+    canvas.height = swap ? drawW : drawH;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function pageBlobToRotatedJpegDataUrl(
+  blob: Blob,
+  rotation: 0 | 90 | 180 | 270,
+  maxDimension = MAX_IMAGE_DIMENSION,
+  quality = 0.82
+): Promise<string> {
+  const canvas = await renderRotatedPageCanvas(blob, rotation, maxDimension);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+/**
+ * Crops a normalized bounding box (0..1) from the rotated page image.
+ * Used by default for diagrams so the original figure is preserved accurately.
+ */
+export async function cropDiagramFromPage(
+  blob: Blob,
+  rotation: 0 | 90 | 180 | 270,
+  box: StudyDiagramBox
+): Promise<string> {
+  const sourceCanvas = await renderRotatedPageCanvas(blob, rotation, MAX_IMAGE_DIMENSION);
+  const clampedX = Math.max(0, Math.min(0.95, box.x));
+  const clampedY = Math.max(0, Math.min(0.95, box.y));
+  const clampedW = Math.max(0.05, Math.min(1 - clampedX, box.width));
+  const clampedH = Math.max(0.05, Math.min(1 - clampedY, box.height));
+
+  const sx = Math.round(clampedX * sourceCanvas.width);
+  const sy = Math.round(clampedY * sourceCanvas.height);
+  const sw = Math.max(16, Math.round(clampedW * sourceCanvas.width));
+  const sh = Math.max(16, Math.round(clampedH * sourceCanvas.height));
+
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = sw;
+  outCanvas.height = sh;
+  const ctx = outCanvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, sw, sh);
+  ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+  return outCanvas.toDataURL("image/jpeg", 0.86);
+}
+
+export const studyPagesService = {
+  // ── Consent & Local-Only AI Usage Counter (no paywall, no limit) ──────────
+  hasAiConsent(userId?: string | null): boolean {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(`${AI_CONSENT_KEY_PREFIX}${cleanUser(userId)}`) === "1";
+    } catch {
+      return false;
+    }
+  },
+
+  setAiConsent(userId?: string | null): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(`${AI_CONSENT_KEY_PREFIX}${cleanUser(userId)}`, "1");
+    } catch {
+      // ignore storage errors for tiny flag
+    }
+  },
+
+  getLocalAiConversionCount(userId?: string | null): number {
+    if (typeof window === "undefined") return 0;
+    try {
+      const raw = localStorage.getItem(`${AI_USAGE_COUNT_KEY_PREFIX}${cleanUser(userId)}`);
+      const parsed = Number.parseInt(raw || "0", 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  incrementLocalAiConversionCount(userId?: string | null, delta = 1): number {
+    const next = this.getLocalAiConversionCount(userId) + Math.max(1, delta);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(`${AI_USAGE_COUNT_KEY_PREFIX}${cleanUser(userId)}`, String(next));
+      } catch {
+        // ignore
+      }
+    }
+    return next;
+  },
+
+  // ── Notes (Chapters) inside a Learning Folder ─────────────────────────────
+  async listNotesForFolder(folderId: string, userId?: string | null): Promise<StudyNoteRecord[]> {
+    const uid = cleanUser(userId);
+    const rows = await db.study_notes
+      .where("[userId+folderId]")
+      .equals([uid, folderId])
+      .toArray();
+    return rows
+      .filter((r) => !r.isDeleted)
+      .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+  },
+
+  async listAllPageCountsByFolder(
+    folderId: string,
+    userId?: string | null
+  ): Promise<Record<string, number>> {
+    const uid = cleanUser(userId);
+    const pages = await db.study_pages
+      .where("[userId+folderId]")
+      .equals([uid, folderId])
+      .toArray();
+    const counts: Record<string, number> = {};
+    for (const p of pages) {
+      if (p.isDeleted) continue;
+      counts[p.noteId] = (counts[p.noteId] || 0) + 1;
+    }
+    return counts;
+  },
+
+  async createNote(
+    folderId: string,
+    title: string,
+    userId?: string | null
+  ): Promise<StudyNoteRecord> {
+    const uid = cleanUser(userId);
+    const now = new Date().toISOString();
+    const note: StudyNoteRecord = {
+      id: makeId("snote"),
+      userId: uid,
+      folderId,
+      title: title.trim(),
+      createdAt: now,
+      updatedAt: now,
+      isDeleted: false,
+      deletedAt: null,
+    };
+    await localDb.put("study_notes", note);
+    return note;
+  },
+
+  async renameNote(
+    noteId: string,
+    newTitle: string,
+    userId?: string | null
+  ): Promise<StudyNoteRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyNoteRecord>("study_notes", uid, noteId);
+    if (!existing) return null;
+    const updated: StudyNoteRecord = {
+      ...existing,
+      title: newTitle.trim(),
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_notes", updated);
+    return updated;
+  },
+
+  async deleteNote(noteId: string, userId?: string | null): Promise<void> {
+    const uid = cleanUser(userId);
+    await localDb.hardDelete("study_notes", uid, noteId);
+    const pages = await db.study_pages
+      .where("[userId+noteId]")
+      .equals([uid, noteId])
+      .toArray();
+    for (const p of pages) {
+      await localDb.hardDelete("study_pages", uid, p.id);
+    }
+  },
+
+  // ── Pages inside a Note ───────────────────────────────────────────────────
+  async listPagesForNote(noteId: string, userId?: string | null): Promise<StudyPageRecord[]> {
+    const uid = cleanUser(userId);
+    const rows = await db.study_pages
+      .where("[userId+noteId]")
+      .equals([uid, noteId])
+      .toArray();
+    return rows
+      .filter((r) => !r.isDeleted)
+      .sort((a, b) => a.pageOrder - b.pageOrder);
+  },
+
+  async addPages(
+    params: {
+      folderId: string;
+      noteId: string;
+      inputs: Array<Blob | string>;
+      source: StudyPageSource;
+    },
+    userId?: string | null
+  ): Promise<StudyPageRecord[]> {
+    const uid = cleanUser(userId);
+    const existing = await this.listPagesForNote(params.noteId, uid);
+    let nextOrder = existing.length;
+    const now = new Date().toISOString();
+    const created: StudyPageRecord[] = [];
+
+    for (const input of params.inputs) {
+      const { blob, width, height } = await compressImageToJpegBlob(input);
+      const page: StudyPageRecord = {
+        id: makeId("spage"),
+        userId: uid,
+        folderId: params.folderId,
+        noteId: params.noteId,
+        pageOrder: nextOrder++,
+        addedAt: now,
+        source: params.source,
+        rotation: 0,
+        imageBlob: blob,
+        width,
+        height,
+        sizeBytes: blob.size,
+        createdAt: now,
+        updatedAt: now,
+        isDeleted: false,
+        deletedAt: null,
+      };
+      await localDb.put("study_pages", page);
+      created.push(page);
+    }
+
+    // Touch note updatedAt
+    const note = await localDb.get<StudyNoteRecord>("study_notes", uid, params.noteId);
+    if (note) {
+      await localDb.put("study_notes", { ...note, updatedAt: new Date().toISOString() });
+    }
+
+    return created;
+  },
+
+  async rotatePage(
+    pageId: string,
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    const nextRotation = (((existing.rotation || 0) + 90) % 360) as 0 | 90 | 180 | 270;
+    const updated: StudyPageRecord = {
+      ...existing,
+      rotation: nextRotation,
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+
+  async reorderPages(
+    noteId: string,
+    orderedPageIds: string[],
+    userId?: string | null
+  ): Promise<StudyPageRecord[]> {
+    const uid = cleanUser(userId);
+    const current = await this.listPagesForNote(noteId, uid);
+    const byId = new Map(current.map((p) => [p.id, p]));
+    const now = new Date().toISOString();
+    const updatedList: StudyPageRecord[] = [];
+
+    orderedPageIds.forEach((id, index) => {
+      const found = byId.get(id);
+      if (found) {
+        updatedList.push({
+          ...found,
+          pageOrder: index,
+          updatedAt: now,
+        });
+      }
+    });
+
+    // Append any pages not in orderedPageIds safely
+    for (const p of current) {
+      if (!orderedPageIds.includes(p.id)) {
+        updatedList.push({
+          ...p,
+          pageOrder: updatedList.length,
+          updatedAt: now,
+        });
+      }
+    }
+
+    await localDb.bulkPut("study_pages", updatedList);
+    return updatedList;
+  },
+
+  /**
+   * Soft-deletes a page and re-numbers remaining pages immediately.
+   * Returns the deleted page snapshot so Undo can restore it cleanly.
+   */
+  async deletePageWithUndo(
+    pageId: string,
+    noteId: string,
+    userId?: string | null
+  ): Promise<{ deleted: StudyPageRecord | null; remaining: StudyPageRecord[] }> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) {
+      const remaining = await this.listPagesForNote(noteId, uid);
+      return { deleted: null, remaining };
+    }
+
+    await localDb.softDelete("study_pages", uid, pageId);
+    const remaining = await this.listPagesForNote(noteId, uid);
+    const reindexed = remaining.map((p, idx) => ({
+      ...p,
+      pageOrder: idx,
+      updatedAt: new Date().toISOString(),
+    }));
+    if (reindexed.length > 0) {
+      await localDb.bulkPut("study_pages", reindexed);
+    }
+
+    return { deleted: existing, remaining: reindexed };
+  },
+
+  async restoreDeletedPage(
+    pageSnapshot: StudyPageRecord,
+    userId?: string | null
+  ): Promise<StudyPageRecord[]> {
+    const uid = cleanUser(userId);
+    const current = await this.listPagesForNote(pageSnapshot.noteId, uid);
+    const insertAt = Math.max(0, Math.min(current.length, pageSnapshot.pageOrder));
+
+    const restored: StudyPageRecord = {
+      ...pageSnapshot,
+      userId: uid,
+      isDeleted: false,
+      deletedAt: null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const merged = [...current];
+    merged.splice(insertAt, 0, restored);
+    const reindexed = merged.map((p, idx) => ({
+      ...p,
+      pageOrder: idx,
+      updatedAt: new Date().toISOString(),
+    }));
+    await localDb.bulkPut("study_pages", reindexed);
+    return reindexed;
+  },
+
+  async saveTypedTextAndDiagrams(
+    pageId: string,
+    updates: { typedText?: string; diagrams?: StudyDiagramItem[] },
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    const now = new Date().toISOString();
+    const updated: StudyPageRecord = {
+      ...existing,
+      typedText: updates.typedText !== undefined ? updates.typedText : existing.typedText,
+      typedUpdatedAt: updates.typedText !== undefined ? now : existing.typedUpdatedAt,
+      diagrams: updates.diagrams !== undefined ? updates.diagrams : existing.diagrams,
+      updatedAt: now,
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+};

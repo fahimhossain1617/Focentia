@@ -16,8 +16,10 @@ import {
   Search,
   Clock,
   Flame,
-  Layers
+  Layers,
+  FileStack
 } from "lucide-react";
+import StudyPagesTab from "../../features/study-pages/StudyPagesTab";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import confetti from "canvas-confetti";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
@@ -94,6 +96,7 @@ export default function LearningHubPage() {
   const { t } = useTranslation();
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
+  const [folderTab, setFolderTab] = useState<"logs" | "pages">("logs");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -131,6 +134,7 @@ export default function LearningHubPage() {
 
   const handleBackToSkills = useCallback(() => {
     setSelectedFolderId(null);
+    setFolderTab("logs");
   }, []);
 
   // Synchronize folder detail view with browser history and phone back gestures
@@ -809,7 +813,44 @@ export default function LearningHubPage() {
             </div>
           </div>
 
-          {/* Side-by-Side: Add Daily Log (Left) & Log History (Right) */}
+          {/* Folder Tabs: Time Log (existing) | Pages (Study Pages) */}
+          <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100/90 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/[0.08] w-full sm:w-fit">
+            <button
+              type="button"
+              onClick={() => setFolderTab("logs")}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                folderTab === "logs"
+                  ? "bg-white dark:bg-[#1e293b] text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>{state.lang === "bn" ? "সময় লগ" : "Time Log"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFolderTab("pages")}
+              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                folderTab === "pages"
+                  ? "bg-white dark:bg-[#1e293b] text-blue-600 dark:text-blue-400 shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <FileStack className="w-4 h-4" />
+              <span>{state.lang === "bn" ? "পেজ" : "Pages"}</span>
+            </button>
+          </div>
+
+          {folderTab === "pages" ? (
+            <StudyPagesTab
+              folderId={activeFolder.id}
+              folderName={activeFolder.name}
+              userId={user?.id}
+              lang={state.lang === "bn" ? "bn" : "en"}
+              onShowToast={showToast}
+            />
+          ) : (
+          /* Side-by-Side: Add Daily Log (Left) & Log History (Right) */
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
             {/* Left: Add Daily Log Form */}
             <div className="rounded-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-5 bg-white dark:bg-[#111827] shadow-none">
@@ -1116,6 +1157,7 @@ export default function LearningHubPage() {
               )}
             </div>
           </div>
+          )}
         </div>
       )}
 

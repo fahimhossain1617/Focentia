@@ -2,9 +2,11 @@ package com.focentia.app
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.activity.result.ActivityResult
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -37,15 +39,19 @@ import com.focentia.app.ota.ApkUpdateInstaller
 import com.focentia.app.ota.OtaException
 import com.focentia.app.ota.OtaInfo
 import com.focentia.app.ota.OtaUpdateManager
+import com.focentia.app.studypages.StudyPdfHelper
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import java.io.File
+import java.io.FileInputStream
 import java.util.concurrent.Executors
 
 /**
@@ -69,6 +75,8 @@ class FocentiaNativePlugin : Plugin() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val store by lazy { BlockerStore(context) }
+    @Volatile
+    private var pendingStudyPdfPath: String? = null
 
     override fun load() {
         super.load()
@@ -800,6 +808,157 @@ class FocentiaNativePlugin : Plugin() {
             val msg = err.message ?: "Failed to launch APK installer"
             android.util.Log.e("FocentiaNative", "installStagedApk failed [$code]: $msg", err)
             call.reject(msg, code)
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Study Pages: Native PDF Cache, Bangla-Safe HTML->PDF, & ACTION_CREATE_DOCUMENT Save-As
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @PluginMethod
+    fun writeStudyPdfCache(call: PluginCall) {
+        val base64 = call.getString("base64")?.trim().orEmpty()
+        val fileName = call.getString("fileName")
+        val pageCount = call.getInt("pageCount") ?: 1
+
+        if (base64.isEmpty()) {
+            call.reject("Missing PDF data", "INVALID_ARGS")
+            return
+        }
+
+        ioExecutor.execute {
+            try {
+                val res = StudyPdfHelper.writePdfBase64ToCache(context, base64, fileName, pageCount)
+                call.resolve(
+                    JSObject().apply {
+                        put("filePath", res.filePath)
+                        put("fileUri", res.fileUri)
+                        put("contentUri", res.contentUri)
+                        put("sizeBytes", res.sizeBytes)
+                        put("pageCount", res.pageCount)
+                    }
+                )
+            } catch (err: Throwable) {
+                call.reject(err.message ?: "Failed to cache PDF", "ERR_PDF_CACHE")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun renderHtmlToPdf(call: PluginCall) {
+        val html = call.getString("html").orEmpty()
+        val fileName = call.getString("fileName")
+
+        if (html.isBlank()) {
+            call.reject("Missing HTML content", "INVALID_ARGS")
+            return
+        }
+
+        StudyPdfHelper.renderHtmlToPdf(
+            context = context,
+            html = html,
+            fileName = fileName,
+            onSuccess = { res ->
+                call.resolve(
+                    JSObject().apply {
+                        put("filePath", res.filePath)
+                        put("fileUri", res.fileUri)
+                        put("contentUri", res.contentUri)
+                        put("sizeBytes", res.sizeBytes)
+                        put("pageCount", res.pageCount)
+                    }
+                )
+            },
+            onError = { err ->
+                call.reject(err.message ?: "Failed to render PDF", "ERR_HTML_PDF")
+            }
+        )
+    }
+
+    @PluginMethod
+    fun saveStudyPdfToUserLocation(call: PluginCall) {
+        val filePath = call.getString("filePath")?.trim().orEmpty()
+        val suggestedName = StudyPdfHelper.sanitizeFileName(call.getString("suggestedFileName"))
+
+        if (filePath.isEmpty()) {
+            call.reject("Missing PDF file path", "INVALID_ARGS")
+            return
+        }
+
+        val sourceFile = File(filePath)
+        if (!sourceFile.exists() || !sourceFile.isFile) {
+            call.reject("Cached PDF file not found", "ERR_FILE_NOT_FOUND")
+            return
+        }
+
+        pendingStudyPdfPath = filePath
+        try {
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_TITLE, suggestedName)
+            }
+            startActivityForResult(call, intent, "handleSaveStudyPdfResult")
+        } catch (err: Throwable) {
+            pendingStudyPdfPath = null
+            call.reject(err.message ?: "Could not open Save As picker", "ERR_PICKER")
+        }
+    }
+
+    @ActivityCallback
+    private fun handleSaveStudyPdfResult(call: PluginCall?, result: ActivityResult) {
+        val activeCall = call ?: return
+        val sourcePath = pendingStudyPdfPath
+        pendingStudyPdfPath = null
+
+        if (result.resultCode != Activity.RESULT_OK) {
+            activeCall.resolve(
+                JSObject().apply {
+                    put("saved", false)
+                    put("cancelled", true)
+                }
+            )
+            return
+        }
+
+        val destUri = result.data?.data
+        if (destUri == null || sourcePath.isNullOrEmpty()) {
+            activeCall.resolve(
+                JSObject().apply {
+                    put("saved", false)
+                    put("cancelled", true)
+                }
+            )
+            return
+        }
+
+        ioExecutor.execute {
+            try {
+                val sourceFile = File(sourcePath)
+                if (!sourceFile.exists()) {
+                    activeCall.reject("Source PDF no longer exists", "ERR_FILE_NOT_FOUND")
+                    return@execute
+                }
+                val outputStream = context.contentResolver.openOutputStream(destUri, "w")
+                    ?: throw IllegalStateException("Could not open destination file")
+
+                outputStream.use { os ->
+                    FileInputStream(sourceFile).use { fis ->
+                        fis.copyTo(os, bufferSize = 16 * 1024)
+                    }
+                    os.flush()
+                }
+
+                activeCall.resolve(
+                    JSObject().apply {
+                        put("saved", true)
+                        put("cancelled", false)
+                        put("uri", destUri.toString())
+                    }
+                )
+            } catch (err: Throwable) {
+                activeCall.reject(err.message ?: "Failed to save PDF", "ERR_SAVE_WRITE")
+            }
         }
     }
 }

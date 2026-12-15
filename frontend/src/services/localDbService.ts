@@ -39,7 +39,15 @@ export type StoreName =
   | "app_preferences"
   | "app_state"
   | "reels_daily_usage"
+  | "study_notes"
+  | "study_pages"
   | "sync_queue";
+
+const LOCAL_ONLY_STORES: ReadonlySet<StoreName> = new Set([
+  "attachments",
+  "study_notes",
+  "study_pages",
+]);
 
 class LocalDatabaseManager {
   public makeLocalKey(userId: string, recordId: string | number): string {
@@ -69,8 +77,8 @@ class LocalDatabaseManager {
       await table.put(enrichedRecord);
     }
 
-    // Add dirty record to sync_queue if authenticated and not attachments
-    if (storeName !== "attachments" && cleanUserId !== "guest") {
+    // Add dirty record to sync_queue if authenticated and not a local-only store
+    if (!LOCAL_ONLY_STORES.has(storeName) && cleanUserId !== "guest") {
       const queueKey = db.makeSyncQueueKey(cleanUserId, storeName, id);
       await db.sync_queue.put({
         localKey: queueKey,
@@ -109,9 +117,9 @@ class LocalDatabaseManager {
       await table.bulkPut(enrichedList);
     }
 
-    // Enqueue for sync
+    // Enqueue for sync (excluding guest and device-only stores)
     const syncItems = enrichedList
-      .filter((r) => r.userId !== "guest" && storeName !== "attachments")
+      .filter((r) => r.userId !== "guest" && !LOCAL_ONLY_STORES.has(storeName))
       .map((r) => ({
         localKey: db.makeSyncQueueKey(r.userId, storeName, r.id),
         userId: r.userId,
@@ -187,7 +195,7 @@ class LocalDatabaseManager {
 
     await table.put(tombstone);
 
-    if (cleanUserId !== "guest") {
+    if (!LOCAL_ONLY_STORES.has(storeName) && cleanUserId !== "guest") {
       const queueKey = db.makeSyncQueueKey(cleanUserId, storeName, recordId);
       await db.sync_queue.put({
         localKey: queueKey,
@@ -233,12 +241,16 @@ class LocalDatabaseManager {
       "focus_sessions",
       "learning_folders",
       "learning_logs",
+      "study_notes",
+      "study_pages",
       "ai_sessions",
       "ai_messages",
       "ai_memory",
       "app_preferences",
       "app_state",
       "reels_daily_usage",
+      "study_notes",
+      "study_pages",
       "sync_queue",
     ];
 
@@ -275,6 +287,8 @@ class LocalDatabaseManager {
       "focus_sessions",
       "learning_folders",
       "learning_logs",
+      "study_notes",
+      "study_pages",
       "ai_sessions",
       "ai_messages",
       "ai_memory",
@@ -329,6 +343,8 @@ class LocalDatabaseManager {
       "focus_sessions",
       "learning_folders",
       "learning_logs",
+      "study_notes",
+      "study_pages",
       "ai_sessions",
       "ai_messages",
       "ai_memory",

@@ -4,4 +4,5 @@
     <cache-path name="my_cache_images" path="." />
     <files-path name="apk_updates" path="apk-updates/" />
     <cache-path name="apk_cache_updates" path="apk-updates/" />
+    <cache-path name="study_pages" path="study-pages/" />
 </paths>

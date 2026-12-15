@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.19",
-  "versionCode": 10119,
-  "fileName": "Focentia-1.1.19.apk",
-  "downloadPath": "/downloads/Focentia-1.1.19.apk",
-  "sizeBytes": 11505650,
-  "sha256": "4414fb217657971acc7ec8b4907f818ceb8a88907b4940044cff52d49f46198b",
+  "versionName": "1.1.20",
+  "versionCode": 10120,
+  "fileName": "Focentia-1.1.20.apk",
+  "downloadPath": "/downloads/Focentia-1.1.20.apk",
+  "sizeBytes": 15426089,
+  "sha256": "95eb57d67d74e17a76fbcb2d9cde09fef585b16449f887095e5329fa6b35d3f8",
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "minAndroidVersion": "Android 7.0 (API 24)",
   "targetAndroidVersion": "Android 16 (API 36)",
@@ -25,6 +25,7 @@
     "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     "android.permission.VIBRATE",
     "android.permission.WAKE_LOCK",
-    "android.permission.SCHEDULE_EXACT_ALARM"
+    "android.permission.SCHEDULE_EXACT_ALARM",
+    "android.permission.ACCESS_NETWORK_STATE"
   ]
 }

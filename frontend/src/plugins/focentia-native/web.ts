@@ -23,6 +23,8 @@ import type {
   OtaInfoResult,
   RequestNotificationPermissionResult,
   SaveResult,
+  SaveStudyPdfResult,
+  StudyPdfCacheResult,
 } from "./definitions";
 
 /**
@@ -149,5 +151,27 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
     _options?: InstallStagedApkOptions
   ): Promise<DownloadAndInstallApkResult> {
     return { launched: false, needsPermission: false, stagedPath: "" };
+  }
+
+  async writeStudyPdfCache(_options: {
+    base64: string;
+    fileName: string;
+    pageCount?: number;
+  }): Promise<StudyPdfCacheResult> {
+    return { filePath: "", fileUri: "", contentUri: "", sizeBytes: 0, pageCount: 0 };
+  }
+
+  async renderHtmlToPdf(_options: {
+    html: string;
+    fileName: string;
+  }): Promise<StudyPdfCacheResult> {
+    return { filePath: "", fileUri: "", contentUri: "", sizeBytes: 0, pageCount: 0 };
+  }
+
+  async saveStudyPdfToUserLocation(_options: {
+    filePath: string;
+    suggestedFileName: string;
+  }): Promise<SaveStudyPdfResult> {
+    return { saved: false, cancelled: true };
   }
 }

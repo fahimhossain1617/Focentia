@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.19",
-  "buildNumber": 10119,
-  "apkFileName": "Focentia-1.1.19.apk",
-  "apkUrl": "/downloads/Focentia-1.1.19.apk",
-  "sizeMB": 10.97,
-  "sizeBytes": 11505650,
+  "version": "1.1.20",
+  "buildNumber": 10120,
+  "apkFileName": "Focentia-1.1.20.apk",
+  "apkUrl": "/downloads/Focentia-1.1.20.apk",
+  "sizeMB": 14.71,
+  "sizeBytes": 15426089,
   "releaseDate": "2026-12-15",
   "minAndroid": "Android 7.0+",
-  "sha256": "4414fb217657971acc7ec8b4907f818ceb8a88907b4940044cff52d49f46198b",
+  "sha256": "95eb57d67d74e17a76fbcb2d9cde09fef585b16449f887095e5329fa6b35d3f8",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
@@ -123,6 +123,14 @@
       "reason_en": "Fires study and task reminders at the exact minute you set",
       "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে",
       "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM"
+    },
+    {
+      "id": "network-state",
+      "title_en": "Network state",
+      "title_bn": "নেটওয়ার্ক অবস্থা",
+      "reason_en": "Checks whether internet is available for sync, AI OCR, and scanner module download",
+      "reason_bn": "সিঙ্ক, AI OCR ও স্ক্যানার মডিউল ডাউনলোডের আগে ইন্টারনেট আছে কি না তা দেখতে",
+      "androidPermission": "android.permission.ACCESS_NETWORK_STATE"
     }
   ]
 }

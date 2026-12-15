@@ -103,6 +103,20 @@ export interface GoogleNativeSignInResult {
   profilePictureUri?: string;
 }
 
+export interface StudyPdfCacheResult {
+  filePath: string;
+  fileUri: string;
+  contentUri: string;
+  sizeBytes: number;
+  pageCount: number;
+}
+
+export interface SaveStudyPdfResult {
+  saved: boolean;
+  cancelled: boolean;
+  uri?: string;
+}
+
 export interface FocentiaNativePlugin {
   // System bars background color sync (for Light/Dark theme on WebView < 140)
   setSystemBarsBackgroundColor(options: { color: string }): Promise<{ applied: boolean }>;
@@ -166,4 +180,19 @@ export interface FocentiaNativePlugin {
     eventName: "apkInstallerLaunched",
     listenerFunc: (event: { launched: boolean }) => void
   ): Promise<PluginListenerHandle>;
+
+  // Study Pages: PDF cache, Bangla-safe HTML->PDF, & ACTION_CREATE_DOCUMENT Save-As
+  writeStudyPdfCache(options: {
+    base64: string;
+    fileName: string;
+    pageCount?: number;
+  }): Promise<StudyPdfCacheResult>;
+  renderHtmlToPdf(options: {
+    html: string;
+    fileName: string;
+  }): Promise<StudyPdfCacheResult>;
+  saveStudyPdfToUserLocation(options: {
+    filePath: string;
+    suggestedFileName: string;
+  }): Promise<SaveStudyPdfResult>;
 }

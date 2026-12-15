@@ -6,6 +6,21 @@
 
 ---
 
+## ADR-057: Study Pages inside Time Log (Device-Local Photos, Isolated OCR Adapter, Native Share & Save-As)
+
+- **Date:** December 16, 2026
+- **Status:** Implemented on branch `feat/study-pages` (awaiting physical Android phone testing before release bump/deploy)
+- **Decision:**
+  1. Reuse the existing Time Log subject/folder hierarchy (`LearningHubPage.tsx` → `Time Log` / `Pages` tab → Notes → Pages) without duplicating folders.
+  2. Store `study_notes` and `study_pages` (compressed JPEG `Blob`s) strictly in Dexie v3 IndexedDB (`LOCAL_ONLY_STORES`, excluded from `sync_queue`, included in `migrateGuestRecordsToUser` and `clearAllUserData`) so photos stay on-device and survive guest-to-login transitions.
+  3. Keep AI OCR behind a single server-side adapter (`studyPagesOcrAdapter.ts`) and route (`POST /api/study-pages/ocr`) using dedicated `OCR_API_KEY` + `OCR_MODEL` (Google Gemini API, `gemini-3.5-flash-lite`) completely separate from Glory AI's `GEMINI_API_KEY`.
+  4. Require explicit first-time consent before sending page images to OCR; keep original images intact, crop original figures by default, and require side-by-side approval for optional AI SVG redraws.
+  5. Export A4 image PDFs via `pdf-lib` and Bangla-conjunct-safe typed PDFs via Android native `WebView` + `PdfDocument` (`StudyPdfHelper.kt`), followed by a preview modal with explicit Share (`@capacitor/share` + `FileProvider`) and Download (`ACTION_CREATE_DOCUMENT` picker) with zero broad storage permissions.
+- **Impact:** `frontend/src/features/study-pages/*`, `frontend/src/components/pages/LearningHubPage.tsx`, `frontend/src/lib/db.ts`, `frontend/src/services/localDbService.ts`, `frontend/src/services/learningDbService.ts`, `frontend/src/app/api/study-pages/ocr/route.ts`, `frontend/src/lib/server/studyPagesOcrAdapter.ts`, `frontend/android/app/src/main/java/com/focentia/app/FocentiaNativePlugin.kt`, `frontend/android/app/src/main/java/com/focentia/app/studypages/StudyPdfHelper.kt`, `frontend/android/app/src/main/res/xml/file_paths.xml`.
+- **Do Not Change Without Approval:** Never fall back `OCR_API_KEY` to Glory AI's `GEMINI_API_KEY`; never add `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE`/`READ_MEDIA_IMAGES` permissions; never sync raw `study_pages` photo blobs to cloud without explicit owner approval.
+
+---
+
 ## ADR-056: Notch Behavior Refinement, Central Message Queue & Glory Natural Idle Life (v1.1.19)
 
 - **Date:** December 15, 2026
