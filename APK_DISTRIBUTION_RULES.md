@@ -47,15 +47,14 @@
      - `android.permission.WAKE_LOCK` — Reliable scheduled alarm delivery.
      - `android.permission.SCHEDULE_EXACT_ALARM` — Exact-minute task and study reminders.
    - *Owner-Approved Special Permissions / Services (Updated December 15, 2026):*
-     - `android.permission.PACKAGE_USAGE_STATS` — Core Distraction Blocker (Focus Mode, Schedules, Always Block). Reads only foreground package transitions via `UsageStatsManager`; never reads screen text, messages, or passwords.
+     - `android.permission.PACKAGE_USAGE_STATS` — Core Distraction Blocker (Focus Mode, Schedules, Always Block) and **Social Time** (daily social media time & open counts). Reads only foreground package transitions via `UsageStatsManager.queryEvents`; never reads screen text, messages, or passwords.
      - `android.permission.SYSTEM_ALERT_WINDOW` — Displays the Distraction Blocker overlay and Focentia Notch floating overlay (`TYPE_APPLICATION_OVERLAY`).
      - `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — Keeps `FocentiaBlockerService` and `NotchService` running reliably when enabled.
      - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Prevents Android/OEM battery savers from killing Distraction Blocker during active Focus sessions or schedules.
      - `android.permission.REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
-   - *Owner-Approved Single-APK Deliberate Exception (Updated December 15, 2026):*
-     - `BIND_ACCESSIBILITY_SERVICE` (`com.focentia.app.reels.ReelsCounterService`) is included in the **single unified release APK** (`Focentia-<version>.apk`, package ID `com.focentia.app`, same release keystore) strictly for on-device Reels/Shorts counting.
-     - Strict minimal XML config (`frontend/android/app/src/main/res/xml/reels_counter_service_config.xml`): restricted via `android:packageNames` to the 6 target social packages (`com.facebook.katana`, `com.facebook.lite`, `com.instagram.android`, `com.google.android.youtube`, `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`), `canRetrieveWindowContent="false"`, `canPerformGestures="false"`, `notificationTimeout="100"`, zero text/contentDescription reading, zero polling loops, zero wake locks.
-     - Remains inactive until the user explicitly turns on Reels Counter and accepts the prominent disclosure sheet. Distraction Blocker (`FocentiaBlockerService`) remains completely separate and never depends on Accessibility.
+   - **Permanent No-Accessibility Policy (Updated December 15, 2026):**
+     - **No Accessibility service in any build. Social Time uses Usage Access and overlay only.**
+     - `BIND_ACCESSIBILITY_SERVICE` and `<service ... AccessibilityService>` are strictly forbidden in every release and debug build because Accessibility services trigger Google Play Protect blocks on sideloaded APKs. `build_apk_release.mjs` aborts the build if any Accessibility service appears in `aapt` or the merged manifest.
 
 6. **The download page must clearly show:**
    - App name (`Focentia`)

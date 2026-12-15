@@ -22,7 +22,7 @@
 ## STEP 3 — Permissions Audit
 - Inspect every permission in `frontend/android/app/src/main/AndroidManifest.xml`, the merged release manifest (`processReleaseMainManifest/AndroidManifest.xml`), and `aapt dump permissions` on the compiled release APK.
 - Remove anything not required by shipped core features.
-- **Forbidden unless explicitly owner-approved:** SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE` (no notification interception), `QUERY_ALL_PACKAGES`, and `ACCESS_NOTIFICATION_POLICY`.
+- **Forbidden unless explicitly owner-approved:** SMS (`READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`), Call Log (`READ_CALL_LOG`, `WRITE_CALL_LOG`, `PROCESS_OUTGOING_CALLS`), Device Admin (`BIND_DEVICE_ADMIN`), `BIND_ACCESSIBILITY_SERVICE`, `BIND_NOTIFICATION_LISTENER_SERVICE` (no notification interception), `QUERY_ALL_PACKAGES`, and `ACCESS_NOTIFICATION_POLICY`. **No Accessibility service in any build. Social Time uses Usage Access and overlay only.**
 - Note on owner-approved special declarations (see `APK_DISTRIBUTION_RULES.md` Rule 5, updated December 15, 2026): `PACKAGE_USAGE_STATS`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, and `REQUEST_INSTALL_PACKAGES` are owner-approved for Distraction Blocker, Focentia Notch, and In-App APK Auto-Update. All special permissions are requested at runtime only with clear explanation/disclosure screens, never silently.
 - Document a plain one-line reason (English + Bangla) for every permission on `/download`.
 

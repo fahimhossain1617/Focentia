@@ -1,10 +1,11 @@
 package com.focentia.app.usage
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Canonical platform identifiers and Android package mappings for Layer A (App Usage Time)
- * and Layer B (Reels Counter). Package variants of one platform always map to a single key.
+ * Canonical platform identifiers and Android package mappings for Social Time.
+ * Package variants of one platform always map to a single canonical key.
  */
 object SocialPlatformRegistry {
     const val FACEBOOK = "facebook"
@@ -24,7 +25,8 @@ object SocialPlatformRegistry {
     )
 
     /**
-     * Other common social media packages aggregated into `otherSocialMediaTimeMs`.
+     * Other common social media packages aggregated into `otherSocialMediaTimeMs`
+     * and `otherSocialMediaOpenCount`.
      */
     val OTHER_SOCIAL_PACKAGES: Set<String> = setOf(
         "com.snapchat.android",
@@ -49,23 +51,11 @@ object SocialPlatformRegistry {
         "com.ss.android.ugc.aweme",
     )
 
-    /**
-     * Platform Reels detection verification status:
-     * - "verified": Confirmed with real-device diagnostic logs.
-     * - "unverified": Heuristic / best-effort pattern implemented, awaiting real-device verification.
-     */
-    val PLATFORM_REELS_SUPPORT: Map<String, String> = mapOf(
-        FACEBOOK to "verified",
-        INSTAGRAM to "verified",
-        YOUTUBE to "unverified",
-        TIKTOK to "unverified",
-    )
-
     fun platformForPackage(packageName: String): String? = PACKAGE_TO_PLATFORM[packageName]
 
     fun isOtherSocialPackage(packageName: String): Boolean = packageName in OTHER_SOCIAL_PACKAGES
 
-    /** Exact short label for the Glory Notch live counter badge. */
+    /** Exact short label for the Glory Notch live usage badge. */
     fun platformShortLabel(platform: String): String = when (platform) {
         FACEBOOK -> "FB"
         INSTAGRAM -> "INSTA"
@@ -81,26 +71,88 @@ object SocialPlatformRegistry {
         TIKTOK -> "TikTok"
         else -> platform
     }
+
+    fun platformDisplayNameBn(platform: String): String = when (platform) {
+        FACEBOOK -> "ফেসবুক"
+        INSTAGRAM -> "ইনস্টাগ্রাম"
+        YOUTUBE -> "ইউটিউব"
+        TIKTOK -> "টিকটক"
+        else -> platform
+    }
+}
+
+/**
+ * A single merged foreground session interval within a local calendar day.
+ * Raw intervals are never synced to cloud; only daily totals leave the device via E2EE sync.
+ */
+data class UsageSessionInterval(
+    val startMs: Long,
+    val endMs: Long,
+    val activeDurationMs: Long = (endMs - startMs).coerceAtLeast(0L),
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("startMs", startMs)
+        put("endMs", endMs)
+        put("activeDurationMs", activeDurationMs.coerceAtLeast(0L))
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): UsageSessionInterval? {
+            if (obj == null) return null
+            val start = obj.optLong("startMs", 0L)
+            val end = obj.optLong("endMs", 0L)
+            if (end <= start) return null
+            val active = obj.optLong("activeDurationMs", end - start).coerceAtLeast(0L)
+            return UsageSessionInterval(startMs = start, endMs = end, activeDurationMs = active)
+        }
+    }
 }
 
 data class PlatformDailyStats(
-    val totalAppTimeMs: Long = 0L,
-    val reelsTimeMs: Long = 0L,
-    val reelsCount: Int = 0,
+    val totalTimeMs: Long = 0L,
+    val openCount: Int = 0,
+    val longestSessionMs: Long = 0L,
+    val sessions: List<UsageSessionInterval> = emptyList(),
 ) {
-    fun toJson(): JSONObject = JSONObject().apply {
-        put("totalAppTimeMs", totalAppTimeMs.coerceAtLeast(0L))
-        put("reelsTimeMs", reelsTimeMs.coerceAtLeast(0L))
-        put("reelsCount", reelsCount.coerceAtLeast(0))
+    fun toJson(includeSessions: Boolean = false): JSONObject = JSONObject().apply {
+        put("totalTimeMs", totalTimeMs.coerceAtLeast(0L))
+        put("openCount", openCount.coerceAtLeast(0))
+        put("longestSessionMs", longestSessionMs.coerceAtLeast(0L))
+        if (includeSessions) {
+            val arr = JSONArray()
+            for (s in sessions) {
+                arr.put(s.toJson())
+            }
+            put("sessions", arr)
+        }
     }
 
     companion object {
         fun fromJson(obj: JSONObject?): PlatformDailyStats {
             if (obj == null) return PlatformDailyStats()
+            // Backward compatibility: fall back to legacy `totalAppTimeMs`; safely ignore legacy `reelsCount`/`reelsTimeMs`.
+            val timeMs = if (obj.has("totalTimeMs")) {
+                obj.optLong("totalTimeMs", 0L)
+            } else {
+                obj.optLong("totalAppTimeMs", 0L)
+            }.coerceAtLeast(0L)
+            val opens = obj.optInt("openCount", 0).coerceAtLeast(0)
+            val longest = obj.optLong("longestSessionMs", 0L).coerceAtLeast(0L)
+            val sessionsArr = obj.optJSONArray("sessions")
+            val sessions = if (sessionsArr != null) {
+                buildList {
+                    for (i in 0 until sessionsArr.length()) {
+                        UsageSessionInterval.fromJson(sessionsArr.optJSONObject(i))?.let { add(it) }
+                    }
+                }
+            } else {
+                emptyList()
+            }
             return PlatformDailyStats(
-                totalAppTimeMs = obj.optLong("totalAppTimeMs", 0L).coerceAtLeast(0L),
-                reelsTimeMs = obj.optLong("reelsTimeMs", 0L).coerceAtLeast(0L),
-                reelsCount = obj.optInt("reelsCount", 0).coerceAtLeast(0),
+                totalTimeMs = timeMs,
+                openCount = opens,
+                longestSessionMs = longest,
+                sessions = sessions,
             )
         }
     }
@@ -110,15 +162,23 @@ data class DailyUsageRecord(
     val date: String, // YYYY-MM-DD (local date)
     val platforms: Map<String, PlatformDailyStats>,
     val otherSocialMediaTimeMs: Long = 0L,
+    val otherSocialMediaOpenCount: Int = 0,
 ) {
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun totalSocialTimeMs(): Long =
+        platforms.values.sumOf { it.totalTimeMs } + otherSocialMediaTimeMs
+
+    fun totalOpens(): Int =
+        platforms.values.sumOf { it.openCount } + otherSocialMediaOpenCount
+
+    fun toJson(includeSessions: Boolean = false): JSONObject = JSONObject().apply {
         put("date", date)
         val platformsObj = JSONObject()
         for (key in SocialPlatformRegistry.ALL_PLATFORMS) {
-            platformsObj.put(key, (platforms[key] ?: PlatformDailyStats()).toJson())
+            platformsObj.put(key, (platforms[key] ?: PlatformDailyStats()).toJson(includeSessions))
         }
         put("platforms", platformsObj)
         put("otherSocialMediaTimeMs", otherSocialMediaTimeMs.coerceAtLeast(0L))
+        put("otherSocialMediaOpenCount", otherSocialMediaOpenCount.coerceAtLeast(0))
     }
 
     companion object {
@@ -126,6 +186,7 @@ data class DailyUsageRecord(
             date = date,
             platforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { PlatformDailyStats() },
             otherSocialMediaTimeMs = 0L,
+            otherSocialMediaOpenCount = 0,
         )
 
         fun fromJson(obj: JSONObject): DailyUsageRecord {
@@ -138,21 +199,24 @@ data class DailyUsageRecord(
                 date = date,
                 platforms = platforms,
                 otherSocialMediaTimeMs = obj.optLong("otherSocialMediaTimeMs", 0L).coerceAtLeast(0L),
+                otherSocialMediaOpenCount = obj.optInt("otherSocialMediaOpenCount", 0).coerceAtLeast(0),
             )
         }
     }
 }
 
-data class ReelsUsageSettings(
-    val usageTrackingEnabled: Boolean = false,
-    val reelsCounterEnabled: Boolean = false,
+data class SocialTimeSettings(
+    val enabled: Boolean = false,
     val enabledPlatforms: Map<String, Boolean> = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { true },
+    val notchTipsEnabled: Boolean = true,
+    val waterReminderEnabled: Boolean = true,
 ) {
     fun isPlatformEnabled(platform: String): Boolean = enabledPlatforms[platform] ?: true
 
     fun toJson(): JSONObject = JSONObject().apply {
-        put("usageTrackingEnabled", usageTrackingEnabled)
-        put("reelsCounterEnabled", reelsCounterEnabled)
+        put("enabled", enabled)
+        put("notchTipsEnabled", notchTipsEnabled)
+        put("waterReminderEnabled", waterReminderEnabled)
         val pObj = JSONObject()
         for (key in SocialPlatformRegistry.ALL_PLATFORMS) {
             pObj.put(key, isPlatformEnabled(key))

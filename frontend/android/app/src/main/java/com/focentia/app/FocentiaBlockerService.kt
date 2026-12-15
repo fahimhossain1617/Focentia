@@ -37,6 +37,7 @@ import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
 import com.focentia.app.blocker.FocusState
 import com.focentia.app.blocker.InstalledAppsProvider
+import com.focentia.app.usage.SocialUsageEngine
 import java.util.TimeZone
 
 /**
@@ -453,8 +454,10 @@ class FocentiaBlockerService : Service() {
         if (latestPkg != null && latestPkg != lastForegroundPkg) {
             Log.d(TAG, "detected app: $latestPkg (prev=$lastForegroundPkg)")
             lastForegroundPkg = latestPkg
+            SocialUsageEngine.onForegroundPackageHint(this, latestPkg)
         } else if (latestPkg != null) {
             lastForegroundPkg = latestPkg
+            SocialUsageEngine.onForegroundPackageHint(this, latestPkg)
         }
         return lastForegroundPkg
     }
@@ -894,6 +897,8 @@ class FocentiaBlockerService : Service() {
         @Volatile
         var instance: FocentiaBlockerService? = null
             private set
+
+        fun isBlockOverlayVisible(): Boolean = instance?.overlayView != null
 
         private fun scheduleServiceAlarm(
             context: Context,

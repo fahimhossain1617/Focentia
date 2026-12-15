@@ -66,17 +66,17 @@ const KNOWN_PERMISSIONS = {
   },
   'android.permission.PACKAGE_USAGE_STATS': {
     id: 'usage-access',
-    title_en: 'Usage Access (optional, for Distraction Blocker)',
-    title_bn: 'Usage Access (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
-    reason_en: 'Detects only which app is currently in the foreground during Focus or scheduled blocks',
-    reason_bn: 'শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা আছে তা দেখে ব্লক করার জন্য',
+    title_en: 'Usage Access (optional, for Blocker & Social Time)',
+    title_bn: 'Usage Access (ঐচ্ছিক, ব্লকার ও সোশ্যাল টাইমের জন্য)',
+    reason_en: 'Detects foreground app transitions for Distraction Blocker and calculates daily Social Time locally',
+    reason_bn: 'ডিস্ট্র্যাকশন ব্লকারের জন্য কোন অ্যাপ খোলা আছে তা দেখে এবং ফোনেই দৈনিক সোশ্যাল টাইম হিসাব করে',
   },
   'android.permission.SYSTEM_ALERT_WINDOW': {
     id: 'display-over-apps',
-    title_en: 'Display over other apps (optional, for Distraction Blocker)',
-    title_bn: 'অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)',
-    reason_en: 'Shows the block screen overlay when you open a blocked app',
-    reason_bn: 'ব্লক করা অ্যাপ খুললে তার উপরে ব্লক স্ক্রিন দেখানোর জন্য',
+    title_en: 'Display over other apps (optional, for Blocker & Notch)',
+    title_bn: 'অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ব্লকার ও নচের জন্য)',
+    reason_en: 'Shows the block screen overlay and floating Focentia Notch with Glory feedback',
+    reason_bn: 'ব্লক স্ক্রিন ও গ্লোরি-সহ ফ্লোটিং ফোসেন্টয়া নচ দেখানোর জন্য',
   },
   'android.permission.FOREGROUND_SERVICE': {
     id: 'foreground-service',
@@ -120,13 +120,6 @@ const KNOWN_PERMISSIONS = {
     reason_en: 'Fires study and task reminders at the exact minute you set',
     reason_bn: 'আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে',
   },
-  'android.permission.BIND_ACCESSIBILITY_SERVICE': {
-    id: 'accessibility-reels',
-    title_en: 'Accessibility (optional, for Reels Counter)',
-    title_bn: 'Accessibility (ঐচ্ছিক, Reels Counter-এর জন্য)',
-    reason_en: 'Observes only scroll events and app name for Facebook, Instagram, YouTube, and TikTok; never reads screen text or performs clicks',
-    reason_bn: 'শুধুমাত্র Facebook, Instagram, YouTube ও TikTok-এর স্ক্রল ইভেন্ট ও অ্যাপের নাম দেখে Reels গোনে; কখনো স্ক্রিনের লেখা পড়ে না বা ক্লিক করে না',
-  },
 };
 
 function readJsonIfExists(filePath) {
@@ -146,11 +139,6 @@ function extractManifestPermissions(xmlText) {
   while ((match = regex.exec(xmlText)) !== null) {
     if (match[1] && !perms.includes(match[1])) {
       perms.push(match[1]);
-    }
-  }
-  if (/android:permission="android\.permission\.BIND_ACCESSIBILITY_SERVICE"/.test(xmlText)) {
-    if (!perms.includes('android.permission.BIND_ACCESSIBILITY_SERVICE')) {
-      perms.push('android.permission.BIND_ACCESSIBILITY_SERVICE');
     }
   }
   return perms;
@@ -212,14 +200,8 @@ function main() {
   const syncedPermissions = finalPermNames.map((androidPermission) => {
     const prev = existingPermMap.get(androidPermission);
     const known = KNOWN_PERMISSIONS[androidPermission];
-    if (prev && known) {
-      return {
-        ...known,
-        ...prev,
-      };
-    }
-    if (prev) return prev;
     if (known) return { ...known, androidPermission };
+    if (prev) return prev;
     const friendly = toFriendlyTitle(androidPermission);
     return {
       id: toPermissionSlug(androidPermission),

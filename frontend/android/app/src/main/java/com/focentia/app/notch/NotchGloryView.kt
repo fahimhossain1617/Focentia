@@ -16,34 +16,47 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import java.util.Random
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
- * Native Canvas rendering of Glory matching AIOrbFace.tsx & useOrbMood.ts:
- * - Rotates 6 distinct cute app moods every MOOD_ROTATE_INTERVAL_MS (24s):
- *   HAPPY (^ ^ eyes + open joyful smile & pink tongue),
- *   PLAYFUL (left anime eye + right winking eye with lashes + playful tongue smile),
- *   CARING (soft sympathetic arched brows + warm gentle smile + rosy cheeks),
- *   THINKING (left brow lowered, right brow high quizzical arch + up-right gaze + wondering 'o'),
- *   CURIOUS (left brow high arch, right brow level + curious gaze + cute open 'o'),
- *   PROUD (high confident brows + bright upward gaze + wide proud smile + rosy cheeks).
- * - Never repeats the same mood twice in a row. No angry mood.
- * - Between moods: natural blinking, eyes looking left/right/up, subtle breathing & head tilt.
- * - Night (11pm-5am): SLEEPY (peaceful closed eyes + yawning mouth). Focus: FOCUS (calm).
- * - Task done: TASK_COMPLETED (happy + caring bounce).
- * - Includes cycleDebugMood() so the owner can quickly inspect every mood on screen (even at night).
+ * Native Canvas rendering of Glory for Focentia Notch:
+ * - Full expressive mood set matching AIOrbFace.tsx + Social Time moods:
+ *   IDLE, HAPPY, PLAYFUL, CARING, ENCOURAGING, THINKING, CURIOUS, PROUD, WINK,
+ *   DRINKING (water cup/droplet + sipping face), SAD, WORRIED, SIDE_EYE,
+ *   ANNOYED, STERN, CUTE_ANGRY, FOCUS, TASK_COMPLETED, SLEEPY, OVERDUE.
+ * - Quick eased pop transition (~210ms with subtle overshoot) on every mood/message change.
+ * - Natural weighted random idle play (2-6s pauses, never repeating same behavior twice in a row,
+ *   never a fixed loop, bounded strictly inside pill width): sit & smile, blink, eye-only glance,
+ *   gentle horizontal slide, rare small circle loop, tilt, wink, mouth chatter, small bounce.
+ * - Respects reduce-motion (`ANIMATOR_DURATION_SCALE == 0`), movement toggle, and screen-off pause.
  */
 class NotchGloryView(context: Context) : View(context) {
+
+    enum class IdleBehavior(val weight: Int) {
+        SIT_SMILE(24),
+        BLINK(16),
+        EYE_GLANCE(14),
+        SLIDE_HORIZONTAL(12),
+        TILT(10),
+        WINK(9),
+        CHATTER(7),
+        BOUNCE(5),
+        CIRCLE_LOOP(3),
+    }
 
     private var accentColor: Int = Color.parseColor("#5B8DEF")
     private var isDarkSurface: Boolean = false
     private var focusProgress: Float = 0f
     private var showProgressRing: Boolean = false
     private var mood: NotchGloryMood = NotchGloryMood.IDLE
-    private var activeRotatingMood: NotchGloryMood? = null
-    private var lastRotatedMood: NotchGloryMood? = null
+    private var activeTempExpression: NotchGloryMood? = null
+    private var lastIdleBehavior: IdleBehavior? = null
     private var movementEnabled: Boolean = true
     private var screenInteractive: Boolean = true
+    private var idlePlayAllowed: Boolean = true
+    private var maxHorizontalSlidePx: Float = 0f
 
     private var debugMoodOverride: NotchGloryMood? = null
     private var debugMoodIndex: Int = -1
@@ -55,6 +68,8 @@ class NotchGloryView(context: Context) : View(context) {
     private var bounceOffsetPx: Float = 0f
     private var breathScale: Float = 1f
     private var headTiltDeg: Float = 0f
+    private var facePopScale: Float = 1f
+    private var chatterOpen: Float = 0f
     private var nightPeeking: Boolean = false
     private var wakeAlertUntilMs: Long = 0L
 
@@ -67,29 +82,21 @@ class NotchGloryView(context: Context) : View(context) {
     private var blinkAnimator: ValueAnimator? = null
     private var breathAnimator: ValueAnimator? = null
     private var tiltAnimator: ValueAnimator? = null
-    private var moodCrossfadeAnimator: ValueAnimator? = null
-    private var moodCrossfadeProgress: Float = 1f
+    private var facePopAnimator: ValueAnimator? = null
+    private var slideAnimator: ValueAnimator? = null
+    private var circleAnimator: ValueAnimator? = null
+    private var chatterAnimator: ValueAnimator? = null
 
-    private val microTickRunnable = object : Runnable {
+    private val idlePlayRunnable = object : Runnable {
         override fun run() {
             if (!canAnimate()) return
-            runMicroExpressionTick()
-            scheduleNextMicroTick()
+            runIdlePlayTick()
+            scheduleNextIdleTick()
         }
     }
 
-    private val moodRotateRunnable = object : Runnable {
-        override fun run() {
-            if (!canAnimate()) return
-            if (mood == NotchGloryMood.IDLE && System.currentTimeMillis() > debugOverrideUntilMs) {
-                triggerNextCuteMood()
-            }
-            animHandler.postDelayed(this, MOOD_ROTATE_INTERVAL_MS)
-        }
-    }
-
-    private val clearRotatingMoodRunnable = Runnable {
-        activeRotatingMood = null
+    private val clearTempExpressionRunnable = Runnable {
+        activeTempExpression = null
         animateGazeTo(0f, 0f)
         animateHeadTiltTo(0f)
         invalidate()
@@ -162,10 +169,23 @@ class NotchGloryView(context: Context) : View(context) {
         style = Paint.Style.FILL
         color = Color.parseColor("#0B1328")
     }
+    private val waterDropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#38BDF8")
+    }
+    private val waterDropHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(210, 224, 242, 254)
+    }
+    private val waterDropStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = Color.parseColor("#0284C7")
+    }
 
     private val ringRect = RectF()
     private val mouthPath = Path()
     private val browPath = Path()
+    private val dropPath = Path()
     private var lastRadius = -1f
     private var lastCx = -1f
     private var lastCy = -1f
@@ -196,11 +216,30 @@ class NotchGloryView(context: Context) : View(context) {
         }
     }
 
+    /**
+     * Configures whether full idle play (including horizontal gliding inside pill bounds)
+     * is allowed. When text/badge/timer is shown beside Glory, pass `allowed = false` so
+     * Glory settles smoothly back to `translationX = 0`.
+     */
+    fun setIdlePlayConfig(allowed: Boolean, maxSlidePx: Float) {
+        val safeRange = maxSlidePx.coerceAtLeast(0f)
+        val changed = idlePlayAllowed != allowed || kotlin.math.abs(maxHorizontalSlidePx - safeRange) > 1f
+        idlePlayAllowed = allowed
+        maxHorizontalSlidePx = safeRange
+        if (!allowed) {
+            settlePositionToOrigin()
+        }
+        if (changed && canAnimate()) {
+            rescheduleAnimations()
+        }
+    }
+
     fun setMood(nextMood: NotchGloryMood) {
         if (mood != nextMood) {
             mood = nextMood
             if (nextMood != NotchGloryMood.IDLE) {
-                activeRotatingMood = null
+                activeTempExpression = null
+                settlePositionToOrigin()
                 applyMoodPose(nextMood)
             } else {
                 animateGazeTo(0f, 0f)
@@ -209,45 +248,59 @@ class NotchGloryView(context: Context) : View(context) {
             if (nextMood != NotchGloryMood.SLEEPY) {
                 nightPeeking = false
             }
-            if (nextMood == NotchGloryMood.TASK_COMPLETED) {
+            if (nextMood == NotchGloryMood.TASK_COMPLETED || nextMood == NotchGloryMood.PROUD) {
                 triggerBounce()
             }
-            triggerMoodCrossfade()
+            triggerFaceTransitionPop()
             rescheduleAnimations()
             invalidate()
         }
     }
 
-    private fun triggerMoodCrossfade() {
-        moodCrossfadeAnimator?.cancel()
+    /**
+     * Quick eased pop (~210ms with subtle overshoot) whenever Glory's expression changes,
+     * then settles smoothly with zero flicker or hard jump.
+     */
+    private fun triggerFaceTransitionPop() {
+        facePopAnimator?.cancel()
         if (!canAnimate()) {
-            moodCrossfadeProgress = 1f
+            facePopScale = 1f
             return
         }
-        moodCrossfadeProgress = 0.25f
-        moodCrossfadeAnimator = ValueAnimator.ofFloat(0.25f, 1f).apply {
-            duration = 360L
-            interpolator = DecelerateInterpolator()
+        facePopScale = 0.88f
+        facePopAnimator = ValueAnimator.ofFloat(0.88f, 1f).apply {
+            duration = FACE_TRANSITION_MS
+            interpolator = OvershootInterpolator(1.35f)
             addUpdateListener {
-                moodCrossfadeProgress = it.animatedValue as Float
+                facePopScale = it.animatedValue as Float
                 invalidate()
             }
             start()
         }
     }
 
-    /**
-     * Temporary debug helper to cycle through every Glory mood immediately (works even at night).
-     * Returns the human-readable mood name shown.
-     */
     fun cycleDebugMood(): String {
-        val allDebug = CUTE_ROTATION_MOODS + listOf(NotchGloryMood.SAD, NotchGloryMood.SLEEPY)
+        val allDebug = listOf(
+            NotchGloryMood.HAPPY,
+            NotchGloryMood.ENCOURAGING,
+            NotchGloryMood.DRINKING,
+            NotchGloryMood.WINK,
+            NotchGloryMood.CURIOUS,
+            NotchGloryMood.WORRIED,
+            NotchGloryMood.SAD,
+            NotchGloryMood.SIDE_EYE,
+            NotchGloryMood.ANNOYED,
+            NotchGloryMood.STERN,
+            NotchGloryMood.CUTE_ANGRY,
+            NotchGloryMood.PROUD,
+            NotchGloryMood.SLEEPY,
+        )
         debugMoodIndex = (debugMoodIndex + 1) % allDebug.size
         val next = allDebug[debugMoodIndex]
         debugMoodOverride = next
         debugOverrideUntilMs = System.currentTimeMillis() + 8_000L
         applyMoodPose(next)
-        triggerBreathPulse()
+        triggerFaceTransitionPop()
         invalidate()
         animHandler.removeCallbacks(clearDebugMoodRunnable)
         animHandler.postDelayed(clearDebugMoodRunnable, 8_000L)
@@ -257,14 +310,15 @@ class NotchGloryView(context: Context) : View(context) {
     fun wakeUpForUser() {
         wakeAlertUntilMs = System.currentTimeMillis() + 6500L
         nightPeeking = false
-        activeRotatingMood = NotchGloryMood.HAPPY
+        activeTempExpression = NotchGloryMood.HAPPY
+        settlePositionToOrigin()
         animateGazeTo(0f, 0.05f)
         animateHeadTiltTo(0f)
-        triggerBreathPulse()
+        triggerFaceTransitionPop()
         if (canAnimate()) {
             animHandler.postDelayed({ triggerBlink() }, 220L)
-            animHandler.removeCallbacks(clearRotatingMoodRunnable)
-            animHandler.postDelayed(clearRotatingMoodRunnable, 2800L)
+            animHandler.removeCallbacks(clearTempExpressionRunnable)
+            animHandler.postDelayed(clearTempExpressionRunnable, 2800L)
         }
         invalidate()
     }
@@ -296,9 +350,9 @@ class NotchGloryView(context: Context) : View(context) {
     fun triggerBounce() {
         if (!canAnimate()) return
         bounceAnimator?.cancel()
-        val amp = (height.takeIf { it > 0 } ?: 64) * 0.10f
+        val amp = (height.takeIf { it > 0 } ?: 64) * 0.09f
         bounceAnimator = ValueAnimator.ofFloat(0f, -amp, 0f, -amp * 0.42f, 0f).apply {
-            duration = 460L
+            duration = 440L
             interpolator = OvershootInterpolator(1.1f)
             addUpdateListener {
                 bounceOffsetPx = it.animatedValue as Float
@@ -322,6 +376,7 @@ class NotchGloryView(context: Context) : View(context) {
 
     private fun canAnimate(): Boolean =
         isAttached &&
+            visibility == VISIBLE &&
             movementEnabled &&
             screenInteractive &&
             !areSystemAnimationsDisabled(context)
@@ -333,79 +388,107 @@ class NotchGloryView(context: Context) : View(context) {
         bounceOffsetPx = 0f
         breathScale = 1f
         headTiltDeg = 0f
-        activeRotatingMood = null
+        facePopScale = 1f
+        chatterOpen = 0f
+        activeTempExpression = null
         nightPeeking = false
+        translationX = 0f
+        translationY = 0f
     }
 
-    private fun stopAllAnimations() {
-        animHandler.removeCallbacksAndMessages(null)
-        bounceAnimator?.cancel()
-        bounceAnimator = null
-        gazeAnimator?.cancel()
-        gazeAnimator = null
-        blinkAnimator?.cancel()
-        blinkAnimator = null
-        breathAnimator?.cancel()
-        breathAnimator = null
-        tiltAnimator?.cancel()
-        tiltAnimator = null
-        moodCrossfadeAnimator?.cancel()
-        moodCrossfadeAnimator = null
-        moodCrossfadeProgress = 1f
-    }
-
-    private fun rescheduleAnimations() {
-        animHandler.removeCallbacks(microTickRunnable)
-        animHandler.removeCallbacks(moodRotateRunnable)
-        if (canAnimate()) {
-            scheduleNextMicroTick(initialShortDelay = true)
-            if (mood == NotchGloryMood.IDLE) {
-                animHandler.postDelayed(moodRotateRunnable, MOOD_ROTATE_INTERVAL_MS / 2L)
+    private fun settlePositionToOrigin() {
+        slideAnimator?.cancel()
+        slideAnimator = null
+        circleAnimator?.cancel()
+        circleAnimator = null
+        if (kotlin.math.abs(translationX) > 0.5f || kotlin.math.abs(translationY) > 0.5f) {
+            if (canAnimate()) {
+                animate().translationX(0f).translationY(0f).setDuration(220L)
+                    .setInterpolator(DecelerateInterpolator()).start()
+            } else {
+                translationX = 0f
+                translationY = 0f
             }
         }
     }
 
-    private fun scheduleNextMicroTick(initialShortDelay: Boolean = false) {
-        animHandler.removeCallbacks(microTickRunnable)
+    private fun stopAllAnimations() {
+        animHandler.removeCallbacksAndMessages(null)
+        animate().cancel()
+        bounceAnimator?.cancel(); bounceAnimator = null
+        gazeAnimator?.cancel(); gazeAnimator = null
+        blinkAnimator?.cancel(); blinkAnimator = null
+        breathAnimator?.cancel(); breathAnimator = null
+        tiltAnimator?.cancel(); tiltAnimator = null
+        facePopAnimator?.cancel(); facePopAnimator = null
+        slideAnimator?.cancel(); slideAnimator = null
+        circleAnimator?.cancel(); circleAnimator = null
+        chatterAnimator?.cancel(); chatterAnimator = null
+        facePopScale = 1f
+        chatterOpen = 0f
+    }
+
+    private fun rescheduleAnimations() {
+        animHandler.removeCallbacks(idlePlayRunnable)
+        if (canAnimate()) {
+            scheduleNextIdleTick(initialShortDelay = true)
+        }
+    }
+
+    private fun scheduleNextIdleTick(initialShortDelay: Boolean = false) {
+        animHandler.removeCallbacks(idlePlayRunnable)
         if (!canAnimate()) return
         val delayMs = when (mood) {
-            NotchGloryMood.IDLE -> if (initialShortDelay) 1600L + rng.nextInt(1200).toLong() else 3000L + rng.nextInt(3000).toLong()
-            NotchGloryMood.SLEEPY -> 7000L + rng.nextInt(5500).toLong()
-            NotchGloryMood.FOCUS, NotchGloryMood.OVERDUE -> 6000L + rng.nextInt(3500).toLong()
-            else -> 4000L
+            NotchGloryMood.IDLE -> if (initialShortDelay) {
+                1800L + rng.nextInt(1400).toLong()
+            } else {
+                // Random 2-6 second pauses between natural behaviors
+                IDLE_PAUSE_MIN_MS + rng.nextInt((IDLE_PAUSE_MAX_MS - IDLE_PAUSE_MIN_MS).toInt() + 1).toLong()
+            }
+            NotchGloryMood.SLEEPY -> 6500L + rng.nextInt(4500).toLong()
+            NotchGloryMood.FOCUS, NotchGloryMood.OVERDUE -> 5000L + rng.nextInt(3500).toLong()
+            else -> 3600L + rng.nextInt(2400).toLong()
         }
-        animHandler.postDelayed(microTickRunnable, delayMs)
+        animHandler.postDelayed(idlePlayRunnable, delayMs)
     }
 
     private fun applyMoodPose(target: NotchGloryMood) {
         when (target) {
             NotchGloryMood.THINKING -> {
                 animateGazeTo(0.45f, -0.52f)
-                animateHeadTiltTo(7f)
+                animateHeadTiltTo(6f)
             }
             NotchGloryMood.CURIOUS -> {
-                animateGazeTo(-0.35f, -0.40f)
-                animateHeadTiltTo(-6f)
-            }
-            NotchGloryMood.PROUD -> {
-                animateGazeTo(0.25f, -0.35f)
-                animateHeadTiltTo(4f)
-            }
-            NotchGloryMood.PLAYFUL -> {
-                animateGazeTo(0.22f, -0.20f)
+                animateGazeTo(-0.32f, -0.35f)
                 animateHeadTiltTo(-5f)
+            }
+            NotchGloryMood.PROUD, NotchGloryMood.ENCOURAGING -> {
+                animateGazeTo(0.18f, -0.22f)
+                animateHeadTiltTo(3.5f)
+            }
+            NotchGloryMood.PLAYFUL, NotchGloryMood.WINK -> {
+                animateGazeTo(0.18f, -0.15f)
+                animateHeadTiltTo(-4.5f)
+            }
+            NotchGloryMood.DRINKING -> {
+                animateGazeTo(0f, 0.12f)
+                animateHeadTiltTo(5f)
             }
             NotchGloryMood.SAD -> {
                 animateGazeTo(0f, 0.35f)
                 animateHeadTiltTo(-4f)
             }
             NotchGloryMood.WORRIED -> {
-                animateGazeTo(-0.18f, 0.28f)
-                animateHeadTiltTo(-5f)
+                animateGazeTo(-0.18f, 0.26f)
+                animateHeadTiltTo(-4.5f)
             }
             NotchGloryMood.SIDE_EYE -> {
                 animateGazeTo(0.88f, -0.05f)
-                animateHeadTiltTo(6f)
+                animateHeadTiltTo(5.5f)
+            }
+            NotchGloryMood.ANNOYED -> {
+                animateGazeTo(0.35f, 0.08f)
+                animateHeadTiltTo(-3f)
             }
             NotchGloryMood.STERN -> {
                 animateGazeTo(0f, 0.05f)
@@ -422,20 +505,27 @@ class NotchGloryView(context: Context) : View(context) {
         }
     }
 
-    private fun triggerNextCuteMood() {
-        if (!canAnimate() || mood != NotchGloryMood.IDLE) return
-        val candidates = CUTE_ROTATION_MOODS.filter { it != lastRotatedMood }
-        val chosen = candidates[rng.nextInt(candidates.size)]
-        lastRotatedMood = chosen
-        activeRotatingMood = chosen
-        applyMoodPose(chosen)
-        triggerBreathPulse()
-        invalidate()
-        animHandler.removeCallbacks(clearRotatingMoodRunnable)
-        animHandler.postDelayed(clearRotatingMoodRunnable, MOOD_HOLD_DURATION_MS)
+    private fun pickNextIdleBehavior(): IdleBehavior {
+        val candidates = IdleBehavior.values().filter { behavior ->
+            if (behavior == lastIdleBehavior) return@filter false
+            if ((behavior == IdleBehavior.SLIDE_HORIZONTAL || behavior == IdleBehavior.CIRCLE_LOOP) &&
+                (!idlePlayAllowed || maxHorizontalSlidePx < 6f)
+            ) {
+                return@filter false
+            }
+            true
+        }.ifEmpty { listOf(IdleBehavior.SIT_SMILE) }
+
+        val totalWeight = candidates.sumOf { it.weight }.coerceAtLeast(1)
+        var roll = rng.nextInt(totalWeight)
+        for (b in candidates) {
+            roll -= b.weight
+            if (roll < 0) return b
+        }
+        return candidates.first()
     }
 
-    private fun runMicroExpressionTick() {
+    private fun runIdlePlayTick() {
         if (!canAnimate()) return
         if (System.currentTimeMillis() <= debugOverrideUntilMs) return
 
@@ -457,42 +547,114 @@ class NotchGloryView(context: Context) : View(context) {
             return
         }
 
-        if (mood == NotchGloryMood.OVERDUE) {
-            triggerBlink()
-            animateHeadTiltTo(if (rng.nextBoolean()) -4f else 4f)
-            animHandler.removeCallbacks(resetMicroRunnable)
-            animHandler.postDelayed(resetMicroRunnable, 1500L)
+        if (mood != NotchGloryMood.IDLE) {
+            if (rng.nextInt(3) == 0) triggerBlink() else triggerBreathPulse()
             return
         }
 
-        if (mood != NotchGloryMood.IDLE || activeRotatingMood != null) return
+        val behavior = pickNextIdleBehavior()
+        lastIdleBehavior = behavior
 
-        // Between moods: natural blinking, looking left/right/up, slight body movement
-        when (rng.nextInt(6)) {
-            0 -> triggerBlink()
-            1 -> {
-                animateGazeTo(-0.82f, 0.04f)
-                animateHeadTiltTo(-5f)
-                animHandler.removeCallbacks(resetMicroRunnable)
-                animHandler.postDelayed(resetMicroRunnable, 1350L)
-            }
-            2 -> {
-                animateGazeTo(0.82f, 0.04f)
-                animateHeadTiltTo(5f)
-                animHandler.removeCallbacks(resetMicroRunnable)
-                animHandler.postDelayed(resetMicroRunnable, 1350L)
-            }
-            3 -> {
-                animateGazeTo(0.12f, -0.72f)
+        when (behavior) {
+            IdleBehavior.SIT_SMILE -> {
+                settlePositionToOrigin()
+                activeTempExpression = if (rng.nextBoolean()) NotchGloryMood.CARING else null
+                animateGazeTo(0f, 0f)
+                animateHeadTiltTo(0f)
                 triggerBreathPulse()
-                animHandler.removeCallbacks(resetMicroRunnable)
-                animHandler.postDelayed(resetMicroRunnable, 1250L)
+                animHandler.removeCallbacks(clearTempExpressionRunnable)
+                animHandler.postDelayed(clearTempExpressionRunnable, 2200L)
             }
-            4 -> {
+            IdleBehavior.BLINK -> {
                 triggerBlink()
-                animHandler.postDelayed({ triggerBlink() }, 220L)
+                if (rng.nextInt(3) == 0) {
+                    animHandler.postDelayed({ triggerBlink() }, 230L)
+                }
             }
-            else -> triggerBreathPulse()
+            IdleBehavior.EYE_GLANCE -> {
+                val dir = if (rng.nextBoolean()) 1f else -1f
+                animateGazeTo(dir * (0.65f + rng.nextFloat() * 0.25f), (rng.nextFloat() - 0.5f) * 0.35f)
+                animHandler.removeCallbacks(resetMicroRunnable)
+                animHandler.postDelayed(resetMicroRunnable, 1300L + rng.nextInt(600).toLong())
+            }
+            IdleBehavior.SLIDE_HORIZONTAL -> {
+                triggerGentleHorizontalSlide()
+            }
+            IdleBehavior.TILT -> {
+                val angle = (if (rng.nextBoolean()) 1f else -1f) * (5f + rng.nextFloat() * 4f)
+                animateHeadTiltTo(angle)
+                animateGazeTo(angle * 0.06f, -0.15f)
+                animHandler.removeCallbacks(resetMicroRunnable)
+                animHandler.postDelayed(resetMicroRunnable, 1500L)
+            }
+            IdleBehavior.WINK -> {
+                activeTempExpression = NotchGloryMood.WINK
+                animateHeadTiltTo(-4f)
+                triggerFaceTransitionPop()
+                invalidate()
+                animHandler.removeCallbacks(clearTempExpressionRunnable)
+                animHandler.postDelayed(clearTempExpressionRunnable, 1250L)
+            }
+            IdleBehavior.CHATTER -> {
+                triggerMouthChatter()
+            }
+            IdleBehavior.BOUNCE -> {
+                triggerBounce()
+            }
+            IdleBehavior.CIRCLE_LOOP -> {
+                triggerSmallCircleLoop()
+            }
+        }
+    }
+
+    private fun triggerGentleHorizontalSlide() {
+        if (!canAnimate() || !idlePlayAllowed || maxHorizontalSlidePx < 6f) return
+        slideAnimator?.cancel()
+        val amp = (maxHorizontalSlidePx * (0.58f + rng.nextFloat() * 0.28f)).coerceAtMost(maxHorizontalSlidePx)
+        val firstDir = if (rng.nextBoolean()) -1f else 1f
+        animateGazeTo(firstDir * 0.55f, 0f)
+        slideAnimator = ValueAnimator.ofFloat(translationX, firstDir * amp, -firstDir * amp * 0.65f, 0f).apply {
+            duration = 2100L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                translationX = (anim.animatedValue as Float).coerceIn(-maxHorizontalSlidePx, maxHorizontalSlidePx)
+            }
+            start()
+        }
+        animHandler.removeCallbacks(resetMicroRunnable)
+        animHandler.postDelayed(resetMicroRunnable, 2150L)
+    }
+
+    private fun triggerSmallCircleLoop() {
+        if (!canAnimate() || !idlePlayAllowed || maxHorizontalSlidePx < 6f) return
+        circleAnimator?.cancel()
+        val rx = (maxHorizontalSlidePx * 0.45f).coerceAtMost(maxHorizontalSlidePx)
+        val ry = (height.takeIf { it > 0 } ?: 64) * 0.085f
+        val dir = if (rng.nextBoolean()) 1f else -1f
+        circleAnimator = ValueAnimator.ofFloat(0f, (Math.PI * 2.0).toFloat()).apply {
+            duration = 1450L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                val theta = anim.animatedValue as Float
+                val env = sin((theta / 2f).toDouble()).toFloat() // 0 at start & end -> seamless
+                translationX = (sin((theta * dir).toDouble()).toFloat() * rx * env)
+                    .coerceIn(-maxHorizontalSlidePx, maxHorizontalSlidePx)
+                translationY = ((1f - cos(theta.toDouble()).toFloat()) * 0.5f * ry * env)
+            }
+            start()
+        }
+    }
+
+    private fun triggerMouthChatter() {
+        if (!canAnimate()) return
+        chatterAnimator?.cancel()
+        chatterAnimator = ValueAnimator.ofFloat(0f, 1f, 0.15f, 0.9f, 0.1f, 0.75f, 0f).apply {
+            duration = 760L
+            addUpdateListener {
+                chatterOpen = it.animatedValue as Float
+                invalidate()
+            }
+            start()
         }
     }
 
@@ -512,8 +674,8 @@ class NotchGloryView(context: Context) : View(context) {
     private fun triggerBreathPulse() {
         if (!canAnimate()) return
         breathAnimator?.cancel()
-        breathAnimator = ValueAnimator.ofFloat(1f, 1.05f, 1f).apply {
-            duration = 950L
+        breathAnimator = ValueAnimator.ofFloat(1f, 1.045f, 1f).apply {
+            duration = 920L
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 breathScale = it.animatedValue as Float
@@ -531,7 +693,7 @@ class NotchGloryView(context: Context) : View(context) {
         val startDeg = headTiltDeg
         tiltAnimator?.cancel()
         tiltAnimator = ValueAnimator.ofFloat(startDeg, targetDeg).apply {
-            duration = 280L
+            duration = 250L
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 headTiltDeg = it.animatedValue as Float
@@ -551,7 +713,7 @@ class NotchGloryView(context: Context) : View(context) {
         val startY = gazeY
         gazeAnimator?.cancel()
         gazeAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 230L
+            duration = 210L
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 val f = it.animatedValue as Float
@@ -610,8 +772,9 @@ class NotchGloryView(context: Context) : View(context) {
         }
 
         canvas.save()
+        val totalScale = if (movementEnabled) breathScale * facePopScale else 1f
         if (movementEnabled) {
-            canvas.scale(breathScale, breathScale, cx, cy)
+            canvas.scale(totalScale, totalScale, cx, cy)
             canvas.rotate(headTiltDeg, cx, cy)
         }
 
@@ -637,7 +800,7 @@ class NotchGloryView(context: Context) : View(context) {
         val effectiveMood = when {
             debugMoodOverride != null && now <= debugOverrideUntilMs -> debugMoodOverride!!
             mood == NotchGloryMood.SLEEPY && now <= wakeAlertUntilMs -> NotchGloryMood.HAPPY
-            mood == NotchGloryMood.IDLE && activeRotatingMood != null -> activeRotatingMood!!
+            mood == NotchGloryMood.IDLE && activeTempExpression != null -> activeTempExpression!!
             else -> mood
         }
 
@@ -652,7 +815,8 @@ class NotchGloryView(context: Context) : View(context) {
         val blushAlpha = when (effectiveMood) {
             NotchGloryMood.CUTE_ANGRY -> 205
             NotchGloryMood.TASK_COMPLETED, NotchGloryMood.HAPPY, NotchGloryMood.PLAYFUL,
-            NotchGloryMood.CARING, NotchGloryMood.PROUD -> 165
+            NotchGloryMood.CARING, NotchGloryMood.ENCOURAGING, NotchGloryMood.PROUD,
+            NotchGloryMood.WINK, NotchGloryMood.DRINKING -> 165
             else -> 112
         }
         blushPaint.shader = RadialGradient(
@@ -674,14 +838,7 @@ class NotchGloryView(context: Context) : View(context) {
 
         val effectiveSleepy = effectiveMood == NotchGloryMood.SLEEPY && !nightPeeking
 
-        val faceAlpha = (moodCrossfadeProgress.coerceIn(0f, 1f) * 255f).toInt()
-        browPaint.alpha = faceAlpha
-        eyePaint.alpha = faceAlpha
-        mouthPaint.alpha = faceAlpha
-        mouthFillPaint.alpha = faceAlpha
-        mouthDarkFillPaint.alpha = faceAlpha
-
-        browPaint.strokeWidth = (orbRadius * 0.045f).coerceAtLeast(1.1f)
+        browPaint.strokeWidth = (orbRadius * 0.048f).coerceAtLeast(1.1f)
         drawBrows(canvas, eyeLx, eyeRx, eyeY, orbRadius, effectiveMood, effectiveSleepy)
 
         mouthPaint.strokeWidth = (orbRadius * 0.052f).coerceAtLeast(1.3f)
@@ -690,12 +847,13 @@ class NotchGloryView(context: Context) : View(context) {
                 drawClosedSleepingEye(canvas, eyeLx, eyeY, eyeW)
                 drawClosedSleepingEye(canvas, eyeRx, eyeY, eyeW)
             }
-            effectiveMood == NotchGloryMood.TASK_COMPLETED || effectiveMood == NotchGloryMood.HAPPY -> {
+            effectiveMood == NotchGloryMood.TASK_COMPLETED ||
+                effectiveMood == NotchGloryMood.HAPPY ||
+                effectiveMood == NotchGloryMood.DRINKING -> {
                 drawHappyArchEye(canvas, eyeLx, eyeY, eyeW)
                 drawHappyArchEye(canvas, eyeRx, eyeY, eyeW)
             }
-            effectiveMood == NotchGloryMood.PLAYFUL -> {
-                // AIOrbFace Playful: left open shiny anime eye, right cute winking curve + lash
+            effectiveMood == NotchGloryMood.PLAYFUL || effectiveMood == NotchGloryMood.WINK -> {
                 drawAnimeEye(canvas, eyeLx, eyeY, eyeW, eyeH, gx, gy, teary = false)
                 drawWinkEye(canvas, eyeRx, eyeY, eyeW)
             }
@@ -706,6 +864,7 @@ class NotchGloryView(context: Context) : View(context) {
             else -> {
                 val baseOpen = when {
                     nightPeeking -> 0.58f
+                    effectiveMood == NotchGloryMood.ANNOYED -> 0.66f
                     effectiveMood == NotchGloryMood.SIDE_EYE -> 0.76f
                     effectiveMood == NotchGloryMood.STERN -> 0.82f
                     effectiveMood == NotchGloryMood.CUTE_ANGRY -> 0.85f
@@ -721,10 +880,35 @@ class NotchGloryView(context: Context) : View(context) {
 
         val mouthCx = cx + gx * 0.5f
         val mouthCy = cy + orbRadius * 0.10f + gy * 0.4f
-        mouthPaint.strokeWidth = (orbRadius * 0.046f).coerceAtLeast(1.2f)
+        mouthPaint.strokeWidth = (orbRadius * 0.048f).coerceAtLeast(1.2f)
         drawMouth(canvas, mouthCx, mouthCy, orbRadius, effectiveMood, effectiveSleepy)
 
+        // Cute shimmering water droplet next to Glory's mouth during DRINKING mood
+        if (effectiveMood == NotchGloryMood.DRINKING) {
+            drawWaterDroplet(canvas, cx + orbRadius * 0.48f, cy + orbRadius * 0.24f, orbRadius * 0.26f)
+        }
+
         canvas.restore()
+    }
+
+    private fun drawWaterDroplet(canvas: Canvas, dx: Float, dy: Float, size: Float) {
+        dropPath.reset()
+        dropPath.moveTo(dx, dy - size)
+        dropPath.cubicTo(
+            dx + size * 0.78f, dy - size * 0.15f,
+            dx + size * 0.78f, dy + size * 0.75f,
+            dx, dy + size * 0.78f,
+        )
+        dropPath.cubicTo(
+            dx - size * 0.78f, dy + size * 0.75f,
+            dx - size * 0.78f, dy - size * 0.15f,
+            dx, dy - size,
+        )
+        dropPath.close()
+        waterDropStrokePaint.strokeWidth = (size * 0.16f).coerceAtLeast(1f)
+        canvas.drawPath(dropPath, waterDropPaint)
+        canvas.drawPath(dropPath, waterDropStrokePaint)
+        canvas.drawCircle(dx - size * 0.2f, dy + size * 0.08f, size * 0.18f, waterDropHighlightPaint)
     }
 
     private fun drawBrows(
@@ -749,56 +933,57 @@ class NotchGloryView(context: Context) : View(context) {
             effectiveMood == NotchGloryMood.SAD ||
                 effectiveMood == NotchGloryMood.WORRIED ||
                 effectiveMood == NotchGloryMood.OVERDUE -> {
-                // Worried inverted slanted brows
                 browPath.moveTo(eyeLx - bw, browY + r * 0.06f)
                 browPath.quadTo(eyeLx, browY - r * 0.04f, eyeLx + bw, browY + r * 0.02f)
                 browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
                 browPath.quadTo(eyeRx, browY - r * 0.04f, eyeRx + bw, browY + r * 0.06f)
             }
             effectiveMood == NotchGloryMood.SIDE_EYE -> {
-                // One flat brow, one raised skeptical arch ("bombastic side-eye")
                 browPath.moveTo(eyeLx - bw, browY + r * 0.03f)
                 browPath.lineTo(eyeLx + bw, browY + r * 0.01f)
                 browPath.moveTo(eyeRx - bw, browY - r * 0.04f)
                 browPath.quadTo(eyeRx, browY - r * 0.14f, eyeRx + bw, browY - r * 0.03f)
             }
+            effectiveMood == NotchGloryMood.ANNOYED -> {
+                // Flat low half-lidded annoyed brows
+                browPath.moveTo(eyeLx - bw, browY + r * 0.04f)
+                browPath.lineTo(eyeLx + bw, browY + r * 0.06f)
+                browPath.moveTo(eyeRx - bw, browY + r * 0.06f)
+                browPath.lineTo(eyeRx + bw, browY + r * 0.04f)
+            }
             effectiveMood == NotchGloryMood.STERN -> {
-                // Firm straight slightly inward-angled brows
                 browPath.moveTo(eyeLx - bw, browY - r * 0.02f)
                 browPath.lineTo(eyeLx + bw, browY + r * 0.05f)
                 browPath.moveTo(eyeRx + bw, browY - r * 0.02f)
                 browPath.lineTo(eyeRx - bw, browY + r * 0.05f)
             }
             effectiveMood == NotchGloryMood.CUTE_ANGRY -> {
-                // Cute furrowed V-brows
                 browPath.moveTo(eyeLx - bw, browY - r * 0.06f)
                 browPath.lineTo(eyeLx + bw, browY + r * 0.08f)
                 browPath.moveTo(eyeRx + bw, browY - r * 0.06f)
                 browPath.lineTo(eyeRx - bw, browY + r * 0.08f)
             }
             effectiveMood == NotchGloryMood.CARING -> {
-                // Soft sympathetic upward slant in the middle
                 browPath.moveTo(eyeLx - bw, browY + r * 0.04f)
                 browPath.quadTo(eyeLx, browY - r * 0.05f, eyeLx + bw, browY + r * 0.02f)
                 browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
                 browPath.quadTo(eyeRx, browY - r * 0.05f, eyeRx + bw, browY + r * 0.04f)
             }
             effectiveMood == NotchGloryMood.CURIOUS -> {
-                // Left brow raised high arch, right brow level
                 browPath.moveTo(eyeLx - bw, browY - r * 0.06f)
                 browPath.quadTo(eyeLx, browY - r * 0.16f, eyeLx + bw, browY - r * 0.05f)
                 browPath.moveTo(eyeRx - bw, browY + r * 0.02f)
                 browPath.quadTo(eyeRx, browY - r * 0.01f, eyeRx + bw, browY + r * 0.03f)
             }
             effectiveMood == NotchGloryMood.THINKING -> {
-                // Left brow lowered pensive, right brow high quizzical arch
                 browPath.moveTo(eyeLx - bw, browY + r * 0.03f)
                 browPath.quadTo(eyeLx, browY - r * 0.01f, eyeLx + bw, browY + r * 0.04f)
                 browPath.moveTo(eyeRx - bw, browY - r * 0.05f)
                 browPath.quadTo(eyeRx, browY - r * 0.16f, eyeRx + bw, browY - r * 0.04f)
             }
-            effectiveMood == NotchGloryMood.PROUD -> {
-                // Confident high arched brows
+            effectiveMood == NotchGloryMood.PROUD ||
+                effectiveMood == NotchGloryMood.ENCOURAGING ||
+                effectiveMood == NotchGloryMood.DRINKING -> {
                 browPath.moveTo(eyeLx - bw, browY - r * 0.04f)
                 browPath.quadTo(eyeLx, browY - r * 0.13f, eyeLx + bw, browY - r * 0.04f)
                 browPath.moveTo(eyeRx - bw, browY - r * 0.04f)
@@ -874,13 +1059,23 @@ class NotchGloryView(context: Context) : View(context) {
         effectiveMood: NotchGloryMood,
         effectiveSleepy: Boolean,
     ) {
-        val mw = r * 0.13f
+        val mw = r * 0.135f
         mouthPath.reset()
         when {
+            chatterOpen > 0.08f && effectiveMood == NotchGloryMood.IDLE -> {
+                val h = r * (0.045f + chatterOpen * 0.085f)
+                canvas.drawOval(mx - mw * 0.65f, my - h * 0.3f, mx + mw * 0.65f, my + h, mouthFillPaint)
+                canvas.drawOval(mx - mw * 0.65f, my - h * 0.3f, mx + mw * 0.65f, my + h, mouthPaint)
+            }
+            effectiveMood == NotchGloryMood.DRINKING -> {
+                // Cute sipping 'o' mouth
+                canvas.drawOval(mx - r * 0.055f, my - r * 0.02f, mx + r * 0.055f, my + r * 0.095f, mouthDarkFillPaint)
+                canvas.drawOval(mx - r * 0.032f, my + r * 0.025f, mx + r * 0.032f, my + r * 0.075f, mouthFillPaint)
+            }
             effectiveMood == NotchGloryMood.TASK_COMPLETED ||
                 effectiveMood == NotchGloryMood.HAPPY ||
-                effectiveMood == NotchGloryMood.PLAYFUL -> {
-                // Joyful open smile with pink tongue (matches AIOrbFace happy/playful)
+                effectiveMood == NotchGloryMood.PLAYFUL ||
+                effectiveMood == NotchGloryMood.ENCOURAGING -> {
                 mouthPath.moveTo(mx - mw, my - r * 0.02f)
                 mouthPath.quadTo(mx, my + r * 0.19f, mx + mw, my - r * 0.02f)
                 mouthPath.close()
@@ -888,40 +1083,35 @@ class NotchGloryView(context: Context) : View(context) {
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             effectiveSleepy -> {
-                // Peaceful yawning oval with tiny pink inner
                 canvas.drawOval(mx - mw * 0.62f, my - r * 0.04f, mx + mw * 0.62f, my + r * 0.11f, mouthDarkFillPaint)
                 canvas.drawOval(mx - mw * 0.38f, my + r * 0.03f, mx + mw * 0.38f, my + r * 0.09f, mouthFillPaint)
             }
             effectiveMood == NotchGloryMood.SAD ||
                 effectiveMood == NotchGloryMood.WORRIED ||
                 effectiveMood == NotchGloryMood.OVERDUE -> {
-                // Apologetic little frown
                 mouthPath.moveTo(mx - mw * 0.85f, my + r * 0.05f)
                 mouthPath.quadTo(mx, my - r * 0.04f, mx + mw * 0.85f, my + r * 0.05f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
-            effectiveMood == NotchGloryMood.SIDE_EYE || effectiveMood == NotchGloryMood.STERN -> {
-                // Flat deadpan / stern little mouth
+            effectiveMood == NotchGloryMood.SIDE_EYE ||
+                effectiveMood == NotchGloryMood.STERN ||
+                effectiveMood == NotchGloryMood.ANNOYED -> {
                 canvas.drawLine(mx - mw * 0.78f, my + r * 0.02f, mx + mw * 0.78f, my + r * 0.02f, mouthPaint)
             }
             effectiveMood == NotchGloryMood.CUTE_ANGRY -> {
-                // Cute pouting little inverted arch
                 mouthPath.moveTo(mx - mw * 0.82f, my + r * 0.07f)
                 mouthPath.quadTo(mx, my - r * 0.07f, mx + mw * 0.82f, my + r * 0.07f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             effectiveMood == NotchGloryMood.CURIOUS || effectiveMood == NotchGloryMood.THINKING -> {
-                // Cute tiny open 'o' mouth
                 canvas.drawOval(mx - r * 0.045f, my - r * 0.02f, mx + r * 0.045f, my + r * 0.075f, mouthDarkFillPaint)
             }
-            effectiveMood == NotchGloryMood.PROUD -> {
-                // Confident wide proud smile
-                mouthPath.moveTo(mx - mw * 1.2f, my - r * 0.02f)
-                mouthPath.quadTo(mx, my + r * 0.15f, mx + mw * 1.2f, my - r * 0.02f)
+            effectiveMood == NotchGloryMood.PROUD || effectiveMood == NotchGloryMood.WINK -> {
+                mouthPath.moveTo(mx - mw * 1.15f, my - r * 0.02f)
+                mouthPath.quadTo(mx, my + r * 0.14f, mx + mw * 1.15f, my - r * 0.02f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             effectiveMood == NotchGloryMood.CARING -> {
-                // Soft warm caring smile
                 mouthPath.moveTo(mx - mw * 0.95f, my - r * 0.01f)
                 mouthPath.quadTo(mx, my + r * 0.11f, mx + mw * 0.95f, my - r * 0.01f)
                 canvas.drawPath(mouthPath, mouthPaint)
@@ -935,11 +1125,12 @@ class NotchGloryView(context: Context) : View(context) {
     }
 
     companion object {
-        /** One calm, consistent mood-rotation interval (24s, within 20-30s). */
         const val MOOD_ROTATE_INTERVAL_MS = 24_000L
         const val MOOD_HOLD_DURATION_MS = 5_000L
+        const val FACE_TRANSITION_MS = 210L
+        const val IDLE_PAUSE_MIN_MS = 2_000L
+        const val IDLE_PAUSE_MAX_MS = 6_000L
 
-        /** 6 cute moods from AIOrbFace.tsx / useOrbMood.ts (no angry mood). */
         val CUTE_ROTATION_MOODS: List<NotchGloryMood> = listOf(
             NotchGloryMood.HAPPY,
             NotchGloryMood.PLAYFUL,

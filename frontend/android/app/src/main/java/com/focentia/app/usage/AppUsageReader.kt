@@ -1,30 +1,28 @@
 package com.focentia.app.usage
 
 import android.app.AppOpsManager
+import android.app.KeyguardManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
-import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
-import android.provider.Settings
-import android.text.TextUtils
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
+import android.util.Log
+import java.util.TimeZone
 
 /**
- * Android framework bridge for Layer A (App Usage Time) using `UsageStatsManager.queryEvents`.
+ * Android framework bridge for Social Time using `UsageStatsManager.queryEvents`.
  *
- * - Runs strictly on-demand (no background polling loop, zero wake locks).
- * - Never relies on `queryUsageStats()` (`totalTimeInForeground`) interval buckets.
- * - Strictly separate from `FocentiaBlockerService` / `BlockerStore`.
+ * - Single source of truth = raw `UsageEvents` (never `queryUsageStats` buckets).
+ * - Zero Accessibility service, zero wake locks, zero extra foreground service.
+ * - Emits structured debug logs under tag `FocentiaUsage` for adb logcat diagnostics.
  */
 object AppUsageReader {
 
-    private const val LOOKBACK_MS = 6L * 60L * 60L * 1000L // 6 hours for cross-midnight sessions
-    private const val REELS_SERVICE_CLASS = "com.focentia.app.reels.ReelsCounterService"
+    const val LOG_TAG = "FocentiaUsage"
+    private const val LOOKBACK_MS = 12L * 60L * 60L * 1000L // 12h lookback for cross-midnight sessions
+    private const val POST_MIDNIGHT_LOOKAHEAD_MS = 60L * 60L * 1000L // 1h lookahead for past days
 
     fun hasUsageAccessPermission(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
@@ -45,94 +43,158 @@ object AppUsageReader {
         return mode == AppOpsManager.MODE_ALLOWED
     }
 
-    fun isReelsAccessibilityEnabled(context: Context): Boolean {
-        val enabledServices = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-
-        val expectedComponent = ComponentName(context.packageName, REELS_SERVICE_CLASS)
-        val splitter = TextUtils.SimpleStringSplitter(':')
-        splitter.setString(enabledServices)
-        while (splitter.hasNext()) {
-            val flattened = splitter.next()
-            val parsed = ComponentName.unflattenFromString(flattened)
-            if (parsed != null && parsed == expectedComponent) {
-                return true
-            }
-        }
-        return false
+    fun isScreenInteractiveAndUnlocked(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val interactive = pm?.isInteractive ?: false
+        if (!interactive) return false
+        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val locked = km?.isKeyguardLocked ?: false
+        return !locked
     }
 
     /**
-     * Reads daily usage records for today and the previous `days - 1` local calendar days
-     * (ordered oldest -> newest, or caller can sort).
-     *
-     * When `usageTrackingEnabled` is true AND Usage Access is granted, queries `UsageStatsManager.queryEvents`
-     * for each local day, merges `totalAppTimeMs` & `otherSocialMediaTimeMs` with any stored
-     * Reels Counter stats (`reelsCount`, `reelsTimeMs`), and persists locally.
-     *
-     * When `usageTrackingEnabled` is false or permission is missing, never queries UsageStats
-     * and simply returns existing locally persisted records.
+     * Recomputes today's full Social Time state idempotently from local midnight (`DAY_RESET_HOUR = 0`).
      */
-    fun loadDailyUsageRecords(context: Context, store: UsageStore, days: Int = 7): List<DailyUsageRecord> {
+    fun computeToday(
+        context: Context,
+        store: UsageStore,
+        reason: String = "recompute",
+    ): DayUsageComputation {
+        val settings = store.loadSettings()
+        val nowMs = System.currentTimeMillis()
+        val zone = TimeZone.getDefault()
+        val window = AppUsageCalculator.computeLocalDayWindow(nowMs, daysAgo = 0, timeZone = zone)
+
+        if (!settings.enabled || !hasUsageAccessPermission(context)) {
+            val cached = store.loadDailyRecord(window.date)
+            return DayUsageComputation(record = cached, activeSession = null, hasAnySystemEventsInDay = false)
+        }
+
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return DayUsageComputation(
+                record = store.loadDailyRecord(window.date),
+                activeSession = null,
+                hasAnySystemEventsInDay = false,
+            )
+
+        val queryStart = (window.startMs - LOOKBACK_MS).coerceAtLeast(0L)
+        val events = readSimpleEvents(usm, queryStart, window.endMs)
+        val displayUsable = isScreenInteractiveAndUnlocked(context)
+
+        val computation = AppUsageCalculator.calculateDayUsage(
+            events = events,
+            dayStartMs = window.startMs,
+            dayEndMs = window.endMs,
+            dateKey = window.date,
+            enabledPlatforms = settings.enabledPlatforms,
+            closeOpenAtEnd = displayUsable,
+            collectDebugTrace = true,
+        )
+
+        val stored = store.replaceDailyRecordIdempotent(
+            computed = computation.record,
+            isToday = true,
+            hasAnySystemEventsInDay = computation.hasAnySystemEventsInDay,
+        )
+
+        logComputationSummary(window.date, computation, reason)
+        return computation.copy(record = stored)
+    }
+
+    /**
+     * Loads daily Social Time records for `days` local calendar days (oldest -> newest).
+     * Recomputes each day idempotently from `UsageEvents` when Social Time + Usage Access are enabled.
+     */
+    fun loadDailyUsageRecords(
+        context: Context,
+        store: UsageStore,
+        days: Int = 7,
+        reason: String = "load_daily",
+    ): Pair<List<DailyUsageRecord>, ActiveSessionSnapshot?> {
         val clampedDays = days.coerceIn(1, 30)
         val settings = store.loadSettings()
-        val canQueryUsage = settings.usageTrackingEnabled && hasUsageAccessPermission(context)
-        val usageStatsManager = if (canQueryUsage) {
+        val canQueryUsage = settings.enabled && hasUsageAccessPermission(context)
+        val usm = if (canQueryUsage) {
             context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
         } else {
             null
         }
-        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val isScreenInteractive = powerManager?.isInteractive ?: false
-
+        val displayUsable = isScreenInteractiveAndUnlocked(context)
         val nowMs = System.currentTimeMillis()
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val zone = TimeZone.getDefault()
+
         val results = mutableListOf<DailyUsageRecord>()
+        var todayActiveSession: ActiveSessionSnapshot? = null
 
         for (offset in (clampedDays - 1) downTo 0) {
-            val calStart = Calendar.getInstance().apply {
-                timeInMillis = nowMs
-                add(Calendar.DAY_OF_YEAR, -offset)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val dayStartMs = calStart.timeInMillis
-            val calEnd = (calStart.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
-            val isToday = offset == 0
-            val dayEndMs = if (isToday) nowMs else calEnd.timeInMillis
-            val dateStr = dateFormat.format(calStart.time)
-
-            val existing = store.loadDailyRecord(dateStr)
-
-            if (usageStatsManager != null && dayEndMs > dayStartMs) {
-                val queryStart = (dayStartMs - LOOKBACK_MS).coerceAtLeast(0L)
-                val simpleEvents = readSimpleEvents(usageStatsManager, queryStart, dayEndMs)
-                val computed = AppUsageCalculator.calculateDayUsage(
+            val window = AppUsageCalculator.computeLocalDayWindow(nowMs, daysAgo = offset, timeZone = zone)
+            if (usm != null && window.endMs > window.startMs) {
+                val queryStart = (window.startMs - LOOKBACK_MS).coerceAtLeast(0L)
+                val queryEnd = if (window.isToday) {
+                    window.endMs
+                } else {
+                    minOf(nowMs, window.endMs + POST_MIDNIGHT_LOOKAHEAD_MS)
+                }
+                val simpleEvents = readSimpleEvents(usm, queryStart, queryEnd)
+                val computation = AppUsageCalculator.calculateDayUsage(
                     events = simpleEvents,
-                    dayStartMs = dayStartMs,
-                    dayEndMs = dayEndMs,
+                    dayStartMs = window.startMs,
+                    dayEndMs = window.endMs,
+                    dateKey = window.date,
                     enabledPlatforms = settings.enabledPlatforms,
-                    closeOpenAtEnd = isToday && isScreenInteractive,
+                    closeOpenAtEnd = window.isToday && displayUsable,
+                    collectDebugTrace = window.isToday,
                 )
-
-                val updated = store.mergeAppUsageTime(
-                    date = dateStr,
-                    platformTimeMs = computed.platformTimeMs,
-                    otherSocialMediaTimeMs = computed.otherSocialMediaTimeMs,
+                val saved = store.replaceDailyRecordIdempotent(
+                    computed = computation.record,
+                    isToday = window.isToday,
+                    hasAnySystemEventsInDay = computation.hasAnySystemEventsInDay,
                 )
-                results.add(updated)
+                results.add(saved)
+                if (window.isToday) {
+                    todayActiveSession = computation.activeSession
+                    logComputationSummary(window.date, computation, reason)
+                }
             } else {
-                results.add(existing)
+                results.add(store.loadDailyRecord(window.date))
             }
         }
 
-        return results
+        return results to todayActiveSession
+    }
+
+    /**
+     * Lightweight recent foreground package probe (last 10 seconds) used only when Blocker
+     * has not pushed a recent foreground hint and Notch is visible while screen is on.
+     */
+    fun probeLatestForegroundPackage(context: Context, nowMs: Long = System.currentTimeMillis()): String? {
+        if (!hasUsageAccessPermission(context)) return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val usageEvents = try {
+            usm.queryEvents((nowMs - 10_000L).coerceAtLeast(0L), nowMs)
+        } catch (_: Throwable) {
+            return null
+        } ?: return null
+
+        var latestPkg: String? = null
+        var latestTs = 0L
+        val event = UsageEvents.Event()
+        while (usageEvents.hasNextEvent()) {
+            usageEvents.getNextEvent(event)
+            val kind = mapEventType(event.eventType) ?: continue
+            if (kind == UsageEventKind.ACTIVITY_RESUMED && !event.packageName.isNullOrBlank()) {
+                if (event.timeStamp >= latestTs) {
+                    latestTs = event.timeStamp
+                    latestPkg = event.packageName.trim()
+                }
+            } else if (kind == UsageEventKind.SCREEN_NON_INTERACTIVE || kind == UsageEventKind.KEYGUARD_SHOWN) {
+                if (event.timeStamp >= latestTs) {
+                    latestTs = event.timeStamp
+                    latestPkg = null
+                }
+            }
+        }
+        return latestPkg
     }
 
     private fun readSimpleEvents(
@@ -151,13 +213,17 @@ object AppUsageReader {
         while (usageEvents.hasNextEvent()) {
             usageEvents.getNextEvent(event)
             val kind = mapEventType(event.eventType) ?: continue
-            val pkg = event.packageName ?: ""
-            if (kind != UsageEventKind.SCREEN_OFF && pkg.isEmpty()) continue
+            val pkg = event.packageName?.trim().orEmpty()
+            val needsPkg = kind == UsageEventKind.ACTIVITY_RESUMED ||
+                kind == UsageEventKind.ACTIVITY_PAUSED ||
+                kind == UsageEventKind.ACTIVITY_STOPPED
+            if (needsPkg && pkg.isEmpty()) continue
             list.add(
                 SimpleUsageEvent(
                     packageName = pkg,
                     timestampMs = event.timeStamp,
                     kind = kind,
+                    className = event.className?.trim().orEmpty(),
                 )
             )
         }
@@ -166,23 +232,49 @@ object AppUsageReader {
 
     private fun mapEventType(eventType: Int): UsageEventKind? {
         return when (eventType) {
-            UsageEvents.Event.MOVE_TO_FOREGROUND -> UsageEventKind.FOREGROUND
-            UsageEvents.Event.MOVE_TO_BACKGROUND -> UsageEventKind.BACKGROUND
-            UsageEvents.Event.SCREEN_NON_INTERACTIVE,
-            UsageEvents.Event.KEYGUARD_SHOWN,
-            UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEventKind.SCREEN_OFF
+            UsageEvents.Event.MOVE_TO_FOREGROUND -> UsageEventKind.ACTIVITY_RESUMED
+            UsageEvents.Event.MOVE_TO_BACKGROUND -> UsageEventKind.ACTIVITY_PAUSED
+            UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEventKind.SCREEN_INTERACTIVE
+            UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEventKind.SCREEN_NON_INTERACTIVE
+            UsageEvents.Event.KEYGUARD_SHOWN -> UsageEventKind.KEYGUARD_SHOWN
+            UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEventKind.KEYGUARD_HIDDEN
+            UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEventKind.DEVICE_SHUTDOWN
+            UsageEvents.Event.DEVICE_STARTUP -> UsageEventKind.DEVICE_STARTUP
             else -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     when (eventType) {
-                        UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventKind.FOREGROUND
-                        UsageEvents.Event.ACTIVITY_PAUSED,
-                        UsageEvents.Event.ACTIVITY_STOPPED -> UsageEventKind.BACKGROUND
+                        UsageEvents.Event.ACTIVITY_RESUMED -> UsageEventKind.ACTIVITY_RESUMED
+                        UsageEvents.Event.ACTIVITY_PAUSED -> UsageEventKind.ACTIVITY_PAUSED
+                        UsageEvents.Event.ACTIVITY_STOPPED -> UsageEventKind.ACTIVITY_STOPPED
                         else -> null
                     }
                 } else {
                     null
                 }
             }
+        }
+    }
+
+    private fun logComputationSummary(
+        date: String,
+        comp: DayUsageComputation,
+        reason: String,
+    ) {
+        try {
+            val summary = SocialPlatformRegistry.ALL_PLATFORMS.joinToString(", ") { k ->
+                val p = comp.record.platforms[k]
+                "$k=${(p?.totalTimeMs ?: 0L) / 1000L}s/${p?.openCount ?: 0}x"
+            }
+            val active = comp.activeSession?.let {
+                "${it.platform}(pkg=${it.packageName},open#${it.openCountToday})"
+            } ?: "none"
+            Log.d(
+                LOG_TAG,
+                "date=$date reason=$reason total=${comp.record.totalSocialTimeMs() / 1000L}s " +
+                    "opens=${comp.record.totalOpens()} active=$active [$summary] " +
+                    "other=${comp.record.otherSocialMediaTimeMs / 1000L}s/${comp.record.otherSocialMediaOpenCount}x"
+            )
+        } catch (_: Throwable) {
         }
     }
 }

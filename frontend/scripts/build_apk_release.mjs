@@ -136,6 +136,7 @@ const forbiddenReleasePerms = new Set([
   'android.permission.WRITE_CALL_LOG',
   'android.permission.PROCESS_OUTGOING_CALLS',
   'android.permission.QUERY_ALL_PACKAGES',
+  'android.permission.BIND_ACCESSIBILITY_SERVICE',
   'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE',
   'android.permission.BIND_DEVICE_ADMIN',
 ]);
@@ -173,6 +174,8 @@ const mergedManifestPath = path.join(
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   const forbiddenManifestPatterns = [
+    { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService' },
+    { token: 'android.accessibilityservice.AccessibilityService', label: 'AccessibilityService intent' },
     { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
     { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
     { token: 'android.permission.RECEIVE_SMS', label: 'RECEIVE_SMS' },
@@ -184,10 +187,6 @@ if (fs.existsSync(mergedManifestPath)) {
       console.error(`[APK Release] Forbidden release manifest declaration found: ${check.label} (${check.token})`);
       process.exit(1);
     }
-  }
-  if (!mergedXml.includes('com.focentia.app.reels.ReelsCounterService')) {
-    console.error('[APK Release] Expected ReelsCounterService missing from merged release manifest!');
-    process.exit(1);
   }
 }
 

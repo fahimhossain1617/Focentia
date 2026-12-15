@@ -64,7 +64,7 @@ import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
 import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import NotchSettingsPage from "../../features/notch/NotchSettingsPage";
-import ReelsCounterSettingsPage from "../../features/reels-counter/ReelsCounterSettingsPage";
+import SocialTimeSettingsPage from "../../features/social-time/SocialTimeSettingsPage";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { subscribeUserToPush, getPushDiagnostics } from "../../utils/pushSubscription";
 import { useUpdate } from "../../hooks/useUpdate";
@@ -90,7 +90,7 @@ export type SettingsSubItem =
   | "language" 
   | "theme" 
   | "notch"
-  | "reels-counter"
+  | "social-time"
   | "about"
   // Support
   | "getting-started" 
@@ -1007,7 +1007,7 @@ export default function SettingsPage() {
         { id: "language", label: t.settings.preferences.languageTitle },
         { id: "theme", label: t.settings.preferences.themeTitle },
         { id: "notch", label: isBn ? "নচ (Notch)" : "Notch" },
-        { id: "reels-counter", label: isBn ? "রিলস কাউন্টার" : "Reels Counter" },
+        { id: "social-time", label: isBn ? "সোশ্যাল টাইম" : "Social Time" },
         { id: "about", label: t.settings.about.title },
       ]
     },
@@ -2366,9 +2366,9 @@ export default function SettingsPage() {
         return <NotchSettingsPage />;
       }
 
-      case "reels-counter": {
+      case "social-time": {
         return (
-          <ReelsCounterSettingsPage
+          <SocialTimeSettingsPage
             onOpenPrivacyPolicy={() => {
               setExpandedGroup("privacy");
               setActiveSubItem("privacy-policy");

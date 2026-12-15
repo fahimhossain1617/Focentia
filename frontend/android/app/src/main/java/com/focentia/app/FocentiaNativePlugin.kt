@@ -37,10 +37,6 @@ import com.focentia.app.ota.ApkUpdateInstaller
 import com.focentia.app.ota.OtaException
 import com.focentia.app.ota.OtaInfo
 import com.focentia.app.ota.OtaUpdateManager
-import com.focentia.app.usage.AppUsageReader
-import com.focentia.app.usage.DailyUsageRecord
-import com.focentia.app.usage.ReelsLiveState
-import com.focentia.app.usage.UsageStore
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -73,35 +69,9 @@ class FocentiaNativePlugin : Plugin() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pluginScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val store by lazy { BlockerStore(context) }
-    private val usageStore by lazy { UsageStore(context) }
-
-    private val reelsLiveListener = object : ReelsLiveState.Listener {
-        override fun onCounterUpdate(
-            date: String,
-            platform: String?,
-            reelsCount: Int,
-            totalReelsToday: Int,
-            reason: String,
-        ) {
-            mainHandler.post {
-                try {
-                    val payload = JSObject().apply {
-                        put("date", date)
-                        if (platform != null) put("platform", platform)
-                        put("reelsCount", reelsCount)
-                        put("totalReelsToday", totalReelsToday)
-                        put("reason", reason)
-                    }
-                    notifyListeners("onCounterUpdate", payload)
-                } catch (_: Throwable) {
-                }
-            }
-        }
-    }
 
     override fun load() {
         super.load()
-        ReelsLiveState.addListener(reelsLiveListener)
         BlockerEventBridge.setListener(object : BlockerEventBridge.Listener {
             override fun onBlockerStateChanged() {
                 mainHandler.post {
@@ -151,7 +121,6 @@ class FocentiaNativePlugin : Plugin() {
     }
 
     override fun handleOnDestroy() {
-        ReelsLiveState.removeListener(reelsLiveListener)
         BlockerEventBridge.setListener(null)
         mainHandler.removeCallbacksAndMessages(null)
         pluginScope.cancel()
@@ -831,105 +800,6 @@ class FocentiaNativePlugin : Plugin() {
             val msg = err.message ?: "Failed to launch APK installer"
             android.util.Log.e("FocentiaNative", "installStagedApk failed [$code]: $msg", err)
             call.reject(msg, code)
-        }
-    }
-
-    // =========================================================================
-    // Reels Counter & App Usage Bridge (isolated from BlockerStore)
-    // =========================================================================
-
-    @PluginMethod
-    fun isAccessibilityEnabled(call: PluginCall) {
-        val enabled = BuildConfig.REELS_COUNTER_ENABLED &&
-            AppUsageReader.isReelsAccessibilityEnabled(context)
-        call.resolve(JSObject().put("enabled", enabled))
-    }
-
-    @PluginMethod
-    fun openAccessibilitySettings(call: PluginCall) {
-        if (!BuildConfig.REELS_COUNTER_ENABLED) {
-            call.resolve(JSObject().put("opened", false).put("reason", "not_supported_in_flavor"))
-            return
-        }
-        try {
-            val componentName = ComponentName(
-                context.packageName,
-                "com.focentia.app.reels.ReelsCounterService",
-            ).flattenToString()
-            val deepIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(":settings:fragment_args_key", componentName)
-                putExtra(
-                    ":settings:show_fragment_args",
-                    Bundle().apply { putString(":settings:fragment_args_key", componentName) },
-                )
-            }
-            val fallbackIntent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            var opened = false
-            for (intent in listOf(deepIntent, fallbackIntent)) {
-                try {
-                    context.startActivity(intent)
-                    opened = true
-                    break
-                } catch (_: Throwable) {
-                }
-            }
-            call.resolve(JSObject().put("opened", opened))
-        } catch (err: Throwable) {
-            call.reject("Could not open Accessibility Settings: ${err.message}")
-        }
-    }
-
-    @PluginMethod
-    fun getTodayStats(call: PluginCall) {
-        ioExecutor.execute {
-            try {
-                val records = AppUsageReader.loadDailyUsageRecords(context, usageStore, 1)
-                val today = records.lastOrNull() ?: DailyUsageRecord.empty("")
-                call.resolve(
-                    JSObject().apply {
-                        put("day", JSObject(today.toJson().toString()))
-                        put("usageAccessGranted", AppUsageReader.hasUsageAccessPermission(context))
-                        put(
-                            "accessibilityGranted",
-                            BuildConfig.REELS_COUNTER_ENABLED &&
-                                AppUsageReader.isReelsAccessibilityEnabled(context)
-                        )
-                    }
-                )
-            } catch (err: Throwable) {
-                call.reject("ERR_TODAY_STATS", err.message ?: "Failed to read today stats")
-            }
-        }
-    }
-
-    @PluginMethod
-    fun getStats(call: PluginCall) {
-        val range = call.getString("range") ?: "7d"
-        val days = call.getInt("days") ?: if (range == "today") 1 else 7
-        ioExecutor.execute {
-            try {
-                val records = AppUsageReader.loadDailyUsageRecords(context, usageStore, days)
-                val arr = JSArray()
-                for (rec in records) {
-                    arr.put(JSObject(rec.toJson().toString()))
-                }
-                call.resolve(
-                    JSObject().apply {
-                        put("days", arr)
-                        put("usageAccessGranted", AppUsageReader.hasUsageAccessPermission(context))
-                        put(
-                            "accessibilityGranted",
-                            BuildConfig.REELS_COUNTER_ENABLED &&
-                                AppUsageReader.isReelsAccessibilityEnabled(context)
-                        )
-                    }
-                )
-            } catch (err: Throwable) {
-                call.reject("ERR_STATS", err.message ?: "Failed to read stats")
-            }
         }
     }
 }

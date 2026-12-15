@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.focentia.app.MainActivity
 import com.focentia.app.R
+import com.focentia.app.usage.SocialUsageEngine
 
 /**
  * Foreground Service (specialUse) hosting Focentia Notch floating overlay.
@@ -31,12 +32,15 @@ class NotchService : Service() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    SocialUsageEngine.onScreenStateChanged(this@NotchService, false)
                     overlayManager.setScreenInteractive(false)
                 }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    SocialUsageEngine.onScreenStateChanged(this@NotchService, true)
                     overlayManager.setScreenInteractive(true)
                 }
                 Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
+                    SocialUsageEngine.onSystemClockOrDateChanged(this@NotchService)
                     if (::overlayManager.isInitialized) {
                         overlayManager.showOrUpdate(previewMode = false)
                     }

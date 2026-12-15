@@ -3,11 +3,8 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 
-export type ConsentTarget = "accessibility" | "usage_access";
-
-interface ReelsConsentModalProps {
+interface SocialTimeConsentModalProps {
   open: boolean;
-  target: ConsentTarget;
   lang: "en" | "bn";
   onAgree: () => void;
   onCancel: () => void;
@@ -15,17 +12,17 @@ interface ReelsConsentModalProps {
 }
 
 /**
- * Accessible modal sheet disclosure shown BEFORE opening Android Usage Access
- * or Accessibility Settings. Rendered via Portal above bottom navigation and notch.
+ * Plain-text Usage Access disclosure sheet shown BEFORE opening Android Usage Access settings.
+ * Rendered via Portal above bottom navigation and notch with non-overlapping buttons.
+ * Zero Accessibility disclosure — Social Time uses Usage Access only.
  */
-export default function ReelsConsentModal({
+export default function SocialTimeConsentModal({
   open,
-  target,
   lang,
   onAgree,
   onCancel,
   onOpenPrivacyPolicy,
-}: ReelsConsentModalProps) {
+}: SocialTimeConsentModalProps) {
   useEffect(() => {
     if (!open || typeof document === "undefined") return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -43,41 +40,6 @@ export default function ReelsConsentModal({
   if (!open || typeof document === "undefined") return null;
 
   const isBn = lang === "bn";
-  const isAccessibility = target === "accessibility";
-
-  const eyebrow = isBn ? "প্রাইভেসি ও অনুমতি" : "Privacy & Consent";
-  const title = isAccessibility
-    ? isBn
-      ? "Accessibility পারমিশন ব্যবহারের বিবরণ"
-      : "Accessibility Permission Disclosure"
-    : isBn
-    ? "Usage Access পারমিশন ব্যবহারের বিবরণ"
-    : "Usage Access Permission Disclosure";
-
-  const section1Title = isBn
-    ? "১. কেন এই পারমিশন দরকার"
-    : "1. Why this permission is needed";
-  const section1Body = isAccessibility
-    ? isBn
-      ? "Facebook, Instagram, YouTube আর TikTok-এ তুমি প্রতিদিন কয়টা Reels/Shorts দেখছো তা গোনার জন্য Focentia শুধু স্ক্রল/সোয়াইপ ইভেন্ট আর অ্যাপের নাম দেখে।"
-      : "Focentia uses only scroll/swipe events and the app name to count how many Reels/Shorts you watch on Facebook, Instagram, YouTube, and TikTok."
-    : isBn
-    ? "সোশ্যাল মিডিয়া অ্যাপগুলোতে তুমি প্রতিদিন মোট কতক্ষণ কাটাচ্ছো তা দেখানোর জন্য Focentia শুধু অ্যাপ খোলা ও বন্ধ হওয়ার সময়ের হিসাব নেয়। এতে Distraction Blocker-এর কোনো সেটিং বদলায় না।"
-    : "Focentia reads app foreground/background timestamps via Android Usage Access to calculate your daily total time in social media apps. Turning this on or off never affects the Distraction Blocker.";
-
-  const section2Title = isBn
-    ? "২. কী কখনোই অ্যাক্সেস করা হয় না"
-    : "2. What is NOT accessed";
-  const section2Body = isBn
-    ? "স্ক্রিনের কোনো লেখা, ক্যাপশন, ইউজারনেম, মেসেজ, কমেন্ট, পাসওয়ার্ড বা স্ক্রিনশট কখনোই পড়া বা কোথাও পাঠানো হয় না। Focentia কোনো ক্লিক বা জেসচার করে না।"
-    : "Screen text, captions, usernames, messages, comments, passwords, and screenshots are never read or sent anywhere. Focentia never performs clicks or gestures.";
-
-  const section3Title = isBn
-    ? "৩. তোমার ডেটা কোথায় থাকে"
-    : "3. Where your data is stored";
-  const section3Body = isBn
-    ? "সব হিসাব তোমার ফোনেই সেভ থাকে। লগ-ইন করা থাকলে শুধু দৈনিক মোট হিসাব আমাদের আগের E2EE সিস্টেম দিয়ে সিঙ্ক হয়। Guest হিসেবে থাকলে সবকিছু পুরোপুরি তোমার ফোনেই থাকে। তুমি যেকোনো সময় এটা বন্ধ করতে পারবে।"
-    : "Data is stored on your device first. Logged-in users sync only daily totals through the existing end-to-end encrypted (E2EE) pipeline. Guests stay fully local on the device. You can turn this off anytime.";
 
   const handlePrivacyClick = () => {
     if (onOpenPrivacyPolicy) {
@@ -95,7 +57,7 @@ export default function ReelsConsentModal({
       }}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="reels-consent-title"
+      aria-labelledby="social-time-consent-title"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
@@ -108,7 +70,6 @@ export default function ReelsConsentModal({
           color: "var(--color-foreground)",
         }}
       >
-        {/* Fixed Header */}
         <div
           className="shrink-0 px-5 pt-4 pb-3.5 border-b"
           style={{ borderColor: "var(--color-border)" }}
@@ -121,18 +82,19 @@ export default function ReelsConsentModal({
             className="text-[11px] font-semibold uppercase tracking-wider"
             style={{ color: "var(--color-accent)" }}
           >
-            {eyebrow}
+            {isBn ? "প্রাইভেসি ও অনুমতি" : "Privacy & Consent"}
           </p>
           <h2
-            id="reels-consent-title"
+            id="social-time-consent-title"
             className="mt-1 text-lg font-bold leading-snug"
             style={{ color: "var(--color-foreground)" }}
           >
-            {title}
+            {isBn
+              ? "Usage Access পারমিশন ব্যবহারের বিবরণ"
+              : "Usage Access Permission Disclosure"}
           </h2>
         </div>
 
-        {/* Scrollable Body */}
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
           <div
             className="rounded-2xl border p-4 space-y-4"
@@ -146,13 +108,15 @@ export default function ReelsConsentModal({
                 className="text-sm font-semibold"
                 style={{ color: "var(--color-foreground)" }}
               >
-                {section1Title}
+                {isBn ? "১. কেন এই পারমিশন দরকার" : "1. Why this permission is needed"}
               </p>
               <p
                 className="text-xs leading-relaxed"
                 style={{ color: "var(--color-muted-foreground)" }}
               >
-                {section1Body}
+                {isBn
+                  ? "Facebook, Instagram, YouTube, TikTok এবং অন্যান্য সোশ্যাল অ্যাপে তুমি প্রতিদিন কতক্ষণ কাটাচ্ছো ও কতবার খুলছো তা হিসাব করতে Focentia শুধু Android Usage Access ব্যবহার করে। এতে Distraction Blocker-এর কোনো সেটিং বদলায় না।"
+                  : "Focentia reads app foreground and background events via Android Usage Access to calculate your daily time and open count in Facebook, Instagram, YouTube, TikTok, and other social apps. Turning this on or off never affects the Distraction Blocker."}
               </p>
             </div>
 
@@ -164,13 +128,15 @@ export default function ReelsConsentModal({
                 className="text-sm font-semibold"
                 style={{ color: "var(--color-foreground)" }}
               >
-                {section2Title}
+                {isBn ? "২. কী কখনোই অ্যাক্সেস করা হয় না" : "2. What is NOT accessed"}
               </p>
               <p
                 className="text-xs leading-relaxed"
                 style={{ color: "var(--color-muted-foreground)" }}
               >
-                {section2Body}
+                {isBn
+                  ? "স্ক্রিনের কোনো লেখা, মেসেজ, ক্যাপশন, পাসওয়ার্ড বা স্ক্রিনশট কখনোই পড়া হয় না। Focentia কোনো Accessibility সার্ভিস ব্যবহার করে না।"
+                  : "Screen text, messages, captions, passwords, and screenshots are never read or sent anywhere. Focentia does not use any Accessibility service."}
               </p>
             </div>
 
@@ -182,13 +148,15 @@ export default function ReelsConsentModal({
                 className="text-sm font-semibold"
                 style={{ color: "var(--color-foreground)" }}
               >
-                {section3Title}
+                {isBn ? "৩. তোমার ডেটা কোথায় থাকে" : "3. Where your data is stored"}
               </p>
               <p
                 className="text-xs leading-relaxed"
                 style={{ color: "var(--color-muted-foreground)" }}
               >
-                {section3Body}
+                {isBn
+                  ? "সব হিসাব তোমার ফোনেই থাকে। লগ-ইন করা থাকলে শুধু দৈনিক মোট সময় আর খোলার সংখ্যা আমাদের আগের E2EE সিস্টেম দিয়ে সিঙ্ক হয়। Guest হিসেবে থাকলে সবকিছু পুরোপুরি ফোনেই থাকে।"
+                  : "All event processing stays on your device. For logged-in accounts, only daily totals per platform sync through the existing end-to-end encrypted (E2EE) pipeline. Guests stay strictly local on the device."}
               </p>
             </div>
           </div>
@@ -205,7 +173,6 @@ export default function ReelsConsentModal({
           </div>
         </div>
 
-        {/* Sticky Footer */}
         <div
           className="shrink-0 border-t px-5 pt-3.5 flex flex-col gap-2.5"
           style={{

@@ -14,7 +14,7 @@ data class NotchConfig(
     val accentHex: String = "#5B8DEF",
     /** "light" | "dark" */
     val themeMode: String = "light",
-    /** "small" | "medium" | "large" */
+    /** "low" | "small" | "medium" | "high" (legacy "large" maps to "high") */
     val pillSize: String = PILL_SIZE_SMALL,
     val weatherCity: String = DEFAULT_WEATHER_CITY,
     val weatherLat: Double = DEFAULT_WEATHER_LAT,
@@ -23,12 +23,81 @@ data class NotchConfig(
     val customFocusMinutes: Int = 0,
 ) {
     companion object {
+        const val PILL_SIZE_LOW = "low"
         const val PILL_SIZE_SMALL = "small"
         const val PILL_SIZE_MEDIUM = "medium"
-        const val PILL_SIZE_LARGE = "large"
+        const val PILL_SIZE_HIGH = "high"
+        /** Legacy alias preserved for backward compatibility with older configs/tests. */
+        const val PILL_SIZE_LARGE = "high"
         const val DEFAULT_WEATHER_CITY = "Dhaka"
         const val DEFAULT_WEATHER_LAT = 23.8103
         const val DEFAULT_WEATHER_LON = 90.4125
+    }
+}
+
+/**
+ * Named dimension constants for the collapsed Focentia Notch pill across all 4 size presets.
+ * Enlarged in BOTH width (+35-45%) and height (+18-30%) compared to v1.1.17 (27/31/35dp)
+ * so Glory and text scale proportionally while remaining clearly distinct per preset.
+ */
+data class NotchPillSpec(
+    val heightDp: Int,
+    val idleMinWidthDp: Int,
+    val activeMinWidthDp: Int,
+    val glorySizeDp: Int,
+    val textSp: Float,
+    val padStartDp: Int,
+    val padEndDp: Int,
+    val topGrowOffsetDp: Int,
+)
+
+object NotchPillDimensions {
+    val LOW = NotchPillSpec(
+        heightDp = 32,
+        idleMinWidthDp = 96,
+        activeMinWidthDp = 128,
+        glorySizeDp = 24,
+        textSp = 12.0f,
+        padStartDp = 12,
+        padEndDp = 14,
+        topGrowOffsetDp = 2,
+    )
+    val SMALL = NotchPillSpec(
+        heightDp = 36,
+        idleMinWidthDp = 112,
+        activeMinWidthDp = 148,
+        glorySizeDp = 27,
+        textSp = 12.8f,
+        padStartDp = 14,
+        padEndDp = 16,
+        topGrowOffsetDp = 4,
+    )
+    val MEDIUM = NotchPillSpec(
+        heightDp = 41,
+        idleMinWidthDp = 128,
+        activeMinWidthDp = 168,
+        glorySizeDp = 31,
+        textSp = 13.8f,
+        padStartDp = 16,
+        padEndDp = 18,
+        topGrowOffsetDp = 6,
+    )
+    val HIGH = NotchPillSpec(
+        heightDp = 46,
+        idleMinWidthDp = 146,
+        activeMinWidthDp = 190,
+        glorySizeDp = 35,
+        textSp = 14.8f,
+        padStartDp = 18,
+        padEndDp = 20,
+        topGrowOffsetDp = 8,
+    )
+
+    fun forPreset(pillSize: String?): NotchPillSpec = when (NotchJsonCodec.sanitizePillSize(pillSize)) {
+        NotchConfig.PILL_SIZE_LOW -> LOW
+        NotchConfig.PILL_SIZE_MEDIUM -> MEDIUM
+        NotchConfig.PILL_SIZE_HIGH -> HIGH
+        else -> SMALL
     }
 }
 
@@ -113,12 +182,16 @@ enum class NotchGloryMood {
     HAPPY,
     PLAYFUL,
     CARING,
+    ENCOURAGING,
     THINKING,
     CURIOUS,
     PROUD,
+    WINK,
+    DRINKING,
     SAD,
     WORRIED,
     SIDE_EYE,
+    ANNOYED,
     STERN,
     CUTE_ANGRY,
     FOCUS,
@@ -171,8 +244,9 @@ object NotchJsonCodec {
     }
 
     fun sanitizePillSize(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.PILL_SIZE_LOW -> NotchConfig.PILL_SIZE_LOW
         NotchConfig.PILL_SIZE_MEDIUM -> NotchConfig.PILL_SIZE_MEDIUM
-        NotchConfig.PILL_SIZE_LARGE -> NotchConfig.PILL_SIZE_LARGE
+        NotchConfig.PILL_SIZE_HIGH, "large" -> NotchConfig.PILL_SIZE_HIGH
         else -> NotchConfig.PILL_SIZE_SMALL
     }
 
