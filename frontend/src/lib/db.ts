@@ -88,6 +88,29 @@ export interface DexieAppStateBackup {
   updatedAt: string;
 }
 
+export interface DexieReelsPlatformStats {
+  totalAppTimeMs: number;
+  reelsTimeMs: number;
+  reelsCount: number;
+}
+
+/**
+ * Per-device daily aggregate record for App Usage Time & Reels Counter.
+ * Privacy boundary: ONLY daily aggregates (never raw accessibility events or swipe timestamps).
+ * Keyed by `id = "${date}::${deviceId}"` so multiple phones sum cleanly instead of overwriting.
+ */
+export interface DexieReelsDailyUsage extends DexieBaseRecord {
+  date: string; // YYYY-MM-DD (local calendar date)
+  deviceId: string;
+  platforms: {
+    facebook: DexieReelsPlatformStats;
+    instagram: DexieReelsPlatformStats;
+    youtube: DexieReelsPlatformStats;
+    tiktok: DexieReelsPlatformStats;
+  };
+  otherSocialMediaTimeMs: number;
+}
+
 export interface DexieSyncQueueItem {
   localKey: string; // `${userId}::${storeName}::${recordId}`
   userId: string;
@@ -129,6 +152,7 @@ export class FocentiaDatabase extends Dexie {
   ai_memory!: EntityTable<DexieAIMemory, "localKey">;
   app_preferences!: EntityTable<DexieAppPreferences, "localKey">;
   app_state!: EntityTable<DexieAppStateBackup, "localKey">;
+  reels_daily_usage!: EntityTable<DexieReelsDailyUsage, "localKey">;
   sync_queue!: EntityTable<DexieSyncQueueItem, "localKey">;
   crypto_metadata!: EntityTable<DexieCryptoMetadata, "userId">;
 
@@ -151,6 +175,29 @@ export class FocentiaDatabase extends Dexie {
       ai_memory: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
       app_preferences: "localKey, userId, updatedAt",
       app_state: "localKey, userId, updatedAt",
+      sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",
+      crypto_metadata: "userId, keyVersion, updatedAt",
+    });
+
+    // Version 2: Strictly additive upgrade adding `reels_daily_usage` only.
+    // All v1 stores and user records remain completely intact.
+    this.version(2).stores({
+      tasks: "localKey, id, userId, targetDate, status, tier, [userId+targetDate], [userId+updatedAt], isDeleted",
+      routine_templates: "localKey, id, userId, weekday, [userId+updatedAt], isDeleted",
+      notes: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      diary_topics: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      diary_entries: "localKey, id, userId, topicId, date, [userId+topicId], [userId+date], [userId+updatedAt], isDeleted",
+      focus_sessions: "localKey, id, userId, startTime, [userId+startTime], [userId+updatedAt], isDeleted",
+      learning_folders: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      learning_logs: "localKey, id, userId, folderId, date, [userId+folderId], [userId+updatedAt], isDeleted",
+      mind_items: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      attachments: "localKey, id, userId, fileType, [userId+updatedAt], isDeleted",
+      ai_sessions: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      ai_messages: "localKey, id, userId, sessionId, [userId+sessionId], [userId+updatedAt], isDeleted",
+      ai_memory: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      app_preferences: "localKey, userId, updatedAt",
+      app_state: "localKey, userId, updatedAt",
+      reels_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
       sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",
       crypto_metadata: "userId, keyVersion, updatedAt",
     });
