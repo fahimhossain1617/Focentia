@@ -37,6 +37,7 @@ android {
         versionCode appVersionCode
         versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "REELS_COUNTER_ENABLED", "true"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -45,20 +46,6 @@ android {
     }
     buildFeatures {
         buildConfig = true
-    }
-
-    flavorDimensions += "distribution"
-    productFlavors {
-        standard {
-            dimension "distribution"
-            // Main release APK: permanently locked to com.focentia.app, NO Accessibility Service.
-            buildConfigField "boolean", "REELS_COUNTER_ENABLED", "false"
-        }
-        reels {
-            dimension "distribution"
-            // Same locked package ID (com.focentia.app) & signing key; adds observe-only ReelsCounterService.
-            buildConfigField "boolean", "REELS_COUNTER_ENABLED", "true"
-        }
     }
 
     compileOptions {

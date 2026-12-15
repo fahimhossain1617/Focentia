@@ -5,4 +5,6 @@
     <string name="package_name">com.focentia.app</string>
     <string name="custom_url_scheme">com.focentia.app</string>
     <string name="accessibility_service_description">Focentia only checks which app is currently open so it can block selected distractions. It never reads screen text, passwords, or messages.</string>
+    <string name="reels_counter_service_label">Focentia Reels Counter</string>
+    <string name="reels_counter_service_description">Observes scroll and window metadata events only for Facebook, Instagram, YouTube, and TikTok. Never reads screen text, captions, videos, comments, or screenshots.</string>
 </resources>

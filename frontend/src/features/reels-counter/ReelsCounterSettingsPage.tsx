@@ -36,7 +36,6 @@ export default function ReelsCounterSettingsPage({
 
   const {
     isAndroid,
-    capability,
     permissions,
     settings,
     todaySummary,
@@ -60,7 +59,6 @@ export default function ReelsCounterSettingsPage({
   const activeSummary = range === "today" ? todaySummary : weekSummary;
 
   const handleToggleReels = async () => {
-    if (!capability.reelsCounterSupported) return;
     if (settings.reelsCounterEnabled) {
       await setReelsCounterEnabled(false);
     } else if (permissions.accessibilityGranted) {
@@ -83,7 +81,7 @@ export default function ReelsCounterSettingsPage({
   const handleTogglePlatform = async (key: SocialPlatformKey, nextEnabled: boolean) => {
     await setPlatformEnabled(key, nextEnabled);
     if (nextEnabled) {
-      if (capability.reelsCounterSupported && !permissions.accessibilityGranted) {
+      if (!permissions.accessibilityGranted) {
         setConsentTarget("accessibility");
       } else if (!permissions.usageAccessGranted) {
         setConsentTarget("usage_access");
@@ -111,8 +109,7 @@ export default function ReelsCounterSettingsPage({
   };
 
   const missingAnyPermission =
-    !permissions.usageAccessGranted ||
-    (capability.reelsCounterSupported && !permissions.accessibilityGranted);
+    !permissions.usageAccessGranted || !permissions.accessibilityGranted;
 
   // Web Fallback
   if (!isAndroid) {
@@ -160,7 +157,7 @@ export default function ReelsCounterSettingsPage({
       </div>
 
       {/* OEM Battery Saver / System Killed Service Banner */}
-      {capability.reelsCounterSupported && permissions.accessibilityDisabledBySystem && (
+      {permissions.accessibilityDisabledBySystem && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs">
           <span className="text-[var(--color-foreground)]">
             {isBn
@@ -187,94 +184,79 @@ export default function ReelsCounterSettingsPage({
                 <span className="text-sm font-semibold text-[var(--color-foreground)]">
                   {isBn ? "রিলস কাউন্টার" : "Reels Counter"}
                 </span>
-                {capability.reelsCounterSupported ? (
-                  isReelsEffectivelyActive ? (
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      {isBn ? "চালু" : "Active"}
-                    </span>
-                  ) : settings.reelsCounterEnabled && !permissions.accessibilityGranted ? (
-                    <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                      {isBn ? "পারমিশন দরকার" : "Permission needed"}
-                    </span>
-                  ) : (
-                    <span className="text-xs font-medium text-[var(--color-muted-foreground)]">
-                      {isBn ? "বন্ধ" : "Off"}
-                    </span>
-                  )
+                {isReelsEffectivelyActive ? (
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    {isBn ? "চালু" : "Active"}
+                  </span>
+                ) : settings.reelsCounterEnabled && !permissions.accessibilityGranted ? (
+                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                    {isBn ? "পারমিশন দরকার" : "Permission needed"}
+                  </span>
                 ) : (
                   <span className="text-xs font-medium text-[var(--color-muted-foreground)]">
-                    {isBn ? "এই ভার্সনে নেই" : "Not available in this version"}
+                    {isBn ? "বন্ধ" : "Off"}
                   </span>
                 )}
               </div>
               <p className="text-xs text-[var(--color-muted-foreground)]">
-                {capability.reelsCounterSupported
-                  ? isBn
-                    ? "শুধু স্ক্রল ইভেন্ট আর অ্যাপের নাম দিয়ে Reels/Shorts গোনে। স্ক্রিনের কোনো লেখা পড়ে না।"
-                    : "Counts Reels/Shorts from scroll events and app name only. Never reads screen text."
-                  : isBn
-                  ? "এই ভার্সনে Reels Counter নেই। নিচের App Usage Time স্বাভাবিকভাবে কাজ করবে।"
-                  : "Not available in this version. App Usage Time below still works normally."}
+                {isBn
+                  ? "শুধু স্ক্রল ইভেন্ট আর অ্যাপের নাম দিয়ে Reels/Shorts গোনে। স্ক্রিনের কোনো লেখা পড়ে না।"
+                  : "Counts Reels/Shorts from scroll events and app name only. Never reads screen text."}
               </p>
             </div>
 
-            {capability.reelsCounterSupported && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.reelsCounterEnabled}
-                onClick={() => void handleToggleReels()}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                  settings.reelsCounterEnabled
-                    ? "bg-[var(--color-accent)]"
-                    : "bg-[var(--color-border)]"
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.reelsCounterEnabled}
+              onClick={() => void handleToggleReels()}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                settings.reelsCounterEnabled
+                  ? "bg-[var(--color-accent)]"
+                  : "bg-[var(--color-border)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  settings.reelsCounterEnabled ? "translate-x-6" : "translate-x-1"
                 }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                    settings.reelsCounterEnabled ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-              </button>
-            )}
+              />
+            </button>
           </div>
 
-          {capability.reelsCounterSupported && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <span className="text-[var(--color-muted-foreground)]">
-                {isBn ? "Accessibility:" : "Accessibility:"}{" "}
-                <strong className="text-[var(--color-foreground)]">
-                  {permissions.accessibilityGranted
-                    ? isBn
-                      ? "চালু আছে"
-                      : "Granted"
-                    : isBn
-                    ? "চালু নেই"
-                    : "Not enabled"}
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  permissions.accessibilityGranted
-                    ? void openAccessibilitySettings()
-                    : setConsentTarget("accessibility")
-                }
-                className="font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
-              >
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <span className="text-[var(--color-muted-foreground)]">
+              {isBn ? "Accessibility:" : "Accessibility:"}{" "}
+              <strong className="text-[var(--color-foreground)]">
                 {permissions.accessibilityGranted
                   ? isBn
-                    ? "সিস্টেম সেটিংস"
-                    : "System settings"
+                    ? "চালু আছে"
+                    : "Granted"
                   : isBn
-                  ? "চালু করো"
-                  : "Enable"}
-              </button>
-            </div>
-          )}
+                  ? "চালু নেই"
+                  : "Not enabled"}
+              </strong>
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                permissions.accessibilityGranted
+                  ? void openAccessibilitySettings()
+                  : setConsentTarget("accessibility")
+              }
+              className="font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
+            >
+              {permissions.accessibilityGranted
+                ? isBn
+                  ? "সিস্টেম সেটিংস"
+                  : "System settings"
+                : isBn
+                ? "চালু করো"
+                : "Enable"}
+            </button>
+          </div>
 
-          {capability.reelsCounterSupported &&
-            !settings.reelsCounterEnabled &&
+          {!settings.reelsCounterEnabled &&
             permissions.accessibilityGranted && (
               <p className="text-[11px] text-[var(--color-muted-foreground)]">
                 {isBn
@@ -485,11 +467,7 @@ export default function ReelsCounterSettingsPage({
         </div>
 
         {/* Top Summary KPI Cards */}
-        <div
-          className={`grid grid-cols-1 gap-3 ${
-            capability.reelsCounterSupported ? "sm:grid-cols-3" : "sm:grid-cols-2"
-          }`}
-        >
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
             <p className="text-xs text-[var(--color-muted-foreground)]">
               {isBn ? "মোট সোশ্যাল মিডিয়া সময়" : "Total Social Media Time"}
@@ -511,29 +489,20 @@ export default function ReelsCounterSettingsPage({
               {isBn ? "মোট Reels / Shorts" : "Total Reels / Shorts"}
             </p>
             <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
-              {capability.reelsCounterSupported
-                ? isBn
-                  ? formatBanglaNumber(activeSummary.totalReelsCount)
-                  : activeSummary.totalReelsCount
-                : "—"}
+              {isBn
+                ? formatBanglaNumber(activeSummary.totalReelsCount)
+                : activeSummary.totalReelsCount}
             </p>
-            {!capability.reelsCounterSupported && (
-              <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
-                {isBn ? "এই ভার্সনে নেই" : "Not available in this version"}
-              </p>
-            )}
           </div>
 
-          {capability.reelsCounterSupported && (
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
-              <p className="text-xs text-[var(--color-muted-foreground)]">
-                {isBn ? "রিলসের সময়" : "Reels time"}
-              </p>
-              <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
-                {formatDurationMs(activeSummary.totalReelsTimeMs, lang)}
-              </p>
-            </div>
-          )}
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
+            <p className="text-xs text-[var(--color-muted-foreground)]">
+              {isBn ? "রিলসের সময়" : "Reels time"}
+            </p>
+            <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
+              {formatDurationMs(activeSummary.totalReelsTimeMs, lang)}
+            </p>
+          </div>
         </div>
 
         {/* Empty state — strictly hidden when there is any data */}
@@ -568,16 +537,10 @@ export default function ReelsCounterSettingsPage({
                   </span>
                 </p>
                 <p className="text-xs text-[var(--color-muted-foreground)]">
-                  {capability.reelsCounterSupported ? (
-                    <>
-                      {isBn ? "রিলস দেখেছো:" : "Reels watched:"}{" "}
-                      <span className="font-medium text-[var(--color-foreground)]">
-                        {isBn ? formatBanglaNumber(p.reelsCount) : p.reelsCount}
-                      </span>
-                    </>
-                  ) : (
-                    <span>{isBn ? "রিলস: এই ভার্সনে নেই" : "Reels: Not available"}</span>
-                  )}
+                  {isBn ? "রিলস দেখেছো:" : "Reels watched:"}{" "}
+                  <span className="font-medium text-[var(--color-foreground)]">
+                    {isBn ? formatBanglaNumber(p.reelsCount) : p.reelsCount}
+                  </span>
                 </p>
               </div>
             );

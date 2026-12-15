@@ -52,7 +52,7 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
   const [isAndroid] = useState<boolean>(() => reelsBridge.isAvailable());
   const [loading, setLoading] = useState<boolean>(true);
   const [capability, setCapability] = useState<ReelsCapability>(() =>
-    createDefaultCapability()
+    createDefaultCapability(reelsBridge.isAvailable())
   );
   const [permissions, setPermissions] = useState<ReelsPermissionStatus>({
     usageAccessGranted: false,
@@ -198,12 +198,12 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
 
   // Real OS state: if a permission is revoked, never report the feature as active
   const isReelsEffectivelyActive =
-    capability.reelsCounterSupported &&
+    isAndroid &&
     settings.reelsCounterEnabled &&
     permissions.accessibilityGranted;
 
   const isUsageEffectivelyActive =
-    capability.usageStatsSupported &&
+    isAndroid &&
     settings.usageTrackingEnabled &&
     permissions.usageAccessGranted;
 

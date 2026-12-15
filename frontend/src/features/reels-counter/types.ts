@@ -67,15 +67,15 @@ export function createDefaultSettings(): ReelsUsageSettings {
   };
 }
 
-export function createDefaultCapability(): ReelsCapability {
+export function createDefaultCapability(isNativeAndroid = false): ReelsCapability {
   return {
-    reelsCounterSupported: false,
-    usageStatsSupported: false,
-    applicationId: "",
+    reelsCounterSupported: isNativeAndroid,
+    usageStatsSupported: isNativeAndroid,
+    applicationId: isNativeAndroid ? "com.focentia.app" : "",
     platformSupport: {
       facebook: "verified",
       instagram: "verified",
-      youtube: "not_supported",
+      youtube: "unverified",
       tiktok: "unverified",
     },
   };

@@ -52,10 +52,10 @@
      - `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — Keeps `FocentiaBlockerService` and `NotchService` running reliably when enabled.
      - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Prevents Android/OEM battery savers from killing Distraction Blocker during active Focus sessions or schedules.
      - `android.permission.REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
-   - *Owner-Approved Variant Exception (`reels` Gradle flavor ONLY, Updated December 15, 2026):*
-     - `BIND_ACCESSIBILITY_SERVICE` (`com.focentia.app.reels.ReelsCounterService`) is included **ONLY** in the `reels` product flavor (`Focentia-<version>-reels.apk`, same `com.focentia.app` package ID and release keystore).
-     - Strict minimal XML config (`reels_counter_service_config.xml`): restricted to the 6 target social packages, `canRetrieveWindowContent="false"`, `canPerformGestures="false"`, `notificationTimeout="100"`, zero text/content reading, zero polling loops, zero wake locks.
-     - The normal `standard` release APK (`Focentia-<version>.apk`) MUST remain 100% free of `BIND_ACCESSIBILITY_SERVICE` so Play Protect does not block standard installs.
+   - *Owner-Approved Single-APK Deliberate Exception (Updated December 15, 2026):*
+     - `BIND_ACCESSIBILITY_SERVICE` (`com.focentia.app.reels.ReelsCounterService`) is included in the **single unified release APK** (`Focentia-<version>.apk`, package ID `com.focentia.app`, same release keystore) strictly for on-device Reels/Shorts counting.
+     - Strict minimal XML config (`frontend/android/app/src/main/res/xml/reels_counter_service_config.xml`): restricted via `android:packageNames` to the 6 target social packages (`com.facebook.katana`, `com.facebook.lite`, `com.instagram.android`, `com.google.android.youtube`, `com.zhiliaoapp.musically`, `com.ss.android.ugc.trill`), `canRetrieveWindowContent="false"`, `canPerformGestures="false"`, `notificationTimeout="100"`, zero text/contentDescription reading, zero polling loops, zero wake locks.
+     - Remains inactive until the user explicitly turns on Reels Counter and accepts the prominent disclosure sheet. Distraction Blocker (`FocentiaBlockerService`) remains completely separate and never depends on Accessibility.
 
 6. **The download page must clearly show:**
    - App name (`Focentia`)

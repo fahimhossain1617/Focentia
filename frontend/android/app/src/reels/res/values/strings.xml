@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Focentia Reels</string>
-    <string name="title_activity_main">Focentia Reels</string>
-    <string name="reels_counter_service_label">Focentia Reels Counter</string>
-    <string name="reels_counter_service_description">Observes scroll and window metadata events only for Facebook, Instagram, YouTube, and TikTok. Never reads screen text, captions, videos, comments, or screenshots.</string>
-</resources>

@@ -38,8 +38,8 @@ const versionCode = Number(versionCfg?.versionCode || formulaCode);
 
 const { childEnv, sdkRoot } = resolveAndroidBuildEnv('[APK Release]');
 
-console.log(`[APK Release] Running ${gradlewCmd} assembleStandardRelease (v${versionName}, code ${versionCode})...`);
-const buildResult = spawnSync(gradlewCmd, ['assembleStandardRelease'], {
+console.log(`[APK Release] Running ${gradlewCmd} assembleRelease (v${versionName}, code ${versionCode})...`);
+const buildResult = spawnSync(gradlewCmd, ['assembleRelease'], {
   cwd: androidDir,
   env: childEnv,
   stdio: 'inherit',
@@ -56,9 +56,8 @@ const rawReleaseApk = path.join(
   'build',
   'outputs',
   'apk',
-  'standard',
   'release',
-  'app-standard-release.apk'
+  'app-release.apk'
 );
 
 if (!fs.existsSync(rawReleaseApk)) {
@@ -129,7 +128,6 @@ for (const line of (aaptRes.stdout || '').split(/\r?\n/)) {
 }
 
 const forbiddenReleasePerms = new Set([
-  'android.permission.BIND_ACCESSIBILITY_SERVICE',
   'android.permission.ACCESS_NOTIFICATION_POLICY',
   'android.permission.READ_SMS',
   'android.permission.RECEIVE_SMS',
@@ -144,7 +142,20 @@ const forbiddenReleasePerms = new Set([
 
 for (const perm of rawPerms) {
   if (forbiddenReleasePerms.has(perm)) {
-    console.error(`[APK Release] Forbidden Play-Protect-risky permission found in release APK: ${perm}`);
+    console.error(`[APK Release] Forbidden permission found in release APK: ${perm}`);
+    process.exit(1);
+  }
+}
+
+const badgingRes = spawnSync(aaptBin, ['dump', 'badging', rawReleaseApk], {
+  env: childEnv,
+  encoding: 'utf8',
+});
+if (badgingRes.status === 0) {
+  const pkgLine = (badgingRes.stdout || '').split(/\r?\n/).find((l) => l.startsWith('package:'));
+  console.log(`[APK Release] aapt badging: ${pkgLine || '(unknown)'}`);
+  if (pkgLine && !pkgLine.includes("name='com.focentia.app'")) {
+    console.error('[APK Release] Package ID mismatch! Expected com.focentia.app.');
     process.exit(1);
   }
 }
@@ -155,18 +166,18 @@ const mergedManifestPath = path.join(
   'build',
   'intermediates',
   'merged_manifest',
-  'standardRelease',
-  'processStandardReleaseMainManifest',
+  'release',
+  'processReleaseMainManifest',
   'AndroidManifest.xml'
 );
 if (fs.existsSync(mergedManifestPath)) {
   const mergedXml = fs.readFileSync(mergedManifestPath, 'utf8');
   const forbiddenManifestPatterns = [
-    { token: 'BIND_ACCESSIBILITY_SERVICE', label: 'AccessibilityService' },
     { token: 'BIND_NOTIFICATION_LISTENER_SERVICE', label: 'NotificationListenerService' },
     { token: 'BIND_DEVICE_ADMIN', label: 'DeviceAdminReceiver' },
-    { token: 'RECEIVE_SMS', label: 'RECEIVE_SMS' },
-    { token: 'READ_SMS', label: 'READ_SMS' },
+    { token: 'android.permission.RECEIVE_SMS', label: 'RECEIVE_SMS' },
+    { token: 'android.permission.READ_SMS', label: 'READ_SMS' },
+    { token: 'android.permission.QUERY_ALL_PACKAGES', label: 'QUERY_ALL_PACKAGES' },
   ];
   for (const check of forbiddenManifestPatterns) {
     if (mergedXml.includes(check.token)) {
@@ -174,17 +185,21 @@ if (fs.existsSync(mergedManifestPath)) {
       process.exit(1);
     }
   }
+  if (!mergedXml.includes('com.focentia.app.reels.ReelsCounterService')) {
+    console.error('[APK Release] Expected ReelsCounterService missing from merged release manifest!');
+    process.exit(1);
+  }
 }
 
 // Keep user-relevant Android permissions (exclude AndroidX internal signature permission)
 const publicPermissions = rawPerms.filter((p) => !p.endsWith('.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'));
 console.log('[APK Release] Final APK permissions:', publicPermissions.join(', '));
 
-// 3. Copy signed APK to versioned hosting location & clean old Focentia-*.apk files
+// 3. Copy signed APK to versioned hosting location & clean old Focentia-*.apk and retired -reels manifests
 const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 fs.mkdirSync(downloadsDir, { recursive: true });
 for (const entry of fs.readdirSync(downloadsDir)) {
-  if (/^Focentia-.*\.apk$/i.test(entry) && !/-reels\.apk$/i.test(entry)) {
+  if (/^Focentia-.*\.apk$/i.test(entry) || entry === 'release-reels-manifest.json') {
     fs.unlinkSync(path.join(downloadsDir, entry));
   }
 }
