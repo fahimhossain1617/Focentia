@@ -11,11 +11,10 @@ import java.util.TimeZone
 class ReelsCounterEngineTest {
 
     @Test
-    fun instagramRuleCountsVerifiedViewPagerReelsAndIgnoresFeedAndDuplicates() {
+    fun instagramRuleCountsFirstReelAndForwardSwipesWith700msDebounce() {
         val state = PlatformScrollState()
         var counted = 0
 
-        // Sample metadata modeled directly after real phone logs (no screen content)
         val events = listOf(
             // Feed RecyclerView -> must NOT count
             ScrollMetaEvent("com.instagram.android", "androidx.recyclerview.widget.RecyclerView", 0, 2, 22, 0, 1000L),
@@ -32,11 +31,13 @@ class ReelsCounterEngineTest {
             // Duplicate for Reel 6
             ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 6, 6, 20, 206, 6300L),
             // Swipe to Reel 7 (+1)
-            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 7, 7, 21, 31, 7400L),
-            // Fast swipe to Reel 8 within 500ms cooldown (300ms) -> ignored by cooldown
-            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 8, 8, 21, 1510, 7700L),
-            // Swipe to Reel 9 after cooldown (+1)
-            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 9, 9, 21, 1347, 9000L),
+            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 7, 7, 21, 310, 7400L),
+            // Fast swipe to Reel 8 within 700ms debounce (500ms) -> ignored
+            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 8, 8, 21, 1510, 7900L),
+            // Backward swipe to Reel 7 -> ignored (forward-only)
+            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 7, 7, 21, -1400, 9000L),
+            // Forward swipe to Reel 9 after debounce (+1)
+            ScrollMetaEvent("com.instagram.android", "androidx.viewpager.widget.ViewPager", 9, 9, 21, 1347, 10000L),
         )
 
         for (ev in events) {
@@ -47,27 +48,25 @@ class ReelsCounterEngineTest {
     }
 
     @Test
-    fun facebookRuleCountsVerifiedSingleItemRecyclerViewReelsAndIgnoresComments() {
+    fun facebookRuleCountsFirstReelAndForwardSwipesAndIgnoresComments() {
         val state = PlatformScrollState()
         var counted = 0
 
         val events = listOf(
-            // Initial swipe transition 1->2 then settle at 2 (establishes baseline)
+            // Entering Reels: transition 1->2 then settle at 2 -> counts first reel (+1)
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 1, 2, 4, 1781, 1000L),
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 2, 2, 4, 613, 1100L),
             // Swipe 2->3 (+1)
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 2, 3, 5, 910, 6000L),
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 2, 3, 5, 1420, 6100L),
-            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 3, 3, 5, 63, 6200L),
-            // Comments drawer scroll (multi-item span, dy == 0) -> must NOT count
+            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 3, 3, 5, 180, 6200L),
+            // Comments drawer scroll (multi-item span) -> must NOT count
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 1, 7, 72, 0, 10000L),
-            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 2, 9, 72, 0, 10110L),
-            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 10, 16, 72, 0, 10500L),
-            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 34, 40, 72, 0, 12000L),
+            ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 2, 9, 72, 300, 10110L),
             // Back to Reels: swipe 3->4 (+1)
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 3, 4, 7, 1363, 20000L),
             ScrollMetaEvent("com.facebook.katana", "androidx.recyclerview.widget.RecyclerView", 4, 4, 7, 1030, 20120L),
-            // Horizontal tab ViewPager -> must NOT count for Facebook
+            // Horizontal tab ViewPager (dy == 0) -> must NOT count
             ScrollMetaEvent("com.facebook.katana", "androidx.viewpager.widget.ViewPager", 0, 0, 6, 0, 22000L),
         )
 
@@ -75,28 +74,43 @@ class ReelsCounterEngineTest {
             if (ReelsPlatformRules.evaluateFacebookScroll(ev, state)) counted++
         }
 
-        assertEquals(2, counted)
+        assertEquals(3, counted)
     }
 
     @Test
-    fun youtubeRuleIsNotSupportedAndCountsNothing() {
-        val state = PlatformScrollState()
-        val ev1 = ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager.widget.ViewPager", 0, 0, 10, 1200, 1000L)
-        val ev2 = ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager.widget.ViewPager", 1, 1, 10, 1200, 3000L)
-        val ev3 = ScrollMetaEvent("com.google.android.youtube", "androidx.recyclerview.widget.RecyclerView", 2, 2, 10, 1200, 5000L)
-
-        assertFalse(ReelsPlatformRules.evaluateYouTubeScroll(ev1, state))
-        assertFalse(ReelsPlatformRules.evaluateYouTubeScroll(ev2, state))
-        assertFalse(ReelsPlatformRules.evaluateYouTubeScroll(ev3, state))
-    }
-
-    @Test
-    fun tiktokRuleCountsSingleItemPagerSwipesAndRejectsCommentLists() {
+    fun youtubeShortsHeuristicCountsSingleItemVerticalPagerAndIgnoresHomeFeed() {
         val state = PlatformScrollState()
         var counted = 0
 
         val events = listOf(
-            // Baseline at index 0
+            // Home feed multi-item RecyclerView -> ignored
+            ScrollMetaEvent("com.google.android.youtube", "androidx.recyclerview.widget.RecyclerView", 0, 4, 30, 500, 1000L),
+            // Enter Shorts pager at 0 (+1 first reel)
+            ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager2.widget.ViewPager2", 0, 0, 10, 1200, 3000L),
+            // Pull-to-refresh at 0 with negative dy -> ignored
+            ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager2.widget.ViewPager2", 0, 0, 10, -300, 4000L),
+            // Forward swipe to 1 (+1)
+            ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager2.widget.ViewPager2", 1, 1, 10, 1400, 5000L),
+            // Debounced fast swipe to 2 within 700ms -> ignored
+            ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager2.widget.ViewPager2", 2, 2, 10, 1400, 5400L),
+            // Forward swipe to 3 after debounce (+1)
+            ScrollMetaEvent("com.google.android.youtube", "androidx.viewpager2.widget.ViewPager2", 3, 3, 10, 1400, 7000L),
+        )
+
+        for (ev in events) {
+            if (ReelsPlatformRules.evaluateYouTubeScroll(ev, state)) counted++
+        }
+
+        assertEquals(3, counted)
+    }
+
+    @Test
+    fun tiktokRuleCountsFirstReelAndForwardSwipesAndRejectsCommentLists() {
+        val state = PlatformScrollState()
+        var counted = 0
+
+        val events = listOf(
+            // First reel at index 0 (+1)
             ScrollMetaEvent("com.zhiliaoapp.musically", "androidx.viewpager.widget.ViewPager", 0, 0, 10, 1000, 1000L),
             // Swipe to 1 (+1)
             ScrollMetaEvent("com.zhiliaoapp.musically", "androidx.viewpager.widget.ViewPager", 1, 1, 10, 1500, 3000L),
@@ -113,34 +127,41 @@ class ReelsCounterEngineTest {
             if (ReelsPlatformRules.evaluateTikTokScroll(ev, state)) counted++
         }
 
-        assertEquals(2, counted)
+        assertEquals(3, counted)
     }
 
     @Test
-    fun watchSessionTrackerExcludesIdleGapAndSplitsAcrossMidnight() {
-        val utc = TimeZone.getTimeZone("UTC")
+    fun watchSessionTrackerUsesElapsedRealtimeSplitsMidnightAndHandlesTimezoneChange() {
+        var currentTz = TimeZone.getTimeZone("UTC")
         val recorded = mutableListOf<Triple<String, Int, Long>>() // (date, countDelta, timeDelta)
-        val tracker = ReelsWatchSessionTracker(timeZone = utc) { date, _, countDelta, timeMsDelta ->
+        val tracker = ReelsWatchSessionTracker(timeZoneProvider = { currentTz }) { date, _, countDelta, timeMsDelta ->
             recorded.add(Triple(date, countDelta, timeMsDelta))
         }
 
         // 2026-12-15 23:59:50 UTC
-        val cal = Calendar.getInstance(utc).apply {
+        val cal = Calendar.getInstance(currentTz).apply {
             set(2026, Calendar.DECEMBER, 15, 23, 59, 50)
             set(Calendar.MILLISECOND, 0)
         }
-        val t1 = cal.timeInMillis
-        val t2 = t1 + 25_000L // 2026-12-16 00:00:15 UTC (10s on Dec 15, 15s on Dec 16)
-        val t3 = t2 + 60_000L // > 45s idle gap -> must NOT add 60s idle gap
+        val wall1 = cal.timeInMillis
+        val elapsed1 = 50_000L
 
-        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, t1)
+        val wall2 = wall1 + 25_000L // 2026-12-16 00:00:15 UTC (10s Dec 15, 15s Dec 16)
+        val elapsed2 = elapsed1 + 25_000L
+
+        // Idle gap > 45s -> must NOT add 60s
+        val wall3 = wall2 + 60_000L
+        val elapsed3 = elapsed2 + 60_000L
+
+        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, wall1, elapsed1)
         assertTrue(tracker.isSessionActive())
 
-        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, t2)
-        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, t3)
+        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, wall2, elapsed2)
+        tracker.onConfirmedSwipe(SocialPlatformRegistry.INSTAGRAM, wall3, elapsed3)
 
-        // End on screen off 10s after t3 -> should add 10s viewing tail
-        tracker.endSessionOnExit(t3 + 10_000L)
+        // End on screen off 10s later (even if timezone shifts to Asia/Dhaka UTC+6)
+        currentTz = TimeZone.getTimeZone("Asia/Dhaka")
+        tracker.endSessionOnExit(wall3 + 10_000L, elapsed3 + 10_000L)
         assertFalse(tracker.isSessionActive())
 
         val dec15Time = recorded.filter { it.first == "2026-12-15" }.sumOf { it.third }
@@ -164,7 +185,7 @@ class ReelsCounterEngineTest {
             totalTime += ms
         }
 
-        tracker.onConfirmedSwipe(SocialPlatformRegistry.FACEBOOK, 1_000_000L)
+        tracker.onConfirmedSwipe(SocialPlatformRegistry.FACEBOOK, 1_000_000L, 10_000L)
         tracker.endSessionOnIdleTimeout()
 
         assertFalse(tracker.isSessionActive())

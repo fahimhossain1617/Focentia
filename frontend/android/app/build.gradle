@@ -56,7 +56,7 @@ android {
         }
         reels {
             dimension "distribution"
-            applicationIdSuffix ".reels"
+            // Same locked package ID (com.focentia.app) & signing key; adds observe-only ReelsCounterService.
             buildConfigField "boolean", "REELS_COUNTER_ENABLED", "true"
         }
     }

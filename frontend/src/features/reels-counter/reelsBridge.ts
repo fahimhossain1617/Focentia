@@ -1,4 +1,4 @@
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import {
   createDefaultCapability,
   createDefaultSettings,
@@ -9,9 +9,18 @@ import {
   type SocialPlatformKey,
 } from "./types";
 
+export interface CounterUpdateEvent {
+  date?: string;
+  platform?: SocialPlatformKey;
+  reelsCount?: number;
+  totalReelsToday?: number;
+  reason?: string;
+}
+
 interface ReelsUsageNativePlugin {
   getCapability(): Promise<ReelsCapability>;
   getPermissionStatus(): Promise<ReelsPermissionStatus>;
+  isAccessibilityEnabled(): Promise<{ enabled: boolean }>;
   getSettings(): Promise<ReelsUsageSettings>;
   setSettings(options: {
     usageTrackingEnabled?: boolean;
@@ -20,12 +29,30 @@ interface ReelsUsageNativePlugin {
   }): Promise<ReelsUsageSettings>;
   openUsageAccessSettings(): Promise<{ opened: boolean }>;
   openAccessibilitySettings(): Promise<{ opened: boolean; reason?: string }>;
+  openAppInfo(): Promise<{ opened: boolean }>;
+  getTodayStats(): Promise<{
+    day: DailyUsageRecord;
+    usageAccessGranted: boolean;
+    accessibilityGranted: boolean;
+    accessibilityDisabledBySystem?: boolean;
+  }>;
+  getStats(options?: { range?: "today" | "7d"; days?: number }): Promise<{
+    days: DailyUsageRecord[];
+    usageAccessGranted: boolean;
+    accessibilityGranted: boolean;
+    accessibilityDisabledBySystem?: boolean;
+  }>;
   getDailyUsage(options?: { days?: number }): Promise<{
     days: DailyUsageRecord[];
     usageAccessGranted: boolean;
     accessibilityGranted: boolean;
+    accessibilityDisabledBySystem?: boolean;
   }>;
   deleteAllData(): Promise<{ deleted: boolean }>;
+  addListener(
+    eventName: "onCounterUpdate",
+    listenerFunc: (event: CounterUpdateEvent) => void
+  ): Promise<PluginListenerHandle>;
 }
 
 const ReelsUsage = registerPlugin<ReelsUsageNativePlugin>("ReelsUsage");
@@ -60,16 +87,36 @@ export const reelsBridge = {
 
   async getPermissionStatus(): Promise<ReelsPermissionStatus> {
     if (!isAndroidReelsBridgeAvailable()) {
-      return { usageAccessGranted: false, accessibilityGranted: false };
+      return {
+        usageAccessGranted: false,
+        accessibilityGranted: false,
+        accessibilityDisabledBySystem: false,
+      };
     }
     try {
       const res = await ReelsUsage.getPermissionStatus();
       return {
         usageAccessGranted: Boolean(res?.usageAccessGranted),
         accessibilityGranted: Boolean(res?.accessibilityGranted),
+        accessibilityDisabledBySystem: Boolean(res?.accessibilityDisabledBySystem),
       };
     } catch {
-      return { usageAccessGranted: false, accessibilityGranted: false };
+      return {
+        usageAccessGranted: false,
+        accessibilityGranted: false,
+        accessibilityDisabledBySystem: false,
+      };
+    }
+  },
+
+  async isAccessibilityEnabled(): Promise<boolean> {
+    if (!isAndroidReelsBridgeAvailable()) return false;
+    try {
+      const res = await ReelsUsage.isAccessibilityEnabled();
+      return Boolean(res?.enabled);
+    } catch {
+      const status = await this.getPermissionStatus();
+      return status.accessibilityGranted;
     }
   },
 
@@ -127,13 +174,29 @@ export const reelsBridge = {
     }
   },
 
+  async openAppInfo(): Promise<boolean> {
+    if (!isAndroidReelsBridgeAvailable()) return false;
+    try {
+      const res = await ReelsUsage.openAppInfo();
+      return Boolean(res?.opened);
+    } catch {
+      return false;
+    }
+  },
+
   async getDailyUsage(days = 7): Promise<{
     days: DailyUsageRecord[];
     usageAccessGranted: boolean;
     accessibilityGranted: boolean;
+    accessibilityDisabledBySystem: boolean;
   }> {
     if (!isAndroidReelsBridgeAvailable()) {
-      return { days: [], usageAccessGranted: false, accessibilityGranted: false };
+      return {
+        days: [],
+        usageAccessGranted: false,
+        accessibilityGranted: false,
+        accessibilityDisabledBySystem: false,
+      };
     }
     try {
       const res = await ReelsUsage.getDailyUsage({ days });
@@ -141,9 +204,15 @@ export const reelsBridge = {
         days: Array.isArray(res?.days) ? res.days : [],
         usageAccessGranted: Boolean(res?.usageAccessGranted),
         accessibilityGranted: Boolean(res?.accessibilityGranted),
+        accessibilityDisabledBySystem: Boolean(res?.accessibilityDisabledBySystem),
       };
     } catch {
-      return { days: [], usageAccessGranted: false, accessibilityGranted: false };
+      return {
+        days: [],
+        usageAccessGranted: false,
+        accessibilityGranted: false,
+        accessibilityDisabledBySystem: false,
+      };
     }
   },
 
@@ -154,6 +223,20 @@ export const reelsBridge = {
       return Boolean(res?.deleted);
     } catch {
       return false;
+    }
+  },
+
+  async onCounterUpdate(
+    listener: (event: CounterUpdateEvent) => void
+  ): Promise<() => void> {
+    if (!isAndroidReelsBridgeAvailable()) return () => {};
+    try {
+      const handle = await ReelsUsage.addListener("onCounterUpdate", listener);
+      return () => {
+        void handle.remove();
+      };
+    } catch {
+      return () => {};
     }
   },
 };

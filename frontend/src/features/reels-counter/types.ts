@@ -30,6 +30,7 @@ export interface ReelsUsageSettings {
 export interface ReelsPermissionStatus {
   usageAccessGranted: boolean;
   accessibilityGranted: boolean;
+  accessibilityDisabledBySystem?: boolean;
 }
 
 export interface ReelsCapability {

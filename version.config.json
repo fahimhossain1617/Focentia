@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.15",
-  "versionCode": 10115,
+  "versionName": "1.1.16",
+  "versionCode": 10116,
   "minNativeVersion": "1.1.12",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Settings-এ সোশ্যাল মিডিয়া App Usage Time (দৈনিক অ্যাপ ব্যবহারের সময়) ও প্রাইভেসি কন্ট্রোল যুক্ত করা হয়েছে; পারফরম্যান্স ও স্থিতিশীলতা উন্নত করা হয়েছে"
+    "Reels Counter UI, পারমিশন ডিসক্লোজার শিট, অটো-আপডেট এবং Glory Notch লাইভ রিঅ্যাকশন ও Usage টোস্ট যুক্ত করা হয়েছে"
   ]
 }

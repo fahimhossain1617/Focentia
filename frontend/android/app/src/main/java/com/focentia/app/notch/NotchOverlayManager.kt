@@ -34,6 +34,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.focentia.app.MainActivity
+import com.focentia.app.usage.AppUsageReader
+import com.focentia.app.usage.ReelsLiveState
+import com.focentia.app.usage.SocialPlatformRegistry
+import com.focentia.app.usage.UsageStore
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import java.util.Random
 import java.util.UUID
 import kotlin.math.min
@@ -94,6 +100,17 @@ class NotchOverlayManager(
 
     private var priorityAlertText: String? = null
     private var priorityAlertUntilMs: Long = 0L
+
+    // Reels Counter + Social Usage Notch state (no extra overlay or wake lock)
+    private val usageStore by lazy { UsageStore(context) }
+    private var reelsMoodState = NotchReelsMoodEngine.MoodState()
+    private var reelsToastText: String? = null
+    private var reelsToastUntilMs: Long = 0L
+    private var lastRenderedReelsBadge: String = ""
+    private var lastSocialUsagePollElapsedMs: Long = 0L
+    private var activeSocialForegroundPlatform: String? = null
+    private var cachedTotalSocialTimeTodayMs: Long = 0L
+    private var cachedTodayDateKey: String = ""
 
     private var layoutParams: WindowManager.LayoutParams? = null
     private var morphAnimator: ValueAnimator? = null
@@ -2668,6 +2685,48 @@ class NotchOverlayManager(
         val isFocusMode = focusState.mode == NotchFocusState.MODE_FOCUS ||
             focusState.mode == NotchFocusState.MODE_BREAK
         val hasAlert = now < priorityAlertUntilMs && !priorityAlertText.isNullOrBlank()
+        val nowElapsed = SystemClock.elapsedRealtime()
+
+        // Lightweight 15-second social app usage check for 20m/40m/60m toasts (screen-on only)
+        maybeCheckSocialUsageMilestones(now, nowElapsed, isBn)
+
+        // Live reels counter badge (visible during reels + 3s grace after leaving reels)
+        val reelsSnap = ReelsLiveState.getSnapshot()
+        val showLiveReelsBadge = reelsSnap.activePlatform != null && (
+            reelsSnap.inReelsContext ||
+                (reelsSnap.leftReelsElapsedMs > 0L && (nowElapsed - reelsSnap.leftReelsElapsedMs) <= REELS_BADGE_HIDE_DELAY_MS)
+            )
+        val liveReelsBadgeText = if (showLiveReelsBadge && reelsSnap.activePlatformCountToday > 0) {
+            NotchReelsMoodEngine.formatLiveReelBadge(
+                reelsSnap.activePlatform!!,
+                reelsSnap.activePlatformCountToday,
+            )
+        } else {
+            ""
+        }
+
+        // Evaluate Glory mood & caring message when user is in reels or a social app
+        val inSocialOrReels = showLiveReelsBadge || activeSocialForegroundPlatform != null
+        val effectiveSocialMs = maxOf(cachedTotalSocialTimeTodayMs, reelsSnap.totalSocialTimeTodayMs)
+        var reelsMoodOverride: NotchGloryMood? = null
+        if (inSocialOrReels && !showTimer && !hasAlert) {
+            val eval = NotchReelsMoodEngine.evaluate(
+                totalReelsToday = reelsSnap.totalReelsToday,
+                totalSocialTimeTodayMs = effectiveSocialMs,
+                nowMs = now,
+                isBn = isBn,
+                prevState = reelsMoodState,
+            )
+            reelsMoodState = eval.nextState
+            if (eval.mood != NotchGloryMood.IDLE) {
+                reelsMoodOverride = eval.mood
+            }
+            if (!eval.message.isNullOrBlank()) {
+                reelsToastText = eval.message
+                reelsToastUntilMs = now + eval.displayDurationMs
+            }
+        }
+        val hasReelsToast = now < reelsToastUntilMs && !reelsToastText.isNullOrBlank()
 
         glory.visibility = if (cfg.showGlory) View.VISIBLE else View.GONE
         glory.setFocusRing(
@@ -2675,18 +2734,43 @@ class NotchOverlayManager(
             progressFraction = timerSnap.progressFraction
         )
 
-        // Pill right text: alert -> running focus/timer -> pending tasks (>0) -> friendly idle prompt (NEVER "0 tasks")
-        rightText.text = when {
+        // Pill right text: alert -> running focus/timer -> reels/usage toast -> live reel badge -> pending tasks -> idle prompt
+        val nextRightText = when {
             hasAlert -> priorityAlertText
             showTimer -> {
                 val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
                 NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
             }
+            hasReelsToast -> reelsToastText
+            liveReelsBadgeText.isNotEmpty() -> liveReelsBadgeText
             cfg.showTasks && pendingCount > 0 -> {
                 if (isBn) "${NotchTimerMath.toBanglaDigits(pendingCount.toString())} কাজ"
                 else if (pendingCount == 1) "1 task" else "$pendingCount tasks"
             }
             else -> NotchMotivation.getIdlePillPrompt(now, isBn)
+        } ?: ""
+
+        if (rightText.text?.toString() != nextRightText) {
+            rightText.text = nextRightText
+            if (liveReelsBadgeText.isNotEmpty() &&
+                nextRightText == liveReelsBadgeText &&
+                lastRenderedReelsBadge != liveReelsBadgeText &&
+                !NotchGloryView.areSystemAnimationsDisabled(context)
+            ) {
+                // Smooth subtle tick-up pulse on reel count increment
+                rightText.animate().cancel()
+                rightText.scaleX = 0.88f
+                rightText.scaleY = 0.88f
+                rightText.alpha = 0.65f
+                rightText.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(220L)
+                    .setInterpolator(DecelerateInterpolator())
+                    .start()
+            }
+            lastRenderedReelsBadge = liveReelsBadgeText
         }
 
         val hasOverdue = tasks.any { NotchTimerMath.isTaskOverdue(it, now) }
@@ -2694,6 +2778,7 @@ class NotchOverlayManager(
         val nextMood = when {
             hasAlert || isRecentComplete -> NotchGloryMood.TASK_COMPLETED
             showTimer && isFocusMode -> NotchGloryMood.FOCUS
+            reelsMoodOverride != null -> reelsMoodOverride
             NotchTimerMath.isLateNight(now) -> NotchGloryMood.SLEEPY
             hasOverdue -> NotchGloryMood.OVERDUE
             else -> NotchGloryMood.IDLE
@@ -2767,10 +2852,76 @@ class NotchOverlayManager(
         }
     }
 
+    private fun maybeCheckSocialUsageMilestones(nowWallMs: Long, nowElapsedMs: Long, isBn: Boolean) {
+        if (!isScreenInteractive) return
+        if (nowElapsedMs - lastSocialUsagePollElapsedMs < SOCIAL_USAGE_POLL_INTERVAL_MS) return
+        lastSocialUsagePollElapsedMs = nowElapsedMs
+
+        val settings = usageStore.loadSettings()
+        if (!settings.usageTrackingEnabled || !AppUsageReader.hasUsageAccessPermission(context)) {
+            activeSocialForegroundPlatform = null
+            return
+        }
+
+        try {
+            val fgPkg = queryRecentForegroundPackage(nowWallMs)
+            val fgPlatform = fgPkg?.let { SocialPlatformRegistry.platformForPackage(it) }
+            activeSocialForegroundPlatform = if (fgPlatform != null && settings.isPlatformEnabled(fgPlatform)) {
+                fgPlatform
+            } else {
+                null
+            }
+
+            if (activeSocialForegroundPlatform != null) {
+                val todayRecords = AppUsageReader.loadDailyUsageRecords(context, usageStore, 1)
+                val today = todayRecords.lastOrNull() ?: return
+                if (cachedTodayDateKey != today.date) {
+                    cachedTodayDateKey = today.date
+                    reelsMoodState = NotchReelsMoodEngine.MoodState()
+                }
+                cachedTotalSocialTimeTodayMs =
+                    today.platforms.values.sumOf { it.totalAppTimeMs } + today.otherSocialMediaTimeMs
+
+                val plat = activeSocialForegroundPlatform!!
+                val platMs = today.platforms[plat]?.totalAppTimeMs ?: 0L
+                val milestone = NotchReelsMoodEngine.computeUsageMilestoneMinutes(platMs)
+                if (milestone >= NotchReelsMoodEngine.USAGE_TOAST_INTERVAL_MINUTES &&
+                    !usageStore.hasNotifiedUsageMilestone(today.date, plat, milestone)
+                ) {
+                    usageStore.markUsageMilestoneNotified(today.date, plat, milestone)
+                    reelsToastText = NotchReelsMoodEngine.formatUsageMilestoneToast(plat, milestone, isBn)
+                    reelsToastUntilMs = nowWallMs + NotchReelsMoodEngine.MESSAGE_DISPLAY_MS
+                }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun queryRecentForegroundPackage(nowWallMs: Long): String? {
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val events = usm.queryEvents(nowWallMs - 30_000L, nowWallMs) ?: return null
+        var latestPkg: String? = null
+        val ev = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(ev)
+            val isFg = ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
+            if (isFg && !ev.packageName.isNullOrEmpty()) {
+                latestPkg = ev.packageName
+            }
+        }
+        return latestPkg
+    }
+
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
             value.toFloat(),
             context.resources.displayMetrics
         ).roundToInt()
+
+    companion object {
+        private const val REELS_BADGE_HIDE_DELAY_MS = 3_000L
+        private const val SOCIAL_USAGE_POLL_INTERVAL_MS = 15_000L
+    }
 }

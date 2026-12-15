@@ -7,43 +7,55 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Pure watch-time session tracker for Reels/Shorts (docs/reels-counter.md Section 6).
+ * Pure watch-time session tracker for Reels/Shorts.
  *
  * Rules:
- * - Start a session on a confirmed Reels swipe.
- * - Continue while subsequent swipes arrive within `IDLE_TIMEOUT_MS` (45 seconds).
- * - End on app switch, screen off (`ACTION_SCREEN_OFF`), or 45 seconds idle.
- * - Never add the 45-second idle gap after the last swipe.
- * - Split watch duration across local midnight (`YYYY-MM-DD`) when a session crosses 00:00.
- * - Emit deltas immediately on every swipe / session end so OS kills lose minimal data.
+ * - Uses monotonic `elapsedRealtimeMs` for interval durations so wall-clock edits / DST / timezone
+ *   changes never corrupt watch-time math.
+ * - Uses `wallMs` + current `TimeZone` (supplied via `timeZoneProvider`) to attribute counts and
+ *   durations to the exact local calendar day (`YYYY-MM-DD`), splitting across local midnight.
+ * - Caps single-reel viewing tail at `IDLE_TIMEOUT_MS` (45 seconds); never adds idle gap after timeout.
+ * - Emits deltas immediately on every reel / exit so process death or reboot loses minimal data.
  */
 class ReelsWatchSessionTracker(
-    private val timeZone: TimeZone = TimeZone.getDefault(),
+    private val timeZoneProvider: () -> TimeZone = { TimeZone.getDefault() },
     private val onPersistDelta: (date: String, platform: String, countDelta: Int, timeMsDelta: Long) -> Unit,
 ) {
+    constructor(
+        timeZone: TimeZone,
+        onPersistDelta: (date: String, platform: String, countDelta: Int, timeMsDelta: Long) -> Unit,
+    ) : this({ timeZone }, onPersistDelta)
 
     var activePlatform: String? = null
         private set
     var lastSwipeWallMs: Long = 0L
         private set
+    var lastSwipeElapsedMs: Long = 0L
+        private set
 
     fun isSessionActive(): Boolean = activePlatform != null
 
     /**
-     * Records a confirmed Reels swipe for `platform` at `nowWallMs`.
+     * Records a confirmed Reel for `platform` at `nowWallMs` and monotonic `nowElapsedMs`.
      */
-    fun onConfirmedSwipe(platform: String, nowWallMs: Long) {
+    fun onConfirmedSwipe(
+        platform: String,
+        nowWallMs: Long,
+        nowElapsedMs: Long = nowWallMs,
+    ) {
         val currentPlatform = activePlatform
         if (currentPlatform != null && currentPlatform != platform) {
-            // Switched directly to another platform's Reels; close previous session cleanly.
-            endSessionOnExit(nowWallMs)
+            endSessionOnExit(nowWallMs, nowElapsedMs)
         }
 
-        val todayStr = formatLocalDate(nowWallMs, timeZone)
+        val tz = timeZoneProvider()
+        val todayStr = formatLocalDate(nowWallMs, tz)
+
         if (activePlatform == platform) {
-            val gapMs = nowWallMs - lastSwipeWallMs
+            val gapMs = nowElapsedMs - lastSwipeElapsedMs
             if (gapMs in 1..IDLE_TIMEOUT_MS) {
-                val splits = splitDurationAcrossMidnight(lastSwipeWallMs, nowWallMs, timeZone)
+                val segStartWall = nowWallMs - gapMs
+                val splits = splitDurationAcrossMidnight(segStartWall, nowWallMs, tz)
                 for ((date, ms) in splits) {
                     val countForDay = if (date == todayStr) 1 else 0
                     onPersistDelta(date, platform, countForDay, ms)
@@ -52,31 +64,36 @@ class ReelsWatchSessionTracker(
                     onPersistDelta(todayStr, platform, 1, 0L)
                 }
             } else {
-                // Gap exceeded 45s idle (or clock jumped backwards): do NOT add idle gap.
+                // Gap exceeded 45s idle (or reboot reset elapsedRealtime): do NOT add idle gap.
                 onPersistDelta(todayStr, platform, 1, 0L)
             }
             lastSwipeWallMs = nowWallMs
+            lastSwipeElapsedMs = nowElapsedMs
         } else {
-            // Start a new session on this confirmed swipe.
             activePlatform = platform
             lastSwipeWallMs = nowWallMs
+            lastSwipeElapsedMs = nowElapsedMs
             onPersistDelta(todayStr, platform, 1, 0L)
         }
     }
 
     /**
      * Ends an active session due to app switch or screen off (`ACTION_SCREEN_OFF`).
-     * If exit happens within 45s of the last swipe, attributes the viewing tail up to `exitWallMs`
-     * (split across midnight if needed). Never adds an idle gap > 45s.
+     * Attributes the viewing tail using monotonic `exitElapsedMs` up to 45s max.
      */
-    fun endSessionOnExit(exitWallMs: Long) {
+    fun endSessionOnExit(
+        exitWallMs: Long,
+        exitElapsedMs: Long = exitWallMs,
+    ) {
         val platform = activePlatform ?: return
-        val gapMs = exitWallMs - lastSwipeWallMs
+        val gapMs = exitElapsedMs - lastSwipeElapsedMs
         activePlatform = null
         lastSwipeWallMs = 0L
+        lastSwipeElapsedMs = 0L
 
         if (gapMs in 1..IDLE_TIMEOUT_MS) {
-            val splits = splitDurationAcrossMidnight(exitWallMs - gapMs, exitWallMs, timeZone)
+            val tz = timeZoneProvider()
+            val splits = splitDurationAcrossMidnight(exitWallMs - gapMs, exitWallMs, tz)
             for ((date, ms) in splits) {
                 onPersistDelta(date, platform, 0, ms)
             }
@@ -90,6 +107,7 @@ class ReelsWatchSessionTracker(
     fun endSessionOnIdleTimeout() {
         activePlatform = null
         lastSwipeWallMs = 0L
+        lastSwipeElapsedMs = 0L
     }
 
     companion object {

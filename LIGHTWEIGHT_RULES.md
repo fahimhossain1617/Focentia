@@ -2,13 +2,15 @@
 
 **Status:** Mandatory permanent rulebook. Read with `PROJECT_RULES.md` and `APK_DISTRIBUTION_RULES.md` before every change that can affect APK contents or background work.
 
-## Baseline (measured 2026-12-14)
+## Baseline (measured 2026-12-14 & 2026-12-15)
 
-- APK: `frontend/public/downloads/Focentia-1.1.12.apk`
-- Current size: `11,306,149` bytes (`10.78 MiB`)
+- Previous baseline (`Focentia-1.1.12.apk`): `11,306,149` bytes (`10.78 MiB`)
+- Current `standard` APK (`frontend/public/downloads/Focentia-1.1.16.apk`): `11,456,311` bytes (`10.93 MiB`, `+150,162` bytes / `+0.14 MiB` vs 1.1.12)
+- Current `reels` APK (`frontend/public/downloads/Focentia-1.1.16-reels.apk`): `11,467,912` bytes (`10.94 MiB`, `+11,601` bytes over standard)
+- Reels Counter battery rules: zero polling loops, zero wake locks, zero extra foreground service in `ReelsCounterService`; Notch social usage check runs at most once per 15s strictly while screen is interactive.
 - Previous size: `66,040,328` bytes (`62.98 MiB`); the 2026-12-14 WebP conversion saved `54,734,179` bytes (`52.20 MiB`, `82.88%`) in the final signed APK.
 - Largest known bundled group: `assets/public/splash-frames/` — 240 high-quality WebP files, `2,818,620` compressed bytes (`2.69 MiB`).
-- Battery baseline: **NOT MEASURED** — no Android device connected and `adb` is unavailable on the measurement machine. Do not invent battery, CPU, wake-lock, or background-runtime numbers.
+- Battery baseline: **NOT MEASURED** — no Android device connected during measurement (`adb devices` returned empty). Do not invent battery, CPU, wake-lock, or background-runtime numbers.
 
 ## Mandatory rules for every future update
 

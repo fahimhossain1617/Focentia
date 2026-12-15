@@ -1,8 +1,6 @@
 package com.focentia.app.reels
 
 import android.accessibilityservice.AccessibilityService
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStatsManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,22 +8,23 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
-import com.focentia.app.usage.AppUsageReader
+import com.focentia.app.usage.ReelsLiveState
 import com.focentia.app.usage.SocialPlatformRegistry
 import com.focentia.app.usage.UsageStore
 
 /**
  * Production Reels Counter Accessibility Service (`reels` flavor ONLY).
  *
- * STRICT PRIVACY & ARCHITECTURE CONTRACT (docs/reels-counter.md):
- * - Completely separate from `FocentiaBlockerService`.
- * - Observe-only: never performs clicks, gestures, overlays, or settings changes.
+ * STRICT PRIVACY, BATTERY & ARCHITECTURE CONTRACT:
+ * - Completely separate from `FocentiaBlockerService` (Distraction Blocker untouched).
+ * - Observe-only: `canPerformGestures="false"`, `canRetrieveWindowContent="false"`.
  * - Never accesses `event.text`, `event.contentDescription`, `event.source`, or `rootInActiveWindow`.
- * - `packageNames` is strictly limited to the 6 target packages in XML config.
- * - Immediately stops recording if `reelsCounterEnabled` or the platform toggle is OFF in `UsageStore`.
- * - Ends watch sessions on app switch (assisted by UsageStats when active, without widening
- *   `packageNames`), screen off (`ACTION_SCREEN_OFF`), or 45s idle (without adding the idle gap).
+ * - `packageNames` strictly limited to the 6 social media packages in XML config.
+ * - Zero polling loops, zero wake locks, zero extra foreground services.
+ * - Structured debug logs under tag `FocentiaReels` (package, context, count/ignore reason only).
  */
 class ReelsCounterService : AccessibilityService() {
 
@@ -35,6 +34,7 @@ class ReelsCounterService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scrollStates = mutableMapOf<String, PlatformScrollState>()
     private var lastObservedPlatform: String? = null
+    private var lastWindowClassName: String = ""
     private var screenReceiverRegistered = false
 
     private val idleTimeoutRunnable = Runnable {
@@ -42,37 +42,22 @@ class ReelsCounterService : AccessibilityService() {
             sessionTracker.endSessionOnIdleTimeout()
         }
         resetAllScrollStates()
-        stopForegroundExitWatcher()
-    }
-
-    /**
-     * Lightweight app-exit watcher that runs ONLY while a Reels watch session is actively in
-     * progress (stops immediately on idle, screen off, or app switch). Uses UsageStatsManager
-     * so we never widen `packageNames` in the AccessibilityService XML config.
-     */
-    private val foregroundExitWatcher = object : Runnable {
-        override fun run() {
-            if (!::sessionTracker.isInitialized || !sessionTracker.isSessionActive()) return
-            val activePlatform = sessionTracker.activePlatform ?: return
-            if (hasLeftActivePlatformViaUsageStats(activePlatform)) {
-                sessionTracker.endSessionOnExit(System.currentTimeMillis())
-                resetAllScrollStates()
-                mainHandler.removeCallbacks(idleTimeoutRunnable)
-                return
-            }
-            mainHandler.postDelayed(this, EXIT_WATCH_INTERVAL_MS)
-        }
+        ReelsLiveState.onReelsContextExited(SystemClock.elapsedRealtime())
+        Log.d(TAG, "context=idle_timeout reason=session_ended_no_idle_added")
     }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                val nowWall = System.currentTimeMillis()
+                val nowElapsed = SystemClock.elapsedRealtime()
                 if (::sessionTracker.isInitialized) {
-                    sessionTracker.endSessionOnExit(System.currentTimeMillis())
+                    sessionTracker.endSessionOnExit(nowWall, nowElapsed)
                 }
                 resetAllScrollStates()
                 mainHandler.removeCallbacks(idleTimeoutRunnable)
-                stopForegroundExitWatcher()
+                ReelsLiveState.onReelsContextExited(nowElapsed)
+                Log.d(TAG, "context=screen_off reason=session_ended")
             }
         }
     }
@@ -80,9 +65,15 @@ class ReelsCounterService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         store = UsageStore(applicationContext)
+        store.syncAccessibilityObservedState(true)
+
         sessionTracker = ReelsWatchSessionTracker { date, platform, countDelta, timeMsDelta ->
-            store.addReelsDelta(date, platform, countDelta, timeMsDelta)
+            val updated = store.addReelsDelta(date, platform, countDelta, timeMsDelta)
+            if (countDelta > 0) {
+                ReelsLiveState.onReelCounted(date, platform, updated, SystemClock.elapsedRealtime())
+            }
         }
+
         if (!screenReceiverRegistered) {
             val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -92,6 +83,7 @@ class ReelsCounterService : AccessibilityService() {
             }
             screenReceiverRegistered = true
         }
+        Log.d(TAG, "context=service_connected reason=ready")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -100,9 +92,10 @@ class ReelsCounterService : AccessibilityService() {
         val settings = store.loadSettings()
         if (!settings.reelsCounterEnabled) {
             if (sessionTracker.isSessionActive()) {
-                sessionTracker.endSessionOnExit(System.currentTimeMillis())
+                val nowElapsed = SystemClock.elapsedRealtime()
+                sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsed)
                 mainHandler.removeCallbacks(idleTimeoutRunnable)
-                stopForegroundExitWatcher()
+                ReelsLiveState.onReelsContextExited(nowElapsed)
             }
             return
         }
@@ -118,11 +111,14 @@ class ReelsCounterService : AccessibilityService() {
         val platform = SocialPlatformRegistry.platformForPackage(pkg) ?: return
 
         if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            lastWindowClassName = event.className?.toString() ?: ""
             if (lastObservedPlatform != null && lastObservedPlatform != platform) {
-                sessionTracker.endSessionOnExit(System.currentTimeMillis())
+                val nowElapsed = SystemClock.elapsedRealtime()
+                sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsed)
                 mainHandler.removeCallbacks(idleTimeoutRunnable)
-                stopForegroundExitWatcher()
                 scrollStates[lastObservedPlatform]?.reset()
+                ReelsLiveState.onReelsContextExited(nowElapsed)
+                Log.d(TAG, "pkg=$pkg context=window_switch reason=left_$lastObservedPlatform")
             }
             lastObservedPlatform = platform
             return
@@ -131,10 +127,12 @@ class ReelsCounterService : AccessibilityService() {
         // TYPE_VIEW_SCROLLED
         if (!settings.isPlatformEnabled(platform)) {
             if (sessionTracker.activePlatform == platform) {
-                sessionTracker.endSessionOnExit(System.currentTimeMillis())
+                val nowElapsed = SystemClock.elapsedRealtime()
+                sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsed)
                 mainHandler.removeCallbacks(idleTimeoutRunnable)
-                stopForegroundExitWatcher()
+                ReelsLiveState.onReelsContextExited(nowElapsed)
             }
+            Log.d(TAG, "pkg=$pkg context=ignored reason=platform_toggle_off")
             return
         }
 
@@ -146,33 +144,48 @@ class ReelsCounterService : AccessibilityService() {
             itemCount = event.itemCount,
             scrollDeltaY = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) event.scrollDeltaY else null,
             eventTimeMs = event.eventTime,
+            windowClassName = lastWindowClassName,
         )
 
         val state = scrollStates.getOrPut(platform) { PlatformScrollState() }
-        val confirmedSwipe = ReelsPlatformRules.evaluate(platform, meta, state)
-        if (confirmedSwipe) {
+        val decision = ReelsPlatformRules.evaluateDetailed(platform, meta, state)
+
+        Log.d(
+            TAG,
+            "pkg=$pkg platform=$platform inReels=${decision.inReelsContext} counted=${decision.counted} reason=${decision.reason}"
+        )
+
+        if (decision.counted) {
             val nowWallMs = System.currentTimeMillis()
+            val nowElapsedMs = SystemClock.elapsedRealtime()
             lastObservedPlatform = platform
-            sessionTracker.onConfirmedSwipe(platform, nowWallMs)
+            sessionTracker.onConfirmedSwipe(platform, nowWallMs, nowElapsedMs)
             rescheduleIdleTimeout()
-            startForegroundExitWatcher()
+        } else if (!decision.inReelsContext && sessionTracker.activePlatform == platform) {
+            // Left reels pager into feed/comments/tabs inside same app
+            val nowElapsedMs = SystemClock.elapsedRealtime()
+            sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsedMs)
+            mainHandler.removeCallbacks(idleTimeoutRunnable)
+            ReelsLiveState.onReelsContextExited(nowElapsedMs)
         }
     }
 
     override fun onInterrupt() {
+        val nowElapsed = SystemClock.elapsedRealtime()
         if (::sessionTracker.isInitialized) {
-            sessionTracker.endSessionOnExit(System.currentTimeMillis())
+            sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsed)
         }
         mainHandler.removeCallbacks(idleTimeoutRunnable)
-        stopForegroundExitWatcher()
+        ReelsLiveState.onReelsContextExited(nowElapsed)
     }
 
     override fun onDestroy() {
+        val nowElapsed = SystemClock.elapsedRealtime()
         if (::sessionTracker.isInitialized) {
-            sessionTracker.endSessionOnExit(System.currentTimeMillis())
+            sessionTracker.endSessionOnExit(System.currentTimeMillis(), nowElapsed)
         }
         mainHandler.removeCallbacks(idleTimeoutRunnable)
-        stopForegroundExitWatcher()
+        ReelsLiveState.onReelsContextExited(nowElapsed)
         if (screenReceiverRegistered) {
             try {
                 unregisterReceiver(screenOffReceiver)
@@ -188,46 +201,13 @@ class ReelsCounterService : AccessibilityService() {
         mainHandler.postDelayed(idleTimeoutRunnable, ReelsWatchSessionTracker.IDLE_TIMEOUT_MS)
     }
 
-    private fun startForegroundExitWatcher() {
-        mainHandler.removeCallbacks(foregroundExitWatcher)
-        mainHandler.postDelayed(foregroundExitWatcher, EXIT_WATCH_INTERVAL_MS)
-    }
-
-    private fun stopForegroundExitWatcher() {
-        mainHandler.removeCallbacks(foregroundExitWatcher)
-    }
-
     private fun resetAllScrollStates() {
         for (state in scrollStates.values) {
             state.reset()
         }
     }
 
-    private fun hasLeftActivePlatformViaUsageStats(activePlatform: String): Boolean {
-        if (!AppUsageReader.hasUsageAccessPermission(applicationContext)) return false
-        val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return false
-        val now = System.currentTimeMillis()
-        val events = try {
-            usm.queryEvents(now - 10_000L, now)
-        } catch (_: Throwable) {
-            return false
-        } ?: return false
-
-        var latestForegroundPkg: String? = null
-        val ev = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(ev)
-            val isFg = ev.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && ev.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
-            if (isFg && !ev.packageName.isNullOrEmpty()) {
-                latestForegroundPkg = ev.packageName
-            }
-        }
-        if (latestForegroundPkg == null) return false
-        return SocialPlatformRegistry.platformForPackage(latestForegroundPkg) != activePlatform
-    }
-
     companion object {
-        private const val EXIT_WATCH_INTERVAL_MS = 5_000L
+        private const val TAG = "FocentiaReels"
     }
 }

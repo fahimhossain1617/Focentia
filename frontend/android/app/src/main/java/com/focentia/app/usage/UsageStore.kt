@@ -34,7 +34,30 @@ class UsageStore(context: Context) {
         for (key in SocialPlatformRegistry.ALL_PLATFORMS) {
             editor.putBoolean("$KEY_PLATFORM_PREFIX$key", settings.isPlatformEnabled(key))
         }
+        if (!settings.reelsCounterEnabled) {
+            editor.putBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, false)
+        }
         editor.apply()
+    }
+
+    fun syncAccessibilityObservedState(currentlyGranted: Boolean) {
+        if (currentlyGranted) {
+            prefs.edit().putBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, true).apply()
+        }
+    }
+
+    /**
+     * Returns true when the user had Reels Counter turned ON and Accessibility granted,
+     * but Android / OEM battery saver subsequently disabled the Accessibility service.
+     */
+    fun isAccessibilityDisabledBySystem(currentlyGranted: Boolean): Boolean {
+        val settings = loadSettings()
+        if (!settings.reelsCounterEnabled) return false
+        if (currentlyGranted) {
+            syncAccessibilityObservedState(true)
+            return false
+        }
+        return prefs.getBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, false)
     }
 
     fun loadDailyRecord(date: String): DailyUsageRecord {
@@ -55,13 +78,15 @@ class UsageStore(context: Context) {
     /**
      * Atomically increments `reelsCount` and/or `reelsTimeMs` for a given local date (`YYYY-MM-DD`)
      * and canonical platform key, preserving `totalAppTimeMs` and `otherSocialMediaTimeMs`.
+     * Returns the updated `DailyUsageRecord`.
      */
     @Synchronized
-    fun addReelsDelta(date: String, platform: String, countDelta: Int, timeMsDelta: Long) {
-        if (countDelta <= 0 && timeMsDelta <= 0L) return
-        if (platform !in SocialPlatformRegistry.ALL_PLATFORMS) return
-
+    fun addReelsDelta(date: String, platform: String, countDelta: Int, timeMsDelta: Long): DailyUsageRecord {
         val existing = loadDailyRecord(date)
+        if ((countDelta <= 0 && timeMsDelta <= 0L) || platform !in SocialPlatformRegistry.ALL_PLATFORMS) {
+            return existing
+        }
+
         val prev = existing.platforms[platform] ?: PlatformDailyStats()
         val updatedPlatform = prev.copy(
             reelsCount = (prev.reelsCount + countDelta.coerceAtLeast(0)).coerceAtLeast(0),
@@ -70,16 +95,52 @@ class UsageStore(context: Context) {
         val nextPlatforms = existing.platforms.toMutableMap().apply {
             put(platform, updatedPlatform)
         }
-        saveDailyRecord(existing.copy(platforms = nextPlatforms))
+        val updated = existing.copy(platforms = nextPlatforms)
+        saveDailyRecord(updated)
+        return updated
     }
 
     /**
-     * Deletes all locally stored daily usage & reels records while preserving user toggle preferences.
+     * Merges computed UsageStatsManager app durations into the stored daily record using max-merge
+     * so multiple sessions in one day never lose previously accumulated time or reels counts.
+     */
+    @Synchronized
+    fun mergeAppUsageTime(
+        date: String,
+        platformTimeMs: Map<String, Long>,
+        otherSocialMediaTimeMs: Long,
+    ): DailyUsageRecord {
+        val existing = loadDailyRecord(date)
+        val mergedPlatforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { key ->
+            val prev = existing.platforms[key] ?: PlatformDailyStats()
+            val computedMs = (platformTimeMs[key] ?: 0L).coerceAtLeast(0L)
+            prev.copy(totalAppTimeMs = maxOf(prev.totalAppTimeMs, computedMs))
+        }
+        val updated = DailyUsageRecord(
+            date = date,
+            platforms = mergedPlatforms,
+            otherSocialMediaTimeMs = maxOf(existing.otherSocialMediaTimeMs, otherSocialMediaTimeMs.coerceAtLeast(0L)),
+        )
+        saveDailyRecord(updated)
+        return updated
+    }
+
+    fun hasNotifiedUsageMilestone(date: String, platform: String, minutes: Int): Boolean {
+        return prefs.getBoolean("$KEY_TOAST_PREFIX${date}_${platform}_$minutes", false)
+    }
+
+    fun markUsageMilestoneNotified(date: String, platform: String, minutes: Int) {
+        prefs.edit().putBoolean("$KEY_TOAST_PREFIX${date}_${platform}_$minutes", true).apply()
+    }
+
+    /**
+     * Deletes all locally stored daily usage, reels records, and toast milestones
+     * while preserving user toggle preferences.
      */
     fun deleteAllDailyData() {
         val editor = prefs.edit()
         for (key in prefs.all.keys) {
-            if (key.startsWith(KEY_DAY_PREFIX)) {
+            if (key.startsWith(KEY_DAY_PREFIX) || key.startsWith(KEY_TOAST_PREFIX)) {
                 editor.remove(key)
             }
         }
@@ -90,7 +151,9 @@ class UsageStore(context: Context) {
         private const val PREFS_NAME = "focentia_reels_usage_prefs"
         private const val KEY_USAGE_ENABLED = "usage_tracking_enabled"
         private const val KEY_REELS_ENABLED = "reels_counter_enabled"
+        private const val KEY_WAS_ACCESSIBILITY_GRANTED = "was_accessibility_granted"
         private const val KEY_PLATFORM_PREFIX = "platform_enabled_"
         private const val KEY_DAY_PREFIX = "day_record_"
+        private const val KEY_TOAST_PREFIX = "usage_toast_"
     }
 }

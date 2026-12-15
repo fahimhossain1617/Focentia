@@ -17,6 +17,8 @@ import {
   type SocialPlatformKey,
 } from "./types";
 
+const LIVE_POLL_INTERVAL_MS = 15_000;
+
 export interface UseReelsCounterDataResult {
   isAndroid: boolean;
   loading: boolean;
@@ -34,12 +36,14 @@ export interface UseReelsCounterDataResult {
   setPlatformEnabled: (platform: SocialPlatformKey, enabled: boolean) => Promise<void>;
   openAccessibilitySettings: () => Promise<boolean>;
   openUsageAccessSettings: () => Promise<boolean>;
+  openAppInfo: () => Promise<boolean>;
   deleteAllData: () => Promise<boolean>;
 }
 
 /**
  * Separated state & data hook for Reels Counter + App Usage Time.
- * Kept independent from Settings UI so the Dashboard can reuse it in a future update.
+ * Auto-refreshes on mount, resume, native `onCounterUpdate` events,
+ * and a light 15-second interval strictly while the page is visible.
  */
 export function useReelsCounterData(): UseReelsCounterDataResult {
   const { user, isGuest } = useAuth();
@@ -53,6 +57,7 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
   const [permissions, setPermissions] = useState<ReelsPermissionStatus>({
     usageAccessGranted: false,
     accessibilityGranted: false,
+    accessibilityDisabledBySystem: false,
   });
   const [settings, setSettings] = useState<ReelsUsageSettings>(() =>
     createDefaultSettings()
@@ -75,6 +80,7 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
       setPermissions({
         usageAccessGranted: usageRes.usageAccessGranted,
         accessibilityGranted: usageRes.accessibilityGranted,
+        accessibilityDisabledBySystem: usageRes.accessibilityDisabledBySystem,
       });
       const mergedDays = await reelsSyncService.persistAndLoadMerged(
         activeUserId,
@@ -91,7 +97,29 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
     void refresh();
   }, [refresh]);
 
-  // Re-check real OS permissions when returning from Android System Settings
+  // Live native event subscription (`onCounterUpdate`)
+  useEffect(() => {
+    if (!isAndroid) return;
+    let unsub: (() => void) | null = null;
+    let cancelled = false;
+    void reelsBridge.onCounterUpdate(() => {
+      if (!cancelled) {
+        void refresh();
+      }
+    }).then((fn) => {
+      if (cancelled) {
+        fn();
+      } else {
+        unsub = fn;
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [isAndroid, refresh]);
+
+  // Re-check on focus/resume + light 15-second refresh ONLY while page is visible
   useEffect(() => {
     if (!isAndroid || typeof window === "undefined") return;
     const onFocusOrVisible = () => {
@@ -99,9 +127,16 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
         void refresh();
       }
     };
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refresh();
+      }
+    }, LIVE_POLL_INTERVAL_MS);
+
     window.addEventListener("focus", onFocusOrVisible);
     document.addEventListener("visibilitychange", onFocusOrVisible);
     return () => {
+      window.clearInterval(intervalId);
       window.removeEventListener("focus", onFocusOrVisible);
       document.removeEventListener("visibilitychange", onFocusOrVisible);
     };
@@ -189,6 +224,7 @@ export function useReelsCounterData(): UseReelsCounterDataResult {
     setPlatformEnabled,
     openAccessibilitySettings: reelsBridge.openAccessibilitySettings,
     openUsageAccessSettings: reelsBridge.openUsageAccessSettings,
+    openAppInfo: reelsBridge.openAppInfo,
     deleteAllData,
   };
 }

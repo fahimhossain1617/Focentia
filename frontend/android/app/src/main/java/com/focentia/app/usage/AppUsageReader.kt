@@ -121,16 +121,11 @@ object AppUsageReader {
                     closeOpenAtEnd = isToday && isScreenInteractive,
                 )
 
-                val mergedPlatforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { key ->
-                    val prev = existing.platforms[key] ?: PlatformDailyStats()
-                    prev.copy(totalAppTimeMs = computed.platformTimeMs[key] ?: 0L)
-                }
-                val updated = DailyUsageRecord(
+                val updated = store.mergeAppUsageTime(
                     date = dateStr,
-                    platforms = mergedPlatforms,
+                    platformTimeMs = computed.platformTimeMs,
                     otherSocialMediaTimeMs = computed.otherSocialMediaTimeMs,
                 )
-                store.saveDailyRecord(updated)
                 results.add(updated)
             } else {
                 results.add(existing)

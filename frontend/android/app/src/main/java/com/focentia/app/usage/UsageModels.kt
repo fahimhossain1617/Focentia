@@ -50,21 +50,37 @@ object SocialPlatformRegistry {
     )
 
     /**
-     * Platform Reels detection verification status (derived from Phase 1 real-phone logs):
+     * Platform Reels detection verification status:
      * - "verified": Confirmed with real-device diagnostic logs.
-     * - "not_supported": Confirmed unable to detect reliably without reading screen content.
-     * - "unverified": Best-effort pattern implemented, awaiting real-phone verification.
+     * - "unverified": Heuristic / best-effort pattern implemented, awaiting real-device verification.
      */
     val PLATFORM_REELS_SUPPORT: Map<String, String> = mapOf(
         FACEBOOK to "verified",
         INSTAGRAM to "verified",
-        YOUTUBE to "not_supported",
+        YOUTUBE to "unverified",
         TIKTOK to "unverified",
     )
 
     fun platformForPackage(packageName: String): String? = PACKAGE_TO_PLATFORM[packageName]
 
     fun isOtherSocialPackage(packageName: String): Boolean = packageName in OTHER_SOCIAL_PACKAGES
+
+    /** Exact short label for the Glory Notch live counter badge. */
+    fun platformShortLabel(platform: String): String = when (platform) {
+        FACEBOOK -> "FB"
+        INSTAGRAM -> "INSTA"
+        YOUTUBE -> "YT"
+        TIKTOK -> "TIK"
+        else -> ""
+    }
+
+    fun platformDisplayName(platform: String): String = when (platform) {
+        FACEBOOK -> "Facebook"
+        INSTAGRAM -> "Instagram"
+        YOUTUBE -> "YouTube"
+        TIKTOK -> "TikTok"
+        else -> platform
+    }
 }
 
 data class PlatformDailyStats(

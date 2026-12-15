@@ -184,7 +184,7 @@ console.log('[APK Release] Final APK permissions:', publicPermissions.join(', ')
 const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 fs.mkdirSync(downloadsDir, { recursive: true });
 for (const entry of fs.readdirSync(downloadsDir)) {
-  if (/^Focentia-.*\.apk$/i.test(entry)) {
+  if (/^Focentia-.*\.apk$/i.test(entry) && !/-reels\.apk$/i.test(entry)) {
     fs.unlinkSync(path.join(downloadsDir, entry));
   }
 }
