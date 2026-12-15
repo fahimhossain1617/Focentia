@@ -6,7 +6,7 @@ import {
   redrawStudyDiagram,
 } from "@/lib/server/studyPagesOcrAdapter";
 
-const MAX_IMAGE_BASE64_BYTES = 8 * 1024 * 1024; // ~6MB decoded JPEG
+const MAX_IMAGE_BASE64_BYTES = 12 * 1024 * 1024; // Supports ~2000px JPEG @ 85% quality
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -20,10 +20,11 @@ export async function POST(req: NextRequest) {
     const clientIp = getClientIp(req);
     const rateCheck = await checkRateLimitAsync(`study_pages_ocr:${clientIp}`, 30, 60000);
     if (!rateCheck.allowed) {
+      console.warn("[StudyPagesOCR Route]", { status: 429, code: "RATE_LIMITED" });
       return NextResponse.json(
         {
           code: "RATE_LIMITED",
-          error: "Too many requests right now. Please wait a moment and try again.",
+          error: "Too many requests. Try again in a minute.",
         },
         { status: 429 }
       );
@@ -80,11 +81,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(result);
   } catch (err: unknown) {
     if (err instanceof OcrAdapterError) {
+      console.error("[StudyPagesOCR Route]", { status: err.statusCode, code: err.code });
       return NextResponse.json(
         { code: err.code, error: err.message },
         { status: err.statusCode }
       );
     }
+    console.error("[StudyPagesOCR Route]", {
+      status: 500,
+      code: "OCR_ERROR",
+      message: (err as Error)?.message?.slice(0, 200) || "unknown",
+    });
     return NextResponse.json(
       { code: "OCR_ERROR", error: "Could not convert page right now. Please try again." },
       { status: 500 }

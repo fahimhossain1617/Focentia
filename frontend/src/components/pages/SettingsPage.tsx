@@ -58,6 +58,7 @@ import { authService } from "../../services/authService";
 import { clearPersistedAppState } from "../../services/indexedDBStorage";
 import { localDb } from "../../services/localDbService";
 import { aiConsentService } from "../../services/aiConsentService";
+import { studyPagesService } from "../../features/study-pages/studyPagesService";
 import { aiMemoryService } from "../../services/aiMemoryService";
 import { syncService } from "../../services/syncService";
 import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
@@ -3003,6 +3004,7 @@ export default function SettingsPage() {
         const isBn = state?.lang === "bn";
         const currentConsent = aiConsentService.getConsent(user?.id);
         const isImprovementAllowed = currentConsent !== "private";
+        const isStudyPagesAiAllowed = studyPagesService.hasAiConsent(user?.id);
 
         return (
           <div className="space-y-6">
@@ -3047,6 +3049,42 @@ export default function SettingsPage() {
                     updateState({});
                   }}
                   ariaLabel="Toggle AI Improvement"
+                />
+              </div>
+
+              {/* Study Pages AI Typed Version Consent (Revokable per Part 8) */}
+              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--color-border-subtle)]">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    {isBn ? "PDF টাইপড ভার্সন (AI) অনুমতি" : "PDF Typed Version (AI) Permission"}
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                    {isBn
+                      ? "হাতের লেখার পৃষ্ঠা থেকে টাইপড ভার্সন বানাতে ছবি AI সার্ভিসে পাঠানোর অনুমতি। বন্ধ করলে পরের বার আবার অনুমতি চাইবে। আপনার আসল পৃষ্ঠাগুলো শুধু এই ডিভাইসেই সেভ থাকে।"
+                      : "Allows sending a page photo to an AI service when you request a typed version. Turning this off revokes permission. Original pages stay stored locally on this device only."}
+                  </p>
+                </div>
+                <Toggle
+                  checked={isStudyPagesAiAllowed}
+                  onChange={(val) => {
+                    if (val) {
+                      studyPagesService.setAiConsent(user?.id);
+                    } else {
+                      studyPagesService.revokeAiConsent(user?.id);
+                    }
+                    showToast(
+                      isBn
+                        ? val
+                          ? "AI টাইপড ভার্সনের অনুমতি চালু হয়েছে।"
+                          : "AI টাইপড ভার্সনের অনুমতি বাতিল করা হয়েছে।"
+                        : val
+                        ? "PDF AI typed version permission enabled."
+                        : "PDF AI typed version permission revoked.",
+                      "info"
+                    );
+                    updateState({});
+                  }}
+                  ariaLabel="Toggle PDF AI Typed Version Permission"
                 />
               </div>
 

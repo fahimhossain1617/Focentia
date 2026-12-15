@@ -1,17 +1,20 @@
 import { db } from "../../lib/db";
 import { localDb } from "../../services/localDbService";
+import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 import type {
   StudyDiagramBox,
   StudyDiagramItem,
   StudyNoteRecord,
   StudyPageRecord,
   StudyPageSource,
+  StudyTypedBlock,
 } from "./types";
 
 const MAX_IMAGE_DIMENSION = 1600;
 const JPEG_QUALITY = 0.8;
 const AI_CONSENT_KEY_PREFIX = "focentia_study_pages_ai_consent_v1::";
 const AI_USAGE_COUNT_KEY_PREFIX = "focentia_study_pages_ai_usage_v1::";
+const FIRST_USE_NOTICE_KEY = "focentia_study_pages_local_notice_seen_v1";
 
 function makeId(prefix: string): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -202,6 +205,15 @@ export const studyPagesService = {
     }
   },
 
+  revokeAiConsent(userId?: string | null): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.removeItem(`${AI_CONSENT_KEY_PREFIX}${cleanUser(userId)}`);
+    } catch {
+      // ignore
+    }
+  },
+
   getLocalAiConversionCount(userId?: string | null): number {
     if (typeof window === "undefined") return 0;
     try {
@@ -225,6 +237,22 @@ export const studyPagesService = {
     return next;
   },
 
+  hasSeenLocalNotice(): boolean {
+    if (typeof window === "undefined") return true;
+    try {
+      return localStorage.getItem(FIRST_USE_NOTICE_KEY) === "1";
+    } catch {
+      return true;
+    }
+  },
+
+  markLocalNoticeSeen(): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(FIRST_USE_NOTICE_KEY, "1");
+    } catch {}
+  },
+
   // ── Notes (Chapters) inside a Learning Folder ─────────────────────────────
   async listNotesForFolder(folderId: string, userId?: string | null): Promise<StudyNoteRecord[]> {
     const uid = cleanUser(userId);
@@ -235,6 +263,31 @@ export const studyPagesService = {
     return rows
       .filter((r) => !r.isDeleted)
       .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
+  },
+
+  async listFolderNoteSummaries(
+    folderId: string,
+    userId?: string | null
+  ): Promise<{
+    counts: Record<string, number>;
+    firstPages: Record<string, StudyPageRecord>;
+  }> {
+    const uid = cleanUser(userId);
+    const pages = await db.study_pages
+      .where("[userId+folderId]")
+      .equals([uid, folderId])
+      .toArray();
+    const counts: Record<string, number> = {};
+    const firstPages: Record<string, StudyPageRecord> = {};
+    for (const p of pages) {
+      if (p.isDeleted || p.noteId.startsWith("log_")) continue;
+      counts[p.noteId] = (counts[p.noteId] || 0) + 1;
+      const existingFirst = firstPages[p.noteId];
+      if (!existingFirst || p.pageOrder < existingFirst.pageOrder) {
+        firstPages[p.noteId] = p;
+      }
+    }
+    return { counts, firstPages };
   },
 
   async listAllPageCountsByFolder(
@@ -248,7 +301,7 @@ export const studyPagesService = {
       .toArray();
     const counts: Record<string, number> = {};
     for (const p of pages) {
-      if (p.isDeleted) continue;
+      if (p.isDeleted || p.noteId.startsWith("log_")) continue;
       counts[p.noteId] = (counts[p.noteId] || 0) + 1;
     }
     return counts;
@@ -292,6 +345,25 @@ export const studyPagesService = {
     return updated;
   },
 
+  async saveNoteShareInfo(
+    noteId: string,
+    share: { shareId: string; shareUrl: string; shareExpiresAt: string } | null,
+    userId?: string | null
+  ): Promise<StudyNoteRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyNoteRecord>("study_notes", uid, noteId);
+    if (!existing) return null;
+    const updated: StudyNoteRecord = {
+      ...existing,
+      shareId: share ? share.shareId : null,
+      shareUrl: share ? share.shareUrl : null,
+      shareExpiresAt: share ? share.shareExpiresAt : null,
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_notes", updated);
+    return updated;
+  },
+
   async deleteNote(noteId: string, userId?: string | null): Promise<void> {
     const uid = cleanUser(userId);
     await localDb.hardDelete("study_notes", uid, noteId);
@@ -301,6 +373,54 @@ export const studyPagesService = {
       .toArray();
     for (const p of pages) {
       await localDb.hardDelete("study_pages", uid, p.id);
+    }
+  },
+
+  async deleteNoteWithUndo(
+    noteId: string,
+    userId?: string | null
+  ): Promise<{ note: StudyNoteRecord; pages: StudyPageRecord[] } | null> {
+    const uid = cleanUser(userId);
+    const note = await localDb.get<StudyNoteRecord>("study_notes", uid, noteId);
+    if (!note) return null;
+    const pages = (
+      await db.study_pages
+        .where("[userId+noteId]")
+        .equals([uid, noteId])
+        .toArray()
+    ).filter((p) => !p.isDeleted);
+
+    await localDb.softDelete("study_notes", uid, noteId);
+    for (const p of pages) {
+      await localDb.softDelete("study_pages", uid, p.id);
+    }
+    return { note, pages };
+  },
+
+  async restoreDeletedNote(
+    snapshot: { note: StudyNoteRecord; pages: StudyPageRecord[] },
+    userId?: string | null
+  ): Promise<void> {
+    const uid = cleanUser(userId);
+    const now = new Date().toISOString();
+    await localDb.put("study_notes", {
+      ...snapshot.note,
+      userId: uid,
+      isDeleted: false,
+      deletedAt: null,
+      updatedAt: now,
+    });
+    if (snapshot.pages.length > 0) {
+      await localDb.bulkPut(
+        "study_pages",
+        snapshot.pages.map((p) => ({
+          ...p,
+          userId: uid,
+          isDeleted: false,
+          deletedAt: null,
+          updatedAt: now,
+        }))
+      );
     }
   },
 
@@ -322,6 +442,8 @@ export const studyPagesService = {
       noteId: string;
       inputs: Array<Blob | string>;
       source: StudyPageSource;
+      displayMode?: "scan" | "original";
+      scanBlobs?: Array<Blob | undefined>;
     },
     userId?: string | null
   ): Promise<StudyPageRecord[]> {
@@ -330,9 +452,19 @@ export const studyPagesService = {
     let nextOrder = existing.length;
     const now = new Date().toISOString();
     const created: StudyPageRecord[] = [];
+    const chosenMode = params.displayMode || "scan";
 
-    for (const input of params.inputs) {
+    for (let i = 0; i < params.inputs.length; i++) {
+      const input = params.inputs[i];
       const { blob, width, height } = await compressImageToJpegBlob(input);
+      let scanBlob = params.scanBlobs?.[i];
+      if (chosenMode === "scan" && !scanBlob) {
+        try {
+          scanBlob = await enhanceDocumentToScanBlob(blob, 0, null);
+        } catch {
+          scanBlob = undefined;
+        }
+      }
       const page: StudyPageRecord = {
         id: makeId("spage"),
         userId: uid,
@@ -343,6 +475,8 @@ export const studyPagesService = {
         source: params.source,
         rotation: 0,
         imageBlob: blob,
+        scanBlob,
+        displayMode: chosenMode,
         width,
         height,
         sizeBytes: blob.size,
@@ -372,13 +506,139 @@ export const studyPagesService = {
     const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
     if (!existing) return null;
     const nextRotation = (((existing.rotation || 0) + 90) % 360) as 0 | 90 | 180 | 270;
+    let nextScanBlob = existing.scanBlob;
+    if (existing.displayMode === "scan" || existing.scanBlob) {
+      try {
+        nextScanBlob = await enhanceDocumentToScanBlob(
+          existing.imageBlob,
+          nextRotation,
+          existing.cropRect
+        );
+      } catch {
+        nextScanBlob = undefined;
+      }
+    }
     const updated: StudyPageRecord = {
       ...existing,
       rotation: nextRotation,
+      scanBlob: nextScanBlob,
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_pages", updated);
     return updated;
+  },
+
+  async setPageDisplayMode(
+    pageId: string,
+    mode: "scan" | "original",
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    let scanBlob = existing.scanBlob;
+    if (mode === "scan" && !scanBlob) {
+      scanBlob = await enhanceDocumentToScanBlob(
+        existing.imageBlob,
+        existing.rotation,
+        existing.cropRect
+      );
+    }
+    const updated: StudyPageRecord = {
+      ...existing,
+      displayMode: mode,
+      scanBlob,
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+
+  async updatePageCrop(
+    pageId: string,
+    cropRect: StudyDiagramBox | undefined,
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    let nextScanBlob = existing.scanBlob;
+    if (existing.displayMode === "scan" || existing.scanBlob) {
+      try {
+        nextScanBlob = await enhanceDocumentToScanBlob(
+          existing.imageBlob,
+          existing.rotation,
+          cropRect
+        );
+      } catch {
+        nextScanBlob = undefined;
+      }
+    }
+    const updated: StudyPageRecord = {
+      ...existing,
+      cropRect,
+      scanBlob: nextScanBlob,
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+
+  async deletePagesWithUndo(
+    pageIds: string[],
+    noteId: string,
+    userId?: string | null
+  ): Promise<{ deleted: StudyPageRecord[]; remaining: StudyPageRecord[] }> {
+    const uid = cleanUser(userId);
+    const deleted: StudyPageRecord[] = [];
+    for (const id of pageIds) {
+      const existing = await localDb.get<StudyPageRecord>("study_pages", uid, id);
+      if (existing) {
+        deleted.push(existing);
+        await localDb.softDelete("study_pages", uid, id);
+      }
+    }
+    const remaining = await this.listPagesForNote(noteId, uid);
+    const now = new Date().toISOString();
+    const reindexed = remaining.map((p, idx) => ({
+      ...p,
+      pageOrder: idx,
+      updatedAt: now,
+    }));
+    if (reindexed.length > 0) {
+      await localDb.bulkPut("study_pages", reindexed);
+    }
+    return { deleted, remaining: reindexed };
+  },
+
+  async restoreDeletedPages(
+    snapshots: StudyPageRecord[],
+    userId?: string | null
+  ): Promise<StudyPageRecord[]> {
+    if (snapshots.length === 0) return [];
+    const uid = cleanUser(userId);
+    const noteId = snapshots[0].noteId;
+    const current = await this.listPagesForNote(noteId, uid);
+    const now = new Date().toISOString();
+    const merged = [...current];
+    const sortedSnaps = [...snapshots].sort((a, b) => a.pageOrder - b.pageOrder);
+    for (const snap of sortedSnaps) {
+      const insertAt = Math.max(0, Math.min(merged.length, snap.pageOrder));
+      merged.splice(insertAt, 0, {
+        ...snap,
+        userId: uid,
+        isDeleted: false,
+        deletedAt: null,
+        updatedAt: now,
+      });
+    }
+    const reindexed = merged.map((p, idx) => ({
+      ...p,
+      pageOrder: idx,
+      updatedAt: now,
+    }));
+    await localDb.bulkPut("study_pages", reindexed);
+    return reindexed;
   },
 
   async reorderPages(
@@ -477,7 +737,12 @@ export const studyPagesService = {
 
   async saveTypedTextAndDiagrams(
     pageId: string,
-    updates: { typedText?: string; diagrams?: StudyDiagramItem[] },
+    updates: {
+      typedBlocks?: StudyTypedBlock[];
+      typedText?: string;
+      diagrams?: StudyDiagramItem[];
+      activeVersion?: "original" | "typed";
+    },
     userId?: string | null
   ): Promise<StudyPageRecord | null> {
     const uid = cleanUser(userId);
@@ -486,10 +751,33 @@ export const studyPagesService = {
     const now = new Date().toISOString();
     const updated: StudyPageRecord = {
       ...existing,
+      typedBlocks: updates.typedBlocks !== undefined ? updates.typedBlocks : existing.typedBlocks,
       typedText: updates.typedText !== undefined ? updates.typedText : existing.typedText,
-      typedUpdatedAt: updates.typedText !== undefined ? now : existing.typedUpdatedAt,
+      typedUpdatedAt:
+        updates.typedBlocks !== undefined || updates.typedText !== undefined
+          ? now
+          : existing.typedUpdatedAt,
       diagrams: updates.diagrams !== undefined ? updates.diagrams : existing.diagrams,
+      activeVersion:
+        updates.activeVersion !== undefined ? updates.activeVersion : existing.activeVersion,
       updatedAt: now,
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+
+  async setPageActiveVersion(
+    pageId: string,
+    version: "original" | "typed",
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    const updated: StudyPageRecord = {
+      ...existing,
+      activeVersion: version,
+      updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_pages", updated);
     return updated;

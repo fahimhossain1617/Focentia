@@ -311,12 +311,18 @@ class NotchStore @JvmOverloads constructor(
                 longUseAlertsToday = obj.optInt("longUseAlertsToday", 0),
                 firstLongUseThresholdMs = obj.optLong(
                     "firstLongUseThresholdMs",
-                    NotchBehaviorConfig.LONG_USE_FIRST_BASE_MS,
+                    NotchBehaviorConfig.LONG_USE_FIRST_MIN_MS,
                 ),
                 secondLongUseThresholdMs = obj.optLong(
                     "secondLongUseThresholdMs",
-                    NotchBehaviorConfig.LONG_USE_SECOND_BASE_MS,
+                    NotchBehaviorConfig.LONG_USE_FIRST_MIN_MS + NotchBehaviorConfig.LONG_USE_GAP_STEP1_MIN_MS,
                 ),
+                nextLongUseThresholdMs = obj.optLong("nextLongUseThresholdMs", 0L),
+                lastLongUseAlertWallMs = obj.optLong("lastLongUseAlertWallMs", 0L),
+                activeSocialPlatform = obj.optString("activeSocialPlatform", ""),
+                activeSocialContinuousMs = obj.optLong("activeSocialContinuousMs", 0L),
+                nextSocialThresholdMs = obj.optLong("nextSocialThresholdMs", 0L),
+                socialAlertsInStreak = obj.optInt("socialAlertsInStreak", 0),
                 recentKeys = recent,
             )
         } catch (_: Throwable) {
@@ -338,9 +344,49 @@ class NotchStore @JvmOverloads constructor(
             put("longUseAlertsToday", st.longUseAlertsToday)
             put("firstLongUseThresholdMs", st.firstLongUseThresholdMs)
             put("secondLongUseThresholdMs", st.secondLongUseThresholdMs)
+            put("nextLongUseThresholdMs", st.nextLongUseThresholdMs)
+            put("lastLongUseAlertWallMs", st.lastLongUseAlertWallMs)
+            put("activeSocialPlatform", st.activeSocialPlatform)
+            put("activeSocialContinuousMs", st.activeSocialContinuousMs)
+            put("nextSocialThresholdMs", st.nextSocialThresholdMs)
+            put("socialAlertsInStreak", st.socialAlertsInStreak)
             put("recentKeys", JSONArray(st.recentKeys))
         }
         prefs.edit().putString(KEY_GREETING_STATE_JSON, obj.toString()).apply()
+    }
+
+    @Synchronized
+    fun loadSideTextState(): NotchSideTextEngine.PersistedState {
+        val raw = prefs.getString(KEY_SIDE_TEXT_STATE_JSON, null)
+            ?: return NotchSideTextEngine.PersistedState()
+        return try {
+            val obj = JSONObject(raw)
+            val arr = obj.optJSONArray("usedKeysToday")
+            val used = mutableListOf<String>()
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val k = arr.optString(i, "")
+                    if (k.isNotEmpty()) used.add(k)
+                }
+            }
+            NotchSideTextEngine.PersistedState(
+                dateKey = obj.optString("dateKey", ""),
+                usedKeysToday = used,
+                lastKey = obj.optString("lastKey", ""),
+            )
+        } catch (_: Throwable) {
+            NotchSideTextEngine.PersistedState()
+        }
+    }
+
+    @Synchronized
+    fun saveSideTextState(st: NotchSideTextEngine.PersistedState) {
+        val obj = JSONObject().apply {
+            put("dateKey", st.dateKey)
+            put("usedKeysToday", JSONArray(st.usedKeysToday))
+            put("lastKey", st.lastKey)
+        }
+        prefs.edit().putString(KEY_SIDE_TEXT_STATE_JSON, obj.toString()).apply()
     }
 
     private fun loadPendingActionsLocked(): List<NotchActionItem> {
@@ -375,5 +421,6 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_HISTORY_ENC = "notch_history_enc"
         private const val KEY_HISTORY_DATE = "notch_history_date"
         private const val KEY_GREETING_STATE_JSON = "notch_greeting_state_json"
+        private const val KEY_SIDE_TEXT_STATE_JSON = "notch_side_text_state_json"
     }
 }

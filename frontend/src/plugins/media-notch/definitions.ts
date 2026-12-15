@@ -2,6 +2,7 @@ import type { PluginListenerHandle } from "@capacitor/core";
 import type {
   NotchActionItem,
   NotchConfig,
+  NotchDisplayMetrics,
   NotchFocusState,
   NotchHistoryItem,
   NotchPermissionStatus,
@@ -42,6 +43,11 @@ export interface MediaNotchPlugin {
   stopPreview(): Promise<{ stopped: boolean }>;
   consumePendingRoute(): Promise<{ route: string | null }>;
   setGazeHint(options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }>;
+  getDisplayMetrics(): Promise<NotchDisplayMetrics>;
+  debugPreview(options: {
+    action?: string;
+    fakeUsageMinutes?: number;
+  }): Promise<{ ok: boolean; debugOnly?: boolean }>;
 
   addListener(
     eventName: "notchActionQueued",

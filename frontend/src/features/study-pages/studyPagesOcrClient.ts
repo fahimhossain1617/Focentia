@@ -11,8 +11,8 @@ export interface OcrClientError {
 function buildFriendlyError(status: number, code: string, fallback: string, lang: "en" | "bn"): string {
   if (status === 429 || code === "RATE_LIMITED") {
     return lang === "bn"
-      ? "এই মুহূর্তে অনেক অনুরোধ আসছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।"
-      : "The AI text service is busy right now. Please wait a moment and try again.";
+      ? "অনেক বেশি অনুরোধ হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।"
+      : "Too many requests. Try again in a minute.";
   }
   if (status === 503 || code === "OCR_NOT_CONFIGURED") {
     return lang === "bn"
@@ -58,10 +58,12 @@ export async function requestStudyPageOcr(params: {
   studyPagesService.incrementLocalAiConversionCount(params.userId, 1);
 
   return {
+    blocks: Array.isArray(payload.blocks) ? payload.blocks : [],
     text: payload.text || "",
     diagrams: Array.isArray(payload.diagrams) ? payload.diagrams : [],
     provider: payload.provider,
     model: payload.model,
+    pass2Added: typeof payload.pass2Added === "number" ? payload.pass2Added : 0,
   };
 }
 

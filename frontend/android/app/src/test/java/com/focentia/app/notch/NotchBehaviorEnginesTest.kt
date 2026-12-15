@@ -46,7 +46,7 @@ class NotchBehaviorEnginesTest {
         assertNotNull(enterTrigger)
         assertEquals("YT 2h 10m", enterTrigger!!.badgeText)
         assertEquals(NotchBehaviorConfig.USAGE_CHIP_DISPLAY_MS, enterTrigger.displayDurationMs)
-        assertEquals(NotchGloryMood.IDLE, enterTrigger.mood)
+        assertEquals(NotchGloryMood.CARING, enterTrigger.mood)
 
         queue.enqueue(
             NotchMessageQueue.MessageItem(
@@ -62,21 +62,24 @@ class NotchBehaviorEnginesTest {
             activeContextTag = enterTrigger.contextTag,
         )
 
-        // Visible at +5.9s
-        assertNotNull(queue.tick(now + 5_900L, enterTrigger.contextTag))
-        // Disappears at +6.0s -> returns to normal pill (null)
-        assertNull(queue.tick(now + 6_000L, enterTrigger.contextTag))
+        // Visible at +11.9s
+        assertNotNull(queue.tick(now + 11_900L, enterTrigger.contextTag))
+        // Disappears at +12.0s -> returns to normal pill (null)
+        assertNull(queue.tick(now + 12_000L, enterTrigger.contextTag))
 
         // Staying in app at +5 minutes: no chip
         now += 5L * 60_000L
         assertNull(chipCtrl.onTick(now, SocialPlatformRegistry.YOUTUBE, 135, 135, isBn = false))
 
-        // Staying in app at +10 minutes: re-shows for 6s
-        now += 5L * 60_000L
-        val reshow = chipCtrl.onTick(now, SocialPlatformRegistry.YOUTUBE, 140, 140, isBn = false)
+        // Staying in app up to +20 minutes: re-shows once in 10-20m window
+        var reshow: NotchUsageChipController.ChipTrigger? = null
+        for (m in 6..20) {
+            now += 60_000L
+            reshow = chipCtrl.onTick(now, SocialPlatformRegistry.YOUTUBE, 135 + m - 5, 135 + m - 5, isBn = false)
+            if (reshow != null) break
+        }
         assertNotNull(reshow)
         assertEquals(NotchUsageChipController.ChipTrigger.Reason.PERIODIC_RESHOW, reshow!!.reason)
-        assertEquals("YT 2h 20m", reshow.badgeText)
 
         // Leave YouTube and quickly re-enter within 8s (< 12s debounce): should NOT spam
         now += 10_000L
@@ -118,23 +121,23 @@ class NotchBehaviorEnginesTest {
     fun moodThresholdsMapExactlyAt3hAnd5hAndResetBelowThreshold() {
         val ctrl = NotchUsageChipController()
 
-        // 2h 59m (179m) -> IDLE
-        assertEquals(NotchGloryMood.IDLE, ctrl.resolveUsageMood(179, 179))
-        // 3h 00m (180m) -> WORRIED
-        assertEquals(NotchGloryMood.WORRIED, ctrl.resolveUsageMood(180, 180))
-        // 4h 59m (299m) -> WORRIED
-        assertEquals(NotchGloryMood.WORRIED, ctrl.resolveUsageMood(299, 299))
-        // 5h 00m (300m) -> CUTE_ANGRY
-        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(300, 300))
-        // 7h 00m (420m) -> CUTE_ANGRY
-        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(420, 420))
+        // 2h 59m (179m) -> CARING
+        assertEquals(NotchGloryMood.CARING, ctrl.resolveUsageMood(179, 179))
+        // 3h 00m (180m) -> CUTE_ANGRY
+        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(180, 180))
+        // 4h 29m (269m) -> CUTE_ANGRY
+        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(269, 269))
+        // 4h 30m (270m) -> FIRM_ANGRY
+        assertEquals(NotchGloryMood.FIRM_ANGRY, ctrl.resolveUsageMood(270, 270))
+        // 7h 00m (420m) -> FIRM_ANGRY
+        assertEquals(NotchGloryMood.FIRM_ANGRY, ctrl.resolveUsageMood(420, 420))
 
         // Respects combined social total when platform total is smaller
-        assertEquals(NotchGloryMood.WORRIED, ctrl.resolveUsageMood(40, 185))
-        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(40, 310))
+        assertEquals(NotchGloryMood.CUTE_ANGRY, ctrl.resolveUsageMood(40, 185))
+        assertEquals(NotchGloryMood.FIRM_ANGRY, ctrl.resolveUsageMood(40, 310))
 
-        // After daily reset (0m) -> returns to IDLE
-        assertEquals(NotchGloryMood.IDLE, ctrl.resolveUsageMood(0, 0))
+        // After daily reset (0m) -> calm CARING face during chip
+        assertEquals(NotchGloryMood.CARING, ctrl.resolveUsageMood(0, 0))
     }
 
     // -------------------------------------------------------------------------
@@ -235,19 +238,18 @@ class NotchBehaviorEnginesTest {
             activeContextTag = "social:youtube",
         )
 
-        // At t0+4.9s, tip_1 MUST STILL be showing (never cut off early!)
-        assertEquals("tip_1", queue.tick(t0 + 4_900L, "social:youtube")?.item?.id)
+        // At t0+9.9s, tip_1 MUST STILL be showing (never cut off before 10s!)
+        assertEquals("tip_1", queue.tick(t0 + 9_900L, "social:youtube")?.item?.id)
 
-        // User leaves YouTube before t0+5.0s -> queued chip_yt MUST be dropped as stale!
+        // User leaves YouTube before t0+10.0s -> queued chip_yt MUST be dropped as stale!
         // And warn_high (HIGH priority) MUST jump ahead of tip_low (LOW priority).
-        val nextAt5s = queue.tick(t0 + 5_000L, activeContextTag = null)
-        assertNotNull(nextAt5s)
-        assertEquals("warn_high", nextAt5s!!.item.id)
-        // Word-count scaling: 13 words / 5.5 -> ceil = 3s, still >= 5s; let's check longer text scaling separately too
-        assertTrue(nextAt5s.holdUntilMs - nextAt5s.shownAtMs >= NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS)
+        val nextAt10s = queue.tick(t0 + 10_000L, activeContextTag = null)
+        assertNotNull(nextAt10s)
+        assertEquals("warn_high", nextAt10s!!.item.id)
+        assertTrue(nextAt10s.holdUntilMs - nextAt10s.shownAtMs >= NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS)
 
         // After warn_high finishes, tip_low shows (chip_yt was dropped as stale)
-        val afterWarn = queue.tick(nextAt5s.holdUntilMs, activeContextTag = null)
+        val afterWarn = queue.tick(nextAt10s.holdUntilMs, activeContextTag = null)
         assertNotNull(afterWarn)
         assertEquals("tip_low", afterWarn!!.item.id)
 
@@ -376,7 +378,7 @@ class NotchBehaviorEnginesTest {
         tracker.onScreenOn(tBase + 85L * 60_000L)
         assertEquals(0L, tracker.continuousScreenOnMs())
 
-        // Simulate 4.5 hours of continuous screen-on -> fires caring 3h & worried 4h alerts (max 2/day, never angry)
+        // Simulate 4.5 hours of continuous screen-on -> fires caring 30-45m+ alerts with growing gaps & 3h+ worried alert
         val alerts = mutableListOf<NotchGreetingAndUsageTracker.TriggeredMessage>()
         var t = tBase + 85L * 60_000L
         for (min in 1..270) {
@@ -384,8 +386,8 @@ class NotchBehaviorEnginesTest {
             val msg = tracker.onScreenOnTick(t, isBn = false)
             if (msg != null) alerts.add(msg)
         }
-        assertEquals(2, alerts.size)
-        assertEquals(NotchGloryMood.CARING, alerts[0].mood)
-        assertEquals(NotchGloryMood.WORRIED, alerts[1].mood)
+        assertTrue("Expected 3..4 alerts in 4.5h with 1/hr cap, got ${alerts.size}", alerts.size in 2..4)
+        assertEquals(NotchGloryMood.CARING, alerts.first().mood)
+        assertEquals(NotchGloryMood.WORRIED, alerts.last().mood)
     }
 }

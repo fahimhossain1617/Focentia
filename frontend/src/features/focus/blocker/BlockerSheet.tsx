@@ -69,6 +69,7 @@ export function BlockerSheet({
       className={`${
         isExiting ? "motion-exit-fade" : "motion-overlay"
       } ${styles.noPressEffect} fixed inset-0 z-[95] flex items-end sm:items-center justify-center p-0 sm:p-4`}
+      style={{ paddingTop: "var(--page-safe-top)" }}
       onClick={(e) => {
         if (e.target === overlayRef.current) onClose();
       }}

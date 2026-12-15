@@ -5,6 +5,8 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.widget.Toast
 import com.focentia.app.BuildConfig
 import com.getcapacitor.JSArray
@@ -362,6 +364,85 @@ class MediaNotchPlugin : Plugin() {
         val fakeMins = if (call.data?.has("fakeUsageMinutes") == true) call.getInt("fakeUsageMinutes") else null
         val ok = NotchService.instance?.triggerDebugPreview(action, fakeMins) == true
         call.resolve(JSObject().put("ok", ok))
+    }
+
+    @PluginMethod
+    fun getDisplayMetrics(call: PluginCall) {
+        try {
+            val dm = context.resources.displayMetrics
+            val density = dm.density.coerceAtLeast(1f)
+            val screenWidthDp = dm.widthPixels / density
+            var statusTopPx = 0
+            var cutoutSafeTopPx = 0
+            var hasCutout = false
+            var cutoutLeftDp = 0f
+            var cutoutTopDp = 0f
+            var cutoutRightDp = 0f
+            var cutoutBottomDp = 0f
+
+            val wm = context.getSystemService(android.content.Context.WINDOW_SERVICE) as? WindowManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+                try {
+                    val metrics = wm.currentWindowMetrics
+                    statusTopPx = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
+                    val cutout = metrics.windowInsets.displayCutout
+                    if (cutout != null) {
+                        cutoutSafeTopPx = cutout.safeInsetTop
+                        val rect = cutout.boundingRectTop
+                        if (!rect.isEmpty) {
+                            hasCutout = true
+                            cutoutLeftDp = rect.left / density
+                            cutoutTopDp = rect.top / density
+                            cutoutRightDp = rect.right / density
+                            cutoutBottomDp = rect.bottom / density
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            if (!hasCutout && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                try {
+                    val cutout = activity?.window?.decorView?.rootWindowInsets?.displayCutout
+                    if (cutout != null) {
+                        cutoutSafeTopPx = maxOf(cutoutSafeTopPx, cutout.safeInsetTop)
+                        val rect = cutout.boundingRectTop
+                        if (!rect.isEmpty) {
+                            hasCutout = true
+                            cutoutLeftDp = rect.left / density
+                            cutoutTopDp = rect.top / density
+                            cutoutRightDp = rect.right / density
+                            cutoutBottomDp = rect.bottom / density
+                        }
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+            if (statusTopPx <= 0) {
+                val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
+                if (resId > 0) {
+                    statusTopPx = context.resources.getDimensionPixelSize(resId)
+                }
+            }
+            if (statusTopPx <= 0) {
+                statusTopPx = (28f * density).toInt()
+            }
+
+            call.resolve(
+                JSObject().apply {
+                    put("screenWidthDp", screenWidthDp.toDouble())
+                    put("statusBarHeightDp", (statusTopPx / density).toDouble())
+                    put("cutoutSafeTopDp", (cutoutSafeTopPx / density).toDouble())
+                    put("hasCutout", hasCutout)
+                    put("cutoutLeftDp", cutoutLeftDp.toDouble())
+                    put("cutoutTopDp", cutoutTopDp.toDouble())
+                    put("cutoutRightDp", cutoutRightDp.toDouble())
+                    put("cutoutBottomDp", cutoutBottomDp.toDouble())
+                    put("isDebugBuild", BuildConfig.DEBUG)
+                }
+            )
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_METRICS", err.message ?: "Failed to read display metrics")
+        }
     }
 
     private fun buildPermissionsPayload(): JSObject {

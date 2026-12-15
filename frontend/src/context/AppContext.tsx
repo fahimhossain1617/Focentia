@@ -175,7 +175,7 @@ interface AppContextType {
   addLearningFolder: (name: string) => string;
   deleteLearningFolder: (id: string) => void;
   toggleLearningFolderCompletion: (id: string) => void;
-  addLearningLog: (log: Omit<LearningLog, 'id'>) => void;
+  addLearningLog: (log: Omit<LearningLog, 'id'>) => LearningLog;
   deleteLearningLog: (id: string) => void;
 
   // My Diary
@@ -1821,6 +1821,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
     const targetUserId = activeUserIdRef.current || 'guest';
     learningDbService.saveLog(newLog, targetUserId);
+    return newLog;
   }, []);
 
   const deleteLearningLog = useCallback((id: string) => {

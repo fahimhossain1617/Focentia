@@ -1,7 +1,8 @@
 import { PDFDocument, rgb } from "pdf-lib";
 import { isNativePlatform } from "../../lib/backendUrl";
 import { FocentiaNative } from "../../plugins/focentia-native";
-import { pageBlobToRotatedJpegDataUrl } from "./studyPagesService";
+import { renderPageDisplayToJpegDataUrl } from "./scanEnhancer";
+import { legacyTextToTypedBlocks, renderTypedBlocksToHtmlFragment } from "./typedPageRenderer";
 import type { StudyPageRecord } from "./types";
 
 export type StudyPdfMode = "images" | "typed";
@@ -94,26 +95,16 @@ export function buildTypedTextHtml(
   const sections = pages
     .map((page, index) => {
       const pageNum = page.pageOrder + 1;
-      const bodyText = (page.typedText || "").trim();
-      const paragraphs = bodyText
-        ? bodyText
-            .split(/\n{2,}/)
-            .map((para) => `<p>${escapeHtml(para).replace(/\n/g, "<br/>")}</p>`)
-            .join("")
-        : `<p class="empty">${lang === "bn" ? "(এই পৃষ্ঠায় টাইপ করা টেক্সট নেই)" : "(No typed text on this page)"}</p>`;
-
-      const diagramsHtml = (page.diagrams || [])
-        .map((d) => {
-          const caption = d.label ? `<div class="caption">${escapeHtml(d.label)}</div>` : "";
-          if (d.aiRedrawApproved && d.aiRedrawSvg) {
-            return `<figure class="diagram"><div class="svg-box">${d.aiRedrawSvg}</div>${caption}</figure>`;
-          }
-          if (d.croppedDataUrl) {
-            return `<figure class="diagram"><img src="${d.croppedDataUrl}" alt="${escapeHtml(d.label || "Diagram")}" />${caption}</figure>`;
-          }
-          return "";
-        })
-        .join("");
+      const blocks =
+        page.typedBlocks && page.typedBlocks.length > 0
+          ? page.typedBlocks
+          : page.typedText?.trim()
+          ? legacyTextToTypedBlocks(page.typedText)
+          : [];
+      const bodyHtml =
+        blocks.length > 0
+          ? renderTypedBlocksToHtmlFragment(blocks, lang)
+          : `<p class="empty">${lang === "bn" ? "(এই পৃষ্ঠায় টাইপ করা টেক্সট নেই)" : "(No typed text on this page)"}</p>`;
 
       const pageBreakClass = index > 0 ? " page-section" : "";
       const pageLabel = lang === "bn" ? `পৃষ্ঠা ${pageNum}` : `Page ${pageNum}`;
@@ -121,8 +112,7 @@ export function buildTypedTextHtml(
       return `
         <section class="section${pageBreakClass}">
           <div class="page-badge">${escapeHtml(pageLabel)}</div>
-          <div class="content">${paragraphs}</div>
-          ${diagramsHtml}
+          <div class="content">${bodyHtml}</div>
         </section>
       `;
     })
@@ -239,17 +229,20 @@ export async function generateStudyPdf(params: {
   pages: StudyPageRecord[];
   mode: StudyPdfMode;
   lang: "en" | "bn";
+  onProgress?: (current: number, total: number) => void;
 }): Promise<GeneratedStudyPdf> {
-  const { noteTitle, pages, mode, lang } = params;
+  const { noteTitle, pages, mode, lang, onProgress } = params;
   const suggestedFileName = buildSuggestedPdfFileName(noteTitle, mode);
 
   if (mode === "typed") {
+    onProgress?.(1, Math.max(1, pages.length));
     const html = buildTypedTextHtml(noteTitle, pages, lang);
     if (isNativePlatform()) {
       const nativeRes = await FocentiaNative.renderHtmlToPdf({
         html,
         fileName: suggestedFileName,
       });
+      onProgress?.(pages.length, Math.max(1, pages.length));
       return {
         mode: "typed",
         suggestedFileName,
@@ -264,6 +257,7 @@ export async function generateStudyPdf(params: {
 
     // Web: keep self-contained HTML for native browser print/save-as-PDF (preserves Bangla conjuncts!)
     const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
+    onProgress?.(pages.length, Math.max(1, pages.length));
     return {
       mode: "typed",
       suggestedFileName,
@@ -275,19 +269,16 @@ export async function generateStudyPdf(params: {
     };
   }
 
-  // Image pages -> A4 PDF via pdf-lib
+  // Image pages -> A4 PDF via pdf-lib (respects Scan/Original displayMode, cropRect, and rotation)
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(noteTitle || "Study Pages");
   pdfDoc.setCreator("Focentia Study Pages");
 
-  for (const pageRecord of pages) {
-    // Max 1400px & quality 0.78 keeps multi-page PDFs sharp while keeping file size reasonable
-    const jpegDataUrl = await pageBlobToRotatedJpegDataUrl(
-      pageRecord.imageBlob,
-      pageRecord.rotation,
-      1400,
-      0.78
-    );
+  for (let i = 0; i < pages.length; i++) {
+    const pageRecord = pages[i];
+    onProgress?.(i + 1, pages.length);
+    // Max 1400px & quality 0.78 keeps multi-page PDFs sharp while keeping size well under ~1.5MB/page
+    const jpegDataUrl = await renderPageDisplayToJpegDataUrl(pageRecord, 1400, 0.78);
     const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
     const embedded = await pdfDoc.embedJpg(jpegBytes);
 

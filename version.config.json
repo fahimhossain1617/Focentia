@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.20",
-  "versionCode": 10120,
+  "versionName": "1.1.22",
+  "versionCode": 10122,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Study Pages inside Time Log: scan/camera/gallery pages, numbered notes, A4 PDF preview with Share & Save-As download, and consented Bangla/English/Math AI OCR"
+    "Study Pages (PDF) redesign: unified safe-area top spacing, LIFO back navigation stack, compact Time Log | PDF toggle, clean note list, Read/Edit grid & fullscreen reader, on-device Scan filter, KaTeX AI typed version, E2EE share links, and Weak/Important topic attachments."
   ]
 }

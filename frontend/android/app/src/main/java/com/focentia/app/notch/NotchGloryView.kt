@@ -46,6 +46,7 @@ class NotchGloryView(context: Context) : View(context) {
     private var focusProgress: Float = 0f
     private var showProgressRing: Boolean = false
     private var mood: NotchGloryMood = NotchGloryMood.IDLE
+    private var tempMoodStartedAtMs: Long = 0L
     private var activePlayMood: NotchGloryMood? = null
     private var movementEnabled: Boolean = true
     private var screenInteractive: Boolean = true
@@ -93,16 +94,29 @@ class NotchGloryView(context: Context) : View(context) {
     private var playLoopAnimator: ValueAnimator? = null
     private var eyeRollAnimator: ValueAnimator? = null
 
+    private fun isPassiveIdleMood(m: NotchGloryMood): Boolean =
+        m == NotchGloryMood.IDLE || m == NotchGloryMood.SLEEPY || m == NotchGloryMood.OVERDUE
+
     private val idleTickRunnable = object : Runnable {
         override fun run() {
             if (!canAnimate()) return
             val nowMs = System.currentTimeMillis()
+            // Safety timeout: never leave any temporary non-focus expression stuck
+            if (!isPassiveIdleMood(mood) &&
+                mood != NotchGloryMood.FOCUS &&
+                !isBusyWithMessageOrTimer &&
+                tempMoodStartedAtMs > 0L &&
+                (nowMs - tempMoodStartedAtMs) >= NotchBehaviorConfig.TEMP_FACE_SAFETY_TIMEOUT_MS
+            ) {
+                setMood(NotchGloryMood.IDLE)
+            }
             if (nowMs > debugOverrideUntilMs) {
+                val busyForIdle = isBusyWithMessageOrTimer || !isPassiveIdleMood(mood)
                 val action = idleScheduler.tick(
                     nowMs = nowMs,
                     isScreenOn = screenInteractive,
                     isVisible = visibility == VISIBLE && isAttached,
-                    isBusyWithMessageOrTimer = isBusyWithMessageOrTimer || mood != NotchGloryMood.IDLE,
+                    isBusyWithMessageOrTimer = busyForIdle,
                     canSlideHorizontally = idlePlayAllowed && maxHorizontalSlidePx >= 6f,
                 )
                 if (action != null) {
@@ -299,20 +313,26 @@ class NotchGloryView(context: Context) : View(context) {
     fun setMood(nextMood: NotchGloryMood) {
         if (mood != nextMood) {
             mood = nextMood
-            if (nextMood != NotchGloryMood.IDLE) {
+            if (!isPassiveIdleMood(nextMood)) {
+                tempMoodStartedAtMs = if (nextMood != NotchGloryMood.FOCUS) System.currentTimeMillis() else 0L
                 idleScheduler.yieldToMessage(System.currentTimeMillis())
                 stopPlayLoop()
                 activePlayMood = null
                 settlePositionToOrigin()
                 applyMoodPose(nextMood)
             } else {
+                tempMoodStartedAtMs = 0L
                 animateGazeTo(0f, baseGazeY)
                 scheduleHeadFollowTilt(0f)
             }
             if (nextMood != NotchGloryMood.SLEEPY) {
                 nightPeeking = false
             }
-            if (nextMood == NotchGloryMood.TASK_COMPLETED || nextMood == NotchGloryMood.PROUD || nextMood == NotchGloryMood.HAPPY_AWAKE) {
+            if (nextMood == NotchGloryMood.TASK_COMPLETED ||
+                nextMood == NotchGloryMood.PROUD ||
+                nextMood == NotchGloryMood.HAPPY_AWAKE ||
+                nextMood == NotchGloryMood.FIRM_ANGRY
+            ) {
                 triggerBounce()
             }
             triggerFaceTransitionPop()
@@ -359,6 +379,7 @@ class NotchGloryView(context: Context) : View(context) {
             NotchGloryMood.SIDE_EYE,
             NotchGloryMood.STERN,
             NotchGloryMood.CUTE_ANGRY,
+            NotchGloryMood.FIRM_ANGRY,
             NotchGloryMood.PROUD,
             NotchGloryMood.SLEEPY,
             NotchGloryMood.DIZZY,
@@ -846,9 +867,14 @@ class NotchGloryView(context: Context) : View(context) {
                 scheduleHeadFollowTilt(0f)
             }
             NotchGloryMood.CUTE_ANGRY -> {
-                // Subtle caring older-brother cute angry pose
-                animateGazeTo(0f, baseGazeY * 0.5f)
+                // Strong cute-angry pose with wide stern eyes
+                animateGazeTo(0f, baseGazeY * 0.4f)
                 scheduleHeadFollowTilt(-2.5f)
+            }
+            NotchGloryMood.FIRM_ANGRY -> {
+                // Clearly stronger firm reaction (4.5-5h+ usage)
+                animateGazeTo(0f, 0.06f)
+                scheduleHeadFollowTilt(-4.0f)
             }
             else -> {
                 animateGazeTo(0f, baseGazeY)
@@ -978,7 +1004,7 @@ class NotchGloryView(context: Context) : View(context) {
         val effectiveMood = when {
             BuildConfig.DEBUG && debugMoodOverride != null && now <= debugOverrideUntilMs -> debugMoodOverride!!
             mood == NotchGloryMood.SLEEPY && now <= wakeAlertUntilMs -> NotchGloryMood.HAPPY
-            mood == NotchGloryMood.IDLE && activePlayMood != null -> activePlayMood!!
+            isPassiveIdleMood(mood) && activePlayMood != null -> activePlayMood!!
             else -> mood
         }
 
@@ -1023,6 +1049,7 @@ class NotchGloryView(context: Context) : View(context) {
         val blushLx = cx - orbRadius * 0.57f + gx * 0.4f
         val blushRxPos = cx + orbRadius * 0.57f + gx * 0.4f
         val blushAlpha = when (effectiveMood) {
+            NotchGloryMood.FIRM_ANGRY -> 212
             NotchGloryMood.CUTE_ANGRY -> 178 // Warm subtle blush (cute-angry, not over-the-top)
             NotchGloryMood.TASK_COMPLETED, NotchGloryMood.HAPPY, NotchGloryMood.HAPPY_AWAKE,
             NotchGloryMood.PLAYFUL, NotchGloryMood.CARING, NotchGloryMood.ENCOURAGING,
@@ -1093,7 +1120,8 @@ class NotchGloryView(context: Context) : View(context) {
                     effectiveMood == NotchGloryMood.SIDE_EYE -> 0.76f
                     effectiveMood == NotchGloryMood.STERN -> 0.82f
                     effectiveMood == NotchGloryMood.WORRIED -> 0.88f
-                    effectiveMood == NotchGloryMood.CUTE_ANGRY -> 0.90f
+                    effectiveMood == NotchGloryMood.CUTE_ANGRY -> 0.96f
+                    effectiveMood == NotchGloryMood.FIRM_ANGRY -> 1.03f
                     effectiveMood == NotchGloryMood.TYPING -> 0.84f
                     else -> 1f
                 }
@@ -1294,11 +1322,19 @@ class NotchGloryView(context: Context) : View(context) {
                 browPath.lineTo(eyeRx - bw, browY + r * 0.05f)
             }
             effectiveMood == NotchGloryMood.CUTE_ANGRY -> {
-                // Subtle angled-down brows: cute-angry caring older brother, not aggressive
-                browPath.moveTo(eyeLx - bw, browY - r * 0.035f)
-                browPath.lineTo(eyeLx + bw, browY + r * 0.06f)
-                browPath.moveTo(eyeRx + bw, browY - r * 0.035f)
-                browPath.lineTo(eyeRx - bw, browY + r * 0.06f)
+                // Wide stern cute-angry brows (3-4+ hours)
+                browPath.moveTo(eyeLx - bw, browY - r * 0.045f)
+                browPath.lineTo(eyeLx + bw, browY + r * 0.065f)
+                browPath.moveTo(eyeRx + bw, browY - r * 0.045f)
+                browPath.lineTo(eyeRx - bw, browY + r * 0.065f)
+            }
+            effectiveMood == NotchGloryMood.FIRM_ANGRY -> {
+                // Clearly stronger firm V-brows (4.5-5h+ usage)
+                browPaint.strokeWidth = (r * 0.064f).coerceAtLeast(1.4f)
+                browPath.moveTo(eyeLx - bw * 1.08f, browY - r * 0.075f)
+                browPath.lineTo(eyeLx + bw * 0.95f, browY + r * 0.085f)
+                browPath.moveTo(eyeRx + bw * 1.08f, browY - r * 0.075f)
+                browPath.lineTo(eyeRx - bw * 0.95f, browY + r * 0.085f)
             }
             effectiveMood == NotchGloryMood.CARING -> {
                 browPath.moveTo(eyeLx - bw, browY + r * 0.04f)
@@ -1449,9 +1485,15 @@ class NotchGloryView(context: Context) : View(context) {
                 canvas.drawLine(mx - mw * 0.72f, my + r * 0.02f, mx + mw * 0.72f, my + r * 0.02f, mouthPaint)
             }
             effectiveMood == NotchGloryMood.CUTE_ANGRY -> {
-                // Small cute pouty frown (subtle caring older brother, not harsh)
+                // Small cute pouty frown (3-4+ hours)
                 mouthPath.moveTo(mx - mw * 0.72f, my + r * 0.055f)
                 mouthPath.quadTo(mx, my - r * 0.05f, mx + mw * 0.72f, my + r * 0.055f)
+                canvas.drawPath(mouthPath, mouthPaint)
+            }
+            effectiveMood == NotchGloryMood.FIRM_ANGRY -> {
+                // Deeper firm frown (4.5-5h+ usage)
+                mouthPath.moveTo(mx - mw * 0.88f, my + r * 0.075f)
+                mouthPath.quadTo(mx, my - r * 0.085f, mx + mw * 0.88f, my + r * 0.075f)
                 canvas.drawPath(mouthPath, mouthPaint)
             }
             effectiveMood == NotchGloryMood.CURIOUS ||

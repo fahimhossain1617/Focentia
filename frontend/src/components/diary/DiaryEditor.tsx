@@ -426,6 +426,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
       {viewingImage && (
         <div
           className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 cursor-zoom-out"
+          style={{ paddingTop: "var(--page-safe-top)" }}
           onClick={() => setViewingImage(null)}
         >
           <div className="relative max-w-full max-h-full">

@@ -43,6 +43,16 @@ object NotchTheme {
         }
     }
 
+    fun resolveEffectiveThemeMode(appearanceMode: String?, appThemeMode: String?): String =
+        when (appearanceMode?.trim()?.lowercase()) {
+            NotchConfig.APPEARANCE_LIGHT -> "light"
+            NotchConfig.APPEARANCE_DARK -> "dark"
+            else -> if (appThemeMode?.trim()?.lowercase() == "dark") "dark" else "light"
+        }
+
+    fun resolveForConfig(cfg: NotchConfig): NotchPalette =
+        resolve(resolveEffectiveThemeMode(cfg.appearanceMode, cfg.themeMode), cfg.accentHex)
+
     fun resolve(themeMode: String, accentHex: String?): NotchPalette {
         val isDark = themeMode == "dark"
         val accent = parseAccent(accentHex, isDark)

@@ -3,6 +3,7 @@ import {
   createDefaultNotchConfig,
   createDefaultNotchFocusState,
   type NotchConfig,
+  type NotchDisplayMetrics,
   type NotchFocusState,
   type NotchHistoryItem,
   type NotchPermissionStatus,
@@ -98,5 +99,26 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
 
   async setGazeHint(_options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }> {
     return { ok: false };
+  }
+
+  async getDisplayMetrics(): Promise<NotchDisplayMetrics> {
+    return {
+      screenWidthDp: 412,
+      statusBarHeightDp: 28,
+      cutoutSafeTopDp: 28,
+      hasCutout: false,
+      cutoutLeftDp: 194,
+      cutoutTopDp: 6,
+      cutoutRightDp: 218,
+      cutoutBottomDp: 26,
+      isDebugBuild: false,
+    };
+  }
+
+  async debugPreview(_options: {
+    action?: string;
+    fakeUsageMinutes?: number;
+  }): Promise<{ ok: boolean; debugOnly?: boolean }> {
+    return { ok: false, debugOnly: true };
   }
 }

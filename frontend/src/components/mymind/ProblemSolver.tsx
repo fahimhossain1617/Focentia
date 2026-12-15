@@ -50,7 +50,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
   const setCurrentVal = step === 1 ? setHappened : step === 2 ? setBothering : step === 3 ? setOptions : setNextStep;
 
   return (
-    <div className="motion-page max-w-2xl mx-auto py-10 min-h-[70vh] flex flex-col">
+    <div className="motion-page ff-page-safe-top max-w-2xl mx-auto pb-10 min-h-[70vh] flex flex-col">
       <div className="flex items-center justify-between mb-8">
         <button 
           type="button"

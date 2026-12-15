@@ -206,6 +206,7 @@ export default function PdfPreviewModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+      style={{ paddingTop: "var(--page-safe-top)" }}
       onClick={onClose}
     >
       <div

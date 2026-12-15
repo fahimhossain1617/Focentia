@@ -1,22 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import {
-  BookOpen,
-  ChevronRight,
-  FileStack,
-  Loader2,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Trash2,
-  Check,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Loader2, Pencil, Trash2, Undo2, X } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { studyPagesService } from "./studyPagesService";
 import StudyPageViewer from "./StudyPageViewer";
-import type { StudyNoteRecord } from "./types";
+import type { StudyNoteRecord, StudyPageRecord } from "./types";
 
 interface StudyPagesTabProps {
   folderId: string;
@@ -26,9 +16,17 @@ interface StudyPagesTabProps {
   onShowToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
+function formatShortDate(iso: string, lang: "en" | "bn"): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(lang === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
 export default function StudyPagesTab({
   folderId,
-  folderName,
   userId,
   lang,
   onShowToast,
@@ -37,26 +35,43 @@ export default function StudyPagesTab({
 
   const [notes, setNotes] = useState<StudyNoteRecord[]>([]);
   const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
+  const [firstPages, setFirstPages] = useState<Record<string, StudyPageRecord>>({});
   const [loading, setLoading] = useState(true);
   const [activeNote, setActiveNote] = useState<StudyNoteRecord | null>(null);
 
-  // Create Note form state
-  const [isCreating, setIsCreating] = useState(false);
+  // Small sheet for creating a note (asks only for name, default "Note N")
+  const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
 
-  // Inline rename on note card
-  const [renamingId, setRenamingId] = useState<string | null>(null);
+  // Small sheet for renaming a note
+  const [renameTarget, setRenameTarget] = useState<StudyNoteRecord | null>(null);
   const [renameValue, setRenameValue] = useState("");
+
+  // Action sheet triggered by long-press / contextmenu
+  const [actionSheetNote, setActionSheetNote] = useState<StudyNoteRecord | null>(null);
+
+  // Swipe-to-reveal state (stores the noteId currently swiped open)
+  const [swipedNoteId, setSwipedNoteId] = useState<string | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number; noteId: string; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  // Undo toast for note deletion
+  const [undoNoteSnapshot, setUndoNoteSnapshot] = useState<{
+    note: StudyNoteRecord;
+    pages: StudyPageRecord[];
+  } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadNotes = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, counts] = await Promise.all([
+      const [list, summaries] = await Promise.all([
         studyPagesService.listNotesForFolder(folderId, userId),
-        studyPagesService.listAllPageCountsByFolder(folderId, userId),
+        studyPagesService.listFolderNoteSummaries(folderId, userId),
       ]);
       setNotes(list);
-      setPageCounts(counts);
+      setPageCounts(summaries.counts);
+      setFirstPages(summaries.firstPages);
     } finally {
       setLoading(false);
     }
@@ -67,52 +82,168 @@ export default function StudyPagesTab({
     loadNotes();
   }, [loadNotes]);
 
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
+
+  // Object URLs for page-1 thumbnails (48px)
+  const thumbUrlMap = useMemo(() => {
+    const map = new Map<string, { url: string; rotation: number }>();
+    Object.entries(firstPages).forEach(([noteId, page]) => {
+      const useScan = page.displayMode === "scan" && Boolean(page.scanBlob);
+      const blob = useScan && page.scanBlob ? page.scanBlob : page.imageBlob;
+      map.set(noteId, {
+        url: URL.createObjectURL(blob),
+        rotation: useScan ? 0 : page.rotation || 0,
+      });
+    });
+    return map;
+  }, [firstPages]);
+
+  useEffect(() => {
+    return () => {
+      thumbUrlMap.forEach((v) => URL.revokeObjectURL(v.url));
+    };
+  }, [thumbUrlMap]);
+
   const handleCloseNote = useCallback(() => {
     setActiveNote(null);
     loadNotes();
   }, [loadNotes]);
 
-  // Wire Android hardware back button when viewing a Note
+  // LIFO Back Navigation: Note screen -> PDF note list -> Topic page
   const { triggerBack: triggerNoteBack } = useSubViewBack({
     active: Boolean(activeNote),
     subViewName: "study-pages-note",
     page: "learning",
-    hash: activeNote ? `#learning/folder/${folderId}/note/${activeNote.id}` : `#learning/folder/${folderId}`,
+    hash: activeNote
+      ? `#learning/folder/${folderId}/note/${activeNote.id}`
+      : `#learning/folder/${folderId}`,
     onBack: handleCloseNote,
   });
 
+  useSubViewBack({
+    active: isCreateSheetOpen,
+    subViewName: "study-pages-create-note",
+    page: "learning",
+    onBack: () => setIsCreateSheetOpen(false),
+  });
+
+  useSubViewBack({
+    active: Boolean(renameTarget),
+    subViewName: "study-pages-rename-note",
+    page: "learning",
+    onBack: () => setRenameTarget(null),
+  });
+
+  useSubViewBack({
+    active: Boolean(actionSheetNote),
+    subViewName: "study-pages-note-actions",
+    page: "learning",
+    onBack: () => setActionSheetNote(null),
+  });
+
+  const openCreateSheet = () => {
+    const defaultName = isBn ? `নোট ${notes.length + 1}` : `Note ${notes.length + 1}`;
+    setNewTitle(defaultName);
+    setIsCreateSheetOpen(true);
+  };
+
   const handleCreateNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
+    const trimmed = newTitle.trim() || (isBn ? `নোট ${notes.length + 1}` : `Note ${notes.length + 1}`);
     const created = await studyPagesService.createNote(folderId, trimmed, userId);
+    setIsCreateSheetOpen(false);
     setNewTitle("");
-    setIsCreating(false);
     await loadNotes();
     setActiveNote(created);
-    onShowToast(isBn ? "নতুন নোট তৈরি হয়েছে" : "Note created", "success");
   };
 
-  const handleRenameSubmit = async (noteId: string) => {
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameTarget) return;
     const trimmed = renameValue.trim();
     if (!trimmed) {
-      setRenamingId(null);
+      setRenameTarget(null);
       return;
     }
-    const updated = await studyPagesService.renameNote(noteId, trimmed, userId);
+    const updated = await studyPagesService.renameNote(renameTarget.id, trimmed, userId);
     if (updated) {
-      setNotes((prev) => prev.map((n) => (n.id === noteId ? updated : n)));
+      setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
       onShowToast(isBn ? "নাম বদলানো হয়েছে" : "Note renamed", "success");
     }
-    setRenamingId(null);
+    setRenameTarget(null);
   };
 
-  const handleDeleteNote = async (note: StudyNoteRecord) => {
-    await studyPagesService.deleteNote(note.id, userId);
+  const handleDeleteNoteWithUndo = async (note: StudyNoteRecord) => {
+    setSwipedNoteId(null);
+    setActionSheetNote(null);
+    const snapshot = await studyPagesService.deleteNoteWithUndo(note.id, userId);
     await loadNotes();
-    onShowToast(isBn ? "নোট মুছে ফেলা হয়েছে" : "Note deleted", "success");
+    if (snapshot) {
+      setUndoNoteSnapshot(snapshot);
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = setTimeout(() => {
+        setUndoNoteSnapshot(null);
+      }, 5500);
+    }
   };
 
+  const handleUndoDeleteNote = async () => {
+    if (!undoNoteSnapshot) return;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    const snap = undoNoteSnapshot;
+    setUndoNoteSnapshot(null);
+    await studyPagesService.restoreDeletedNote(snap, userId);
+    await loadNotes();
+    onShowToast(isBn ? "নোট ফিরিয়ে আনা হয়েছে" : "Note restored", "success");
+  };
+
+  // Touch handlers for swipe-left & long-press on each row
+  const handleRowTouchStart = (e: React.TouchEvent, note: StudyNoteRecord) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    longPressFiredRef.current = false;
+    const timer = setTimeout(() => {
+      longPressFiredRef.current = true;
+      setSwipedNoteId(null);
+      setActionSheetNote(note);
+    }, 480);
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, noteId: note.id, timer };
+  };
+
+  const handleRowTouchMove = (e: React.TouchEvent) => {
+    const stateRef = touchStartRef.current;
+    if (!stateRef) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+    const dx = touch.clientX - stateRef.x;
+    const dy = touch.clientY - stateRef.y;
+    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
+      if (stateRef.timer) {
+        clearTimeout(stateRef.timer);
+        stateRef.timer = null;
+      }
+    }
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 36) {
+      if (dx < -36) {
+        setSwipedNoteId(stateRef.noteId);
+      } else if (dx > 36 && swipedNoteId === stateRef.noteId) {
+        setSwipedNoteId(null);
+      }
+    }
+  };
+
+  const handleRowTouchEnd = () => {
+    if (touchStartRef.current?.timer) {
+      clearTimeout(touchStartRef.current.timer);
+    }
+    touchStartRef.current = null;
+  };
+
+  // When a note is open, show the Note Screen (Part 5)
   if (activeNote) {
     return (
       <StudyPageViewer
@@ -124,212 +255,337 @@ export default function StudyPagesTab({
           setActiveNote(updated);
           setNotes((prev) => prev.map((n) => (n.id === updated.id ? updated : n)));
         }}
+        onNoteDeleted={async (deletedNote) => {
+          const snapshot = await studyPagesService.deleteNoteWithUndo(deletedNote.id, userId);
+          setActiveNote(null);
+          await loadNotes();
+          if (snapshot) {
+            setUndoNoteSnapshot(snapshot);
+            if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = setTimeout(() => {
+              setUndoNoteSnapshot(null);
+            }, 5500);
+          }
+        }}
         onShowToast={onShowToast}
       />
     );
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-24">
-      {/* Header Row */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm sm:text-base font-bold text-foreground">
-            {isBn ? "অধ্যায় / নোটসমূহ" : "Notes & Chapters"}
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {isBn
-              ? `${folderName}-এর খাতা বা বইয়ের পৃষ্ঠা সাজিয়ে রাখুন`
-              : `Organize photos, scans & PDFs for ${folderName}`}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setIsCreating(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-all active:scale-[0.98] cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" strokeWidth={2.4} />
-          <span>{isBn ? "নতুন নোট" : "New Note"}</span>
-        </button>
-      </div>
-
-      {/* Device-only Privacy Notice */}
-      <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.06] text-xs text-muted-foreground">
-        <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-        <span>
-          {isBn
-            ? "আপনার সব ছবি ও স্ক্যান শুধু এই ফোনেই সেভ থাকবে — সার্ভারে আপলোড হয় না।"
-            : "All scans and photos stay on this device only — never synced to our server."}
-        </span>
-      </div>
-
-      {/* Inline Create Note Form */}
-      {isCreating && (
-        <form
-          onSubmit={handleCreateNote}
-          className="rounded-2xl border border-blue-500/30 bg-white dark:bg-[#111827] p-4 space-y-3"
-        >
-          <label className="block text-xs font-semibold text-foreground">
-            {isBn ? "অধ্যায় বা নোটের নাম লিখুন" : "Chapter or note name"}
-          </label>
-          <input
-            type="text"
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder={
-              isBn ? "যেমন: অধ্যায় ৩ — গতিবিদ্যা" : "e.g., Chapter 3 — Kinematics"
-            }
-            className="input-field w-full text-sm py-2.5 px-3.5 rounded-xl"
-            autoFocus
-            required
-          />
-          <div className="flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIsCreating(false);
-                setNewTitle("");
-              }}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-            >
-              {isBn ? "বাতিল" : "Cancel"}
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
-            >
-              {isBn ? "তৈরি করুন" : "Create"}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Notes List or Empty State */}
+    <div className="flex flex-col pb-24">
       {loading ? (
-        <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-          <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-          <p className="text-xs">{isBn ? "লোড হচ্ছে..." : "Loading..."}</p>
+        <div className="py-16 flex items-center justify-center text-muted-foreground">
+          <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
         </div>
       ) : notes.length === 0 ? (
-        <div className="py-14 px-5 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-white/60 dark:bg-[#111827]/40 text-center flex flex-col items-center">
-          <div className="w-14 h-14 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center mb-3">
-            <FileStack className="w-7 h-7" />
-          </div>
-          <h3 className="text-sm sm:text-base font-bold text-foreground">
-            {isBn ? "এখনো কোনো নোট নেই" : "No study notes yet"}
-          </h3>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1 mb-4 max-w-xs">
-            {isBn
-              ? "অধ্যায়ের নামে একটি নোট বানান, তারপর খাতা-বইয়ের পৃষ্ঠা স্ক্যান বা ছবি তুলে PDF বানিয়ে নিন।"
-              : "Create a note for a chapter, then add scans or photos and make a clean A4 PDF."}
+        /* Part 4 Empty State: centered, one muted line "No notes yet" + one primary button "Create first note". No icon. */
+        <div className="py-20 flex flex-col items-center justify-center text-center gap-4">
+          <p className="text-sm text-muted-foreground">
+            {isBn ? "এখনো কোনো নোট নেই" : "No notes yet"}
           </p>
           <button
             type="button"
-            onClick={() => setIsCreating(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+            onClick={openCreateSheet}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors active:scale-[0.98] cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
-            <span>{isBn ? "প্রথম নোট তৈরি করুন" : "Create first note"}</span>
+            {isBn ? "প্রথম নোট বানান" : "Create first note"}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {notes.map((note) => {
-            const count = pageCounts[note.id] || 0;
-            const isEditingName = renamingId === note.id;
+        <>
+          {/* Single "+ New note" text button at top right of the list */}
+          <div className="flex items-center justify-end pb-2">
+            <button
+              type="button"
+              onClick={openCreateSheet}
+              className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:opacity-80 active:opacity-60 py-1 px-1 cursor-pointer transition-opacity"
+            >
+              {isBn ? "+ নতুন নোট" : "+ New note"}
+            </button>
+          </div>
 
-            return (
-              <div
-                key={note.id}
-                onClick={() => {
-                  if (!isEditingName) setActiveNote(note);
-                }}
-                className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] hover:border-blue-400/60 dark:hover:border-blue-500/40 p-4 flex items-center justify-between gap-3 transition-all cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    {isEditingName ? (
-                      <div
-                        className="flex items-center gap-1"
-                        onClick={(e) => e.stopPropagation()}
+          {/* Clean list separated by thin divider lines (no boxes) */}
+          <div className="divide-y divide-slate-200/80 dark:divide-white/[0.08] border-t border-b border-slate-200/80 dark:border-white/[0.08]">
+            {notes.map((note) => {
+              const count = pageCounts[note.id] || 0;
+              const thumb = thumbUrlMap.get(note.id);
+              const dateLabel = formatShortDate(note.updatedAt || note.createdAt, lang);
+              const pagesLabel = isBn
+                ? `${count} পৃষ্ঠা`
+                : `${count} ${count === 1 ? "page" : "pages"}`;
+              const isSwiped = swipedNoteId === note.id;
+
+              return (
+                <div
+                  key={note.id}
+                  className="relative overflow-hidden"
+                  onTouchStart={(e) => handleRowTouchStart(e, note)}
+                  onTouchMove={handleRowTouchMove}
+                  onTouchEnd={handleRowTouchEnd}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setSwipedNoteId(null);
+                    setActionSheetNote(note);
+                  }}
+                >
+                  {/* Swiped-open inline actions on the right */}
+                  {isSwiped && (
+                    <div className="absolute inset-y-0 right-0 flex items-center gap-1 pr-1 bg-background z-10">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSwipedNoteId(null);
+                          setRenameTarget(note);
+                          setRenameValue(note.title);
+                        }}
+                        className="h-10 px-3 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 flex items-center gap-1 cursor-pointer"
                       >
-                        <input
-                          type="text"
-                          value={renameValue}
-                          onChange={(e) => setRenameValue(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") handleRenameSubmit(note.id);
-                            if (e.key === "Escape") setRenamingId(null);
-                          }}
-                          className="input-field flex-1 min-w-0 text-sm py-1 px-2 rounded-lg"
-                          autoFocus
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRenameSubmit(note.id)}
-                          className="p-1.5 rounded-lg bg-blue-600 text-white cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRenamingId(null)}
-                          className="p-1.5 rounded-lg text-muted-foreground cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <h3 className="text-sm sm:text-base font-bold text-foreground truncate">
-                          {note.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {isBn
-                            ? `${count}টি পৃষ্ঠা`
-                            : `${count} ${count === 1 ? "page" : "pages"}`}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </div>
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>{isBn ? "নাম" : "Rename"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteNoteWithUndo(note)}
+                        className="h-10 px-3 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isBn ? "মুছুন" : "Delete"}</span>
+                      </button>
+                    </div>
+                  )}
 
-                {!isEditingName && (
-                  <div
-                    className="flex items-center gap-1 shrink-0"
-                    onClick={(e) => e.stopPropagation()}
+                  {/* Row content */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (longPressFiredRef.current) {
+                        longPressFiredRef.current = false;
+                        return;
+                      }
+                      if (isSwiped) {
+                        setSwipedNoteId(null);
+                        return;
+                      }
+                      setActiveNote(note);
+                    }}
+                    className={`w-full py-3 flex items-center gap-3.5 text-left transition-transform duration-150 cursor-pointer active:opacity-75 ${
+                      isSwiped ? "-translate-x-40" : "translate-x-0"
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRenamingId(note.id);
-                        setRenameValue(note.title);
-                      }}
-                      title={isBn ? "নাম বদলান" : "Rename"}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteNote(note)}
-                      title={isBn ? "মুছুন" : "Delete"}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <ChevronRight className="w-4 h-4 text-muted-foreground/60 ml-0.5" />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                    {/* Left: Page 1 thumbnail (48px, radius 8px) */}
+                    <div className="w-12 h-12 rounded-[8px] overflow-hidden shrink-0 bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] flex items-center justify-center">
+                      {thumb ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={thumb.url}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          style={{
+                            transform: thumb.rotation ? `rotate(${thumb.rotation}deg)` : undefined,
+                          }}
+                        />
+                      ) : (
+                        <span className="text-[11px] font-semibold text-muted-foreground/70">
+                          PDF
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Middle: Note name + "8 pages · 16 Dec" */}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold text-foreground truncate">
+                        {note.title}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                        {pagesLabel}
+                        {dateLabel ? ` · ${dateLabel}` : ""}
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
+
+      {/* ── SMALL CREATE NOTE SHEET ───────────────────────────────────────── */}
+      {isCreateSheetOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+            style={{ paddingTop: "var(--page-safe-top)" }}
+            onClick={() => setIsCreateSheetOpen(false)}
+          >
+            <form
+              onSubmit={handleCreateNote}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-foreground">
+                  {isBn ? "নতুন নোট" : "New note"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateSheetOpen(false)}
+                  className="p-1.5 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                placeholder={isBn ? "নোটের নাম" : "Note name"}
+                className="input-field w-full text-sm py-2.5 px-3.5 rounded-xl"
+                autoFocus
+                required
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateSheetOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  {isBn ? "বাতিল" : "Cancel"}
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                >
+                  {isBn ? "তৈরি করুন" : "Create"}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* ── SMALL RENAME NOTE SHEET ───────────────────────────────────────── */}
+      {renameTarget &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+            style={{ paddingTop: "var(--page-safe-top)" }}
+            onClick={() => setRenameTarget(null)}
+          >
+            <form
+              onSubmit={handleRenameSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-foreground">
+                  {isBn ? "নাম পরিবর্তন" : "Rename note"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="p-1.5 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                className="input-field w-full text-sm py-2.5 px-3.5 rounded-xl"
+                autoFocus
+                required
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  {isBn ? "বাতিল" : "Cancel"}
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                >
+                  {isBn ? "সেভ করুন" : "Save"}
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
+
+      {/* ── LONG-PRESS ROW ACTION SHEET (RENAME / DELETE) ─────────────────── */}
+      {actionSheetNote &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+            style={{ paddingTop: "var(--page-safe-top)" }}
+            onClick={() => setActionSheetNote(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-4 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-1.5"
+            >
+              <p className="text-xs font-semibold text-muted-foreground px-3 py-1.5 truncate">
+                {actionSheetNote.title}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = actionSheetNote;
+                  setActionSheetNote(null);
+                  setRenameTarget(target);
+                  setRenameValue(target.title);
+                }}
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              >
+                <Pencil className="w-4 h-4 text-muted-foreground" />
+                <span>{isBn ? "নাম পরিবর্তন" : "Rename"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteNoteWithUndo(actionSheetNote)}
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{isBn ? "মুছে ফেলুন" : "Delete"}</span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ── UNDO DELETE NOTE TOAST ────────────────────────────────────────── */}
+      {undoNoteSnapshot &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-sm bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[9998] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#111827] text-white border border-white/10 shadow-lg">
+            <span className="text-xs font-medium truncate">
+              {isBn
+                ? `"${undoNoteSnapshot.note.title}" মুছে ফেলা হয়েছে`
+                : `Deleted "${undoNoteSnapshot.note.title}"`}
+            </span>
+            <button
+              type="button"
+              onClick={handleUndoDeleteNote}
+              className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 shrink-0 cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>{isBn ? "ফিরিয়ে আনুন" : "Undo"}</span>
+            </button>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

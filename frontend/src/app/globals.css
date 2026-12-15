@@ -10,6 +10,34 @@
 :root {
   --safe-area-top: max(env(safe-area-inset-top, 0px), var(--ff-safe-top, 0px));
   --safe-area-bottom: max(env(safe-area-inset-bottom, 0px), var(--ff-safe-bottom, 0px));
+  /* Single source of truth for full-screen page/sub-view top clearance and horizontal gutters */
+  --page-safe-top: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 12px);
+  --page-gutter-x: 16px;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --page-gutter-x: 24px;
+  }
+}
+
+@media (min-width: 768px) {
+  :root {
+    --page-gutter-x: 32px;
+  }
+}
+
+.ff-page-safe-top {
+  padding-top: var(--page-safe-top);
+}
+
+.ff-page-gutter-x {
+  padding-left: var(--page-gutter-x);
+  padding-right: var(--page-gutter-x);
+}
+
+html[data-ff-fullscreen-reader="true"] .cap-bottom-nav {
+  display: none !important;
 }
 
 @theme inline {

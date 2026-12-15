@@ -8,6 +8,7 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { Keyboard, KeyboardResize } from "@capacitor/keyboard";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { useAppContext } from "@/context/AppContext";
+import { backNavigationStack } from "@/lib/backNavigationStack";
 
 /**
  * Native Capacitor bridge mounted once inside AppProvider.
@@ -54,6 +55,11 @@ export default function CapacitorBridge() {
 
       try {
         const backHandle = await App.addListener("backButton", ({ canGoBack }) => {
+          // 1. Always close the top-most active overlay / reader / note / sub-view first (LIFO)
+          if (backNavigationStack.handleBack()) {
+            return;
+          }
+
           const pathname = window.location.pathname || "/";
           const isRootPath = pathname === "/" || pathname === "/index.html";
           const hasSubView = Boolean(window.history.state?.subView);

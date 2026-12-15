@@ -131,7 +131,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
   const hasMore = filteredAndSortedThoughts.length > visibleCount;
 
   return (
-    <div className="motion-page w-full space-y-6 pb-20">
+    <div className="motion-page ff-page-safe-top w-full space-y-6 pb-20">
       {/* ── Top Navigation Bar with Inline Title & Right Search Bar ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Left: Back Button & Page Title */}

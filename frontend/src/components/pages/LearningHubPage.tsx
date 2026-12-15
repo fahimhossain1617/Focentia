@@ -17,9 +17,25 @@ import {
   Clock,
   Flame,
   Layers,
-  FileStack
+  Camera,
+  Paperclip,
+  Image as ImageIcon,
+  FileText
 } from "lucide-react";
 import StudyPagesTab from "../../features/study-pages/StudyPagesTab";
+import {
+  topicAttachmentService,
+  openAttachmentWithSystemApp,
+  type DraftTopicAttachment,
+  type SavedTopicAttachment,
+  type TopicAttachmentField,
+} from "../../features/study-pages/topicAttachmentService";
+import TopicAttachmentViewer from "../../features/study-pages/TopicAttachmentViewer";
+import {
+  captureCameraPhotoNative,
+  pickGalleryPhotosNative,
+} from "../../features/study-pages/studyPagesCapture";
+import { isNativePlatform } from "../../lib/backendUrl";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import confetti from "canvas-confetti";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
@@ -97,6 +113,38 @@ export default function LearningHubPage() {
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [folderTab, setFolderTab] = useState<"logs" | "pages">("logs");
+
+  const getSavedFolderTab = useCallback((folderId: string): "logs" | "pages" => {
+    if (typeof window === "undefined") return "logs";
+    try {
+      const raw = localStorage.getItem("focentia_learning_folder_tabs");
+      if (!raw) return "logs";
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      return parsed?.[folderId] === "pages" ? "pages" : "logs";
+    } catch {
+      return "logs";
+    }
+  }, []);
+
+  const handleSelectFolderTab = useCallback(
+    (nextTab: "logs" | "pages") => {
+      setFolderTab(nextTab);
+      if (!selectedFolderId || typeof window === "undefined") return;
+      try {
+        const raw = localStorage.getItem("focentia_learning_folder_tabs");
+        const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+        parsed[selectedFolderId] = nextTab;
+        localStorage.setItem("focentia_learning_folder_tabs", JSON.stringify(parsed));
+      } catch {}
+    },
+    [selectedFolderId]
+  );
+
+  useEffect(() => {
+    if (selectedFolderId) {
+      setFolderTab(getSavedFolderTab(selectedFolderId));
+    }
+  }, [selectedFolderId, getSavedFolderTab]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -111,6 +159,23 @@ export default function LearningHubPage() {
   const [practiceDetails, setPracticeDetails] = useState("");
   const [blockers, setBlockers] = useState("");
   const [importantTopics, setImportantTopics] = useState("");
+
+  // Part 10: Local-only attachments for Weak & Important Topics
+  const [weakDraftAttachments, setWeakDraftAttachments] = useState<DraftTopicAttachment[]>([]);
+  const [importantDraftAttachments, setImportantDraftAttachments] = useState<DraftTopicAttachment[]>([]);
+  const [attachSheetField, setAttachSheetField] = useState<TopicAttachmentField | null>(null);
+  const [logAttachmentsMap, setLogAttachmentsMap] = useState<
+    Record<string, { weak: SavedTopicAttachment[]; important: SavedTopicAttachment[] }>
+  >({});
+  const [viewerImages, setViewerImages] = useState<{
+    images: SavedTopicAttachment[];
+    index: number;
+  } | null>(null);
+  const attachCameraInputRef = useRef<HTMLInputElement>(null);
+  const attachGalleryInputRef = useRef<HTMLInputElement>(null);
+  const attachFileInputRef = useRef<HTMLInputElement>(null);
+  const pendingAttachFieldRef = useRef<TopicAttachmentField>("weak");
+
   const [isViewAllLogsOpen, setIsViewAllLogsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'log'; id: string } | null>(null);
 
@@ -134,7 +199,6 @@ export default function LearningHubPage() {
 
   const handleBackToSkills = useCallback(() => {
     setSelectedFolderId(null);
-    setFolderTab("logs");
   }, []);
 
   // Synchronize folder detail view with browser history and phone back gestures
@@ -161,6 +225,130 @@ export default function LearningHubPage() {
     page: 'learning',
     onBack: () => setIsCreateModalOpen(false),
   });
+
+  // Synchronize View All Logs modal, Delete dialog, and Completion modal with back stack
+  useSubViewBack({
+    active: isViewAllLogsOpen,
+    subViewName: 'learning-all-logs',
+    page: 'learning',
+    onBack: () => setIsViewAllLogsOpen(false),
+  });
+
+  useSubViewBack({
+    active: Boolean(deleteTarget),
+    subViewName: 'learning-delete',
+    page: 'learning',
+    onBack: () => setDeleteTarget(null),
+  });
+
+  useSubViewBack({
+    active: Boolean(attachSheetField),
+    subViewName: 'learning-attach-sheet',
+    page: 'learning',
+    onBack: () => setAttachSheetField(null),
+  });
+
+  const loadFolderLogAttachments = useCallback(async () => {
+    if (!selectedFolderId) {
+      setLogAttachmentsMap({});
+      return;
+    }
+    const grouped = await topicAttachmentService.listByFolder(selectedFolderId, user?.id);
+    setLogAttachmentsMap(grouped);
+  }, [selectedFolderId, user?.id]);
+
+  useEffect(() => {
+    void loadFolderLogAttachments();
+  }, [loadFolderLogAttachments]);
+
+  const savedAttachmentUrlMap = useMemo(() => {
+    const map = new Map<string, string>();
+    Object.values(logAttachmentsMap).forEach((entry) => {
+      for (const att of [...entry.weak, ...entry.important]) {
+        if (att.isImage) {
+          map.set(att.id, URL.createObjectURL(att.blob));
+        }
+      }
+    });
+    return map;
+  }, [logAttachmentsMap]);
+
+  useEffect(() => {
+    return () => {
+      savedAttachmentUrlMap.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [savedAttachmentUrlMap]);
+
+  const appendDraftAttachments = useCallback((field: TopicAttachmentField, files: Array<{ blob: Blob; name: string; type: string }>) => {
+    const nextItems: DraftTopicAttachment[] = files.map((f, idx) => {
+      const mime = f.type || f.blob.type || "application/octet-stream";
+      const isImage = mime.startsWith("image/");
+      return {
+        tempId: `draft_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+        file: f.blob,
+        fileName: f.name || (isImage ? `photo_${idx + 1}.jpg` : `file_${idx + 1}`),
+        mimeType: mime,
+        isImage,
+        previewUrl: isImage ? URL.createObjectURL(f.blob) : undefined,
+      };
+    });
+    if (field === "weak") {
+      setWeakDraftAttachments((prev) => [...prev, ...nextItems]);
+    } else {
+      setImportantDraftAttachments((prev) => [...prev, ...nextItems]);
+    }
+  }, []);
+
+  const removeDraftAttachment = useCallback((field: TopicAttachmentField, tempId: string) => {
+    const updater = (prev: DraftTopicAttachment[]) => {
+      const target = prev.find((i) => i.tempId === tempId);
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((i) => i.tempId !== tempId);
+    };
+    if (field === "weak") setWeakDraftAttachments(updater);
+    else setImportantDraftAttachments(updater);
+  }, []);
+
+  const handleAttachCamera = async () => {
+    const field = attachSheetField || "weak";
+    pendingAttachFieldRef.current = field;
+    setAttachSheetField(null);
+    if (isNativePlatform()) {
+      const outcome = await captureCameraPhotoNative();
+      if (outcome.status === "ok") {
+        appendDraftAttachments(
+          field,
+          outcome.blobs.map((b, i) => ({ blob: b, name: `photo_${i + 1}.jpg`, type: "image/jpeg" }))
+        );
+      }
+      return;
+    }
+    attachCameraInputRef.current?.click();
+  };
+
+  const handleAttachGallery = async () => {
+    const field = attachSheetField || "weak";
+    pendingAttachFieldRef.current = field;
+    setAttachSheetField(null);
+    if (isNativePlatform()) {
+      const outcome = await pickGalleryPhotosNative();
+      if (outcome.status === "ok") {
+        appendDraftAttachments(
+          field,
+          outcome.blobs.map((b, i) => ({ blob: b, name: `image_${i + 1}.jpg`, type: "image/jpeg" }))
+        );
+      }
+      return;
+    }
+    attachGalleryInputRef.current?.click();
+  };
+
+  const handleAttachFile = () => {
+    const field = attachSheetField || "weak";
+    pendingAttachFieldRef.current = field;
+    setAttachSheetField(null);
+    attachFileInputRef.current?.click();
+  };
 
   useEffect(() => {
     setSubViewActive(Boolean(selectedFolderId));
@@ -238,6 +426,13 @@ export default function LearningHubPage() {
   } | null>(null);
   const [lastCompletedModalData, setLastCompletedModalData] = useState<typeof completedModalData>(null);
 
+  useSubViewBack({
+    active: Boolean(completedModalData),
+    subViewName: 'learning-completed',
+    page: 'learning',
+    onBack: () => setCompletedModalData(null),
+  });
+
   useEffect(() => {
     if (completedModalData) {
       setLastCompletedModalData(completedModalData);
@@ -277,7 +472,7 @@ export default function LearningHubPage() {
     }
 
     requireAuth(() => {
-      addLearningLog({
+      const createdLog = addLearningLog({
         folderId: selectedFolderId,
         date: new Date().toISOString().split("T")[0],
         watchMinutes: watchTotal,
@@ -287,6 +482,36 @@ export default function LearningHubPage() {
         blockers: blockers.trim(),
         importantTopics: importantTopics.trim(),
       });
+
+      const weakCopy = [...weakDraftAttachments];
+      const impCopy = [...importantDraftAttachments];
+      weakCopy.forEach((d) => {
+        if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+      });
+      impCopy.forEach((d) => {
+        if (d.previewUrl) URL.revokeObjectURL(d.previewUrl);
+      });
+      setWeakDraftAttachments([]);
+      setImportantDraftAttachments([]);
+
+      if (createdLog?.id && (weakCopy.length > 0 || impCopy.length > 0)) {
+        void Promise.all([
+          topicAttachmentService.saveDraftsForLog({
+            folderId: selectedFolderId,
+            logId: createdLog.id,
+            field: "weak",
+            drafts: weakCopy,
+            userId: user?.id,
+          }),
+          topicAttachmentService.saveDraftsForLog({
+            folderId: selectedFolderId,
+            logId: createdLog.id,
+            field: "important",
+            drafts: impCopy,
+            userId: user?.id,
+          }),
+        ]).then(() => loadFolderLogAttachments());
+      }
 
       setWatchHours("");
       setWatchMins("");
@@ -314,6 +539,7 @@ export default function LearningHubPage() {
       showToast(t.learningHub.toastFolderDeleted);
     } else if (deleteTarget.type === 'log') {
       deleteLearningLog(deleteTarget.id);
+      void topicAttachmentService.deleteForLog(deleteTarget.id, user?.id).then(() => loadFolderLogAttachments());
       showToast(state.lang === "bn" ? "লগ সফলভাবে মুছে ফেলা হয়েছে" : "Log deleted successfully");
     }
     setDeleteTarget(null);
@@ -673,14 +899,14 @@ export default function LearningHubPage() {
       {/* VIEW 2: SKILL DETAIL INTERFACE                                */}
       {/* ───────────────────────────────────────────────────────────── */}
       {selectedFolderId && activeFolder && (
-        <div className="flex flex-col gap-5 pt-1 sm:pt-2 px-0.5 sm:px-1">
-          {/* Top Bar: Back Button (Left) | Mark Complete, Current Streak, Delete (Right) */}
+        <div className="ff-page-safe-top flex flex-col gap-5">
+          {/* Row 1: Back Arrow (Left) | Mark Complete, Current Streak, Delete (Right) */}
           <div className="flex items-center justify-between gap-3">
             {/* Left: Back Button */}
             <button
               type="button"
               onClick={handleFolderBack}
-              className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer shrink-0"
               aria-label={t.learningHub.backToSkills}
               title={t.learningHub.backToSkills}
             >
@@ -739,12 +965,12 @@ export default function LearningHubPage() {
             </div>
           </div>
 
-          {/* Hero Row: Topic Name & Created Date (Left) | Time Spent Breakdown (Right) */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-1">
-            {/* Left: Topic Name & Creation Date */}
-            <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          {/* Row 2 + Created Date (Fixed & Identical on both tabs — zero jump on switch) */}
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              {/* Left: Topic Title */}
+              <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+                <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground truncate">
                   {activeFolder.name}
                 </h1>
                 {(() => {
@@ -755,7 +981,7 @@ export default function LearningHubPage() {
                     <button
                       type="button"
                       onClick={() => setActiveRoadmapModal(folderRoadmap)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-all cursor-pointer shadow-none"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-all cursor-pointer shadow-none shrink-0"
                       title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmap"}
                     >
                       <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
@@ -766,79 +992,57 @@ export default function LearningHubPage() {
                   );
                 })()}
                 {activeFolder.completed && (
-                  <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium">
+                  <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium shrink-0">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>{t.learningHub.completed}</span>
                   </span>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap">
-                <span>{t.learningHub.created} {new Date(activeFolder.createdAt).toLocaleDateString()}</span>
-                {activeGapDays >= 2 && (
-                  <span className="text-amber-500/90 dark:text-amber-400/90 font-normal text-xs">
-                    • {activeGapDays} {t.learningHub.days} {t.learningHub.inactivityGap}
-                  </span>
-                )}
-              </p>
+
+              {/* Right: Compact Text-Only Toggle ("Time Log" | "PDF"), 36px height, 18px radius */}
+              <div
+                role="tablist"
+                aria-label={state.lang === "bn" ? "টপিক ভিউ" : "Topic view"}
+                className="inline-flex items-center shrink-0 h-[36px] rounded-[18px] p-[3px] bg-slate-200/80 dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.08]"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={folderTab === "logs"}
+                  onClick={() => handleSelectFolderTab("logs")}
+                  className={`h-[30px] px-3 rounded-[15px] text-xs font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
+                    folderTab === "logs"
+                      ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
+                      : "bg-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {state.lang === "bn" ? "সময় লগ" : "Time Log"}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={folderTab === "pages"}
+                  onClick={() => handleSelectFolderTab("pages")}
+                  className={`h-[30px] px-3 rounded-[15px] text-xs font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
+                    folderTab === "pages"
+                      ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
+                      : "bg-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  PDF
+                </button>
+              </div>
             </div>
 
-            {/* Right: Time Breakdown (Total Time Spent, Self Learning, Tuition/Classes) */}
-            <div className="flex items-center gap-5 sm:gap-7 flex-wrap">
-              <div>
-                <span className="text-[11px] font-medium text-muted-foreground block">
-                  {t.learningHub.timeSpent}
+            {/* Under Row 2: Created date in small muted text */}
+            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap">
+              <span>{t.learningHub.created} {new Date(activeFolder.createdAt).toLocaleDateString()}</span>
+              {activeGapDays >= 2 && (
+                <span className="text-amber-500/90 dark:text-amber-400/90 font-normal text-xs">
+                  • {activeGapDays} {t.learningHub.days} {t.learningHub.inactivityGap}
                 </span>
-                <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight block">
-                  {formatHoursMins(activeTotalMins)}
-                </span>
-              </div>
-              <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
-              <div>
-                <span className="text-[11px] font-medium text-muted-foreground block">
-                  {t.learningHub.selfLearning}
-                </span>
-                <span className="text-sm sm:text-base font-bold text-blue-500 dark:text-blue-400 block">
-                  {formatHoursMins(activeTotalPracticeMins)}
-                </span>
-              </div>
-              <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
-              <div>
-                <span className="text-[11px] font-medium text-muted-foreground block">
-                  {t.learningHub.tuition}
-                </span>
-                <span className="text-sm sm:text-base font-bold text-indigo-400 block">
-                  {formatHoursMins(activeTotalWatchMins)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Folder Tabs: Time Log (existing) | Pages (Study Pages) */}
-          <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100/90 dark:bg-white/[0.05] border border-slate-200/70 dark:border-white/[0.08] w-full sm:w-fit">
-            <button
-              type="button"
-              onClick={() => setFolderTab("logs")}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                folderTab === "logs"
-                  ? "bg-white dark:bg-[#1e293b] text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Clock className="w-4 h-4" />
-              <span>{state.lang === "bn" ? "সময় লগ" : "Time Log"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setFolderTab("pages")}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                folderTab === "pages"
-                  ? "bg-white dark:bg-[#1e293b] text-blue-600 dark:text-blue-400 shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <FileStack className="w-4 h-4" />
-              <span>{state.lang === "bn" ? "পেজ" : "Pages"}</span>
-            </button>
+              )}
+            </p>
           </div>
 
           {folderTab === "pages" ? (
@@ -850,8 +1054,39 @@ export default function LearningHubPage() {
               onShowToast={showToast}
             />
           ) : (
-          /* Side-by-Side: Add Daily Log (Left) & Log History (Right) */
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+            <>
+              {/* Time Log Stats (Shown ONLY on Time Log tab) */}
+              <div className="flex items-center gap-5 sm:gap-7 flex-wrap">
+                <div>
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t.learningHub.timeSpent}
+                  </span>
+                  <span className="text-xl sm:text-2xl font-black text-foreground tracking-tight block">
+                    {formatHoursMins(activeTotalMins)}
+                  </span>
+                </div>
+                <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+                <div>
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t.learningHub.selfLearning}
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-blue-500 dark:text-blue-400 block">
+                    {formatHoursMins(activeTotalPracticeMins)}
+                  </span>
+                </div>
+                <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+                <div>
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t.learningHub.tuition}
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-indigo-400 block">
+                    {formatHoursMins(activeTotalWatchMins)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Side-by-Side: Add Daily Log (Left) & Log History (Right) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
             {/* Left: Add Daily Log Form */}
             <div className="rounded-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-5 bg-white dark:bg-[#111827] shadow-none">
               <h2 className="text-xs sm:text-sm font-bold text-foreground mb-3.5 whitespace-nowrap">
@@ -971,34 +1206,112 @@ export default function LearningHubPage() {
                   />
                 </div>
 
-                {/* Field 3 & 4: Weak Topics & Important Topics */}
+                {/* Field 3 & 4: Weak Topics & Important Topics (with Part 10 local attachments) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Weak Topics */}
+                  {/* Weak Topics + Camera attach button */}
                   <div>
                     <label className="block text-xs font-medium mb-1.5 text-muted-foreground">
                       {t.learningHub.weakTopics}
                     </label>
-                    <input
-                      type="text"
-                      value={blockers}
-                      onChange={(e) => setBlockers(e.target.value)}
-                      placeholder={t.learningHub.weakTopicsPlaceholder}
-                      className="input-field w-full text-sm py-2 px-3 shadow-none"
-                    />
+                    <div className="relative flex items-center">
+                      <input
+                        type="text"
+                        value={blockers}
+                        onChange={(e) => setBlockers(e.target.value)}
+                        placeholder={t.learningHub.weakTopicsPlaceholder}
+                        className="input-field w-full text-sm py-2 pl-3 pr-11 shadow-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAttachSheetField("weak")}
+                        aria-label={state.lang === "bn" ? "দুর্বল টপিকে ফাইল যোগ করুন" : "Attach to Weak Topics"}
+                        className="absolute right-0 inline-flex items-center justify-center w-11 h-11 rounded-xl text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <Camera className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {weakDraftAttachments.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap mt-2">
+                        {weakDraftAttachments.map((item) => (
+                          <div key={item.tempId} className="relative">
+                            {item.isImage && item.previewUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.previewUrl}
+                                alt={item.fileName}
+                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-white/10"
+                              />
+                            ) : (
+                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/[0.06] flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{item.fileName}</span>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeDraftAttachment("weak", item.tempId)}
+                              aria-label="Remove attachment"
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] flex items-center justify-center cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  {/* Important Topics */}
+                  {/* Important Topics + Paperclip attach button */}
                   <div>
                     <label className="block text-xs font-medium mb-1.5 text-muted-foreground">
                       {t.learningHub.importantTopics}
                     </label>
-                    <input
-                      type="text"
-                      value={importantTopics}
-                      onChange={(e) => setImportantTopics(e.target.value)}
-                      placeholder={t.learningHub.importantTopicsPlaceholder}
-                      className="input-field w-full text-sm py-2 px-3 shadow-none"
-                    />
+                    <div className="relative flex items-center">
+                      <input
+                        type="text"
+                        value={importantTopics}
+                        onChange={(e) => setImportantTopics(e.target.value)}
+                        placeholder={t.learningHub.importantTopicsPlaceholder}
+                        className="input-field w-full text-sm py-2 pl-3 pr-11 shadow-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setAttachSheetField("important")}
+                        aria-label={state.lang === "bn" ? "গুরুত্বপূর্ণ টপিকে ফাইল যোগ করুন" : "Attach to Important Topics"}
+                        className="absolute right-0 inline-flex items-center justify-center w-11 h-11 rounded-xl text-muted-foreground hover:text-foreground cursor-pointer"
+                      >
+                        <Paperclip className="w-4 h-4" />
+                      </button>
+                    </div>
+                    {importantDraftAttachments.length > 0 && (
+                      <div className="flex items-center gap-2 flex-wrap mt-2">
+                        {importantDraftAttachments.map((item) => (
+                          <div key={item.tempId} className="relative">
+                            {item.isImage && item.previewUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.previewUrl}
+                                alt={item.fileName}
+                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-white/10"
+                              />
+                            ) : (
+                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/[0.06] flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                                <span className="truncate">{item.fileName}</span>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeDraftAttachment("important", item.tempId)}
+                              aria-label="Remove attachment"
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] flex items-center justify-center cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1107,37 +1420,121 @@ export default function LearningHubPage() {
                         )}
                       </div>
 
-                      {/* Weak Topics & Important Topics */}
-                      {(log.blockers || log.importantTopics) && (
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          {log.blockers && (
-                            <div className="flex-1 border-l-2 border-rose-500/70 pl-2.5 py-1 bg-rose-500/[0.08] dark:bg-rose-500/[0.12] rounded-r-lg">
-                              <p className="text-[10.5px] font-bold text-rose-600 dark:text-rose-300 mb-0.5 flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                                {t.learningHub.weakTopicsLabel}
-                              </p>
-                              <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
-                                {log.blockers.split(/[,;\n]+/).map((b, i) => (
-                                  <li key={i} className="leading-relaxed">{b.trim()}</li>
-                                ))}
-                              </ul>
+                      {/* Weak Topics & Important Topics (with Part 10 compact thumbnails max 3 + "+N" & file chips) */}
+                      {(() => {
+                        const attGroup = logAttachmentsMap[log.id];
+                        const weakAtts = attGroup?.weak || [];
+                        const impAtts = attGroup?.important || [];
+                        const showWeak = Boolean(log.blockers) || weakAtts.length > 0;
+                        const showImp = Boolean(log.importantTopics) || impAtts.length > 0;
+                        if (!showWeak && !showImp) return null;
+
+                        const renderAttStrip = (atts: SavedTopicAttachment[]) => {
+                          if (atts.length === 0) return null;
+                          const imgs = atts.filter((a) => a.isImage);
+                          const files = atts.filter((a) => !a.isImage);
+                          const visibleImgs = imgs.slice(0, 3);
+                          const extraImgCount = imgs.length - visibleImgs.length;
+
+                          return (
+                            <div className="mt-2 space-y-1.5">
+                              {imgs.length > 0 && (
+                                <div className="flex items-center gap-1.5">
+                                  {visibleImgs.map((img, i) => {
+                                    const url = savedAttachmentUrlMap.get(img.id);
+                                    return (
+                                      <button
+                                        key={img.id}
+                                        type="button"
+                                        onClick={() => setViewerImages({ images: imgs, index: i })}
+                                        className="w-12 h-12 rounded-lg overflow-hidden border border-black/10 dark:border-white/15 shrink-0 cursor-pointer active:scale-95 transition-transform"
+                                      >
+                                        {url && (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img
+                                            src={url}
+                                            alt={img.fileName}
+                                            className="w-full h-full object-cover"
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                  {extraImgCount > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setViewerImages({ images: imgs, index: 3 })}
+                                      className="w-12 h-12 rounded-lg bg-black/10 dark:bg-white/10 text-xs font-bold text-foreground flex items-center justify-center shrink-0 cursor-pointer"
+                                    >
+                                      +{extraImgCount}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              {files.length > 0 && (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {files.map((f) => {
+                                    const ext =
+                                      f.fileName.split(".").pop()?.toUpperCase().slice(0, 5) ||
+                                      "FILE";
+                                    return (
+                                      <button
+                                        key={f.id}
+                                        type="button"
+                                        onClick={() => void openAttachmentWithSystemApp(f)}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 dark:bg-white/10 border border-black/10 dark:border-white/10 text-[11px] font-medium text-foreground max-w-[180px] cursor-pointer"
+                                      >
+                                        <FileText className="w-3 h-3 shrink-0 text-muted-foreground" />
+                                        <span className="truncate">{f.fileName}</span>
+                                        <span className="text-[9px] font-bold text-muted-foreground shrink-0">
+                                          {ext}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                          {log.importantTopics && (
-                            <div className="flex-1 border-l-2 border-amber-500/70 pl-2.5 py-1 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] rounded-r-lg">
-                              <p className="text-[10.5px] font-bold text-amber-600 dark:text-amber-300 mb-0.5 flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                                {t.learningHub.importantTopicsLabel}
-                              </p>
-                              <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
-                                {log.importantTopics.split(/[,;\n]+/).map((it, i) => (
-                                  <li key={i} className="leading-relaxed">{it.trim()}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                          );
+                        };
+
+                        return (
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            {showWeak && (
+                              <div className="flex-1 border-l-2 border-rose-500/70 pl-2.5 py-1 bg-rose-500/[0.08] dark:bg-rose-500/[0.12] rounded-r-lg">
+                                <p className="text-[10.5px] font-bold text-rose-600 dark:text-rose-300 mb-0.5 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                                  {t.learningHub.weakTopicsLabel}
+                                </p>
+                                {log.blockers && (
+                                  <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                                    {log.blockers.split(/[,;\n]+/).map((b, i) => (
+                                      <li key={i} className="leading-relaxed">{b.trim()}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                                {renderAttStrip(weakAtts)}
+                              </div>
+                            )}
+                            {showImp && (
+                              <div className="flex-1 border-l-2 border-amber-500/70 pl-2.5 py-1 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] rounded-r-lg">
+                                <p className="text-[10.5px] font-bold text-amber-600 dark:text-amber-300 mb-0.5 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                                  {t.learningHub.importantTopicsLabel}
+                                </p>
+                                {log.importantTopics && (
+                                  <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                                    {log.importantTopics.split(/[,;\n]+/).map((it, i) => (
+                                      <li key={i} className="leading-relaxed">{it.trim()}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                                {renderAttStrip(impAtts)}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
 
@@ -1157,6 +1554,7 @@ export default function LearningHubPage() {
               )}
             </div>
           </div>
+          </>
           )}
         </div>
       )}
@@ -1164,6 +1562,116 @@ export default function LearningHubPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {/* MODAL 1: CREATE NEW SKILL MODAL                               */}
       {/* ───────────────────────────────────────────────────────────── */}
+      {/* Hidden Web File Inputs for Part 10 Topic Attachments */}
+      <input
+        ref={attachCameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = "";
+          if (files.length > 0) {
+            appendDraftAttachments(
+              pendingAttachFieldRef.current,
+              files.map((f) => ({ blob: f, name: f.name, type: f.type }))
+            );
+          }
+        }}
+      />
+      <input
+        ref={attachGalleryInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = "";
+          if (files.length > 0) {
+            appendDraftAttachments(
+              pendingAttachFieldRef.current,
+              files.map((f) => ({ blob: f, name: f.name, type: f.type }))
+            );
+          }
+        }}
+      />
+      <input
+        ref={attachFileInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,.txt,.csv,.ppt,.pptx,.xls,.xlsx,image/*,application/pdf"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = "";
+          if (files.length > 0) {
+            appendDraftAttachments(
+              pendingAttachFieldRef.current,
+              files.map((f) => ({ blob: f, name: f.name, type: f.type }))
+            );
+          }
+        }}
+      />
+
+      {/* Part 10 Shared Attach Sheet: Camera / Gallery / File */}
+      {mounted &&
+        attachSheetField &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
+            style={{ paddingTop: "var(--page-safe-top)" }}
+            onClick={() => setAttachSheetField(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-2.5"
+            >
+              <button
+                type="button"
+                onClick={handleAttachCamera}
+                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+              >
+                <Camera className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-base font-semibold text-foreground">
+                  {state.lang === "bn" ? "ক্যামেরা" : "Camera"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAttachGallery}
+                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+              >
+                <ImageIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="text-base font-semibold text-foreground">
+                  {state.lang === "bn" ? "গ্যালারি" : "Gallery"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAttachFile}
+                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+              >
+                <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="text-base font-semibold text-foreground">
+                  {state.lang === "bn" ? "ফাইল" : "File"}
+                </span>
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Part 10 Fullscreen Swipe Viewer for Saved Weak/Important Image Attachments */}
+      {viewerImages && (
+        <TopicAttachmentViewer
+          images={viewerImages.images}
+          initialIndex={viewerImages.index}
+          lang={state.lang === "bn" ? "bn" : "en"}
+          onClose={() => setViewerImages(null)}
+        />
+      )}
       {mounted &&
         isCreateModalOpen &&
         createPortal(

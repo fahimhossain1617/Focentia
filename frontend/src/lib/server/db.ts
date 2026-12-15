@@ -1937,4 +1937,69 @@ export async function dbGetSharedNote(shareId: string) {
   };
 }
 
+// ==================== E2EE STUDY PAGE SHARES (PART 9) ====================
+
+let studyPageSharesTableEnsured = false;
+async function ensureStudyPageSharesTable() {
+  if (studyPageSharesTableEnsured) return;
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS public.study_page_shares (
+        id TEXT PRIMARY KEY,
+        user_id UUID NOT NULL,
+        storage_path TEXT NOT NULL,
+        page_count INTEGER NOT NULL CHECK (page_count >= 1 AND page_count <= 30),
+        size_bytes INTEGER NOT NULL CHECK (size_bytes >= 1 AND size_bytes <= 26214400),
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_study_page_shares_user_id ON public.study_page_shares (user_id);
+      CREATE INDEX IF NOT EXISTS idx_study_page_shares_expires_at ON public.study_page_shares (expires_at);
+    `);
+    studyPageSharesTableEnsured = true;
+  } catch (e) {
+    console.warn('[db] Failed to ensure study_page_shares table:', e);
+  }
+}
+
+export async function dbCreateStudyPageShare(params: {
+  id: string;
+  userId: string;
+  storagePath: string;
+  pageCount: number;
+  sizeBytes: number;
+  expiresAt: string;
+}) {
+  await ensureStudyPageSharesTable();
+  const res = await pool.query(
+    `INSERT INTO public.study_page_shares (id, user_id, storage_path, page_count, size_bytes, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, user_id, storage_path, page_count, size_bytes, expires_at, created_at;`,
+    [params.id, params.userId, params.storagePath, params.pageCount, params.sizeBytes, params.expiresAt]
+  );
+  return res.rows[0];
+}
+
+export async function dbGetStudyPageShare(id: string) {
+  await ensureStudyPageSharesTable();
+  const res = await pool.query(
+    `SELECT id, user_id, storage_path, page_count, size_bytes, expires_at, created_at
+     FROM public.study_page_shares
+     WHERE id = $1;`,
+    [id]
+  );
+  return res.rows[0] || null;
+}
+
+export async function dbDeleteStudyPageShare(id: string, userId: string) {
+  await ensureStudyPageSharesTable();
+  const res = await pool.query(
+    `DELETE FROM public.study_page_shares
+     WHERE id = $1 AND user_id = $2
+     RETURNING id, storage_path;`,
+    [id, userId]
+  );
+  return res.rows[0] || null;
+}
+
 

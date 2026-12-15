@@ -44,9 +44,10 @@ export default function DiarySearchModal({
 
   return (
     <div 
-      className={`fixed inset-0 z-50 flex items-start justify-center p-4 pt-16 sm:pt-24 bg-black/60 backdrop-blur-sm ${
+      className={`fixed inset-0 z-50 flex items-start justify-center px-4 pb-4 sm:pt-24 bg-black/60 backdrop-blur-sm ${
         isExiting ? "motion-exit-fade" : "motion-overlay"
       }`}
+      style={{ paddingTop: "calc(var(--page-safe-top) + 12px)" }}
       onClick={onClose}
     >
       <div

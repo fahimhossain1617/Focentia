@@ -648,9 +648,9 @@ export default function NoteEditorView({
 
       {/* Header */}
       <header
-        className="note-editor-screen__header sticky top-0 z-50 flex items-center justify-between gap-3 px-4 sm:px-6 mb-2"
+        className="note-editor-screen__header sticky top-0 z-50 flex items-center justify-between gap-3 mb-2"
         style={{
-          paddingTop: "calc(8px + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
+          paddingTop: "var(--page-safe-top)",
           paddingBottom: "8px",
           minHeight: "calc(56px + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
         }}

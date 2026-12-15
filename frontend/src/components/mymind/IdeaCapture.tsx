@@ -54,7 +54,7 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
   const setCurrentVal = step === 1 ? setIdea : step === 2 ? setInteresting : step === 3 ? setWhoFor : step === 4 ? setProblem : setNextStep;
 
   return (
-    <div className="motion-page max-w-2xl mx-auto py-10 min-h-[70vh] flex flex-col">
+    <div className="motion-page ff-page-safe-top max-w-2xl mx-auto pb-10 min-h-[70vh] flex flex-col">
       <div className="flex items-center justify-between mb-8">
         <button 
           type="button"

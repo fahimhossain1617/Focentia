@@ -53,7 +53,7 @@ export default function SocialTimeConsentModal({
     <div
       className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm"
       style={{
-        paddingTop: "var(--safe-area-top, env(safe-area-inset-top, 0px))",
+        paddingTop: "var(--page-safe-top)",
       }}
       role="dialog"
       aria-modal="true"

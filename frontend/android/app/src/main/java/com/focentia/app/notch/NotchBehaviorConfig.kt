@@ -12,24 +12,29 @@ object NotchBehaviorConfig {
     // -------------------------------------------------------------------------
     // 1. Temporary Social Usage Chip
     // -------------------------------------------------------------------------
-    /** How long the usage chip (e.g. "YT 1m", "YT 2h 10m") stays visible (5-10s range). */
-    const val USAGE_CHIP_DISPLAY_MS = 6_000L
+    /** How long the usage chip (e.g. "YT 1m", "YT 2h 10m") stays visible (10-20s range). */
+    const val USAGE_CHIP_DISPLAY_MS = 12_000L
 
     /** Quick app-switch debounce: re-entering the same social app within this window won't spam the chip. */
     const val USAGE_CHIP_REENTRY_DEBOUNCE_MS = 12_000L
 
-    /** Periodic re-show interval while staying continuously inside a tracked social app. */
-    const val USAGE_CHIP_RESHOW_INTERVAL_MS = 10L * 60_000L
+    /** Periodic re-show interval while staying continuously inside a tracked social app (10-20 min). */
+    const val USAGE_CHIP_RESHOW_MIN_MS = 10L * 60_000L
+    const val USAGE_CHIP_RESHOW_MAX_MS = 20L * 60_000L
+    const val USAGE_CHIP_RESHOW_INTERVAL_MS = USAGE_CHIP_RESHOW_MIN_MS
 
     // -------------------------------------------------------------------------
     // 2. Glory Social Usage Mood Thresholds (Daily Totals)
     //    Rule: effectiveMinutes = maxOf(currentPlatformTodayMinutes, combinedSocialTodayMinutes)
     // -------------------------------------------------------------------------
-    /** Under 3 hours (< 180m): normal relaxed face (IDLE). 3h to <5h: slightly tired/worried (WORRIED). */
+    /** Under 3 hours (< 180m): calm, caring, happy face. 3h to <4.5h: strong cute-angry face with wide stern eyes. */
     const val USAGE_MOOD_WORRIED_MINUTES = 180
 
-    /** 5 hours and above (>= 300m): subtle cute-angry caring-older-brother face (CUTE_ANGRY). */
-    const val USAGE_MOOD_CUTE_ANGRY_MINUTES = 300
+    /** 4.5-5h+ (>= 270m): clearly stronger reaction, shown firmly during chip/message, then reverts. */
+    const val USAGE_MOOD_CUTE_ANGRY_MINUTES = 270
+
+    /** Safety timeout so any temporary Glory face reaction ALWAYS reverts to normal. */
+    const val TEMP_FACE_SAFETY_TIMEOUT_MS = 24_000L
 
     // -------------------------------------------------------------------------
     // 3. Water Reminder Interval (Randomized 30-40 minutes)
@@ -39,19 +44,19 @@ object NotchBehaviorConfig {
     const val WATER_MIN_GAP_FROM_OTHER_MS = 2L * 60_000L
 
     // -------------------------------------------------------------------------
-    // 4. Central Notch Message Queue (Minimum Display Time)
+    // 4. Central Notch Message Queue (Minimum Display Time >= 10s)
     // -------------------------------------------------------------------------
-    /** Absolute minimum visible duration for EVERY notch message (no 1-2s flashes). */
-    const val MIN_MESSAGE_DISPLAY_MS = 5_000L
+    /** Absolute minimum visible duration for EVERY notch message & temporary face reaction (10s). */
+    const val MIN_MESSAGE_DISPLAY_MS = 10_000L
 
-    /** Default comfortable reading hold for standard short messages. */
-    const val DEFAULT_MESSAGE_DISPLAY_MS = 5_500L
+    /** Default comfortable reading hold for standard short messages (10-12s typical). */
+    const val DEFAULT_MESSAGE_DISPLAY_MS = 11_000L
 
-    /** Cap for word-count-extended reading duration so long lines still clear cleanly. */
-    const val MAX_MESSAGE_DISPLAY_MS = 10_000L
+    /** Cap for word-count-extended reading duration and 10-20s usage chips. */
+    const val MAX_MESSAGE_DISPLAY_MS = 20_000L
 
-    /** Longer texts add ~1s per 5-6 words (never below MIN_MESSAGE_DISPLAY_MS). */
-    const val WORDS_PER_SECOND_READING = 5.5
+    /** Longer texts add ~1s per ~3 words (never below MIN_MESSAGE_DISPLAY_MS). */
+    const val WORDS_PER_SECOND_READING = 3.0
 
     /** Default max queue TTL before an unshown low-priority queued message expires. */
     const val DEFAULT_QUEUE_TTL_MS = 45_000L
@@ -91,8 +96,14 @@ object NotchBehaviorConfig {
     const val DIZZY_ACTION_DURATION_MS = 2_000L
 
     // -------------------------------------------------------------------------
-    // 6. Time-of-Day Greetings & Long Phone Use Check-Ins
+    // 6. Time-of-Day Greetings, Idle Side Text & Long Phone Use Check-Ins
     // -------------------------------------------------------------------------
+    /** Idle side-text conversation: first ~1m after idle begins, then every 2-3m (never > 3m). */
+    const val SIDE_TEXT_FIRST_DELAY_MS = 60_000L
+    const val SIDE_TEXT_MIN_INTERVAL_MS = 2L * 60_000L
+    const val SIDE_TEXT_MAX_INTERVAL_MS = 3L * 60_000L
+    const val SIDE_TEXT_MIN_GAP_FROM_OTHER_MS = 30_000L
+
     /** Morning greeting window: 05:00 to 10:59 local time (once per day on unlock). */
     const val MORNING_START_HOUR = 5
     const val MORNING_END_HOUR_EXCLUSIVE = 11
@@ -106,11 +117,22 @@ object NotchBehaviorConfig {
     /** Continuous screen-on counter resets after a real screen-off break of 15+ minutes. */
     const val LONG_USE_BREAK_RESET_MS = 15L * 60_000L
 
-    /** Caring long-use check-in base thresholds (~3h and ~4h, with small random jitter). */
+    /** Caring long-use check-in: first after 30-45m continuous use, then growing jitter gaps. */
+    const val LONG_USE_FIRST_MIN_MS = 30L * 60_000L
+    const val LONG_USE_FIRST_MAX_MS = 45L * 60_000L
+    const val LONG_USE_GAP_STEP1_MIN_MS = 40L * 60_000L
+    const val LONG_USE_GAP_STEP1_MAX_MS = 55L * 60_000L
+    const val LONG_USE_GAP_STEP2_MIN_MS = 55L * 60_000L
+    const val LONG_USE_GAP_STEP2_MAX_MS = 75L * 60_000L
+    const val LONG_USE_GAP_STEP3_MIN_MS = 75L * 60_000L
+    const val LONG_USE_GAP_STEP3_MAX_MS = 100L * 60_000L
+    const val LONG_USE_STRONG_THRESHOLD_MS = 180L * 60_000L
+    const val LONG_USE_HOURLY_CAP_WINDOW_MS = 60L * 60_000L
+    const val LONG_USE_MAX_PER_HOUR = 1
+    const val MAX_LONG_USE_ALERTS_PER_DAY = 6
     const val LONG_USE_FIRST_BASE_MS = 180L * 60_000L
     const val LONG_USE_SECOND_BASE_MS = 240L * 60_000L
     const val LONG_USE_JITTER_MS = 8L * 60_000L
-    const val MAX_LONG_USE_ALERTS_PER_DAY = 2
 
     // -------------------------------------------------------------------------
     // 7. Gaze ("Looking at You")

@@ -9,11 +9,15 @@ import {
   notchBridge,
   readLiveAccentHex,
   resolveEffectiveThemeMode,
+  resolveNotchAppearanceTheme,
 } from "./notchBridge";
+import { NotchPreviewCard } from "./NotchPreviewCard";
 import { getNotchStrings } from "./notchStrings";
 import {
   createDefaultNotchConfig,
+  type NotchAppearanceMode,
   type NotchConfig,
+  type NotchDisplayMetrics,
   type NotchPermissionStatus,
   type NotchPillSize,
 } from "./types";
@@ -99,16 +103,21 @@ export default function NotchSettingsPage() {
   });
   const [isLoaded, setIsLoaded] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [displayMetrics, setDisplayMetrics] = useState<NotchDisplayMetrics | null>(null);
+  const [debugTapCount, setDebugTapCount] = useState(0);
+  const [showDebugTools, setShowDebugTools] = useState(false);
 
   const refreshState = useCallback(async () => {
     if (!isAndroid) return;
-    const [cfg, p] = await Promise.all([
+    const [cfg, p, dm] = await Promise.all([
       notchBridge.getConfig(),
       notchBridge.getPermissions(),
+      notchBridge.getDisplayMetrics(),
     ]);
     const nextCfg: NotchConfig = {
       ...createDefaultNotchConfig(),
       ...cfg,
+      appearanceMode: cfg.appearanceMode || "follow",
       language: isBn ? "bn" : "en",
       accentHex: readLiveAccentHex(state.theme?.mode),
       themeMode: resolveEffectiveThemeMode(state.theme?.mode),
@@ -116,6 +125,7 @@ export default function NotchSettingsPage() {
     setConfig(nextCfg);
     setCityInput(nextCfg.weatherCity || "");
     setPerms(p);
+    if (dm) setDisplayMetrics(dm);
     setIsLoaded(true);
   }, [isAndroid, isBn, state.theme?.mode]);
 
@@ -225,36 +235,66 @@ export default function NotchSettingsPage() {
   }
 
   const accent = readLiveAccentHex(state.theme?.mode);
-  const isDarkPreview = resolvedTheme === "dark";
+  const effectiveNotchTheme = resolveNotchAppearanceTheme(
+    config.appearanceMode,
+    state.theme?.mode
+  );
+  const isDarkPreview = effectiveNotchTheme === "dark";
   const normalizedSize: NotchPillSize =
     config.pillSize === "large" ? "high" : config.pillSize;
-  const pillHeightClass =
-    normalizedSize === "high"
-      ? "h-[46px] min-w-[190px] px-5 text-[14.5px]"
-      : normalizedSize === "medium"
-        ? "h-[41px] min-w-[168px] px-4 text-[13.5px]"
-        : normalizedSize === "low"
-          ? "h-[32px] min-w-[128px] px-3 text-[12px]"
-          : "h-[36px] min-w-[148px] px-3.5 text-[12.8px]";
-  const glorySizeClass =
-    normalizedSize === "high"
-      ? "w-[34px] h-[34px]"
-      : normalizedSize === "medium"
-        ? "w-[30px] h-[30px]"
-        : normalizedSize === "low"
-          ? "w-[23px] h-[23px]"
-          : "w-[26px] h-[26px]";
 
   return (
     <div className="space-y-6 pb-8">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+        <h1
+          onClick={() => {
+            if (!displayMetrics?.isDebugBuild) return;
+            const next = debugTapCount + 1;
+            setDebugTapCount(next);
+            if (next >= 5) {
+              setShowDebugTools((v) => !v);
+              setDebugTapCount(0);
+            }
+          }}
+          className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight"
+        >
           {S.pageTitle}
         </h1>
         <p className="text-sm text-[var(--color-text-secondary)] mt-1">
           {S.pageDesc}
         </p>
       </div>
+
+      {displayMetrics?.isDebugBuild && showDebugTools && (
+        <div className="p-3 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            Debug Preview (Disabled in Release)
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ["juggling", "Juggling"],
+              ["typing", "Typing"],
+              ["yawn", "Yawn"],
+              ["peek", "Peek"],
+              ["hum", "Hum"],
+              ["drift", "Drift"],
+              ["side_text", "Side Text"],
+              ["chip_3h", "3h Angry"],
+              ["chip_5h", "5h Firm"],
+              ["chip_reset", "Reset"],
+            ].map(([act, label]) => (
+              <button
+                key={act}
+                type="button"
+                onClick={() => void notchBridge.debugPreview(act)}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] cursor-pointer"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Main Switch */}
       <div className="py-4 border-y border-[var(--color-border-subtle)] flex items-center justify-between gap-4 min-h-[56px]">
@@ -293,52 +333,15 @@ export default function NotchSettingsPage() {
           </button>
         </div>
 
-        {/* Live theme-matched phone-top preview */}
-        <div
-          aria-hidden="true"
-          className={`relative h-28 rounded-2xl border border-[var(--color-border-subtle)] overflow-hidden flex flex-col items-center ${
-            isDarkPreview
-              ? "bg-gradient-to-b from-slate-900 to-slate-950"
-              : "bg-gradient-to-b from-sky-100 to-slate-100"
-          }`}
-        >
-          <div
-            className={`w-full px-4 pt-1.5 flex items-center justify-between text-[10px] ${
-              isDarkPreview ? "text-white/60" : "text-slate-600"
-            }`}
-          >
-            <span>9:41</span>
-            <span className="w-2.5 h-2.5 rounded-full bg-black border border-white/15" />
-            <span>84%</span>
-          </div>
-          <div
-            className={`transition-all duration-150 flex items-center justify-center gap-2 rounded-full font-medium shadow-md backdrop-blur-md ${pillHeightClass} ${
-              isDarkPreview
-                ? "bg-[#0F1729]/90 border border-white/15 text-[#F5F7FA]"
-                : "bg-[#F3F7FC]/95 border border-white text-[#111827]"
-            }`}
-            style={{
-              marginTop: `${Math.max(2, Math.min(28, 6 + config.verticalOffsetDp * 0.5))}px`,
-            }}
-          >
-            {config.showGlory && (
-              <span
-                className={`${glorySizeClass} rounded-full bg-slate-100 inline-flex items-center justify-center shrink-0 border border-slate-300/70`}
-                style={{
-                  boxShadow: config.showFocusTimer
-                    ? `0 0 0 1.5px ${accent}`
-                    : undefined,
-                }}
-              >
-                <span className="w-1 h-1 rounded-full bg-slate-900 mr-0.5" />
-                <span className="w-1 h-1 rounded-full bg-slate-900" />
-              </span>
-            )}
-            <span className="whitespace-nowrap">
-              {config.showFocusTimer ? "24:15" : "FB 12m"}
-            </span>
-          </div>
-        </div>
+        {/* Live scaled exact replica of the real Notch + camera cutout */}
+        <NotchPreviewCard
+          config={config}
+          isDarkNotch={isDarkPreview}
+          accentHex={accent}
+          isBn={isBn}
+          strings={S}
+          displayMetrics={displayMetrics}
+        />
 
         {/* Pill Size Segmented Selector (4 clearly distinct presets: Low / Small / Medium / High) */}
         <div className="grid grid-cols-4 gap-2">
@@ -456,11 +459,57 @@ export default function NotchSettingsPage() {
         </p>
       </section>
 
-      {/* Feature Toggles */}
+      {/* Feature Toggles & Notch Appearance */}
       <section className="space-y-1 pb-5 border-b border-[var(--color-border-subtle)]">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)] pb-2">
           {S.sectionAppearance}
         </h2>
+
+        {/* Notch Appearance 3-option Segmented Control */}
+        <div className="py-3.5 space-y-2.5 border-b border-[var(--color-border-subtle)]">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[var(--color-text-primary)]">
+              {S.appearanceTitle}
+            </p>
+            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+              {S.appearanceDesc}
+            </p>
+          </div>
+          <div
+            role="radiogroup"
+            aria-label={S.appearanceTitle}
+            className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)]"
+          >
+            {(
+              [
+                ["follow", S.appearanceFollow],
+                ["light", S.appearanceLight],
+                ["dark", S.appearanceDark],
+              ] as [NotchAppearanceMode, string][]
+            ).map(([modeKey, label]) => {
+              const active = (config.appearanceMode || "follow") === modeKey;
+              return (
+                <button
+                  key={modeKey}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    void hapticSelection();
+                    void commitConfig({ ...config, appearanceMode: modeKey });
+                  }}
+                  className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[var(--color-accent)] text-white shadow-sm"
+                      : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div className="divide-y divide-[var(--color-border-subtle)]">
           <div className="py-3.5 flex items-center justify-between gap-4 min-h-[56px]">

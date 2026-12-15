@@ -4,7 +4,9 @@ import {
   createDefaultNotchConfig,
   createDefaultNotchFocusState,
   type NotchActionItem,
+  type NotchAppearanceMode,
   type NotchConfig,
+  type NotchDisplayMetrics,
   type NotchFocusState,
   type NotchHistoryItem,
   type NotchPermissionStatus,
@@ -33,6 +35,15 @@ export function resolveEffectiveThemeMode(
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
   return "light";
+}
+
+export function resolveNotchAppearanceTheme(
+  appearanceMode: NotchAppearanceMode | undefined,
+  appThemeMode?: "dark" | "light" | "system"
+): "light" | "dark" {
+  if (appearanceMode === "light") return "light";
+  if (appearanceMode === "dark") return "dark";
+  return resolveEffectiveThemeMode(appThemeMode);
 }
 
 export function readLiveAccentHex(themeMode?: "dark" | "light" | "system"): string {
@@ -227,6 +238,25 @@ export const notchBridge = {
       await MediaNotch.setGazeHint({ gaze });
     } catch {
       // Ignore bridge error
+    }
+  },
+
+  async getDisplayMetrics(): Promise<NotchDisplayMetrics | null> {
+    if (!isAndroidNotchSupported()) return null;
+    try {
+      return await MediaNotch.getDisplayMetrics();
+    } catch {
+      return null;
+    }
+  },
+
+  async debugPreview(action?: string, fakeUsageMinutes?: number): Promise<boolean> {
+    if (!isAndroidNotchSupported()) return false;
+    try {
+      const res = await MediaNotch.debugPreview({ action, fakeUsageMinutes });
+      return Boolean(res?.ok);
+    } catch {
+      return false;
     }
   },
 

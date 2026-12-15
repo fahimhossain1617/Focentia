@@ -1,5 +1,73 @@
 export type NotchPillSize = "low" | "small" | "medium" | "high" | "large";
 export type NotchThemeMode = "light" | "dark";
+export type NotchAppearanceMode = "follow" | "light" | "dark";
+
+export interface NotchPillSpec {
+  heightDp: number;
+  idleMinWidthDp: number;
+  activeMinWidthDp: number;
+  glorySizeDp: number;
+  textSp: number;
+  padStartDp: number;
+  padEndDp: number;
+  topGrowOffsetDp: number;
+}
+
+/** Exact 1:1 mirror of `NotchPillDimensions` in Android `NotchModels.kt`. */
+export const NOTCH_PILL_SPECS: Record<"low" | "small" | "medium" | "high", NotchPillSpec> = {
+  low: {
+    heightDp: 32,
+    idleMinWidthDp: 96,
+    activeMinWidthDp: 128,
+    glorySizeDp: 24,
+    textSp: 12.0,
+    padStartDp: 12,
+    padEndDp: 14,
+    topGrowOffsetDp: 2,
+  },
+  small: {
+    heightDp: 36,
+    idleMinWidthDp: 112,
+    activeMinWidthDp: 148,
+    glorySizeDp: 27,
+    textSp: 12.8,
+    padStartDp: 14,
+    padEndDp: 16,
+    topGrowOffsetDp: 4,
+  },
+  medium: {
+    heightDp: 41,
+    idleMinWidthDp: 128,
+    activeMinWidthDp: 168,
+    glorySizeDp: 31,
+    textSp: 13.8,
+    padStartDp: 16,
+    padEndDp: 18,
+    topGrowOffsetDp: 6,
+  },
+  high: {
+    heightDp: 46,
+    idleMinWidthDp: 146,
+    activeMinWidthDp: 190,
+    glorySizeDp: 35,
+    textSp: 14.8,
+    padStartDp: 18,
+    padEndDp: 20,
+    topGrowOffsetDp: 8,
+  },
+};
+
+export interface NotchDisplayMetrics {
+  screenWidthDp: number;
+  statusBarHeightDp: number;
+  cutoutSafeTopDp: number;
+  hasCutout: boolean;
+  cutoutLeftDp: number;
+  cutoutTopDp: number;
+  cutoutRightDp: number;
+  cutoutBottomDp: number;
+  isDebugBuild: boolean;
+}
 
 export interface NotchConfig {
   enabled: boolean;
@@ -11,6 +79,7 @@ export interface NotchConfig {
   language: "en" | "bn";
   accentHex: string;
   themeMode: NotchThemeMode;
+  appearanceMode: NotchAppearanceMode;
   pillSize: NotchPillSize;
   weatherCity: string;
   weatherLat?: number;
@@ -99,6 +168,7 @@ export function createDefaultNotchConfig(): NotchConfig {
     language: "en",
     accentHex: "#5B8DEF",
     themeMode: "light",
+    appearanceMode: "follow",
     pillSize: "small",
     weatherCity: "Dhaka",
     weatherLat: 23.8103,

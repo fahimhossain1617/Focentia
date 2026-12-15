@@ -77,9 +77,9 @@ class NotchMessageQueue {
         val wordCount = text.trim()
             .split(Regex("\\s+"))
             .count { it.isNotEmpty() }
-        // Base 3s + ~1s per 5.5 words so >11-word messages comfortably exceed 5s, never below 5s
+        // Base 8.5s + ~1s per ~3 words so longer lines comfortably exceed 10s, never below MIN_MESSAGE_DISPLAY_MS
         val wordBasedMs = if (wordCount > 0) {
-            3_000L + ceil(wordCount / NotchBehaviorConfig.WORDS_PER_SECOND_READING).toLong() * 1_000L
+            8_500L + ceil(wordCount / NotchBehaviorConfig.WORDS_PER_SECOND_READING).toLong() * 1_000L
         } else {
             0L
         }

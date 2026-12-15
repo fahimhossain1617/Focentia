@@ -12,8 +12,10 @@ data class NotchConfig(
     val verticalOffsetDp: Int = 4,
     val language: String = "en",
     val accentHex: String = "#5B8DEF",
-    /** "light" | "dark" */
+    /** "light" | "dark" (resolved app theme) */
     val themeMode: String = "light",
+    /** "follow" | "light" | "dark" */
+    val appearanceMode: String = APPEARANCE_FOLLOW,
     /** "low" | "small" | "medium" | "high" (legacy "large" maps to "high") */
     val pillSize: String = PILL_SIZE_SMALL,
     val weatherCity: String = DEFAULT_WEATHER_CITY,
@@ -29,6 +31,9 @@ data class NotchConfig(
         const val PILL_SIZE_HIGH = "high"
         /** Legacy alias preserved for backward compatibility with older configs/tests. */
         const val PILL_SIZE_LARGE = "high"
+        const val APPEARANCE_FOLLOW = "follow"
+        const val APPEARANCE_LIGHT = "light"
+        const val APPEARANCE_DARK = "dark"
         const val DEFAULT_WEATHER_CITY = "Dhaka"
         const val DEFAULT_WEATHER_LAT = 23.8103
         const val DEFAULT_WEATHER_LON = 90.4125
@@ -195,6 +200,7 @@ enum class NotchGloryMood {
     ANNOYED,
     STERN,
     CUTE_ANGRY,
+    FIRM_ANGRY,
     FOCUS,
     TASK_COMPLETED,
     SLEEPY,
@@ -219,6 +225,7 @@ object NotchJsonCodec {
         put("language", if (cfg.language == "bn") "bn" else "en")
         put("accentHex", cfg.accentHex)
         put("themeMode", if (cfg.themeMode == "dark") "dark" else "light")
+        put("appearanceMode", sanitizeAppearanceMode(cfg.appearanceMode))
         put("pillSize", sanitizePillSize(cfg.pillSize))
         put("weatherCity", cfg.weatherCity)
         if (!cfg.weatherLat.isNaN()) put("weatherLat", cfg.weatherLat)
@@ -241,6 +248,7 @@ object NotchJsonCodec {
             language = if (obj.optString("language", "en") == "bn") "bn" else "en",
             accentHex = safeAccent,
             themeMode = if (obj.optString("themeMode", "light") == "dark") "dark" else "light",
+            appearanceMode = sanitizeAppearanceMode(obj.optString("appearanceMode", NotchConfig.APPEARANCE_FOLLOW)),
             pillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL)),
             weatherCity = obj.optString("weatherCity", NotchConfig.DEFAULT_WEATHER_CITY).trim()
                 .ifEmpty { NotchConfig.DEFAULT_WEATHER_CITY },
@@ -255,6 +263,12 @@ object NotchJsonCodec {
         NotchConfig.PILL_SIZE_MEDIUM -> NotchConfig.PILL_SIZE_MEDIUM
         NotchConfig.PILL_SIZE_HIGH, "large" -> NotchConfig.PILL_SIZE_HIGH
         else -> NotchConfig.PILL_SIZE_SMALL
+    }
+
+    fun sanitizeAppearanceMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.APPEARANCE_LIGHT -> NotchConfig.APPEARANCE_LIGHT
+        NotchConfig.APPEARANCE_DARK -> NotchConfig.APPEARANCE_DARK
+        else -> NotchConfig.APPEARANCE_FOLLOW
     }
 
     fun weatherToJson(snap: NotchWeatherSnapshot): JSONObject = JSONObject().apply {

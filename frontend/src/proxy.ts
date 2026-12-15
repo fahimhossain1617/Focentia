@@ -65,7 +65,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (ALLOWED_PUBLIC_ROUTES.has(normalized)) {
+  if (ALLOWED_PUBLIC_ROUTES.has(normalized) || normalized.startsWith("/s/")) {
     return NextResponse.next();
   }
 

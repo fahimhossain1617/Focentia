@@ -30,6 +30,16 @@ export interface NotchStrings {
   previewBtn: string;
   previewActive: string;
   previewPillIdle: string;
+  previewStateNormal: string;
+  previewStateChip: string;
+  previewStateSideText: string;
+  previewStateTimer: string;
+
+  appearanceTitle: string;
+  appearanceDesc: string;
+  appearanceFollow: string;
+  appearanceLight: string;
+  appearanceDark: string;
 
   weatherTitle: string;
   weatherDesc: string;
@@ -88,6 +98,16 @@ const EN: NotchStrings = {
   previewBtn: "Preview on screen",
   previewActive: "Previewing...",
   previewPillIdle: "Ready?",
+  previewStateNormal: "Normal",
+  previewStateChip: "Usage chip",
+  previewStateSideText: "Side text",
+  previewStateTimer: "Timer",
+
+  appearanceTitle: "Notch appearance",
+  appearanceDesc: "Choose light or dark glass for the floating notch",
+  appearanceFollow: "Follow app",
+  appearanceLight: "Always light",
+  appearanceDark: "Always dark",
 
   weatherTitle: "Weather city",
   weatherDesc: "Optional city for Home weather (no location permission needed)",
@@ -146,6 +166,16 @@ const BN: NotchStrings = {
   previewBtn: "স্ক্রিনে প্রিভিউ দেখুন",
   previewActive: "প্রিভিউ চলছে...",
   previewPillIdle: "চলো শুরু করি",
+  previewStateNormal: "স্বাভাবিক",
+  previewStateChip: "ইউজেজ চিপ",
+  previewStateSideText: "সাইড টেক্সট",
+  previewStateTimer: "টাইমার",
+
+  appearanceTitle: "নচের থিম (Appearance)",
+  appearanceDesc: "ফ্লোটিং নচের গ্লাস লাইট নাকি ডার্ক হবে তা বেছে নিন",
+  appearanceFollow: "অ্যাপের সাথে",
+  appearanceLight: "সবসময় লাইট",
+  appearanceDark: "সবসময় ডার্ক",
 
   weatherTitle: "আবহাওয়ার শহর",
   weatherDesc: "হোম ট্যাবে আবহাওয়া দেখাতে শহর বেছে নিন বা লিখুন (লোকেশন অনুমতি লাগে না)",

@@ -1,25 +1,28 @@
 package com.focentia.app.notch
 
 import com.focentia.app.usage.SocialPlatformRegistry
+import java.util.Random
 
 /**
  * Pure Kotlin state machine controlling:
  * 1. WHEN the temporary Social Usage Chip ("YT 1m", "YT 2h 10m") should appear:
- *    - Shows for 6s (`USAGE_CHIP_DISPLAY_MS`) when entering a tracked social app.
- *    - Does NOT stay permanently on screen after those 6s.
- *    - Re-shows for 6s on leaving & re-opening, with a 12s debounce (`USAGE_CHIP_REENTRY_DEBOUNCE_MS`)
+ *    - Shows for 12s (`USAGE_CHIP_DISPLAY_MS`, in 10-20s range) when entering a tracked social app.
+ *    - Does NOT stay permanently on screen after those seconds.
+ *    - Re-shows on leaving & re-opening, with a 12s debounce (`USAGE_CHIP_REENTRY_DEBOUNCE_MS`)
  *      so quick app switches don't spam.
- *    - While continuously inside the same social app, re-shows for 6s every 10 minutes
- *      (`USAGE_CHIP_RESHOW_INTERVAL_MS`).
- * 2. HOW Glory's face reacts to daily social usage time:
+ *    - While continuously inside the same social app, re-shows every 10-20 minutes (randomized
+ *      between `USAGE_CHIP_RESHOW_MIN_MS` and `USAGE_CHIP_RESHOW_MAX_MS`).
+ * 2. HOW Glory's face reacts to daily social usage time (ONLY while chip/message is shown):
  *    - Uses `effectiveMinutes = maxOf(platformTodayMinutes, combinedSocialTodayMinutes)`
- *    - `< 180m` (<3h): `NotchGloryMood.IDLE` (normal, relaxed)
- *    - `180..299m` (3h to <5h): `NotchGloryMood.WORRIED` (slightly tired/worried, mild)
- *    - `>= 300m` (5h+): `NotchGloryMood.CUTE_ANGRY` (subtle cute-angry caring older brother)
+ *    - `< 180m` (<3h): calm, caring face (`NotchGloryMood.CARING`)
+ *    - `180..269m` (3h to <4.5h): strong cute-angry face with wide stern eyes (`NotchGloryMood.CUTE_ANGRY`)
+ *    - `>= 270m` (4.5-5h+): clearly stronger reaction, shown firmly (`NotchGloryMood.FIRM_ANGRY`)
  *
  * Pure Kotlin with explicit `nowMs` timestamps for deterministic simulated-clock JVM tests.
  */
-class NotchUsageChipController {
+class NotchUsageChipController(
+    private val rng: Random = Random(),
+) {
 
     data class ChipTrigger(
         val platform: String,
@@ -37,8 +40,16 @@ class NotchUsageChipController {
 
     private var currentPlatform: String? = null
     private var lastChipShownAtMs: Long = 0L
+    private var nextReshowDelayMs: Long = NotchBehaviorConfig.USAGE_CHIP_RESHOW_MIN_MS
     private var lastExitedPlatform: String? = null
     private var lastExitedAtMs: Long = 0L
+
+    private fun pickNextReshowDelayMs(): Long {
+        val minMs = NotchBehaviorConfig.USAGE_CHIP_RESHOW_MIN_MS
+        val maxMs = NotchBehaviorConfig.USAGE_CHIP_RESHOW_MAX_MS
+        val span = (maxMs - minMs).toInt().coerceAtLeast(1)
+        return minMs + rng.nextInt(span + 1).toLong()
+    }
 
     /**
      * Resolves Glory's usage-based mood using the clear, unified rule:
@@ -53,9 +64,9 @@ class NotchUsageChipController {
             combinedSocialTodayMinutes.coerceAtLeast(0),
         )
         return when {
-            effective >= NotchBehaviorConfig.USAGE_MOOD_CUTE_ANGRY_MINUTES -> NotchGloryMood.CUTE_ANGRY
-            effective >= NotchBehaviorConfig.USAGE_MOOD_WORRIED_MINUTES -> NotchGloryMood.WORRIED
-            else -> NotchGloryMood.IDLE
+            effective >= NotchBehaviorConfig.USAGE_MOOD_CUTE_ANGRY_MINUTES -> NotchGloryMood.FIRM_ANGRY
+            effective >= NotchBehaviorConfig.USAGE_MOOD_WORRIED_MINUTES -> NotchGloryMood.CUTE_ANGRY
+            else -> NotchGloryMood.CARING
         }
     }
 
@@ -117,6 +128,7 @@ class NotchUsageChipController {
             }
 
             lastChipShownAtMs = nowMs
+            nextReshowDelayMs = pickNextReshowDelayMs()
             val badge = formatTodayUsageChip(activePlatform, platformTodayMinutes, isBn)
             if (badge.isEmpty()) return null
             return ChipTrigger(
@@ -129,11 +141,12 @@ class NotchUsageChipController {
             )
         }
 
-        // Case 2: Continuously staying inside the same social app -> re-show every 10 minutes
+        // Case 2: Continuously staying inside the same social app -> re-show every 10-20 minutes
         if (lastChipShownAtMs > 0L &&
-            (nowMs - lastChipShownAtMs) >= NotchBehaviorConfig.USAGE_CHIP_RESHOW_INTERVAL_MS
+            (nowMs - lastChipShownAtMs) >= nextReshowDelayMs
         ) {
             lastChipShownAtMs = nowMs
+            nextReshowDelayMs = pickNextReshowDelayMs()
             val badge = formatTodayUsageChip(activePlatform, platformTodayMinutes, isBn)
             if (badge.isEmpty()) return null
             return ChipTrigger(
@@ -152,6 +165,7 @@ class NotchUsageChipController {
     fun reset() {
         currentPlatform = null
         lastChipShownAtMs = 0L
+        nextReshowDelayMs = NotchBehaviorConfig.USAGE_CHIP_RESHOW_MIN_MS
         lastExitedPlatform = null
         lastExitedAtMs = 0L
     }

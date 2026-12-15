@@ -90,7 +90,7 @@ export default function DiaryTopicView({
     : 0;
 
   return (
-    <div className="motion-page max-w-6xl mx-auto w-full pb-14">
+    <div className="motion-page ff-page-safe-top max-w-6xl mx-auto w-full pb-14">
       {/* Top Header Controls */}
       <div className="flex items-center justify-between gap-3 mb-4">
         {/* Back Button */}
@@ -265,6 +265,7 @@ export default function DiaryTopicView({
       {viewingImage && (
         <div
           className="fixed inset-0 z-[100] bg-black/90 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 cursor-zoom-out"
+          style={{ paddingTop: "var(--page-safe-top)" }}
           onClick={() => setViewingImage(null)}
         >
           <div className="relative max-w-full max-h-full">
