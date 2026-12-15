@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.14",
-  "latestVersionCode": 10114,
-  "latestVersion": "1.1.14",
-  "version": "1.1.14",
-  "versionName": "1.1.14",
-  "versionCode": 10114,
-  "buildNumber": 10114,
+  "latestVersionName": "1.1.15",
+  "latestVersionCode": 10115,
+  "latestVersion": "1.1.15",
+  "version": "1.1.15",
+  "versionName": "1.1.15",
+  "versionCode": 10115,
+  "buildNumber": 10115,
   "minSupportedVersionCode": 10112,
   "minNativeVersion": "1.1.12",
-  "apkFileName": "Focentia-1.1.14.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.14.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.14.apk",
+  "apkFileName": "Focentia-1.1.15.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.15.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.15.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.14.apk",
-  "sha256": "d83b064addf59ad6ca41fc90a2e1d7957aa157b7ed4d2f64e47086680c5c749e",
-  "sizeBytes": 11417209,
-  "sizeMB": 10.89,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.15.apk",
+  "sha256": "75687bc9b12ce586fcbd7a5d5ff51aea1de0fbc756fb3e6c3cc66edb418ffb3a",
+  "sizeBytes": 11438339,
+  "sizeMB": 10.91,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-14",
+  "releaseDate": "2026-12-15",
   "changelog": [
-    "Android-এ Focentia Notch (আজকের টাস্ক, ফোকাস ও টাইমার, Glory মুড) রাখা হয়েছে এবং Notification Listener / মিউজিক মোড সম্পূর্ণভাবে সরানো হয়েছে; Android-এ অ্যাপ ছাড়লেও ফোকাস টাইমার অটো-পজ হবে না"
+    "Settings-এ সোশ্যাল মিডিয়া App Usage Time (দৈনিক অ্যাপ ব্যবহারের সময়) ও প্রাইভেসি কন্ট্রোল যুক্ত করা হয়েছে; পারফরম্যান্স ও স্থিতিশীলতা উন্নত করা হয়েছে"
   ],
   "releaseNotes": [
-    "Android-এ Focentia Notch (আজকের টাস্ক, ফোকাস ও টাইমার, Glory মুড) রাখা হয়েছে এবং Notification Listener / মিউজিক মোড সম্পূর্ণভাবে সরানো হয়েছে; Android-এ অ্যাপ ছাড়লেও ফোকাস টাইমার অটো-পজ হবে না"
+    "Settings-এ সোশ্যাল মিডিয়া App Usage Time (দৈনিক অ্যাপ ব্যবহারের সময়) ও প্রাইভেসি কন্ট্রোল যুক্ত করা হয়েছে; পারফরম্যান্স ও স্থিতিশীলতা উন্নত করা হয়েছে"
   ]
 }
