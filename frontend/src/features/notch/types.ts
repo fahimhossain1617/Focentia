@@ -1,4 +1,4 @@
-export type NotchPillSize = "small" | "medium" | "large";
+export type NotchPillSize = "low" | "small" | "medium" | "high" | "large";
 export type NotchThemeMode = "light" | "dark";
 
 export interface NotchConfig {

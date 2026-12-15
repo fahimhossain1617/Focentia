@@ -1,15 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import ConfirmDeleteModal from "../../components/ui/ConfirmDeleteModal";
-import ReelsConsentModal, { type ConsentTarget } from "./ReelsConsentModal";
-import { useReelsCounterData } from "./useReelsCounterData";
-import { formatDurationMs } from "./reelsAnalytics";
+import SocialTimeConsentModal from "./SocialTimeConsentModal";
+import { useSocialTimeData } from "./useSocialTimeData";
+import {
+  formatDurationMs,
+  formatOpensCount,
+  toBanglaDigits,
+} from "./socialTimeAnalytics";
+import { computeSocialHabitScoreForSummary } from "./socialHabitScore";
 import { SOCIAL_PLATFORM_KEYS, type SocialPlatformKey } from "./types";
 
-interface ReelsCounterSettingsPageProps {
+interface SocialTimeSettingsPageProps {
   onOpenPrivacyPolicy?: () => void;
 }
 
@@ -20,14 +25,9 @@ const PLATFORM_LABELS: Record<SocialPlatformKey, { en: string; bn: string }> = {
   tiktok: { en: "TikTok", bn: "TikTok" },
 };
 
-function formatBanglaNumber(n: number): string {
-  const digits = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-  return String(Math.max(0, Math.floor(n))).replace(/\d/g, (d) => digits[Number(d)] ?? d);
-}
-
-export default function ReelsCounterSettingsPage({
+export default function SocialTimeSettingsPage({
   onOpenPrivacyPolicy,
-}: ReelsCounterSettingsPageProps) {
+}: SocialTimeSettingsPageProps) {
   const { state } = useAppContext();
   const { user, isGuest } = useAuth();
   const isAuthenticated = Boolean(user && !isGuest);
@@ -40,65 +40,48 @@ export default function ReelsCounterSettingsPage({
     settings,
     todaySummary,
     weekSummary,
-    isReelsEffectivelyActive,
-    isUsageEffectivelyActive,
-    setReelsCounterEnabled,
-    setUsageTrackingEnabled,
+    isEffectivelyActive,
+    setEnabled,
     setPlatformEnabled,
-    openAccessibilitySettings,
+    setNotchTipsEnabled,
+    setWaterReminderEnabled,
     openUsageAccessSettings,
     openAppInfo,
     deleteAllData,
-  } = useReelsCounterData();
+  } = useSocialTimeData();
 
   const [range, setRange] = useState<"today" | "7d">("today");
-  const [consentTarget, setConsentTarget] = useState<ConsentTarget | null>(null);
+  const [showConsent, setShowConsent] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteSuccess, setDeleteSuccess] = useState(false);
 
   const activeSummary = range === "today" ? todaySummary : weekSummary;
+  const habitScore = useMemo(
+    () => computeSocialHabitScoreForSummary(activeSummary),
+    [activeSummary]
+  );
 
-  const handleToggleReels = async () => {
-    if (settings.reelsCounterEnabled) {
-      await setReelsCounterEnabled(false);
-    } else if (permissions.accessibilityGranted) {
-      await setReelsCounterEnabled(true);
-    } else {
-      setConsentTarget("accessibility");
-    }
-  };
-
-  const handleToggleUsage = async () => {
-    if (settings.usageTrackingEnabled) {
-      await setUsageTrackingEnabled(false);
+  const handleToggleMaster = async () => {
+    if (settings.enabled) {
+      await setEnabled(false);
     } else if (permissions.usageAccessGranted) {
-      await setUsageTrackingEnabled(true);
+      await setEnabled(true);
     } else {
-      setConsentTarget("usage_access");
+      setShowConsent(true);
     }
   };
 
   const handleTogglePlatform = async (key: SocialPlatformKey, nextEnabled: boolean) => {
     await setPlatformEnabled(key, nextEnabled);
-    if (nextEnabled) {
-      if (!permissions.accessibilityGranted) {
-        setConsentTarget("accessibility");
-      } else if (!permissions.usageAccessGranted) {
-        setConsentTarget("usage_access");
-      }
+    if (nextEnabled && !permissions.usageAccessGranted) {
+      setShowConsent(true);
     }
   };
 
   const handleConsentAgree = async () => {
-    const target = consentTarget;
-    setConsentTarget(null);
-    if (target === "accessibility") {
-      await setReelsCounterEnabled(true);
-      await openAccessibilitySettings();
-    } else if (target === "usage_access") {
-      await setUsageTrackingEnabled(true);
-      await openUsageAccessSettings();
-    }
+    setShowConsent(false);
+    await setEnabled(true);
+    await openUsageAccessSettings();
   };
 
   const handleConfirmDelete = async () => {
@@ -108,8 +91,32 @@ export default function ReelsCounterSettingsPage({
     setTimeout(() => setDeleteSuccess(false), 3000);
   };
 
-  const missingAnyPermission =
-    !permissions.usageAccessGranted || !permissions.accessibilityGranted;
+  const habitLabel =
+    habitScore.level === "high"
+      ? isBn
+        ? "বেশি"
+        : "High"
+      : habitScore.level === "moderate"
+      ? isBn
+        ? "মাঝারি"
+        : "Moderate"
+      : isBn
+      ? "কম"
+      : "Low";
+
+  const habitColorClass =
+    habitScore.level === "high"
+      ? "text-red-600 dark:text-red-400"
+      : habitScore.level === "moderate"
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-emerald-600 dark:text-emerald-400";
+
+  const habitBarColorClass =
+    habitScore.level === "high"
+      ? "bg-red-500"
+      : habitScore.level === "moderate"
+      ? "bg-amber-500"
+      : "bg-emerald-500";
 
   // Web Fallback
   if (!isAndroid) {
@@ -117,25 +124,25 @@ export default function ReelsCounterSettingsPage({
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold text-[var(--color-foreground)] tracking-tight">
-            {isBn ? "রিলস কাউন্টার" : "Reels Counter"}
+            {isBn ? "সোশ্যাল টাইম" : "Social Time"}
           </h1>
           <p className="text-sm text-[var(--color-muted-foreground)] mt-1">
             {isBn
-              ? "Reels/Shorts দেখার হিসাব আর দৈনিক সোশ্যাল মিডিয়া ব্যবহারের সময়।"
-              : "On-device Reels/Shorts counts and daily social media usage time."}
+              ? "সোশ্যাল মিডিয়া অ্যাপে তোমার প্রতিদিনের সময়।"
+              : "Your daily time in social media apps."}
           </p>
         </div>
 
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center space-y-2">
           <p className="text-base font-semibold text-[var(--color-foreground)]">
             {isBn
-              ? "রিলস কাউন্টার: উপলব্ধ নয় (শুধুমাত্র অ্যান্ড্রয়েড অ্যাপে)"
-              : "Reels Counter: Not available (Android App Only)"}
+              ? "শুধুমাত্র Android অ্যাপে উপলব্ধ"
+              : "Available in the Android app"}
           </p>
           <p className="text-xs text-[var(--color-muted-foreground)] max-w-md mx-auto">
             {isBn
-              ? "এই ফিচারটি শুধুমাত্র Focentia Android অ্যাপে অন-ডিভাইস ডেটা দিয়ে কাজ করে।"
-              : "This feature runs on-device in the Focentia Android app and is not available in web browsers."}
+              ? "সোশ্যাল টাইম ফোনের Android Usage Access দিয়ে সম্পূর্ণ অন-ডিভাইসে কাজ করে।"
+              : "Social Time runs on-device in the Focentia Android app using Android Usage Access."}
           </p>
         </div>
       </div>
@@ -147,48 +154,30 @@ export default function ReelsCounterSettingsPage({
       {/* Header (No Refresh button — updates live automatically) */}
       <div>
         <h1 className="text-2xl font-bold text-[var(--color-foreground)] tracking-tight">
-          {isBn ? "রিলস কাউন্টার" : "Reels Counter"}
+          {isBn ? "সোশ্যাল টাইম" : "Social Time"}
         </h1>
         <p className="text-sm text-[var(--color-muted-foreground)] mt-1">
           {isBn
-            ? "অন-ডিভাইস Reels/Shorts হিসাব এবং দৈনিক সোশ্যাল মিডিয়া সময়।"
-            : "On-device Reels/Shorts counts and daily social media usage time."}
+            ? "সোশ্যাল মিডিয়া অ্যাপে তোমার প্রতিদিনের সময়।"
+            : "Your daily time in social media apps."}
         </p>
       </div>
 
-      {/* OEM Battery Saver / System Killed Service Banner */}
-      {permissions.accessibilityDisabledBySystem && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs">
-          <span className="text-[var(--color-foreground)]">
-            {isBn
-              ? "ফোনের ব্যাটারি সেভার Accessibility সার্ভিস বন্ধ করে দিয়েছে — আবার চালু করো।"
-              : "System battery saver turned off the Accessibility service — re-enable it to resume counting."}
-          </span>
-          <button
-            type="button"
-            onClick={() => void openAccessibilitySettings()}
-            className="font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
-          >
-            {isBn ? "আবার চালু করো" : "Re-enable"}
-          </button>
-        </div>
-      )}
-
       {/* Controls Card */}
       <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] divide-y divide-[var(--color-border)]">
-        {/* 1. Reels Counter Toggle */}
+        {/* 1. Master Social Time Toggle */}
         <div className="p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-[var(--color-foreground)]">
-                  {isBn ? "রিলস কাউন্টার" : "Reels Counter"}
+                  {isBn ? "সোশ্যাল টাইম" : "Social Time"}
                 </span>
-                {isReelsEffectivelyActive ? (
+                {isEffectivelyActive ? (
                   <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                     {isBn ? "চালু" : "Active"}
                   </span>
-                ) : settings.reelsCounterEnabled && !permissions.accessibilityGranted ? (
+                ) : settings.enabled && !permissions.usageAccessGranted ? (
                   <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
                     {isBn ? "পারমিশন দরকার" : "Permission needed"}
                   </span>
@@ -200,25 +189,26 @@ export default function ReelsCounterSettingsPage({
               </div>
               <p className="text-xs text-[var(--color-muted-foreground)]">
                 {isBn
-                  ? "শুধু স্ক্রল ইভেন্ট আর অ্যাপের নাম দিয়ে Reels/Shorts গোনে। স্ক্রিনের কোনো লেখা পড়ে না।"
-                  : "Counts Reels/Shorts from scroll events and app name only. Never reads screen text."}
+                  ? "সোশ্যাল অ্যাপে তোমার সময়, কতবার খুলেছো ও নচে গ্লোরির বার্তা দেখায়। বন্ধ করলে সব ট্র্যাকিং ও সোশ্যাল নচ মেসেজ বন্ধ হয়ে যায়।"
+                  : "Tracks daily time, opens, and Glory notch feedback for social apps. Turning off stops all tracking and social notch messages."}
               </p>
             </div>
 
             <button
               type="button"
               role="switch"
-              aria-checked={settings.reelsCounterEnabled}
-              onClick={() => void handleToggleReels()}
+              aria-checked={settings.enabled}
+              aria-label={isBn ? "সোশ্যাল টাইম" : "Social Time"}
+              onClick={() => void handleToggleMaster()}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                settings.reelsCounterEnabled
+                settings.enabled
                   ? "bg-[var(--color-accent)]"
                   : "bg-[var(--color-border)]"
               }`}
             >
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  settings.reelsCounterEnabled ? "translate-x-6" : "translate-x-1"
+                  settings.enabled ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>
@@ -226,97 +216,7 @@ export default function ReelsCounterSettingsPage({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
             <span className="text-[var(--color-muted-foreground)]">
-              {isBn ? "Accessibility:" : "Accessibility:"}{" "}
-              <strong className="text-[var(--color-foreground)]">
-                {permissions.accessibilityGranted
-                  ? isBn
-                    ? "চালু আছে"
-                    : "Granted"
-                  : isBn
-                  ? "চালু নেই"
-                  : "Not enabled"}
-              </strong>
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                permissions.accessibilityGranted
-                  ? void openAccessibilitySettings()
-                  : setConsentTarget("accessibility")
-              }
-              className="font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
-            >
-              {permissions.accessibilityGranted
-                ? isBn
-                  ? "সিস্টেম সেটিংস"
-                  : "System settings"
-                : isBn
-                ? "চালু করো"
-                : "Enable"}
-            </button>
-          </div>
-
-          {!settings.reelsCounterEnabled &&
-            permissions.accessibilityGranted && (
-              <p className="text-[11px] text-[var(--color-muted-foreground)]">
-                {isBn
-                  ? "গোনা এখন বন্ধ আছে। অ্যান্ড্রয়েড Accessibility পারমিশন সরাতে চাইলে System settings থেকে সরাতে পারবে।"
-                  : "Counting is stopped immediately. The Android Accessibility permission itself can be turned off in System settings."}
-              </p>
-            )}
-        </div>
-
-        {/* 2. App Usage Time Toggle */}
-        <div className="p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-[var(--color-foreground)]">
-                  {isBn ? "অ্যাপ ব্যবহারের সময়" : "App Usage Time"}
-                </span>
-                {isUsageEffectivelyActive ? (
-                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    {isBn ? "চালু" : "Active"}
-                  </span>
-                ) : settings.usageTrackingEnabled && !permissions.usageAccessGranted ? (
-                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                    {isBn ? "পারমিশন দরকার" : "Permission needed"}
-                  </span>
-                ) : (
-                  <span className="text-xs font-medium text-[var(--color-muted-foreground)]">
-                    {isBn ? "বন্ধ" : "Off"}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--color-muted-foreground)]">
-                {isBn
-                  ? "সোশ্যাল মিডিয়া অ্যাপে প্রতিদিন মোট কত সময় কাটাচ্ছো তা হিসাব করে। Distraction Blocker-এ কোনো প্রভাব ফেলে না।"
-                  : "Calculates daily foreground time in social media apps. Independent of Distraction Blocker."}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.usageTrackingEnabled}
-              onClick={() => void handleToggleUsage()}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                settings.usageTrackingEnabled
-                  ? "bg-[var(--color-accent)]"
-                  : "bg-[var(--color-border)]"
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  settings.usageTrackingEnabled ? "translate-x-6" : "translate-x-1"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-            <span className="text-[var(--color-muted-foreground)]">
-              {isBn ? "Usage Access:" : "Usage Access:"}{" "}
+              Usage Access:{" "}
               <strong className="text-[var(--color-foreground)]">
                 {permissions.usageAccessGranted
                   ? isBn
@@ -332,7 +232,7 @@ export default function ReelsCounterSettingsPage({
               onClick={() =>
                 permissions.usageAccessGranted
                   ? void openUsageAccessSettings()
-                  : setConsentTarget("usage_access")
+                  : setShowConsent(true)
               }
               className="font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
             >
@@ -346,16 +246,16 @@ export default function ReelsCounterSettingsPage({
             </button>
           </div>
 
-          {!settings.usageTrackingEnabled && permissions.usageAccessGranted && (
+          {!settings.enabled && permissions.usageAccessGranted && (
             <p className="text-[11px] text-[var(--color-muted-foreground)]">
               {isBn
-                ? "অ্যাপ ইউসেজ রেকর্ডিং এখন বন্ধ আছে। Usage Access পারমিশন সরাতে চাইলে System settings ব্যবহার করো।"
-                : "Usage recording is stopped immediately. The Android Usage Access permission itself can be revoked in System settings."}
+                ? "ট্র্যাকিং এখন বন্ধ আছে। Usage Access সরাতে চাইলে সিস্টেম সেটিংস ব্যবহার করো।"
+                : "Tracking is stopped immediately. You can revoke Usage Access anytime in System settings."}
             </p>
           )}
         </div>
 
-        {/* 3. Per-Platform Toggles */}
+        {/* 2. Per-Platform Toggles */}
         <div className="p-4 space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
             {isBn ? "প্ল্যাটফর্ম" : "Platforms"}
@@ -375,6 +275,7 @@ export default function ReelsCounterSettingsPage({
                     type="button"
                     role="switch"
                     aria-checked={enabled}
+                    aria-label={PLATFORM_LABELS[key][lang]}
                     onClick={() => void handleTogglePlatform(key, !enabled)}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                       enabled ? "bg-[var(--color-accent)]" : "bg-[var(--color-border)]"
@@ -391,10 +292,81 @@ export default function ReelsCounterSettingsPage({
             })}
           </div>
         </div>
+
+        {/* 3. Notch Feedback Controls (Notch tips & Water reminder) */}
+        <div className="p-4 space-y-3">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+            {isBn ? "নচ মেসেজ" : "Notch behavior"}
+          </p>
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-sm font-medium text-[var(--color-foreground)]">
+                {isBn ? "নচ টিপস" : "Notch tips"}
+              </p>
+              <p className="text-xs text-[var(--color-muted-foreground)]">
+                {isBn
+                  ? "মাঝে মাঝে পড়াশোনা, আজকের কাজ ও বিরতির ছোট্ট টিপস দেখায়।"
+                  : "Shows occasional study, task, and break tips in the notch."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.notchTipsEnabled}
+              aria-label={isBn ? "নচ টিপস" : "Notch tips"}
+              onClick={() => void setNotchTipsEnabled(!settings.notchTipsEnabled)}
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                settings.notchTipsEnabled
+                  ? "bg-[var(--color-accent)]"
+                  : "bg-[var(--color-border)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  settings.notchTipsEnabled ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--color-border)]/60">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-sm font-medium text-[var(--color-foreground)]">
+                {isBn ? "পানি পানের রিমাইন্ডার" : "Water reminder"}
+              </p>
+              <p className="text-xs text-[var(--color-muted-foreground)]">
+                {isBn
+                  ? "স্ক্রিন চালু থাকার প্রতি ১০ মিনিটে পানি খাওয়ার কথা মনে করিয়ে দেয়।"
+                  : "Reminds you to drink water every 10 minutes of screen-on time."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.waterReminderEnabled}
+              aria-label={isBn ? "পানি পানের রিমাইন্ডার" : "Water reminder"}
+              onClick={() =>
+                void setWaterReminderEnabled(!settings.waterReminderEnabled)
+              }
+              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                settings.waterReminderEnabled
+                  ? "bg-[var(--color-accent)]"
+                  : "bg-[var(--color-border)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  settings.waterReminderEnabled ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Android 13+ Restricted Settings Help (Plain text, no box, divider lines, matching Blocker SetupSheet) */}
-      {missingAnyPermission && (
+      {/* Android 13+ Restricted Settings Help */}
+      {!permissions.usageAccessGranted && (
         <div className="pt-2 border-t border-[var(--color-border)]">
           <p className="text-sm font-semibold text-[var(--color-foreground)] mb-2">
             {isBn ? "পারমিশন অন করতে পারছো না?" : "Can't enable it? (Restricted setting)"}
@@ -438,7 +410,7 @@ export default function ReelsCounterSettingsPage({
       <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-[var(--color-foreground)]">
-            {isBn ? "পরিসংখ্যান" : "Usage & Reels Stats"}
+            {isBn ? "হিসাব" : "Overview"}
           </h2>
           <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5 text-xs">
             <button
@@ -466,14 +438,14 @@ export default function ReelsCounterSettingsPage({
           </div>
         </div>
 
-        {/* Top Summary KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {/* Top Summary Cards: Total social time & Total opens */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
             <p className="text-xs text-[var(--color-muted-foreground)]">
-              {isBn ? "মোট সোশ্যাল মিডিয়া সময়" : "Total Social Media Time"}
+              {isBn ? "মোট সোশ্যাল টাইম" : "Total social time"}
             </p>
             <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
-              {formatDurationMs(activeSummary.totalSocialMediaTimeMs, lang)}
+              {formatDurationMs(activeSummary.totalSocialTimeMs, lang)}
             </p>
             {activeSummary.otherSocialMediaTimeMs > 0 && (
               <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
@@ -486,32 +458,51 @@ export default function ReelsCounterSettingsPage({
 
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
             <p className="text-xs text-[var(--color-muted-foreground)]">
-              {isBn ? "মোট Reels / Shorts" : "Total Reels / Shorts"}
+              {isBn ? "মোট খোলা হয়েছে" : "Total opens"}
             </p>
             <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
-              {isBn
-                ? formatBanglaNumber(activeSummary.totalReelsCount)
-                : activeSummary.totalReelsCount}
+              {formatOpensCount(activeSummary.totalOpens, lang)}
             </p>
+            {activeSummary.otherSocialMediaOpenCount > 0 && (
+              <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
+                {isBn
+                  ? `অন্যান্য সোশ্যাল: ${formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}`
+                  : `Other social: ${formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}`}
+              </p>
+            )}
           </div>
+        </div>
 
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
-            <p className="text-xs text-[var(--color-muted-foreground)]">
-              {isBn ? "রিলসের সময়" : "Reels time"}
-            </p>
-            <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
-              {formatDurationMs(activeSummary.totalReelsTimeMs, lang)}
-            </p>
+        {/* Social Habit Card (Low / Moderate / High) */}
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-[var(--color-foreground)]">
+              {isBn ? "সোশ্যাল অভ্যাস" : "Social habit"}
+            </span>
+            <span className={`text-sm font-bold ${habitColorClass}`}>
+              {habitLabel} ({isBn ? toBanglaDigits(Math.round(habitScore.score)) : Math.round(habitScore.score)}/100)
+            </span>
           </div>
+          <div className="h-1.5 w-full rounded-full bg-[var(--color-border)] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${habitBarColorClass}`}
+              style={{ width: `${Math.min(100, Math.max(0, habitScore.score))}%` }}
+            />
+          </div>
+          <p className="text-xs text-[var(--color-muted-foreground)]">
+            {isBn
+              ? "সোশ্যাল অ্যাপে তোমার সময় আর কতবার খুলেছো তার ওপর ভিত্তি করে।"
+              : "Based on your time and how often you open social apps."}
+          </p>
         </div>
 
         {/* Empty state — strictly hidden when there is any data */}
         {!activeSummary.hasAnyData && (
           <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center text-xs text-[var(--color-muted-foreground)]">
-            {!isUsageEffectivelyActive && !isReelsEffectivelyActive
+            {!isEffectivelyActive
               ? isBn
-                ? "হিসাব শুরু করতে উপরের টগল চালু করে প্রয়োজনীয় পারমিশন দাও।"
-                : "Enable App Usage Time or Reels Counter above to start tracking."
+                ? "হিসাব শুরু করতে উপরের সোশ্যাল টাইম চালু করে Usage Access পারমিশন দাও।"
+                : "Turn on Social Time above and allow Usage Access to start tracking."
               : isBn
               ? "এই সময়ে এখনো কোনো ডেটা জমা হয়নি।"
               : "No activity recorded yet for this period."}
@@ -522,6 +513,7 @@ export default function ReelsCounterSettingsPage({
         <div className="space-y-2">
           {SOCIAL_PLATFORM_KEYS.map((key) => {
             const p = activeSummary.platforms[key];
+            const longestMs = p.longestSessionMs || 0;
             return (
               <div
                 key={key}
@@ -531,36 +523,78 @@ export default function ReelsCounterSettingsPage({
                   {PLATFORM_LABELS[key][lang]}
                 </p>
                 <p className="text-xs text-[var(--color-muted-foreground)]">
-                  {isBn ? "মোট অ্যাপ সময়:" : "Total app time:"}{" "}
+                  {range === "today"
+                    ? isBn
+                      ? "আজকের সময়:"
+                      : "Time today:"
+                    : isBn
+                    ? "গত ৭ দিনে:"
+                    : "Time (7 days):"}{" "}
                   <span className="font-medium text-[var(--color-foreground)]">
-                    {formatDurationMs(p.totalAppTimeMs, lang)}
+                    {formatDurationMs(p.totalTimeMs, lang)}
                   </span>
                 </p>
                 <p className="text-xs text-[var(--color-muted-foreground)]">
-                  {isBn ? "রিলস দেখেছো:" : "Reels watched:"}{" "}
+                  {isBn ? "খোলা হয়েছে:" : "Opened:"}{" "}
                   <span className="font-medium text-[var(--color-foreground)]">
-                    {isBn ? formatBanglaNumber(p.reelsCount) : p.reelsCount}
+                    {formatOpensCount(p.openCount, lang)}
                   </span>
                 </p>
+                {longestMs > 0 && (
+                  <p className="text-xs text-[var(--color-muted-foreground)]">
+                    {isBn ? "সবচেয়ে বড় সেশন:" : "Longest session:"}{" "}
+                    <span className="font-medium text-[var(--color-foreground)]">
+                      {formatDurationMs(longestMs, lang)}
+                    </span>
+                  </p>
+                )}
               </div>
             );
           })}
+
+          {activeSummary.otherSocialMediaTimeMs > 0 && (
+            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-3 space-y-1">
+              <p className="text-sm font-semibold text-[var(--color-foreground)]">
+                {isBn ? "অন্যান্য সোশ্যাল অ্যাপ" : "Other social"}
+              </p>
+              <p className="text-xs text-[var(--color-muted-foreground)]">
+                {range === "today"
+                  ? isBn
+                    ? "আজকের সময়:"
+                    : "Time today:"
+                  : isBn
+                  ? "গত ৭ দিনে:"
+                  : "Time (7 days):"}{" "}
+                <span className="font-medium text-[var(--color-foreground)]">
+                  {formatDurationMs(activeSummary.otherSocialMediaTimeMs, lang)}
+                </span>
+              </p>
+              {activeSummary.otherSocialMediaOpenCount > 0 && (
+                <p className="text-xs text-[var(--color-muted-foreground)]">
+                  {isBn ? "খোলা হয়েছে:" : "Opened:"}{" "}
+                  <span className="font-medium text-[var(--color-foreground)]">
+                    {formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Data Deletion & Privacy Policy (Plain text, no icons) */}
+      {/* Data Deletion & Privacy Policy */}
       <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setShowDeleteModal(true)}
           className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/15 transition cursor-pointer"
         >
-          {isBn ? "রিলস কাউন্টার ডেটা মুছে ফেলো" : "Delete all reels data"}
+          {isBn ? "সোশ্যাল টাইম ডেটা মুছে ফেলো" : "Delete all Social Time data"}
         </button>
 
         {deleteSuccess && (
           <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-            {isBn ? "সব ডেটা মুছে ফেলা হয়েছে।" : "All reels data deleted."}
+            {isBn ? "সব ডেটা মুছে ফেলা হয়েছে।" : "All Social Time data deleted."}
           </span>
         )}
 
@@ -579,28 +613,27 @@ export default function ReelsCounterSettingsPage({
         </button>
       </div>
 
-      {/* Portal Disclosure Modal */}
-      <ReelsConsentModal
-        open={consentTarget !== null}
-        target={consentTarget ?? "usage_access"}
+      {/* Usage Access Disclosure Modal */}
+      <SocialTimeConsentModal
+        open={showConsent}
         lang={lang}
         onAgree={() => void handleConsentAgree()}
-        onCancel={() => setConsentTarget(null)}
+        onCancel={() => setShowConsent(false)}
         onOpenPrivacyPolicy={onOpenPrivacyPolicy}
       />
 
       {/* Delete Confirmation Modal */}
       <ConfirmDeleteModal
         isOpen={showDeleteModal}
-        title={isBn ? "সব রিলস ডেটা মুছে ফেলবে?" : "Delete all reels data?"}
+        title={isBn ? "সব সোশ্যাল টাইম ডেটা মুছে ফেলবে?" : "Delete all Social Time data?"}
         message={
           isAuthenticated
             ? isBn
-              ? "তোমার ফোনের সব Reels Counter ও অ্যাপ ইউসেজ ডেটা স্থায়ীভাবে মুছে যাবে (লগ-ইন করা থাকলে সিঙ্ক হওয়া রেকর্ডও মুছে যাবে)।"
-              : "This permanently deletes all local Reels Counter & App Usage data (and synced records for logged-in accounts)."
+              ? "তোমার ফোনের সব সোশ্যাল টাইম ডেটা স্থায়ীভাবে মুছে যাবে (লগ-ইন করা থাকলে সিঙ্ক হওয়া রেকর্ডও মুছে যাবে)।"
+              : "This permanently deletes all local Social Time data (and synced records for logged-in accounts)."
             : isBn
-            ? "তোমার ফোনের সব Reels Counter ও অ্যাপ ইউসেজ ডেটা স্থায়ীভাবে মুছে যাবে।"
-            : "This permanently deletes all local Reels Counter & App Usage data from this device."
+            ? "তোমার ফোনের সব সোশ্যাল টাইম ডেটা স্থায়ীভাবে মুছে যাবে।"
+            : "This permanently deletes all local Social Time data from this device."
         }
         confirmLabel={isBn ? "মুছে ফেলো" : "Delete"}
         cancelLabel={isBn ? "বাতিল" : "Cancel"}

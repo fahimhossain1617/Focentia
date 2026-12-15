@@ -6,8 +6,10 @@
 
 - Previous baseline (`Focentia-1.1.12.apk`): `11,306,149` bytes (`10.78 MiB`)
 - Previous `standard` APK (`Focentia-1.1.16.apk`): `11,456,311` bytes (`10.93 MiB`)
-- Current single unified APK (`frontend/public/downloads/Focentia-1.1.17.apk`): `11,469,357` bytes (`10.94 MiB`, `+13,046` bytes / `+0.01 MiB` vs 1.1.16 standard; `+163,208` bytes / `+0.16 MiB` vs 1.1.12)
-- Reels Counter battery rules: zero polling loops, zero wake locks, zero extra foreground service in `ReelsCounterService`; Notch social usage check runs at most once per 15s strictly while screen is interactive.
+- Previous APK (`Focentia-1.1.17.apk`, retired Accessibility reels build): `11,469,357` bytes (`10.94 MiB`)
+- Current single signed APK (`frontend/public/downloads/Focentia-1.1.18.apk`, Social Time — zero Accessibility): `11,478,329` bytes (`10.95 MiB`, `+8,972` bytes / `+0.01 MiB` vs `1.1.17`; well below the 1 MiB threshold)
+- **No Accessibility service in any build. Social Time uses Usage Access and overlay only.**
+- Social Time battery rules: zero extra polling loops, zero wake locks, zero extra foreground service; reuses existing Distraction Blocker / Notch screen-on lifecycle and reconciles `UsageEvents` strictly while the screen is interactive.
 - Previous size: `66,040,328` bytes (`62.98 MiB`); the 2026-12-14 WebP conversion saved `54,734,179` bytes (`52.20 MiB`, `82.88%`) in the final signed APK.
 - Largest known bundled group: `assets/public/splash-frames/` — 240 high-quality WebP files, `2,818,620` compressed bytes (`2.69 MiB`).
 - Battery baseline: **NOT MEASURED** — no Android device connected during measurement (`adb devices` returned empty). Do not invent battery, CPU, wake-lock, or background-runtime numbers.

@@ -1,8 +1,19 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
 **Document Version:** 1.0.0  
-**Last Updated:** October 2026  
+**Last Updated:** December 15, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-055: Permanent Removal of Accessibility Service & Transition to UsageEvents-Only Social Time (v1.1.18)
+
+- **Date:** December 15, 2026
+- **Status:** Accepted & Implemented (`v1.1.18`, `versionCode: 10118`)
+- **Decision:** Permanently remove `ReelsCounterService` (`BIND_ACCESSIBILITY_SERVICE`) and all reels-counting code from every Focentia build (archived on branch & tag `archive/reels-accessibility`). Replace Reels Counter with **Social Time** (`সোশ্যাল টাইম`), built strictly on Android `UsageStatsManager.queryEvents` (`PACKAGE_USAGE_STATS`) and the existing Focentia Notch overlay (`SYSTEM_ALERT_WINDOW`).
+- **Reason:** Shipping `BIND_ACCESSIBILITY_SERVICE` in `v1.1.17` caused Google Play Protect to hard-block the sideloaded APK ("App blocked to protect your device"). Removing Accessibility restores Play Protect installability while delivering 100% accurate daily social media time, open counts, continuous session break nudges, water reminders, idle tips, and upgraded Glory expressions/notch sizing.
+- **Impact:** `AndroidManifest.xml`, `build.gradle`, `build_apk_release.mjs`, `sync_release_config.mjs`, `frontend/android/app/src/main/java/com/focentia/app/usage/*`, `notch/*`, `frontend/src/features/social-time/*`, `frontend/src/features/notch/*`, `PROJECT_RULES.md`, `APK_DISTRIBUTION_RULES.md`, `RELEASE_RULES.md`, `LIGHTWEIGHT_RULES.md`.
+- **Do Not Change Without Approval:** Never reintroduce `BIND_ACCESSIBILITY_SERVICE` or any `AccessibilityService` into any Focentia APK build.
 
 ---
 

@@ -226,18 +226,24 @@ export default function NotchSettingsPage() {
 
   const accent = readLiveAccentHex(state.theme?.mode);
   const isDarkPreview = resolvedTheme === "dark";
+  const normalizedSize: NotchPillSize =
+    config.pillSize === "large" ? "high" : config.pillSize;
   const pillHeightClass =
-    config.pillSize === "large"
-      ? "h-9 px-3 text-xs"
-      : config.pillSize === "medium"
-        ? "h-8 px-2.5 text-[11.5px]"
-        : "h-7 px-2 text-[11px]";
+    normalizedSize === "high"
+      ? "h-[46px] min-w-[190px] px-5 text-[14.5px]"
+      : normalizedSize === "medium"
+        ? "h-[41px] min-w-[168px] px-4 text-[13.5px]"
+        : normalizedSize === "low"
+          ? "h-[32px] min-w-[128px] px-3 text-[12px]"
+          : "h-[36px] min-w-[148px] px-3.5 text-[12.8px]";
   const glorySizeClass =
-    config.pillSize === "large"
-      ? "w-6 h-6"
-      : config.pillSize === "medium"
-        ? "w-5 h-5"
-        : "w-4 h-4";
+    normalizedSize === "high"
+      ? "w-[34px] h-[34px]"
+      : normalizedSize === "medium"
+        ? "w-[30px] h-[30px]"
+        : normalizedSize === "low"
+          ? "w-[23px] h-[23px]"
+          : "w-[26px] h-[26px]";
 
   return (
     <div className="space-y-6 pb-8">
@@ -290,7 +296,7 @@ export default function NotchSettingsPage() {
         {/* Live theme-matched phone-top preview */}
         <div
           aria-hidden="true"
-          className={`relative h-24 rounded-2xl border border-[var(--color-border-subtle)] overflow-hidden flex flex-col items-center ${
+          className={`relative h-28 rounded-2xl border border-[var(--color-border-subtle)] overflow-hidden flex flex-col items-center ${
             isDarkPreview
               ? "bg-gradient-to-b from-slate-900 to-slate-950"
               : "bg-gradient-to-b from-sky-100 to-slate-100"
@@ -306,7 +312,7 @@ export default function NotchSettingsPage() {
             <span>84%</span>
           </div>
           <div
-            className={`transition-all duration-150 flex items-center gap-1.5 rounded-full font-medium shadow-md backdrop-blur-md ${pillHeightClass} ${
+            className={`transition-all duration-150 flex items-center justify-center gap-2 rounded-full font-medium shadow-md backdrop-blur-md ${pillHeightClass} ${
               isDarkPreview
                 ? "bg-[#0F1729]/90 border border-white/15 text-[#F5F7FA]"
                 : "bg-[#F3F7FC]/95 border border-white text-[#111827]"
@@ -329,21 +335,22 @@ export default function NotchSettingsPage() {
               </span>
             )}
             <span className="whitespace-nowrap">
-              {config.showFocusTimer ? "24:15" : S.previewPillIdle}
+              {config.showFocusTimer ? "24:15" : "FB 12m"}
             </span>
           </div>
         </div>
 
-        {/* Pill Size Segmented Selector */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* Pill Size Segmented Selector (4 clearly distinct presets: Low / Small / Medium / High) */}
+        <div className="grid grid-cols-4 gap-2">
           {(
             [
+              ["low", S.sizeLow],
               ["small", S.sizeSmall],
               ["medium", S.sizeMedium],
-              ["large", S.sizeLarge],
+              ["high", S.sizeHigh],
             ] as [NotchPillSize, string][]
           ).map(([sizeKey, label]) => {
-            const active = config.pillSize === sizeKey;
+            const active = normalizedSize === sizeKey;
             return (
               <button
                 key={sizeKey}

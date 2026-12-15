@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.17",
-  "versionCode": 10117,
+  "versionName": "1.1.18",
+  "versionCode": 10118,
   "minNativeVersion": "1.1.12",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "একক Focentia APK-তেই Reels Counter (Facebook, Instagram, YouTube Shorts, TikTok), Glory Notch লাইভ রিঅ্যাকশন ও Usage টোস্ট যুক্ত করা হয়েছে"
+    "Play Protect নিরাপদ করতে Accessibility সার্ভিস সম্পূর্ণ সরানো হয়েছে এবং নতুন সোশ্যাল টাইম (Usage Access), বড় গ্লোরি নচ, পানি পানের রিমাইন্ডার ও আইডল টিপস যুক্ত করা হয়েছে"
   ]
 }

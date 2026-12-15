@@ -4,60 +4,47 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Isolated local persistence for App Usage Time & Reels Counter settings and daily records.
+ * Isolated local persistence for Social Time settings, rebuildable daily usage cache,
+ * daily milestone flags, and persisted water reminder schedule.
  *
- * STRICT ISOLATION: Uses its own SharedPreferences file (`focentia_reels_usage_prefs`),
- * completely separate from `BlockerStore` so toggling App Usage Time or Reels Counter
- * can NEVER affect the Distraction Blocker.
+ * STRICT ISOLATION: Uses its own SharedPreferences file (`focentia_reels_usage_prefs` preserved
+ * so existing users retain their historical `totalAppTimeMs` -> `totalTimeMs` records cleanly),
+ * completely separate from `BlockerStore`.
  */
 class UsageStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadSettings(): ReelsUsageSettings {
-        val usageEnabled = prefs.getBoolean(KEY_USAGE_ENABLED, false)
-        val reelsEnabled = prefs.getBoolean(KEY_REELS_ENABLED, false)
+    fun loadSettings(): SocialTimeSettings {
+        val enabled = if (prefs.contains(KEY_SOCIAL_TIME_ENABLED)) {
+            prefs.getBoolean(KEY_SOCIAL_TIME_ENABLED, false)
+        } else {
+            // Backward compatibility: inherit previous App Usage Time toggle state
+            prefs.getBoolean(KEY_LEGACY_USAGE_ENABLED, false)
+        }
+        val notchTips = prefs.getBoolean(KEY_NOTCH_TIPS_ENABLED, true)
+        val waterReminder = prefs.getBoolean(KEY_WATER_REMINDER_ENABLED, true)
         val platforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { key ->
             prefs.getBoolean("$KEY_PLATFORM_PREFIX$key", true)
         }
-        return ReelsUsageSettings(
-            usageTrackingEnabled = usageEnabled,
-            reelsCounterEnabled = reelsEnabled,
+        return SocialTimeSettings(
+            enabled = enabled,
             enabledPlatforms = platforms,
+            notchTipsEnabled = notchTips,
+            waterReminderEnabled = waterReminder,
         )
     }
 
-    fun saveSettings(settings: ReelsUsageSettings) {
+    fun saveSettings(settings: SocialTimeSettings) {
         val editor = prefs.edit()
-            .putBoolean(KEY_USAGE_ENABLED, settings.usageTrackingEnabled)
-            .putBoolean(KEY_REELS_ENABLED, settings.reelsCounterEnabled)
+            .putBoolean(KEY_SOCIAL_TIME_ENABLED, settings.enabled)
+            .putBoolean(KEY_LEGACY_USAGE_ENABLED, settings.enabled)
+            .putBoolean(KEY_NOTCH_TIPS_ENABLED, settings.notchTipsEnabled)
+            .putBoolean(KEY_WATER_REMINDER_ENABLED, settings.waterReminderEnabled)
         for (key in SocialPlatformRegistry.ALL_PLATFORMS) {
             editor.putBoolean("$KEY_PLATFORM_PREFIX$key", settings.isPlatformEnabled(key))
         }
-        if (!settings.reelsCounterEnabled) {
-            editor.putBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, false)
-        }
         editor.apply()
-    }
-
-    fun syncAccessibilityObservedState(currentlyGranted: Boolean) {
-        if (currentlyGranted) {
-            prefs.edit().putBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, true).apply()
-        }
-    }
-
-    /**
-     * Returns true when the user had Reels Counter turned ON and Accessibility granted,
-     * but Android / OEM battery saver subsequently disabled the Accessibility service.
-     */
-    fun isAccessibilityDisabledBySystem(currentlyGranted: Boolean): Boolean {
-        val settings = loadSettings()
-        if (!settings.reelsCounterEnabled) return false
-        if (currentlyGranted) {
-            syncAccessibilityObservedState(true)
-            return false
-        }
-        return prefs.getBoolean(KEY_WAS_ACCESSIBILITY_GRANTED, false)
     }
 
     fun loadDailyRecord(date: String): DailyUsageRecord {
@@ -71,76 +58,64 @@ class UsageStore(context: Context) {
 
     fun saveDailyRecord(record: DailyUsageRecord) {
         prefs.edit()
-            .putString("$KEY_DAY_PREFIX${record.date}", record.toJson().toString())
+            .putString("$KEY_DAY_PREFIX${record.date}", record.toJson(includeSessions = false).toString())
             .apply()
     }
 
     /**
-     * Atomically increments `reelsCount` and/or `reelsTimeMs` for a given local date (`YYYY-MM-DD`)
-     * and canonical platform key, preserving `totalAppTimeMs` and `otherSocialMediaTimeMs`.
-     * Returns the updated `DailyUsageRecord`.
+     * Replaces cached daily totals idempotently from recomputed UsageEvents.
+     * For past days beyond Android's UsageEvents retention window (`hasAnySystemEventsInDay == false`),
+     * preserves existing stored history so older days are never wiped out.
      */
     @Synchronized
-    fun addReelsDelta(date: String, platform: String, countDelta: Int, timeMsDelta: Long): DailyUsageRecord {
-        val existing = loadDailyRecord(date)
-        if ((countDelta <= 0 && timeMsDelta <= 0L) || platform !in SocialPlatformRegistry.ALL_PLATFORMS) {
+    fun replaceDailyRecordIdempotent(
+        computed: DailyUsageRecord,
+        isToday: Boolean,
+        hasAnySystemEventsInDay: Boolean,
+    ): DailyUsageRecord {
+        val existing = loadDailyRecord(computed.date)
+        if (!isToday && !hasAnySystemEventsInDay && existing.totalSocialTimeMs() > 0L) {
             return existing
         }
+        saveDailyRecord(computed)
+        return computed
+    }
 
-        val prev = existing.platforms[platform] ?: PlatformDailyStats()
-        val updatedPlatform = prev.copy(
-            reelsCount = (prev.reelsCount + countDelta.coerceAtLeast(0)).coerceAtLeast(0),
-            reelsTimeMs = (prev.reelsTimeMs + timeMsDelta.coerceAtLeast(0L)).coerceAtLeast(0L),
-        )
-        val nextPlatforms = existing.platforms.toMutableMap().apply {
-            put(platform, updatedPlatform)
-        }
-        val updated = existing.copy(platforms = nextPlatforms)
-        saveDailyRecord(updated)
-        return updated
+    // Daily total milestones across all social apps (30, 60, 120, 180 min) — persisted across restarts
+    fun hasNotifiedDailyTotalMilestone(date: String, minutes: Int): Boolean {
+        return prefs.getBoolean("$KEY_DAILY_MILESTONE_PREFIX${date}_$minutes", false)
+    }
+
+    fun markDailyTotalMilestoneNotified(date: String, minutes: Int) {
+        prefs.edit().putBoolean("$KEY_DAILY_MILESTONE_PREFIX${date}_$minutes", true).apply()
+    }
+
+    // Persisted Water Reminder screen-on accumulator & cooldown across restarts
+    fun loadWaterScreenOnAccumMs(): Long =
+        prefs.getLong(KEY_WATER_SCREEN_ON_ACCUM_MS, 0L).coerceAtLeast(0L)
+
+    fun saveWaterScreenOnAccumMs(accumMs: Long) {
+        prefs.edit().putLong(KEY_WATER_SCREEN_ON_ACCUM_MS, accumMs.coerceAtLeast(0L)).apply()
+    }
+
+    fun loadLastWaterShownWallMs(): Long =
+        prefs.getLong(KEY_WATER_LAST_SHOWN_WALL_MS, 0L).coerceAtLeast(0L)
+
+    fun saveLastWaterShownWallMs(wallMs: Long) {
+        prefs.edit().putLong(KEY_WATER_LAST_SHOWN_WALL_MS, wallMs.coerceAtLeast(0L)).apply()
     }
 
     /**
-     * Merges computed UsageStatsManager app durations into the stored daily record using max-merge
-     * so multiple sessions in one day never lose previously accumulated time or reels counts.
-     */
-    @Synchronized
-    fun mergeAppUsageTime(
-        date: String,
-        platformTimeMs: Map<String, Long>,
-        otherSocialMediaTimeMs: Long,
-    ): DailyUsageRecord {
-        val existing = loadDailyRecord(date)
-        val mergedPlatforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { key ->
-            val prev = existing.platforms[key] ?: PlatformDailyStats()
-            val computedMs = (platformTimeMs[key] ?: 0L).coerceAtLeast(0L)
-            prev.copy(totalAppTimeMs = maxOf(prev.totalAppTimeMs, computedMs))
-        }
-        val updated = DailyUsageRecord(
-            date = date,
-            platforms = mergedPlatforms,
-            otherSocialMediaTimeMs = maxOf(existing.otherSocialMediaTimeMs, otherSocialMediaTimeMs.coerceAtLeast(0L)),
-        )
-        saveDailyRecord(updated)
-        return updated
-    }
-
-    fun hasNotifiedUsageMilestone(date: String, platform: String, minutes: Int): Boolean {
-        return prefs.getBoolean("$KEY_TOAST_PREFIX${date}_${platform}_$minutes", false)
-    }
-
-    fun markUsageMilestoneNotified(date: String, platform: String, minutes: Int) {
-        prefs.edit().putBoolean("$KEY_TOAST_PREFIX${date}_${platform}_$minutes", true).apply()
-    }
-
-    /**
-     * Deletes all locally stored daily usage, reels records, and toast milestones
+     * Deletes all locally stored daily usage records and milestone markers
      * while preserving user toggle preferences.
      */
     fun deleteAllDailyData() {
         val editor = prefs.edit()
         for (key in prefs.all.keys) {
-            if (key.startsWith(KEY_DAY_PREFIX) || key.startsWith(KEY_TOAST_PREFIX)) {
+            if (key.startsWith(KEY_DAY_PREFIX) ||
+                key.startsWith(KEY_DAILY_MILESTONE_PREFIX) ||
+                key.startsWith(KEY_LEGACY_TOAST_PREFIX)
+            ) {
                 editor.remove(key)
             }
         }
@@ -149,11 +124,15 @@ class UsageStore(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "focentia_reels_usage_prefs"
-        private const val KEY_USAGE_ENABLED = "usage_tracking_enabled"
-        private const val KEY_REELS_ENABLED = "reels_counter_enabled"
-        private const val KEY_WAS_ACCESSIBILITY_GRANTED = "was_accessibility_granted"
+        private const val KEY_SOCIAL_TIME_ENABLED = "social_time_enabled"
+        private const val KEY_LEGACY_USAGE_ENABLED = "usage_tracking_enabled"
+        private const val KEY_NOTCH_TIPS_ENABLED = "notch_tips_enabled"
+        private const val KEY_WATER_REMINDER_ENABLED = "water_reminder_enabled"
         private const val KEY_PLATFORM_PREFIX = "platform_enabled_"
         private const val KEY_DAY_PREFIX = "day_record_"
-        private const val KEY_TOAST_PREFIX = "usage_toast_"
+        private const val KEY_DAILY_MILESTONE_PREFIX = "daily_total_milestone_"
+        private const val KEY_LEGACY_TOAST_PREFIX = "usage_toast_"
+        private const val KEY_WATER_SCREEN_ON_ACCUM_MS = "water_screen_on_accum_ms"
+        private const val KEY_WATER_LAST_SHOWN_WALL_MS = "water_last_shown_wall_ms"
     }
 }

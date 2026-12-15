@@ -20,9 +20,10 @@ export interface NotchStrings {
 
   sizeTitle: string;
   sizeDesc: string;
+  sizeLow: string;
   sizeSmall: string;
   sizeMedium: string;
-  sizeLarge: string;
+  sizeHigh: string;
 
   positionTitle: string;
   positionDesc: string;
@@ -76,10 +77,11 @@ const EN: NotchStrings = {
   showFocusDesc: "Control active focus sessions, countdown, and stopwatch",
 
   sizeTitle: "Pill size",
-  sizeDesc: "Choose how compact the collapsed pill appears",
+  sizeDesc: "Choose the width and height of the floating notch pill",
+  sizeLow: "Low",
   sizeSmall: "Small",
   sizeMedium: "Medium",
-  sizeLarge: "Large",
+  sizeHigh: "High",
 
   positionTitle: "Vertical position",
   positionDesc: "Adjust how far below the status bar the pill sits",
@@ -133,10 +135,11 @@ const BN: NotchStrings = {
   showFocusDesc: "ফোকাস সেশন, কাউন্টডাউন ও স্টপওয়াচ নিয়ন্ত্রণ করুন",
 
   sizeTitle: "পিলের সাইজ",
-  sizeDesc: "ছোট অবস্থায় পিলটি কতটা কমপ্যাক্ট হবে তা ঠিক করুন",
+  sizeDesc: "ফ্লোটিং নচ পিলের প্রস্থ ও উচ্চতা বেছে নাও",
+  sizeLow: "খুব ছোট",
   sizeSmall: "ছোট",
   sizeMedium: "মাঝারি",
-  sizeLarge: "বড়",
+  sizeHigh: "বড়",
 
   positionTitle: "উপর-নিচ অবস্থান",
   positionDesc: "স্ট্যাটাস বার থেকে নচটি কতটা নিচে থাকবে তা ঠিক করুন",

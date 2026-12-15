@@ -88,28 +88,38 @@ export interface DexieAppStateBackup {
   updatedAt: string;
 }
 
-export interface DexieReelsPlatformStats {
-  totalAppTimeMs: number;
-  reelsTimeMs: number;
-  reelsCount: number;
+export interface DexieSocialPlatformStats {
+  totalTimeMs?: number;
+  openCount?: number;
+  longestSessionMs?: number;
+  /** Legacy fields from pre-1.1.18 records; preserved optional for decode compatibility only. */
+  totalAppTimeMs?: number;
+  reelsTimeMs?: number;
+  reelsCount?: number;
 }
 
 /**
- * Per-device daily aggregate record for App Usage Time & Reels Counter.
- * Privacy boundary: ONLY daily aggregates (never raw accessibility events or swipe timestamps).
- * Keyed by `id = "${date}::${deviceId}"` so multiple phones sum cleanly instead of overwriting.
+ * Per-device daily aggregate record for Social Time.
+ * Privacy boundary: ONLY daily aggregates (`{ date, totalTimeMs, openCount }`),
+ * never raw UsageEvents or session timestamps.
+ * Store name `reels_daily_usage` is preserved in Dexie v2 so existing local records
+ * and cloud E2EE sync blobs remain 100% readable without data loss.
  */
-export interface DexieReelsDailyUsage extends DexieBaseRecord {
+export interface DexieSocialDailyUsage extends DexieBaseRecord {
   date: string; // YYYY-MM-DD (local calendar date)
   deviceId: string;
   platforms: {
-    facebook: DexieReelsPlatformStats;
-    instagram: DexieReelsPlatformStats;
-    youtube: DexieReelsPlatformStats;
-    tiktok: DexieReelsPlatformStats;
+    facebook: DexieSocialPlatformStats;
+    instagram: DexieSocialPlatformStats;
+    youtube: DexieSocialPlatformStats;
+    tiktok: DexieSocialPlatformStats;
   };
   otherSocialMediaTimeMs: number;
+  otherSocialMediaOpenCount?: number;
 }
+
+export type DexieReelsPlatformStats = DexieSocialPlatformStats;
+export type DexieReelsDailyUsage = DexieSocialDailyUsage;
 
 export interface DexieSyncQueueItem {
   localKey: string; // `${userId}::${storeName}::${recordId}`

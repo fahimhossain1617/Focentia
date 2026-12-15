@@ -1,23 +1,23 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.17",
-  "buildNumber": 10117,
-  "apkFileName": "Focentia-1.1.17.apk",
-  "apkUrl": "/downloads/Focentia-1.1.17.apk",
-  "sizeMB": 10.94,
-  "sizeBytes": 11469357,
+  "version": "1.1.18",
+  "buildNumber": 10118,
+  "apkFileName": "Focentia-1.1.18.apk",
+  "apkUrl": "/downloads/Focentia-1.1.18.apk",
+  "sizeMB": 10.95,
+  "sizeBytes": 11478329,
   "releaseDate": "2026-12-15",
   "minAndroid": "Android 7.0+",
-  "sha256": "b7a49ab78e3ac03c66981735b1d57466d4437fa4c1507c5a9a4eef1c6bd9ced7",
+  "sha256": "f10630119a9f82649d901d801359100561461de054aeaa540f28658c19c2cadb",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
       "id": "internet",
       "title_en": "Internet",
       "title_bn": "ইন্টারনেট",
-      "reason_en": "Encrypted sync, sign-in, and Glory AI — offline features work without it",
-      "reason_bn": "এনক্রিপ্টেড সিঙ্ক, সাইন-ইন ও Glory AI — অফলাইন ফিচার ইন্টারনেট ছাড়াই চলে",
+      "reason_en": "Encrypted sync, sign-in, update checks, and Glory AI — offline features work without it",
+      "reason_bn": "এনক্রিপ্টেড সিঙ্ক, সাইন-ইন, আপডেট চেক ও Glory AI — অফলাইন ফিচার ইন্টারনেট ছাড়াই চলে",
       "androidPermission": "android.permission.INTERNET"
     },
     {
@@ -70,18 +70,18 @@
     },
     {
       "id": "usage-access",
-      "title_en": "Usage Access (optional, for Distraction Blocker)",
-      "title_bn": "Usage Access (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
-      "reason_en": "Detects only which app is currently in the foreground during Focus or scheduled blocks",
-      "reason_bn": "শুধু ফোকাস বা শিডিউল চলাকালে কোন অ্যাপ খোলা আছে তা দেখে ব্লক করার জন্য",
+      "title_en": "Usage Access (optional, for Blocker & Social Time)",
+      "title_bn": "Usage Access (ঐচ্ছিক, ব্লকার ও সোশ্যাল টাইমের জন্য)",
+      "reason_en": "Detects foreground app transitions for Distraction Blocker and calculates daily Social Time locally",
+      "reason_bn": "ডিস্ট্র্যাকশন ব্লকারের জন্য কোন অ্যাপ খোলা আছে তা দেখে এবং ফোনেই দৈনিক সোশ্যাল টাইম হিসাব করে",
       "androidPermission": "android.permission.PACKAGE_USAGE_STATS"
     },
     {
       "id": "display-over-apps",
-      "title_en": "Display over other apps (optional, for Distraction Blocker)",
-      "title_bn": "অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ডিস্ট্র্যাকশন ব্লকারের জন্য)",
-      "reason_en": "Shows the block screen overlay when you open a blocked app",
-      "reason_bn": "ব্লক করা অ্যাপ খুললে তার উপরে ব্লক স্ক্রিন দেখানোর জন্য",
+      "title_en": "Display over other apps (optional, for Blocker & Notch)",
+      "title_bn": "অন্য অ্যাপের উপরে দেখানো (ঐচ্ছিক, ব্লকার ও নচের জন্য)",
+      "reason_en": "Shows the block screen overlay and floating Focentia Notch with Glory feedback",
+      "reason_bn": "ব্লক স্ক্রিন ও গ্লোরি-সহ ফ্লোটিং ফোসেন্টয়া নচ দেখানোর জন্য",
       "androidPermission": "android.permission.SYSTEM_ALERT_WINDOW"
     },
     {
@@ -123,14 +123,6 @@
       "reason_en": "Fires study and task reminders at the exact minute you set",
       "reason_bn": "আপনার সেট করা ঠিক সময়ে স্টাডি ও টাস্ক রিমাইন্ডার বাজাতে",
       "androidPermission": "android.permission.SCHEDULE_EXACT_ALARM"
-    },
-    {
-      "id": "accessibility-reels",
-      "title_en": "Accessibility (optional, for Reels Counter)",
-      "title_bn": "Accessibility (ঐচ্ছিক, Reels Counter-এর জন্য)",
-      "reason_en": "Observes only scroll events and app name for Facebook, Instagram, YouTube, and TikTok; never reads screen text or performs clicks",
-      "reason_bn": "শুধুমাত্র Facebook, Instagram, YouTube ও TikTok-এর স্ক্রল ইভেন্ট ও অ্যাপের নাম দেখে Reels গোনে; কখনো স্ক্রিনের লেখা পড়ে না বা ক্লিক করে না",
-      "androidPermission": "android.permission.BIND_ACCESSIBILITY_SERVICE"
     }
   ]
 }
