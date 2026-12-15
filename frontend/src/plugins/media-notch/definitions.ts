@@ -41,6 +41,7 @@ export interface MediaNotchPlugin {
   }): Promise<{ shown: boolean; needsOverlay?: boolean }>;
   stopPreview(): Promise<{ stopped: boolean }>;
   consumePendingRoute(): Promise<{ route: string | null }>;
+  setGazeHint(options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }>;
 
   addListener(
     eventName: "notchActionQueued",

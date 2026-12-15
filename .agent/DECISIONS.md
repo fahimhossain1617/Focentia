@@ -6,6 +6,22 @@
 
 ---
 
+## ADR-056: Notch Behavior Refinement, Central Message Queue & Glory Natural Idle Life (v1.1.19)
+
+- **Date:** December 15, 2026
+- **Status:** Accepted & Implemented (`v1.1.19`, `versionCode: 10119`, local signed APK verified; physical phone visual/runtime check pending)
+- **Decision:**
+  1. Centralize all Notch timings, thresholds, and intervals in `NotchBehaviorConfig.kt`.
+  2. Replace permanent social usage badges and ad-hoc 1-2s message timers with a single `NotchMessageQueue` (min 5s hold, word-count scaling, no overlap/cutoff, priority ordering, stale-context drop) and `NotchUsageChipController` (6s temporary chip on entry, 12s re-entry debounce, 10-min periodic re-show, 3h `WORRIED` / 5h `CUTE_ANGRY` daily-total mood rule using `maxOf(platformTodayMinutes, combinedSocialTodayMinutes)`).
+  3. Randomize water reminders in a 30-40 minute screen-on window with expanded EN/BN non-repeating pools.
+  4. Replace the old fixed-beat Glory animation loop with `NotchGloryIdleScheduler` (3-8s small actions, 5-10m big actions including smooth eased side-to-side drift & rare dizzy swirl, 10-20m special play actions: juggling, typing, yawn, peek, hum; 20s big-action cooldown; yields to messages; pauses on screen-off) + eased "looking at you" downward gaze (in-app via `MediaNotch.setGazeHint`, social apps via existing Usage Access) + `NotchGreetingAndUsageTracker` (morning 05:00-11:00 once/day, night 00:00-04:00 max 2/night, caring ~3h/~4h long-use check-ins with 15m screen-off break reset).
+  5. Guard all debug preview triggers strictly with `BuildConfig.DEBUG`.
+- **Reason:** Makes the Focentia Notch calm, readable (no 1-2s flashes or permanent usage badge clutter), and gives Glory natural, lifelike motion with zero new permissions, zero Accessibility Service, and only `+27,321` bytes (`+0.02 MiB`) APK delta.
+- **Impact:** `frontend/android/app/src/main/java/com/focentia/app/notch/*`, `frontend/src/plugins/media-notch/*`, `frontend/src/features/notch/notchBridge.ts`, `frontend/src/features/notch/NotchSyncController.tsx`, `frontend/android/app/src/test/java/com/focentia/app/notch/*`, `version.config.json`, `LIGHTWEIGHT_RULES.md`.
+- **Do Not Change Without Approval:** Never reintroduce Accessibility or system-wide keyboard listeners for gaze; never ship unguarded debug triggers in release builds.
+
+---
+
 ## ADR-055: Permanent Removal of Accessibility Service & Transition to UsageEvents-Only Social Time (v1.1.18)
 
 - **Date:** December 15, 2026

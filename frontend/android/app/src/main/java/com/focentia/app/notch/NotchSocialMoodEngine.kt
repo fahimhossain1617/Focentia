@@ -31,17 +31,17 @@ object NotchSocialMoodEngine {
     // Daily total across ALL social apps (once each per day, persisted across restarts)
     val DAILY_TOTAL_MILESTONES_MIN: List<Int> = listOf(30, 60, 120, 180)
 
-    // Message timing & anti-spam rules
-    const val SOCIAL_OPEN_BANNER_MS = 4_000L
-    const val BREAK_MESSAGE_DISPLAY_MS = 4_500L
-    const val WATER_INTERVAL_SCREEN_ON_MS = 10L * 60_000L
-    const val WATER_MIN_GAP_FROM_OTHER_MS = 2L * 60_000L
-    const val WATER_DISPLAY_MS = 4_500L
+    // Message timing & anti-spam rules (centralized in NotchBehaviorConfig; never < 5s)
+    const val SOCIAL_OPEN_BANNER_MS = NotchBehaviorConfig.USAGE_CHIP_DISPLAY_MS
+    const val BREAK_MESSAGE_DISPLAY_MS = NotchBehaviorConfig.DEFAULT_MESSAGE_DISPLAY_MS
+    const val WATER_INTERVAL_SCREEN_ON_MS = NotchBehaviorConfig.WATER_INTERVAL_MIN_MS
+    const val WATER_MIN_GAP_FROM_OTHER_MS = NotchBehaviorConfig.WATER_MIN_GAP_FROM_OTHER_MS
+    const val WATER_DISPLAY_MS = NotchBehaviorConfig.DEFAULT_MESSAGE_DISPLAY_MS
 
     const val IDLE_TIP_MIN_INTERVAL_MS = 5L * 60_000L
     const val IDLE_TIP_MAX_INTERVAL_MS = 10L * 60_000L
     const val IDLE_TIP_MIN_GAP_FROM_OTHER_MS = 3L * 60_000L
-    const val IDLE_TIP_DISPLAY_MS = 4_500L
+    const val IDLE_TIP_DISPLAY_MS = NotchBehaviorConfig.DEFAULT_MESSAGE_DISPLAY_MS
     const val HIGH_SOCIAL_TIP_THRESHOLD_MIN = 45
     const val RECENT_FOCUS_PRAISE_WINDOW_MS = 20L * 60_000L
 
@@ -59,6 +59,7 @@ object NotchSocialMoodEngine {
         HIGH_SOCIAL_TIP,
         PRAISE,
         POSTURE,
+        CHECKIN,
         IDLE,
     }
 
@@ -158,6 +159,17 @@ object NotchSocialMoodEngine {
         MsgEntry("water.4", "Stay fresh. Drink some water.", "সতেজ থাকো, একটু পানি খাও।"),
         MsgEntry("water.5", "Have a glass of water now.", "এখন এক গ্লাস পানি খেয়ে নাও।"),
         MsgEntry("water.6", "Don't forget water.", "পানি খেতে ভুলো না কিন্তু।"),
+        MsgEntry("water.7", "Hydrate a bit. Grab your bottle.", "গলা ভিজিয়ে নাও, পানির বোতলটা হাতে নাও।"),
+        MsgEntry("water.8", "A sip of water keeps focus sharp.", "একটু পানি খেলে মনটাও সতেজ থাকে।"),
+    )
+
+    val POOL_CHECKIN = listOf(
+        MsgEntry("checkin.1", "How is your day going so far?", "আজকের দিনটা কেমন কাটছে তোমার?"),
+        MsgEntry("checkin.2", "Checking in. Doing okay today?", "খবর নিচ্ছি, সব ঠিকঠাক চলছে তো?"),
+        MsgEntry("checkin.3", "Take a calm breath. You got this.", "একটু শান্ত হয়ে শ্বাস নাও, তুমি পারবে।"),
+        MsgEntry("checkin.4", "Steady pace beats rushing.", "তাড়াহুড়ো না করে ধীরে সুস্থে এগোও।"),
+        MsgEntry("checkin.5", "Glad to be hanging out with you.", "তোমার সাথে থাকতে পেরে ভালো লাগছে।"),
+        MsgEntry("checkin.6", "How's your energy right now?", "এখন শরীর-মন কেমন লাগছে তোমার?"),
     )
 
     val POOL_POSTURE = listOf(
@@ -234,7 +246,8 @@ object NotchSocialMoodEngine {
             MessageType.STUDY_TIP,
             MessageType.TIME_TIP,
             MessageType.TASK_TIP,
-            MessageType.POSTURE -> listOf(
+            MessageType.POSTURE,
+            MessageType.CHECKIN -> listOf(
                 NotchGloryMood.ENCOURAGING,
                 NotchGloryMood.HAPPY,
                 NotchGloryMood.CARING,
@@ -277,15 +290,10 @@ object NotchSocialMoodEngine {
     // Formatting & Threshold Helpers
     // -------------------------------------------------------------------------
 
-    fun formatLiveUsageBadge(platform: String, sessionMinutes: Int, isBn: Boolean): String {
+    fun formatLiveUsageBadge(platform: String, totalMinutes: Int, isBn: Boolean): String {
         val prefix = SocialPlatformRegistry.platformShortLabel(platform)
         if (prefix.isEmpty()) return ""
-        val mins = sessionMinutes.coerceAtLeast(0)
-        return if (isBn) {
-            "$prefix ${NotchTimerMath.toBanglaDigits(mins.toString())}মি"
-        } else {
-            "$prefix ${mins}m"
-        }
+        return "$prefix ${formatCompactMinutes(totalMinutes.coerceAtLeast(0), isBn)}"
     }
 
     fun formatCompactMinutes(totalMinutes: Int, isBn: Boolean): String {
@@ -507,6 +515,13 @@ object NotchSocialMoodEngine {
         )
     }
 
+    fun nextRandomWaterIntervalMs(rng: Random = Random()): Long {
+        val minMs = NotchBehaviorConfig.WATER_INTERVAL_MIN_MS
+        val maxMs = NotchBehaviorConfig.WATER_INTERVAL_MAX_MS
+        val span = (maxMs - minMs).toInt().coerceAtLeast(1)
+        return minMs + rng.nextInt(span + 1).toLong()
+    }
+
     fun shouldShowWaterReminder(
         screenOnAccumMs: Long,
         nowWallMs: Long,
@@ -515,9 +530,14 @@ object NotchSocialMoodEngine {
         isBlockScreenVisible: Boolean,
         isScreenOn: Boolean,
         waterEnabled: Boolean,
+        targetIntervalMs: Long = NotchBehaviorConfig.WATER_INTERVAL_MIN_MS,
     ): Boolean {
         if (!waterEnabled || !isScreenOn || isFocusOrTimerActive || isBlockScreenVisible) return false
-        if (screenOnAccumMs < WATER_INTERVAL_SCREEN_ON_MS) return false
+        val effectiveTarget = targetIntervalMs.coerceIn(
+            NotchBehaviorConfig.WATER_INTERVAL_MIN_MS,
+            NotchBehaviorConfig.WATER_INTERVAL_MAX_MS,
+        )
+        if (screenOnAccumMs < effectiveTarget) return false
         if ((nowWallMs - lastAnyMessageWallMs) < WATER_MIN_GAP_FROM_OTHER_MS) return false
         return true
     }
@@ -578,6 +598,7 @@ object NotchSocialMoodEngine {
             weighted.add(MessageType.WATER to 8)
         }
         weighted.add(MessageType.POSTURE to 10)
+        weighted.add(MessageType.CHECKIN to 14)
 
         val totalWeight = weighted.sumOf { it.second }.coerceAtLeast(1)
         var roll = rng.nextInt(totalWeight)
@@ -644,6 +665,10 @@ object NotchSocialMoodEngine {
             }
             MessageType.POSTURE -> {
                 val e = pickNonRepeatingEntry(POOL_POSTURE, nextState.recentMessageKeys, nextState.rotationCursor + 11)
+                e to (if (isBn) e.bn else e.en)
+            }
+            MessageType.CHECKIN -> {
+                val e = pickNonRepeatingEntry(POOL_CHECKIN, nextState.recentMessageKeys, nextState.rotationCursor + 13)
                 e to (if (isBn) e.bn else e.en)
             }
             else -> return null

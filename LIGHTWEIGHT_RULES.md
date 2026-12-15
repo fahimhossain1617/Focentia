@@ -7,7 +7,8 @@
 - Previous baseline (`Focentia-1.1.12.apk`): `11,306,149` bytes (`10.78 MiB`)
 - Previous `standard` APK (`Focentia-1.1.16.apk`): `11,456,311` bytes (`10.93 MiB`)
 - Previous APK (`Focentia-1.1.17.apk`, retired Accessibility reels build): `11,469,357` bytes (`10.94 MiB`)
-- Current single signed APK (`frontend/public/downloads/Focentia-1.1.18.apk`, Social Time — zero Accessibility): `11,478,329` bytes (`10.95 MiB`, `+8,972` bytes / `+0.01 MiB` vs `1.1.17`; well below the 1 MiB threshold)
+- Previous single signed APK (`Focentia-1.1.18.apk`, Social Time — zero Accessibility): `11,478,329` bytes (`10.95 MiB`)
+- Current single signed APK (`frontend/public/downloads/Focentia-1.1.19.apk`, Notch behavior refinement + Glory smooth idle life — zero Accessibility): `11,505,650` bytes (`10.97 MiB`, `+27,321` bytes / `+0.02 MiB` vs `1.1.18`; pure Kotlin/Canvas vector animations, zero added dependencies or media assets, well below the 1 MiB threshold)
 - **No Accessibility service in any build. Social Time uses Usage Access and overlay only.**
 - Social Time battery rules: zero extra polling loops, zero wake locks, zero extra foreground service; reuses existing Distraction Blocker / Notch screen-on lifecycle and reconciles `UsageEvents` strictly while the screen is interactive.
 - Previous size: `66,040,328` bytes (`62.98 MiB`); the 2026-12-14 WebP conversion saved `54,734,179` bytes (`52.20 MiB`, `82.88%`) in the final signed APK.

@@ -95,4 +95,8 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
   async consumePendingRoute(): Promise<{ route: string | null }> {
     return { route: null };
   }
+
+  async setGazeHint(_options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }> {
+    return { ok: false };
+  }
 }

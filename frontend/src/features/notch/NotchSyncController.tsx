@@ -381,6 +381,66 @@ export function NotchSyncController() {
     };
   }, [drainActions, handleRouteFromNotch, isAndroid]);
 
+  // In-app "looking at you" gaze: gently look down while typing or scrolling inside Focentia
+  useEffect(() => {
+    if (!isAndroid || typeof window === "undefined") return;
+    let isInputFocused = false;
+    let isScrolling = false;
+    let lastSent: "down" | "neutral" = "neutral";
+    let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const pushGaze = () => {
+      const next: "down" | "neutral" = isInputFocused || isScrolling ? "down" : "neutral";
+      if (next !== lastSent) {
+        lastSent = next;
+        void notchBridge.setGazeHint(next);
+      }
+    };
+
+    const isEditableTarget = (el: EventTarget | null): boolean => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || el.isContentEditable;
+    };
+
+    const onFocusIn = (ev: FocusEvent) => {
+      if (isEditableTarget(ev.target)) {
+        isInputFocused = true;
+        pushGaze();
+      }
+    };
+
+    const onFocusOut = () => {
+      const active = document.activeElement;
+      isInputFocused = isEditableTarget(active);
+      pushGaze();
+    };
+
+    const onScroll = () => {
+      isScrolling = true;
+      pushGaze();
+      if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => {
+        isScrolling = false;
+        pushGaze();
+      }, 1200);
+    };
+
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+
+    return () => {
+      if (scrollIdleTimer) clearTimeout(scrollIdleTimer);
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+      window.removeEventListener("scroll", onScroll, true);
+      if (lastSent !== "neutral") {
+        void notchBridge.setGazeHint("neutral");
+      }
+    };
+  }, [isAndroid]);
+
   return null;
 }
 

@@ -221,6 +221,15 @@ export const notchBridge = {
     }
   },
 
+  async setGazeHint(gaze: "down" | "neutral"): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setGazeHint({ gaze });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
   async addActionListener(
     cb: (action: NotchActionItem) => void
   ): Promise<PluginListenerHandle | null> {

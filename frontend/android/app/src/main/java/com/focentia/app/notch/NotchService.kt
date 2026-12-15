@@ -35,9 +35,14 @@ class NotchService : Service() {
                     SocialUsageEngine.onScreenStateChanged(this@NotchService, false)
                     overlayManager.setScreenInteractive(false)
                 }
-                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                Intent.ACTION_SCREEN_ON -> {
                     SocialUsageEngine.onScreenStateChanged(this@NotchService, true)
                     overlayManager.setScreenInteractive(true)
+                }
+                Intent.ACTION_USER_PRESENT -> {
+                    SocialUsageEngine.onScreenStateChanged(this@NotchService, true)
+                    overlayManager.setScreenInteractive(true)
+                    overlayManager.onUserPresent()
                 }
                 Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                     SocialUsageEngine.onSystemClockOrDateChanged(this@NotchService)
@@ -118,6 +123,17 @@ class NotchService : Service() {
         if (::overlayManager.isInitialized) {
             overlayManager.showOrUpdate(previewMode)
         }
+    }
+
+    fun setInAppGazeHint(gazeDown: Boolean) {
+        if (::overlayManager.isInitialized) {
+            overlayManager.setInAppGazeHint(gazeDown)
+        }
+    }
+
+    fun triggerDebugPreview(action: String?, fakeUsageMinutes: Int?): Boolean {
+        if (!::overlayManager.isInitialized) return false
+        return overlayManager.triggerDebugPreview(action, fakeUsageMinutes)
     }
 
     private fun startForegroundSafely(cfg: NotchConfig) {

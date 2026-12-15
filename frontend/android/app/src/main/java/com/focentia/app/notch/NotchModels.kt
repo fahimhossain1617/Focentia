@@ -180,6 +180,7 @@ enum class NotchTab {
 enum class NotchGloryMood {
     IDLE,
     HAPPY,
+    HAPPY_AWAKE,
     PLAYFUL,
     CARING,
     ENCOURAGING,
@@ -198,6 +199,12 @@ enum class NotchGloryMood {
     TASK_COMPLETED,
     SLEEPY,
     OVERDUE,
+    DIZZY,
+    JUGGLING,
+    TYPING,
+    YAWN,
+    PEEKING,
+    HUMMING,
 }
 
 object NotchJsonCodec {

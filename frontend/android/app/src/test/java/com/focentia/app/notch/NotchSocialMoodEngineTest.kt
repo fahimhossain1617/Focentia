@@ -114,35 +114,51 @@ class NotchSocialMoodEngineTest {
     @Test
     fun waterReminderRespectsCooldownFocusBlockScreenOffAndToggle() {
         val now = 10_000_000L
-        // Eligible when 10m screen-on elapsed and >2m after last message
+        val target35m = 35L * 60_000L
+        // Eligible when randomized 30-40m screen-on elapsed and >2m after last message
         assertTrue(
             NotchSocialMoodEngine.shouldShowWaterReminder(
-                screenOnAccumMs = 10L * 60_000L,
+                screenOnAccumMs = target35m,
                 nowWallMs = now,
                 lastAnyMessageWallMs = now - 3L * 60_000L,
                 isFocusOrTimerActive = false,
                 isBlockScreenVisible = false,
                 isScreenOn = true,
                 waterEnabled = true,
+                targetIntervalMs = target35m,
+            )
+        )
+        // Not eligible before target interval
+        assertFalse(
+            NotchSocialMoodEngine.shouldShowWaterReminder(
+                screenOnAccumMs = 20L * 60_000L,
+                nowWallMs = now,
+                lastAnyMessageWallMs = now - 3L * 60_000L,
+                isFocusOrTimerActive = false,
+                isBlockScreenVisible = false,
+                isScreenOn = true,
+                waterEnabled = true,
+                targetIntervalMs = target35m,
             )
         )
         // Blocked within 2 minutes of another message
         assertFalse(
             NotchSocialMoodEngine.shouldShowWaterReminder(
-                screenOnAccumMs = 10L * 60_000L,
+                screenOnAccumMs = target35m,
                 nowWallMs = now,
                 lastAnyMessageWallMs = now - 90_000L,
                 isFocusOrTimerActive = false,
                 isBlockScreenVisible = false,
                 isScreenOn = true,
                 waterEnabled = true,
+                targetIntervalMs = target35m,
             )
         )
         // Blocked during focus, block screen, screen off, or setting off
-        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(600_000L, now, 0L, true, false, true, true))
-        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(600_000L, now, 0L, false, true, true, true))
-        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(600_000L, now, 0L, false, false, false, true))
-        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(600_000L, now, 0L, false, false, true, false))
+        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(target35m, now, 0L, true, false, true, true, target35m))
+        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(target35m, now, 0L, false, true, true, true, target35m))
+        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(target35m, now, 0L, false, false, false, true, target35m))
+        assertFalse(NotchSocialMoodEngine.shouldShowWaterReminder(target35m, now, 0L, false, false, true, false, target35m))
     }
 
     @Test

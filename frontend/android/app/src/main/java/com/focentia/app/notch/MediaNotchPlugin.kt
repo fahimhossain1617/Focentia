@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import com.focentia.app.BuildConfig
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -342,6 +343,25 @@ class MediaNotchPlugin : Plugin() {
     fun consumePendingRoute(call: PluginCall) {
         val route = store.consumePendingRoute()
         call.resolve(JSObject().put("route", route ?: JSObject.NULL))
+    }
+
+    @PluginMethod
+    fun setGazeHint(call: PluginCall) {
+        val gaze = call.getString("gaze")?.trim()?.lowercase() ?: "neutral"
+        NotchService.instance?.setInAppGazeHint(gaze == "down")
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun debugPreview(call: PluginCall) {
+        if (!BuildConfig.DEBUG) {
+            call.resolve(JSObject().put("ok", false).put("debugOnly", true))
+            return
+        }
+        val action = call.getString("action")
+        val fakeMins = if (call.data?.has("fakeUsageMinutes") == true) call.getInt("fakeUsageMinutes") else null
+        val ok = NotchService.instance?.triggerDebugPreview(action, fakeMins) == true
+        call.resolve(JSObject().put("ok", ok))
     }
 
     private fun buildPermissionsPayload(): JSObject {

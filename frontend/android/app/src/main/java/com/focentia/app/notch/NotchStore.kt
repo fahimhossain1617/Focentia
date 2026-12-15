@@ -285,6 +285,64 @@ class NotchStore @JvmOverloads constructor(
         return r
     }
 
+    @Synchronized
+    fun loadGreetingTrackerState(): NotchGreetingAndUsageTracker.PersistedState {
+        val raw = prefs.getString(KEY_GREETING_STATE_JSON, null)
+            ?: return NotchGreetingAndUsageTracker.PersistedState()
+        return try {
+            val obj = JSONObject(raw)
+            val recentArr = obj.optJSONArray("recentKeys")
+            val recent = mutableListOf<String>()
+            if (recentArr != null) {
+                for (i in 0 until recentArr.length()) {
+                    val k = recentArr.optString(i, "")
+                    if (k.isNotEmpty()) recent.add(k)
+                }
+            }
+            NotchGreetingAndUsageTracker.PersistedState(
+                dateKey = obj.optString("dateKey", ""),
+                morningGreetedDate = obj.optString("morningGreetedDate", ""),
+                nightDateKey = obj.optString("nightDateKey", ""),
+                nightGreetingCount = obj.optInt("nightGreetingCount", 0),
+                lastNightGreetingWallMs = obj.optLong("lastNightGreetingWallMs", 0L),
+                continuousScreenOnMs = obj.optLong("continuousScreenOnMs", 0L),
+                todayTotalScreenOnMs = obj.optLong("todayTotalScreenOnMs", 0L),
+                lastScreenOffWallMs = obj.optLong("lastScreenOffWallMs", 0L),
+                longUseAlertsToday = obj.optInt("longUseAlertsToday", 0),
+                firstLongUseThresholdMs = obj.optLong(
+                    "firstLongUseThresholdMs",
+                    NotchBehaviorConfig.LONG_USE_FIRST_BASE_MS,
+                ),
+                secondLongUseThresholdMs = obj.optLong(
+                    "secondLongUseThresholdMs",
+                    NotchBehaviorConfig.LONG_USE_SECOND_BASE_MS,
+                ),
+                recentKeys = recent,
+            )
+        } catch (_: Throwable) {
+            NotchGreetingAndUsageTracker.PersistedState()
+        }
+    }
+
+    @Synchronized
+    fun saveGreetingTrackerState(st: NotchGreetingAndUsageTracker.PersistedState) {
+        val obj = JSONObject().apply {
+            put("dateKey", st.dateKey)
+            put("morningGreetedDate", st.morningGreetedDate)
+            put("nightDateKey", st.nightDateKey)
+            put("nightGreetingCount", st.nightGreetingCount)
+            put("lastNightGreetingWallMs", st.lastNightGreetingWallMs)
+            put("continuousScreenOnMs", st.continuousScreenOnMs)
+            put("todayTotalScreenOnMs", st.todayTotalScreenOnMs)
+            put("lastScreenOffWallMs", st.lastScreenOffWallMs)
+            put("longUseAlertsToday", st.longUseAlertsToday)
+            put("firstLongUseThresholdMs", st.firstLongUseThresholdMs)
+            put("secondLongUseThresholdMs", st.secondLongUseThresholdMs)
+            put("recentKeys", JSONArray(st.recentKeys))
+        }
+        prefs.edit().putString(KEY_GREETING_STATE_JSON, obj.toString()).apply()
+    }
+
     private fun loadPendingActionsLocked(): List<NotchActionItem> {
         val enc = prefs.getString(KEY_ACTIONS_ENC, null) ?: return emptyList()
         val dec = cipher.decrypt(enc) ?: return emptyList()
@@ -316,5 +374,6 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_WEATHER_JSON = "notch_weather_json"
         private const val KEY_HISTORY_ENC = "notch_history_enc"
         private const val KEY_HISTORY_DATE = "notch_history_date"
+        private const val KEY_GREETING_STATE_JSON = "notch_greeting_state_json"
     }
 }

@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.18",
-  "versionCode": 10118,
-  "minNativeVersion": "1.1.12",
+  "versionName": "1.1.19",
+  "versionCode": 10119,
+  "minNativeVersion": "1.1.19",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Play Protect নিরাপদ করতে Accessibility সার্ভিস সম্পূর্ণ সরানো হয়েছে এবং নতুন সোশ্যাল টাইম (Usage Access), বড় গ্লোরি নচ, পানি পানের রিমাইন্ডার ও আইডল টিপস যুক্ত করা হয়েছে"
+    "নচ আচরণ উন্নয়ন: ৬ সেকেন্ডের অস্থায়ী সোশ্যাল ইউসেজ চিপ, ৩ঘ/৫ঘ গ্লোরি মুড, ৩০-৪০ মিনিটের পানি পানের রিমাইন্ডার, ন্যূনতম ৫ সেকেন্ড মেসেজ কিউ, এবং গ্লোরির মসৃণ মুভমেন্ট, গেজ ও সকাল-রাতের শুভেচ্ছা"
   ]
 }
