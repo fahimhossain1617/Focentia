@@ -64,6 +64,7 @@ import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
 import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import NotchSettingsPage from "../../features/notch/NotchSettingsPage";
+import ReelsCounterSettingsPage from "../../features/reels-counter/ReelsCounterSettingsPage";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { subscribeUserToPush, getPushDiagnostics } from "../../utils/pushSubscription";
 import { useUpdate } from "../../hooks/useUpdate";
@@ -89,6 +90,7 @@ export type SettingsSubItem =
   | "language" 
   | "theme" 
   | "notch"
+  | "reels-counter"
   | "about"
   // Support
   | "getting-started" 
@@ -1005,6 +1007,7 @@ export default function SettingsPage() {
         { id: "language", label: t.settings.preferences.languageTitle },
         { id: "theme", label: t.settings.preferences.themeTitle },
         { id: "notch", label: isBn ? "নচ (Notch)" : "Notch" },
+        { id: "reels-counter", label: isBn ? "রিলস কাউন্টার" : "Reels Counter" },
         { id: "about", label: t.settings.about.title },
       ]
     },
@@ -2361,6 +2364,18 @@ export default function SettingsPage() {
       // ---------------------------------------------------------------------
       case "notch": {
         return <NotchSettingsPage />;
+      }
+
+      case "reels-counter": {
+        return (
+          <ReelsCounterSettingsPage
+            onOpenPrivacyPolicy={() => {
+              setExpandedGroup("privacy");
+              setActiveSubItem("privacy-policy");
+              setMobileView("detail");
+            }}
+          />
+        );
       }
 
       // ---------------------------------------------------------------------

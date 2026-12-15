@@ -38,6 +38,7 @@ export type StoreName =
   | "ai_memory"
   | "app_preferences"
   | "app_state"
+  | "reels_daily_usage"
   | "sync_queue";
 
 class LocalDatabaseManager {
@@ -237,6 +238,7 @@ class LocalDatabaseManager {
       "ai_memory",
       "app_preferences",
       "app_state",
+      "reels_daily_usage",
       "sync_queue",
     ];
 

@@ -13,6 +13,7 @@ import com.focentia.app.notch.NotchEventBridge;
 import com.focentia.app.notch.NotchStore;
 import com.focentia.app.ota.ApkUpdateInstaller;
 import com.focentia.app.ota.OtaUpdateManager;
+import com.focentia.app.usage.ReelsUsagePlugin;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -24,6 +25,7 @@ public class MainActivity extends BridgeActivity {
         // Register local plugins before BridgeActivity.onCreate
         registerPlugin(FocentiaNativePlugin.class);
         registerPlugin(MediaNotchPlugin.class);
+        registerPlugin(ReelsUsagePlugin.class);
         super.onCreate(savedInstanceState);
         handleNotchRouteIntent(getIntent());
 

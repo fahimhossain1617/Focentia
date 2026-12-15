@@ -38,8 +38,8 @@ const versionCode = Number(versionCfg?.versionCode || formulaCode);
 
 const { childEnv, sdkRoot } = resolveAndroidBuildEnv('[APK Release]');
 
-console.log(`[APK Release] Running ${gradlewCmd} assembleRelease (v${versionName}, code ${versionCode})...`);
-const buildResult = spawnSync(gradlewCmd, ['assembleRelease'], {
+console.log(`[APK Release] Running ${gradlewCmd} assembleStandardRelease (v${versionName}, code ${versionCode})...`);
+const buildResult = spawnSync(gradlewCmd, ['assembleStandardRelease'], {
   cwd: androidDir,
   env: childEnv,
   stdio: 'inherit',
@@ -56,8 +56,9 @@ const rawReleaseApk = path.join(
   'build',
   'outputs',
   'apk',
+  'standard',
   'release',
-  'app-release.apk'
+  'app-standard-release.apk'
 );
 
 if (!fs.existsSync(rawReleaseApk)) {
@@ -74,7 +75,7 @@ if (!apksignerBin) {
 
 const verifyRes = spawnSync(
   apksignerBin,
-  ['verify', '--verbose', '--print-certs', 'app-release.apk'],
+  ['verify', '--verbose', '--print-certs', path.basename(rawReleaseApk)],
   {
     cwd: path.dirname(rawReleaseApk),
     env: childEnv,
@@ -154,8 +155,8 @@ const mergedManifestPath = path.join(
   'build',
   'intermediates',
   'merged_manifest',
-  'release',
-  'processReleaseMainManifest',
+  'standardRelease',
+  'processStandardReleaseMainManifest',
   'AndroidManifest.xml'
 );
 if (fs.existsSync(mergedManifestPath)) {

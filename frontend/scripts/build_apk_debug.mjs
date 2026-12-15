@@ -17,8 +17,16 @@ if (!fs.existsSync(gradlewPath)) {
 
 const { childEnv } = resolveAndroidBuildEnv('[APK Debug]');
 
-console.log(`[APK Debug] Running ${gradlewCmd} assembleDebug in ${androidDir}...`);
-const result = spawnSync(gradlewCmd, ['assembleDebug'], {
+const flavorArg = process.argv.find((arg) => arg.startsWith('--flavor='));
+const flavor = flavorArg ? flavorArg.split('=')[1].trim() : 'standard';
+if (flavor !== 'standard' && flavor !== 'reels') {
+  console.error(`[APK Debug] Unsupported flavor "${flavor}". Use --flavor=standard or --flavor=reels.`);
+  process.exit(1);
+}
+const gradleTask = flavor === 'reels' ? 'assembleReelsDebug' : 'assembleStandardDebug';
+
+console.log(`[APK Debug] Running ${gradlewCmd} ${gradleTask} in ${androidDir}...`);
+const result = spawnSync(gradlewCmd, [gradleTask], {
   cwd: androidDir,
   env: childEnv,
   stdio: 'inherit',
@@ -35,8 +43,9 @@ const apkPath = path.join(
   'build',
   'outputs',
   'apk',
+  flavor,
   'debug',
-  'app-debug.apk'
+  `app-${flavor}-debug.apk`
 );
 
 if (fs.existsSync(apkPath)) {
