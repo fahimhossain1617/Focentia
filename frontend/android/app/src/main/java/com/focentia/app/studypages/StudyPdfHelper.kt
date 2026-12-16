@@ -131,7 +131,8 @@ object StudyPdfHelper {
                     javaScriptEnabled = false
                     loadWithOverviewMode = false
                     useWideViewPort = false
-                    cacheMode = WebSettings.LOAD_NO_CACHE
+                    cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                    blockNetworkImage = false
                     allowFileAccess = false
                     allowContentAccess = false
                     defaultTextEncodingName = "UTF-8"
@@ -143,90 +144,107 @@ object StudyPdfHelper {
                 wv.measure(widthSpec, heightSpec)
                 wv.layout(0, 0, WEB_A4_WIDTH_PX, WEB_A4_HEIGHT_PX)
 
+                var renderTriggered = false
+                fun triggerPdfRender() {
+                    if (finished || renderTriggered) return
+                    renderTriggered = true
+                    // Short settle tick for HarfBuzz/Skia layout
+                    mainHandler.postDelayed({
+                        if (finished) return@postDelayed
+                        try {
+                            val contentHeightCss = max(WEB_A4_HEIGHT_PX, wv.contentHeight)
+                            val totalPages = max(
+                                1,
+                                ceil(contentHeightCss.toDouble() / WEB_A4_HEIGHT_PX.toDouble()).toInt()
+                            ).coerceAtMost(100)
+
+                            val fullHeightPx = totalPages * WEB_A4_HEIGHT_PX
+                            val fullHeightSpec = View.MeasureSpec.makeMeasureSpec(
+                                fullHeightPx,
+                                View.MeasureSpec.EXACTLY
+                            )
+                            wv.measure(widthSpec, fullHeightSpec)
+                            wv.layout(0, 0, WEB_A4_WIDTH_PX, fullHeightPx)
+
+                            val pdfDoc = PdfDocument()
+                            val scale = A4_WIDTH_PT.toFloat() / WEB_A4_WIDTH_PX.toFloat()
+
+                            try {
+                                for (pageIndex in 0 until totalPages) {
+                                    val pageInfo = PdfDocument.PageInfo.Builder(
+                                        A4_WIDTH_PT,
+                                        A4_HEIGHT_PT,
+                                        pageIndex + 1
+                                    ).create()
+                                    val page = pdfDoc.startPage(pageInfo)
+                                    val canvas: Canvas = page.canvas
+                                    canvas.drawColor(Color.WHITE)
+                                    canvas.save()
+                                    canvas.scale(scale, scale)
+                                    canvas.translate(0f, -(pageIndex * WEB_A4_HEIGHT_PX).toFloat())
+                                    wv.draw(canvas)
+                                    canvas.restore()
+                                    pdfDoc.finishPage(page)
+                                }
+
+                                val safeName = sanitizeFileName(fileName)
+                                val uniqueName = "${System.currentTimeMillis()}_${safeName}"
+                                val outFile = File(getCacheDir(context), uniqueName)
+
+                                FileOutputStream(outFile).use { fos ->
+                                    pdfDoc.writeTo(fos)
+                                    fos.flush()
+                                }
+
+                                val contentUri = FileProvider.getUriForFile(
+                                    context,
+                                    "${context.packageName}.fileprovider",
+                                    outFile
+                                ).toString()
+
+                                finished = true
+                                val result = StudyPdfResult(
+                                    filePath = outFile.absolutePath,
+                                    fileUri = Uri.fromFile(outFile).toString(),
+                                    contentUri = contentUri,
+                                    sizeBytes = outFile.length(),
+                                    pageCount = totalPages,
+                                )
+                                try {
+                                    wv.destroy()
+                                } catch (_: Throwable) {
+                                }
+                                onSuccess(result)
+                            } finally {
+                                try {
+                                    pdfDoc.close()
+                                } catch (_: Throwable) {
+                                }
+                            }
+                        } catch (err: Throwable) {
+                            failOnce(err)
+                        }
+                    }, 160L)
+                }
+
+                // Hard safety timeout so offline/slow subresources can NEVER hang PDF export
+                mainHandler.postDelayed({
+                    if (!finished && !renderTriggered) {
+                        try {
+                            wv.stopLoading()
+                        } catch (_: Throwable) {
+                        }
+                        triggerPdfRender()
+                    }
+                }, 4500L)
+
                 wv.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
-                        if (finished) return
-                        // Give HarfBuzz/Skia layout a short settle tick before measuring contentHeight
-                        mainHandler.postDelayed({
-                            if (finished) return@postDelayed
-                            try {
-                                val contentHeightCss = max(WEB_A4_HEIGHT_PX, wv.contentHeight)
-                                val totalPages = max(
-                                    1,
-                                    ceil(contentHeightCss.toDouble() / WEB_A4_HEIGHT_PX.toDouble()).toInt()
-                                ).coerceAtMost(100)
-
-                                val fullHeightPx = totalPages * WEB_A4_HEIGHT_PX
-                                val fullHeightSpec = View.MeasureSpec.makeMeasureSpec(
-                                    fullHeightPx,
-                                    View.MeasureSpec.EXACTLY
-                                )
-                                wv.measure(widthSpec, fullHeightSpec)
-                                wv.layout(0, 0, WEB_A4_WIDTH_PX, fullHeightPx)
-
-                                val pdfDoc = PdfDocument()
-                                val scale = A4_WIDTH_PT.toFloat() / WEB_A4_WIDTH_PX.toFloat()
-
-                                try {
-                                    for (pageIndex in 0 until totalPages) {
-                                        val pageInfo = PdfDocument.PageInfo.Builder(
-                                            A4_WIDTH_PT,
-                                            A4_HEIGHT_PT,
-                                            pageIndex + 1
-                                        ).create()
-                                        val page = pdfDoc.startPage(pageInfo)
-                                        val canvas: Canvas = page.canvas
-                                        canvas.drawColor(Color.WHITE)
-                                        canvas.save()
-                                        canvas.scale(scale, scale)
-                                        canvas.translate(0f, -(pageIndex * WEB_A4_HEIGHT_PX).toFloat())
-                                        wv.draw(canvas)
-                                        canvas.restore()
-                                        pdfDoc.finishPage(page)
-                                    }
-
-                                    val safeName = sanitizeFileName(fileName)
-                                    val uniqueName = "${System.currentTimeMillis()}_${safeName}"
-                                    val outFile = File(getCacheDir(context), uniqueName)
-
-                                    FileOutputStream(outFile).use { fos ->
-                                        pdfDoc.writeTo(fos)
-                                        fos.flush()
-                                    }
-
-                                    val contentUri = FileProvider.getUriForFile(
-                                        context,
-                                        "${context.packageName}.fileprovider",
-                                        outFile
-                                    ).toString()
-
-                                    finished = true
-                                    val result = StudyPdfResult(
-                                        filePath = outFile.absolutePath,
-                                        fileUri = Uri.fromFile(outFile).toString(),
-                                        contentUri = contentUri,
-                                        sizeBytes = outFile.length(),
-                                        pageCount = totalPages,
-                                    )
-                                    try {
-                                        wv.destroy()
-                                    } catch (_: Throwable) {
-                                    }
-                                    onSuccess(result)
-                                } finally {
-                                    try {
-                                        pdfDoc.close()
-                                    } catch (_: Throwable) {
-                                    }
-                                }
-                            } catch (err: Throwable) {
-                                failOnce(err)
-                            }
-                        }, 350L)
+                        triggerPdfRender()
                     }
                 }
 
-                wv.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                wv.loadDataWithBaseURL("https://localhost/", html, "text/html", "UTF-8", null)
             } catch (err: Throwable) {
                 failOnce(err)
             }

@@ -31,6 +31,85 @@ const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
 const A4_MARGIN = 22;
 
+// Lightweight in-memory PDF cache keyed by note content fingerprint (avoids regenerating unchanged PDFs)
+let cachedPdfFingerprint: string | null = null;
+let cachedPdfResult: GeneratedStudyPdf | null = null;
+let cachedKatexCss: string | null = null;
+
+function computePdfFingerprint(
+  noteTitle: string,
+  pages: StudyPageRecord[],
+  mode: StudyPdfMode,
+  lang: "en" | "bn"
+): string {
+  const pageSig = pages
+    .map(
+      (p) =>
+        `${p.id}:${p.updatedAt}:${p.activeVersion || ""}:${p.displayMode || ""}:${p.rotation || 0}:${
+          p.annotations?.length || 0
+        }`
+    )
+    .join("|");
+  return `${noteTitle}::${mode}::${lang}::${pageSig}`;
+}
+
+/**
+ * Extracts already-loaded local KaTeX CSS rules from document.styleSheets so
+ * typed PDF HTML renders offline and instantly without blocking on external CDN.
+ */
+function extractLocalKatexCss(): string {
+  if (cachedKatexCss !== null) return cachedKatexCss;
+  if (typeof document === "undefined") return "";
+  try {
+    const katexRules: string[] = [];
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      const sheet = document.styleSheets[i];
+      let rules: CSSRuleList | null = null;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue;
+      }
+      if (!rules) continue;
+      for (let j = 0; j < rules.length; j++) {
+        const text = rules[j].cssText;
+        if (text.includes(".katex") || text.includes("KaTeX")) {
+          katexRules.push(text);
+        }
+      }
+    }
+    cachedKatexCss = katexRules.join("\n");
+    return cachedKatexCss;
+  } catch {
+    return "";
+  }
+}
+
+async function getFastJpegBytesForPage(pageRecord: StudyPageRecord): Promise<Uint8Array> {
+  const useScan = pageRecord.displayMode === "scan" && Boolean(pageRecord.scanBlob);
+  const blob = useScan && pageRecord.scanBlob ? pageRecord.scanBlob : pageRecord.imageBlob;
+  const hasAnnotations = Boolean(pageRecord.annotations && pageRecord.annotations.length > 0);
+  const hasCrop = Boolean(pageRecord.cropRect);
+  const rot = useScan ? (pageRecord.scanBlobRotation === pageRecord.rotation ? 0 : pageRecord.rotation) : pageRecord.rotation;
+
+  // Fast path: directly embed untouched compressed JPEG blob (skips canvas decode/re-encode!)
+  if (
+    blob &&
+    blob.type === "image/jpeg" &&
+    blob.size > 0 &&
+    blob.size <= 1_400_000 &&
+    !hasAnnotations &&
+    !hasCrop &&
+    !rot
+  ) {
+    const ab = await blob.arrayBuffer();
+    return new Uint8Array(ab);
+  }
+
+  const jpegDataUrl = await renderPageDisplayToJpegDataUrl(pageRecord, 1300, 0.78);
+  return dataUrlToUint8Array(jpegDataUrl);
+}
+
 export function buildSuggestedPdfFileName(noteTitle: string, mode: StudyPdfMode): string {
   const dateStr = new Date().toISOString().slice(0, 10);
   const cleanTitle = (noteTitle || "Study_Note")
@@ -165,14 +244,14 @@ export function buildTypedTextHtml(
     })
     .join("");
 
+  const inlineKatexCss = extractLocalKatexCss();
+
   return `<!DOCTYPE html>
 <html lang="${lang === "bn" ? "bn" : "en"}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=794, initial-scale=1.0" />
 <title>${escapeHtml(noteTitle)}</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" />
 <style>
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
@@ -187,10 +266,10 @@ export function buildTypedTextHtml(
     position: relative;
     width: 794px;
     min-height: 1123px;
-    padding: 48px 54px;
+    padding: 42px 48px;
     background: #ffffff;
     margin: 0 auto;
-    overflow: visible;
+    overflow: hidden;
   }
   .a4-image-sheet {
     padding: 24px;
@@ -219,6 +298,7 @@ export function buildTypedTextHtml(
     color: #94a3b8;
     font-style: italic;
   }
+  ${inlineKatexCss}
   ${TYPED_PAGE_DOCUMENT_CSS}
 </style>
 </head>
@@ -230,9 +310,8 @@ export function buildTypedTextHtml(
 
 /**
  * Generates an A4 PDF from selected/all study pages in order.
- * - Image mode: pdf-lib A4 pages with compressed JPEG images (reasonable file size).
- * - Typed mode: Android native WebView -> PdfDocument (HarfBuzz Bangla shaping),
- *   with HTML print/download fallback on web.
+ * - Parallel page preparation + direct JPEG fast-path + in-memory cache for unchanged notes.
+ * - Typed mode: self-contained inline KaTeX CSS (zero external CDN hang!) -> Android WebView PdfDocument.
  */
 export async function generateStudyPdf(params: {
   noteTitle: string;
@@ -243,18 +322,33 @@ export async function generateStudyPdf(params: {
 }): Promise<GeneratedStudyPdf> {
   const { noteTitle, pages, mode, lang, onProgress } = params;
   const suggestedFileName = buildSuggestedPdfFileName(noteTitle, mode);
+  const fingerprint = computePdfFingerprint(noteTitle, pages, mode, lang);
+
+  // Instant return from cache when note content hasn't changed
+  if (cachedPdfFingerprint === fingerprint && cachedPdfResult) {
+    onProgress?.(pages.length, Math.max(1, pages.length));
+    return {
+      ...cachedPdfResult,
+      suggestedFileName,
+      objectUrl: cachedPdfResult.blob ? URL.createObjectURL(cachedPdfResult.blob) : cachedPdfResult.objectUrl,
+    };
+  }
 
   if (mode === "typed") {
     const imageMap: Record<string, string> = {};
-    for (let i = 0; i < pages.length; i++) {
-      onProgress?.(i + 1, Math.max(1, pages.length));
-      const p = pages[i];
-      const hasTyped =
-        (p.typedBlocks && p.typedBlocks.length > 0) || Boolean(p.typedText?.trim());
-      if (!hasTyped || p.activeVersion === "original") {
-        imageMap[p.id] = await renderPageDisplayToJpegDataUrl(p, 1400, 0.78);
-      }
-    }
+    let completed = 0;
+    await Promise.all(
+      pages.map(async (p) => {
+        const hasTyped =
+          (p.typedBlocks && p.typedBlocks.length > 0) || Boolean(p.typedText?.trim());
+        if (!hasTyped || p.activeVersion === "original") {
+          imageMap[p.id] = await renderPageDisplayToJpegDataUrl(p, 1300, 0.78);
+        }
+        completed += 1;
+        onProgress?.(completed, Math.max(1, pages.length));
+      })
+    );
+
     const html = buildTypedTextHtml(noteTitle, pages, lang, imageMap);
     if (isNativePlatform()) {
       const nativeRes = await FocentiaNative.renderHtmlToPdf({
@@ -262,7 +356,7 @@ export async function generateStudyPdf(params: {
         fileName: suggestedFileName,
       });
       onProgress?.(pages.length, Math.max(1, pages.length));
-      return {
+      const result: GeneratedStudyPdf = {
         mode: "typed",
         suggestedFileName,
         pageCount: nativeRes.pageCount || pages.length,
@@ -272,12 +366,14 @@ export async function generateStudyPdf(params: {
         contentUri: nativeRes.contentUri,
         typedHtml: html,
       };
+      cachedPdfFingerprint = fingerprint;
+      cachedPdfResult = result;
+      return result;
     }
 
-    // Web: keep self-contained HTML for native browser print/save-as-PDF (preserves Bangla conjuncts!)
     const htmlBlob = new Blob([html], { type: "text/html;charset=utf-8" });
     onProgress?.(pages.length, Math.max(1, pages.length));
-    return {
+    const result: GeneratedStudyPdf = {
       mode: "typed",
       suggestedFileName,
       pageCount: pages.length,
@@ -286,23 +382,29 @@ export async function generateStudyPdf(params: {
       objectUrl: URL.createObjectURL(htmlBlob),
       typedHtml: html,
     };
+    cachedPdfFingerprint = fingerprint;
+    cachedPdfResult = result;
+    return result;
   }
 
-  // Image pages -> A4 PDF via pdf-lib (respects Scan/Original displayMode, cropRect, and rotation)
+  // Image pages -> parallel JPEG preparation + fast-path direct embedding via pdf-lib
+  let preparedCount = 0;
+  const jpegBytesList = await Promise.all(
+    pages.map(async (pageRecord) => {
+      const bytes = await getFastJpegBytesForPage(pageRecord);
+      preparedCount += 1;
+      onProgress?.(preparedCount, Math.max(1, pages.length));
+      return bytes;
+    })
+  );
+
   const pdfDoc = await PDFDocument.create();
   pdfDoc.setTitle(noteTitle || "Study Pages");
   pdfDoc.setCreator("Focentia Study Pages");
 
-  for (let i = 0; i < pages.length; i++) {
-    const pageRecord = pages[i];
-    onProgress?.(i + 1, pages.length);
-    // Max 1400px & quality 0.78 keeps multi-page PDFs sharp while keeping size well under ~1.5MB/page
-    const jpegDataUrl = await renderPageDisplayToJpegDataUrl(pageRecord, 1400, 0.78);
-    const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
-    const embedded = await pdfDoc.embedJpg(jpegBytes);
-
+  for (let i = 0; i < jpegBytesList.length; i++) {
+    const embedded = await pdfDoc.embedJpg(jpegBytesList[i]);
     const page = pdfDoc.addPage([A4_WIDTH, A4_HEIGHT]);
-    // Clean white page background
     page.drawRectangle({
       x: 0,
       y: 0,
@@ -319,12 +421,7 @@ export async function generateStudyPdf(params: {
     const x = (A4_WIDTH - drawW) / 2;
     const y = (A4_HEIGHT - drawH) / 2;
 
-    page.drawImage(embedded, {
-      x,
-      y,
-      width: drawW,
-      height: drawH,
-    });
+    page.drawImage(embedded, { x, y, width: drawW, height: drawH });
   }
 
   const pdfBytes = await pdfDoc.save({ useObjectStreams: true });
@@ -341,7 +438,7 @@ export async function generateStudyPdf(params: {
       pageCount: pages.length,
     });
 
-    return {
+    const result: GeneratedStudyPdf = {
       mode: "images",
       suggestedFileName,
       pageCount: pages.length,
@@ -352,9 +449,12 @@ export async function generateStudyPdf(params: {
       blob,
       objectUrl,
     };
+    cachedPdfFingerprint = fingerprint;
+    cachedPdfResult = result;
+    return result;
   }
 
-  return {
+  const result: GeneratedStudyPdf = {
     mode: "images",
     suggestedFileName,
     pageCount: pages.length,
@@ -362,6 +462,9 @@ export async function generateStudyPdf(params: {
     blob,
     objectUrl,
   };
+  cachedPdfFingerprint = fingerprint;
+  cachedPdfResult = result;
+  return result;
 }
 
 /**

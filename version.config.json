@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.24",
-  "versionCode": 10124,
+  "versionName": "1.1.25",
+  "versionCode": 10125,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
+    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
   ]
 }

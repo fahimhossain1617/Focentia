@@ -834,6 +834,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Never overwrite URL fragments on standalone shared note routes (e.g. /s/<id>#<e2eeKey>)
+    const pathname = window.location.pathname || '';
+    if (pathname.startsWith('/s/') || pathname.startsWith('/notes/shared/')) {
+      return;
+    }
+
     const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'ai-agent', 'notifications']);
 
     // Set initial history state if not set

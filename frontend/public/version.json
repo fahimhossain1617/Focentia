@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.24",
-  "latestVersionCode": 10124,
-  "latestVersion": "1.1.24",
-  "version": "1.1.24",
-  "versionName": "1.1.24",
-  "versionCode": 10124,
-  "buildNumber": 10124,
+  "latestVersionName": "1.1.25",
+  "latestVersionCode": 10125,
+  "latestVersion": "1.1.25",
+  "version": "1.1.25",
+  "versionName": "1.1.25",
+  "versionCode": 10125,
+  "buildNumber": 10125,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.24.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.24.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.24.apk",
+  "apkFileName": "Focentia-1.1.25.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.25.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.24.apk",
-  "sha256": "8c47e1b1d4aa2e23564f26c5966fb749a169eaa5acd9675548811ff4af465324",
-  "sizeBytes": 15499007,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
+  "sha256": "11d295706868ddef3a691c71ed949c2881f89b8a6a5657531941dfb9cc57da76",
+  "sizeBytes": 15500906,
   "sizeMB": 14.78,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-16",
   "changelog": [
-    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
+    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
   ],
   "releaseNotes": [
-    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
+    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
   ]
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Loader2, Lock } from "lucide-react";
-import { decryptShareBundle, type SharedStudyBundle } from "./studyShareCrypto";
+import { decryptShareBundle, ShareLinkError, type SharedStudyBundle } from "./studyShareCrypto";
 import TypedPageSheet from "./TypedPageSheet";
 
 interface SharedStudyNoteViewerProps {
@@ -11,13 +11,14 @@ interface SharedStudyNoteViewerProps {
 
 export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewerProps) {
   const [bundle, setBundle] = useState<SharedStudyBundle | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ title: string; subtitle: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
   const [versionOverrides, setVersionOverrides] = useState<Record<number, "original" | "typed">>({});
   const [scale, setScale] = useState(1);
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
 
+  const scrollerRef = useRef<HTMLDivElement>(null);
   const touchRef = useRef({
     startX: 0,
     startY: 0,
@@ -46,16 +47,41 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
           typeof window !== "undefined" ? window.location.hash.replace(/^#/, "").trim() : "";
 
         if (!shareId || shareId === "_") {
-          throw new Error("Invalid share link.");
+          setError({
+            title: "This link is invalid or expired",
+            subtitle: "এই লিঙ্কটি সঠিক নয় বা মেয়াদোত্তীর্ণ।",
+          });
+          return;
         }
         if (!keyFragment) {
-          throw new Error("This link is missing its decryption key.");
+          setError({
+            title: "This link is incomplete",
+            subtitle: "এই লিঙ্কটি সঠিক নয় বা মেয়াদোত্তীর্ণ।",
+          });
+          return;
         }
 
         const res = await fetch(`/api/study-pages/share/${encodeURIComponent(shareId)}`);
+        if (res.status === 404) {
+          setError({
+            title: "This note is private",
+            subtitle: "এই নোটটি ব্যক্তিগত বা শেয়ার বন্ধ করা হয়েছে।",
+          });
+          return;
+        }
+        if (res.status === 410) {
+          setError({
+            title: "This link has expired",
+            subtitle: "এই লিঙ্কটির মেয়াদ শেষ হয়ে গেছে।",
+          });
+          return;
+        }
         if (!res.ok) {
-          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(errBody.error || "This shared note is no longer available.");
+          setError({
+            title: "Could not open this note",
+            subtitle: "নোটটি এখন খোলা যাচ্ছে না। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+          });
+          return;
         }
 
         const buf = new Uint8Array(await res.arrayBuffer());
@@ -65,9 +91,17 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
         }
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(
-            (err as Error)?.message || "Could not open this shared note. The link may be invalid or expired."
-          );
+          if (err instanceof ShareLinkError) {
+            setError({
+              title: "This link is invalid or expired",
+              subtitle: "এই লিঙ্কটি সঠিক নয় বা মেয়াদোত্তীর্ণ।",
+            });
+          } else {
+            setError({
+              title: "This link is invalid or expired",
+              subtitle: "এই লিঙ্কটি সঠিক নয় বা মেয়াদোত্তীর্ণ।",
+            });
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -86,11 +120,31 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
   }, [index]);
 
   const totalPages = bundle?.pages.length || 0;
-  const goPrev = useCallback(() => setIndex((i) => Math.max(0, i - 1)), []);
-  const goNext = useCallback(
-    () => setIndex((i) => Math.min(Math.max(0, totalPages - 1), i + 1)),
+
+  const scrollToPage = useCallback(
+    (targetIdx: number) => {
+      const clamped = Math.max(0, Math.min(Math.max(0, totalPages - 1), targetIdx));
+      const el = scrollerRef.current;
+      if (el) {
+        const w = el.clientWidth || window.innerWidth;
+        el.scrollTo({ left: clamped * w, behavior: "smooth" });
+      }
+      setIndex(clamped);
+    },
     [totalPages]
   );
+
+  const goPrev = useCallback(() => scrollToPage(index - 1), [index, scrollToPage]);
+  const goNext = useCallback(() => scrollToPage(index + 1), [index, scrollToPage]);
+
+  const handleScrollerScroll = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el || totalPages === 0) return;
+    const w = el.clientWidth;
+    if (w <= 0) return;
+    const nextIdx = Math.max(0, Math.min(totalPages - 1, Math.round(el.scrollLeft / w)));
+    if (nextIdx !== index) setIndex(nextIdx);
+  }, [index, totalPages]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -164,13 +218,6 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
       }
       return;
     }
-    const totalDx = touchRef.current.lastX - touchRef.current.startX;
-    const totalDy = touchRef.current.lastY - touchRef.current.startY;
-    if (scale <= 1.05 && Math.abs(totalDx) > 52 && Math.abs(totalDx) > Math.abs(totalDy) * 1.2) {
-      if (totalDx < 0) goNext();
-      else goPrev();
-      return;
-    }
     if (!touchRef.current.moved) {
       const now = Date.now();
       if (now - lastTapRef.current < 280) {
@@ -179,7 +226,7 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
           setScale(1);
           setTranslate({ x: 0, y: 0 });
         } else {
-          setScale(2.25);
+          setScale(2.2);
           setTranslate({ x: 0, y: 0 });
         }
       } else {
@@ -196,105 +243,164 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
 
   return (
     <div className="min-h-dvh h-dvh w-full flex flex-col bg-[#F8FAFC] dark:bg-[#06080E] text-slate-900 dark:text-white select-none overflow-hidden">
-      {/* Top Bar */}
+      {/* ── TOP NAVBAR: Exact Focentia Brand Style (left) + Compact Get Focentia (right) ── */}
       <header
-        className="flex items-center justify-between gap-3 px-4 pb-2.5 border-b border-slate-200/80 dark:border-white/10 shrink-0"
-        style={{ paddingTop: "var(--page-safe-top)" }}
+        className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0C1222]/95 shrink-0"
+        style={{ paddingTop: "max(0.625rem, var(--page-safe-top, 0px))" }}
       >
-        <div className="min-w-0 flex-1">
-          <h1 className="text-sm sm:text-base font-bold truncate">
-            {bundle?.title || "Focentia"}
-          </h1>
-        </div>
+        {/* Left: Focentia logo & exact app navbar brand typography */}
+        <a
+          href="/download"
+          className="flex items-center gap-2 min-w-0 shrink-0 outline-none"
+        >
+          <div
+            className="slot relative w-7 h-7 rounded-full shrink-0 select-none"
+            style={{ width: "28px", height: "28px", minWidth: "28px", minHeight: "28px" }}
+          >
+            <span className="tile" />
+            <svg className="mk" viewBox="360 320 520 630">
+              <use href="#ff-mark" />
+            </svg>
+          </div>
+          <span className="font-bold text-[17px] tracking-tight text-[#0F172A] dark:text-foreground whitespace-nowrap">
+            Focentia
+          </span>
+        </a>
 
-        {bundle && (
-          <span className="text-xs sm:text-sm font-semibold tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+        {/* Right: optional Original/Typed pill + compact Get Focentia button */}
+        <div className="flex items-center gap-2 shrink-0">
+          {hasTyped && (
+            <div className="inline-flex items-center h-[28px] rounded-[14px] p-[2px] bg-slate-200/90 dark:bg-white/[0.12]">
+              <button
+                type="button"
+                onClick={() => setVersionOverrides((p) => ({ ...p, [index]: "original" }))}
+                className={`h-[24px] px-2.5 rounded-[12px] text-[11px] font-semibold cursor-pointer ${
+                  activeVersion === "original"
+                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                Original
+              </button>
+              <button
+                type="button"
+                onClick={() => setVersionOverrides((p) => ({ ...p, [index]: "typed" }))}
+                className={`h-[24px] px-2.5 rounded-[12px] text-[11px] font-semibold cursor-pointer ${
+                  activeVersion === "typed"
+                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                Typed
+              </button>
+            </div>
+          )}
+
+          <a
+            href="/download"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white shrink-0 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Get Focentia</span>
+          </a>
+        </div>
+      </header>
+
+      {/* Subtle note title & page count bar when decrypted */}
+      {bundle && (
+        <div className="flex items-center justify-between gap-3 px-4 py-1.5 border-b border-slate-200/60 dark:border-white/[0.06] bg-slate-50/80 dark:bg-white/[0.02] shrink-0">
+          <h1 className="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">
+            {bundle.title}
+          </h1>
+          <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
             {index + 1} / {bundle.pages.length}
           </span>
-        )}
-
-        {hasTyped && (
-          <div className="inline-flex items-center h-[30px] rounded-[15px] p-[2px] bg-slate-200/90 dark:bg-white/[0.12] shrink-0">
-            <button
-              type="button"
-              onClick={() => setVersionOverrides((p) => ({ ...p, [index]: "original" }))}
-              className={`h-[26px] px-2.5 rounded-[13px] text-[11px] font-semibold cursor-pointer ${
-                activeVersion === "original"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              Original
-            </button>
-            <button
-              type="button"
-              onClick={() => setVersionOverrides((p) => ({ ...p, [index]: "typed" }))}
-              className={`h-[26px] px-2.5 rounded-[13px] text-[11px] font-semibold cursor-pointer ${
-                activeVersion === "typed"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              Typed
-            </button>
-          </div>
-        )}
-      </header>
+        </div>
+      )}
 
       {/* Main Reader Viewport */}
       <main className="relative flex-1 w-full overflow-hidden flex items-center justify-center">
         {loading ? (
           <div className="flex flex-col items-center gap-3 text-slate-500 dark:text-slate-400">
             <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-            <p className="text-xs">Decrypting note...</p>
+            <p className="text-xs">Opening note...</p>
           </div>
         ) : error ? (
-          <div className="max-w-sm px-6 text-center space-y-3">
-            <Lock className="w-8 h-8 mx-auto text-slate-400" />
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">{error}</p>
+          <div className="max-w-sm px-6 text-center space-y-2.5">
+            <div className="w-12 h-12 rounded-2xl bg-slate-200/70 dark:bg-white/[0.06] flex items-center justify-center mx-auto">
+              <Lock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
+            </div>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{error.title}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{error.subtitle}</p>
           </div>
-        ) : currentPage ? (
+        ) : bundle && bundle.pages.length > 0 ? (
           <>
-            {hasTyped && activeVersion === "typed" && currentPage.typedBlocks ? (
-              <div
-                className="w-full h-full overflow-y-auto px-3 sm:px-6 py-3"
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-              >
-                <div className="max-w-[794px] mx-auto">
-                  <TypedPageSheet blocks={currentPage.typedBlocks} lang="en" variant="full" />
-                </div>
-              </div>
-            ) : (
-              <div
-                className="w-full h-full flex items-center justify-center touch-none p-2"
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                onDoubleClick={() => {
-                  if (scale > 1.1) {
-                    setScale(1);
-                    setTranslate({ x: 0, y: 0 });
-                  } else {
-                    setScale(2.25);
-                  }
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={currentPage.imageDataUrl}
-                  alt={`Page ${index + 1}`}
-                  draggable={false}
-                  className="max-w-full max-h-full object-contain transition-transform duration-100"
-                  style={{
-                    transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
-                  }}
-                />
-              </div>
-            )}
+            <div
+              ref={scrollerRef}
+              onScroll={handleScrollerScroll}
+              className={`flex w-full h-full ${
+                scale > 1.05
+                  ? "overflow-x-hidden"
+                  : "overflow-x-auto snap-x snap-mandatory scroll-smooth"
+              } [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+              style={{ WebkitOverflowScrolling: "touch" }}
+            >
+              {bundle.pages.map((page, pIdx) => {
+                const pageHasTyped = Boolean(page.typedBlocks && page.typedBlocks.length > 0);
+                const pageVer: "original" | "typed" = pageHasTyped
+                  ? versionOverrides[pIdx] || page.activeVersion || "typed"
+                  : "original";
+                const isCurrent = pIdx === index;
 
-            {/* Desktop arrow hints */}
+                return (
+                  <div key={pIdx} className="w-full h-full shrink-0 snap-center overflow-hidden">
+                    {pageHasTyped && pageVer === "typed" && page.typedBlocks ? (
+                      <div
+                        className="w-full h-full overflow-y-auto scroll-smooth px-3 sm:px-6 py-4 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                        onTouchStart={isCurrent ? handleTouchStart : undefined}
+                        onTouchMove={isCurrent ? handleTouchMove : undefined}
+                        onTouchEnd={isCurrent ? handleTouchEnd : undefined}
+                      >
+                        <div className="max-w-[794px] mx-auto">
+                          <TypedPageSheet blocks={page.typedBlocks} lang="en" variant="full" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        className="w-full h-full flex items-center justify-center p-2.5 pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                        onTouchStart={isCurrent ? handleTouchStart : undefined}
+                        onTouchMove={isCurrent ? handleTouchMove : undefined}
+                        onTouchEnd={isCurrent ? handleTouchEnd : undefined}
+                        onDoubleClick={() => {
+                          if (scale > 1.1) {
+                            setScale(1);
+                            setTranslate({ x: 0, y: 0 });
+                          } else {
+                            setScale(2.2);
+                          }
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={page.imageDataUrl}
+                          alt={`Page ${pIdx + 1}`}
+                          draggable={false}
+                          className="max-w-full max-h-full object-contain rounded-lg shadow-xs bg-white transition-transform duration-100"
+                          style={
+                            isCurrent
+                              ? {
+                                  transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
+                                }
+                              : undefined
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
             {index > 0 && (
               <button
                 type="button"
@@ -305,7 +411,7 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
                 <ChevronLeft className="w-5 h-5" />
               </button>
             )}
-            {bundle && index < bundle.pages.length - 1 && (
+            {index < bundle.pages.length - 1 && (
               <button
                 type="button"
                 onClick={goNext}
@@ -318,25 +424,6 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
           </>
         ) : null}
       </main>
-
-      {/* Bottom Marketing Bar: "Made with Focentia" + "Get Focentia" */}
-      <footer className="flex items-center justify-between gap-3 px-4 py-3 pb-[max(0.75rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] border-t border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#0C1222]/95 shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-96x96.png" alt="Focentia" className="w-5 h-5 rounded-md shrink-0" />
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
-            Made with Focentia
-          </span>
-        </div>
-
-        <a
-          href="/download"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white shrink-0 transition-colors"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Get Focentia</span>
-        </a>
-      </footer>
     </div>
   );
 }

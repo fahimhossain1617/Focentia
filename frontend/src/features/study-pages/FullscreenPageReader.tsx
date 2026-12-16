@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Eraser,
   Highlighter,
+  Maximize2,
+  Minimize2,
   Minus,
+  MoreVertical,
   PenTool,
   Pencil,
   Redo2,
@@ -27,6 +29,7 @@ import type { PageAnnotation, StudyPageRecord } from "./types";
 interface FullscreenPageReaderProps {
   pages: StudyPageRecord[];
   initialIndex: number;
+  initialAnnotateOpen?: boolean;
   lang: "en" | "bn";
   onChangePageVersion?: (pageId: string, version: "original" | "typed") => void;
   onSaveAnnotations?: (pageId: string, annotations: PageAnnotation[]) => void;
@@ -48,6 +51,7 @@ function formatAddedShort(iso: string, lang: "en" | "bn"): string {
 export default function FullscreenPageReader({
   pages,
   initialIndex,
+  initialAnnotateOpen = false,
   lang,
   onChangePageVersion,
   onSaveAnnotations,
@@ -57,18 +61,28 @@ export default function FullscreenPageReader({
   const [index, setIndex] = useState(() =>
     Math.max(0, Math.min(pages.length - 1, initialIndex))
   );
-  const [direction, setDirection] = useState<1 | -1>(1);
   const [localVersionOverrides, setLocalVersionOverrides] = useState<
     Record<string, "original" | "typed">
   >({});
   const [scale, setScale] = useState(1);
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
 
-  // Vertical right-side annotation toolbar (Read mode only)
-  const [isAnnotateOpen, setIsAnnotateOpen] = useState(false);
+  // Single 3-dot menu in top bar (Original/Typed, Edit, Full screen)
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // True immersive fullscreen (hides top bar + bottom nav, shows floating Minimize icon)
+  const [isImmersiveFullscreen, setIsImmersiveFullscreen] = useState(false);
+
+  // Vertical right-side annotation toolbar
+  const [isAnnotateOpen, setIsAnnotateOpen] = useState(initialAnnotateOpen);
   const [activeTool, setActiveTool] = useState<ActiveAnnotateTool>("highlighter");
   const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_COLORS[0]);
   const [penColor, setPenColor] = useState(PEN_COLORS[1]);
+
+  // Native smooth horizontal scroll container
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const hasScrolledInitialRef = useRef(false);
 
   // Local annotations state + undo/redo stacks per page
   const [localAnnotations, setLocalAnnotations] = useState<Record<string, PageAnnotation[]>>(
@@ -85,7 +99,7 @@ export default function FullscreenPageReader({
   const [undoStacks, setUndoStacks] = useState<Record<string, PageAnnotation[][]>>({});
   const [redoStacks, setRedoStacks] = useState<Record<string, PageAnnotation[][]>>({});
 
-  // Touch gesture tracking for smooth book swipe + pinch-to-zoom
+  // Pinch-to-zoom & double-tap tracking (horizontal page switching uses native smooth scroll)
   const touchRef = useRef<{
     startX: number;
     startY: number;
@@ -107,7 +121,7 @@ export default function FullscreenPageReader({
   });
   const lastTapRef = useRef<number>(0);
 
-  // Hide BottomNav while fullscreen reader is open
+  // Hide BottomNav while reader is open
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.dataset.ffFullscreenReader = "true";
@@ -119,8 +133,38 @@ export default function FullscreenPageReader({
     };
   }, []);
 
-  // LIFO Back Navigation
-  const { triggerBack } = useSubViewBack({
+  // Scroll immediately to initialIndex on mount without transition flash
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || hasScrolledInitialRef.current) return;
+    hasScrolledInitialRef.current = true;
+    const w = el.clientWidth || window.innerWidth;
+    el.scrollTo({ left: initialIndex * w, behavior: "auto" });
+  }, [initialIndex]);
+
+  // Close 3-dot menu on outside click
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [isMenuOpen]);
+
+  // LIFO Back Navigation:
+  // 1) Exit immersive fullscreen first (returns to normal reader view)
+  const { triggerBack: exitFullscreenBack } = useSubViewBack({
+    active: isImmersiveFullscreen,
+    subViewName: "study-pages-immersive-fullscreen",
+    page: "pdf",
+    onBack: () => setIsImmersiveFullscreen(false),
+  });
+
+  // 2) Close reader back to page grid
+  const { triggerBack: closeReaderBack } = useSubViewBack({
     active: true,
     subViewName: "study-pages-reader",
     page: "pdf",
@@ -132,28 +176,49 @@ export default function FullscreenPageReader({
     setTranslate({ x: 0, y: 0 });
   }, [index]);
 
-  const goPrev = useCallback(() => {
-    setDirection(-1);
-    setIndex((i) => Math.max(0, i - 1));
-  }, []);
+  const scrollToPage = useCallback(
+    (targetIdx: number) => {
+      const clamped = Math.max(0, Math.min(pages.length - 1, targetIdx));
+      const el = scrollerRef.current;
+      if (el) {
+        const w = el.clientWidth || window.innerWidth;
+        el.scrollTo({ left: clamped * w, behavior: "smooth" });
+      }
+      setIndex(clamped);
+    },
+    [pages.length]
+  );
 
-  const goNext = useCallback(() => {
-    setDirection(1);
-    setIndex((i) => Math.min(pages.length - 1, i + 1));
-  }, [pages.length]);
+  const goPrev = useCallback(() => scrollToPage(index - 1), [index, scrollToPage]);
+  const goNext = useCallback(() => scrollToPage(index + 1), [index, scrollToPage]);
+
+  const handleScrollerScroll = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const w = el.clientWidth;
+    if (w <= 0) return;
+    const nextIdx = Math.max(0, Math.min(pages.length - 1, Math.round(el.scrollLeft / w)));
+    if (nextIdx !== index) {
+      setIndex(nextIdx);
+    }
+  }, [index, pages.length]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isAnnotateOpen) return;
       if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
-      else if (e.key === "Escape") triggerBack();
+      else if (e.key === "Escape") {
+        if (isMenuOpen) setIsMenuOpen(false);
+        else if (isImmersiveFullscreen) exitFullscreenBack();
+        else closeReaderBack();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goPrev, goNext, triggerBack, isAnnotateOpen]);
+  }, [goPrev, goNext, isAnnotateOpen, isMenuOpen, isImmersiveFullscreen, exitFullscreenBack, closeReaderBack]);
 
-  // Pre-create object URLs for smooth flicker-free transitions
+  // Pre-create object URLs for smooth flicker-free scrolling
   const urlMap = useMemo(() => {
     const map = new Map<string, { url: string; rotation: number }>();
     for (const p of pages) {
@@ -176,15 +241,16 @@ export default function FullscreenPageReader({
   const currentPage = pages[index];
   if (!currentPage || typeof document === "undefined") return null;
 
-  const media = urlMap.get(currentPage.id);
   const addedLabel = formatAddedShort(currentPage.addedAt || currentPage.createdAt, lang);
-  const currentTypedBlocks =
-    currentPage.typedBlocks && currentPage.typedBlocks.length > 0
-      ? currentPage.typedBlocks
-      : currentPage.typedText?.trim()
-      ? legacyTextToTypedBlocks(currentPage.typedText)
+  const getPageBlocks = (p: StudyPageRecord) =>
+    p.typedBlocks && p.typedBlocks.length > 0
+      ? p.typedBlocks
+      : p.typedText?.trim()
+      ? legacyTextToTypedBlocks(p.typedText)
       : [];
-  const hasTyped = currentTypedBlocks.length > 0;
+
+  const currentBlocks = getPageBlocks(currentPage);
+  const hasTyped = currentBlocks.length > 0;
   const activeVersion: "original" | "typed" = hasTyped
     ? localVersionOverrides[currentPage.id] || currentPage.activeVersion || "typed"
     : "original";
@@ -193,15 +259,15 @@ export default function FullscreenPageReader({
   const canUndo = (undoStacks[currentPage.id]?.length || 0) > 0;
   const canRedo = (redoStacks[currentPage.id]?.length || 0) > 0;
 
-  const handleAnnotationsChange = (next: PageAnnotation[]) => {
-    const pid = currentPage.id;
+  const handleAnnotationsChange = (pageId: string, next: PageAnnotation[]) => {
+    const prevList = localAnnotations[pageId] ?? pages.find((p) => p.id === pageId)?.annotations ?? [];
     setUndoStacks((prev) => ({
       ...prev,
-      [pid]: [...(prev[pid] || []).slice(-29), currentAnnotations],
+      [pageId]: [...(prev[pageId] || []).slice(-29), prevList],
     }));
-    setRedoStacks((prev) => ({ ...prev, [pid]: [] }));
-    setLocalAnnotations((prev) => ({ ...prev, [pid]: next }));
-    onSaveAnnotations?.(pid, next);
+    setRedoStacks((prev) => ({ ...prev, [pageId]: [] }));
+    setLocalAnnotations((prev) => ({ ...prev, [pageId]: next }));
+    onSaveAnnotations?.(pageId, next);
   };
 
   const handleUndo = () => {
@@ -309,15 +375,6 @@ export default function FullscreenPageReader({
       return;
     }
 
-    const totalDx = touchRef.current.lastX - touchRef.current.startX;
-    const totalDy = touchRef.current.lastY - touchRef.current.startY;
-
-    if (scale <= 1.05 && Math.abs(totalDx) > 48 && Math.abs(totalDx) > Math.abs(totalDy) * 1.15) {
-      if (totalDx < 0) goNext();
-      else goPrev();
-      return;
-    }
-
     if (!touchRef.current.moved) {
       const now = Date.now();
       if (now - lastTapRef.current < 280) {
@@ -338,6 +395,7 @@ export default function FullscreenPageReader({
   const activeDrawColor = activeTool === "highlighter" ? highlighterColor : penColor;
   const activePalette =
     activeTool === "highlighter" ? HIGHLIGHTER_COLORS : PEN_COLORS;
+  const lockHorizontalScroll = scale > 1.05 || isAnnotateOpen;
 
   return createPortal(
     <div
@@ -346,154 +404,248 @@ export default function FullscreenPageReader({
       aria-modal="true"
       aria-label={isBn ? "পৃষ্ঠা রিডার" : "Page reader"}
     >
-      {/* ── TOP BAR ────────────────────────────────────────────────────────── */}
-      <div
-        className="relative flex items-center justify-between px-3 sm:px-4 pb-2.5 shrink-0 border-b border-[var(--color-border)]/70"
-        style={{ paddingTop: "var(--page-safe-top)" }}
-      >
-        <button
-          type="button"
-          onClick={triggerBack}
-          aria-label={isBn ? "ফিরে যান" : "Back"}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+      {/* ── TOP BAR (hidden in immersive fullscreen mode) ───────────────────── */}
+      {!isImmersiveFullscreen && (
+        <div
+          className="relative z-40 flex items-center justify-between px-3 sm:px-4 pb-2.5 shrink-0 border-b border-[var(--color-border)]/70"
+          style={{ paddingTop: "var(--page-safe-top)" }}
         >
-          <ArrowLeft className="w-5 h-5" strokeWidth={2} />
-        </button>
-
-        {/* Center page indicator */}
-        <div className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold tabular-nums">
-            {index + 1} / {pages.length}
-          </span>
-          {addedLabel && (
-            <span className="text-[11px] text-muted-foreground">{addedLabel}</span>
-          )}
-        </div>
-
-        {/* Right: Original | Typed toggle (if typed) + Pencil annotate icon */}
-        <div className="flex items-center gap-1.5">
-          {hasTyped && (
-            <div
-              role="tablist"
-              className="inline-flex items-center h-[30px] rounded-[15px] p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeVersion === "original"}
-                onClick={() => handleToggleVersion("original")}
-                className={`h-[26px] px-2.5 rounded-[13px] text-[11px] font-semibold transition-colors cursor-pointer ${
-                  activeVersion === "original"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-muted-foreground"
-                }`}
-              >
-                {isBn ? "আসল" : "Original"}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeVersion === "typed"}
-                onClick={() => handleToggleVersion("typed")}
-                className={`h-[26px] px-2.5 rounded-[13px] text-[11px] font-semibold transition-colors cursor-pointer ${
-                  activeVersion === "typed"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-muted-foreground"
-                }`}
-              >
-                {isBn ? "টাইপড" : "Typed"}
-              </button>
-            </div>
-          )}
-
-          {/* Small pencil icon at top right (opens vertical right-side toolbar) */}
           <button
             type="button"
-            onClick={() => setIsAnnotateOpen((v) => !v)}
-            aria-label={isBn ? "অ্যানোটেশন টুলবার" : "Annotate page"}
-            aria-pressed={isAnnotateOpen}
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors cursor-pointer ${
-              isAnnotateOpen
-                ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-            }`}
+            onClick={closeReaderBack}
+            aria-label={isBn ? "ফিরে যান" : "Back"}
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
           >
-            <Pencil className="w-4 h-4" strokeWidth={2.1} />
+            <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
-        </div>
-      </div>
 
-      {/* ── SILKY BOOK-LIKE PAGE VIEWPORT ──────────────────────────────────── */}
-      <div className="relative flex-1 w-full overflow-hidden">
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
-          <motion.div
-            key={`${currentPage.id}_${activeVersion}`}
-            custom={direction}
-            initial={{ opacity: 0.35, x: direction * 36, scale: 0.99 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0.35, x: -direction * 36, scale: 0.99 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full h-full"
-          >
-            {hasTyped && activeVersion === "typed" ? (
+          {/* Center page indicator */}
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-semibold tabular-nums">
+              {index + 1} / {pages.length}
+            </span>
+            {addedLabel && (
+              <span className="text-[11px] text-muted-foreground">{addedLabel}</span>
+            )}
+          </div>
+
+          {/* Single 3-dot menu consolidating Original/Typed, Edit, and Full screen */}
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((v) => !v)}
+              aria-label={isBn ? "অপশন" : "Options"}
+              aria-expanded={isMenuOpen}
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            >
+              <MoreVertical className="w-5 h-5" />
+            </button>
+
+            {isMenuOpen && (
               <div
-                className="w-full h-full overflow-y-auto px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                role="menu"
+                className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-1"
               >
-                <div className="relative max-w-[794px] mx-auto">
-                  <TypedPageSheet blocks={currentTypedBlocks} lang={lang} variant="full" />
-                  <PageAnnotationLayer
-                    annotations={currentAnnotations}
-                    interactive={isAnnotateOpen}
-                    activeTool={activeTool}
-                    color={activeDrawColor}
-                    lang={lang}
-                    onChange={handleAnnotationsChange}
-                  />
-                </div>
+                {/* Original / Typed segmented control */}
+                {hasTyped && (
+                  <div className="px-1.5 py-1">
+                    <div
+                      role="tablist"
+                      className="grid grid-cols-2 h-[32px] rounded-xl p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeVersion === "original"}
+                        onClick={() => {
+                          handleToggleVersion("original");
+                          setIsMenuOpen(false);
+                        }}
+                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                          activeVersion === "original"
+                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {isBn ? "আসল" : "Original"}
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeVersion === "typed"}
+                        onClick={() => {
+                          handleToggleVersion("typed");
+                          setIsMenuOpen(false);
+                        }}
+                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                          activeVersion === "typed"
+                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {isBn ? "টাইপড" : "Typed"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Edit (Annotation toolbar) */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsAnnotateOpen((v) => !v);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                >
+                  <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span>
+                    {isAnnotateOpen
+                      ? isBn
+                        ? "এডিট বন্ধ করুন"
+                        : "Close edit"
+                      : isBn
+                      ? "এডিট"
+                      : "Edit"}
+                  </span>
+                </button>
+
+                {/* Full screen */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    setIsImmersiveFullscreen(true);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                >
+                  <Maximize2 className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span>{isBn ? "ফুলস্ক্রিন" : "Full screen"}</span>
+                </button>
               </div>
-            ) : (
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── NATIVE SMOOTH HORIZONTAL PAGE VIEWPORT (Zero slide/zoom/fade jank) ── */}
+      <div className="relative flex-1 w-full overflow-hidden">
+        <div
+          ref={scrollerRef}
+          onScroll={handleScrollerScroll}
+          className={`flex w-full h-full ${
+            lockHorizontalScroll
+              ? "overflow-x-hidden"
+              : "overflow-x-auto snap-x snap-mandatory scroll-smooth"
+          } [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          {pages.map((page, pIdx) => {
+            const media = urlMap.get(page.id);
+            const blocks = getPageBlocks(page);
+            const pageHasTyped = blocks.length > 0;
+            const pageVersion: "original" | "typed" = pageHasTyped
+              ? localVersionOverrides[page.id] || page.activeVersion || "typed"
+              : "original";
+            const pageAnns = localAnnotations[page.id] ?? page.annotations ?? [];
+            const isCurrent = pIdx === index;
+
+            return (
               <div
-                className="w-full h-full overflow-hidden flex items-center justify-center px-2 py-2 pb-[max(0.75rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
+                key={page.id}
+                className="w-full h-full shrink-0 snap-center overflow-hidden"
               >
-                {media && (
+                {pageHasTyped && pageVersion === "typed" ? (
                   <div
-                    className="relative inline-flex max-w-full max-h-full items-center justify-center transition-transform duration-150 ease-out"
-                    style={{
-                      transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
-                    }}
+                    className={`w-full h-full overflow-y-auto scroll-smooth ${
+                      isImmersiveFullscreen
+                        ? "px-2 sm:px-6 pt-[max(0.75rem,var(--page-safe-top))] pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                        : "px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                    }`}
+                    onTouchStart={isCurrent ? handleTouchStart : undefined}
+                    onTouchMove={isCurrent ? handleTouchMove : undefined}
+                    onTouchEnd={isCurrent ? handleTouchEnd : undefined}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={media.url}
-                      alt={isBn ? `পৃষ্ঠা ${index + 1}` : `Page ${index + 1}`}
-                      draggable={false}
-                      className="max-w-full max-h-[82vh] object-contain rounded-lg shadow-xs bg-white"
-                      style={{
-                        transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
-                      }}
-                    />
-                    <PageAnnotationLayer
-                      annotations={currentAnnotations}
-                      interactive={isAnnotateOpen}
-                      activeTool={activeTool}
-                      color={activeDrawColor}
-                      lang={lang}
-                      onChange={handleAnnotationsChange}
-                    />
+                    <div className="relative max-w-[794px] mx-auto">
+                      <TypedPageSheet blocks={blocks} lang={lang} variant="full" />
+                      <PageAnnotationLayer
+                        annotations={pageAnns}
+                        interactive={isCurrent && isAnnotateOpen}
+                        activeTool={activeTool}
+                        color={activeDrawColor}
+                        lang={lang}
+                        onChange={(next) => handleAnnotationsChange(page.id, next)}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`w-full h-full overflow-hidden flex items-center justify-center ${
+                      isImmersiveFullscreen
+                        ? "px-1 pt-[var(--page-safe-top)] pb-[var(--safe-area-bottom,env(safe-area-inset-bottom,0px))]"
+                        : "px-2 py-2 pb-[max(0.75rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                    }`}
+                    onTouchStart={isCurrent ? handleTouchStart : undefined}
+                    onTouchMove={isCurrent ? handleTouchMove : undefined}
+                    onTouchEnd={isCurrent ? handleTouchEnd : undefined}
+                  >
+                    {media && (
+                      <div
+                        className="relative inline-flex max-w-full max-h-full items-center justify-center transition-transform duration-150 ease-out"
+                        style={
+                          isCurrent
+                            ? {
+                                transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
+                              }
+                            : undefined
+                        }
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={media.url}
+                          alt={isBn ? `পৃষ্ঠা ${pIdx + 1}` : `Page ${pIdx + 1}`}
+                          draggable={false}
+                          className={`max-w-full ${
+                            isImmersiveFullscreen ? "max-h-[96vh]" : "max-h-[84vh]"
+                          } object-contain rounded-lg shadow-xs bg-white`}
+                          style={{
+                            transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
+                          }}
+                        />
+                        <PageAnnotationLayer
+                          annotations={pageAnns}
+                          interactive={isCurrent && isAnnotateOpen}
+                          activeTool={activeTool}
+                          color={activeDrawColor}
+                          lang={lang}
+                          onChange={(next) => handleAnnotationsChange(page.id, next)}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
+            );
+          })}
+        </div>
 
-        {/* Subtle desktop/tablet prev/next page buttons (never block reading) */}
+        {/* ── FLOATING MINIMIZE ICON IN IMMERSIVE FULLSCREEN MODE ──────────── */}
+        {isImmersiveFullscreen && (
+          <button
+            type="button"
+            onClick={exitFullscreenBack}
+            aria-label={isBn ? "মিনিমাইজ" : "Exit full screen"}
+            title={isBn ? "মিনিমাইজ" : "Exit full screen"}
+            style={{ top: "calc(var(--page-safe-top) + 8px)" }}
+            className="fixed right-3 z-40 inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 text-white backdrop-blur-md border border-white/15 shadow-sm active:scale-95 transition-colors cursor-pointer"
+          >
+            <Minimize2 className="w-4 h-4" strokeWidth={2.2} />
+          </button>
+        )}
+
+        {/* Subtle desktop/tablet prev/next page buttons */}
         {pages.length > 1 && !isAnnotateOpen && (
           <>
             {index > 0 && (
@@ -519,145 +671,130 @@ export default function FullscreenPageReader({
           </>
         )}
 
-        {/* ── VERTICAL RIGHT-SIDE ANNOTATION TOOLBAR (SLIDES DOWN ALONG RIGHT EDGE) ── */}
-        <AnimatePresence>
-          {isAnnotateOpen && (
-            <motion.aside
-              initial={{ opacity: 0, y: -16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -14, scale: 0.96 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              aria-label={isBn ? "অ্যানোটেশন টুলস" : "Annotation tools"}
-              className="absolute top-3 right-2.5 z-30 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md shadow-lg"
+        {/* ── VERTICAL RIGHT-SIDE ANNOTATION TOOLBAR ────────────────────────── */}
+        {isAnnotateOpen && (
+          <aside
+            aria-label={isBn ? "অ্যানোটেশন টুলস" : "Annotation tools"}
+            className="absolute top-3 right-2.5 z-30 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md shadow-lg"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveTool("highlighter")}
+              title={isBn ? "হাইলাইটার" : "Highlighter"}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                activeTool === "highlighter"
+                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
             >
-              {/* Highlighter */}
-              <button
-                type="button"
-                onClick={() => setActiveTool("highlighter")}
-                title={isBn ? "হাইলাইটার" : "Highlighter"}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  activeTool === "highlighter"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <Highlighter className="w-4 h-4" />
-              </button>
+              <Highlighter className="w-4 h-4" />
+            </button>
 
-              {/* Pen */}
-              <button
-                type="button"
-                onClick={() => setActiveTool("pen")}
-                title={isBn ? "কলম" : "Pen"}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  activeTool === "pen"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <PenTool className="w-4 h-4" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("pen")}
+              title={isBn ? "কলম" : "Pen"}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                activeTool === "pen"
+                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
+            >
+              <PenTool className="w-4 h-4" />
+            </button>
 
-              {/* Underline / Line draw */}
-              <button
-                type="button"
-                onClick={() => setActiveTool("underline")}
-                title={isBn ? "আন্ডারলাইন / লাইন" : "Underline / Line"}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  activeTool === "underline"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <Minus className="w-4 h-4" strokeWidth={2.5} />
-              </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("underline")}
+              title={isBn ? "আন্ডারলাইন / লাইন" : "Underline / Line"}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                activeTool === "underline"
+                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
+            >
+              <Minus className="w-4 h-4" strokeWidth={2.5} />
+            </button>
 
-              {/* Eraser */}
-              <button
-                type="button"
-                onClick={() => setActiveTool("eraser")}
-                title={isBn ? "ইরেজার" : "Eraser"}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  activeTool === "eraser"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <Eraser className="w-4 h-4" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("eraser")}
+              title={isBn ? "ইরেজার" : "Eraser"}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                activeTool === "eraser"
+                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
+            >
+              <Eraser className="w-4 h-4" />
+            </button>
 
-              {/* Text / typed note */}
-              <button
-                type="button"
-                onClick={() => setActiveTool("text")}
-                title={isBn ? "টেক্সট নোট" : "Text note"}
-                className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                  activeTool === "text"
-                    ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                    : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
-                }`}
-              >
-                <TypeIcon className="w-4 h-4" />
-              </button>
+            <button
+              type="button"
+              onClick={() => setActiveTool("text")}
+              title={isBn ? "টেক্সট নোট" : "Text note"}
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                activeTool === "text"
+                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+              }`}
+            >
+              <TypeIcon className="w-4 h-4" />
+            </button>
 
-              {/* Compact vertical color swatch dots (for Highlighter / Pen / Underline / Text) */}
-              {activeTool !== "eraser" && (
-                <div className="flex flex-col items-center gap-1.5 py-1.5 my-0.5 border-y border-[var(--color-border)]">
-                  {activePalette.map((swatch) => {
-                    const isPicked = activeDrawColor === swatch;
-                    return (
-                      <button
-                        key={swatch}
-                        type="button"
-                        onClick={() => {
-                          if (activeTool === "highlighter") setHighlighterColor(swatch);
-                          else setPenColor(swatch);
-                        }}
-                        aria-label={`Color ${swatch}`}
-                        className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
-                          isPicked ? "scale-115 ring-2 ring-blue-500 ring-offset-1" : "opacity-80 hover:opacity-100"
-                        }`}
-                        style={{ backgroundColor: swatch }}
-                      />
-                    );
-                  })}
-                </div>
-              )}
+            {activeTool !== "eraser" && (
+              <div className="flex flex-col items-center gap-1.5 py-1.5 my-0.5 border-y border-[var(--color-border)]">
+                {activePalette.map((swatch) => {
+                  const isPicked = activeDrawColor === swatch;
+                  return (
+                    <button
+                      key={swatch}
+                      type="button"
+                      onClick={() => {
+                        if (activeTool === "highlighter") setHighlighterColor(swatch);
+                        else setPenColor(swatch);
+                      }}
+                      aria-label={`Color ${swatch}`}
+                      className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
+                        isPicked ? "scale-115 ring-2 ring-blue-500 ring-offset-1" : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ backgroundColor: swatch }}
+                    />
+                  );
+                })}
+              </div>
+            )}
 
-              {/* Undo */}
-              <button
-                type="button"
-                disabled={!canUndo}
-                onClick={handleUndo}
-                title={isBn ? "আনডু" : "Undo"}
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-              >
-                <Undo2 className="w-4 h-4" />
-              </button>
+            <button
+              type="button"
+              disabled={!canUndo}
+              onClick={handleUndo}
+              title={isBn ? "আনডু" : "Undo"}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
 
-              {/* Redo */}
-              <button
-                type="button"
-                disabled={!canRedo}
-                onClick={handleRedo}
-                title={isBn ? "রিডু" : "Redo"}
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
-              >
-                <Redo2 className="w-4 h-4" />
-              </button>
+            <button
+              type="button"
+              disabled={!canRedo}
+              onClick={handleRedo}
+              title={isBn ? "রিডু" : "Redo"}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+            >
+              <Redo2 className="w-4 h-4" />
+            </button>
 
-              {/* Close toolbar */}
-              <button
-                type="button"
-                onClick={() => setIsAnnotateOpen(false)}
-                title={isBn ? "বন্ধ করুন" : "Close"}
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+            <button
+              type="button"
+              onClick={() => setIsAnnotateOpen(false)}
+              title={isBn ? "বন্ধ করুন" : "Close"}
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </aside>
+        )}
       </div>
     </div>,
     document.body

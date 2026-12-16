@@ -62,3 +62,4 @@ keystore.properties
 keystore-credentials.txt
 *service-account*.json
 
+.env*

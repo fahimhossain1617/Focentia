@@ -242,24 +242,28 @@ const PASS2_RESPONSE_SCHEMA: Schema = {
 
 function buildPass1Prompt(langHint: "bn" | "en" | "auto"): string {
   return [
-    "You are an expert academic typesetter and OCR engine converting a handwritten or printed study notebook page into a clean, publication-grade structured JSON document.",
+    "You are a precision academic OCR and LaTeX typesetter converting a handwritten or printed study notebook page into clean structured JSON.",
     "The page may contain Bangla (বাংলা), English, mixed Bangla+English, mathematics, equations, tables, and hand-drawn diagrams/figures.",
     `Language hint: ${langHint}.`,
     "",
-    "STRICT ACCURACY & COMPLETENESS RULES:",
-    "1. Transcribe EVERY SINGLE LINE, symbol, number, and intermediate derivation step from top to bottom in exact reading order.",
-    "2. NEVER skip steps, NEVER summarize, and NEVER invent or hallucinate text. If any word or symbol is genuinely illegible, emit a block with type='unreadable' and text='[unclear]' (or put '[unclear]' inline) rather than guessing.",
-    "3. Preserve Bangla conjuncts accurately in standard Unicode Bengali script (e.g., ক্ষ, ন্ত্র, স্ত্রী, কর্ম).",
+    "STRICT VERBATIM & ZERO-DUPLICATION RULES:",
+    "1. Transcribe EXACTLY what is written in the image from top to bottom in exact reading order.",
+    "2. NEVER invent, NEVER add extra content, NEVER omit lines, and NEVER repeat or duplicate any question, equation, or solution step.",
+    "3. Every line or block in the image must appear ONCE AND ONLY ONCE in the output.",
+    "4. If handwriting is slightly unclear, infer the most likely intended word/symbol from context without fabricating new topics. If genuinely unreadable, emit type='unreadable' with text='[unclear]'.",
+    "5. Preserve Bangla conjuncts accurately in standard Unicode Bengali script (e.g., ক্ষ, ন্ত্র, স্ত্রী, কর্ম).",
     "",
-    "STRICT MATH & FORMATTING RULES:",
-    "4. NEVER output raw '^', '_', '\\sin', '\\cos', '\\frac', '\\sqrt', or LaTeX commands in plain text! EVERY inline math expression inside prose MUST be wrapped in \\(...\\), e.g., 'if \\(f(-x) = f(x)\\)', '\\(f(x) = x^2 + \\sin^2 x + x^4\\)'.",
-    "5. Use proper LaTeX for all math: stacked fractions (\\frac{a}{b}), roots (\\sqrt{...}), trig functions (\\sin, \\cos, \\tan), superscripts (x^2), subscripts (a_n), sums (\\sum), integrals (\\int).",
-    "6. Wrap important key terms in **bold** (e.g., **Even function**, **Odd function**). Keep normal explanatory text as 'paragraph' blocks (never turn paragraphs into bullet points). Use 'bullet' or 'numbered' only for natural lists.",
-    "7. Definitions and examples MUST be separated cleanly: put definitions in 'definition' blocks (with 'term' and 'text'), and examples in 'example' blocks where each sub-example (1), (2) is on its own line (separated by \\n), never crammed on the same line after 'Ex:'.",
-    "8. For multi-step math solutions, use a 'solution_steps' block with an ordered 'steps' array. Each step has either 'text' (prose explanation like 'Given,' or 'Replacing \\(x\\) by \\(-x\\) in (1), we get:') and/or 'latex' (ONE pure LaTeX equation per line without '$' or '$$'). Mark equation numbers like '(1)' in 'eqNumber' and boxed final answers with 'boxed': true.",
+    "STRICT MATH & LATEX RULES:",
+    "6. NEVER output extra backslashes or escape garbage (such as '\\\\\\', '\\\\\\\\', or double-escaped '\\('). Use single clean LaTeX commands only (e.g., \\sin, \\cos, \\frac{a}{b}, \\sqrt{x}).",
+    "7. Inside prose ('paragraph', 'definition', 'example', 'question', 'bullet', 'numbered', 'note', or 'solution_steps' step.text): wrap EVERY mathematical expression cleanly in \\(...\\), e.g., 'if \\(f(-x) = f(x)\\)' or '\\(f(x) = x^2 + \\sin^2 x + x^4\\)'. NEVER leave raw '^', '_', or '\\sin' outside \\(...\\), and NEVER nest \\(...\\) inside \\(...\\).",
+    "8. In 'equation' blocks and 'solution_steps' step.latex: output PURE LaTeX ONLY — NO outer '$', '$$', '\\(', '\\)', '\\[', or '\\]'.",
+    "9. EQUATION NUMBERS: If an equation has a reference number on the right (like ①, (1), (2), ---(1)), put '(1)' in the 'eqNumber' field and DO NOT include '---(1)', '--(1)', or '(1)' inside the LaTeX string or as a separate text line.",
+    "10. BOXED ANSWERS: If an equation or final expression has a rectangle/box drawn around it, set 'boxed': true on that step or equation (or wrap only the boxed part in \\boxed{...}).",
+    "11. Wrap key terms in **bold** (e.g., **Even function**, **Odd function**). Separate definitions ('definition' with 'term' and 'text') and examples ('example' with 'term' like 'Ex:' and each item on its own line separated by \\n).",
+    "12. For multi-step math solutions (Given, Replacing x by (-x), derivation steps, final conclusion), use ONE 'solution_steps' block with an ordered 'steps' array. Do NOT repeat the question or solution again after it.",
     "",
     "BLOCK TYPES:",
-    "   - 'title': Main page/chapter title (e.g. 'Math Function').",
+    "   - 'title': Main page/chapter title (keep concise on one line, e.g. 'Math Function').",
     "   - 'heading': Major section heading.",
     "   - 'subheading': Sub-section heading.",
     "   - 'definition': Key definition with 'term' (e.g. 'Even function') and 'text'.",
@@ -267,7 +271,7 @@ function buildPass1Prompt(langHint: "bn" | "en" | "auto"): string {
     "   - 'paragraph': Explanatory prose with \\(...\\) for inline math and **...** for key terms.",
     "   - 'bullet': Natural bulleted list item (omit bullet symbol).",
     "   - 'numbered': Natural numbered item ('numberLabel' + 'text').",
-    "   - 'question': Exercise/problem statement ('numberLabel' like 'Qn. 1' + 'text').",
+    "   - 'question': Exercise/problem statement ('numberLabel' like 'Q.' or 'Qn. 1' + 'text'). Put ONLY the label in 'numberLabel' (no stray slashes).",
     "   - 'solution_steps': Multi-step mathematical solution ('steps': [{ text?, latex?, eqNumber?, boxed? }]).",
     "   - 'equation': Standalone display equation (pure LaTeX in 'text' without '$', optional 'eqNumber', optional 'boxed').",
     "   - 'table': Structured table ('headers': [...], 'rows': [[...]]).",
@@ -366,6 +370,182 @@ function stripOuterMathDelimiters(latex: string): string {
   return s;
 }
 
+function cleanStrayEscapesInProse(input: string): string {
+  if (!input) return "";
+  let s = input;
+  // Remove runs of 2+ stray backslashes before spaces, letters, digits, or end-of-line
+  // (preserves valid LaTeX commands like \sin, \frac, \(, \), \[, \])
+  s = s.replace(/\\{2,}(?=[\sA-Za-z0-9()[\]{},.;:!?-]|$)/g, (match, offset, full) => {
+    const nextChar = full[offset + match.length] || "";
+    // Keep single backslash if it precedes a LaTeX command or delimiter
+    if (/^[a-zA-Z()[\]{}]$/.test(nextChar)) {
+      return "\\";
+    }
+    return " ";
+  });
+  // Clean "Qn. 1 \\\\\" or "Q. \\\\" label garbage
+  s = s.replace(/\b(Qn?\.?\s*\d*)\s*\\+\s*/gi, "$1 ");
+  // Remove stray isolated backslashes surrounded by spaces
+  s = s.replace(/\s+\\\s+/g, " ");
+  // Collapse multiple spaces
+  s = s.replace(/[ \t]{2,}/g, " ");
+  return s.trim();
+}
+
+function cleanLabelField(raw: string): string {
+  return raw
+    .replace(/\\+/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+function extractEqNumberFromLatex(
+  rawLatex: string,
+  existingEqNumber?: string
+): { latex: string; eqNumber?: string } {
+  let s = stripOuterMathDelimiters(rawLatex || "");
+  let eqNum = existingEqNumber ? cleanLabelField(existingEqNumber) : undefined;
+
+  // Strip stray runs of 3+ backslashes (not valid LaTeX linebreaks)
+  s = s.replace(/\\{3,}/g, "\\");
+  // Convert Unicode superscripts that sometimes leak into LaTeX
+  s = s
+    .replace(/²/g, "^2")
+    .replace(/³/g, "^3")
+    .replace(/⁴/g, "^4")
+    .replace(/⁵/g, "^5");
+
+  // Extract trailing "---(1)", "--(1)", "—(1)", "-(1)", or "\tag{1}"
+  const tagMatch = s.match(/\\tag\{([^}]+)\}\s*$/);
+  if (tagMatch) {
+    if (!eqNum) eqNum = `(${tagMatch[1].replace(/[()]/g, "").trim()})`;
+    s = s.slice(0, tagMatch.index).trim();
+  }
+
+  const dashNumMatch = s.match(/(?:\s*[-–—]{1,4}\s*|\s{2,})\((\d+|[ivxIVX]+)\)\s*$/);
+  if (dashNumMatch) {
+    if (!eqNum) eqNum = `(${dashNumMatch[1]})`;
+    s = s.slice(0, dashNumMatch.index).trim();
+  }
+
+  // Normalize circled digits ①②③ -> (1)(2)(3)
+  if (eqNum) {
+    const circledMap: Record<string, string> = {
+      "①": "(1)",
+      "②": "(2)",
+      "③": "(3)",
+      "④": "(4)",
+      "⑤": "(5)",
+    };
+    if (circledMap[eqNum]) eqNum = circledMap[eqNum];
+    else if (/^\d+$/.test(eqNum)) eqNum = `(${eqNum})`;
+  }
+
+  return { latex: s.trim(), eqNumber: eqNum };
+}
+
+function normalizeSkeleton(str: string): string {
+  return str
+    .toLowerCase()
+    .replace(/\\[()[\]]/g, "")
+    .replace(/\\(?:text|mathrm|mathbf|left|right|quad|qquad|boxed)\b/g, "")
+    .replace(/[^a-z0-9\u0980-\u09ff=+-]/g, "");
+}
+
+function isNearDuplicateText(a: string, b: string): boolean {
+  const sa = normalizeSkeleton(a);
+  const sb = normalizeSkeleton(b);
+  if (!sa || !sb) return false;
+  if (sa === sb) return true;
+  if (sa.length >= 14 && sb.length >= 14) {
+    const shorter = sa.length <= sb.length ? sa : sb;
+    const longer = sa.length <= sb.length ? sb : sa;
+    if (longer.includes(shorter) && shorter.length / longer.length >= 0.72) {
+      return true;
+    }
+    const grams = (s: string) => {
+      const set = new Set<string>();
+      for (let i = 0; i <= s.length - 4; i++) set.add(s.slice(i, i + 4));
+      return set;
+    };
+    const ga = grams(sa);
+    const gb = grams(sb);
+    let inter = 0;
+    ga.forEach((g) => {
+      if (gb.has(g)) inter++;
+    });
+    const union = ga.size + gb.size - inter;
+    if (union > 0 && inter / union >= 0.72) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function blockSkeleton(b: OcrTypedBlock): string {
+  if (b.type === "solution_steps") {
+    return (b.steps || []).map((s) => `${s.text || ""} ${s.latex || ""}`).join(" ");
+  }
+  if (b.type === "table") {
+    return `${(b.headers || []).join(" ")} ${(b.rows || []).flat().join(" ")}`;
+  }
+  if (b.type === "figure") {
+    return `figure:${b.label || ""}`;
+  }
+  return `${b.term || ""} ${b.text || ""}`;
+}
+
+function deduplicateBlocks(blocks: OcrTypedBlock[]): OcrTypedBlock[] {
+  const result: OcrTypedBlock[] = [];
+  const seenSkeletons: string[] = [];
+
+  for (const blk of blocks) {
+    if (blk.type === "figure") {
+      result.push(blk);
+      continue;
+    }
+
+    const skel = blockSkeleton(blk);
+    const norm = normalizeSkeleton(skel);
+    if (!norm && blk.type !== "unreadable") continue;
+
+    // Check against recent blocks & all previous blocks of substantial length
+    const isDup = seenSkeletons.some((prev) => isNearDuplicateText(prev, skel));
+    if (isDup) continue;
+
+    // If a standalone paragraph/question is just a repeat of the first line of an adjacent solution_steps, skip it
+    if (blk.type === "solution_steps" && blk.steps) {
+      const dedupSteps: OcrSolutionStep[] = [];
+      for (const st of blk.steps) {
+        const prev = dedupSteps[dedupSteps.length - 1];
+        const stSig = `${st.text || ""} ${st.latex || ""}`;
+        const prevSig = prev ? `${prev.text || ""} ${prev.latex || ""}` : "";
+        if (prev && isNearDuplicateText(prevSig, stSig)) continue;
+        // Skip lone "(1)" text-only lines if they are orphaned equation numbers
+        if (st.text && !st.latex && /^\(\d+\)$/.test(st.text.trim())) {
+          // Attach to previous equation step if it has no eqNumber
+          if (prev && prev.latex && !prev.eqNumber) {
+            prev.eqNumber = st.text.trim();
+          }
+          continue;
+        }
+        dedupSteps.push(st);
+      }
+      if (dedupSteps.length === 0) continue;
+      result.push({ ...blk, steps: dedupSteps });
+      seenSkeletons.push(blockSkeleton({ ...blk, steps: dedupSteps }));
+      continue;
+    }
+
+    result.push(blk);
+    if (norm.length >= 8) {
+      seenSkeletons.push(skel);
+    }
+  }
+
+  return result;
+}
+
 function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
   if (!Array.isArray(rawList)) return [];
   const out: OcrTypedBlock[] = [];
@@ -384,7 +564,7 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
       out.push({
         id: `${idPrefix}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
         type: "figure",
-        label: typeof obj.label === "string" ? obj.label.trim().slice(0, 140) : undefined,
+        label: typeof obj.label === "string" ? cleanStrayEscapesInProse(obj.label).slice(0, 140) : undefined,
         box: { x, y, width: w, height: h },
       });
       return;
@@ -396,18 +576,20 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
       for (const s of rawSteps.slice(0, 60)) {
         if (!s || typeof s !== "object") continue;
         const so = s as Record<string, unknown>;
-        const sText = typeof so.text === "string" ? so.text.trim() : undefined;
-        const sLatex =
-          typeof so.latex === "string" && so.latex.trim()
-            ? stripOuterMathDelimiters(so.latex)
-            : undefined;
-        const sEqNum =
+        const sText = typeof so.text === "string" ? cleanStrayEscapesInProse(so.text) : undefined;
+        const rawEqNum =
           typeof so.eqNumber === "string" && so.eqNumber.trim()
             ? so.eqNumber.trim().slice(0, 16)
             : undefined;
+        const latexExtracted =
+          typeof so.latex === "string" && so.latex.trim()
+            ? extractEqNumberFromLatex(so.latex, rawEqNum)
+            : { latex: "", eqNumber: rawEqNum ? cleanLabelField(rawEqNum) : undefined };
+        const sLatex = latexExtracted.latex || undefined;
+        const sEqNum = latexExtracted.eqNumber;
         const sBoxed = Boolean(so.boxed);
         if (sText || sLatex) {
-          steps.push({ text: sText, latex: sLatex, eqNumber: sEqNum, boxed: sBoxed });
+          steps.push({ text: sText || undefined, latex: sLatex, eqNumber: sEqNum, boxed: sBoxed });
         }
       }
       if (steps.length > 0) {
@@ -422,12 +604,12 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
 
     if (type === "table") {
       const headers = Array.isArray(obj.headers)
-        ? obj.headers.map((h) => String(h ?? "").trim())
+        ? obj.headers.map((h) => cleanStrayEscapesInProse(String(h ?? "")))
         : [];
       const rows = Array.isArray(obj.rows)
         ? obj.rows
             .filter((r): r is unknown[] => Array.isArray(r))
-            .map((r) => r.map((c) => String(c ?? "").trim()))
+            .map((r) => r.map((c) => cleanStrayEscapesInProse(String(c ?? ""))))
         : [];
       if (headers.length > 0 || rows.length > 0) {
         out.push({
@@ -443,18 +625,27 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
     const rawText = typeof obj.text === "string" ? obj.text.trim() : "";
     const term =
       typeof obj.term === "string" && obj.term.trim()
-        ? obj.term.trim().slice(0, 120)
+        ? cleanStrayEscapesInProse(obj.term).slice(0, 120)
         : undefined;
     if (!rawText && !term && type !== "unreadable") return;
 
-    const text = type === "equation" ? stripOuterMathDelimiters(rawText) : rawText;
+    let text = rawText;
+    let eqNumber: string | undefined;
+    if (type === "equation") {
+      const rawEq =
+        typeof obj.eqNumber === "string" && obj.eqNumber.trim()
+          ? obj.eqNumber.trim().slice(0, 16)
+          : undefined;
+      const extracted = extractEqNumberFromLatex(rawText, rawEq);
+      text = extracted.latex;
+      eqNumber = extracted.eqNumber;
+    } else {
+      text = cleanStrayEscapesInProse(rawText);
+    }
+
     const numberLabel =
       (type === "numbered" || type === "question") && typeof obj.numberLabel === "string"
-        ? obj.numberLabel.trim().slice(0, 24)
-        : undefined;
-    const eqNumber =
-      type === "equation" && typeof obj.eqNumber === "string" && obj.eqNumber.trim()
-        ? obj.eqNumber.trim().slice(0, 16)
+        ? cleanLabelField(obj.numberLabel).slice(0, 24)
         : undefined;
     const boxed = type === "equation" ? Boolean(obj.boxed) : undefined;
 
@@ -468,7 +659,7 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
       boxed,
     });
   });
-  return out;
+  return deduplicateBlocks(out);
 }
 
 function blocksToPlainText(blocks: OcrTypedBlock[]): string {
@@ -745,48 +936,13 @@ export async function extractStudyPageText(params: {
     throw lastErr;
   }
 
-  // Pass 2: Completeness check to catch any missed lines/steps/figures
-  let pass2Added = 0;
-  try {
-    const pass2Prompt = buildPass2Prompt(pass1Blocks);
-    const raw2 =
-      cfg.provider === "gemini"
-        ? await callGeminiStructured({
-            cfg,
-            imageBase64: params.imageBase64,
-            mimeType: params.mimeType,
-            prompt: pass2Prompt,
-            responseSchema: PASS2_RESPONSE_SCHEMA,
-            maxOutputTokens: 4096,
-            passLabel: "pass2_completeness",
-          })
-        : await callNonGeminiVision(cfg, params.imageBase64, params.mimeType, pass2Prompt, 4096);
-
-    const parsed2 = parseJsonSafe(raw2);
-    if (parsed2 && Array.isArray(parsed2.missingBlocks)) {
-      const missing = sanitizeBlocks(parsed2.missingBlocks, "p2");
-      const seen = new Set(pass1Blocks.map(normalizeForDedup));
-      for (const blk of missing) {
-        const key = normalizeForDedup(blk);
-        if (!seen.has(key)) {
-          seen.add(key);
-          pass1Blocks.push(blk);
-          pass2Added += 1;
-        }
-      }
-    }
-  } catch (err) {
-    // Pass 2 is best-effort completeness audit; never fail a valid Pass 1 result
-    console.warn("[StudyPagesOCR] pass2 skipped due to error:", (err as Error)?.message || "unknown");
-  }
-
   return {
     blocks: pass1Blocks,
     text: blocksToPlainText(pass1Blocks),
     diagrams: blocksToDiagrams(pass1Blocks),
     provider: cfg.provider,
     model: cfg.model,
-    pass2Added,
+    pass2Added: 0,
   };
 }
 

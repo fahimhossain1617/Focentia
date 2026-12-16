@@ -19,7 +19,16 @@ export interface SharedStudyBundle {
   pages: SharedStudyPageItem[];
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
+export class ShareLinkError extends Error {
+  public readonly code: "INVALID_LINK" | "DECRYPT_FAILED" | "CORRUPTED_DATA";
+  constructor(code: "INVALID_LINK" | "DECRYPT_FAILED" | "CORRUPTED_DATA", message: string) {
+    super(message);
+    this.name = "ShareLinkError";
+    this.code = code;
+  }
+}
+
+export function encodeBase64Url(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
   for (let i = 0; i < bytes.length; i += chunk) {
@@ -28,14 +37,24 @@ function bytesToBase64Url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
-function base64UrlToBytes(b64url: string): Uint8Array {
-  const padded = b64url.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (b64url.length % 4)) % 4);
-  const binary = atob(padded);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    out[i] = binary.charCodeAt(i);
+export function decodeBase64Url(input: string): Uint8Array {
+  const cleaned = (input || "").trim().replace(/\s+/g, "");
+  if (!cleaned || cleaned.length % 4 === 1 || !/^[A-Za-z0-9\-_=+/]+$/.test(cleaned)) {
+    throw new ShareLinkError("INVALID_LINK", "This link is invalid or incomplete.");
   }
-  return out;
+  const base64 = cleaned.replace(/-/g, "+").replace(/_/g, "/");
+  const padLen = (4 - (base64.length % 4)) % 4;
+  const padded = base64 + "=".repeat(padLen);
+  try {
+    const binary = atob(padded);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      out[i] = binary.charCodeAt(i);
+    }
+    return out;
+  } catch {
+    throw new ShareLinkError("INVALID_LINK", "This link is invalid or incomplete.");
+  }
 }
 
 /**
@@ -57,24 +76,26 @@ export async function buildEncryptedShareBundle(params: {
     throw new Error(`A share link can include up to ${SHARE_MAX_PAGES} pages.`);
   }
 
-  // Adaptive compression so multi-page notes stay comfortably under 25 MB
+  // Adaptive compression so multi-page notes stay comfortably under 25 MB (processed in parallel for speed)
   const maxDim = pages.length > 15 ? 1200 : 1400;
   const quality = pages.length > 15 ? 0.72 : 0.78;
 
-  const sharedPages: SharedStudyPageItem[] = [];
-  for (let i = 0; i < pages.length; i++) {
-    const p = pages[i];
-    onProgress?.(i + 1, pages.length);
-    const imageDataUrl = await renderPageDisplayToJpegDataUrl(p, maxDim, quality);
-    sharedPages.push({
-      pageNumber: i + 1,
-      addedAt: p.addedAt || p.createdAt,
-      imageDataUrl,
-      ...(p.typedBlocks && p.typedBlocks.length > 0
-        ? { typedBlocks: p.typedBlocks, activeVersion: p.activeVersion || "typed" }
-        : {}),
-    });
-  }
+  let completed = 0;
+  const sharedPages: SharedStudyPageItem[] = await Promise.all(
+    pages.map(async (p, i) => {
+      const imageDataUrl = await renderPageDisplayToJpegDataUrl(p, maxDim, quality);
+      completed += 1;
+      onProgress?.(completed, pages.length);
+      return {
+        pageNumber: i + 1,
+        addedAt: p.addedAt || p.createdAt,
+        imageDataUrl,
+        ...(p.typedBlocks && p.typedBlocks.length > 0
+          ? { typedBlocks: p.typedBlocks, activeVersion: p.activeVersion || "typed" }
+          : {}),
+      };
+    })
+  );
 
   const bundle: SharedStudyBundle = {
     v: 1,
@@ -108,7 +129,7 @@ export async function buildEncryptedShareBundle(params: {
 
   return {
     encryptedBytes: combined,
-    fragmentKey: bytesToBase64Url(rawKey),
+    fragmentKey: encodeBase64Url(rawKey),
     pageCount: sharedPages.length,
   };
 }
@@ -121,30 +142,39 @@ export async function decryptShareBundle(
   fragmentKey: string
 ): Promise<SharedStudyBundle> {
   if (encryptedBytes.byteLength < 28) {
-    throw new Error("Invalid encrypted data.");
+    throw new ShareLinkError("CORRUPTED_DATA", "This link is invalid or expired.");
   }
   const cleanKey = fragmentKey.replace(/^#/, "").trim();
   if (!cleanKey) {
-    throw new Error("Missing decryption key in link.");
+    throw new ShareLinkError("INVALID_LINK", "This link is invalid or incomplete.");
   }
 
-  const rawKey = base64UrlToBytes(cleanKey);
-  const key = await crypto.subtle.importKey(
-    "raw",
-    rawKey.buffer as ArrayBuffer,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["decrypt"]
-  );
-
-  const iv = encryptedBytes.slice(0, 12);
-  const ciphertext = encryptedBytes.slice(12);
-  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
-  const jsonText = new TextDecoder().decode(plainBuf);
-  const parsed = JSON.parse(jsonText) as SharedStudyBundle;
-
-  if (!parsed || !Array.isArray(parsed.pages)) {
-    throw new Error("Corrupted note data.");
+  const rawKey = decodeBase64Url(cleanKey);
+  if (rawKey.byteLength !== 32) {
+    throw new ShareLinkError("INVALID_LINK", "This link is invalid or incomplete.");
   }
-  return parsed;
+
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      rawKey.buffer as ArrayBuffer,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["decrypt"]
+    );
+
+    const iv = encryptedBytes.slice(0, 12);
+    const ciphertext = encryptedBytes.slice(12);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+    const jsonText = new TextDecoder().decode(plainBuf);
+    const parsed = JSON.parse(jsonText) as SharedStudyBundle;
+
+    if (!parsed || !Array.isArray(parsed.pages)) {
+      throw new ShareLinkError("CORRUPTED_DATA", "This link is invalid or expired.");
+    }
+    return parsed;
+  } catch (err) {
+    if (err instanceof ShareLinkError) throw err;
+    throw new ShareLinkError("DECRYPT_FAILED", "This link is invalid or expired.");
+  }
 }

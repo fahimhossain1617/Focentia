@@ -12,6 +12,8 @@ function escapeHtml(text: string): string {
 
 export function stripOuterDelimiters(latex: string): string {
   let s = (latex || "").trim();
+  // Also normalize double-escaped delimiters like \\( ... \\)
+  s = s.replace(/^\\\\([([[])/, "\\$1").replace(/\\\\([)\]])$/, "\\$1");
   if (s.startsWith("$$") && s.endsWith("$$") && s.length > 4) s = s.slice(2, -2).trim();
   else if (s.startsWith("$") && s.endsWith("$") && s.length > 2) s = s.slice(1, -1).trim();
   else if (s.startsWith("\\[") && s.endsWith("\\]") && s.length > 4) s = s.slice(2, -2).trim();
@@ -19,47 +21,128 @@ export function stripOuterDelimiters(latex: string): string {
   return s;
 }
 
+const EXISTING_MATH_TOKEN_REGEX =
+  /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]+?(?<!\s)\$)/g;
+
+function cleanProseBeforeMath(input: string): string {
+  if (!input) return "";
+  let s = input;
+  // Normalize double-escaped math delimiters \\( ... \\) -> \( ... \)
+  s = s.replace(/\\{2,}\(/g, "\\(").replace(/\\{2,}\)/g, "\\)");
+  s = s.replace(/\\{2,}\[/g, "\\[").replace(/\\{2,}\]/g, "\\]");
+  // Clean "Qn. 1 \\\\\\" or "Q. \\\\" garbage
+  s = s.replace(/\b(Qn?\.?\s*\d*)\s*\\+\s*/gi, "$1 ");
+  // Remove stray repeated backslashes (2+) not followed by a valid LaTeX command
+  s = s.replace(/\\{2,}(?=[\s0-9()[\]{},.;:!?-]|$)/g, " ");
+  // Collapse multiple backslashes before a letter into a single backslash (e.g. \\\\sin -> \sin)
+  s = s.replace(/\\{2,}(?=[a-zA-Z])/g, "\\");
+  // Remove isolated single backslashes surrounded by spaces
+  s = s.replace(/\s+\\\s+/g, " ");
+  return s;
+}
+
+function applyOnlyOutsideMath(input: string, transform: (plain: string) => string): string {
+  const parts = input.split(EXISTING_MATH_TOKEN_REGEX);
+  return parts
+    .map((part, idx) => (idx % 2 === 1 ? part : transform(part)))
+    .join("");
+}
+
 /**
  * Defensive normalizer: catches stray raw math expressions outside \(...\) delimiters
  * (such as `x^2`, `\sin^2 x`, `f(x) = x^2 + \sin^2 x + x^4`, `f(-x) = -f(x)`, `\frac{a}{b}`)
  * and wraps them in \(...\) so raw `^` or `\sin` is NEVER shown to the user.
+ * Each pass splits by existing math delimiters first so nested `\(...\( ... \)...\)` NEVER occurs.
  */
 export function normalizeRawMathInProse(input: string): string {
   if (!input) return "";
 
-  // Split by existing math delimiters so we never double-wrap already-delimited math
-  const existingMathRegex =
-    /(\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]+?(?<!\s)\$)/g;
-  const parts = input.split(existingMathRegex);
+  let out = cleanProseBeforeMath(input);
 
-  return parts
-    .map((part, idx) => {
-      // Odd indices are already-matched math tokens
-      if (idx % 2 === 1) return part;
+  // Pass 1: Full equations like "f(x) = x^2 + \sin^2 x + x^4" or "f(-x) = -f(x)" or "f(x) = \cos x"
+  out = applyOnlyOutsideMath(out, (plain) =>
+    plain.replace(
+      /(?<![\\A-Za-z0-9])([a-zA-Z]\s*\([^()\n]{1,12}\)\s*=\s*[-+\\a-zA-Z0-9^_{}()²³⁴⁵\s]+?)(?=(?:\s+(?:etc\.?|and|or|where|if|for|when|is|are|in|we)\b|[.,;:]\s|[.,;:]$|\n|$))/g,
+      (m) => `\\(${m.trim()}\\)`
+    )
+  );
 
-      let out = part;
+  // Pass 2: Stray LaTeX commands like \sin^2 x, \cos x, \frac{a}{b}, \sqrt{x}, \Rightarrow
+  out = applyOnlyOutsideMath(out, (plain) =>
+    plain.replace(
+      /(\\(?:sin|cos|tan|cot|sec|csc|log|ln|lim|sum|int|prod|sqrt|frac|alpha|beta|gamma|theta|pi|infty|pm|mp|times|cdot|leq|geq|neq|approx|Rightarrow|rightarrow|implies)(?:\^\{?[^}\s]+\}?|_\{?[^}\s]+\}?)*(?:\{[^}]*\})*(?:\s+[a-zA-Z](?:\^\{?[a-zA-Z0-9+-]+\}?)?)?)/g,
+      (m) => `\\(${m.trim()}\\)`
+    )
+  );
 
-      // 1. Full equations like "f(x) = x^2 + \sin^2 x + x^4" or "f(-x) = -f(x)" or "f(x) = \cos x"
-      out = out.replace(
-        /(?<![\\A-Za-z0-9])([a-zA-Z]\s*\([^()\n]{1,12}\)\s*=\s*[-+\\a-zA-Z0-9^_{}()\s]+?)(?=(?:\s+(?:etc\.?|and|or|where|if|for|when|is|are)\b|[.,;:]\s|[.,;:]$|\n|$))/g,
-        (m) => `\\(${m.trim()}\\)`
-      );
+  // Pass 3: Stray superscript/subscript expressions like x^2, (-x)^4, a_n, 2^{n+1}
+  out = applyOnlyOutsideMath(out, (plain) =>
+    plain.replace(
+      /(?<![\\A-Za-z0-9])((?:\([^()\s]+\)|[a-zA-Z0-9]+)(?:\^(?:\{[^}]+\}|[a-zA-Z0-9+-]+)|_(?:\{[^}]+\}|[a-zA-Z0-9+-]+))+)(?![A-Za-z0-9])/g,
+      (m) => `\\(${m}\\)`
+    )
+  );
 
-      // 2. Stray LaTeX commands like \sin^2 x, \cos x, \frac{a}{b}, \sqrt{x}, \Rightarrow
-      out = out.replace(
-        /(?<!\\\()(\\(?:sin|cos|tan|cot|sec|csc|log|ln|lim|sum|int|prod|sqrt|frac|alpha|beta|gamma|theta|pi|infty|pm|mp|times|cdot|leq|geq|neq|approx|Rightarrow|rightarrow|implies)(?:\^\{?[^}\s]+\}?|_\{?[^}\s]+\}?)*(?:\{[^}]*\})*(?:\s+[a-zA-Z](?:\^\{?[a-zA-Z0-9+-]+\}?)?)?)/g,
-        (m) => `\\(${m.trim()}\\)`
-      );
+  return out;
+}
 
-      // 3. Stray superscript/subscript expressions like x^2, (-x)^4, a_n, 2^{n+1}
-      out = out.replace(
-        /(?<![\\A-Za-z0-9])((?:\([^()\s]+\)|[a-zA-Z0-9]+)(?:\^(?:\{[^}]+\}|[a-zA-Z0-9+-]+)|_(?:\{[^}]+\}|[a-zA-Z0-9+-]+))+)(?![A-Za-z0-9])/g,
-        (m) => `\\(${m}\\)`
-      );
+function repairLatex(raw: string): string {
+  let s = stripOuterDelimiters(raw);
+  // Strip any leaked inner \( \) \[ \] delimiters that would break KaTeX
+  s = s.replace(/\\[()[\]]/g, "");
+  // Convert Unicode superscripts to LaTeX
+  s = s
+    .replace(/²/g, "^2")
+    .replace(/³/g, "^3")
+    .replace(/⁴/g, "^4")
+    .replace(/⁵/g, "^5");
+  // Convert plain "sin^2 x" / "cos x" / "sin(-x)" without backslash to \sin / \cos
+  s = s.replace(/(?<!\\)\b(sin|cos|tan|cot|sec|csc|log|ln|lim)\b/g, "\\$1");
+  // Remove trailing stray backslashes
+  s = s.replace(/\\+\s*$/, "");
+  // Strip stray "---(1)" inside math
+  s = s.replace(/\s*[-–—]{2,}\s*\(\d+\)\s*$/, "");
+  return s.trim();
+}
 
-      return out;
-    })
-    .join("");
+/**
+ * Validates and renders LaTeX via KaTeX with throwOnError: true.
+ * If invalid, attempts auto-repair; if still invalid, falls back to clean plain text
+ * (NEVER displays red KaTeX error spans or raw \( \) delimiters).
+ */
+function renderKatexSafe(rawLatex: string, displayMode: boolean): string {
+  const firstTry = repairLatex(rawLatex);
+  if (!firstTry) return "";
+
+  try {
+    return katex.renderToString(firstTry, {
+      displayMode,
+      throwOnError: true,
+      strict: "ignore",
+      output: "htmlAndMathml",
+    });
+  } catch {
+    // Second attempt: strip unbalanced braces and retry
+    const cleaned = firstTry
+      .replace(/\\{2,}(?=[a-zA-Z])/g, "\\")
+      .replace(/[^\S\r\n]{2,}/g, " ")
+      .trim();
+    try {
+      return katex.renderToString(cleaned, {
+        displayMode,
+        throwOnError: true,
+        strict: "ignore",
+        output: "htmlAndMathml",
+      });
+    } catch {
+      // Clean plain-text fallback (strip raw LaTeX backslashes so user never sees broken syntax)
+      const readable = cleaned
+        .replace(/\\(sin|cos|tan|cot|sec|csc|log|ln|lim|boxed|text|mathrm|mathbf|left|right)\b/g, "$1")
+        .replace(/\\+/g, "")
+        .replace(/[{}]/g, "");
+      return `<span class="tp-math-fallback">${escapeHtml(readable)}</span>`;
+    }
+  }
 }
 
 /**
@@ -82,21 +165,11 @@ export function renderEquationHtml(
   rawLatex: string,
   options?: { eqNumber?: string; boxed?: boolean; displayMode?: boolean }
 ): string {
-  const clean = stripOuterDelimiters(rawLatex || "");
+  const clean = repairLatex(rawLatex || "");
   if (!clean) return "";
 
   const expr = options?.boxed && !clean.includes("\\boxed{") ? `\\boxed{${clean}}` : clean;
-  let katexHtml = "";
-  try {
-    katexHtml = katex.renderToString(expr, {
-      displayMode: options?.displayMode ?? true,
-      throwOnError: false,
-      strict: "ignore",
-      output: "htmlAndMathml",
-    });
-  } catch {
-    katexHtml = `<code>${escapeHtml(clean)}</code>`;
-  }
+  const katexHtml = renderKatexSafe(expr, options?.displayMode ?? true);
 
   if (options?.eqNumber) {
     return `<div class="tp-eq-row"><div class="tp-eq-main">${katexHtml}</div><span class="tp-eq-num">${escapeHtml(
@@ -109,7 +182,7 @@ export function renderEquationHtml(
 /**
  * Renders prose text that may contain inline math (\( ... \), $...$, $$...$$),
  * raw math tokens (auto-normalized), and **bold** key terms.
- * Zero raw "$" or "^" or "\sin" text remains visible.
+ * Zero raw "$", "^", "\", or "\(" text remains visible.
  */
 export function renderRichProseHtml(rawText: string): string {
   if (!rawText) return "";
@@ -123,28 +196,21 @@ export function renderRichProseHtml(rawText: string): string {
 
   while ((match = tokenRegex.exec(normalized)) !== null) {
     if (match.index > lastIndex) {
-      out += renderPlainSegmentHtml(normalized.slice(lastIndex, match.index));
+      const plain = normalized.slice(lastIndex, match.index).replace(/\\[()[\]]/g, "");
+      out += renderPlainSegmentHtml(plain);
     }
 
     const token = match[0];
     const isDisplay = token.startsWith("$$") || token.startsWith("\\[");
     const expr = stripOuterDelimiters(token);
-    try {
-      out += katex.renderToString(expr, {
-        displayMode: isDisplay,
-        throwOnError: false,
-        strict: "ignore",
-        output: "htmlAndMathml",
-      });
-    } catch {
-      out += escapeHtml(expr);
-    }
+    out += renderKatexSafe(expr, isDisplay);
 
     lastIndex = tokenRegex.lastIndex;
   }
 
   if (lastIndex < normalized.length) {
-    out += renderPlainSegmentHtml(normalized.slice(lastIndex));
+    const tail = normalized.slice(lastIndex).replace(/\\[()[\]]/g, "");
+    out += renderPlainSegmentHtml(tail);
   }
 
   return out;
@@ -376,13 +442,110 @@ export function renderTypedBlockToHtml(block: StudyTypedBlock, lang: "en" | "bn"
 }
 
 /**
+ * Client-side defensive post-processor: cleans any legacy/duplicate blocks
+ * (stray backslashes, orphaned "(1)" lines, duplicate adjacent blocks)
+ * before rendering or paginating.
+ */
+export function cleanBlocksForDisplay(blocks: StudyTypedBlock[]): StudyTypedBlock[] {
+  if (!blocks || blocks.length === 0) return [];
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\\[()[\]]/g, "")
+      .replace(/\\(?:text|mathrm|mathbf|left|right|quad|qquad|boxed)\b/g, "")
+      .replace(/[^a-z0-9\u0980-\u09ff=+-]/g, "");
+
+  const isNearDup = (a: string, b: string) => {
+    const sa = norm(a);
+    const sb = norm(b);
+    if (!sa || !sb) return false;
+    if (sa === sb) return true;
+    if (sa.length >= 14 && sb.length >= 14) {
+      const shorter = sa.length <= sb.length ? sa : sb;
+      const longer = sa.length <= sb.length ? sb : sa;
+      if (longer.includes(shorter) && shorter.length / longer.length >= 0.72) return true;
+      // Character 4-gram Jaccard similarity catches near-duplicates with minor mid-string differences (e.g. "---(1)")
+      const grams = (s: string) => {
+        const set = new Set<string>();
+        for (let i = 0; i <= s.length - 4; i++) set.add(s.slice(i, i + 4));
+        return set;
+      };
+      const ga = grams(sa);
+      const gb = grams(sb);
+      let inter = 0;
+      ga.forEach((g) => {
+        if (gb.has(g)) inter++;
+      });
+      const union = ga.size + gb.size - inter;
+      if (union > 0 && inter / union >= 0.72) return true;
+    }
+    return false;
+  };
+
+  const sigOf = (b: StudyTypedBlock) =>
+    b.type === "solution_steps"
+      ? (b.steps || []).map((s) => `${s.text || ""} ${s.latex || ""}`).join(" ")
+      : b.type === "table"
+      ? `${(b.headers || []).join(" ")} ${(b.rows || []).flat().join(" ")}`
+      : `${b.term || ""} ${b.text || b.label || ""}`;
+
+  const out: StudyTypedBlock[] = [];
+  const seen: string[] = [];
+
+  for (const blk of blocks) {
+    if (blk.type === "figure") {
+      out.push(blk);
+      continue;
+    }
+    const sig = sigOf(blk);
+    if (seen.some((prev) => isNearDup(prev, sig))) continue;
+
+    if (blk.type === "solution_steps" && blk.steps) {
+      const cleanedSteps: StudySolutionStep[] = [];
+      for (const rawStep of blk.steps) {
+        const st: StudySolutionStep = { ...rawStep };
+        // Attach lone "(1)" line to adjacent equation
+        if (st.text && !st.latex && /^\(\d+\)$/.test(st.text.trim())) {
+          const prev = cleanedSteps[cleanedSteps.length - 1];
+          if (prev && prev.latex && !prev.eqNumber) {
+            prev.eqNumber = st.text.trim();
+          }
+          continue;
+        }
+        if (st.latex) {
+          const m = st.latex.match(/(?:\s*[-–—]{1,4}\s*|\s{2,})\((\d+)\)\s*$/);
+          if (m) {
+            if (!st.eqNumber) st.eqNumber = `(${m[1]})`;
+            st.latex = st.latex.slice(0, m.index).trim();
+          }
+        }
+        const prev = cleanedSteps[cleanedSteps.length - 1];
+        const curSig = `${st.text || ""} ${st.latex || ""}`;
+        const prevSig = prev ? `${prev.text || ""} ${prev.latex || ""}` : "";
+        if (prev && isNearDup(prevSig, curSig)) continue;
+        cleanedSteps.push(st);
+      }
+      if (cleanedSteps.length === 0) continue;
+      out.push({ ...blk, steps: cleanedSteps });
+      seen.push(sigOf({ ...blk, steps: cleanedSteps }));
+      continue;
+    }
+
+    out.push(blk);
+    if (norm(sig).length >= 8) seen.push(sig);
+  }
+
+  return out;
+}
+
+/**
  * Renders ordered StudyTypedBlock[] to clean A4 notebook HTML (used for both Reader & PDF export).
  */
 export function renderTypedBlocksToHtmlFragment(
   blocks: StudyTypedBlock[],
   lang: "en" | "bn"
 ): string {
-  return blocks
+  return cleanBlocksForDisplay(blocks)
     .map((block) => renderTypedBlockToHtml(block, lang))
     .filter(Boolean)
     .join("\n");
@@ -390,50 +553,68 @@ export function renderTypedBlocksToHtmlFragment(
 
 /**
  * Shared publication-grade A4 typography CSS used identically in the A4 Reader,
- * scaled A4 thumbnails, and exported A4 PDF HTML.
+ * scaled A4 thumbnails, share page, and exported A4 PDF HTML.
  */
 export const TYPED_PAGE_DOCUMENT_CSS = `
   .tp-a4-content {
+    --tp-gap: 10px;
+    --tp-line-height: 1.62;
     color: #111827;
     font-family: var(--font-bengali, "Noto Sans Bengali"), "Noto Sans Bengali", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14.5px;
-    line-height: 1.72;
+    line-height: var(--tp-line-height);
     word-break: break-word;
     overflow-wrap: break-word;
   }
+  .tp-a4-content[data-density="compact"] {
+    --tp-gap: 7px;
+    --tp-line-height: 1.5;
+  }
+  .tp-a4-content[data-density="tight"] {
+    --tp-gap: 5px;
+    --tp-line-height: 1.42;
+  }
   .tp-a4-content > * + * {
-    margin-top: 11px;
+    margin-top: var(--tp-gap);
   }
   .tp-title-wrap {
     border-left: 4px solid #223A5E;
     background: #F1F5FB;
-    padding: 10px 14px;
+    padding: 8px 14px;
     border-radius: 0 8px 8px 0;
-    margin-bottom: 16px;
+    margin-bottom: 10px;
+  }
+  .tp-a4-content[data-density="compact"] .tp-title-wrap,
+  .tp-a4-content[data-density="tight"] .tp-title-wrap {
+    padding: 6px 12px;
+    margin-bottom: 7px;
   }
   .tp-title {
     margin: 0;
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 800;
     color: #162B4D;
     letter-spacing: -0.015em;
-    line-height: 1.3;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tp-heading {
-    margin: 18px 0 6px 0;
-    font-size: 16.5px;
+    margin: 14px 0 4px 0;
+    font-size: 16px;
     font-weight: 700;
     color: #1E3A5F;
     border-bottom: 1.5px solid #E2E8F0;
-    padding-bottom: 4px;
-    line-height: 1.35;
+    padding-bottom: 3px;
+    line-height: 1.3;
   }
   .tp-subheading {
-    margin: 14px 0 4px 0;
-    font-size: 15px;
+    margin: 10px 0 3px 0;
+    font-size: 14.5px;
     font-weight: 700;
     color: #1F2937;
-    line-height: 1.4;
+    line-height: 1.35;
   }
   .tp-keyterm {
     font-weight: 700;
@@ -444,7 +625,7 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     color: #1F2937;
   }
   .tp-definition {
-    padding: 8px 12px;
+    padding: 7px 12px;
     border-left: 3px solid #3B82F6;
     background: #F8FAFC;
     border-radius: 0 6px 6px 0;
@@ -455,29 +636,27 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     color: #1A365D;
   }
   .tp-example {
-    padding: 6px 12px;
-    margin-top: 8px;
+    padding: 5px 12px;
     border-left: 2px solid #CBD5E1;
   }
   .tp-example-label {
     font-weight: 700;
     font-size: 13.5px;
     color: #223A5E;
-    margin-bottom: 4px;
+    margin-bottom: 2px;
   }
   .tp-example-body {
     padding-left: 8px;
   }
   .tp-example-line {
-    margin: 3px 0;
+    margin: 2px 0;
     color: #1F2937;
   }
   .tp-question {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    margin-top: 16px;
-    padding: 8px 12px;
+    padding: 7px 12px;
     background: #F8FAFC;
     border: 1px solid #E2E8F0;
     border-radius: 8px;
@@ -496,21 +675,21 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     color: #111827;
   }
   .tp-solution {
-    padding: 4px 0 4px 6px;
+    padding: 2px 0 2px 8px;
   }
   .tp-solution > * + * {
-    margin-top: 8px;
+    margin-top: calc(var(--tp-gap) * 0.65);
   }
   .tp-step-prose {
     margin: 0;
     color: #1F2937;
   }
   .tp-step-eq {
-    margin: 6px 0;
+    margin: 4px 0;
     overflow-x: auto;
   }
   .tp-equation {
-    margin: 10px 0;
+    margin: 6px 0;
     text-align: center;
     overflow-x: auto;
   }
@@ -519,6 +698,7 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    width: 100%;
   }
   .tp-eq-main {
     flex: 1;
@@ -531,6 +711,12 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     font-size: 13px;
     font-weight: 600;
     color: #475569;
+    white-space: nowrap;
+  }
+  .tp-math-fallback {
+    font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+    font-style: italic;
+    color: #111827;
   }
   .tp-bullet, .tp-numbered {
     display: flex;
@@ -549,7 +735,7 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
   }
   .tp-table-wrap {
     overflow-x: auto;
-    margin: 10px 0;
+    margin: 8px 0;
   }
   .tp-table {
     width: 100%;
@@ -558,7 +744,7 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
   }
   .tp-table th, .tp-table td {
     border: 1px solid #CBD5E1;
-    padding: 6px 10px;
+    padding: 5px 9px;
     text-align: left;
   }
   .tp-table th {
@@ -567,7 +753,7 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     color: #1E3A5F;
   }
   .tp-note {
-    padding: 8px 12px;
+    padding: 7px 12px;
     border-left: 3px solid #64748B;
     background: #F8FAFC;
     font-size: 13.5px;
@@ -575,8 +761,8 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     border-radius: 0 6px 6px 0;
   }
   .tp-figure {
-    margin: 12px 0;
-    padding: 10px;
+    margin: 8px 0;
+    padding: 8px;
     border: 1px solid #E2E8F0;
     border-radius: 10px;
     background: #FFFFFF;
@@ -585,14 +771,14 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
   }
   .tp-figure img {
     max-width: 100%;
-    max-height: 300px;
+    max-height: 260px;
     height: auto;
     display: block;
     margin: 0 auto;
     border-radius: 6px;
   }
   .tp-caption {
-    margin-top: 6px;
+    margin-top: 5px;
     font-size: 12px;
     color: #64748B;
   }
@@ -607,9 +793,9 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
     font-style: italic;
   }
   .tp-a4-content .katex-display {
-    margin: 0.35em 0;
+    margin: 0.25em 0;
   }
   .tp-a4-content .katex {
-    font-size: 1.04em;
+    font-size: 1.03em;
   }
 `;
