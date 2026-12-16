@@ -26,12 +26,18 @@ interface TypedBlocksEditorModalProps {
 }
 
 const BLOCK_TYPE_OPTIONS: Array<{ value: StudyTypedBlockType; en: string; bn: string }> = [
+  { value: "title", en: "Title", bn: "মূল শিরোনাম" },
   { value: "heading", en: "Heading", bn: "শিরোনাম" },
-  { value: "paragraph", en: "Text", bn: "টেক্সট" },
+  { value: "subheading", en: "Sub-heading", bn: "উপ-শিরোনাম" },
+  { value: "paragraph", en: "Paragraph", bn: "প্যারাগ্রাফ" },
+  { value: "definition", en: "Definition", bn: "সংজ্ঞা" },
+  { value: "example", en: "Example", bn: "উদাহরণ" },
+  { value: "question", en: "Question", bn: "প্রশ্ন" },
   { value: "bullet", en: "Bullet", bn: "বুলেট" },
   { value: "numbered", en: "Numbered", bn: "নম্বর" },
   { value: "equation", en: "Equation (LaTeX)", bn: "সমীকরণ (LaTeX)" },
-  { value: "unreadable", en: "Unreadable", bn: "অস্পষ্ট" },
+  { value: "note", en: "Note / Remark", bn: "নোট / মন্তব্য" },
+  { value: "unreadable", en: "Unclear", bn: "অস্পষ্ট" },
 ];
 
 export default function TypedBlocksEditorModal({
@@ -59,14 +65,14 @@ export default function TypedBlocksEditorModal({
   const { triggerBack } = useSubViewBack({
     active: true,
     subViewName: "study-pages-edit-text",
-    page: "learning",
+    page: "pdf",
     onBack: onClose,
   });
 
   useSubViewBack({
     active: Boolean(redrawReview),
     subViewName: "study-pages-redraw-review",
-    page: "learning",
+    page: "pdf",
     onBack: () => setRedrawReview(null),
   });
 

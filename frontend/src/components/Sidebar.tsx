@@ -28,6 +28,7 @@ import {
   BookOpenText,
 } from "lucide-react";
 import { MindSpaceIcon } from "./icons/MindSpaceIcon";
+import { PdfNavIcon } from "./icons/PdfNavIcon";
 import UpdateNavButton from "./update/UpdateNavButton";
 import { GloryOrbIcon } from "./icons/GloryOrbIcon";
 import { useAuth } from "../context/AuthContext";
@@ -48,6 +49,7 @@ const navItems: NavItem[] = [
   { id: "mind", label: "Mind Space", tagline: "Capture, solve, and reflect", icon: MindSpaceIcon },
   { id: "diary", label: "My Diary", tagline: "Your private journal", icon: BookOpenText },
   { id: "learning", label: "Time Log", tagline: "Track your study, teaching & practice hours", icon: Clock },
+  { id: "pdf", label: "PDF", tagline: "Scan, read & convert study documents", icon: PdfNavIcon },
   { id: "focus", label: "Focus", tagline: "Start a focus session", icon: Target },
 ];
 

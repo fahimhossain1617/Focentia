@@ -2,17 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowLeft,
-  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
   Copy,
   Crop,
   Download,
-  FileText,
   Image as ImageIcon,
   Link2,
   Link2Off,
@@ -22,7 +21,6 @@ import {
   Plus,
   RotateCw,
   ScanLine,
-  Share2,
   Sparkles,
   Trash2,
   Undo2,
@@ -34,17 +32,13 @@ import { useAuth } from "../../context/AuthContext";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { buildEncryptedShareBundle, SHARE_MAX_PAGES } from "./studyShareCrypto";
 import {
-  captureCameraPhotoNative,
   pickGalleryPhotosNative,
   scanDocumentPagesNative,
 } from "./studyPagesCapture";
 import { requestStudyPageOcr } from "./studyPagesOcrClient";
 import {
   downloadGeneratedStudyPdf,
-  formatPdfBytes,
   generateStudyPdf,
-  shareGeneratedStudyPdf,
-  type GeneratedStudyPdf,
 } from "./studyPagesPdf";
 import {
   cropDiagramFromPage,
@@ -52,12 +46,15 @@ import {
   pageBlobToRotatedJpegDataUrl,
   studyPagesService,
 } from "./studyPagesService";
+import { getEffectiveScanRotation } from "./scanEnhancer";
 import CaptureReviewModal from "./CaptureReviewModal";
+import CropPageModal from "./CropPageModal";
 import FullscreenPageReader from "./FullscreenPageReader";
 import TypedPageSheet from "./TypedPageSheet";
 import TypedBlocksEditorModal from "./TypedBlocksEditorModal";
 import { legacyTextToTypedBlocks } from "./typedPageRenderer";
 import type {
+  PageAnnotation,
   StudyDiagramBox,
   StudyNoteRecord,
   StudyPageRecord,
@@ -98,47 +95,45 @@ export default function StudyPageViewer({
   // Fullscreen Reader (Part 5) — stores page index when open
   const [readerIndex, setReaderIndex] = useState<number | null>(null);
 
-  // Three-dot menu (Part 7)
+  // Anchored three-dot menu + secondary AI page-picker popup
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isAiScopeMenuOpen, setIsAiScopeMenuOpen] = useState(false);
+  const [selectedAiPageNum, setSelectedAiPageNum] = useState(1);
+  const menuAnchorRef = useRef<HTMLDivElement>(null);
+
+  // Delete note confirmation dialog
+  const [isDeleteNoteConfirmOpen, setIsDeleteNoteConfirmOpen] = useState(false);
 
   // Rename sheet
   const [isRenameSheetOpen, setIsRenameSheetOpen] = useState(false);
   const [renameDraft, setRenameDraft] = useState(note.title);
 
-  // Add Page bottom sheet (Part 6)
+  // Add Page bottom sheet (Scan + Gallery only)
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [scannerFallbackMsg, setScannerFallbackMsg] = useState<string | null>(null);
   const [showFirstUseLocalHint, setShowFirstUseLocalHint] = useState(false);
 
-  // Capture review screen (Part 6): pending blobs + source
+  // Capture review screen: pending blobs + source
   const [pendingCapture, setPendingCapture] = useState<{
     blobs: Blob[];
     source: StudyPageSource;
   } | null>(null);
   const [isSavingCapture, setIsSavingCapture] = useState(false);
 
-  // Edit mode: non-destructive Crop modal (Part 5)
+  // Edit mode: full-screen interactive Crop modal
   const [cropTargetPage, setCropTargetPage] = useState<StudyPageRecord | null>(null);
-  const [cropBox, setCropBox] = useState<StudyDiagramBox>({
-    x: 0.05,
-    y: 0.05,
-    width: 0.9,
-    height: 0.9,
-  });
   const [isEditBusy, setIsEditBusy] = useState(false);
 
-  // Undo delete toast (Part 5)
+  // Undo delete toast
   const [undoDeletedPages, setUndoDeletedPages] = useState<StudyPageRecord[] | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Part 7: PDF creation state, progress bar, cached PDF & completion action toast
-  const [generatedPdf, setGeneratedPdf] = useState<GeneratedStudyPdf | null>(null);
+  // PDF download progress
   const [pdfProgress, setPdfProgress] = useState<{ current: number; total: number } | null>(null);
-  const [pdfReadyToast, setPdfReadyToast] = useState<GeneratedStudyPdf | null>(null);
-  const pdfToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // AI OCR (Part 8)
+  // AI OCR
   const [isConsentModalOpen, setIsConsentModalOpen] = useState(false);
+  const [pendingOcrTargets, setPendingOcrTargets] = useState<StudyPageRecord[] | null>(null);
   const [isConvertingOcr, setIsConvertingOcr] = useState(false);
   const [ocrProgressText, setOcrProgressText] = useState<string | null>(null);
   const [ocrErrorState, setOcrErrorState] = useState<{
@@ -147,22 +142,13 @@ export default function StudyPageViewer({
   } | null>(null);
   const [editingTypedPage, setEditingTypedPage] = useState<StudyPageRecord | null>(null);
 
-  // Part 9: Share Link state
+  // Share Link state
   const [isShareConsentOpen, setIsShareConsentOpen] = useState(false);
   const [isSharingLink, setIsSharingLink] = useState(false);
   const [shareProgressText, setShareProgressText] = useState<string | null>(null);
 
-  // Web file inputs (Camera + Gallery)
+  // Web file input (Gallery / Web scan fallback)
   const galleryInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-
-  const invalidateGeneratedPdf = useCallback(() => {
-    setGeneratedPdf((prev) => {
-      if (prev?.objectUrl) URL.revokeObjectURL(prev.objectUrl);
-      return null;
-    });
-    setPdfReadyToast(null);
-  }, []);
 
   const loadPages = useCallback(async () => {
     setLoading(true);
@@ -176,73 +162,92 @@ export default function StudyPageViewer({
 
   useEffect(() => {
     loadPages();
-    invalidateGeneratedPdf();
-  }, [loadPages, invalidateGeneratedPdf]);
+  }, [loadPages]);
 
   useEffect(() => {
     setRenameDraft(note.title);
   }, [note.title]);
 
   useEffect(() => {
+    setSelectedAiPageNum((prev) => Math.max(1, Math.min(Math.max(1, pages.length), prev)));
+  }, [pages.length]);
+
+  useEffect(() => {
     return () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-      if (pdfToastTimerRef.current) clearTimeout(pdfToastTimerRef.current);
     };
   }, []);
 
-  // Revoke PDF object URL on unmount
+  // Close anchored 3-dot popup on outside click or Escape
   useEffect(() => {
-    return () => {
-      if (generatedPdf?.objectUrl) {
-        URL.revokeObjectURL(generatedPdf.objectUrl);
+    if (!isMenuOpen && !isAiScopeMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuAnchorRef.current && !menuAnchorRef.current.contains(e.target as Node)) {
+        setIsMenuOpen(false);
+        setIsAiScopeMenuOpen(false);
       }
     };
-  }, [generatedPdf]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMenuOpen(false);
+        setIsAiScopeMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [isMenuOpen, isAiScopeMenuOpen]);
 
   // ── LIFO Back Navigation for every sheet / menu / dialog ──────────────────
   useSubViewBack({
-    active: isMenuOpen,
+    active: isMenuOpen || isAiScopeMenuOpen,
     subViewName: "study-pages-menu",
-    page: "learning",
-    onBack: () => setIsMenuOpen(false),
+    page: "pdf",
+    onBack: () => {
+      setIsMenuOpen(false);
+      setIsAiScopeMenuOpen(false);
+    },
   });
 
   useSubViewBack({
     active: isAddSheetOpen,
     subViewName: "study-pages-add-sheet",
-    page: "learning",
+    page: "pdf",
     onBack: () => setIsAddSheetOpen(false),
   });
 
   useSubViewBack({
     active: isRenameSheetOpen,
     subViewName: "study-pages-rename-inline",
-    page: "learning",
+    page: "pdf",
     onBack: () => setIsRenameSheetOpen(false),
   });
 
   useSubViewBack({
-    active: Boolean(cropTargetPage),
-    subViewName: "study-pages-crop",
-    page: "learning",
-    onBack: () => setCropTargetPage(null),
+    active: isDeleteNoteConfirmOpen,
+    subViewName: "study-pages-delete-note-confirm",
+    page: "pdf",
+    onBack: () => setIsDeleteNoteConfirmOpen(false),
   });
 
   useSubViewBack({
     active: isConsentModalOpen,
     subViewName: "study-pages-consent",
-    page: "learning",
+    page: "pdf",
     onBack: () => setIsConsentModalOpen(false),
   });
 
   useSubViewBack({
     active: isShareConsentOpen,
     subViewName: "study-pages-share-consent",
-    page: "learning",
+    page: "pdf",
     onBack: () => setIsShareConsentOpen(false),
   });
 
-  // Object URLs for grid thumbnails (respects displayMode: scan vs original)
+  // Object URLs for grid thumbnails (respects displayMode: scan vs original + instant rotation delta)
   const thumbMap = useMemo(() => {
     const map = new Map<string, { url: string; rotation: number }>();
     for (const p of pages) {
@@ -250,7 +255,7 @@ export default function StudyPageViewer({
       const blob = useScan && p.scanBlob ? p.scanBlob : p.imageBlob;
       map.set(p.id, {
         url: URL.createObjectURL(blob),
-        rotation: useScan ? 0 : p.rotation || 0,
+        rotation: useScan ? getEffectiveScanRotation(p) : p.rotation || 0,
       });
     }
     return map;
@@ -313,39 +318,20 @@ export default function StudyPageViewer({
     if (outcome.status === "scanner_downloading") {
       setScannerFallbackMsg(
         isBn
-          ? "স্ক্যানার মডিউল ডাউনলোড হচ্ছে। চাইলে এখন Camera ব্যবহার করুন।"
-          : "Scanner module is downloading. You can use Camera right now."
+          ? "স্ক্যানার মডিউল ডাউনলোড হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন বা গ্যালারি থেকে নিন।"
+          : "Scanner module is downloading. Try again in a moment or pick from Gallery."
       );
       return;
     }
     if (outcome.status === "scanner_unavailable") {
       setScannerFallbackMsg(
         isBn
-          ? "এই ফোনে ML Kit স্ক্যানার পাওয়া যায়নি। Camera দিয়ে তুলুন — আমরা স্ক্যান লুক তৈরি করে দেব।"
-          : "Document scanner is unavailable on this device. Use Camera — we will enhance it as a scan."
+          ? "এই ডিভাইসে ML Kit স্ক্যানার পাওয়া যায়নি। গ্যালারি থেকে ছবি নিন — আমরা পরিষ্কার স্ক্যান করে দেব।"
+          : "Document scanner is unavailable on this device. Pick from Gallery — we will create a clean scan."
       );
       return;
     }
     onShowToast(outcome.message || (isBn ? "স্ক্যান করা যায়নি।" : "Scan failed."), "error");
-  };
-
-  const handleCameraAction = async () => {
-    setIsAddSheetOpen(false);
-    if (isNative) {
-      const outcome = await captureCameraPhotoNative();
-      if (outcome.status === "ok") {
-        setPendingCapture({ blobs: outcome.blobs, source: "camera" });
-      } else if (outcome.status === "denied") {
-        onShowToast(
-          isBn ? "ক্যামেরা পারমিশন দেওয়া হয়নি।" : "Camera permission was denied.",
-          "error"
-        );
-      } else if (outcome.status === "error") {
-        onShowToast(outcome.message, "error");
-      }
-      return;
-    }
-    cameraInputRef.current?.click();
   };
 
   const handleGalleryAction = async () => {
@@ -367,24 +353,22 @@ export default function StudyPageViewer({
     galleryInputRef.current?.click();
   };
 
-  const handleWebFileInput = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    source: "camera" | "gallery"
-  ) => {
+  const handleWebFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
-    setPendingCapture({ blobs: files, source });
+    setPendingCapture({ blobs: files, source: "gallery" });
   };
 
   const handleConfirmCapture = async (
     displayMode: "scan" | "original",
-    scanBlobs: Array<Blob | undefined>
+    scanBlobs: Array<Blob | undefined>,
+    options?: { convertToTyped?: boolean }
   ) => {
     if (!pendingCapture) return;
     setIsSavingCapture(true);
     try {
-      await studyPagesService.addPages(
+      const created = await studyPagesService.addPages(
         {
           folderId: note.folderId,
           noteId: note.id,
@@ -396,8 +380,10 @@ export default function StudyPageViewer({
         userId
       );
       setPendingCapture(null);
-      invalidateGeneratedPdf();
       await loadPages();
+      if (options?.convertToTyped && created.length > 0) {
+        startOcrWithConsent(created);
+      }
     } catch (err: unknown) {
       if (isQuotaExceededError(err)) {
         onShowToast(
@@ -421,11 +407,10 @@ export default function StudyPageViewer({
     const prevSource = pendingCapture?.source;
     setPendingCapture(null);
     if (prevSource === "scan") void handleScanAction();
-    else if (prevSource === "camera") void handleCameraAction();
     else void handleGalleryAction();
   };
 
-  // ── Part 5: Edit Mode Actions ─────────────────────────────────────────────
+  // ── Edit Mode Actions ─────────────────────────────────────────────────────
   const toggleSelectPage = (pageId: string) => {
     setSelectedIds((prev) =>
       prev.includes(pageId) ? prev.filter((id) => id !== pageId) : [...prev, pageId]
@@ -437,18 +422,30 @@ export default function StudyPageViewer({
     return pages.filter((p) => idSet.has(p.id));
   }, [pages, selectedIds]);
 
-  const handleEditRotate = async () => {
-    if (selectedIds.length === 0 || isEditBusy) return;
-    setIsEditBusy(true);
-    try {
+  // Instant 90-degree rotation: updates UI immediately and persists in background
+  const handleEditRotate = () => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    setPages((prev) =>
+      prev.map((p) => {
+        if (!idSet.has(p.id)) return p;
+        const prevRot = (p.rotation || 0) as 0 | 90 | 180 | 270;
+        const nextRot = ((prevRot + 90) % 360) as 0 | 90 | 180 | 270;
+        return {
+          ...p,
+          rotation: nextRot,
+          scanBlobRotation: p.scanBlob
+            ? ((p.scanBlobRotation ?? prevRot) as 0 | 90 | 180 | 270)
+            : undefined,
+        };
+      })
+    );
+    // Persist sequentially in background without blocking repeated taps
+    void (async () => {
       for (const id of selectedIds) {
         await studyPagesService.rotatePage(id, userId);
       }
-      invalidateGeneratedPdf();
-      await loadPages();
-    } finally {
-      setIsEditBusy(false);
-    }
+    })();
   };
 
   const handleEditMove = async (direction: -1 | 1) => {
@@ -474,7 +471,6 @@ export default function StudyPageViewer({
     try {
       const updated = await studyPagesService.reorderPages(note.id, ordered, userId);
       setPages(updated);
-      invalidateGeneratedPdf();
     } finally {
       setIsEditBusy(false);
     }
@@ -482,20 +478,20 @@ export default function StudyPageViewer({
 
   const handleEditToggleScanOriginal = async () => {
     if (selectedPages.length === 0 || isEditBusy) return;
-    // If any selected page is currently "original" (or unset), switch all selected to "scan"; else switch to "original"
     const allScan = selectedPages.every((p) => p.displayMode === "scan");
     const targetMode: "scan" | "original" = allScan ? "original" : "scan";
 
     setIsEditBusy(true);
     try {
+      const updatedById = new Map<string, StudyPageRecord>();
       for (const p of selectedPages) {
-        await studyPagesService.setPageDisplayMode(p.id, targetMode, userId);
+        const res = await studyPagesService.setPageDisplayMode(p.id, targetMode, userId);
+        if (res) updatedById.set(res.id, res);
       }
-      invalidateGeneratedPdf();
-      await loadPages();
+      setPages((prev) => prev.map((p) => updatedById.get(p.id) || p));
       onShowToast(
         targetMode === "scan"
-          ? isBn ? "স্ক্যান মোডে বদলানো হয়েছে" : "Switched to Scan"
+          ? isBn ? "পরিষ্কার স্ক্যান মোডে বদলানো হয়েছে" : "Switched to Clean scan"
           : isBn ? "আসল ছবিতে বদলানো হয়েছে" : "Switched to Original",
         "info"
       );
@@ -506,19 +502,24 @@ export default function StudyPageViewer({
 
   const handleOpenCropModal = () => {
     if (selectedPages.length !== 1) return;
-    const target = selectedPages[0];
-    setCropBox(target.cropRect || { x: 0.05, y: 0.05, width: 0.9, height: 0.9 });
-    setCropTargetPage(target);
+    setCropTargetPage(selectedPages[0]);
   };
 
-  const handleConfirmCrop = async () => {
+  const handleConfirmCrop = async (nextCropBox: StudyDiagramBox) => {
     if (!cropTargetPage) return;
     setIsEditBusy(true);
     try {
-      await studyPagesService.updatePageCrop(cropTargetPage.id, cropBox, userId);
+      const updated = await studyPagesService.updatePageCrop(
+        cropTargetPage.id,
+        nextCropBox,
+        userId
+      );
       setCropTargetPage(null);
-      invalidateGeneratedPdf();
-      await loadPages();
+      if (updated) {
+        setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      } else {
+        await loadPages();
+      }
     } finally {
       setIsEditBusy(false);
     }
@@ -528,10 +529,17 @@ export default function StudyPageViewer({
     if (!cropTargetPage) return;
     setIsEditBusy(true);
     try {
-      await studyPagesService.updatePageCrop(cropTargetPage.id, undefined, userId);
+      const updated = await studyPagesService.updatePageCrop(
+        cropTargetPage.id,
+        undefined,
+        userId
+      );
       setCropTargetPage(null);
-      invalidateGeneratedPdf();
-      await loadPages();
+      if (updated) {
+        setPages((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      } else {
+        await loadPages();
+      }
     } finally {
       setIsEditBusy(false);
     }
@@ -548,7 +556,6 @@ export default function StudyPageViewer({
       );
       setPages(remaining);
       setSelectedIds([]);
-      invalidateGeneratedPdf();
       if (deleted.length > 0) {
         setUndoDeletedPages(deleted);
         if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
@@ -568,72 +575,48 @@ export default function StudyPageViewer({
     setUndoDeletedPages(null);
     const restored = await studyPagesService.restoreDeletedPages(snaps, userId);
     setPages(restored);
-    invalidateGeneratedPdf();
   };
 
-  // ── Part 7: Create PDF, Share PDF, Download PDF ───────────────────────────
-  const handleCreatePdf = async () => {
+  // ── Direct Download PDF (generates PDF on demand and downloads immediately) ─
+  const handleDownloadPdfDirect = async () => {
     setIsMenuOpen(false);
-    const targetPages =
-      viewMode === "edit" && selectedPages.length > 0 ? selectedPages : pages;
-    if (targetPages.length === 0) return;
+    setIsAiScopeMenuOpen(false);
+    if (pages.length === 0) {
+      onShowToast(isBn ? "আগে অন্তত একটি পৃষ্ঠা যোগ করুন" : "Add at least one page first", "info");
+      return;
+    }
 
-    setPdfProgress({ current: 0, total: targetPages.length });
+    const hasActiveTyped = pages.some(
+      (p) =>
+        ((p.typedBlocks && p.typedBlocks.length > 0) || Boolean(p.typedText?.trim())) &&
+        (p.activeVersion || "typed") === "typed"
+    );
+
+    setPdfProgress({ current: 0, total: pages.length });
     try {
-      const res = await generateStudyPdf({
+      const generated = await generateStudyPdf({
         noteTitle: note.title,
-        pages: targetPages,
-        mode: "images",
+        pages,
+        mode: hasActiveTyped ? "typed" : "images",
         lang,
         onProgress: (current, total) => setPdfProgress({ current, total }),
       });
-      setGeneratedPdf((prev) => {
-        if (prev?.objectUrl && prev.objectUrl !== res.objectUrl) {
-          URL.revokeObjectURL(prev.objectUrl);
-        }
-        return res;
-      });
-      setPdfReadyToast(res);
-      if (pdfToastTimerRef.current) clearTimeout(pdfToastTimerRef.current);
-      pdfToastTimerRef.current = setTimeout(() => {
-        setPdfReadyToast(null);
-      }, 8000);
+      const res = await downloadGeneratedStudyPdf(generated, generated.suggestedFileName);
+      if (generated.objectUrl) {
+        setTimeout(() => URL.revokeObjectURL(generated.objectUrl!), 3000);
+      }
+      if (res.saved) {
+        onShowToast(isBn ? "PDF ডাউনলোড হয়েছে" : "PDF downloaded", "success");
+      } else if (res.error) {
+        onShowToast(res.error, "error");
+      }
     } catch {
       onShowToast(
-        isBn ? "PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।" : "Could not create PDF.",
+        isBn ? "PDF তৈরি করা যায়নি। আবার চেষ্টা করুন।" : "Could not generate PDF.",
         "error"
       );
     } finally {
       setPdfProgress(null);
-    }
-  };
-
-  const handleSharePdf = async (pdfObj?: GeneratedStudyPdf | null) => {
-    setIsMenuOpen(false);
-    const target = pdfObj || generatedPdf;
-    if (!target) return;
-    const res = await shareGeneratedStudyPdf(target, target.suggestedFileName, lang);
-    if (res.error) {
-      onShowToast(res.error, "error");
-    } else if (res.unsupported) {
-      onShowToast(
-        isBn
-          ? "এই ব্রাউজারে শেয়ার সাপোর্ট নেই — Download ব্যবহার করুন।"
-          : "Share is not supported in this browser — use Download.",
-        "info"
-      );
-    }
-  };
-
-  const handleDownloadPdf = async (pdfObj?: GeneratedStudyPdf | null) => {
-    setIsMenuOpen(false);
-    const target = pdfObj || generatedPdf;
-    if (!target) return;
-    const res = await downloadGeneratedStudyPdf(target, target.suggestedFileName);
-    if (res.saved) {
-      onShowToast(isBn ? "সেভ হয়েছে" : "Saved", "success");
-    } else if (res.error) {
-      onShowToast(res.error, "error");
     }
   };
 
@@ -754,15 +737,23 @@ export default function StudyPageViewer({
     onShowToast(isBn ? "আপডেট সেভ হয়েছে" : "Changes saved", "success");
   };
 
-  const handleMakeTypedVersion = () => {
-    setIsMenuOpen(false);
-    if (pages.length === 0) return;
+  const handleSaveAnnotationsFromReader = useCallback(
+    async (pageId: string, annotations: PageAnnotation[]) => {
+      setPages((prev) =>
+        prev.map((p) => (p.id === pageId ? { ...p, annotations } : p))
+      );
+      await studyPagesService.savePageAnnotations(pageId, annotations, userId);
+    },
+    [userId]
+  );
+
+  const startOcrWithConsent = (targetList: StudyPageRecord[]) => {
+    if (targetList.length === 0) return;
     if (!studyPagesService.hasAiConsent(userId)) {
+      setPendingOcrTargets(targetList);
       setIsConsentModalOpen(true);
       return;
     }
-    const targetList =
-      viewMode === "edit" && selectedPages.length > 0 ? selectedPages : pages;
     void runOcrForPages(targetList);
   };
 
@@ -783,6 +774,12 @@ export default function StudyPageViewer({
 
   const handleDeleteNoteFromMenu = () => {
     setIsMenuOpen(false);
+    setIsAiScopeMenuOpen(false);
+    setIsDeleteNoteConfirmOpen(true);
+  };
+
+  const handleConfirmDeleteNote = () => {
+    setIsDeleteNoteConfirmOpen(false);
     if (onNoteDeleted) {
       onNoteDeleted(note);
     }
@@ -982,26 +979,18 @@ export default function StudyPageViewer({
 
   return (
     <div className="flex flex-col gap-3 pb-36">
-      {/* Hidden Web File Inputs */}
+      {/* Hidden Web File Input (Gallery / Web scan fallback) */}
       <input
         ref={galleryInputRef}
         type="file"
         accept="image/*"
         multiple
         className="hidden"
-        onChange={(e) => handleWebFileInput(e, "gallery")}
-      />
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="hidden"
-        onChange={(e) => handleWebFileInput(e, "camera")}
+        onChange={handleWebFileInput}
       />
 
-      {/* ── PART 5 NOTE HEADER: Back arrow | Note name (tap to rename) | ⋮ menu ── */}
-      <div className="flex items-center justify-between gap-2 pt-1">
+      {/* ── NOTE HEADER: Back arrow | Note name | Anchored ⋮ menu aligned slightly higher ── */}
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <button
             type="button"
@@ -1025,17 +1014,185 @@ export default function StudyPageViewer({
           </button>
         </div>
 
-        {/* Three-dot "⋮" menu button */}
-        <div className="relative shrink-0">
+        {/* Three-dot "⋮" button + compact anchored popup (NOT a bottom sheet) */}
+        <div ref={menuAnchorRef} className="relative shrink-0 -mt-1">
           <button
             type="button"
-            onClick={() => setIsMenuOpen((v) => !v)}
+            onClick={() => {
+              setIsMenuOpen((v) => !v);
+              setIsAiScopeMenuOpen(false);
+            }}
             aria-label={isBn ? "মেনু" : "More options"}
             aria-expanded={isMenuOpen}
-            className="inline-flex items-center justify-center w-9 h-9 -mr-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-9 h-9 -mr-1 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
           >
             <MoreVertical className="w-5 h-5" />
           </button>
+
+          {/* Compact Anchored 3-Dot Popup Menu */}
+          {isMenuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full mt-1 z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-0.5"
+            >
+              {/* 1. Download PDF */}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={pages.length === 0 || Boolean(pdfProgress)}
+                onClick={handleDownloadPdfDirect}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>{isBn ? "PDF ডাউনলোড করুন" : "Download PDF"}</span>
+              </button>
+
+              {/* 2. Share link */}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={pages.length === 0}
+                onClick={handleShareLinkMenuTap}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+              >
+                <Link2 className="w-4 h-4 text-muted-foreground shrink-0" />
+                <span>{isBn ? "লিংক শেয়ার" : "Share link"}</span>
+              </button>
+
+              {hasActiveShare && (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleCopyShareLink}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isBn ? "লিংক কপি করুন" : "Copy link"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleStopSharing}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    <Link2Off className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isBn ? "শেয়ার বন্ধ করুন" : "Stop sharing"}</span>
+                  </button>
+                </>
+              )}
+
+              {/* 3. Rename note */}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setIsAiScopeMenuOpen(false);
+                  setRenameDraft(note.title);
+                  setIsRenameSheetOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+              >
+                <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
+                <span>{isBn ? "নাম পরিবর্তন" : "Rename note"}</span>
+              </button>
+
+              {/* 4. Make typed version (AI) -> opens compact secondary popup */}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={pages.length === 0 || isConvertingOcr}
+                onClick={() => setIsAiScopeMenuOpen((v) => !v)}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer ${
+                  isAiScopeMenuOpen
+                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                    : "text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2.5">
+                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <span>{isBn ? "টাইপড ভার্সন (AI)" : "Make typed version (AI)"}</span>
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
+              </button>
+
+              {/* 5. Delete note (red, asks confirmation) */}
+              {onNoteDeleted && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleDeleteNoteFromMenu}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4 shrink-0" />
+                  <span>{isBn ? "নোট মুছুন" : "Delete note"}</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Secondary Compact Popup next to 3-dot menu: "This page only" vs "All pages" */}
+          {isMenuOpen && isAiScopeMenuOpen && pages.length > 0 && (
+            <div
+              role="dialog"
+              aria-label={isBn ? "কোন পৃষ্ঠা রূপান্তর করবেন?" : "Choose pages to convert"}
+              className="absolute right-0 sm:right-[14.5rem] top-[calc(100%+12.5rem)] sm:top-[calc(100%+6.5rem)] z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 shadow-xl space-y-2"
+            >
+              <p className="text-[11px] font-semibold text-muted-foreground px-1">
+                {isBn ? "AI টাইপড ভার্সন" : "Make typed version (AI)"}
+              </p>
+
+              {/* Option 1: This page only (with page number selector) */}
+              <div className="p-2 rounded-xl bg-slate-100/80 dark:bg-white/[0.05] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">
+                    {isBn ? "শুধু এই পৃষ্ঠা" : "This page only"}
+                  </span>
+                  <select
+                    aria-label={isBn ? "পৃষ্ঠা নম্বর" : "Page number"}
+                    value={selectedAiPageNum}
+                    onChange={(e) => setSelectedAiPageNum(Number(e.target.value))}
+                    className="h-7 px-2 rounded-lg text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-foreground outline-none cursor-pointer"
+                  >
+                    {pages.map((_, i) => (
+                      <option key={i} value={i + 1}>
+                        {isBn ? `পৃষ্ঠা ${i + 1}` : `Page ${i + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = pages[selectedAiPageNum - 1];
+                    setIsMenuOpen(false);
+                    setIsAiScopeMenuOpen(false);
+                    if (target) startOcrWithConsent([target]);
+                  }}
+                  className="w-full h-8 rounded-lg text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                >
+                  {isBn ? `পৃষ্ঠা ${selectedAiPageNum} কনভার্ট করুন` : `Convert page ${selectedAiPageNum}`}
+                </button>
+              </div>
+
+              {/* Option 2: All pages */}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setIsAiScopeMenuOpen(false);
+                  startOcrWithConsent(pages);
+                }}
+                className="w-full h-9 px-3 rounded-xl text-xs font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-black/5 dark:hover:bg-white/[0.06] text-foreground flex items-center justify-between cursor-pointer"
+              >
+                <span>{isBn ? "সব পৃষ্ঠা" : "All pages"}</span>
+                <span className="text-[11px] text-muted-foreground tabular-nums">
+                  {pages.length}
+                </span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1057,7 +1214,7 @@ export default function StudyPageViewer({
             className={`h-[28px] px-3 rounded-[14px] text-xs font-semibold transition-colors cursor-pointer ${
               viewMode === "read"
                 ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             {isBn ? "পড়ুন" : "Read"}
@@ -1070,7 +1227,7 @@ export default function StudyPageViewer({
             className={`h-[28px] px-3 rounded-[14px] text-xs font-semibold transition-colors cursor-pointer ${
               viewMode === "edit"
                 ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
-                : "text-muted-foreground hover:text-foreground"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             {isBn ? "এডিট" : "Edit"}
@@ -1159,8 +1316,10 @@ export default function StudyPageViewer({
             const showTypedThumb = hasTyped && (page.activeVersion || "typed") === "typed";
 
             return (
-              <button
+              <motion.button
                 key={page.id}
+                layout
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 type="button"
                 onClick={() => {
                   if (viewMode === "edit") {
@@ -1169,10 +1328,10 @@ export default function StudyPageViewer({
                     setReaderIndex(idx);
                   }
                 }}
-                className={`relative aspect-[210/297] w-full rounded-xl overflow-hidden bg-white dark:bg-[#111827] border transition-all cursor-pointer active:scale-[0.98] text-left ${
+                className={`relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-white dark:bg-[#111827] border transition-colors cursor-pointer active:scale-[0.985] text-left ${
                   viewMode === "edit" && isSelected
                     ? "border-blue-500 ring-2 ring-blue-500/40"
-                    : "border-slate-200/80 dark:border-white/10"
+                    : "border-[var(--color-border)]"
                 }`}
               >
                 {showTypedThumb ? (
@@ -1184,7 +1343,7 @@ export default function StudyPageViewer({
                       src={media.url}
                       alt={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
                       loading="lazy"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-cover transition-transform duration-150"
                       style={{
                         transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
                       }}
@@ -1192,15 +1351,8 @@ export default function StudyPageViewer({
                   )
                 )}
 
-                {/* Small "Typed" chip when page has a typed version (Part 8 item 8) */}
-                {hasTyped && (
-                  <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-blue-600/90 text-white text-[10px] font-semibold leading-none">
-                    {isBn ? "টাইপড" : "Typed"}
-                  </span>
-                )}
-
-                {/* Bottom-left page number badge over soft dark scrim (no date on thumbnails!) */}
-                <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[11px] font-semibold leading-none tabular-nums">
+                {/* Round, neat, theme-aware page number badge (no "Typed" badge) */}
+                <span className="absolute bottom-2 left-2 w-6 h-6 rounded-full bg-[#223A5E]/90 dark:bg-slate-900/85 text-white border border-white/25 dark:border-white/15 text-[11px] font-semibold leading-none tabular-nums flex items-center justify-center shadow-xs">
                   {idx + 1}
                 </span>
 
@@ -1216,7 +1368,7 @@ export default function StudyPageViewer({
                     <Check className="w-3.5 h-3.5" strokeWidth={3} />
                   </span>
                 )}
-              </button>
+              </motion.button>
             );
           })}
 
@@ -1252,12 +1404,11 @@ export default function StudyPageViewer({
               <span>{isBn ? "ক্রপ" : "Crop"}</span>
             </button>
 
-            {/* Rotate */}
+            {/* Rotate (instant) */}
             <button
               type="button"
-              disabled={isEditBusy}
               onClick={handleEditRotate}
-              className="flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-35 cursor-pointer"
+              className="flex flex-col items-center justify-center gap-0.5 min-w-[46px] px-2.5 py-1.5 rounded-xl text-[10px] font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-transform cursor-pointer"
             >
               <RotateCw className="w-4 h-4" />
               <span>{isBn ? "ঘোরান" : "Rotate"}</span>
@@ -1347,154 +1498,7 @@ export default function StudyPageViewer({
           document.body
         )}
 
-      {/* ── PART 7 THREE-DOT "⋮" MENU SHEET (Hidden items when not applicable) ── */}
-      {isMenuOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10000] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs"
-            style={{ paddingTop: "var(--page-safe-top)" }}
-            onClick={() => setIsMenuOpen(false)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-3 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-0.5"
-            >
-              {/* 1. Add page */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  openAddSheet();
-                }}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4 text-muted-foreground" />
-                <span>{isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}</span>
-              </button>
-
-              {/* 2. Create PDF (hidden if 0 pages) */}
-              {pages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleCreatePdf}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <FileText className="w-4 h-4 text-muted-foreground" />
-                  <span>
-                    {viewMode === "edit" && selectedIds.length > 0
-                      ? isBn
-                        ? `PDF বানান (${selectedIds.length} পৃষ্ঠা)`
-                        : `Create PDF (${selectedIds.length} selected)`
-                      : isBn
-                      ? "PDF বানান"
-                      : "Create PDF"}
-                  </span>
-                </button>
-              )}
-
-              {/* 3. Share PDF (ONLY shown after a PDF exists) */}
-              {generatedPdf && (
-                <button
-                  type="button"
-                  onClick={() => handleSharePdf()}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Share2 className="w-4 h-4 text-blue-500" />
-                  <span>{isBn ? "PDF শেয়ার করুন" : "Share PDF"}</span>
-                </button>
-              )}
-
-              {/* 4. Download PDF (ONLY shown after a PDF exists) */}
-              {generatedPdf && (
-                <button
-                  type="button"
-                  onClick={() => handleDownloadPdf()}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Download className="w-4 h-4 text-blue-500" />
-                  <span>{isBn ? "PDF ডাউনলোড করুন" : "Download PDF"}</span>
-                </button>
-              )}
-
-              {/* 5. Make typed version (AI) (hidden if 0 pages) */}
-              {pages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMakeTypedVersion}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4 text-muted-foreground" />
-                  <span>{isBn ? "টাইপ করা কপি বানান" : "Make typed version (AI)"}</span>
-                </button>
-              )}
-
-              {/* 6. Share link + Copy link + Stop sharing (Part 9, hidden if 0 pages) */}
-              {pages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleShareLinkMenuTap}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  <Link2 className="w-4 h-4 text-muted-foreground" />
-                  <span>{isBn ? "লিংক শেয়ার" : "Share link"}</span>
-                </button>
-              )}
-
-              {hasActiveShare && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                  >
-                    <Copy className="w-4 h-4 text-blue-500" />
-                    <span>{isBn ? "লিংক কপি করুন" : "Copy link"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleStopSharing}
-                    className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
-                  >
-                    <Link2Off className="w-4 h-4" />
-                    <span>{isBn ? "শেয়ার বন্ধ করুন" : "Stop sharing"}</span>
-                  </button>
-                </>
-              )}
-
-              <div className="my-1 border-t border-slate-200/70 dark:border-white/[0.08]" />
-
-              {/* 7. Rename note */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMenuOpen(false);
-                  setRenameDraft(note.title);
-                  setIsRenameSheetOpen(true);
-                }}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-              >
-                <Pencil className="w-4 h-4 text-muted-foreground" />
-                <span>{isBn ? "নাম পরিবর্তন" : "Rename note"}</span>
-              </button>
-
-              {/* 8. Delete note */}
-              {onNoteDeleted && (
-                <button
-                  type="button"
-                  onClick={handleDeleteNoteFromMenu}
-                  className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>{isBn ? "নোট মুছুন" : "Delete note"}</span>
-                </button>
-              )}
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* ── PART 6 ADD PAGE BOTTOM SHEET: 3 big rows (Scan, Camera, Gallery) ── */}
+      {/* ── ADD PAGE COMPACT SHEET: 2 stacked square-ish cards (Scan & Gallery only) ── */}
       {isAddSheetOpen &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1505,54 +1509,60 @@ export default function StudyPageViewer({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-2.5"
+              className="w-full sm:max-w-[300px] rounded-t-[24px] sm:rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-3"
             >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-foreground">
+                  {isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsAddSheetOpen(false)}
+                  className="p-1.5 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
               {scannerFallbackMsg && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2 mb-1">
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{scannerFallbackMsg}</span>
                 </div>
               )}
 
-              {/* Row 1: Scan */}
-              <button
-                type="button"
-                onClick={handleScanAction}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left transition-colors cursor-pointer"
-              >
-                <ScanLine className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
-                  {isBn ? "স্ক্যান" : "Scan"}
-                </span>
-              </button>
+              {/* Two stacked square-ish cards with softly rounded corners (16px radius) */}
+              <div className="flex flex-col items-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={handleScanAction}
+                  className="w-44 h-28 rounded-[16px] border border-[var(--color-border)] bg-slate-50/90 dark:bg-white/[0.04] hover:border-blue-500/50 hover:bg-blue-500/[0.05] flex flex-col items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <ScanLine className="w-5 h-5" strokeWidth={2} />
+                  </div>
+                  <span className="text-sm font-semibold text-foreground">
+                    {isBn ? "স্ক্যান" : "Scan"}
+                  </span>
+                </button>
 
-              {/* Row 2: Camera */}
-              <button
-                type="button"
-                onClick={handleCameraAction}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left transition-colors cursor-pointer"
-              >
-                <Camera className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
-                  {isBn ? "ক্যামেরা" : "Camera"}
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={handleGalleryAction}
+                  className="w-44 h-28 rounded-[16px] border border-[var(--color-border)] bg-slate-50/90 dark:bg-white/[0.04] hover:border-blue-500/50 hover:bg-blue-500/[0.05] flex flex-col items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    <ImageIcon className="w-5 h-5" strokeWidth={2} />
+                  </div>
+                  <span className="text-sm font-semibold text-foreground">
+                    {isBn ? "গ্যালারি" : "Gallery"}
+                  </span>
+                </button>
+              </div>
 
-              {/* Row 3: Gallery */}
-              <button
-                type="button"
-                onClick={handleGalleryAction}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left transition-colors cursor-pointer"
-              >
-                <ImageIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
-                  {isBn ? "গ্যালারি" : "Gallery"}
-                </span>
-              </button>
-
-              {/* One-time local-only note (only shown once on first use) */}
               {showFirstUseLocalHint && (
-                <p className="text-[11px] text-muted-foreground text-center pt-1.5">
+                <p className="text-[11px] text-muted-foreground text-center pt-1">
                   {isBn
                     ? "আপনার পৃষ্ঠাগুলো শুধু এই ডিভাইসেই সেভ থাকে।"
                     : "Pages are stored locally on this device only."}
@@ -1575,13 +1585,14 @@ export default function StudyPageViewer({
         />
       )}
 
-      {/* ── PART 5/8 FULLSCREEN READER (Swipe, Zoom, Original|Typed) ──────── */}
+      {/* ── FULLSCREEN BOOK-LIKE READER (Swipe, Zoom, Original|Typed, Annotations) ── */}
       {readerIndex !== null && pages.length > 0 && (
         <FullscreenPageReader
           pages={pages}
           initialIndex={readerIndex}
           lang={lang}
           onChangePageVersion={handleChangePageVersionFromReader}
+          onSaveAnnotations={handleSaveAnnotationsFromReader}
           onClose={() => setReaderIndex(null)}
         />
       )}
@@ -1657,135 +1668,58 @@ export default function StudyPageViewer({
           document.body
         )}
 
-      {/* ── NON-DESTRUCTIVE CROP MODAL (Edit Mode) ────────────────────────── */}
-      {cropTargetPage &&
+      {/* ── FULL-SCREEN INTERACTIVE CROP MODAL (No Sliders) ────────────────── */}
+      {cropTargetPage && cropSourceUrl && (
+        <CropPageModal
+          imageUrl={cropSourceUrl}
+          rotation={cropTargetPage.rotation || 0}
+          initialCrop={cropTargetPage.cropRect}
+          lang={lang}
+          isBusy={isEditBusy}
+          onApply={handleConfirmCrop}
+          onReset={handleResetCrop}
+          onCancel={() => setCropTargetPage(null)}
+        />
+      )}
+
+      {/* ── DELETE NOTE CONFIRMATION DIALOG ────────────────────────────────── */}
+      {isDeleteNoteConfirmOpen &&
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="fixed inset-0 z-[10002] flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
+            className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
             style={{ paddingTop: "var(--page-safe-top)" }}
-            onClick={() => setCropTargetPage(null)}
+            onClick={() => setIsDeleteNoteConfirmOpen(false)}
           >
             <div
-              className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 space-y-4 max-h-[88vh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
             >
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-foreground">
-                  {isBn ? "পৃষ্ঠা ক্রপ করুন" : "Crop page"}
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-foreground">
+                  {isBn ? "নোট মুছবেন?" : "Delete note?"}
                 </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {isBn
+                    ? `"${note.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
+                    : `"${note.title}" and all its pages will be removed.`}
+                </p>
+              </div>
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setCropTargetPage(null)}
-                  className="p-1.5 rounded-lg text-muted-foreground cursor-pointer"
+                  onClick={() => setIsDeleteNoteConfirmOpen(false)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  {isBn ? "বাতিল" : "Cancel"}
                 </button>
-              </div>
-
-              <div className="relative rounded-xl overflow-hidden bg-slate-100 dark:bg-black/30">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={cropSourceUrl}
-                  alt="Crop preview"
-                  className="w-full max-h-64 object-contain"
-                />
-                <div
-                  className="absolute border-2 border-blue-500 bg-blue-500/15 pointer-events-none"
-                  style={{
-                    left: `${cropBox.x * 100}%`,
-                    top: `${cropBox.y * 100}%`,
-                    width: `${cropBox.width * 100}%`,
-                    height: `${cropBox.height * 100}%`,
-                  }}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">{isBn ? "বাম" : "Left"}</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={0.75}
-                    step={0.02}
-                    value={cropBox.x}
-                    onChange={(e) => {
-                      const x = Number(e.target.value);
-                      setCropBox((b) => ({ ...b, x, width: Math.min(b.width, 1 - x) }));
-                    }}
-                    className="w-full"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">{isBn ? "উপর" : "Top"}</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={0.75}
-                    step={0.02}
-                    value={cropBox.y}
-                    onChange={(e) => {
-                      const y = Number(e.target.value);
-                      setCropBox((b) => ({ ...b, y, height: Math.min(b.height, 1 - y) }));
-                    }}
-                    className="w-full"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">{isBn ? "প্রস্থ" : "Width"}</span>
-                  <input
-                    type="range"
-                    min={0.2}
-                    max={1 - cropBox.x}
-                    step={0.02}
-                    value={cropBox.width}
-                    onChange={(e) => setCropBox((b) => ({ ...b, width: Number(e.target.value) }))}
-                    className="w-full"
-                  />
-                </label>
-                <label className="space-y-1">
-                  <span className="text-muted-foreground">{isBn ? "উচ্চতা" : "Height"}</span>
-                  <input
-                    type="range"
-                    min={0.2}
-                    max={1 - cropBox.y}
-                    step={0.02}
-                    value={cropBox.height}
-                    onChange={(e) => setCropBox((b) => ({ ...b, height: Number(e.target.value) }))}
-                    className="w-full"
-                  />
-                </label>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                {cropTargetPage.cropRect ? (
-                  <button
-                    type="button"
-                    onClick={handleResetCrop}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-                  >
-                    {isBn ? "রিসেট" : "Reset"}
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setCropTargetPage(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground cursor-pointer"
-                  >
-                    {isBn ? "বাতিল" : "Cancel"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleConfirmCrop}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white cursor-pointer"
-                  >
-                    {isBn ? "প্রয়োগ করুন" : "Apply"}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteNote}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                >
+                  {isBn ? "মুছুন" : "Delete"}
+                </button>
               </div>
             </div>
           </div>,
@@ -1823,9 +1757,9 @@ export default function StudyPageViewer({
                   onClick={() => {
                     studyPagesService.setAiConsent(userId);
                     setIsConsentModalOpen(false);
-                    const targetList =
-                      viewMode === "edit" && selectedPages.length > 0 ? selectedPages : pages;
-                    void runOcrForPages(targetList);
+                    const targets = pendingOcrTargets && pendingOcrTargets.length > 0 ? pendingOcrTargets : pages;
+                    setPendingOcrTargets(null);
+                    void runOcrForPages(targets);
                   }}
                   className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
                 >
@@ -1876,42 +1810,7 @@ export default function StudyPageViewer({
           document.body
         )}
 
-      {/* ── PART 7 PDF READY TOAST WITH "Share" & "Download" ──────────────── */}
-      {pdfReadyToast &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[9998] flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-[#111827] text-white border border-white/10 shadow-lg">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold truncate">
-                {isBn ? "PDF তৈরি হয়েছে" : "PDF ready"}
-              </p>
-              <p className="text-[11px] text-slate-400">
-                {pdfReadyToast.pageCount}{" "}
-                {isBn ? "পৃষ্ঠা" : pdfReadyToast.pageCount === 1 ? "page" : "pages"} ·{" "}
-                {formatPdfBytes(pdfReadyToast.sizeBytes)}
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => handleSharePdf(pdfReadyToast)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-              >
-                {isBn ? "শেয়ার" : "Share"}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDownloadPdf(pdfReadyToast)}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
-              >
-                {isBn ? "ডাউনলোড" : "Download"}
-              </button>
-            </div>
-          </div>,
-          document.body
-        )}
-
-      {/* ── PART 5 UNDO DELETE PAGES TOAST ────────────────────────────────── */}
+      {/* ── UNDO DELETE PAGES TOAST ────────────────────────────────────────── */}
       {undoDeletedPages &&
         undoDeletedPages.length > 0 &&
         typeof document !== "undefined" &&

@@ -35,21 +35,52 @@ export interface StudyNoteRecord {
 }
 
 export type StudyTypedBlockType =
+  | "title"
   | "heading"
+  | "subheading"
   | "paragraph"
+  | "definition"
+  | "example"
   | "bullet"
   | "numbered"
+  | "question"
+  | "solution_steps"
   | "equation"
+  | "table"
+  | "note"
   | "figure"
   | "unreadable";
+
+export interface StudySolutionStep {
+  /** Optional prose explanation for this step (supports inline math and **bold**). */
+  text?: string;
+  /** Pure LaTeX equation line (no outer $ or $$). Aligned on '=' when multiple steps exist. */
+  latex?: string;
+  /** Optional equation tag such as "(1)" or "(2)". */
+  eqNumber?: string;
+  /** True when this step is a boxed final result. */
+  boxed?: boolean;
+}
 
 export interface StudyTypedBlock {
   id: string;
   type: StudyTypedBlockType;
-  /** Main text (heading/paragraph/bullet/numbered), raw LaTeX (equation), or note (unreadable). */
+  /** Main text (title/heading/subheading/paragraph/definition/example/bullet/numbered/question/note), raw LaTeX (equation), or note (unreadable). */
   text?: string;
-  /** Optional numbering prefix for "numbered" blocks (e.g., "1.", "Q.1", "(1)"). */
+  /** Optional key term for "definition" or "example" blocks (rendered bold & accent-tinted). */
+  term?: string;
+  /** Optional numbering prefix for "numbered" or "question" blocks (e.g., "1.", "Qn.1", "(1)"). */
   numberLabel?: string;
+  /** Optional equation tag for "equation" blocks (e.g., "(1)"). */
+  eqNumber?: string;
+  /** Whether a standalone equation is boxed as a final result. */
+  boxed?: boolean;
+  /** Ordered step-by-step derivation lines for "solution_steps" blocks. */
+  steps?: StudySolutionStep[];
+  /** Table column headers for "table" blocks. */
+  headers?: string[];
+  /** Table body rows for "table" blocks. */
+  rows?: string[][];
   /** Optional caption/label for "figure" blocks. */
   label?: string;
   /** Normalized bounding box (0..1) for "figure" blocks. */
@@ -59,6 +90,30 @@ export interface StudyTypedBlock {
   /** Optional AI-redrawn SVG (only used if aiRedrawApproved === true). */
   aiRedrawSvg?: string;
   aiRedrawApproved?: boolean;
+}
+
+export type PageAnnotationTool = "highlighter" | "pen" | "underline" | "text";
+
+export interface PageAnnotationPoint {
+  x: number; // 0..1 normalized
+  y: number; // 0..1 normalized
+}
+
+export interface PageAnnotation {
+  id: string;
+  tool: PageAnnotationTool;
+  color: string;
+  /** Normalized stroke width relative to page width (e.g., 0.004 for pen, 0.022 for highlighter). */
+  width: number;
+  /** Opacity 0..1 (e.g., 0.34 for highlighter, 1 for pen/underline/text). */
+  opacity: number;
+  /** Normalized polyline points for highlighter, pen, and underline/line. */
+  points?: PageAnnotationPoint[];
+  /** Normalized position & content for text notes. */
+  x?: number;
+  y?: number;
+  text?: string;
+  createdAt: string;
 }
 
 export interface StudyPageRecord {
@@ -74,6 +129,8 @@ export interface StudyPageRecord {
   imageBlob: Blob;
   /** Derived on-device enhanced document scan blob (regeneratable from imageBlob). */
   scanBlob?: Blob;
+  /** The rotation (0|90|180|270) baked into scanBlob; defaults to `rotation` for legacy records. */
+  scanBlobRotation?: 0 | 90 | 180 | 270;
   /** Which visual version of the photo is shown: "scan" (default for new captures) or "original". */
   displayMode?: "scan" | "original";
   /** Optional non-destructive crop rectangle (0..1 normalized in rotated coordinates). */
@@ -90,6 +147,8 @@ export interface StudyPageRecord {
   typedUpdatedAt?: string;
   /** Cropped original figures (default) and optional user-approved AI redraws. */
   diagrams?: StudyDiagramItem[];
+  /** Per-page Read-mode annotations (highlighter, pen, underline, text notes) in 0..1 coordinates. */
+  annotations?: PageAnnotation[];
   createdAt: string;
   updatedAt: string;
   isDeleted?: boolean;

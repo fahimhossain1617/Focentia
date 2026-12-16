@@ -2,8 +2,12 @@ import { PDFDocument, rgb } from "pdf-lib";
 import { isNativePlatform } from "../../lib/backendUrl";
 import { FocentiaNative } from "../../plugins/focentia-native";
 import { renderPageDisplayToJpegDataUrl } from "./scanEnhancer";
-import { legacyTextToTypedBlocks, renderTypedBlocksToHtmlFragment } from "./typedPageRenderer";
-import type { StudyPageRecord } from "./types";
+import {
+  legacyTextToTypedBlocks,
+  renderTypedBlocksToHtmlFragment,
+  TYPED_PAGE_DOCUMENT_CSS,
+} from "./typedPageRenderer";
+import type { PageAnnotation, StudyPageRecord } from "./types";
 
 export type StudyPdfMode = "images" | "typed";
 
@@ -76,43 +80,86 @@ function escapeHtml(text: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function renderAnnotationsSvgOverlay(annotations?: PageAnnotation[]): string {
+  if (!annotations || annotations.length === 0) return "";
+  const els = annotations
+    .map((ann) => {
+      if (ann.tool === "text" && ann.text) {
+        const x = ((ann.x ?? 0.1) * 794).toFixed(1);
+        const y = ((ann.y ?? 0.1) * 1123).toFixed(1);
+        return `<g opacity="${ann.opacity ?? 1}"><rect x="${x}" y="${y}" rx="6" ry="6" width="210" height="34" fill="#FFFBEB" stroke="${escapeHtml(
+          ann.color || "#2563EB"
+        )}" stroke-width="1.5"/><text x="${Number(x) + 8}" y="${
+          Number(y) + 21
+        }" font-size="13" font-weight="600" fill="${escapeHtml(
+          ann.color || "#1E293B"
+        )}">${escapeHtml(ann.text.slice(0, 60))}</text></g>`;
+      }
+      if (ann.points && ann.points.length >= 2) {
+        const pts = ann.points
+          .map((p) => `${(p.x * 794).toFixed(1)},${(p.y * 1123).toFixed(1)}`)
+          .join(" ");
+        const sw = Math.max(2, (ann.width || 0.004) * 794).toFixed(1);
+        return `<polyline points="${pts}" fill="none" stroke="${escapeHtml(
+          ann.color
+        )}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" opacity="${
+          ann.opacity ?? 1
+        }" />`;
+      }
+      return "";
+    })
+    .filter(Boolean)
+    .join("");
+  if (!els) return "";
+  return `<svg class="ann-overlay" viewBox="0 0 794 1123" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${els}</svg>`;
+}
+
 /**
- * Builds clean A4 HTML for Typed Text PDF export.
- * Uses Android/Web native HarfBuzz text shaping so Bangla conjuncts
- * (e.g., ক্ষ, ন্ত্র, স্ত্রী, কর্ম) render accurately without garbling.
+ * Builds clean A4 HTML for Typed Text (or mixed Typed + Image) PDF export.
+ * Uses Noto Sans Bengali + KaTeX CSS + Android/Web HarfBuzz shaping so Bangla
+ * conjuncts (ক্ষ, ন্ত্র, স্ত্রী, কর্ম) and math render identically to the A4 reader.
  */
 export function buildTypedTextHtml(
   noteTitle: string,
   pages: StudyPageRecord[],
-  lang: "en" | "bn"
+  lang: "en" | "bn",
+  imageDataUrlsByPageId?: Record<string, string>
 ): string {
-  const dateStr = new Date().toLocaleDateString(lang === "bn" ? "bn-BD" : "en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-
   const sections = pages
     .map((page, index) => {
-      const pageNum = page.pageOrder + 1;
       const blocks =
         page.typedBlocks && page.typedBlocks.length > 0
           ? page.typedBlocks
           : page.typedText?.trim()
           ? legacyTextToTypedBlocks(page.typedText)
           : [];
-      const bodyHtml =
-        blocks.length > 0
-          ? renderTypedBlocksToHtmlFragment(blocks, lang)
-          : `<p class="empty">${lang === "bn" ? "(এই পৃষ্ঠায় টাইপ করা টেক্সট নেই)" : "(No typed text on this page)"}</p>`;
+      const useTyped = blocks.length > 0 && (page.activeVersion || "typed") === "typed";
+      const annOverlay = renderAnnotationsSvgOverlay(page.annotations);
+      const pageBreakClass = index > 0 ? " a4-break" : "";
 
-      const pageBreakClass = index > 0 ? " page-section" : "";
-      const pageLabel = lang === "bn" ? `পৃষ্ঠা ${pageNum}` : `Page ${pageNum}`;
+      if (useTyped) {
+        const bodyHtml = renderTypedBlocksToHtmlFragment(blocks, lang);
+        return `
+          <section class="a4-sheet${pageBreakClass}">
+            <div class="tp-a4-content">${bodyHtml}</div>
+            ${annOverlay}
+          </section>
+        `;
+      }
+
+      const imgSrc = imageDataUrlsByPageId?.[page.id];
+      if (imgSrc) {
+        return `
+          <section class="a4-sheet a4-image-sheet${pageBreakClass}">
+            <img class="a4-page-img" src="${imgSrc}" alt="Page ${index + 1}" />
+            ${annOverlay}
+          </section>
+        `;
+      }
 
       return `
-        <section class="section${pageBreakClass}">
-          <div class="page-badge">${escapeHtml(pageLabel)}</div>
-          <div class="content">${bodyHtml}</div>
+        <section class="a4-sheet${pageBreakClass}">
+          <p class="empty">${lang === "bn" ? "(এই পৃষ্ঠায় কোনো কন্টেন্ট নেই)" : "(Empty page)"}</p>
         </section>
       `;
     })
@@ -124,95 +171,58 @@ export function buildTypedTextHtml(
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=794, initial-scale=1.0" />
 <title>${escapeHtml(noteTitle)}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" />
 <style>
-  @page { size: A4; margin: 16mm; }
+  @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 36px 42px;
+    padding: 0;
     background: #ffffff;
-    color: #0f172a;
-    font-family: "Noto Sans Bengali", "Hind Siliguri", "SolaimanLipi", "Kalpurush", "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: 14.5px;
-    line-height: 1.75;
-    word-break: break-word;
+    color: #111827;
+    font-family: "Noto Sans Bengali", "Inter", "Segoe UI", Roboto, Arial, sans-serif;
   }
-  header {
-    border-bottom: 1.5px solid #e2e8f0;
-    padding-bottom: 12px;
-    margin-bottom: 22px;
+  .a4-sheet {
+    position: relative;
+    width: 794px;
+    min-height: 1123px;
+    padding: 48px 54px;
+    background: #ffffff;
+    margin: 0 auto;
+    overflow: visible;
   }
-  h1 {
-    margin: 0 0 4px 0;
-    font-size: 22px;
-    font-weight: 700;
-    color: #0f172a;
+  .a4-image-sheet {
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  .meta {
-    font-size: 12px;
-    color: #64748b;
+  .a4-page-img {
+    max-width: 100%;
+    max-height: 1075px;
+    object-fit: contain;
+    display: block;
   }
-  .section {
-    margin-bottom: 24px;
-    padding-bottom: 18px;
-    border-bottom: 1px dashed #e2e8f0;
+  .a4-break {
+    page-break-before: always;
+    break-before: page;
   }
-  .section:last-child {
-    border-bottom: none;
-  }
-  .page-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 700;
-    color: #1d4ed8;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 999px;
-    padding: 2px 10px;
-    margin-bottom: 10px;
-  }
-  p {
-    margin: 0 0 10px 0;
+  .ann-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
   .empty {
     color: #94a3b8;
     font-style: italic;
   }
-  .diagram {
-    margin: 14px 0;
-    padding: 10px;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    text-align: center;
-    page-break-inside: avoid;
-  }
-  .diagram img {
-    max-width: 100%;
-    max-height: 360px;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-    border-radius: 6px;
-  }
-  .svg-box svg {
-    max-width: 100%;
-    max-height: 320px;
-    height: auto;
-    display: block;
-    margin: 0 auto;
-  }
-  .caption {
-    margin-top: 6px;
-    font-size: 11.5px;
-    color: #475569;
-  }
+  ${TYPED_PAGE_DOCUMENT_CSS}
 </style>
 </head>
 <body>
-  <header>
-    <h1>${escapeHtml(noteTitle)}</h1>
-    <div class="meta">${escapeHtml(dateStr)} • ${pages.length} ${lang === "bn" ? "পৃষ্ঠা" : pages.length === 1 ? "page" : "pages"}</div>
-  </header>
   ${sections}
 </body>
 </html>`;
@@ -235,8 +245,17 @@ export async function generateStudyPdf(params: {
   const suggestedFileName = buildSuggestedPdfFileName(noteTitle, mode);
 
   if (mode === "typed") {
-    onProgress?.(1, Math.max(1, pages.length));
-    const html = buildTypedTextHtml(noteTitle, pages, lang);
+    const imageMap: Record<string, string> = {};
+    for (let i = 0; i < pages.length; i++) {
+      onProgress?.(i + 1, Math.max(1, pages.length));
+      const p = pages[i];
+      const hasTyped =
+        (p.typedBlocks && p.typedBlocks.length > 0) || Boolean(p.typedText?.trim());
+      if (!hasTyped || p.activeVersion === "original") {
+        imageMap[p.id] = await renderPageDisplayToJpegDataUrl(p, 1400, 0.78);
+      }
+    }
+    const html = buildTypedTextHtml(noteTitle, pages, lang, imageMap);
     if (isNativePlatform()) {
       const nativeRes = await FocentiaNative.renderHtmlToPdf({
         html,

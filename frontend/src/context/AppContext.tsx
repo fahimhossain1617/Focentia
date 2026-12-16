@@ -222,7 +222,7 @@ function getFastInitialState(): { state: AppState; hasCache: boolean } {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'profile', 'settings', 'ai-agent', 'notifications']);
+        const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'ai-agent', 'notifications']);
         let initialPage = 'today';
         try {
           const urlParams = new URLSearchParams(window.location.search);
@@ -306,7 +306,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // 1. Run safe idempotent migration from legacy localStorage to Dexie IndexedDB (instant if already done)
       await migrateLocalStorageToIndexedDB(userId);
 
-      const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'profile', 'settings', 'ai-agent', 'notifications']);
+      const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'ai-agent', 'notifications']);
       let urlActivePage: string | null = null;
       let sessionActivePage: string | null = null;
       if (typeof window !== 'undefined') {
@@ -834,7 +834,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'profile', 'settings', 'ai-agent', 'notifications']);
+    const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'ai-agent', 'notifications']);
 
     // Set initial history state if not set
     try {

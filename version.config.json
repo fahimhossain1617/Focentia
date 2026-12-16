@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.22",
-  "versionCode": 10122,
+  "versionName": "1.1.23",
+  "versionCode": 10123,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Study Pages (PDF) redesign: unified safe-area top spacing, LIFO back navigation stack, compact Time Log | PDF toggle, clean note list, Read/Edit grid & fullscreen reader, on-device Scan filter, KaTeX AI typed version, E2EE share links, and Weak/Important topic attachments."
+    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
   ]
 }

@@ -9,11 +9,19 @@ export type OcrProviderName =
   | "openai-compatible";
 
 export type OcrBlockType =
+  | "title"
   | "heading"
+  | "subheading"
   | "paragraph"
+  | "definition"
+  | "example"
   | "bullet"
   | "numbered"
+  | "question"
+  | "solution_steps"
   | "equation"
+  | "table"
+  | "note"
   | "figure"
   | "unreadable";
 
@@ -24,11 +32,24 @@ export interface OcrNormalizedBox {
   height: number;
 }
 
+export interface OcrSolutionStep {
+  text?: string;
+  latex?: string;
+  eqNumber?: string;
+  boxed?: boolean;
+}
+
 export interface OcrTypedBlock {
   id: string;
   type: OcrBlockType;
   text?: string;
+  term?: string;
   numberLabel?: string;
+  eqNumber?: string;
+  boxed?: boolean;
+  steps?: OcrSolutionStep[];
+  headers?: string[];
+  rows?: string[][];
   label?: string;
   box?: OcrNormalizedBox;
 }
@@ -129,15 +150,59 @@ function resolveOcrConfig(): ResolvedOcrConfig {
   return { apiKey, provider, model, baseUrl };
 }
 
+const SOLUTION_STEP_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    text: { type: Type.STRING },
+    latex: { type: Type.STRING },
+    eqNumber: { type: Type.STRING },
+    boxed: { type: Type.BOOLEAN },
+  },
+};
+
 const BLOCK_ITEM_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
     type: {
       type: Type.STRING,
-      enum: ["heading", "paragraph", "bullet", "numbered", "equation", "figure", "unreadable"],
+      enum: [
+        "title",
+        "heading",
+        "subheading",
+        "paragraph",
+        "definition",
+        "example",
+        "bullet",
+        "numbered",
+        "question",
+        "solution_steps",
+        "equation",
+        "table",
+        "note",
+        "figure",
+        "unreadable",
+      ],
     },
     text: { type: Type.STRING },
+    term: { type: Type.STRING },
     numberLabel: { type: Type.STRING },
+    eqNumber: { type: Type.STRING },
+    boxed: { type: Type.BOOLEAN },
+    steps: {
+      type: Type.ARRAY,
+      items: SOLUTION_STEP_SCHEMA,
+    },
+    headers: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    rows: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+      },
+    },
     label: { type: Type.STRING },
     box: {
       type: Type.OBJECT,
@@ -177,24 +242,39 @@ const PASS2_RESPONSE_SCHEMA: Schema = {
 
 function buildPass1Prompt(langHint: "bn" | "en" | "auto"): string {
   return [
-    "You are an expert academic OCR engine transcribing a handwritten or printed study notebook page into structured JSON blocks.",
-    "The page may contain Bangla (বাংলা), English, mixed Bangla+English, mathematics, equations, and hand-drawn diagrams/figures.",
+    "You are an expert academic typesetter and OCR engine converting a handwritten or printed study notebook page into a clean, publication-grade structured JSON document.",
+    "The page may contain Bangla (বাংলা), English, mixed Bangla+English, mathematics, equations, tables, and hand-drawn diagrams/figures.",
     `Language hint: ${langHint}.`,
     "",
-    "CRITICAL COMPLETENESS RULES:",
-    "1. Transcribe EVERY SINGLE LINE from the very top edge to the very bottom edge of the page in exact visual reading order.",
-    "2. NEVER stop early, NEVER summarize, and NEVER skip intermediate math derivation steps (e.g. every '=>' step, final 'Ans', question numbers, etc.).",
-    "3. NEVER invent or hallucinate text. If a word, symbol, or line is truly illegible or cut off, emit a block with type='unreadable' and a brief note in 'text'.",
-    "4. Preserve Bangla conjuncts accurately in standard Unicode Bengali script (e.g., ক্ষ, ন্ত্র, স্ত্রী, কর্ম).",
-    "5. Block types:",
-    "   - 'heading': title or section heading.",
-    "   - 'paragraph': normal prose line or sentence. If a prose line contains inline math symbols or formulas, wrap ONLY the math expression in \\(...\\) (e.g. 'If \\(g\\) is differentiable at \\(x\\)').",
-    "   - 'bullet': bulleted item (omit the bullet symbol itself).",
-    "   - 'numbered': numbered item or question (put the label like '1.', 'Q.1', '(1)' in 'numberLabel' and the body in 'text').",
-    "   - 'equation': standalone mathematical equation or derivation step. Put PURE LaTeX in 'text' WITHOUT any '$' or '$$' delimiters (e.g. '\\Rightarrow \\frac{1}{2\\sqrt{3x^2 - \\sin^2(4x)}} (6x - 4\\sin(8x))').",
-    "   - 'figure': hand-drawn geometry diagram, graph, circuit, or figure. Put a short caption in 'label' and its normalized bounding box (0.0 to 1.0 relative to full image width/height) in 'box: { x, y, width, height }'.",
-    "   - 'unreadable': illegible portion with a short explanation in 'text'.",
-    "6. Output strictly valid JSON matching the schema: { \"blocks\": [ ... ] }.",
+    "STRICT ACCURACY & COMPLETENESS RULES:",
+    "1. Transcribe EVERY SINGLE LINE, symbol, number, and intermediate derivation step from top to bottom in exact reading order.",
+    "2. NEVER skip steps, NEVER summarize, and NEVER invent or hallucinate text. If any word or symbol is genuinely illegible, emit a block with type='unreadable' and text='[unclear]' (or put '[unclear]' inline) rather than guessing.",
+    "3. Preserve Bangla conjuncts accurately in standard Unicode Bengali script (e.g., ক্ষ, ন্ত্র, স্ত্রী, কর্ম).",
+    "",
+    "STRICT MATH & FORMATTING RULES:",
+    "4. NEVER output raw '^', '_', '\\sin', '\\cos', '\\frac', '\\sqrt', or LaTeX commands in plain text! EVERY inline math expression inside prose MUST be wrapped in \\(...\\), e.g., 'if \\(f(-x) = f(x)\\)', '\\(f(x) = x^2 + \\sin^2 x + x^4\\)'.",
+    "5. Use proper LaTeX for all math: stacked fractions (\\frac{a}{b}), roots (\\sqrt{...}), trig functions (\\sin, \\cos, \\tan), superscripts (x^2), subscripts (a_n), sums (\\sum), integrals (\\int).",
+    "6. Wrap important key terms in **bold** (e.g., **Even function**, **Odd function**). Keep normal explanatory text as 'paragraph' blocks (never turn paragraphs into bullet points). Use 'bullet' or 'numbered' only for natural lists.",
+    "7. Definitions and examples MUST be separated cleanly: put definitions in 'definition' blocks (with 'term' and 'text'), and examples in 'example' blocks where each sub-example (1), (2) is on its own line (separated by \\n), never crammed on the same line after 'Ex:'.",
+    "8. For multi-step math solutions, use a 'solution_steps' block with an ordered 'steps' array. Each step has either 'text' (prose explanation like 'Given,' or 'Replacing \\(x\\) by \\(-x\\) in (1), we get:') and/or 'latex' (ONE pure LaTeX equation per line without '$' or '$$'). Mark equation numbers like '(1)' in 'eqNumber' and boxed final answers with 'boxed': true.",
+    "",
+    "BLOCK TYPES:",
+    "   - 'title': Main page/chapter title (e.g. 'Math Function').",
+    "   - 'heading': Major section heading.",
+    "   - 'subheading': Sub-section heading.",
+    "   - 'definition': Key definition with 'term' (e.g. 'Even function') and 'text'.",
+    "   - 'example': Worked or quick example with 'term' (e.g. 'Ex:') and 'text' (each item on its own line separated by \\n).",
+    "   - 'paragraph': Explanatory prose with \\(...\\) for inline math and **...** for key terms.",
+    "   - 'bullet': Natural bulleted list item (omit bullet symbol).",
+    "   - 'numbered': Natural numbered item ('numberLabel' + 'text').",
+    "   - 'question': Exercise/problem statement ('numberLabel' like 'Qn. 1' + 'text').",
+    "   - 'solution_steps': Multi-step mathematical solution ('steps': [{ text?, latex?, eqNumber?, boxed? }]).",
+    "   - 'equation': Standalone display equation (pure LaTeX in 'text' without '$', optional 'eqNumber', optional 'boxed').",
+    "   - 'table': Structured table ('headers': [...], 'rows': [[...]]).",
+    "   - 'note': Remark, tip, or conclusion callout.",
+    "   - 'figure': Hand-drawn diagram/graph ('label' + normalized 0..1 'box: { x, y, width, height }'). Do NOT try to redraw it.",
+    "   - 'unreadable': Truly illegible section ('text').",
+    "Output strictly valid JSON matching the schema: { \"blocks\": [ ... ] }.",
   ].join("\n");
 }
 
@@ -255,11 +335,19 @@ function normalizeHttpError(status: number, fallbackMsg: string): OcrAdapterErro
 }
 
 const VALID_BLOCK_TYPES = new Set<OcrBlockType>([
+  "title",
   "heading",
+  "subheading",
   "paragraph",
+  "definition",
+  "example",
   "bullet",
   "numbered",
+  "question",
+  "solution_steps",
   "equation",
+  "table",
+  "note",
   "figure",
   "unreadable",
 ]);
@@ -302,20 +390,82 @@ function sanitizeBlocks(rawList: unknown, idPrefix = "blk"): OcrTypedBlock[] {
       return;
     }
 
+    if (type === "solution_steps") {
+      const rawSteps = Array.isArray(obj.steps) ? obj.steps : [];
+      const steps: OcrSolutionStep[] = [];
+      for (const s of rawSteps.slice(0, 60)) {
+        if (!s || typeof s !== "object") continue;
+        const so = s as Record<string, unknown>;
+        const sText = typeof so.text === "string" ? so.text.trim() : undefined;
+        const sLatex =
+          typeof so.latex === "string" && so.latex.trim()
+            ? stripOuterMathDelimiters(so.latex)
+            : undefined;
+        const sEqNum =
+          typeof so.eqNumber === "string" && so.eqNumber.trim()
+            ? so.eqNumber.trim().slice(0, 16)
+            : undefined;
+        const sBoxed = Boolean(so.boxed);
+        if (sText || sLatex) {
+          steps.push({ text: sText, latex: sLatex, eqNumber: sEqNum, boxed: sBoxed });
+        }
+      }
+      if (steps.length > 0) {
+        out.push({
+          id: `${idPrefix}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          type: "solution_steps",
+          steps,
+        });
+      }
+      return;
+    }
+
+    if (type === "table") {
+      const headers = Array.isArray(obj.headers)
+        ? obj.headers.map((h) => String(h ?? "").trim())
+        : [];
+      const rows = Array.isArray(obj.rows)
+        ? obj.rows
+            .filter((r): r is unknown[] => Array.isArray(r))
+            .map((r) => r.map((c) => String(c ?? "").trim()))
+        : [];
+      if (headers.length > 0 || rows.length > 0) {
+        out.push({
+          id: `${idPrefix}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          type: "table",
+          headers,
+          rows,
+        });
+      }
+      return;
+    }
+
     const rawText = typeof obj.text === "string" ? obj.text.trim() : "";
-    if (!rawText && type !== "unreadable") return;
+    const term =
+      typeof obj.term === "string" && obj.term.trim()
+        ? obj.term.trim().slice(0, 120)
+        : undefined;
+    if (!rawText && !term && type !== "unreadable") return;
 
     const text = type === "equation" ? stripOuterMathDelimiters(rawText) : rawText;
     const numberLabel =
-      type === "numbered" && typeof obj.numberLabel === "string"
-        ? obj.numberLabel.trim().slice(0, 20)
+      (type === "numbered" || type === "question") && typeof obj.numberLabel === "string"
+        ? obj.numberLabel.trim().slice(0, 24)
         : undefined;
+    const eqNumber =
+      type === "equation" && typeof obj.eqNumber === "string" && obj.eqNumber.trim()
+        ? obj.eqNumber.trim().slice(0, 16)
+        : undefined;
+    const boxed = type === "equation" ? Boolean(obj.boxed) : undefined;
 
     out.push({
       id: `${idPrefix}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
       type,
-      text: text || (type === "unreadable" ? "Unclear handwriting" : ""),
+      text: text || (type === "unreadable" ? "[unclear]" : ""),
+      term,
       numberLabel,
+      eqNumber,
+      boxed,
     });
   });
   return out;
@@ -325,9 +475,23 @@ function blocksToPlainText(blocks: OcrTypedBlock[]): string {
   return blocks
     .map((b) => {
       if (b.type === "figure") return `[Figure: ${b.label || "Diagram"}]`;
-      if (b.type === "unreadable") return `[Unreadable: ${b.text || "..."}]`;
+      if (b.type === "unreadable") return `[unclear: ${b.text || "..."}]`;
       if (b.type === "bullet") return `• ${b.text || ""}`;
-      if (b.type === "numbered") return `${b.numberLabel || "1."} ${b.text || ""}`;
+      if (b.type === "numbered" || b.type === "question")
+        return `${b.numberLabel || "1."} ${b.text || ""}`;
+      if (b.type === "definition" || b.type === "example")
+        return `${b.term ? `${b.term}: ` : ""}${b.text || ""}`;
+      if (b.type === "solution_steps" && b.steps) {
+        return b.steps
+          .map((s) => [s.text, s.latex ? `${s.latex}${s.eqNumber ? ` ${s.eqNumber}` : ""}` : ""].filter(Boolean).join("\n"))
+          .filter(Boolean)
+          .join("\n");
+      }
+      if (b.type === "table") {
+        const hdr = b.headers?.join(" | ") || "";
+        const rows = (b.rows || []).map((r) => r.join(" | ")).join("\n");
+        return [hdr, rows].filter(Boolean).join("\n");
+      }
       return b.text || "";
     })
     .filter(Boolean)
@@ -520,7 +684,13 @@ function parseJsonSafe(raw: string): Record<string, unknown> | null {
 }
 
 function normalizeForDedup(b: OcrTypedBlock): string {
-  return `${b.type}:${(b.text || b.label || "").replace(/\s+/g, "").toLowerCase()}`;
+  const body =
+    b.type === "solution_steps"
+      ? (b.steps || []).map((s) => `${s.text || ""}${s.latex || ""}`).join("")
+      : b.type === "table"
+      ? `${(b.headers || []).join("")}${(b.rows || []).flat().join("")}`
+      : `${b.term || ""}${b.text || b.label || ""}`;
+  return `${b.type}:${body.replace(/\s+/g, "").toLowerCase()}`;
 }
 
 export async function extractStudyPageText(params: {

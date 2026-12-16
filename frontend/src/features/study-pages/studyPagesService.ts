@@ -2,6 +2,7 @@ import { db } from "../../lib/db";
 import { localDb } from "../../services/localDbService";
 import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 import type {
+  PageAnnotation,
   StudyDiagramBox,
   StudyDiagramItem,
   StudyNoteRecord,
@@ -253,6 +254,40 @@ export const studyPagesService = {
     } catch {}
   },
 
+  // ── All Notes across all folders (Standalone PDF Feature) ─────────────────
+  async listAllNotes(userId?: string | null): Promise<StudyNoteRecord[]> {
+    const uid = cleanUser(userId);
+    const rows = await db.study_notes.where("userId").equals(uid).toArray();
+    return rows
+      .filter((r) => !r.isDeleted)
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt || b.createdAt).getTime() -
+          new Date(a.updatedAt || a.createdAt).getTime()
+      );
+  },
+
+  async listAllNoteSummaries(
+    userId?: string | null
+  ): Promise<{
+    counts: Record<string, number>;
+    firstPages: Record<string, StudyPageRecord>;
+  }> {
+    const uid = cleanUser(userId);
+    const pages = await db.study_pages.where("userId").equals(uid).toArray();
+    const counts: Record<string, number> = {};
+    const firstPages: Record<string, StudyPageRecord> = {};
+    for (const p of pages) {
+      if (p.isDeleted || p.noteId.startsWith("log_")) continue;
+      counts[p.noteId] = (counts[p.noteId] || 0) + 1;
+      const existingFirst = firstPages[p.noteId];
+      if (!existingFirst || p.pageOrder < existingFirst.pageOrder) {
+        firstPages[p.noteId] = p;
+      }
+    }
+    return { counts, firstPages };
+  },
+
   // ── Notes (Chapters) inside a Learning Folder ─────────────────────────────
   async listNotesForFolder(folderId: string, userId?: string | null): Promise<StudyNoteRecord[]> {
     const uid = cleanUser(userId);
@@ -476,6 +511,7 @@ export const studyPagesService = {
         rotation: 0,
         imageBlob: blob,
         scanBlob,
+        scanBlobRotation: scanBlob ? 0 : undefined,
         displayMode: chosenMode,
         width,
         height,
@@ -505,23 +541,16 @@ export const studyPagesService = {
     const uid = cleanUser(userId);
     const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
     if (!existing) return null;
-    const nextRotation = (((existing.rotation || 0) + 90) % 360) as 0 | 90 | 180 | 270;
-    let nextScanBlob = existing.scanBlob;
-    if (existing.displayMode === "scan" || existing.scanBlob) {
-      try {
-        nextScanBlob = await enhanceDocumentToScanBlob(
-          existing.imageBlob,
-          nextRotation,
-          existing.cropRect
-        );
-      } catch {
-        nextScanBlob = undefined;
-      }
-    }
+    const prevRotation = (existing.rotation || 0) as 0 | 90 | 180 | 270;
+    const nextRotation = ((prevRotation + 90) % 360) as 0 | 90 | 180 | 270;
+    // Instant rotation: preserve scanBlob & record its baked rotation so UI rotates with 0ms CSS transform
+    const preservedScanRotation = existing.scanBlob
+      ? ((existing.scanBlobRotation ?? prevRotation) as 0 | 90 | 180 | 270)
+      : undefined;
     const updated: StudyPageRecord = {
       ...existing,
       rotation: nextRotation,
-      scanBlob: nextScanBlob,
+      scanBlobRotation: preservedScanRotation,
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_pages", updated);
@@ -537,17 +566,20 @@ export const studyPagesService = {
     const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
     if (!existing) return null;
     let scanBlob = existing.scanBlob;
+    let scanBlobRotation = existing.scanBlobRotation;
     if (mode === "scan" && !scanBlob) {
       scanBlob = await enhanceDocumentToScanBlob(
         existing.imageBlob,
         existing.rotation,
         existing.cropRect
       );
+      scanBlobRotation = existing.rotation;
     }
     const updated: StudyPageRecord = {
       ...existing,
       displayMode: mode,
       scanBlob,
+      scanBlobRotation: scanBlob ? (scanBlobRotation ?? existing.rotation) : undefined,
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_pages", updated);
@@ -563,6 +595,7 @@ export const studyPagesService = {
     const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
     if (!existing) return null;
     let nextScanBlob = existing.scanBlob;
+    let nextScanRotation = existing.scanBlobRotation;
     if (existing.displayMode === "scan" || existing.scanBlob) {
       try {
         nextScanBlob = await enhanceDocumentToScanBlob(
@@ -570,14 +603,34 @@ export const studyPagesService = {
           existing.rotation,
           cropRect
         );
+        nextScanRotation = existing.rotation;
       } catch {
         nextScanBlob = undefined;
+        nextScanRotation = undefined;
       }
     }
     const updated: StudyPageRecord = {
       ...existing,
       cropRect,
       scanBlob: nextScanBlob,
+      scanBlobRotation: nextScanRotation,
+      updatedAt: new Date().toISOString(),
+    };
+    await localDb.put("study_pages", updated);
+    return updated;
+  },
+
+  async savePageAnnotations(
+    pageId: string,
+    annotations: PageAnnotation[],
+    userId?: string | null
+  ): Promise<StudyPageRecord | null> {
+    const uid = cleanUser(userId);
+    const existing = await localDb.get<StudyPageRecord>("study_pages", uid, pageId);
+    if (!existing) return null;
+    const updated: StudyPageRecord = {
+      ...existing,
+      annotations,
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_pages", updated);

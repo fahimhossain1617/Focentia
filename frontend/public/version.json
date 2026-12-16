@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.22",
-  "latestVersionCode": 10122,
-  "latestVersion": "1.1.22",
-  "version": "1.1.22",
-  "versionName": "1.1.22",
-  "versionCode": 10122,
-  "buildNumber": 10122,
+  "latestVersionName": "1.1.23",
+  "latestVersionCode": 10123,
+  "latestVersion": "1.1.23",
+  "version": "1.1.23",
+  "versionName": "1.1.23",
+  "versionCode": 10123,
+  "buildNumber": 10123,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.22.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.22.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.22.apk",
+  "apkFileName": "Focentia-1.1.23.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.23.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.23.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.22.apk",
-  "sha256": "516b549c4216105e3a55b2f6fa1d02fcb407d8d775e5bba5b1d176450e27be01",
-  "sizeBytes": 15488571,
-  "sizeMB": 14.77,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.23.apk",
+  "sha256": "822cec29bb55c633ed07e4584353f0461b138ff307225789b53dbc284bd244fd",
+  "sizeBytes": 15498752,
+  "sizeMB": 14.78,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-15",
+  "releaseDate": "2026-12-16",
   "changelog": [
-    "Study Pages (PDF) redesign: unified safe-area top spacing, LIFO back navigation stack, compact Time Log | PDF toggle, clean note list, Read/Edit grid & fullscreen reader, on-device Scan filter, KaTeX AI typed version, E2EE share links, and Weak/Important topic attachments."
+    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
   ],
   "releaseNotes": [
-    "Study Pages (PDF) redesign: unified safe-area top spacing, LIFO back navigation stack, compact Time Log | PDF toggle, clean note list, Read/Edit grid & fullscreen reader, on-device Scan filter, KaTeX AI typed version, E2EE share links, and Weak/Important topic attachments."
+    "PDF feature redesign: standalone PDF destination with custom duotone icon, folder-style document cards, anchored 3-dot menu with direct Download PDF and single/all-page AI typed conversion, structured A4 KaTeX + Noto Sans Bengali renderer, book-like Read mode with vertical right-side annotation toolbar, interactive crop editor, Clean scan/Original reversibility with edge cleaning, and instant 90-degree page rotation."
   ]
 }

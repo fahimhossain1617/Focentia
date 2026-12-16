@@ -22,7 +22,6 @@ import {
   Image as ImageIcon,
   FileText
 } from "lucide-react";
-import StudyPagesTab from "../../features/study-pages/StudyPagesTab";
 import {
   topicAttachmentService,
   openAttachmentWithSystemApp,
@@ -112,39 +111,6 @@ export default function LearningHubPage() {
   const { t } = useTranslation();
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
-  const [folderTab, setFolderTab] = useState<"logs" | "pages">("logs");
-
-  const getSavedFolderTab = useCallback((folderId: string): "logs" | "pages" => {
-    if (typeof window === "undefined") return "logs";
-    try {
-      const raw = localStorage.getItem("focentia_learning_folder_tabs");
-      if (!raw) return "logs";
-      const parsed = JSON.parse(raw) as Record<string, unknown>;
-      return parsed?.[folderId] === "pages" ? "pages" : "logs";
-    } catch {
-      return "logs";
-    }
-  }, []);
-
-  const handleSelectFolderTab = useCallback(
-    (nextTab: "logs" | "pages") => {
-      setFolderTab(nextTab);
-      if (!selectedFolderId || typeof window === "undefined") return;
-      try {
-        const raw = localStorage.getItem("focentia_learning_folder_tabs");
-        const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-        parsed[selectedFolderId] = nextTab;
-        localStorage.setItem("focentia_learning_folder_tabs", JSON.stringify(parsed));
-      } catch {}
-    },
-    [selectedFolderId]
-  );
-
-  useEffect(() => {
-    if (selectedFolderId) {
-      setFolderTab(getSavedFolderTab(selectedFolderId));
-    }
-  }, [selectedFolderId, getSavedFolderTab]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
@@ -998,40 +964,6 @@ export default function LearningHubPage() {
                   </span>
                 )}
               </div>
-
-              {/* Right: Compact Text-Only Toggle ("Time Log" | "PDF"), 36px height, 18px radius */}
-              <div
-                role="tablist"
-                aria-label={state.lang === "bn" ? "টপিক ভিউ" : "Topic view"}
-                className="inline-flex items-center shrink-0 h-[36px] rounded-[18px] p-[3px] bg-slate-200/80 dark:bg-white/[0.08] border border-slate-300/60 dark:border-white/[0.08]"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={folderTab === "logs"}
-                  onClick={() => handleSelectFolderTab("logs")}
-                  className={`h-[30px] px-3 rounded-[15px] text-xs font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                    folderTab === "logs"
-                      ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
-                      : "bg-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {state.lang === "bn" ? "সময় লগ" : "Time Log"}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={folderTab === "pages"}
-                  onClick={() => handleSelectFolderTab("pages")}
-                  className={`h-[30px] px-3 rounded-[15px] text-xs font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
-                    folderTab === "pages"
-                      ? "bg-[#223A5E] text-white dark:bg-blue-600 dark:text-white"
-                      : "bg-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  PDF
-                </button>
-              </div>
             </div>
 
             {/* Under Row 2: Created date in small muted text */}
@@ -1045,17 +977,8 @@ export default function LearningHubPage() {
             </p>
           </div>
 
-          {folderTab === "pages" ? (
-            <StudyPagesTab
-              folderId={activeFolder.id}
-              folderName={activeFolder.name}
-              userId={user?.id}
-              lang={state.lang === "bn" ? "bn" : "en"}
-              onShowToast={showToast}
-            />
-          ) : (
-            <>
-              {/* Time Log Stats (Shown ONLY on Time Log tab) */}
+          <>
+              {/* Time Log Stats */}
               <div className="flex items-center gap-5 sm:gap-7 flex-wrap">
                 <div>
                   <span className="text-[11px] font-medium text-muted-foreground block">
@@ -1555,7 +1478,6 @@ export default function LearningHubPage() {
             </div>
           </div>
           </>
-          )}
         </div>
       )}
 

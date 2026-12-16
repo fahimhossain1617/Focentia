@@ -17,6 +17,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { MindSpaceIcon } from "../icons/MindSpaceIcon";
 import { GloryOrbIcon } from "../icons/GloryOrbIcon";
+import { PdfNavIcon } from "../icons/PdfNavIcon";
 import styles from "./bottom-nav.module.css";
 
 interface NavDestination {
@@ -177,6 +178,12 @@ export default function BottomNav() {
       label: isBn ? "টাইম লগ" : "Time Log",
       fullLabel: isBn ? "টাইম লগ ও লার্নিং" : "Time Log & Learning",
       renderIcon: () => <Clock className="w-[21px] h-[21px]" strokeWidth={1.9} />,
+    },
+    {
+      id: "pdf",
+      label: isBn ? "পিডিএফ" : "PDF",
+      fullLabel: isBn ? "পিডিএফ নোটস ও স্ক্যান" : "PDF Documents & Scan",
+      renderIcon: (active) => <PdfNavIcon className="w-[21px] h-[21px]" active={active} strokeWidth={1.85} />,
     },
     {
       id: "settings",

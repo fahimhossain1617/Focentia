@@ -38,6 +38,7 @@ import WorkspacePage from "./pages/WorkspacePage";
 import PlannerPage from "./pages/PlannerPage";
 import FocusPage from "./pages/FocusPage";
 import LearningHubPage from "./pages/LearningHubPage";
+import PdfHubPage from "./pages/PdfHubPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import AIAgentPage from "./ai-agent/AIAgentPage";
@@ -59,6 +60,7 @@ const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () =>
   planner: PlannerPage,
   focus: FocusPage,
   learning: LearningHubPage,
+  pdf: PdfHubPage,
   profile: ProfilePage,
   settings: SettingsPage,
   "ai-agent": AIAgentPage,
