@@ -15,6 +15,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -65,6 +66,69 @@ object ApkUpdateCore {
                 child.deleteRecursively()
             }
         }
+    }
+
+    /**
+     * Copies [inputStream] into [partFile] and executes flush -> fd.sync -> close in strict order
+     * before BufferedOutputStream.close() closes the underlying FileOutputStream.
+     */
+    fun writeStreamToPartFile(
+        inputStream: InputStream,
+        partFile: File,
+        appendMode: Boolean,
+        totalBytes: Long,
+        initialReceivedBytes: Long = 0L,
+        onProgress: (OtaProgressEvent) -> Unit = {},
+        onSyncWarning: (IOException) -> Unit = {},
+    ): Long {
+        var receivedBytes = initialReceivedBytes
+        var lastEmitAt = 0L
+        val buf = ByteArray(64 * 1024)
+
+        try {
+            BufferedInputStream(inputStream, 64 * 1024).use { input ->
+                FileOutputStream(partFile, appendMode).use { fos ->
+                    BufferedOutputStream(fos, 64 * 1024).use { bos ->
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            bos.write(buf, 0, read)
+                            receivedBytes += read
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitAt >= 40L) {
+                                lastEmitAt = now
+                                onProgress(
+                                    OtaProgressEvent(
+                                        phase = "downloading",
+                                        percent = computeApkDownloadPercent(receivedBytes, totalBytes),
+                                        receivedBytes = receivedBytes,
+                                        totalBytes = totalBytes,
+                                    )
+                                )
+                            }
+                        }
+                        bos.flush()
+                        try {
+                            fos.fd.sync()
+                        } catch (syncErr: IOException) {
+                            onSyncWarning(syncErr)
+                        }
+                    }
+                    onProgress(
+                        OtaProgressEvent(
+                            phase = "downloading",
+                            percent = computeApkDownloadPercent(receivedBytes, totalBytes),
+                            receivedBytes = receivedBytes,
+                            totalBytes = totalBytes,
+                        )
+                    )
+                }
+            }
+        } catch (err: IOException) {
+            val detail = "${err.javaClass.simpleName}: ${err.message ?: "Download interrupted"} (received $receivedBytes/$totalBytes bytes)"
+            throw OtaException("DOWNLOAD_INTERRUPTED", detail, err)
+        }
+        return receivedBytes
     }
 }
 
@@ -385,47 +449,28 @@ object ApkUpdateInstaller {
             else -> -1L
         }
 
-        var receivedBytes = if (appendMode) existingLen else 0L
-        var lastEmitAt = 0L
-        val buf = ByteArray(64 * 1024)
-
+        val initialReceived = if (appendMode) existingLen else 0L
         try {
-            BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->
-                FileOutputStream(partFile, appendMode).use { fos ->
-                    BufferedOutputStream(fos, 64 * 1024).use { bos ->
-                        while (true) {
-                            val read = input.read(buf)
-                            if (read <= 0) break
-                            bos.write(buf, 0, read)
-                            receivedBytes += read
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmitAt >= 40L) {
-                                lastEmitAt = now
-                                onProgress(
-                                    OtaProgressEvent(
-                                        phase = "downloading",
-                                        percent = ApkUpdateCore.computeApkDownloadPercent(receivedBytes, totalBytes),
-                                        receivedBytes = receivedBytes,
-                                        totalBytes = totalBytes,
-                                    )
-                                )
-                            }
-                        }
-                        bos.flush()
-                    }
-                    onProgress(
-                        OtaProgressEvent(
-                            phase = "downloading",
-                            percent = ApkUpdateCore.computeApkDownloadPercent(receivedBytes, totalBytes),
-                            receivedBytes = receivedBytes,
-                            totalBytes = totalBytes,
-                        )
+            ApkUpdateCore.writeStreamToPartFile(
+                inputStream = conn.inputStream,
+                partFile = partFile,
+                appendMode = appendMode,
+                totalBytes = totalBytes,
+                initialReceivedBytes = initialReceived,
+                onProgress = onProgress,
+                onSyncWarning = { syncErr ->
+                    Log.w(
+                        TAG,
+                        "Non-fatal fd.sync() failed after flush for ${partFile.name}: ${syncErr.message}",
+                        syncErr,
                     )
-                    fos.fd.sync()
-                }
-            }
+                },
+            )
+        } catch (err: OtaException) {
+            Log.e(TAG, "streamToPart IOException: ${err.message}", err)
+            throw err
         } catch (err: IOException) {
-            val detail = "${err.javaClass.simpleName}: ${err.message ?: "Download interrupted"} (received $receivedBytes/$totalBytes bytes)"
+            val detail = "${err.javaClass.simpleName}: ${err.message ?: "Download interrupted"} (received $initialReceived/$totalBytes bytes)"
             Log.e(TAG, "streamToPart IOException: $detail", err)
             throw OtaException("DOWNLOAD_INTERRUPTED", detail, err)
         }

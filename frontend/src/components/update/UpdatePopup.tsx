@@ -8,12 +8,56 @@ import {
   getLocalizedReleaseNotes,
   mapErrorToMessage,
   type SimulationScenario,
+  type UpdateErrorCode,
+  type UpdateStatus,
 } from "../../services/update/UpdateService";
 import styles from "./update-popup.module.css";
 
 const ORB_SIZE = 30;
 const TRACK_PADDING = 2;
 const IS_DEV = process.env.NODE_ENV === "development";
+
+const INSTALL_PERMISSION_ERROR_TOKENS = [
+  "INSTALL_PERMISSION",
+  "REQUEST_INSTALL_PACKAGES",
+  "MANAGE_UNKNOWN_APP_SOURCES",
+  "ALLOW FROM THIS SOURCE",
+  "PERMISSION_DENIED",
+  "SECURITYEXCEPTION",
+];
+
+/**
+ * Show the "Install unknown apps" Settings guide ONLY when install permission is missing
+ * or launching the Android PackageInstaller failed due to a permission/launch restriction.
+ * Defaults to false for all download, network, storage, checksum, and unknown errors.
+ */
+export function shouldShowInstallPermissionGuide(params: {
+  isNativeAndroid: boolean;
+  status: UpdateStatus;
+  errorCode?: UpdateErrorCode | null;
+  errorDetail?: string | null;
+}): boolean {
+  if (!params.isNativeAndroid) return false;
+  if (params.status === "awaiting_install_permission") return true;
+  if (params.status !== "error") return false;
+
+  const detailUpper = (params.errorDetail || "").toUpperCase();
+  const codeUpper = (params.errorCode || "").toUpperCase();
+
+  if (
+    INSTALL_PERMISSION_ERROR_TOKENS.some(
+      (token) => detailUpper.includes(token) || codeUpper.includes(token)
+    )
+  ) {
+    return true;
+  }
+
+  if (detailUpper.includes("[INSTALL_LAUNCH_FAILED]")) {
+    return !detailUpper.includes("ACTIVITYNOTFOUNDEXCEPTION");
+  }
+
+  return false;
+}
 
 export default function UpdatePopup() {
   const {
@@ -106,8 +150,14 @@ export default function UpdatePopup() {
 
   const showHappy = isReady && hasReachedEnd;
   const localizedNotes = manifest ? getLocalizedReleaseNotes(manifest, isBn) : [];
+  const showInstallGuide = shouldShowInstallPermissionGuide({
+    isNativeAndroid,
+    status,
+    errorCode,
+    errorDetail,
+  });
 
-  const installPermissionGuide = isNativeAndroid ? (
+  const installPermissionGuide = showInstallGuide ? (
     <div className={styles.installGuide}>
       <div className={styles.installGuideTitle}>
         {isBn
@@ -307,7 +357,7 @@ export default function UpdatePopup() {
                   ? "'Allow from this source' চালু করে নিচের বাটনে ট্যাপ করলেই আপডেট ইনস্টল হবে"
                   : "Enable 'Allow from this source', then tap the button below to install"}
               </div>
-              {installPermissionGuide}
+              {showInstallGuide && installPermissionGuide}
             </div>
           )}
 
@@ -321,7 +371,7 @@ export default function UpdatePopup() {
               {errorDetail && (
                 <div className="mt-1 text-[11px] opacity-70 break-words font-mono">{errorDetail}</div>
               )}
-              {installPermissionGuide}
+              {showInstallGuide && installPermissionGuide}
             </div>
           )}
 

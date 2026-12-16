@@ -6,8 +6,11 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -143,5 +146,60 @@ class OtaUpdateManagerTest {
         assertTrue(!oldApk.exists())
         assertTrue(!partFile.exists())
         assertTrue(keepApk.exists())
+    }
+
+    @Test
+    fun writeStreamToPartFileFlushesAndSyncsBeforeCloseWithoutSyncFailedException() {
+        val partFile = tempFolder.newFile("Focentia-1.1.24.apk.part")
+        val payload = ByteArray(150_000) { idx -> (idx and 0xff).toByte() }
+        val progressEvents = mutableListOf<OtaProgressEvent>()
+        var syncWarning: IOException? = null
+
+        val received = ApkUpdateCore.writeStreamToPartFile(
+            inputStream = ByteArrayInputStream(payload),
+            partFile = partFile,
+            appendMode = false,
+            totalBytes = payload.size.toLong(),
+            initialReceivedBytes = 0L,
+            onProgress = { evt -> progressEvents.add(evt) },
+            onSyncWarning = { err -> syncWarning = err },
+        )
+
+        assertEquals(payload.size.toLong(), received)
+        assertEquals(payload.size.toLong(), partFile.length())
+        assertTrue("Expected no sync warning on valid FileOutputStream", syncWarning == null)
+        assertTrue("Expected final progress event reaching 94%", progressEvents.lastOrNull()?.percent == 94)
+        assertTrue("Downloaded bytes must match payload", partFile.readBytes().contentEquals(payload))
+    }
+
+    @Test
+    fun writeStreamToPartFileWrapsMidStreamReadFailureAsDownloadInterrupted() {
+        val partFile = tempFolder.newFile("Focentia-1.1.24-interrupted.apk.part")
+        val failingStream = object : InputStream() {
+            private var emitted = 0
+            override fun read(): Int = throw IOException("simulated socket reset")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (emitted >= 1024) {
+                    throw IOException("simulated socket reset")
+                }
+                val count = minOf(len, 1024 - emitted)
+                b.fill(0x2a, off, off + count)
+                emitted += count
+                return count
+            }
+        }
+
+        try {
+            ApkUpdateCore.writeStreamToPartFile(
+                inputStream = failingStream,
+                partFile = partFile,
+                appendMode = false,
+                totalBytes = 4096L,
+            )
+            fail("Expected OtaException with DOWNLOAD_INTERRUPTED")
+        } catch (err: OtaException) {
+            assertEquals("DOWNLOAD_INTERRUPTED", err.code)
+            assertTrue(err.message?.contains("received 1024/4096 bytes") == true)
+        }
     }
 }
