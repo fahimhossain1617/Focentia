@@ -1,7 +1,8 @@
+import { runCleanDocumentPipeline } from "./scanCleanPipeline";
 import type { PageAnnotation, StudyDiagramBox } from "./types";
 
-const SCAN_MAX_DIMENSION = 1500;
-const SCAN_JPEG_QUALITY = 0.82;
+const SCAN_MAX_DIMENSION = 2400;
+const SCAN_JPEG_QUALITY = 0.85;
 
 /**
  * Automatic outer-edge cleaning for scanned pages:
@@ -242,104 +243,25 @@ export async function enhanceDocumentToScanBlob(
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas 2D context unavailable");
 
-  // 1. Estimate smooth local background lighting via a tiny downsampled canvas (box-blur proxy)
-  const bgW = Math.max(16, Math.round(width / 24));
-  const bgH = Math.max(16, Math.round(height / 24));
-  const bgCanvas = document.createElement("canvas");
-  bgCanvas.width = bgW;
-  bgCanvas.height = bgH;
-  const bgCtx = bgCanvas.getContext("2d", { willReadFrequently: true });
-
-  // Upscale background back to full size smoothly for per-pixel division
-  const bgFullCanvas = document.createElement("canvas");
-  bgFullCanvas.width = width;
-  bgFullCanvas.height = height;
-  const bgFullCtx = bgFullCanvas.getContext("2d", { willReadFrequently: true });
-
   const imgData = ctx.getImageData(0, 0, width, height);
-  const data = imgData.data;
+  const cleaned = runCleanDocumentPipeline({
+    rgba: imgData.data,
+    width,
+    height,
+  });
 
-  if (bgCtx && bgFullCtx) {
-    bgCtx.drawImage(canvas, 0, 0, bgW, bgH);
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = cleaned.width;
+  outCanvas.height = cleaned.height;
+  const outCtx = outCanvas.getContext("2d");
+  if (!outCtx) throw new Error("Canvas 2D context unavailable");
+  const outImgData = outCtx.createImageData(cleaned.width, cleaned.height);
+  outImgData.data.set(cleaned.rgba);
+  outCtx.putImageData(outImgData, 0, 0);
 
-    // Brighten background estimate slightly using 3x3 max-ish pass so ink strokes don't darken local paper estimate
-    const small = bgCtx.getImageData(0, 0, bgW, bgH);
-    const sData = small.data;
-    const dilated = new Uint8ClampedArray(sData.length);
-    for (let y = 0; y < bgH; y++) {
-      for (let x = 0; x < bgW; x++) {
-        let maxR = 0;
-        let maxG = 0;
-        let maxB = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          const ny = Math.min(bgH - 1, Math.max(0, y + dy));
-          for (let dx = -1; dx <= 1; dx++) {
-            const nx = Math.min(bgW - 1, Math.max(0, x + dx));
-            const idx = (ny * bgW + nx) * 4;
-            if (sData[idx] > maxR) maxR = sData[idx];
-            if (sData[idx + 1] > maxG) maxG = sData[idx + 1];
-            if (sData[idx + 2] > maxB) maxB = sData[idx + 2];
-          }
-        }
-        const outIdx = (y * bgW + x) * 4;
-        dilated[outIdx] = maxR;
-        dilated[outIdx + 1] = maxG;
-        dilated[outIdx + 2] = maxB;
-        dilated[outIdx + 3] = 255;
-      }
-    }
-    small.data.set(dilated);
-    bgCtx.putImageData(small, 0, 0);
-
-    bgFullCtx.imageSmoothingEnabled = true;
-    bgFullCtx.imageSmoothingQuality = "high";
-    bgFullCtx.drawImage(bgCanvas, 0, 0, width, height);
-    const bgData = bgFullCtx.getImageData(0, 0, width, height).data;
-
-    // 2. Illumination normalization + paper whitening + crisp ink contrast curve
-    for (let i = 0; i < data.length; i += 4) {
-      const br = Math.max(45, bgData[i]);
-      const bg = Math.max(45, bgData[i + 1]);
-      const bb = Math.max(45, bgData[i + 2]);
-
-      // Normalize pixel against local paper brightness
-      let r = (data[i] / br) * 255;
-      let g = (data[i + 1] / bg) * 255;
-      let b = (data[i + 2] / bb) * 255;
-
-      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-
-      if (luma >= 218) {
-        // Pure clean white paper
-        r = 255;
-        g = 255;
-        b = 255;
-      } else {
-        // Smooth contrast stretch for crisp handwriting & diagrams while keeping ink color
-        const t = Math.max(0, Math.min(1, (luma - 32) / (218 - 32)));
-        // Gentle S-curve: darkens ink strokes, lifts near-paper grays
-        const curved = t * t * (3 - 2 * t);
-        const targetLuma = curved * 255;
-        const ratio = luma > 1 ? targetLuma / luma : 0;
-
-        r = Math.min(255, Math.max(0, r * ratio));
-        g = Math.min(255, Math.max(0, g * ratio));
-        b = Math.min(255, Math.max(0, b * ratio));
-      }
-
-      data[i] = r;
-      data[i + 1] = g;
-      data[i + 2] = b;
-    }
-
-    // 3. Automatic outer-edge cleaning (spiral holes, desk shadows, neighboring page edges)
-    cleanOuterScanEdges(data, width, height);
-
-    ctx.putImageData(imgData, 0, 0);
-  }
-
+  // sRGB JPEG @ 0.85, max 2400px long edge, EXIF stripped by canvas re-encode
   return await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
+    outCanvas.toBlob(
       (res) => {
         if (res) resolve(res);
         else reject(new Error("Scan enhancement failed"));

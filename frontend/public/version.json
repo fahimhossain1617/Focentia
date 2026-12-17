@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.25",
-  "latestVersionCode": 10125,
-  "latestVersion": "1.1.25",
-  "version": "1.1.25",
-  "versionName": "1.1.25",
-  "versionCode": 10125,
-  "buildNumber": 10125,
+  "latestVersionName": "1.1.26",
+  "latestVersionCode": 10126,
+  "latestVersion": "1.1.26",
+  "version": "1.1.26",
+  "versionName": "1.1.26",
+  "versionCode": 10126,
+  "buildNumber": 10126,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.25.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.25.apk",
+  "apkFileName": "Focentia-1.1.26.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.26.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.26.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
-  "sha256": "11d295706868ddef3a691c71ed949c2881f89b8a6a5657531941dfb9cc57da76",
-  "sizeBytes": 15500906,
-  "sizeMB": 14.78,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.26.apk",
+  "sha256": "3ef634ce7f080892ad343e104c776b70598045182a15ec79e18d2599d24fe028",
+  "sizeBytes": 15528010,
+  "sizeMB": 14.81,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-16",
+  "releaseDate": "2026-12-17",
   "changelog": [
-    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
+    "Study Pages Fix Round: structured Gemini OCR with KaTeX validation & self-heal (zero raw LaTeX leaks), deterministic standard A4 typed layout, color-preserving callouts & tight figure cropping, Clean Document scan pipeline (ML Kit BASE mode), crisp glowing dot-grid conversion animation, and native Print / Save as PDF."
   ],
   "releaseNotes": [
-    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
+    "Study Pages Fix Round: structured Gemini OCR with KaTeX validation & self-heal (zero raw LaTeX leaks), deterministic standard A4 typed layout, color-preserving callouts & tight figure cropping, Clean Document scan pipeline (ML Kit BASE mode), crisp glowing dot-grid conversion animation, and native Print / Save as PDF."
   ]
 }

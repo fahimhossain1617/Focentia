@@ -42,6 +42,7 @@ export default function CaptureReviewModal({
     blobs.map(() => undefined)
   );
   const [enhancingIndex, setEnhancingIndex] = useState<number | null>(null);
+  const [showEnhanceProgress, setShowEnhanceProgress] = useState(false);
 
   // Hide bottom nav while full-screen review is active
   useEffect(() => {
@@ -80,13 +81,18 @@ export default function CaptureReviewModal({
     };
   }, [scanUrls]);
 
-  // Lazily enhance current page first (always derived from untouched original blob)
+  // Lazily enhance current page first (show subtle progress ONLY if it takes >400ms)
   useEffect(() => {
     let cancelled = false;
+    let progressTimer: ReturnType<typeof setTimeout> | null = null;
 
     const runEnhance = async (idx: number) => {
       if (cancelled || !blobs[idx]) return;
       setEnhancingIndex(idx);
+      setShowEnhanceProgress(false);
+      progressTimer = setTimeout(() => {
+        if (!cancelled) setShowEnhanceProgress(true);
+      }, 400);
       try {
         const enhanced = await enhanceDocumentToScanBlob(blobs[idx], 0, null);
         if (!cancelled) {
@@ -100,7 +106,9 @@ export default function CaptureReviewModal({
       } catch {
         // Fallback to original if canvas enhancement fails
       } finally {
+        if (progressTimer) clearTimeout(progressTimer);
         if (!cancelled) {
+          setShowEnhanceProgress(false);
           setEnhancingIndex((curr) => (curr === idx ? null : curr));
         }
       }
@@ -112,6 +120,7 @@ export default function CaptureReviewModal({
 
     return () => {
       cancelled = true;
+      if (progressTimer) clearTimeout(progressTimer);
     };
   }, [activeIndex, blobs, scanBlobs]);
 
@@ -122,7 +131,7 @@ export default function CaptureReviewModal({
       ? scanUrls[activeIndex] || originalUrls[activeIndex]
       : originalUrls[activeIndex];
   const isCurrentEnhancing =
-    mode === "scan" && !scanBlobs[activeIndex] && enhancingIndex === activeIndex;
+    mode === "scan" && !scanBlobs[activeIndex] && enhancingIndex === activeIndex && showEnhanceProgress;
 
   return createPortal(
     <div

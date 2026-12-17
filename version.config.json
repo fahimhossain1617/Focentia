@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.25",
-  "versionCode": 10125,
+  "versionName": "1.1.26",
+  "versionCode": 10126,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
+    "Study Pages Fix Round: structured Gemini OCR with KaTeX validation & self-heal (zero raw LaTeX leaks), deterministic standard A4 typed layout, color-preserving callouts & tight figure cropping, Clean Document scan pipeline (ML Kit BASE mode), crisp glowing dot-grid conversion animation, and native Print / Save as PDF."
   ]
 }

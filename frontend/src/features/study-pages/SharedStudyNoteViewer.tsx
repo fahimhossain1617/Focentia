@@ -236,7 +236,10 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
   };
 
   const currentPage = bundle?.pages[index];
-  const hasTyped = Boolean(currentPage?.typedBlocks && currentPage.typedBlocks.length > 0);
+  const hasTyped = Boolean(
+    (currentPage?.structuredPage && currentPage.structuredPage.blocks.length > 0) ||
+      (currentPage?.typedBlocks && currentPage.typedBlocks.length > 0)
+  );
   const activeVersion: "original" | "typed" = hasTyped
     ? versionOverrides[index] || currentPage?.activeVersion || "typed"
     : "original";
@@ -346,7 +349,10 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
               style={{ WebkitOverflowScrolling: "touch" }}
             >
               {bundle.pages.map((page, pIdx) => {
-                const pageHasTyped = Boolean(page.typedBlocks && page.typedBlocks.length > 0);
+                const pageHasTyped = Boolean(
+                  (page.structuredPage && page.structuredPage.blocks.length > 0) ||
+                    (page.typedBlocks && page.typedBlocks.length > 0)
+                );
                 const pageVer: "original" | "typed" = pageHasTyped
                   ? versionOverrides[pIdx] || page.activeVersion || "typed"
                   : "original";
@@ -354,7 +360,7 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
 
                 return (
                   <div key={pIdx} className="w-full h-full shrink-0 snap-center overflow-hidden">
-                    {pageHasTyped && pageVer === "typed" && page.typedBlocks ? (
+                    {pageHasTyped && pageVer === "typed" ? (
                       <div
                         className="w-full h-full overflow-y-auto scroll-smooth px-3 sm:px-6 py-4 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
                         onTouchStart={isCurrent ? handleTouchStart : undefined}
@@ -362,7 +368,12 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
                         onTouchEnd={isCurrent ? handleTouchEnd : undefined}
                       >
                         <div className="max-w-[794px] mx-auto">
-                          <TypedPageSheet blocks={page.typedBlocks} lang="en" variant="full" />
+                          <TypedPageSheet
+                            structuredPage={page.structuredPage}
+                            blocks={page.typedBlocks}
+                            lang="en"
+                            variant="full"
+                          />
                         </div>
                       </div>
                     ) : (

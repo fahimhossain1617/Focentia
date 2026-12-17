@@ -3,6 +3,10 @@ import { isNativePlatform } from "../../lib/backendUrl";
 import { FocentiaNative } from "../../plugins/focentia-native";
 import { renderPageDisplayToJpegDataUrl } from "./scanEnhancer";
 import {
+  renderStructuredPageToHtml,
+  STRUCTURED_PAGE_CSS,
+} from "./structuredPageRenderer";
+import {
   legacyTextToTypedBlocks,
   renderTypedBlocksToHtmlFragment,
   TYPED_PAGE_DOCUMENT_CSS,
@@ -206,21 +210,29 @@ export function buildTypedTextHtml(
 ): string {
   const sections = pages
     .map((page, index) => {
+      const hasStructured = Boolean(
+        page.structuredPage && page.structuredPage.blocks.length > 0
+      );
       const blocks =
         page.typedBlocks && page.typedBlocks.length > 0
           ? page.typedBlocks
           : page.typedText?.trim()
           ? legacyTextToTypedBlocks(page.typedText)
           : [];
-      const useTyped = blocks.length > 0 && (page.activeVersion || "typed") === "typed";
+      const useTyped =
+        (hasStructured || blocks.length > 0) && (page.activeVersion || "typed") === "typed";
       const annOverlay = renderAnnotationsSvgOverlay(page.annotations);
       const pageBreakClass = index > 0 ? " a4-break" : "";
 
       if (useTyped) {
-        const bodyHtml = renderTypedBlocksToHtmlFragment(blocks, lang);
+        const bodyHtml =
+          hasStructured && page.structuredPage
+            ? renderStructuredPageToHtml(page.structuredPage).html
+            : renderTypedBlocksToHtmlFragment(blocks, lang);
+        const cls = hasStructured ? "sp-doc" : "tp-a4-content";
         return `
           <section class="a4-sheet${pageBreakClass}">
-            <div class="tp-a4-content">${bodyHtml}</div>
+            <div class="${cls}">${bodyHtml}</div>
             ${annOverlay}
           </section>
         `;
@@ -300,6 +312,7 @@ export function buildTypedTextHtml(
   }
   ${inlineKatexCss}
   ${TYPED_PAGE_DOCUMENT_CSS}
+  ${STRUCTURED_PAGE_CSS}
 </style>
 </head>
 <body>

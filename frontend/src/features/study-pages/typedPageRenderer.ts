@@ -88,8 +88,8 @@ export function normalizeRawMathInProse(input: string): string {
 
 function repairLatex(raw: string): string {
   let s = stripOuterDelimiters(raw);
-  // Strip any leaked inner \( \) \[ \] delimiters that would break KaTeX
-  s = s.replace(/\\[()[\]]/g, "");
+  // Strip ONLY standalone \( \) \[ \] delimiters, NEVER \\[6pt] or \left[ / \right]
+  s = s.replace(/(?<!\\)\\[()]/g, "");
   // Convert Unicode superscripts to LaTeX
   s = s
     .replace(/²/g, "^2")
@@ -244,42 +244,13 @@ export function renderSolutionStepsHtml(steps: StudySolutionStep[]): string {
   const flushEqBuffer = () => {
     if (eqBuffer.length === 0) return;
 
-    // If any step in the buffer has an eqNumber or there is only 1 equation, render cleanly per-row
-    // If multiple consecutive equations without individual eqNumbers, align on '=' in one aligned block
-    const hasInlineNumbers = eqBuffer.some((s) => Boolean(s.eqNumber));
-    if (eqBuffer.length === 1 || hasInlineNumbers) {
-      for (const st of eqBuffer) {
-        if (!st.latex) continue;
-        chunks.push(
-          `<div class="tp-step-eq">${renderEquationHtml(st.latex, {
-            eqNumber: st.eqNumber,
-            boxed: st.boxed,
-            displayMode: true,
-          })}</div>`
-        );
-      }
-    } else {
-      const alignedLines = eqBuffer
-        .filter((s) => Boolean(s.latex))
-        .map((st) => {
-          const clean = stripOuterDelimiters(st.latex || "");
-          if (st.boxed && !clean.includes("\\boxed{")) {
-            // Keep alignment before '=' and box the RHS or entire expression
-            const eqIdx = clean.indexOf("=");
-            if (eqIdx === 0) {
-              return `&= \\boxed{${clean.slice(1).trim()}}`;
-            }
-            if (eqIdx > 0) {
-              return `${clean.slice(0, eqIdx)}&= \\boxed{${clean.slice(eqIdx + 1).trim()}}`;
-            }
-            return `&\\boxed{${clean}}`;
-          }
-          return alignOnEquals(clean);
-        });
-
-      const alignedLatex = `\\begin{aligned}\n${alignedLines.join(" \\\\[6pt]\n")}\n\\end{aligned}`;
+    // Render each derivation line as its own display equation block (never wrap in \begin{aligned})
+    for (const st of eqBuffer) {
+      if (!st.latex) continue;
       chunks.push(
-        `<div class="tp-step-eq">${renderEquationHtml(alignedLatex, {
+        `<div class="tp-step-eq">${renderEquationHtml(st.latex, {
+          eqNumber: st.eqNumber,
+          boxed: st.boxed,
           displayMode: true,
         })}</div>`
       );

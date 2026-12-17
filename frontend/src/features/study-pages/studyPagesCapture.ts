@@ -71,8 +71,11 @@ export async function scanDocumentPagesNative(): Promise<CaptureOutcome> {
       }
     }
 
+    // Use BASE mode so Google ML Kit returns the cropped, perspective-corrected page
+    // WITHOUT its vendor Enhance/Filters/Clean UI. Focentia's own Clean Document pipeline
+    // processes the cropped page afterward.
     const result = await DocumentScanner.scanDocument({
-      scannerMode: "FULL",
+      scannerMode: "BASE",
       galleryImportAllowed: true,
       pageLimit: 25,
       resultFormats: "JPEG",

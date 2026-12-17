@@ -195,4 +195,20 @@ export interface FocentiaNativePlugin {
     filePath: string;
     suggestedFileName: string;
   }): Promise<SaveStudyPdfResult>;
+
+  // Study Pages Print & Direct Save-as-PDF (Problem 6)
+  stagePrintAsset(options: {
+    jobId: string;
+    fileName: string;
+    content: string;
+    isBase64?: boolean;
+  }): Promise<{ folderPath: string; filePath: string }>;
+  printNote(options: {
+    jobName: string;
+    folderPath: string;
+  }): Promise<{ started: boolean }>;
+  saveNotePdf(options: {
+    fileName: string;
+    folderPath: string;
+  }): Promise<SaveStudyPdfResult & { renderPath?: string }>;
 }

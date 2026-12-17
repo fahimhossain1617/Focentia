@@ -58,11 +58,15 @@ export async function requestStudyPageOcr(params: {
   studyPagesService.incrementLocalAiConversionCount(params.userId, 1);
 
   return {
+    page: payload.page,
     blocks: Array.isArray(payload.blocks) ? payload.blocks : [],
     text: payload.text || "",
     diagrams: Array.isArray(payload.diagrams) ? payload.diagrams : [],
     provider: payload.provider,
     model: payload.model,
+    promptVersion: payload.promptVersion,
+    repairedCount: typeof payload.repairedCount === "number" ? payload.repairedCount : 0,
+    fallbackCropCount: typeof payload.fallbackCropCount === "number" ? payload.fallbackCropCount : 0,
     pass2Added: typeof payload.pass2Added === "number" ? payload.pass2Added : 0,
   };
 }

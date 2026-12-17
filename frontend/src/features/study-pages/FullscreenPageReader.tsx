@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { getEffectiveScanRotation } from "./scanEnhancer";
+import PageParticleLoader from "./PageParticleLoader";
 import TypedPageSheet from "./TypedPageSheet";
 import PageAnnotationLayer, { type ActiveAnnotateTool } from "./PageAnnotationLayer";
 import { legacyTextToTypedBlocks } from "./typedPageRenderer";
@@ -30,6 +31,7 @@ interface FullscreenPageReaderProps {
   pages: StudyPageRecord[];
   initialIndex: number;
   initialAnnotateOpen?: boolean;
+  convertingPageIds?: string[];
   lang: "en" | "bn";
   onChangePageVersion?: (pageId: string, version: "original" | "typed") => void;
   onSaveAnnotations?: (pageId: string, annotations: PageAnnotation[]) => void;
@@ -52,6 +54,7 @@ export default function FullscreenPageReader({
   pages,
   initialIndex,
   initialAnnotateOpen = false,
+  convertingPageIds = [],
   lang,
   onChangePageVersion,
   onSaveAnnotations,
@@ -250,7 +253,10 @@ export default function FullscreenPageReader({
       : [];
 
   const currentBlocks = getPageBlocks(currentPage);
-  const hasTyped = currentBlocks.length > 0;
+  const hasStructuredCurrent = Boolean(
+    currentPage.structuredPage && currentPage.structuredPage.blocks.length > 0
+  );
+  const hasTyped = hasStructuredCurrent || currentBlocks.length > 0;
   const activeVersion: "original" | "typed" = hasTyped
     ? localVersionOverrides[currentPage.id] || currentPage.activeVersion || "typed"
     : "original";
@@ -429,8 +435,42 @@ export default function FullscreenPageReader({
             )}
           </div>
 
-          {/* Single 3-dot menu consolidating Original/Typed, Edit, and Full screen */}
-          <div ref={menuRef} className="relative">
+          {/* Quick Original/Typed switch icon + Single 3-dot menu */}
+          <div className="flex items-center gap-0.5">
+            {hasTyped && (
+              <button
+                type="button"
+                onClick={() =>
+                  handleToggleVersion(activeVersion === "typed" ? "original" : "typed")
+                }
+                aria-label={
+                  activeVersion === "typed"
+                    ? isBn
+                      ? "আসল পৃষ্ঠা দেখুন"
+                      : "Switch to Original"
+                    : isBn
+                    ? "টাইপড পৃষ্ঠা দেখুন"
+                    : "Switch to Typed"
+                }
+                title={
+                  activeVersion === "typed"
+                    ? isBn
+                      ? "আসল"
+                      : "Original"
+                    : isBn
+                    ? "টাইপড"
+                    : "Typed"
+                }
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              >
+                {activeVersion === "typed" ? (
+                  <Undo2 className="w-4 h-4" strokeWidth={2} />
+                ) : (
+                  <Redo2 className="w-4 h-4" strokeWidth={2} />
+                )}
+              </button>
+            )}
+            <div ref={menuRef} className="relative">
             <button
               type="button"
               onClick={() => setIsMenuOpen((v) => !v)}
@@ -527,6 +567,7 @@ export default function FullscreenPageReader({
               </div>
             )}
           </div>
+          </div>
         </div>
       )}
 
@@ -545,12 +586,16 @@ export default function FullscreenPageReader({
           {pages.map((page, pIdx) => {
             const media = urlMap.get(page.id);
             const blocks = getPageBlocks(page);
-            const pageHasTyped = blocks.length > 0;
+            const pageHasStructured = Boolean(
+              page.structuredPage && page.structuredPage.blocks.length > 0
+            );
+            const pageHasTyped = pageHasStructured || blocks.length > 0;
             const pageVersion: "original" | "typed" = pageHasTyped
               ? localVersionOverrides[page.id] || page.activeVersion || "typed"
               : "original";
             const pageAnns = localAnnotations[page.id] ?? page.annotations ?? [];
             const isCurrent = pIdx === index;
+            const isPageConverting = convertingPageIds.includes(page.id);
 
             return (
               <div
@@ -568,8 +613,14 @@ export default function FullscreenPageReader({
                     onTouchMove={isCurrent ? handleTouchMove : undefined}
                     onTouchEnd={isCurrent ? handleTouchEnd : undefined}
                   >
-                    <div className="relative max-w-[794px] mx-auto">
-                      <TypedPageSheet blocks={blocks} lang={lang} variant="full" />
+                    <div className="relative max-w-[720px] mx-auto rounded-xl overflow-hidden">
+                      <TypedPageSheet
+                        structuredPage={page.structuredPage}
+                        blocks={blocks}
+                        lang={lang}
+                        variant="full"
+                      />
+                      <PageParticleLoader active={isPageConverting} pageSeed={page.id} />
                       <PageAnnotationLayer
                         annotations={pageAnns}
                         interactive={isCurrent && isAnnotateOpen}
@@ -593,7 +644,7 @@ export default function FullscreenPageReader({
                   >
                     {media && (
                       <div
-                        className="relative inline-flex max-w-full max-h-full items-center justify-center transition-transform duration-150 ease-out"
+                        className="relative inline-flex max-w-full max-h-full items-center justify-center rounded-lg overflow-hidden transition-transform duration-150 ease-out"
                         style={
                           isCurrent
                             ? {
@@ -609,11 +660,14 @@ export default function FullscreenPageReader({
                           draggable={false}
                           className={`max-w-full ${
                             isImmersiveFullscreen ? "max-h-[96vh]" : "max-h-[84vh]"
-                          } object-contain rounded-lg shadow-xs bg-white`}
+                          } object-contain rounded-lg shadow-xs bg-white transition-opacity duration-250 ${
+                            isPageConverting ? "opacity-0" : "opacity-100"
+                          }`}
                           style={{
                             transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
                           }}
                         />
+                        <PageParticleLoader active={isPageConverting} pageSeed={page.id} />
                         <PageAnnotationLayer
                           annotations={pageAnns}
                           interactive={isCurrent && isAnnotateOpen}
