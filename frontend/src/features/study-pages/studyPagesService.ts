@@ -1,6 +1,7 @@
 import { db } from "../../lib/db";
 import { localDb } from "../../services/localDbService";
 import { enhanceDocumentToScanBlob } from "./scanEnhancer";
+import { refineDiagramCropBox, rgbaToGrayscale } from "./diagramCropRefiner";
 import type {
   PageAnnotation,
   StudyDiagramBox,
@@ -11,8 +12,8 @@ import type {
   StudyTypedBlock,
 } from "./types";
 
-const MAX_IMAGE_DIMENSION = 1600;
-const JPEG_QUALITY = 0.8;
+const MAX_IMAGE_DIMENSION = 2200;
+const JPEG_QUALITY = 0.85;
 const AI_CONSENT_KEY_PREFIX = "focentia_study_pages_ai_consent_v1::";
 const AI_USAGE_COUNT_KEY_PREFIX = "focentia_study_pages_ai_usage_v1::";
 const FIRST_USE_NOTICE_KEY = "focentia_study_pages_local_notice_seen_v1";
@@ -155,19 +156,45 @@ export async function pageBlobToRotatedJpegDataUrl(
 }
 
 /**
- * Crops a normalized bounding box (0..1) from the rotated page image.
- * Used by default for diagrams so the original figure is preserved accurately.
+ * Crops a normalized bounding box (0..1) from the FULL-RESOLUTION rotated original page image,
+ * refined with real pixel analysis (safety margin, edge-ink expansion, spiral-binding exclusion,
+ * neighbouring text-line separation, and whitespace trimming with uniform padding).
  */
 export async function cropDiagramFromPage(
   blob: Blob,
   rotation: 0 | 90 | 180 | 270,
   box: StudyDiagramBox
 ): Promise<string> {
-  const sourceCanvas = await renderRotatedPageCanvas(blob, rotation, MAX_IMAGE_DIMENSION);
-  const clampedX = Math.max(0, Math.min(0.95, box.x));
-  const clampedY = Math.max(0, Math.min(0.95, box.y));
-  const clampedW = Math.max(0.05, Math.min(1 - clampedX, box.width));
-  const clampedH = Math.max(0.05, Math.min(1 - clampedY, box.height));
+  // Always render full natural resolution (up to 4096px) so the crop is never taken from a downscaled image
+  const sourceCanvas = await renderRotatedPageCanvas(blob, rotation, 4096);
+
+  // Run pixel analysis on a lightweight <= 640px downscale for instant (<10ms) refinement
+  let refinedBox: StudyDiagramBox = box;
+  try {
+    const analysisScale = Math.min(1, 640 / Math.max(sourceCanvas.width, sourceCanvas.height));
+    const aw = Math.max(32, Math.round(sourceCanvas.width * analysisScale));
+    const ah = Math.max(32, Math.round(sourceCanvas.height * analysisScale));
+    const analysisCanvas = document.createElement("canvas");
+    analysisCanvas.width = aw;
+    analysisCanvas.height = ah;
+    const actx = analysisCanvas.getContext("2d", { willReadFrequently: true });
+    if (actx) {
+      actx.fillStyle = "#FFFFFF";
+      actx.fillRect(0, 0, aw, ah);
+      actx.drawImage(sourceCanvas, 0, 0, aw, ah);
+      const imageData = actx.getImageData(0, 0, aw, ah);
+      const gray = rgbaToGrayscale(imageData.data, aw, ah);
+      refinedBox = refineDiagramCropBox(gray, box);
+    }
+  } catch {
+    // Fall back gracefully to raw normalized box if canvas pixel read is unavailable
+    refinedBox = box;
+  }
+
+  const clampedX = Math.max(0, Math.min(0.95, refinedBox.x));
+  const clampedY = Math.max(0, Math.min(0.95, refinedBox.y));
+  const clampedW = Math.max(0.05, Math.min(1 - clampedX, refinedBox.width));
+  const clampedH = Math.max(0.05, Math.min(1 - clampedY, refinedBox.height));
 
   const sx = Math.round(clampedX * sourceCanvas.width);
   const sy = Math.round(clampedY * sourceCanvas.height);
@@ -183,7 +210,7 @@ export async function cropDiagramFromPage(
   ctx.fillRect(0, 0, sw, sh);
   ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
-  return outCanvas.toDataURL("image/jpeg", 0.86);
+  return outCanvas.toDataURL("image/jpeg", 0.9);
 }
 
 export const studyPagesService = {

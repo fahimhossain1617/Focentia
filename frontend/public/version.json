@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.25",
-  "latestVersionCode": 10125,
-  "latestVersion": "1.1.25",
-  "version": "1.1.25",
-  "versionName": "1.1.25",
-  "versionCode": 10125,
-  "buildNumber": 10125,
+  "latestVersionName": "1.1.27",
+  "latestVersionCode": 10127,
+  "latestVersion": "1.1.27",
+  "version": "1.1.27",
+  "versionName": "1.1.27",
+  "versionCode": 10127,
+  "buildNumber": 10127,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.25.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.25.apk",
+  "apkFileName": "Focentia-1.1.27.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.27.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.27.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.25.apk",
-  "sha256": "11d295706868ddef3a691c71ed949c2881f89b8a6a5657531941dfb9cc57da76",
-  "sizeBytes": 15500906,
-  "sizeMB": 14.78,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.27.apk",
+  "sha256": "3361aaca43374667cbe3a98047b678e508886d38c18f3e3eac52bf3ad54afa92",
+  "sizeBytes": 15622473,
+  "sizeMB": 14.9,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-16",
+  "releaseDate": "2026-12-17",
   "changelog": [
-    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
+    "Fixed duplicate URL in shared links via central shareLink helper, added branded 1200x630 & 600x600 Open Graph / Twitter rich link previews across public routes and /s/[id] (keeping E2EE fragments private), shortened new share IDs, and polished /s/[id] trust UI."
   ],
   "releaseNotes": [
-    "Note & Study Pages upgrade: fixed AI Typed math/LaTeX rendering & auto-fit A4 layout, added per-page particle loading animation, redesigned Note viewer with 3-dot reader menu & immersive fullscreen, fixed & accelerated PDF export, and fixed Share link (#today hash bug + Public/Only me modal)."
+    "Fixed duplicate URL in shared links via central shareLink helper, added branded 1200x630 & 600x600 Open Graph / Twitter rich link previews across public routes and /s/[id] (keeping E2EE fragments private), shortened new share IDs, and polished /s/[id] trust UI."
   ]
 }

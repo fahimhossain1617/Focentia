@@ -2,14 +2,14 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthIcons } from "../../components/auth/AuthIcons";
+import { buildPublicMetadata } from "../../lib/siteMetadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title: "Privacy Policy",
-  description: "Learn how Focentia protects your personal data, ensures data ownership, and maintains end-to-end privacy for your notes and tasks.",
-  alternates: {
-    canonical: "/privacy",
-  },
-};
+  description:
+    "Learn how Focentia protects your personal data, ensures data ownership, and maintains end-to-end privacy for your notes and tasks.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

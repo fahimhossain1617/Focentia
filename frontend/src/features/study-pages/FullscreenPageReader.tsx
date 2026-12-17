@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
   ChevronLeft,
@@ -21,15 +22,21 @@ import {
 } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { getEffectiveScanRotation } from "./scanEnhancer";
+import ParticleLoadingField from "./ParticleLoadingField";
 import TypedPageSheet from "./TypedPageSheet";
 import PageAnnotationLayer, { type ActiveAnnotateTool } from "./PageAnnotationLayer";
 import { legacyTextToTypedBlocks } from "./typedPageRenderer";
+import {
+  clearVersionOverrideForPage,
+  resolveVersionToggleState,
+} from "./versionToggleState";
 import type { PageAnnotation, StudyPageRecord } from "./types";
 
 interface FullscreenPageReaderProps {
   pages: StudyPageRecord[];
   initialIndex: number;
   initialAnnotateOpen?: boolean;
+  convertingPageIds?: string[];
   lang: "en" | "bn";
   onChangePageVersion?: (pageId: string, version: "original" | "typed") => void;
   onSaveAnnotations?: (pageId: string, annotations: PageAnnotation[]) => void;
@@ -52,24 +59,38 @@ export default function FullscreenPageReader({
   pages,
   initialIndex,
   initialAnnotateOpen = false,
+  convertingPageIds = [],
   lang,
   onChangePageVersion,
   onSaveAnnotations,
   onClose,
 }: FullscreenPageReaderProps) {
   const isBn = lang === "bn";
+  const prefersReducedMotion = useReducedMotion();
   const [index, setIndex] = useState(() =>
     Math.max(0, Math.min(pages.length - 1, initialIndex))
   );
   const [localVersionOverrides, setLocalVersionOverrides] = useState<
     Record<string, "original" | "typed">
   >({});
+  const lastTypedUpdatedRef = useRef<Record<string, string | undefined>>({});
   const [scale, setScale] = useState(1);
   const [translate, setTranslate] = useState({ x: 0, y: 0 });
 
-  // Single 3-dot menu in top bar (Original/Typed, Edit, Full screen)
+  // Single 3-dot menu in top bar (Edit, Full screen)
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // If a page gets a newly generated or edited Typed version, clear stale local override so it shows Typed
+  useEffect(() => {
+    for (const p of pages) {
+      const prevStamp = lastTypedUpdatedRef.current[p.id];
+      if (p.typedUpdatedAt && prevStamp && p.typedUpdatedAt !== prevStamp) {
+        setLocalVersionOverrides((prev) => clearVersionOverrideForPage(prev, p.id));
+      }
+      lastTypedUpdatedRef.current[p.id] = p.typedUpdatedAt;
+    }
+  }, [pages]);
 
   // True immersive fullscreen (hides top bar + bottom nav, shows floating Minimize icon)
   const [isImmersiveFullscreen, setIsImmersiveFullscreen] = useState(false);
@@ -142,20 +163,28 @@ export default function FullscreenPageReader({
     el.scrollTo({ left: initialIndex * w, behavior: "auto" });
   }, [initialIndex]);
 
-  // Close 3-dot menu on outside click
+  // Close 3-dot menu on outside click/tap
   useEffect(() => {
     if (!isMenuOpen) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setIsMenuOpen(false);
       }
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [isMenuOpen]);
 
   // LIFO Back Navigation:
-  // 1) Exit immersive fullscreen first (returns to normal reader view)
+  // 0) Close 3-dot menu first if open
+  useSubViewBack({
+    active: isMenuOpen,
+    subViewName: "study-pages-reader-menu",
+    page: "pdf",
+    onBack: () => setIsMenuOpen(false),
+  });
+
+  // 1) Exit immersive fullscreen next (returns to normal reader view)
   const { triggerBack: exitFullscreenBack } = useSubViewBack({
     active: isImmersiveFullscreen,
     subViewName: "study-pages-immersive-fullscreen",
@@ -251,9 +280,14 @@ export default function FullscreenPageReader({
 
   const currentBlocks = getPageBlocks(currentPage);
   const hasTyped = currentBlocks.length > 0;
-  const activeVersion: "original" | "typed" = hasTyped
-    ? localVersionOverrides[currentPage.id] || currentPage.activeVersion || "typed"
-    : "original";
+  const isCurrentConverting = convertingPageIds.includes(currentPage.id);
+  const versionToggle = resolveVersionToggleState({
+    hasTyped,
+    isConverting: isCurrentConverting,
+    persistedVersion: currentPage.activeVersion,
+    overrideVersion: localVersionOverrides[currentPage.id],
+    lang,
+  });
 
   const currentAnnotations = localAnnotations[currentPage.id] ?? currentPage.annotations ?? [];
   const canUndo = (undoStacks[currentPage.id]?.length || 0) > 0;
@@ -429,103 +463,100 @@ export default function FullscreenPageReader({
             )}
           </div>
 
-          {/* Single 3-dot menu consolidating Original/Typed, Edit, and Full screen */}
-          <div ref={menuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setIsMenuOpen((v) => !v)}
-              aria-label={isBn ? "অপশন" : "Options"}
-              aria-expanded={isMenuOpen}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
-            >
-              <MoreVertical className="w-5 h-5" />
-            </button>
-
-            {isMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-1"
+          {/* Right header controls: Undo/Redo version switch icon + 3-dot menu (Edit, Full screen) */}
+          <div className="flex items-center gap-0.5">
+            {versionToggle.visible && (
+              <button
+                type="button"
+                onClick={() => handleToggleVersion(versionToggle.nextVersion)}
+                aria-label={versionToggle.label}
+                title={versionToggle.label}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
               >
-                {/* Original / Typed segmented control */}
-                {hasTyped && (
-                  <div className="px-1.5 py-1">
-                    <div
-                      role="tablist"
-                      className="grid grid-cols-2 h-[32px] rounded-xl p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
-                    >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeVersion === "original"}
-                        onClick={() => {
-                          handleToggleVersion("original");
-                          setIsMenuOpen(false);
-                        }}
-                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                          activeVersion === "original"
-                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isBn ? "আসল" : "Original"}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeVersion === "typed"}
-                        onClick={() => {
-                          handleToggleVersion("typed");
-                          setIsMenuOpen(false);
-                        }}
-                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                          activeVersion === "typed"
-                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isBn ? "টাইপড" : "Typed"}
-                      </button>
-                    </div>
-                  </div>
+                {versionToggle.icon === "undo" ? (
+                  <Undo2 className="w-[19px] h-[19px]" strokeWidth={2} />
+                ) : (
+                  <Redo2 className="w-[19px] h-[19px]" strokeWidth={2} />
                 )}
-
-                {/* Edit (Annotation toolbar) */}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setIsAnnotateOpen((v) => !v);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
-                >
-                  <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <span>
-                    {isAnnotateOpen
-                      ? isBn
-                        ? "এডিট বন্ধ করুন"
-                        : "Close edit"
-                      : isBn
-                      ? "এডিট"
-                      : "Edit"}
-                  </span>
-                </button>
-
-                {/* Full screen */}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setIsImmersiveFullscreen(true);
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
-                >
-                  <Maximize2 className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <span>{isBn ? "ফুলস্ক্রিন" : "Full screen"}</span>
-                </button>
-              </div>
+              </button>
             )}
+
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsMenuOpen((v) => !v)}
+                aria-label={isBn ? "অপশন" : "Options"}
+                aria-expanded={isMenuOpen}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              >
+                <MoreVertical className="w-5 h-5" />
+              </button>
+
+              <AnimatePresence>
+                {isMenuOpen && (
+                  <motion.div
+                    role="menu"
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.95, y: -4 }
+                    }
+                    animate={
+                      prefersReducedMotion
+                        ? { opacity: 1 }
+                        : { opacity: 1, scale: 1, y: 0 }
+                    }
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : { opacity: 0, scale: 0.97, y: -2 }
+                    }
+                    transition={{
+                      duration: prefersReducedMotion ? 0.08 : isMenuOpen ? 0.16 : 0.11,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    style={{ transformOrigin: "top right" }}
+                    className="absolute right-0 top-full mt-1.5 z-50 w-44 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md p-1.5 shadow-xl space-y-0.5"
+                  >
+                    {/* Edit (Annotation toolbar) */}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        setIsAnnotateOpen((v) => !v);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span>
+                        {isAnnotateOpen
+                          ? isBn
+                            ? "এডিট বন্ধ করুন"
+                            : "Close edit"
+                          : isBn
+                          ? "এডিট"
+                          : "Edit"}
+                      </span>
+                    </button>
+
+                    {/* Full screen */}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsMenuOpen(false);
+                        setIsImmersiveFullscreen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                    >
+                      <Maximize2 className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span>{isBn ? "ফুলস্ক্রিন" : "Full screen"}</span>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
       )}
@@ -551,81 +582,72 @@ export default function FullscreenPageReader({
               : "original";
             const pageAnns = localAnnotations[page.id] ?? page.annotations ?? [];
             const isCurrent = pIdx === index;
+            const isPageConverting = convertingPageIds.includes(page.id);
+            const showTyped = pageHasTyped && pageVersion === "typed";
 
             return (
               <div
                 key={page.id}
                 className="w-full h-full shrink-0 snap-center overflow-hidden"
               >
-                {pageHasTyped && pageVersion === "typed" ? (
-                  <div
-                    className={`w-full h-full overflow-y-auto scroll-smooth ${
-                      isImmersiveFullscreen
-                        ? "px-2 sm:px-6 pt-[max(0.75rem,var(--page-safe-top))] pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
-                        : "px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
-                    }`}
-                    onTouchStart={isCurrent ? handleTouchStart : undefined}
-                    onTouchMove={isCurrent ? handleTouchMove : undefined}
-                    onTouchEnd={isCurrent ? handleTouchEnd : undefined}
-                  >
-                    <div className="relative max-w-[794px] mx-auto">
-                      <TypedPageSheet blocks={blocks} lang={lang} variant="full" />
+                {/* Shared unified page viewport wrapper for BOTH Original and Typed */}
+                <div
+                  className={`w-full h-full overflow-y-auto scroll-smooth ${
+                    isImmersiveFullscreen
+                      ? "px-2 sm:px-6 pt-[max(0.75rem,var(--page-safe-top))] pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                      : "px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
+                  }`}
+                  onTouchStart={isCurrent ? handleTouchStart : undefined}
+                  onTouchMove={isCurrent ? handleTouchMove : undefined}
+                  onTouchEnd={isCurrent ? handleTouchEnd : undefined}
+                >
+                  <div className="min-h-full w-full flex flex-col justify-center items-center">
+                    <div
+                      className="relative w-full max-w-[794px] my-auto transition-transform duration-150 ease-out"
+                      style={
+                        isCurrent && scale > 1.02
+                          ? {
+                              transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
+                            }
+                          : undefined
+                      }
+                    >
+                      {showTyped ? (
+                        <TypedPageSheet blocks={blocks} lang={lang} variant="full" />
+                      ) : (
+                        media && (
+                          <div className="relative w-full rounded-xl border border-slate-200/90 dark:border-white/15 bg-white shadow-sm overflow-hidden flex items-center justify-center">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={media.url}
+                              alt={isBn ? `পৃষ্ঠা ${pIdx + 1}` : `Page ${pIdx + 1}`}
+                              draggable={false}
+                              className="w-full h-auto max-h-[84vh] object-contain block bg-white"
+                              style={{
+                                transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
+                              }}
+                            />
+                          </div>
+                        )
+                      )}
+
                       <PageAnnotationLayer
                         annotations={pageAnns}
-                        interactive={isCurrent && isAnnotateOpen}
+                        interactive={isCurrent && isAnnotateOpen && !isPageConverting}
                         activeTool={activeTool}
                         color={activeDrawColor}
                         lang={lang}
                         onChange={(next) => handleAnnotationsChange(page.id, next)}
                       />
+
+                      <ParticleLoadingField
+                        active={isPageConverting}
+                        label={isBn ? "রূপান্তর হচ্ছে…" : "Converting…"}
+                        roundedClassName="rounded-xl"
+                      />
                     </div>
                   </div>
-                ) : (
-                  <div
-                    className={`w-full h-full overflow-hidden flex items-center justify-center ${
-                      isImmersiveFullscreen
-                        ? "px-1 pt-[var(--page-safe-top)] pb-[var(--safe-area-bottom,env(safe-area-inset-bottom,0px))]"
-                        : "px-2 py-2 pb-[max(0.75rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
-                    }`}
-                    onTouchStart={isCurrent ? handleTouchStart : undefined}
-                    onTouchMove={isCurrent ? handleTouchMove : undefined}
-                    onTouchEnd={isCurrent ? handleTouchEnd : undefined}
-                  >
-                    {media && (
-                      <div
-                        className="relative inline-flex max-w-full max-h-full items-center justify-center transition-transform duration-150 ease-out"
-                        style={
-                          isCurrent
-                            ? {
-                                transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
-                              }
-                            : undefined
-                        }
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={media.url}
-                          alt={isBn ? `পৃষ্ঠা ${pIdx + 1}` : `Page ${pIdx + 1}`}
-                          draggable={false}
-                          className={`max-w-full ${
-                            isImmersiveFullscreen ? "max-h-[96vh]" : "max-h-[84vh]"
-                          } object-contain rounded-lg shadow-xs bg-white`}
-                          style={{
-                            transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
-                          }}
-                        />
-                        <PageAnnotationLayer
-                          annotations={pageAnns}
-                          interactive={isCurrent && isAnnotateOpen}
-                          activeTool={activeTool}
-                          color={activeDrawColor}
-                          lang={lang}
-                          onChange={(next) => handleAnnotationsChange(page.id, next)}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                </div>
               </div>
             );
           })}

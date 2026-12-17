@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (cleanBase64.length > MAX_IMAGE_BASE64_BYTES) {
       return NextResponse.json(
         { code: "IMAGE_TOO_LARGE", error: "Image is too large. Please try a smaller page photo." },
-        { status: 400 }
+        { status: 413 }
       );
     }
 

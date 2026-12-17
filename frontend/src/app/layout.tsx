@@ -13,6 +13,7 @@ import ServiceWorkerRegister from "../components/pwa/ServiceWorkerRegister";
 import MobilePwaZoomLock from "../components/pwa/MobilePwaZoomLock";
 import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
+import { OG_SHARE_IMAGE, SHARED_OG_IMAGES, SITE_URL } from "../lib/siteMetadata";
 
 const notoSansBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
@@ -31,13 +32,8 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-const appUrl =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://focentia.vercel.app";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(appUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Focentia",
     template: "%s | Focentia",
@@ -52,16 +48,18 @@ export const metadata: Metadata = {
     title: "Focentia",
     description:
       "Capture thoughts, organize tasks, plan your day, focus deeply, and master your time.",
-    url: appUrl,
+    url: "/",
     siteName: "Focentia",
     locale: "en_US",
     type: "website",
+    images: SHARED_OG_IMAGES,
   },
   twitter: {
     card: "summary_large_image",
     title: "Focentia",
     description:
       "Capture thoughts, organize tasks, plan your day, and focus deeply.",
+    images: [OG_SHARE_IMAGE.url],
   },
   robots: {
     index: true,
@@ -79,6 +77,7 @@ export const metadata: Metadata = {
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
       { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
       { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
     ],
     shortcut: "/favicon.ico",
     apple: [
