@@ -4,6 +4,7 @@ import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 import { refineDiagramCropBox, rgbaToGrayscale } from "./diagramCropRefiner";
 import type {
   PageAnnotation,
+  StructuredPage,
   StudyDiagramBox,
   StudyDiagramItem,
   StudyNoteRecord,
@@ -12,7 +13,7 @@ import type {
   StudyTypedBlock,
 } from "./types";
 
-const MAX_IMAGE_DIMENSION = 2200;
+const MAX_IMAGE_DIMENSION = 2400;
 const JPEG_QUALITY = 0.85;
 const AI_CONSENT_KEY_PREFIX = "focentia_study_pages_ai_consent_v1::";
 const AI_USAGE_COUNT_KEY_PREFIX = "focentia_study_pages_ai_usage_v1::";
@@ -818,6 +819,7 @@ export const studyPagesService = {
   async saveTypedTextAndDiagrams(
     pageId: string,
     updates: {
+      structuredPage?: StructuredPage;
       typedBlocks?: StudyTypedBlock[];
       typedText?: string;
       diagrams?: StudyDiagramItem[];
@@ -831,10 +833,14 @@ export const studyPagesService = {
     const now = new Date().toISOString();
     const updated: StudyPageRecord = {
       ...existing,
+      structuredPage:
+        updates.structuredPage !== undefined ? updates.structuredPage : existing.structuredPage,
       typedBlocks: updates.typedBlocks !== undefined ? updates.typedBlocks : existing.typedBlocks,
       typedText: updates.typedText !== undefined ? updates.typedText : existing.typedText,
       typedUpdatedAt:
-        updates.typedBlocks !== undefined || updates.typedText !== undefined
+        updates.structuredPage !== undefined ||
+        updates.typedBlocks !== undefined ||
+        updates.typedText !== undefined
           ? now
           : existing.typedUpdatedAt,
       diagrams: updates.diagrams !== undefined ? updates.diagrams : existing.diagrams,

@@ -16,13 +16,14 @@ import reviewRoutes from './routes/reviewRoutes';
 import supervisorRoutes from './routes/supervisorRoutes';
 import syncRoutes from './routes/syncRoutes';
 import transcribeRoutes from './routes/transcribeRoutes';
-import studyPagesRoutes from './routes/studyPagesRoutes';
+import studyPagesRoutes, { validateExpressOcrEnvOnStartup } from './routes/studyPagesRoutes';
 import { createServer } from 'http';
 import { setupWebSocketServer } from './services/webSocketService';
 import { startNotificationScheduler } from './services/notificationSchedulerService';
 
 // Load environment variables
 dotenv.config();
+validateExpressOcrEnvOnStartup();
 
 const app = express();
 const port = process.env.PORT || 5000;

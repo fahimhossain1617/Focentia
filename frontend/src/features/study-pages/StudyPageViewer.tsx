@@ -17,6 +17,7 @@ import {
   MoreVertical,
   Pencil,
   Plus,
+  Printer,
   RefreshCw,
   ScanLine,
   Sparkles,
@@ -44,15 +45,23 @@ import {
   pageBlobToRotatedJpegDataUrl,
   studyPagesService,
 } from "./studyPagesService";
-import { getEffectiveScanRotation } from "./scanEnhancer";
+import {
+  enhanceDocumentToScanBlob,
+  getEffectiveScanRotation,
+  renderCroppedRotatedCanvas,
+} from "./scanEnhancer";
+import { cropFigureFromCleanCanvas, type NormalizedBbox } from "./figureCropper";
+import { debugLogOcrStage } from "./latexValidation";
 import CaptureReviewModal from "./CaptureReviewModal";
 import FullscreenPageReader from "./FullscreenPageReader";
-import ParticleLoadingField from "./ParticleLoadingField";
+import PageParticleLoader from "./PageParticleLoader";
+import PrintNoteSheet from "./PrintNoteSheet";
 import TypedPageSheet from "./TypedPageSheet";
 import TypedBlocksEditorModal from "./TypedBlocksEditorModal";
 import { legacyTextToTypedBlocks } from "./typedPageRenderer";
 import type {
   PageAnnotation,
+  StructuredPage,
   StudyNoteRecord,
   StudyPageRecord,
   StudyPageSource,
@@ -120,6 +129,7 @@ export default function StudyPageViewer({
   const [pdfModalState, setPdfModalState] = useState<
     "idle" | "creating" | { error: string }
   >("idle");
+  const [isPrintSheetOpen, setIsPrintSheetOpen] = useState(false);
 
   // AI OCR per-page particle loader & per-page errors
   const [isConsentModalOpen, setIsConsentModalOpen] = useState(false);
@@ -448,14 +458,94 @@ export default function StudyPageViewer({
     });
 
     try {
-      // Pre-process: max 2000px long side, JPEG quality 0.85, rotation applied (keeps handwriting crisp)
-      const dataUrl = await pageBlobToRotatedJpegDataUrl(p.imageBlob, p.rotation, 2000, 0.85);
+      // Problem 2 & 3: Always send the CLEAN color-preserving processed page (2000-2400px, JPEG @ 0.85)
+      let cleanBlob = p.scanBlob;
+      let cleanRotation = p.scanBlob ? getEffectiveScanRotation(p) : p.rotation;
+      if (!cleanBlob) {
+        try {
+          cleanBlob = await enhanceDocumentToScanBlob(p.imageBlob, p.rotation, p.cropRect, 2400);
+          cleanRotation = 0;
+        } catch {
+          cleanBlob = p.imageBlob;
+          cleanRotation = p.rotation;
+        }
+      }
+
+      const cleanCanvas = await renderCroppedRotatedCanvas(cleanBlob, cleanRotation, null, 2400);
+      const dataUrl = cleanCanvas.toDataURL("image/jpeg", 0.85);
+
       const result = await requestStudyPageOcr({
         imageDataUrl: dataUrl,
         lang,
         userId,
       });
 
+      debugLogOcrStage("client_received_response", result);
+
+      const nowIso = new Date().toISOString();
+
+      if (result.page && Array.isArray(result.page.blocks) && result.page.blocks.length > 0) {
+        // Collect all text block bboxes so figures exclude >30% overlapping transcribed text
+        const textBboxes: NormalizedBbox[] = result.page.blocks
+          .filter((b) => b.type !== "figure" && b.type !== "crop" && Array.isArray(b.bbox))
+          .map((b) => b.bbox as NormalizedBbox);
+
+        // Hydrate figure & crop blocks at FULL resolution from the clean processed canvas
+        const hydratedStructuredPage: StructuredPage = {
+          pageLanguage: result.page.pageLanguage,
+          blocks: result.page.blocks.map((blk) => {
+            if ((blk.type === "figure" || blk.type === "crop") && Array.isArray(blk.bbox)) {
+              try {
+                const cropped = cropFigureFromCleanCanvas({
+                  canvas: cleanCanvas,
+                  bbox: blk.bbox as NormalizedBbox,
+                  textBboxes,
+                  isFigure: blk.type === "figure",
+                });
+                return {
+                  ...blk,
+                  croppedDataUrl: cropped.dataUrl,
+                  cropNaturalWidth: cropped.naturalWidth,
+                  cropNaturalHeight: cropped.naturalHeight,
+                };
+              } catch {
+                return blk;
+              }
+            }
+            return blk;
+          }),
+        };
+
+        await studyPagesService.saveTypedTextAndDiagrams(
+          p.id,
+          {
+            structuredPage: hydratedStructuredPage,
+            typedText: result.text || "",
+            activeVersion: "typed",
+          },
+          userId
+        );
+
+        debugLogOcrStage("after_dexie_save", hydratedStructuredPage);
+
+        setPages((prev) =>
+          prev.map((item) =>
+            item.id === p.id
+              ? {
+                  ...item,
+                  structuredPage: hydratedStructuredPage,
+                  typedText: result.text || "",
+                  activeVersion: "typed",
+                  typedUpdatedAt: nowIso,
+                  updatedAt: nowIso,
+                }
+              : item
+          )
+        );
+        return true;
+      }
+
+      // Legacy fallback if an older backend returned blocks[] only
       const rawBlocks =
         result.blocks && result.blocks.length > 0
           ? result.blocks
@@ -487,8 +577,6 @@ export default function StudyPageViewer({
         userId
       );
 
-      // Immediately update this page in UI so its particle animation stops & typed content appears right away
-      const nowIso = new Date().toISOString();
       setPages((prev) =>
         prev.map((item) =>
           item.id === p.id
@@ -876,7 +964,23 @@ export default function StudyPageViewer({
               role="menu"
               className="absolute right-0 top-full mt-1 z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-0.5"
             >
-              {/* 1. Download PDF */}
+              {/* 1. Print (Problem 6: direct print / save as PDF bottom sheet) */}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={pages.length === 0}
+                onClick={() => {
+                  setIsMenuOpen(false);
+                  setIsAiScopeMenuOpen(false);
+                  setIsPrintSheetOpen(true);
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span>{isBn ? "প্রিন্ট" : "Print"}</span>
+              </button>
+
+              {/* 2. Download PDF */}
               <button
                 type="button"
                 role="menuitem"
@@ -1032,13 +1136,16 @@ export default function StudyPageViewer({
         <div className="grid grid-cols-2 gap-3 pt-0.5">
           {pages.map((page, idx) => {
             const media = thumbMap.get(page.id);
+            const hasStructured = Boolean(
+              page.structuredPage && page.structuredPage.blocks.length > 0
+            );
             const pageBlocks =
               page.typedBlocks && page.typedBlocks.length > 0
                 ? page.typedBlocks
                 : page.typedText?.trim()
                 ? legacyTextToTypedBlocks(page.typedText)
                 : [];
-            const hasTyped = pageBlocks.length > 0;
+            const hasTyped = hasStructured || pageBlocks.length > 0;
             const showTypedThumb = hasTyped && (page.activeVersion || "typed") === "typed";
             const isPageConverting = convertingPageIds.includes(page.id);
             const pageError = pageOcrErrors[page.id];
@@ -1059,29 +1166,36 @@ export default function StudyPageViewer({
                 }}
                 className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-white dark:bg-[#111827] border border-[var(--color-border)] transition-colors cursor-pointer active:scale-[0.985] text-left"
               >
-                {showTypedThumb ? (
-                  <TypedPageSheet blocks={pageBlocks} lang={lang} variant="thumbnail" />
-                ) : (
-                  media && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={media.url}
-                      alt={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
-                      loading="lazy"
-                      className="w-full h-full object-cover transition-transform duration-150"
-                      style={{
-                        transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
-                      }}
+                <div
+                  className={`w-full h-full transition-opacity duration-250 ${
+                    isPageConverting ? "opacity-0" : "opacity-100"
+                  }`}
+                >
+                  {showTypedThumb ? (
+                    <TypedPageSheet
+                      structuredPage={page.structuredPage}
+                      blocks={pageBlocks}
+                      lang={lang}
+                      variant="thumbnail"
                     />
-                  )
-                )}
+                  ) : (
+                    media && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={media.url}
+                        alt={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
+                        loading="lazy"
+                        className="w-full h-full object-cover transition-transform duration-150"
+                        style={{
+                          transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
+                        }}
+                      />
+                    )
+                  )}
+                </div>
 
-                {/* Per-page glowing dot-matrix ParticleLoadingField during AI Typed conversion */}
-                <ParticleLoadingField
-                  active={isPageConverting}
-                  label={isBn ? "রূপান্তর হচ্ছে…" : "Converting…"}
-                  roundedClassName="rounded-[16px]"
-                />
+                {/* Per-page Crisp Dot-Grid Loader during AI Typed conversion (Problem 1) */}
+                <PageParticleLoader active={isPageConverting} pageSeed={page.id} />
 
                 {/* Per-page OCR error overlay with Retry button */}
                 {pageError && !isPageConverting && (
@@ -1245,6 +1359,16 @@ export default function StudyPageViewer({
           onClose={() => setReaderState(null)}
         />
       )}
+
+      {/* ── PRINT / SAVE AS PDF BOTTOM SHEET (Problem 6) ─────────────────── */}
+      <PrintNoteSheet
+        open={isPrintSheetOpen}
+        noteTitle={note.title}
+        pages={pages}
+        lang={lang}
+        onClose={() => setIsPrintSheetOpen(false)}
+        onShowToast={onShowToast}
+      />
 
       {/* ── PART 8 EDIT TYPED TEXT BLOCKS MODAL ───────────────────────────── */}
       {editingTypedPage && (

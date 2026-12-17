@@ -1,5 +1,5 @@
 import { renderPageDisplayToJpegDataUrl } from "./scanEnhancer";
-import type { StudyPageRecord, StudyTypedBlock } from "./types";
+import type { StructuredPage, StudyPageRecord, StudyTypedBlock } from "./types";
 
 export const SHARE_MAX_PAGES = 30;
 export const SHARE_MAX_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -8,6 +8,7 @@ export interface SharedStudyPageItem {
   pageNumber: number;
   addedAt: string;
   imageDataUrl: string;
+  structuredPage?: StructuredPage;
   typedBlocks?: StudyTypedBlock[];
   activeVersion?: "original" | "typed";
 }
@@ -90,7 +91,9 @@ export async function buildEncryptedShareBundle(params: {
         pageNumber: i + 1,
         addedAt: p.addedAt || p.createdAt,
         imageDataUrl,
-        ...(p.typedBlocks && p.typedBlocks.length > 0
+        ...(p.structuredPage && p.structuredPage.blocks.length > 0
+          ? { structuredPage: p.structuredPage, activeVersion: p.activeVersion || "typed" }
+          : p.typedBlocks && p.typedBlocks.length > 0
           ? { typedBlocks: p.typedBlocks, activeVersion: p.activeVersion || "typed" }
           : {}),
       };

@@ -40,6 +40,7 @@ import com.focentia.app.ota.OtaException
 import com.focentia.app.ota.OtaInfo
 import com.focentia.app.ota.OtaUpdateManager
 import com.focentia.app.studypages.StudyPdfHelper
+import com.focentia.app.studypages.StudyPrintHelper
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PermissionState
@@ -109,6 +110,8 @@ class FocentiaNativePlugin : Plugin() {
             }
         })
         FocentiaBlockerService.syncServiceState(context)
+        // Privacy: sweep any stale temporary print folders on app start
+        ioExecutor.execute { StudyPrintHelper.sweepStalePrintFolders(context) }
     }
 
     override fun handleOnResume() {
@@ -960,5 +963,106 @@ class FocentiaNativePlugin : Plugin() {
                 activeCall.reject(err.message ?: "Failed to save PDF", "ERR_SAVE_WRITE")
             }
         }
+    }
+
+    // ── Study Pages Print & Direct Save-as-PDF (Problem 6) ────────────────────
+
+    @PluginMethod
+    fun stagePrintAsset(call: PluginCall) {
+        val jobId = call.getString("jobId")?.trim().orEmpty()
+        val fileName = call.getString("fileName")?.trim().orEmpty()
+        val content = call.getString("content") ?: ""
+        val isBase64 = call.getBoolean("isBase64", false) ?: false
+
+        if (jobId.isEmpty() || fileName.isEmpty()) {
+            call.reject("Missing jobId or fileName", "INVALID_ARGS")
+            return
+        }
+
+        ioExecutor.execute {
+            try {
+                val res = StudyPrintHelper.stageAsset(context, jobId, fileName, content, isBase64)
+                call.resolve(
+                    JSObject().apply {
+                        put("folderPath", res.folderPath)
+                        put("filePath", res.filePath)
+                    }
+                )
+            } catch (err: Throwable) {
+                call.reject(err.message ?: "Failed to stage print asset", "ERR_PRINT_STAGE")
+            }
+        }
+    }
+
+    @PluginMethod
+    fun printNote(call: PluginCall) {
+        val jobName = call.getString("jobName")?.trim().orEmpty().ifEmpty { "Focentia Note" }
+        val folderPath = call.getString("folderPath")?.trim().orEmpty()
+        val currentActivity = activity
+
+        if (folderPath.isEmpty() || currentActivity == null) {
+            call.reject("Missing folderPath or active Activity", "INVALID_ARGS")
+            return
+        }
+
+        StudyPrintHelper.printNote(
+            activity = currentActivity,
+            jobName = jobName,
+            folderPath = folderPath,
+            onStarted = {
+                call.resolve(JSObject().apply { put("started", true) })
+            },
+            onError = { err ->
+                call.reject(err.message ?: "Could not start print job", "ERR_PRINT_START")
+            }
+        )
+    }
+
+    @PluginMethod
+    fun saveNotePdf(call: PluginCall) {
+        val fileName = call.getString("fileName")?.trim().orEmpty().ifEmpty { "Note - Focentia.pdf" }
+        val folderPath = call.getString("folderPath")?.trim().orEmpty()
+
+        if (folderPath.isEmpty()) {
+            call.reject("Missing folderPath", "INVALID_ARGS")
+            return
+        }
+
+        StudyPrintHelper.saveNotePdf(
+            context = context,
+            fileName = fileName,
+            folderPath = folderPath,
+            onSuccess = { outcome ->
+                if (outcome.savedToDownloads) {
+                    call.resolve(
+                        JSObject().apply {
+                            put("saved", true)
+                            put("cancelled", false)
+                            put("uri", outcome.uri ?: "")
+                            put("renderPath", outcome.renderPath)
+                        }
+                    )
+                } else if (!outcome.fallbackTempPdfPath.isNullOrEmpty()) {
+                    // Android <= 9 fallback: launch SAF ACTION_CREATE_DOCUMENT
+                    pendingStudyPdfPath = outcome.fallbackTempPdfPath
+                    try {
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_TITLE, StudyPrintHelper.sanitizePdfDisplayName(fileName))
+                        }
+                        startActivityForResult(call, intent, "handleSaveStudyPdfResult")
+                    } catch (err: Throwable) {
+                        pendingStudyPdfPath = null
+                        call.reject(err.message ?: "Could not open Save As picker", "ERR_PICKER")
+                    }
+                } else {
+                    call.reject("Failed to generate PDF", "ERR_PDF_SAVE")
+                }
+            },
+            onError = { err ->
+                call.reject(err.message ?: "Could not save PDF", "ERR_PDF_SAVE")
+            }
+        )
     }
 }

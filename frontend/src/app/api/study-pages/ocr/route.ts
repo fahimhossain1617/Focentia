@@ -4,9 +4,13 @@ import {
   extractStudyPageText,
   OcrAdapterError,
   redrawStudyDiagram,
+  validateOcrEnvOnStartup,
 } from "@/lib/server/studyPagesOcrAdapter";
 
-const MAX_IMAGE_BASE64_BYTES = 12 * 1024 * 1024; // Supports ~2000px JPEG @ 85% quality
+// Validate required OCR environment variables at module startup
+validateOcrEnvOnStartup("NextRoute");
+
+const MAX_IMAGE_BASE64_BYTES = 16 * 1024 * 1024; // Supports 2400px JPEG @ 85% quality
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",

@@ -174,4 +174,27 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
   }): Promise<SaveStudyPdfResult> {
     return { saved: false, cancelled: true };
   }
+
+  async stagePrintAsset(_options: {
+    jobId: string;
+    fileName: string;
+    content: string;
+    isBase64?: boolean;
+  }): Promise<{ folderPath: string; filePath: string }> {
+    return { folderPath: "", filePath: "" };
+  }
+
+  async printNote(_options: {
+    jobName: string;
+    folderPath: string;
+  }): Promise<{ started: boolean }> {
+    return { started: false };
+  }
+
+  async saveNotePdf(_options: {
+    fileName: string;
+    folderPath: string;
+  }): Promise<SaveStudyPdfResult & { renderPath?: string }> {
+    return { saved: false, cancelled: true };
+  }
 }

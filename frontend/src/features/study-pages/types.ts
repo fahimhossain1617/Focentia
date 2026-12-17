@@ -34,6 +34,68 @@ export interface StudyNoteRecord {
   deletedAt?: string | null;
 }
 
+export type StructuredBlockType =
+  | "heading"
+  | "paragraph"
+  | "listItem"
+  | "math"
+  | "note"
+  | "callout"
+  | "table"
+  | "figure"
+  | "crop";
+
+export type BlockHighlightColor =
+  | "none"
+  | "yellow"
+  | "pink"
+  | "blue"
+  | "green"
+  | "orange"
+  | "purple";
+
+export interface StructuredRun {
+  kind: "text" | "math";
+  /** For kind="math": bare LaTeX with NO delimiters. Never run regex over this field except trim(). */
+  value: string;
+}
+
+export interface StructuredBlock {
+  id?: string;
+  type: StructuredBlockType;
+  /** Heading level 1..3 (heading only). */
+  level?: 1 | 2 | 3;
+  /** Exact label as written: "Q1)", "(a)", "1.", circled number, etc. */
+  label?: string;
+  /** Inline runs in reading order (heading, paragraph, listItem, note, callout). */
+  runs?: StructuredRun[];
+  /** Bare LaTeX without delimiters (math block only). */
+  latex?: string;
+  /** True if student drew a box/border around this block (math, callout). */
+  boxed?: boolean;
+  /** Visual highlight / colored ink / tinted region. */
+  highlight?: BlockHighlightColor;
+  /** Table: rows -> cells -> runs. */
+  rows?: StructuredRun[][][];
+  /** Normalized [ymin, xmin, ymax, xmax] in 0..1000 (Gemini native convention). */
+  bbox?: [number, number, number, number];
+  /** Optional caption ONLY if the student actually wrote one on the page. */
+  caption?: string;
+  /** Client-cropped image data URL for figure/crop blocks (and fallback crops). */
+  croppedDataUrl?: string;
+  /** Natural pixel dimensions of the cropped image (for exact non-upscaled layout). */
+  cropNaturalWidth?: number;
+  cropNaturalHeight?: number;
+  /** Optional user-approved AI SVG redraw (legacy compatibility). */
+  aiRedrawSvg?: string;
+  aiRedrawApproved?: boolean;
+}
+
+export interface StructuredPage {
+  pageLanguage: "bn" | "en" | "mixed";
+  blocks: StructuredBlock[];
+}
+
 export type StudyTypedBlockType =
   | "title"
   | "heading"
@@ -138,9 +200,11 @@ export interface StudyPageRecord {
   width: number;
   height: number;
   sizeBytes: number;
-  /** Structured ordered blocks for the AI typeset page version (Part 8). */
+  /** Structured Appendix B page returned by the v3 AI conversion pipeline (stored verbatim). */
+  structuredPage?: StructuredPage;
+  /** Legacy structured ordered blocks for older converted pages (kept for backward compatibility). */
   typedBlocks?: StudyTypedBlock[];
-  /** Which page version is active when typedBlocks exists: "original" or "typed". */
+  /** Which page version is active when typed content exists: "original" or "typed". */
   activeVersion?: "original" | "typed";
   /** Editable AI-extracted plain/markdown text saved alongside the original image. */
   typedText?: string;
@@ -161,11 +225,17 @@ export interface StudyPagesOcrDiagramSuggestion {
 }
 
 export interface StudyPagesOcrResponse {
-  blocks: StudyTypedBlock[];
+  /** New v3 structured page matching Appendix B schema. */
+  page?: StructuredPage;
+  /** Legacy blocks array (kept optional for backward compatibility). */
+  blocks?: StudyTypedBlock[];
   text: string;
   diagrams?: StudyPagesOcrDiagramSuggestion[];
   provider?: string;
   model?: string;
+  promptVersion?: string;
+  repairedCount?: number;
+  fallbackCropCount?: number;
   pass2Added?: number;
 }
 
