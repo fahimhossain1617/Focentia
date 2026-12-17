@@ -16,6 +16,7 @@ import { compressImageFile } from "../../services/indexedDBStorage";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import { getApiBaseUrl, isNativePlatform, resolveApiUrl, DEFAULT_NATIVE_API_BASE_URL } from "../../lib/backendUrl";
+import { shareLink } from "../../lib/shareLink";
 
 
 interface NoteEditorViewProps { 
@@ -284,31 +285,15 @@ export default function NoteEditorView({
         ? (getApiBaseUrl() || DEFAULT_NATIVE_API_BASE_URL)
         : (typeof window !== "undefined" ? window.location.origin : DEFAULT_NATIVE_API_BASE_URL);
       const shareUrl = data?.shareUrl || `${webOrigin}/?shared_note=${data?.shareId || 'offline'}`;
-      const shareTitle = (title && title.trim()) ? title.trim() : (state.lang === 'bn' ? "নোট" : "Untitled note");
 
-      const shareData = {
-        title: shareTitle,
-        text: state.lang === 'bn' 
-          ? `${shareTitle} - ফোসেনটিয়া নোট ও ফাইলস` 
-          : `${shareTitle} - Focentia Notes & Files`,
+      await shareLink({
+        kind: "note",
         url: shareUrl,
-      };
-
-      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        if (typeof navigator.canShare === "function" && navigator.canShare(shareData)) {
-          await navigator.share(shareData);
-        } else if (navigator.clipboard) {
-          await navigator.clipboard.writeText(shareUrl);
-          if (isMountedRef.current) {
-            showToast(state.lang === 'bn' ? "শেয়ারেবল লিংক ক্লিপবোর্ডে কপি করা হয়েছে" : "Shareable note link copied to clipboard");
-          }
-        }
-      } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-        await navigator.clipboard.writeText(shareUrl);
-        if (isMountedRef.current) {
-          showToast(state.lang === 'bn' ? "শেয়ারেবল লিংক ক্লিপবোর্ডে কপি করা হয়েছে" : "Shareable note link copied to clipboard");
-        }
-      }
+        lang: state.lang === "bn" ? "bn" : "en",
+        onCopied: (msg) => {
+          if (isMountedRef.current) showToast(msg);
+        },
+      });
     } catch (err: any) {
       if (err?.name === "AbortError" || err?.message?.includes("abort") || err?.message?.includes("cancel")) {
         return;

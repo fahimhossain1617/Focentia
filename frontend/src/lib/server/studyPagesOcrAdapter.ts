@@ -86,11 +86,35 @@ export class OcrAdapterError extends Error {
   }
 }
 
-interface ResolvedOcrConfig {
+export interface ResolvedOcrConfig {
   apiKey: string;
   provider: OcrProviderName;
   model: string;
   baseUrl?: string;
+  source: "primary_ocr" | "gemini_fallback";
+}
+
+const OCR_PRIMARY_KEY_VARS = [
+  "OCR_API_KEY",
+  "STUDY_PAGES_OCR_API_KEY",
+  "OCR_GEMINI_API_KEY",
+] as const;
+
+const GEMINI_FALLBACK_KEY_VARS = [
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GOOGLE_GENERATIVE_AI_API_KEY",
+] as const;
+
+const SERVER_REQUEST_TIMEOUT_MS = 45_000;
+const MAX_PROVIDER_ATTEMPTS = 3;
+
+function readFirstEnv(names: readonly string[], env: Record<string, string | undefined> = process.env): string {
+  for (const name of names) {
+    const val = (env[name] || "").trim();
+    if (val) return val;
+  }
+  return "";
 }
 
 function detectProviderFromKey(apiKey: string): OcrProviderName {
@@ -118,36 +142,93 @@ function defaultModelForProvider(provider: OcrProviderName): string {
   }
 }
 
-function resolveOcrConfig(): ResolvedOcrConfig {
-  // Strictly uses OCR_API_KEY only — NEVER falls back to GEMINI_API_KEY or Glory AI.
-  const apiKey = (process.env.OCR_API_KEY || "").trim();
-  if (!apiKey) {
-    throw new OcrAdapterError(
-      "Study Pages OCR service is not configured yet (OCR_API_KEY is missing on the server).",
-      503,
-      "OCR_NOT_CONFIGURED"
-    );
+/**
+ * Resolves ordered OCR provider candidates at request time:
+ * 1. Dedicated OCR key (OCR_API_KEY / STUDY_PAGES_OCR_API_KEY / OCR_GEMINI_API_KEY)
+ * 2. Automatic Gemini vision fallback (GEMINI_API_KEY / GOOGLE_API_KEY / GOOGLE_GENERATIVE_AI_API_KEY)
+ */
+export function resolveOcrCandidates(
+  env: Record<string, string | undefined> = process.env
+): ResolvedOcrConfig[] {
+  const candidates: ResolvedOcrConfig[] = [];
+
+  const primaryKey = readFirstEnv(OCR_PRIMARY_KEY_VARS, env);
+  if (primaryKey) {
+    const rawProvider = (env.OCR_PROVIDER || "").trim().toLowerCase();
+    const validProviders: OcrProviderName[] = [
+      "gemini",
+      "openai",
+      "anthropic",
+      "groq",
+      "openrouter",
+      "openai-compatible",
+    ];
+    const provider: OcrProviderName = validProviders.includes(rawProvider as OcrProviderName)
+      ? (rawProvider as OcrProviderName)
+      : detectProviderFromKey(primaryKey);
+
+    const model = (env.OCR_MODEL || "").trim() || defaultModelForProvider(provider);
+    const baseUrl = (env.OCR_BASE_URL || "").trim() || undefined;
+    candidates.push({
+      apiKey: primaryKey,
+      provider,
+      model,
+      baseUrl,
+      source: "primary_ocr",
+    });
   }
 
-  const rawProvider = (process.env.OCR_PROVIDER || "").trim().toLowerCase();
-  const validProviders: OcrProviderName[] = [
-    "gemini",
-    "openai",
-    "anthropic",
-    "groq",
-    "openrouter",
-    "openai-compatible",
-  ];
-  const provider: OcrProviderName = validProviders.includes(rawProvider as OcrProviderName)
-    ? (rawProvider as OcrProviderName)
-    : rawProvider
-    ? detectProviderFromKey(apiKey)
-    : "gemini";
+  const fallbackKey = readFirstEnv(GEMINI_FALLBACK_KEY_VARS, env);
+  if (fallbackKey) {
+    const fallbackModel =
+      (env.OCR_FALLBACK_MODEL || "").trim() ||
+      (env.GEMINI_MODEL || "").trim() ||
+      defaultModelForProvider("gemini");
+    const isDuplicate = candidates.some(
+      (c) => c.provider === "gemini" && c.apiKey === fallbackKey && c.model === fallbackModel
+    );
+    if (!isDuplicate) {
+      candidates.push({
+        apiKey: fallbackKey,
+        provider: "gemini",
+        model: fallbackModel,
+        source: "gemini_fallback",
+      });
+    }
+  }
 
-  const model = (process.env.OCR_MODEL || "").trim() || defaultModelForProvider(provider);
-  const baseUrl = (process.env.OCR_BASE_URL || "").trim() || undefined;
+  return candidates;
+}
 
-  return { apiKey, provider, model, baseUrl };
+export function isRetryableOcrStatus(status: number): boolean {
+  if (status === 400 || status === 401 || status === 403 || status === 413) return false;
+  return status === 0 || status === 408 || status === 429 || (status >= 500 && status < 600);
+}
+
+export function computeBackoffDelayMs(attempt: number, baseMs = 600, maxMs = 4000, rand = Math.random): number {
+  const exp = Math.min(maxMs, baseMs * Math.pow(2, Math.max(0, attempt - 1)));
+  const jitter = exp * 0.25 * (rand() * 2 - 1);
+  return Math.max(150, Math.round(exp + jitter));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new OcrAdapterError("Conversion timed out. Please try again.", 504, "OCR_TIMEOUT"));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 const SOLUTION_STEP_SCHEMA: Schema = {
@@ -276,7 +357,7 @@ function buildPass1Prompt(langHint: "bn" | "en" | "auto"): string {
     "   - 'equation': Standalone display equation (pure LaTeX in 'text' without '$', optional 'eqNumber', optional 'boxed').",
     "   - 'table': Structured table ('headers': [...], 'rows': [[...]]).",
     "   - 'note': Remark, tip, or conclusion callout.",
-    "   - 'figure': Hand-drawn diagram/graph ('label' + normalized 0..1 'box: { x, y, width, height }'). Do NOT try to redraw it.",
+    "   - 'figure': Hand-drawn diagram, geometric construction, chart, or graph ('label' = concise caption if present + normalized 0..1 'box: { x, y, width, height }' relative to the original image). CRITICAL FIGURE BOUNDING BOX RULES: The box MUST tightly contain the ENTIRE figure including ALL labels, vertex letters (A, B, P1, P2, A1...), arrows, dimension lines, ticks, arcs, and angle markers (e.g. 30°). NEVER clip any part of the drawing or its labels, and NEVER include neighbouring prose/text lines above or below the figure or spiral-binding holes along the page edge. Do NOT try to redraw the figure.",
     "   - 'unreadable': Truly illegible section ('text').",
     "Output strictly valid JSON matching the schema: { \"blocks\": [ ... ] }.",
   ].join("\n");
@@ -319,16 +400,25 @@ function buildDiagramRedrawPrompt(): string {
 function normalizeHttpError(status: number, fallbackMsg: string): OcrAdapterError {
   if (status === 429) {
     return new OcrAdapterError(
-      "Too many requests. Try again in a minute.",
+      "Service is busy right now. Please try again in a moment.",
       429,
       "RATE_LIMITED"
     );
   }
   if (status === 401 || status === 403) {
     return new OcrAdapterError(
-      "OCR API key authentication failed on the server. Please check OCR_API_KEY.",
+      "Could not connect to the conversion service right now. Please try again later.",
       502,
       "OCR_AUTH_FAILED"
+    );
+  }
+  if (status === 400 || status === 413) {
+    return new OcrAdapterError(
+      status === 413
+        ? "Image is too large. Please try a smaller page photo."
+        : "Invalid page image. Please try another photo.",
+      status,
+      status === 413 ? "IMAGE_TOO_LARGE" : "INVALID_IMAGE"
     );
   }
   return new OcrAdapterError(
@@ -711,28 +801,31 @@ async function callGeminiStructured(params: {
   const startedAt = Date.now();
   try {
     const ai = new GoogleGenAI({ apiKey: cfg.apiKey });
-    const response = await ai.models.generateContent({
-      model: cfg.model,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { inlineData: { mimeType, data: imageBase64 } },
-            { text: prompt },
-          ],
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: cfg.model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { inlineData: { mimeType, data: imageBase64 } },
+              { text: prompt },
+            ],
+          },
+        ],
+        config: {
+          temperature: 0,
+          maxOutputTokens,
+          ...(responseSchema
+            ? {
+                responseMimeType: "application/json",
+                responseSchema,
+              }
+            : {}),
         },
-      ],
-      config: {
-        temperature: 0,
-        maxOutputTokens,
-        ...(responseSchema
-          ? {
-              responseMimeType: "application/json",
-              responseSchema,
-            }
-          : {}),
-      },
-    });
+      }),
+      SERVER_REQUEST_TIMEOUT_MS
+    );
 
     const candidate = response.candidates?.[0];
     const finishReason = candidate?.finishReason || "UNKNOWN";
@@ -754,10 +847,12 @@ async function callGeminiStructured(params: {
 
     return text;
   } catch (err: unknown) {
+    if (err instanceof OcrAdapterError) throw err;
     const status = Number((err as { status?: number })?.status || 0);
     const msg = (err as { message?: string })?.message || "OCR provider request failed";
     console.error("[StudyPagesOCR]", {
       pass: passLabel,
+      source: cfg.source,
       status: status || 502,
       model: cfg.model,
       error: msg.slice(0, 300),
@@ -769,17 +864,20 @@ async function callGeminiStructured(params: {
     }
     if (status === 503 || /503|high demand|unavailable/i.test(msg)) {
       throw new OcrAdapterError(
-        "Too many requests. Try again in a minute.",
+        "Service is temporarily busy. Please try again.",
         503,
         "HIGH_DEMAND"
       );
+    }
+    if (status === 400 || status === 413) {
+      throw normalizeHttpError(status, msg);
     }
     if (status === 401 || status === 403 || /api.?key|permission|unauthenticated/i.test(msg)) {
       throw normalizeHttpError(401, msg);
     }
     throw new OcrAdapterError(
       "Could not process page image right now. Please try again.",
-      502,
+      status >= 500 && status < 600 ? status : 502,
       "OCR_UPSTREAM_ERROR"
     );
   }
@@ -884,57 +982,121 @@ function normalizeForDedup(b: OcrTypedBlock): string {
   return `${b.type}:${body.replace(/\s+/g, "").toLowerCase()}`;
 }
 
+async function runWithProviderFallback<T>(
+  actionName: string,
+  runner: (cfg: ResolvedOcrConfig, attempt: number) => Promise<T>
+): Promise<{ result: T; cfg: ResolvedOcrConfig }> {
+  const candidates = resolveOcrCandidates();
+  if (candidates.length === 0) {
+    console.error("[StudyPagesOCR]", {
+      action: actionName,
+      code: "OCR_NOT_CONFIGURED",
+      detail: "Neither OCR_API_KEY (nor aliases) nor GEMINI_API_KEY (nor aliases) is set.",
+    });
+    throw new OcrAdapterError(
+      "Page conversion is temporarily unavailable. Please try again later.",
+      503,
+      "OCR_NOT_CONFIGURED"
+    );
+  }
+
+  let lastErr: unknown = null;
+
+  for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+    const cfg = candidates[cIdx];
+    for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt++) {
+      try {
+        const result = await runner(cfg, attempt);
+        if (cIdx > 0) {
+          console.info("[StudyPagesOCR]", {
+            action: actionName,
+            fallbackUsed: true,
+            source: cfg.source,
+            provider: cfg.provider,
+            model: cfg.model,
+          });
+        }
+        return { result, cfg };
+      } catch (err) {
+        lastErr = err;
+        const status = err instanceof OcrAdapterError ? err.statusCode : 0;
+        const code = err instanceof OcrAdapterError ? err.code : "NETWORK_ERROR";
+
+        // Never retry clear client errors (400, 413) and never fall back on invalid client payload
+        if (status === 400 || status === 413) {
+          throw err;
+        }
+        // Auth failure on this provider: do not retry same key, break to next fallback candidate
+        if (status === 401 || status === 403 || code === "OCR_AUTH_FAILED") {
+          console.warn("[StudyPagesOCR]", {
+            action: actionName,
+            source: cfg.source,
+            provider: cfg.provider,
+            code,
+            detail: "Auth failed on provider candidate, trying fallback if available.",
+          });
+          break;
+        }
+
+        const retryable = isRetryableOcrStatus(status) || code === "OCR_PARSE_ERROR";
+        if (retryable && attempt < MAX_PROVIDER_ATTEMPTS) {
+          const delayMs = computeBackoffDelayMs(attempt);
+          await sleep(delayMs);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  throw lastErr instanceof Error
+    ? lastErr
+    : new OcrAdapterError("Could not convert page right now. Please try again.", 502, "OCR_UPSTREAM_ERROR");
+}
+
 export async function extractStudyPageText(params: {
   imageBase64: string;
   mimeType: string;
   langHint?: "bn" | "en" | "auto";
 }): Promise<OcrExtractResult> {
-  const cfg = resolveOcrConfig();
   const langHint = params.langHint || "auto";
   const pass1Prompt = buildPass1Prompt(langHint);
 
-  // Pass 1 with 1 automatic retry on transient failure
-  let pass1Blocks: OcrTypedBlock[] = [];
-  let lastErr: unknown = null;
-
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
+  const { result: pass1Blocks, cfg } = await runWithProviderFallback(
+    "extract_study_page",
+    async (candidateCfg, attempt) => {
       const raw1 =
-        cfg.provider === "gemini"
+        candidateCfg.provider === "gemini"
           ? await callGeminiStructured({
-              cfg,
+              cfg: candidateCfg,
               imageBase64: params.imageBase64,
               mimeType: params.mimeType,
               prompt: pass1Prompt,
               responseSchema: PASS1_RESPONSE_SCHEMA,
               maxOutputTokens: 8192,
-              passLabel: `pass1_attempt${attempt}`,
+              passLabel: `pass1_${candidateCfg.source}_attempt${attempt}`,
             })
-          : await callNonGeminiVision(cfg, params.imageBase64, params.mimeType, pass1Prompt, 8192);
+          : await withTimeout(
+              callNonGeminiVision(
+                candidateCfg,
+                params.imageBase64,
+                params.mimeType,
+                pass1Prompt,
+                8192
+              ),
+              SERVER_REQUEST_TIMEOUT_MS
+            );
 
       const parsed1 = parseJsonSafe(raw1);
       if (parsed1 && Array.isArray(parsed1.blocks)) {
-        pass1Blocks = sanitizeBlocks(parsed1.blocks, "p1");
-        if (pass1Blocks.length > 0) {
-          lastErr = null;
-          break;
+        const sanitized = sanitizeBlocks(parsed1.blocks, "p1");
+        if (sanitized.length > 0) {
+          return sanitized;
         }
       }
-      lastErr = new OcrAdapterError("Empty or malformed OCR JSON response.", 502, "OCR_PARSE_ERROR");
-    } catch (err) {
-      lastErr = err;
-      if (
-        err instanceof OcrAdapterError &&
-        (err.code === "RATE_LIMITED" || err.code === "OCR_AUTH_FAILED" || err.code === "OCR_NOT_CONFIGURED")
-      ) {
-        throw err;
-      }
+      throw new OcrAdapterError("Empty or malformed OCR JSON response.", 502, "OCR_PARSE_ERROR");
     }
-  }
-
-  if (pass1Blocks.length === 0 && lastErr) {
-    throw lastErr;
-  }
+  );
 
   return {
     blocks: pass1Blocks,
@@ -968,22 +1130,30 @@ export async function redrawStudyDiagram(params: {
   imageBase64: string;
   mimeType: string;
 }): Promise<DiagramRedrawResult> {
-  const cfg = resolveOcrConfig();
   const prompt = buildDiagramRedrawPrompt();
 
-  const raw =
-    cfg.provider === "gemini"
-      ? await callGeminiStructured({
-          cfg,
-          imageBase64: params.imageBase64,
-          mimeType: params.mimeType,
-          prompt,
-          maxOutputTokens: 4096,
-          passLabel: "redraw_diagram",
-        })
-      : await callNonGeminiVision(cfg, params.imageBase64, params.mimeType, prompt, 4096);
+  const { result: svg, cfg } = await runWithProviderFallback(
+    "redraw_diagram",
+    async (candidateCfg, attempt) => {
+      const raw =
+        candidateCfg.provider === "gemini"
+          ? await callGeminiStructured({
+              cfg: candidateCfg,
+              imageBase64: params.imageBase64,
+              mimeType: params.mimeType,
+              prompt,
+              maxOutputTokens: 4096,
+              passLabel: `redraw_${candidateCfg.source}_attempt${attempt}`,
+            })
+          : await withTimeout(
+              callNonGeminiVision(candidateCfg, params.imageBase64, params.mimeType, prompt, 4096),
+              SERVER_REQUEST_TIMEOUT_MS
+            );
 
-  const svg = sanitizeSvg(raw);
+      return sanitizeSvg(raw);
+    }
+  );
+
   return {
     svg,
     provider: cfg.provider,

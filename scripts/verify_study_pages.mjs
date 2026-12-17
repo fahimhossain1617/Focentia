@@ -5,18 +5,19 @@ import path from "node:path";
 const root = process.cwd();
 const frontend = path.join(root, "frontend");
 
-// 1. Verify OCR adapter strictly uses OCR_API_KEY and never reads GEMINI_API_KEY
+// 1. Verify OCR adapter reads OCR_API_KEY primary with automatic GEMINI_API_KEY fallback and Express parity
 const adapterSrc = fs.readFileSync(
   path.join(frontend, "src/lib/server/studyPagesOcrAdapter.ts"),
   "utf8"
 );
 assert.ok(
-  adapterSrc.includes("process.env.OCR_API_KEY"),
-  "OCR adapter must read process.env.OCR_API_KEY"
+  adapterSrc.includes("OCR_API_KEY") && adapterSrc.includes("GEMINI_API_KEY"),
+  "OCR adapter must read OCR_API_KEY with automatic GEMINI_API_KEY fallback"
 );
+const backendOcrRoutePath = path.join(root, "backend/src/routes/studyPagesRoutes.ts");
 assert.ok(
-  !adapterSrc.includes("process.env.GEMINI_API_KEY"),
-  "OCR adapter must NEVER fall back to GEMINI_API_KEY"
+  fs.existsSync(backendOcrRoutePath),
+  "Express backend must expose studyPagesRoutes for /api/study-pages/ocr parity"
 );
 
 // 2. Verify Study Pages stores are excluded from cloud sync_queue and included in guest migration

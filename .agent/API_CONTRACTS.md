@@ -161,8 +161,8 @@ Content-Type: application/json
 - `POST /api/ai/transcribe` -> Accepts `{ audio: base64, mimeType: string, language: string }` and returns transcribed text via Gemini multimodal audio.
 - `WS /api/ai/transcribe-stream?language=...` -> Real-time streaming WebSocket endpoint hosted by Express backend (`backend/src/services/webSocketService.ts`).
 
-### Study Pages OCR & Diagram Redraw (`OCR_API_KEY` Isolated)
-- `POST /api/study-pages/ocr` -> Stateless multimodal OCR & optional diagram SVG redraw (`mode: "ocr" | "redraw_diagram"`, `imageBase64`, `mimeType`, `langHint: "bn" | "en" | "auto"`). Uses dedicated server-only `OCR_API_KEY` + `OCR_MODEL` (Google Gemini API via `studyPagesOcrAdapter.ts`), never `GEMINI_API_KEY` or Glory AI code. Zero server-side storage of page images or OCR results.
+### Study Pages OCR & Diagram Redraw (`OCR_API_KEY` primary + `GEMINI_API_KEY` fallback)
+- `POST /api/study-pages/ocr` -> Stateless multimodal OCR & optional diagram SVG redraw (`mode: "ocr" | "redraw_diagram"`, `imageBase64`, `mimeType`, `langHint: "bn" | "en" | "auto"`). Served with parity by both Next.js (`frontend/src/app/api/study-pages/ocr/route.ts`) and Express (`backend/src/routes/studyPagesRoutes.ts`). Reads `OCR_API_KEY` (and aliases) at request time as primary and automatically falls back to `GEMINI_API_KEY` via `@google/genai` if the primary key is missing or fails; retries transient 429/5xx/timeouts with exponential backoff and jitter. Zero server-side storage of page images or OCR results.
 
 ---
 

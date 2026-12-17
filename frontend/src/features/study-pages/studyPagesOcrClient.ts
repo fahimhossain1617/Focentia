@@ -1,26 +1,21 @@
 import { resolveApiUrl } from "../../lib/backendUrl";
 import { studyPagesService } from "./studyPagesService";
+import {
+  buildFriendlyOcrError,
+  computeClientRetryDelayMs,
+  fetchJsonWithSilentRetry,
+  isClientRetryableError,
+  type OcrClientError,
+} from "./studyPagesOcrRetry";
 import type { StudyPagesOcrResponse, StudyPagesRedrawResponse } from "./types";
 
-export interface OcrClientError {
-  code: string;
-  message: string;
-  status: number;
-}
-
-function buildFriendlyError(status: number, code: string, fallback: string, lang: "en" | "bn"): string {
-  if (status === 429 || code === "RATE_LIMITED") {
-    return lang === "bn"
-      ? "অনেক বেশি অনুরোধ হয়েছে। এক মিনিট পর আবার চেষ্টা করুন।"
-      : "Too many requests. Try again in a minute.";
-  }
-  if (status === 503 || code === "OCR_NOT_CONFIGURED") {
-    return lang === "bn"
-      ? "সার্ভারে এখনো OCR API key সেট করা হয়নি।"
-      : "OCR service is not configured on the server yet (OCR_API_KEY missing).";
-  }
-  return fallback || (lang === "bn" ? "টেক্সট বের করা যায়নি। আবার চেষ্টা করুন।" : "Could not convert page right now.");
-}
+export type { OcrClientError };
+export {
+  buildFriendlyOcrError,
+  computeClientRetryDelayMs,
+  fetchJsonWithSilentRetry,
+  isClientRetryableError,
+};
 
 export async function requestStudyPageOcr(params: {
   imageDataUrl: string;
@@ -28,31 +23,16 @@ export async function requestStudyPageOcr(params: {
   userId?: string | null;
 }): Promise<StudyPagesOcrResponse> {
   const url = resolveApiUrl("/api/study-pages/ocr");
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const payload = await fetchJsonWithSilentRetry<Partial<StudyPagesOcrResponse>>(
+    url,
+    {
       mode: "ocr",
       imageBase64: params.imageDataUrl,
       mimeType: "image/jpeg",
       langHint: params.lang,
-    }),
-  });
-
-  const payload = (await res.json().catch(() => ({}))) as Partial<StudyPagesOcrResponse> & {
-    error?: string;
-    code?: string;
-  };
-
-  if (!res.ok) {
-    throw {
-      code: payload.code || "OCR_ERROR",
-      status: res.status,
-      message: buildFriendlyError(res.status, payload.code || "", payload.error || "", params.lang),
-    } as OcrClientError;
-  }
+    },
+    params.lang
+  );
 
   // Count AI conversions locally only (everything free now, no paywall, no app-side limit)
   studyPagesService.incrementLocalAiConversionCount(params.userId, 1);
@@ -73,28 +53,22 @@ export async function requestDiagramRedraw(params: {
   userId?: string | null;
 }): Promise<StudyPagesRedrawResponse> {
   const url = resolveApiUrl("/api/study-pages/ocr");
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const payload = await fetchJsonWithSilentRetry<Partial<StudyPagesRedrawResponse>>(
+    url,
+    {
       mode: "redraw_diagram",
       imageBase64: params.croppedDataUrl,
       mimeType: "image/jpeg",
-    }),
-  });
+    },
+    params.lang
+  );
 
-  const payload = (await res.json().catch(() => ({}))) as Partial<StudyPagesRedrawResponse> & {
-    error?: string;
-    code?: string;
-  };
-
-  if (!res.ok || !payload.svg) {
+  if (!payload.svg) {
     throw {
-      code: payload.code || "REDRAW_ERROR",
-      status: res.status,
-      message: buildFriendlyError(res.status, payload.code || "", payload.error || "", params.lang),
+      code: "REDRAW_ERROR",
+      status: 502,
+      retryable: true,
+      message: buildFriendlyOcrError(502, "REDRAW_ERROR", params.lang),
     } as OcrClientError;
   }
 

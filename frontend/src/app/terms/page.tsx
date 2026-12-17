@@ -2,14 +2,14 @@ import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthIcons } from "../../components/auth/AuthIcons";
+import { buildPublicMetadata } from "../../lib/siteMetadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPublicMetadata({
   title: "Terms of Service",
-  description: "Review the Terms of Service for using Focentia productivity suite and focus tools.",
-  alternates: {
-    canonical: "/terms",
-  },
-};
+  description:
+    "Review the Terms of Service for using Focentia productivity suite and focus tools.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

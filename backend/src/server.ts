@@ -16,6 +16,7 @@ import reviewRoutes from './routes/reviewRoutes';
 import supervisorRoutes from './routes/supervisorRoutes';
 import syncRoutes from './routes/syncRoutes';
 import transcribeRoutes from './routes/transcribeRoutes';
+import studyPagesRoutes from './routes/studyPagesRoutes';
 import { createServer } from 'http';
 import { setupWebSocketServer } from './services/webSocketService';
 import { startNotificationScheduler } from './services/notificationSchedulerService';
@@ -77,6 +78,7 @@ app.get('/health', (req, res) => {
 // Routes
 app.use('/api/sync', syncRoutes);
 app.use('/api/transcribe', transcribeRoutes);
+app.use('/api/study-pages', studyPagesRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/mind', mindRoutes);
 app.use('/api/diary', diaryRoutes);

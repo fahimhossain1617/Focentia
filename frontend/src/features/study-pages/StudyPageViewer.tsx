@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { isNativePlatform, resolveApiUrl } from "../../lib/backendUrl";
+import { shareLink } from "../../lib/shareLink";
 import { supabase } from "../../lib/supabaseClient";
 import { useAuth } from "../../context/AuthContext";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
@@ -46,7 +47,7 @@ import {
 import { getEffectiveScanRotation } from "./scanEnhancer";
 import CaptureReviewModal from "./CaptureReviewModal";
 import FullscreenPageReader from "./FullscreenPageReader";
-import PageParticleLoader from "./PageParticleLoader";
+import ParticleLoadingField from "./ParticleLoadingField";
 import TypedPageSheet from "./TypedPageSheet";
 import TypedBlocksEditorModal from "./TypedBlocksEditorModal";
 import { legacyTextToTypedBlocks } from "./typedPageRenderer";
@@ -126,12 +127,15 @@ export default function StudyPageViewer({
   const [convertingPageIds, setConvertingPageIds] = useState<string[]>([]);
   const [pageOcrErrors, setPageOcrErrors] = useState<Record<string, string>>({});
   const [editingTypedPage, setEditingTypedPage] = useState<StudyPageRecord | null>(null);
+  const inFlightOcrIdsRef = useRef<Set<string>>(new Set());
+  const retryOnReconnectIdsRef = useRef<Set<string>>(new Set());
 
   // Share Link popup modal (Public link vs Only me)
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareModalBusy, setShareModalBusy] = useState<"public" | "private" | null>(null);
   const [shareCopiedConfirm, setShareCopiedConfirm] = useState(false);
   const [shareModalError, setShareModalError] = useState<string | null>(null);
+  const shareInFlightRef = useRef(false);
 
   const isConvertingOcr = convertingPageIds.length > 0;
 
@@ -426,8 +430,15 @@ export default function StudyPageViewer({
     }
   };
 
-  // ── AI Typed Version: 1600px JPEG @ 0.8, parallel (concurrency=3), incremental per-page reveal ──
-  const convertSinglePage = async (p: StudyPageRecord) => {
+  // ── AI Typed Version: 2000px JPEG @ 0.85, parallel (concurrency=3), idempotent + auto-resume ──
+  const convertSinglePage = useCallback(async (p: StudyPageRecord) => {
+    // Idempotency guard: never run duplicate concurrent OCR for the same page
+    if (inFlightOcrIdsRef.current.has(p.id)) {
+      return false;
+    }
+    inFlightOcrIdsRef.current.add(p.id);
+    retryOnReconnectIdsRef.current.delete(p.id);
+
     // Clear previous error for this page and mark converting
     setPageOcrErrors((prev) => {
       if (!prev[p.id]) return prev;
@@ -437,8 +448,8 @@ export default function StudyPageViewer({
     });
 
     try {
-      // Pre-process: max 1600px long side, JPEG quality 0.8, rotation applied
-      const dataUrl = await pageBlobToRotatedJpegDataUrl(p.imageBlob, p.rotation, 1600, 0.8);
+      // Pre-process: max 2000px long side, JPEG quality 0.85, rotation applied (keeps handwriting crisp)
+      const dataUrl = await pageBlobToRotatedJpegDataUrl(p.imageBlob, p.rotation, 2000, 0.85);
       const result = await requestStudyPageOcr({
         imageDataUrl: dataUrl,
         lang,
@@ -494,19 +505,30 @@ export default function StudyPageViewer({
       );
       return true;
     } catch (err: unknown) {
+      const errObj = err as { message?: string; code?: string; retryable?: boolean };
       const errMsg =
-        String((err as { message?: string })?.message || "") ||
-        (isBn ? "টাইপড তৈরি করা যায়নি" : "Could not convert page");
+        String(errObj?.message || "") ||
+        (isBn ? "পৃষ্ঠাটি রূপান্তর করা যায়নি। আবার চেষ্টা করুন।" : "Could not convert this page right now.");
       setPageOcrErrors((prev) => ({ ...prev, [p.id]: errMsg }));
+      // Queue for automatic resume if network dropped or app was backgrounded
+      if (
+        errObj?.retryable ||
+        errObj?.code === "NETWORK_ERROR" ||
+        errObj?.code === "OCR_TIMEOUT"
+      ) {
+        retryOnReconnectIdsRef.current.add(p.id);
+      }
       return false;
     } finally {
+      inFlightOcrIdsRef.current.delete(p.id);
       setConvertingPageIds((prev) => prev.filter((id) => id !== p.id));
     }
-  };
+  }, [isBn, lang, userId]);
 
-  const runOcrForPages = async (targetList: StudyPageRecord[]) => {
-    if (targetList.length === 0) return;
-    const ids = targetList.map((p) => p.id);
+  const runOcrForPages = useCallback(async (targetList: StudyPageRecord[]) => {
+    const uniqueTargets = targetList.filter((p) => !inFlightOcrIdsRef.current.has(p.id));
+    if (uniqueTargets.length === 0) return;
+    const ids = uniqueTargets.map((p) => p.id);
     setConvertingPageIds((prev) => Array.from(new Set([...prev, ...ids])));
 
     // Process up to 3 pages in parallel for fast turnaround
@@ -515,19 +537,41 @@ export default function StudyPageViewer({
     let successCount = 0;
 
     const worker = async () => {
-      while (cursor < targetList.length) {
+      while (cursor < uniqueTargets.length) {
         const idx = cursor++;
-        const ok = await convertSinglePage(targetList[idx]);
+        const ok = await convertSinglePage(uniqueTargets[idx]);
         if (ok) successCount += 1;
       }
     };
 
-    await Promise.all(Array.from({ length: Math.min(concurrency, targetList.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(concurrency, uniqueTargets.length) }, worker));
 
-    if (successCount > 0 && successCount === targetList.length) {
+    if (successCount > 0 && successCount === uniqueTargets.length) {
       onShowToast(isBn ? "টাইপড ভার্সন তৈরি হয়েছে" : "Typed version ready", "success");
     }
-  };
+  }, [convertSinglePage, isBn, onShowToast]);
+
+  // Auto-resume pages that failed due to network drop or backgrounding when connectivity/visibility returns
+  useEffect(() => {
+    const resumePending = () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (retryOnReconnectIdsRef.current.size === 0) return;
+
+      const idsToRetry = Array.from(retryOnReconnectIdsRef.current);
+      const targets = pages.filter((p) => idsToRetry.includes(p.id));
+      if (targets.length > 0) {
+        void runOcrForPages(targets);
+      }
+    };
+
+    window.addEventListener("online", resumePending);
+    document.addEventListener("visibilitychange", resumePending);
+    return () => {
+      window.removeEventListener("online", resumePending);
+      document.removeEventListener("visibilitychange", resumePending);
+    };
+  }, [pages, runOcrForPages]);
 
   const handleChangePageVersionFromReader = useCallback(
     async (pageId: string, version: "original" | "typed") => {
@@ -603,33 +647,13 @@ export default function StudyPageViewer({
   };
 
   // ── Share Link Popup: Public link (E2EE) vs Only me (revokes public access) ──
-  const copyOrShareUrl = async (title: string, shareUrl: string): Promise<"copied" | "shared"> => {
-    // Always copy to clipboard first for instant confirmation
-    let copied = false;
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      copied = true;
-    } catch {
-      // Ignore clipboard fallback
-    }
-
-    if (isNative) {
-      try {
-        const { Share } = await import("@capacitor/share");
-        await Share.share({
-          title,
-          text: `${title}\n${shareUrl}`,
-          url: shareUrl,
-          dialogTitle: isBn ? "লিংক শেয়ার" : "Share link",
-        });
-        return "shared";
-      } catch {
-        // Fall through to clipboard confirmation
-      }
-    }
-
-    if (copied) return "copied";
-    return "copied";
+  const dispatchShareUrl = async (shareUrl: string): Promise<"copied" | "shared" | "cancelled"> => {
+    return shareLink({
+      kind: "study_note",
+      url: shareUrl,
+      lang,
+      onCopied: (msg) => onShowToast(msg, "success"),
+    });
   };
 
   const handleShareLinkMenuTap = () => {
@@ -668,18 +692,25 @@ export default function StudyPageViewer({
   );
 
   const handleSelectPublicLink = async () => {
-    if (shareModalBusy) return;
+    if (shareModalBusy || shareInFlightRef.current) return;
     setShareModalError(null);
     setShareCopiedConfirm(false);
 
     // Reuse existing active link immediately if already created
     if (hasActiveShare && note.shareUrl) {
-      await copyOrShareUrl(note.title, note.shareUrl);
-      setShareCopiedConfirm(true);
-      onShowToast(isBn ? "কপি হয়েছে" : "Link copied", "success");
+      shareInFlightRef.current = true;
+      try {
+        const outcome = await dispatchShareUrl(note.shareUrl);
+        if (outcome !== "cancelled") {
+          setShareCopiedConfirm(true);
+        }
+      } finally {
+        shareInFlightRef.current = false;
+      }
       return;
     }
 
+    shareInFlightRef.current = true;
     setShareModalBusy("public");
     try {
       const [sessionRes, encryptedBundle] = await Promise.all([
@@ -741,14 +772,16 @@ export default function StudyPageViewer({
       );
       if (updated) onNoteRenamed(updated);
 
-      await copyOrShareUrl(note.title, shareUrl);
-      setShareCopiedConfirm(true);
-      onShowToast(isBn ? "কপি হয়েছে" : "Link copied", "success");
+      const outcome = await dispatchShareUrl(shareUrl);
+      if (outcome !== "cancelled") {
+        setShareCopiedConfirm(true);
+      }
     } catch (err: unknown) {
       setShareModalError(
         (err as Error)?.message || (isBn ? "লিংক তৈরি করা যায়নি।" : "Could not create link.")
       );
     } finally {
+      shareInFlightRef.current = false;
       setShareModalBusy(null);
     }
   };
@@ -1043,8 +1076,12 @@ export default function StudyPageViewer({
                   )
                 )}
 
-                {/* Per-page Canvas Particle Loader during AI Typed conversion */}
-                <PageParticleLoader active={isPageConverting} />
+                {/* Per-page glowing dot-matrix ParticleLoadingField during AI Typed conversion */}
+                <ParticleLoadingField
+                  active={isPageConverting}
+                  label={isBn ? "রূপান্তর হচ্ছে…" : "Converting…"}
+                  roundedClassName="rounded-[16px]"
+                />
 
                 {/* Per-page OCR error overlay with Retry button */}
                 {pageError && !isPageConverting && (
@@ -1195,12 +1232,13 @@ export default function StudyPageViewer({
         />
       )}
 
-      {/* ── FULLSCREEN READER (Smooth Scroll, 3-dot Menu, Immersive Fullscreen, Annotations) ── */}
+      {/* ── FULLSCREEN READER (Smooth Scroll, Undo/Redo Toggle, 3-dot Menu, Immersive Fullscreen, Annotations) ── */}
       {readerState !== null && pages.length > 0 && (
         <FullscreenPageReader
           pages={pages}
           initialIndex={readerState.index}
           initialAnnotateOpen={readerState.openEdit}
+          convertingPageIds={convertingPageIds}
           lang={lang}
           onChangePageVersion={handleChangePageVersionFromReader}
           onSaveAnnotations={handleSaveAnnotationsFromReader}

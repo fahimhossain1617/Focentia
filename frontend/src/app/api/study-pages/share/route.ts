@@ -110,7 +110,8 @@ export async function POST(req: NextRequest) {
 
     await ensureShareBucket(admin);
 
-    const shareId = crypto.randomBytes(12).toString("base64url");
+    // 8 random bytes -> 11 compact URL-safe chars (64 bits entropy); old 16-char IDs remain valid
+    const shareId = crypto.randomBytes(8).toString("base64url");
     const storagePath = `${user.id}/${shareId}.enc`;
 
     const { error: uploadErr } = await admin.storage
