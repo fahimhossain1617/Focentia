@@ -64,6 +64,27 @@ export interface NotchStrings {
   restrictedTitle: string;
   restrictedSteps: string;
   openAppInfoBtn: string;
+
+  // New Notch Style & Side Notch strings
+  styleSectionTitle: string;
+  placementLabel: string;
+  placementTop: string;
+  placementSide: string;
+  displayStyleLabel: string;
+  displayStyleFull: string;
+  displayStyleButtonOnly: string;
+  dockSideLabel: string;
+  dockLeft: string;
+  dockRight: string;
+  sidePosTitle: string;
+  sidePosDesc: string;
+  buttonSizeTitle: string;
+  idleFadeTitle: string;
+  idleFadeDesc: string;
+  idleFadeDelayLabel: string;
+  pcPageDesc: string;
+  pcEnableDesc: string;
+  previewFadedLabel: string;
 }
 
 const EN: NotchStrings = {
@@ -132,6 +153,26 @@ const EN: NotchStrings = {
   restrictedTitle: "Setting greyed out on sideloaded install?",
   restrictedSteps: "App info > menu > Allow restricted settings",
   openAppInfoBtn: "Open App info",
+
+  styleSectionTitle: "Notch style",
+  placementLabel: "Placement",
+  placementTop: "Top notch",
+  placementSide: "Side notch",
+  displayStyleLabel: "Display style",
+  displayStyleFull: "Full",
+  displayStyleButtonOnly: "Button only",
+  dockSideLabel: "Dock side",
+  dockLeft: "Left",
+  dockRight: "Right",
+  sidePosTitle: "Vertical position",
+  sidePosDesc: "Set where the side button sits along the screen edge",
+  buttonSizeTitle: "Button size",
+  idleFadeTitle: "Fade when idle",
+  idleFadeDesc: "Reduces opacity after a few seconds so it stays out of the way",
+  idleFadeDelayLabel: "Idle fade delay",
+  pcPageDesc: "A calm glassy notch at the top center or screen edge for home, tasks, focus, and timer.",
+  pcEnableDesc: "Show the interactive notch on your desktop workspace",
+  previewFadedLabel: "Idle fade",
 };
 
 const BN: NotchStrings = {
@@ -200,6 +241,26 @@ const BN: NotchStrings = {
   restrictedTitle: "সাইডলোড ইনস্টলে সেটিংটি ধূসর (greyed out) দেখাচ্ছে?",
   restrictedSteps: "App info > মেনু (⋮) > Allow restricted settings",
   openAppInfoBtn: "App info খুলুন",
+
+  styleSectionTitle: "নচের ধরন (Notch style)",
+  placementLabel: "অবস্থান",
+  placementTop: "টপ নচ",
+  placementSide: "সাইড নচ",
+  displayStyleLabel: "প্রদর্শন ধরন",
+  displayStyleFull: "পূর্ণ (Full)",
+  displayStyleButtonOnly: "শুধু বাটন",
+  dockSideLabel: "ডক করার পাশ",
+  dockLeft: "বাম পাশ",
+  dockRight: "ডান পাশ",
+  sidePosTitle: "উপর-নিচ অবস্থান",
+  sidePosDesc: "স্ক্রিনের পাশে বাটনটি কোথায় থাকবে তা ঠিক করুন",
+  buttonSizeTitle: "বাটনের সাইজ",
+  idleFadeTitle: "নিষ্ক্রিয় থাকলে হালকা হবে",
+  idleFadeDesc: "কয়েক সেকেন্ড পর অপাসিটি কমিয়ে দেবে যাতে অন্য কাজে বিরক্ত না করে",
+  idleFadeDelayLabel: "অপাসিটি কমার সময়",
+  pcPageDesc: "ডেক্সটপের উপরে বা পাশে হোম, টাস্ক, ফোকাস ও টাইমারের মসৃণ গ্লাসি নচ।",
+  pcEnableDesc: "আপনার ডেক্সটপ ওয়ার্কস্পেসে ইন্টারেক্টিভ নচ দেখান",
+  previewFadedLabel: "হালকা অবস্থা",
 };
 
 export function getNotchStrings(lang?: string): NotchStrings {

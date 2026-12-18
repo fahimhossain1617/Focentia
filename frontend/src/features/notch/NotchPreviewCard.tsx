@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { GloryFaceSvg, type GloryFaceMood } from "./GloryFaceSvg";
 import {
   NOTCH_PILL_SPECS,
   type NotchConfig,
@@ -55,187 +56,17 @@ export function computeNotchTopInsetDp(
   return Math.max(desired, minSafeTop);
 }
 
-/**
- * SVG/CSS replica of `NotchGloryView.kt` using the exact orb gradient, specular highlight,
- * blush, eyes, iris, glints, brows, mouth, and focus progress ring.
- */
-function GloryReplicaFace({
-  sizePx,
-  accentHex,
-  isDarkSurface,
-  movementEnabled,
-  demoState,
-}: {
-  sizePx: number;
-  accentHex: string;
-  isDarkSurface: boolean;
-  movementEnabled: boolean;
-  demoState: PreviewDemoState;
-}) {
-  const [blinking, setBlinking] = useState(false);
-
-  useEffect(() => {
-    if (!movementEnabled) {
-      setBlinking(false);
-      return;
-    }
-    const id = setInterval(() => {
-      setBlinking(true);
-      setTimeout(() => setBlinking(false), 165);
-    }, 4200);
-    return () => clearInterval(id);
-  }, [movementEnabled]);
-
-  const showRing = demoState === "timer";
-  const ringStroke = Math.max(1.6, Math.min(4, sizePx * 0.085));
-  const r = showRing ? sizePx / 2 - ringStroke * 1.45 : sizePx / 2 - 1.5;
-  const cx = sizePx / 2;
-  const cy = sizePx / 2;
-  const eyeLx = cx - r * 0.33;
-  const eyeRx = cx + r * 0.33;
-  const eyeY = cy - r * 0.13;
-  const eyeW = r * 0.165;
-  const eyeH = r * 0.195 * (blinking ? 0.16 : 1);
-  const browY = eyeY - r * 0.25;
-  const bw = r * 0.15;
-  const mouthCx = cx;
-  const mouthCy = cy + r * 0.1;
-  const mw = r * 0.135;
-
-  const uid = React.useId().replace(/:/g, "");
-  const ringR = sizePx / 2 - ringStroke * 0.65;
-  const ringCirc = 2 * Math.PI * ringR;
-
-  return (
-    <svg
-      width={sizePx}
-      height={sizePx}
-      viewBox={`0 0 ${sizePx} ${sizePx}`}
-      className={`shrink-0 ${movementEnabled ? "animate-[pulse_3.8s_ease-in-out_infinite]" : ""}`}
-      style={{ overflow: "visible" }}
-    >
-      <defs>
-        <radialGradient id={`orb_${uid}`} cx="36%" cy="32%" r="72%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="42%" stopColor="#F8FAFC" />
-          <stop offset="82%" stopColor="#E2E8F0" />
-          <stop offset="100%" stopColor="#CBD5E1" />
-        </radialGradient>
-        <radialGradient id={`blush_${uid}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(255,51,102,0.52)" />
-          <stop offset="100%" stopColor="rgba(255,51,102,0)" />
-        </radialGradient>
-      </defs>
-
-      {showRing && (
-        <>
-          <circle
-            cx={cx}
-            cy={cy}
-            r={ringR}
-            fill="none"
-            stroke={isDarkSurface ? "rgba(255,255,255,0.18)" : "rgba(34,58,94,0.16)"}
-            strokeWidth={ringStroke}
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={ringR}
-            fill="none"
-            stroke={accentHex}
-            strokeWidth={ringStroke}
-            strokeLinecap="round"
-            strokeDasharray={ringCirc}
-            strokeDashoffset={ringCirc * 0.34}
-            transform={`rotate(-90 ${cx} ${cy})`}
-          />
-        </>
-      )}
-
-      {!isDarkSurface && !showRing && (
-        <circle
-          cx={cx}
-          cy={cy + 0.6}
-          r={r + 0.6}
-          fill="none"
-          stroke="rgba(30,41,59,0.17)"
-          strokeWidth={Math.max(1.2, r * 0.11)}
-        />
-      )}
-
-      <circle
-        cx={cx}
-        cy={cy}
-        r={r}
-        fill={`url(#orb_${uid})`}
-        stroke={isDarkSurface ? "rgba(148,163,184,0.38)" : "rgba(71,85,105,0.58)"}
-        strokeWidth={Math.max(1, r * 0.055)}
-      />
-
-      {/* Specular highlight */}
-      <ellipse
-        cx={cx - r * 0.38}
-        cy={cy - r * 0.48}
-        rx={r * 0.18}
-        ry={r * 0.1}
-        transform={`rotate(-28 ${cx - r * 0.38} ${cy - r * 0.48})`}
-        fill="rgba(255,255,255,0.76)"
-      />
-
-      {/* Cheek blush */}
-      <ellipse cx={cx - r * 0.57} cy={cy + r * 0.07} rx={r * 0.15} ry={r * 0.09} fill={`url(#blush_${uid})`} />
-      <ellipse cx={cx + r * 0.57} cy={cy + r * 0.07} rx={r * 0.15} ry={r * 0.09} fill={`url(#blush_${uid})`} />
-
-      {/* Brows */}
-      {demoState === "timer" ? (
-        <path
-          d={`M ${eyeLx - bw} ${browY - r * 0.01} L ${eyeLx + bw} ${browY + r * 0.03} M ${eyeRx + bw} ${browY - r * 0.01} L ${eyeRx - bw} ${browY + r * 0.03}`}
-          fill="none"
-          stroke="#334155"
-          strokeWidth={Math.max(1, r * 0.048)}
-          strokeLinecap="round"
-        />
-      ) : (
-        <path
-          d={`M ${eyeLx - bw} ${browY} Q ${eyeLx} ${browY - r * 0.09} ${eyeLx + bw} ${browY} M ${eyeRx - bw} ${browY} Q ${eyeRx} ${browY - r * 0.09} ${eyeRx + bw} ${browY}`}
-          fill="none"
-          stroke="#334155"
-          strokeWidth={Math.max(1, r * 0.048)}
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Eyes */}
-      <g>
-        <ellipse cx={eyeLx} cy={eyeY} rx={eyeW} ry={eyeH} fill="#080D1A" />
-        <ellipse cx={eyeLx} cy={eyeY + eyeH * 0.42} rx={eyeW * 0.68} ry={eyeH * 0.3} fill="rgba(2,132,199,0.45)" />
-        <circle cx={eyeLx + eyeW * 0.24} cy={eyeY - eyeH * 0.28} r={Math.max(0.9, eyeW * 0.35)} fill="#FFFFFF" />
-
-        <ellipse cx={eyeRx} cy={eyeY} rx={eyeW} ry={eyeH} fill="#080D1A" />
-        <ellipse cx={eyeRx} cy={eyeY + eyeH * 0.42} rx={eyeW * 0.68} ry={eyeH * 0.3} fill="rgba(2,132,199,0.45)" />
-        <circle cx={eyeRx + eyeW * 0.24} cy={eyeY - eyeH * 0.28} r={Math.max(0.9, eyeW * 0.35)} fill="#FFFFFF" />
-      </g>
-
-      {/* Mouth */}
-      {demoState === "side_text" ? (
-        <path
-          d={`M ${mouthCx - mw} ${mouthCy - r * 0.02} Q ${mouthCx} ${mouthCy + r * 0.19} ${mouthCx + mw} ${mouthCy - r * 0.02} Z`}
-          fill="#FF4D79"
-          stroke="#0F172A"
-          strokeWidth={Math.max(1, r * 0.048)}
-          strokeLinejoin="round"
-        />
-      ) : (
-        <path
-          d={`M ${mouthCx - mw * 0.9} ${mouthCy - r * 0.01} Q ${mouthCx} ${mouthCy + (demoState === "chip" ? r * 0.11 : r * 0.085)} ${mouthCx + mw * 0.9} ${mouthCy - r * 0.01}`}
-          fill="none"
-          stroke="#0F172A"
-          strokeWidth={Math.max(1, r * 0.048)}
-          strokeLinecap="round"
-        />
-      )}
-    </svg>
-  );
+function demoStateToMood(demoState: PreviewDemoState): GloryFaceMood {
+  switch (demoState) {
+    case "chip":
+      return "chip";
+    case "side_text":
+      return "side_text";
+    case "timer":
+      return "timer";
+    default:
+      return "idle";
+  }
 }
 
 export function NotchPreviewCard({
@@ -245,6 +76,7 @@ export function NotchPreviewCard({
   isBn,
   strings,
   displayMetrics,
+  isDesktopPreview = false,
 }: {
   config: NotchConfig;
   isDarkNotch: boolean;
@@ -252,6 +84,7 @@ export function NotchPreviewCard({
   isBn: boolean;
   strings: NotchStrings;
   displayMetrics: NotchDisplayMetrics | null;
+  isDesktopPreview?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidthPx, setContainerWidthPx] = useState(340);
@@ -309,23 +142,34 @@ export function NotchPreviewCard({
   const topOffsetPx = topInsetDp * scale;
   const statusHeightPx = m.statusBarHeightDp * scale;
 
-  // Camera cutout geometry
   const cutoutW = m.hasCutout ? Math.max(10, (m.cutoutRightDp - m.cutoutLeftDp) * scale) : 18 * scale;
   const cutoutH = m.hasCutout ? Math.max(10, (m.cutoutBottomDp - m.cutoutTopDp) * scale) : 18 * scale;
   const cutoutTop = m.hasCutout ? m.cutoutTopDp * scale : Math.max(4, (statusHeightPx - cutoutH) / 2);
   const cutoutLeft = m.hasCutout ? m.cutoutLeftDp * scale : (containerWidthPx - cutoutW) / 2;
 
-  const boxHeightPx = Math.max(96, Math.round(topOffsetPx + pillHeightPx + 24 * scale));
+  const isSide = config.placementMode === "side";
+  const isButtonOnly = config.displayStyle === "button_only";
+  const dockLeft = config.sideDock === "left";
+
+  const boxHeightPx = isSide
+    ? 148
+    : Math.max(100, Math.round(topOffsetPx + pillHeightPx + 26 * scale));
 
   const pillBg = isDarkNotch
     ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(13,20,36,0.94) 35%, rgba(13,20,36,0.95) 100%)"
     : "linear-gradient(180deg, rgba(255,255,255,0.47) 0%, rgba(224,234,246,0.94) 38%, rgba(224,234,246,0.95) 100%)";
+  const solidGlassBg = isDarkNotch ? "rgba(13,20,36,0.95)" : "rgba(224,234,246,0.95)";
   const pillBorder = isDarkNotch ? "rgba(255,255,255,0.20)" : "rgba(165,188,218,0.62)";
   const pillTextColor = isDarkNotch ? "#F5F7FA" : "#111827";
 
+  const sideBtnSize =
+    sizeKey === "low" ? 36 : sizeKey === "medium" ? 44 : sizeKey === "high" ? 48 : 40;
+  const sideTopPx = 28 + ((boxHeightPx - 36 - sideBtnSize) * config.sideVerticalPercent) / 100;
+  const mood = demoStateToMood(demoState);
+
   return (
     <div className="space-y-2.5">
-      {/* Live scaled replica of the phone top + camera cutout + exact notch pill */}
+      {/* Live scaled replica of the selected Notch mode (zero opacity flicker) */}
       <div
         ref={containerRef}
         aria-hidden="true"
@@ -347,53 +191,254 @@ export function NotchPreviewCard({
           <span>84%</span>
         </div>
 
-        {/* Realistic Camera Punch-Hole (real DisplayCutout if available) */}
-        <div
-          className="absolute rounded-full bg-black border border-white/15 shadow-inner"
-          style={{
-            left: `${cutoutLeft}px`,
-            top: `${cutoutTop}px`,
-            width: `${cutoutW}px`,
-            height: `${cutoutH}px`,
-          }}
-        />
+        {/* Camera punch-hole only for phone preview */}
+        {!isDesktopPreview && (
+          <div
+            className="absolute rounded-full bg-black border border-white/15 shadow-inner"
+            style={{
+              left: `${cutoutLeft}px`,
+              top: `${cutoutTop}px`,
+              width: `${cutoutW}px`,
+              height: `${cutoutH}px`,
+            }}
+          />
+        )}
 
-        {/* Real-dimensioned Notch Pill */}
-        <div
-          className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full shadow-lg backdrop-blur-md transition-all duration-150"
-          style={{
-            top: `${topOffsetPx}px`,
-            height: `${pillHeightPx}px`,
-            minWidth: `${pillMinWidthPx}px`,
-            paddingLeft: `${padStartPx}px`,
-            paddingRight: `${padEndPx}px`,
-            paddingTop: `${padVertPx}px`,
-            paddingBottom: `${padVertPx}px`,
-            background: pillBg,
-            border: `1px solid ${pillBorder}`,
-            color: pillTextColor,
-          }}
-        >
-          {config.showGlory && (
-            <div style={{ marginRight: hasText ? `${8 * scale}px` : 0 }}>
-              <GloryReplicaFace
-                sizePx={glorySizePx}
-                accentHex={accentHex}
-                isDarkSurface={isDarkNotch}
-                movementEnabled={config.gloryMovement}
-                demoState={demoState}
-              />
-            </div>
-          )}
-          {hasText && (
-            <span
-              className="whitespace-nowrap font-medium leading-none tracking-tight"
-              style={{ fontSize: `${fontSizePx}px` }}
+        {/* MODE A: SIDE NOTCH PREVIEW (Image 1 & 2 style) */}
+        {isSide ? (
+          <>
+            <div
+              className={`absolute flex items-center gap-2 transition-all duration-200 ${
+                dockLeft ? "flex-row" : "flex-row-reverse"
+              }`}
+              style={{
+                [dockLeft ? "left" : "right"]: 0,
+                top: `${sideTopPx}px`,
+              }}
             >
-              {pillText}
-            </span>
-          )}
-        </div>
+              {/* Docked edge-blended Glory button */}
+              <div
+                className="relative flex items-center justify-center shadow-lg"
+                style={{
+                  width: `${sideBtnSize + 4}px`,
+                  height: `${sideBtnSize}px`,
+                  background: solidGlassBg,
+                  border: `1px solid ${pillBorder}`,
+                  borderLeft: dockLeft ? "none" : `1px solid ${pillBorder}`,
+                  borderRight: dockLeft ? `1px solid ${pillBorder}` : "none",
+                  borderRadius: dockLeft ? "0 999px 999px 0" : "999px 0 0 999px",
+                }}
+              >
+                <svg
+                  width="8"
+                  height="8"
+                  viewBox="0 0 8 8"
+                  className="pointer-events-none absolute -top-[7px]"
+                  style={{ [dockLeft ? "left" : "right"]: 0 }}
+                >
+                  <path
+                    d={dockLeft ? "M0,0 Q0,8 8,8 L0,8 Z" : "M8,0 Q8,8 0,8 L8,8 Z"}
+                    fill={solidGlassBg}
+                  />
+                </svg>
+                <svg
+                  width="8"
+                  height="8"
+                  viewBox="0 0 8 8"
+                  className="pointer-events-none absolute -bottom-[7px]"
+                  style={{ [dockLeft ? "left" : "right"]: 0 }}
+                >
+                  <path
+                    d={dockLeft ? "M0,8 Q0,0 8,0 L0,0 Z" : "M8,8 Q8,0 0,0 L8,0 Z"}
+                    fill={solidGlassBg}
+                  />
+                </svg>
+                {config.showGlory && (
+                  <GloryFaceSvg
+                    sizePx={Math.round(sideBtnSize * 0.68)}
+                    accentHex={accentHex}
+                    isDarkSurface={isDarkNotch}
+                    movementEnabled={config.gloryMovement}
+                    mood={mood}
+                    showRing={demoState === "timer"}
+                  />
+                )}
+              </div>
+
+              {/* Speech-bubble popup when demoState has text */}
+              {hasText && (
+                <div
+                  className="relative px-2.5 py-1 rounded-xl text-[11px] font-medium shadow-md whitespace-nowrap"
+                  style={{
+                    background: solidGlassBg,
+                    border: `1px solid ${pillBorder}`,
+                    color: pillTextColor,
+                  }}
+                >
+                  <span
+                    style={{
+                      background: solidGlassBg,
+                      [dockLeft ? "left" : "right"]: "-4px",
+                    }}
+                    className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rotate-45"
+                  />
+                  {pillText}
+                </div>
+              )}
+            </div>
+
+            {/* Small faded resting-state indicator on opposite corner */}
+            {config.idleFadeEnabled && (
+              <div
+                className="absolute bottom-2.5 flex items-center gap-1.5 text-[10px] font-medium"
+                style={{
+                  [dockLeft ? "right" : "left"]: "12px",
+                  color: isDarkNotch ? "rgba(255,255,255,0.52)" : "rgba(51,65,85,0.65)",
+                }}
+              >
+                <span
+                  className="inline-flex items-center justify-center rounded-full"
+                  style={{
+                    width: "22px",
+                    height: "22px",
+                    background: solidGlassBg,
+                    border: `1px solid ${pillBorder}`,
+                    opacity: 0.42,
+                  }}
+                >
+                  {config.showGlory && (
+                    <GloryFaceSvg
+                      sizePx={15}
+                      accentHex={accentHex}
+                      isDarkSurface={isDarkNotch}
+                      movementEnabled={false}
+                      mood="idle"
+                    />
+                  )}
+                </span>
+                <span>
+                  {strings.previewFadedLabel} ({config.idleFadeDelaySec}s)
+                </span>
+              </div>
+            )}
+          </>
+        ) : isDesktopPreview && !isButtonOnly ? (
+          /* MODE B: PC TOP CONCAVE MACBOOK NOTCH PREVIEW (Image 3 style) */
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-start">
+            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
+              <path d="M0,0 L12,0 L12,12 C12,5.37 6.63,0 0,0 Z" fill={solidGlassBg} />
+            </svg>
+            <div
+              className="flex items-center justify-center gap-2 px-3.5 py-1.5 shadow-lg transition-all duration-150"
+              style={{
+                minWidth: hasText ? "132px" : "104px",
+                height: "32px",
+                background: solidGlassBg,
+                borderLeft: `1px solid ${pillBorder}`,
+                borderRight: `1px solid ${pillBorder}`,
+                borderBottom: `1px solid ${pillBorder}`,
+                borderRadius: "0 0 14px 14px",
+                color: pillTextColor,
+              }}
+            >
+              {config.showGlory && (
+                <GloryFaceSvg
+                  sizePx={20}
+                  accentHex={accentHex}
+                  isDarkSurface={isDarkNotch}
+                  movementEnabled={config.gloryMovement}
+                  mood={mood}
+                  showRing={demoState === "timer"}
+                />
+              )}
+              {hasText && (
+                <span className="whitespace-nowrap text-[11px] font-medium leading-none">
+                  {pillText}
+                </span>
+              )}
+            </div>
+            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
+              <path d="M12,0 L0,0 L0,12 C0,5.37 5.37,0 12,0 Z" fill={solidGlassBg} />
+            </svg>
+          </div>
+        ) : isButtonOnly ? (
+          /* MODE C: TOP BUTTON-ONLY PREVIEW */
+          <div
+            className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 transition-all duration-150"
+            style={{ top: `${topOffsetPx}px` }}
+          >
+            <div
+              className="flex items-center justify-center rounded-full shadow-lg"
+              style={{
+                width: `${sideBtnSize}px`,
+                height: `${sideBtnSize}px`,
+                background: pillBg,
+                border: `1px solid ${pillBorder}`,
+              }}
+            >
+              {config.showGlory && (
+                <GloryFaceSvg
+                  sizePx={Math.round(sideBtnSize * 0.68)}
+                  accentHex={accentHex}
+                  isDarkSurface={isDarkNotch}
+                  movementEnabled={config.gloryMovement}
+                  mood={mood}
+                  showRing={demoState === "timer"}
+                />
+              )}
+            </div>
+            {hasText && (
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[10.5px] font-medium shadow-md"
+                style={{
+                  background: solidGlassBg,
+                  border: `1px solid ${pillBorder}`,
+                  color: pillTextColor,
+                }}
+              >
+                {pillText}
+              </span>
+            )}
+          </div>
+        ) : (
+          /* MODE D: PHONE TOP NOTCH FULL PILL (exact existing behavior, zero flicker) */
+          <div
+            className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full shadow-lg backdrop-blur-md transition-all duration-150"
+            style={{
+              top: `${topOffsetPx}px`,
+              height: `${pillHeightPx}px`,
+              minWidth: `${pillMinWidthPx}px`,
+              paddingLeft: `${padStartPx}px`,
+              paddingRight: `${padEndPx}px`,
+              paddingTop: `${padVertPx}px`,
+              paddingBottom: `${padVertPx}px`,
+              background: pillBg,
+              border: `1px solid ${pillBorder}`,
+              color: pillTextColor,
+            }}
+          >
+            {config.showGlory && (
+              <div style={{ marginRight: hasText ? `${8 * scale}px` : 0 }}>
+                <GloryFaceSvg
+                  sizePx={glorySizePx}
+                  accentHex={accentHex}
+                  isDarkSurface={isDarkNotch}
+                  movementEnabled={config.gloryMovement}
+                  mood={mood}
+                  showRing={demoState === "timer"}
+                />
+              </div>
+            )}
+            {hasText && (
+              <span
+                className="whitespace-nowrap font-medium leading-none tracking-tight"
+                style={{ fontSize: `${fontSizePx}px` }}
+              >
+                {pillText}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Small demo state cycler */}

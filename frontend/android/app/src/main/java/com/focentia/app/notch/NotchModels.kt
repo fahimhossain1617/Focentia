@@ -23,6 +23,18 @@ data class NotchConfig(
     val weatherLon: Double = DEFAULT_WEATHER_LON,
     /** Optional user-chosen custom focus duration saved from the app's Focus screen (0 = none). */
     val customFocusMinutes: Int = 0,
+    /** "top" | "side" */
+    val placementMode: String = PLACEMENT_TOP,
+    /** "full" | "button_only" */
+    val displayStyle: String = STYLE_FULL,
+    /** "left" | "right" */
+    val sideDock: String = DOCK_RIGHT,
+    /** 0..100 vertical position percentage inside safe vertical bounds */
+    val sideVerticalPercent: Int = 38,
+    /** Whether Side Notch auto-fades when idle */
+    val idleFadeEnabled: Boolean = true,
+    /** Idle fade delay in seconds (8, 12, or 15; default 12) */
+    val idleFadeDelaySec: Int = 12,
 ) {
     companion object {
         const val PILL_SIZE_LOW = "low"
@@ -34,6 +46,13 @@ data class NotchConfig(
         const val APPEARANCE_FOLLOW = "follow"
         const val APPEARANCE_LIGHT = "light"
         const val APPEARANCE_DARK = "dark"
+        const val PLACEMENT_TOP = "top"
+        const val PLACEMENT_SIDE = "side"
+        const val STYLE_FULL = "full"
+        const val STYLE_BUTTON_ONLY = "button_only"
+        const val DOCK_LEFT = "left"
+        const val DOCK_RIGHT = "right"
+        const val DEFAULT_IDLE_FADE_DELAY_SEC = 12
         const val DEFAULT_WEATHER_CITY = "Dhaka"
         const val DEFAULT_WEATHER_LAT = 23.8103
         const val DEFAULT_WEATHER_LON = 90.4125
@@ -231,6 +250,12 @@ object NotchJsonCodec {
         if (!cfg.weatherLat.isNaN()) put("weatherLat", cfg.weatherLat)
         if (!cfg.weatherLon.isNaN()) put("weatherLon", cfg.weatherLon)
         put("customFocusMinutes", cfg.customFocusMinutes.coerceIn(0, 720))
+        put("placementMode", sanitizePlacementMode(cfg.placementMode))
+        put("displayStyle", sanitizeDisplayStyle(cfg.displayStyle))
+        put("sideDock", sanitizeSideDock(cfg.sideDock))
+        put("sideVerticalPercent", cfg.sideVerticalPercent.coerceIn(0, 100))
+        put("idleFadeEnabled", cfg.idleFadeEnabled)
+        put("idleFadeDelaySec", sanitizeIdleFadeDelaySec(cfg.idleFadeDelaySec))
     }
 
     fun configFromJson(obj: JSONObject): NotchConfig {
@@ -255,7 +280,34 @@ object NotchJsonCodec {
             weatherLat = if (lat.isNaN()) NotchConfig.DEFAULT_WEATHER_LAT else lat,
             weatherLon = if (lon.isNaN()) NotchConfig.DEFAULT_WEATHER_LON else lon,
             customFocusMinutes = obj.optInt("customFocusMinutes", 0).coerceIn(0, 720),
+            placementMode = sanitizePlacementMode(obj.optString("placementMode", NotchConfig.PLACEMENT_TOP)),
+            displayStyle = sanitizeDisplayStyle(obj.optString("displayStyle", NotchConfig.STYLE_FULL)),
+            sideDock = sanitizeSideDock(obj.optString("sideDock", NotchConfig.DOCK_RIGHT)),
+            sideVerticalPercent = obj.optInt("sideVerticalPercent", 38).coerceIn(0, 100),
+            idleFadeEnabled = obj.optBoolean("idleFadeEnabled", true),
+            idleFadeDelaySec = sanitizeIdleFadeDelaySec(obj.optInt("idleFadeDelaySec", NotchConfig.DEFAULT_IDLE_FADE_DELAY_SEC)),
         )
+    }
+
+    fun sanitizePlacementMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.PLACEMENT_SIDE -> NotchConfig.PLACEMENT_SIDE
+        else -> NotchConfig.PLACEMENT_TOP
+    }
+
+    fun sanitizeDisplayStyle(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.STYLE_BUTTON_ONLY -> NotchConfig.STYLE_BUTTON_ONLY
+        else -> NotchConfig.STYLE_FULL
+    }
+
+    fun sanitizeSideDock(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.DOCK_LEFT -> NotchConfig.DOCK_LEFT
+        else -> NotchConfig.DOCK_RIGHT
+    }
+
+    fun sanitizeIdleFadeDelaySec(raw: Int): Int = when (raw) {
+        8 -> 8
+        15 -> 15
+        else -> 12
     }
 
     fun sanitizePillSize(raw: String?): String = when (raw?.trim()?.lowercase()) {

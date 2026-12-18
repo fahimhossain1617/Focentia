@@ -1,6 +1,10 @@
 export type NotchPillSize = "low" | "small" | "medium" | "high" | "large";
 export type NotchThemeMode = "light" | "dark";
 export type NotchAppearanceMode = "follow" | "light" | "dark";
+export type NotchPlacementMode = "top" | "side";
+export type NotchDisplayStyle = "full" | "button_only";
+export type NotchSideDock = "left" | "right";
+export type NotchIdleFadeDelaySec = 8 | 12 | 15;
 
 export interface NotchPillSpec {
   heightDp: number;
@@ -85,6 +89,13 @@ export interface NotchConfig {
   weatherLat?: number;
   weatherLon?: number;
   customFocusMinutes: number;
+  placementMode: NotchPlacementMode;
+  displayStyle: NotchDisplayStyle;
+  sideDock: NotchSideDock;
+  /** 0..100 vertical position percentage inside safe vertical bounds */
+  sideVerticalPercent: number;
+  idleFadeEnabled: boolean;
+  idleFadeDelaySec: NotchIdleFadeDelaySec;
 }
 
 export type NotchMode =
@@ -174,6 +185,12 @@ export function createDefaultNotchConfig(): NotchConfig {
     weatherLat: 23.8103,
     weatherLon: 90.4125,
     customFocusMinutes: 0,
+    placementMode: "top",
+    displayStyle: "full",
+    sideDock: "right",
+    sideVerticalPercent: 38,
+    idleFadeEnabled: true,
+    idleFadeDelaySec: 12,
   };
 }
 
