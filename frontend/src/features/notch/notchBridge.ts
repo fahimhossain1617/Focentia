@@ -3,8 +3,12 @@ import { MediaNotch } from "@/plugins/media-notch";
 import {
   createDefaultNotchConfig,
   createDefaultNotchFocusState,
+  NOTCH_DEFAULT_SIZE_DP,
+  NOTCH_MAX_SIZE_DP,
+  NOTCH_MIN_SIZE_DP,
   type NotchActionItem,
   type NotchAppearanceMode,
+  type NotchBallEdge,
   type NotchConfig,
   type NotchDisplayMetrics,
   type NotchFocusState,
@@ -22,28 +26,69 @@ const WEB_NOTCH_CONFIG_STORAGE_KEY = "focentia_web_notch_config_v1";
 export const WEB_NOTCH_CONFIG_EVENT = "focentia:web_notch_config_changed";
 export const WEB_NOTCH_PREVIEW_EVENT = "focentia:web_notch_preview";
 
-export function sanitizeNotchConfig(raw: Partial<NotchConfig> | null | undefined): NotchConfig {
+function migrateLegacySizeScale(raw: Record<string, unknown>): number {
+  const explicit = Number(raw.sizeScale);
+  if (Number.isFinite(explicit) && explicit >= NOTCH_MIN_SIZE_DP && explicit <= NOTCH_MAX_SIZE_DP) {
+    return Math.round(explicit);
+  }
+  const legacyPill = typeof raw.pillSize === "string" ? raw.pillSize.trim().toLowerCase() : "";
+  switch (legacyPill) {
+    case "low":
+      return 42;
+    case "medium":
+      return 54;
+    case "high":
+    case "large":
+      return 60;
+    default:
+      return NOTCH_DEFAULT_SIZE_DP;
+  }
+}
+
+function migrateBallEdge(raw: Record<string, unknown>): NotchBallEdge {
+  const edge = typeof raw.ballEdge === "string" ? raw.ballEdge.trim().toLowerCase() : "";
+  if (edge === "left" || edge === "right" || edge === "top" || edge === "bottom") {
+    return edge;
+  }
+  const legacyDock = typeof raw.sideDock === "string" ? raw.sideDock.trim().toLowerCase() : "";
+  return legacyDock === "left" ? "left" : "right";
+}
+
+export function sanitizeNotchConfig(raw: Partial<NotchConfig> | Record<string, unknown> | null | undefined): NotchConfig {
   const def = createDefaultNotchConfig();
-  const c = raw || {};
-  const delayRaw = Number(c.idleFadeDelaySec);
-  const idleFadeDelaySec: 8 | 12 | 15 =
-    delayRaw === 8 ? 8 : delayRaw === 15 ? 15 : 12;
-  const pctRaw = Number(c.sideVerticalPercent);
-  const sideVerticalPercent = Number.isFinite(pctRaw)
-    ? Math.max(0, Math.min(100, Math.round(pctRaw)))
-    : def.sideVerticalPercent;
+  const c = (raw || {}) as Record<string, unknown>;
+  const rawOffset =
+    c.ballOffsetPercent !== undefined ? Number(c.ballOffsetPercent) : Number(c.sideVerticalPercent);
+  const ballOffsetPercent = Number.isFinite(rawOffset)
+    ? Math.max(0, Math.min(100, Math.round(rawOffset)))
+    : def.ballOffsetPercent;
+
+  const appearanceRaw = typeof c.appearanceMode === "string" ? c.appearanceMode : "follow";
+  const appearanceMode: NotchAppearanceMode =
+    appearanceRaw === "light" || appearanceRaw === "dark" ? appearanceRaw : "follow";
 
   return {
-    ...def,
-    ...c,
-    appearanceMode:
-      c.appearanceMode === "light" || c.appearanceMode === "dark" ? c.appearanceMode : "follow",
+    enabled: Boolean(c.enabled),
+    // Permanently ON per v2 brief (ignore any legacy stored false)
+    showGlory: true,
+    gloryMovement: true,
+    showTasks: true,
+    showFocusTimer: true,
+    language: c.language === "bn" ? "bn" : "en",
+    accentHex: typeof c.accentHex === "string" && /^#[0-9a-fA-F]{6}$/.test(c.accentHex) ? c.accentHex : def.accentHex,
+    themeMode: c.themeMode === "dark" ? "dark" : "light",
+    appearanceMode,
+    sizeScale: migrateLegacySizeScale(c),
+    weatherCity: typeof c.weatherCity === "string" ? c.weatherCity.trim() : def.weatherCity,
+    weatherLat: typeof c.weatherLat === "number" && Number.isFinite(c.weatherLat) ? c.weatherLat : def.weatherLat,
+    weatherLon: typeof c.weatherLon === "number" && Number.isFinite(c.weatherLon) ? c.weatherLon : def.weatherLon,
+    customFocusMinutes:
+      typeof c.customFocusMinutes === "number" && Number.isFinite(c.customFocusMinutes)
+        ? Math.max(0, Math.min(720, Math.round(c.customFocusMinutes)))
+        : 0,
     placementMode: c.placementMode === "side" ? "side" : "top",
-    displayStyle: c.displayStyle === "button_only" ? "button_only" : "full",
-    sideDock: c.sideDock === "left" ? "left" : "right",
-    sideVerticalPercent,
-    idleFadeEnabled: typeof c.idleFadeEnabled === "boolean" ? c.idleFadeEnabled : true,
-    idleFadeDelaySec,
+    ballEdge: migrateBallEdge(c),
+    ballOffsetPercent,
   };
 }
 

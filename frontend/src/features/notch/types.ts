@@ -2,9 +2,17 @@ export type NotchPillSize = "low" | "small" | "medium" | "high" | "large";
 export type NotchThemeMode = "light" | "dark";
 export type NotchAppearanceMode = "follow" | "light" | "dark";
 export type NotchPlacementMode = "top" | "side";
-export type NotchDisplayStyle = "full" | "button_only";
-export type NotchSideDock = "left" | "right";
-export type NotchIdleFadeDelaySec = 8 | 12 | 15;
+export type NotchBallEdge = "left" | "right" | "top" | "bottom";
+
+export const NOTCH_MIN_SIZE_DP = 40;
+export const NOTCH_DEFAULT_SIZE_DP = 48;
+export const NOTCH_MAX_SIZE_DP = 64;
+export const NOTCH_IDLE_FADE_MS = 10_000;
+
+export function notchScaleFromSizeDp(sizeDp: number): number {
+  const clamped = Math.max(NOTCH_MIN_SIZE_DP, Math.min(NOTCH_MAX_SIZE_DP, sizeDp));
+  return clamped / NOTCH_DEFAULT_SIZE_DP;
+}
 
 export interface NotchPillSpec {
   heightDp: number;
@@ -75,27 +83,29 @@ export interface NotchDisplayMetrics {
 
 export interface NotchConfig {
   enabled: boolean;
+  /** Always true (permanently enabled per v2 spec) */
   showGlory: boolean;
+  /** Always true (permanently enabled per v2 spec) */
   gloryMovement: boolean;
+  /** Always true (permanently enabled per v2 spec) */
   showTasks: boolean;
+  /** Always true (permanently enabled per v2 spec) */
   showFocusTimer: boolean;
-  verticalOffsetDp: number;
   language: "en" | "bn";
   accentHex: string;
   themeMode: NotchThemeMode;
   appearanceMode: NotchAppearanceMode;
-  pillSize: NotchPillSize;
+  /** Shared continuous size value (40..64 dp for side ball; top notch scales proportionally by sizeScale/48) */
+  sizeScale: number;
   weatherCity: string;
   weatherLat?: number;
   weatherLon?: number;
   customFocusMinutes: number;
   placementMode: NotchPlacementMode;
-  displayStyle: NotchDisplayStyle;
-  sideDock: NotchSideDock;
-  /** 0..100 vertical position percentage inside safe vertical bounds */
-  sideVerticalPercent: number;
-  idleFadeEnabled: boolean;
-  idleFadeDelaySec: NotchIdleFadeDelaySec;
+  /** Internal persisted edge for Side Ball (never shown in Settings UI) */
+  ballEdge: NotchBallEdge;
+  /** Internal persisted 0..100 position along the docked edge */
+  ballOffsetPercent: number;
 }
 
 export type NotchMode =
@@ -175,22 +185,18 @@ export function createDefaultNotchConfig(): NotchConfig {
     gloryMovement: true,
     showTasks: true,
     showFocusTimer: true,
-    verticalOffsetDp: 4,
     language: "en",
     accentHex: "#5B8DEF",
     themeMode: "light",
     appearanceMode: "follow",
-    pillSize: "small",
+    sizeScale: NOTCH_DEFAULT_SIZE_DP,
     weatherCity: "Dhaka",
     weatherLat: 23.8103,
     weatherLon: 90.4125,
     customFocusMinutes: 0,
     placementMode: "top",
-    displayStyle: "full",
-    sideDock: "right",
-    sideVerticalPercent: 38,
-    idleFadeEnabled: true,
-    idleFadeDelaySec: 12,
+    ballEdge: "right",
+    ballOffsetPercent: 38,
   };
 }
 

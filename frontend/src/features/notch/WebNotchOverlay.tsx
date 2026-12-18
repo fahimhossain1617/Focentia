@@ -2,17 +2,23 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
+  Brain,
+  Calendar,
   Check,
-  Clock,
+  CloudSun,
   ExternalLink,
+  FileText,
+  GraduationCap,
   Home,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  ShieldBan,
+  Sparkles,
   Target,
   Timer,
-  X,
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
@@ -26,21 +32,36 @@ import {
   WEB_NOTCH_CONFIG_EVENT,
   WEB_NOTCH_PREVIEW_EVENT,
 } from "./notchBridge";
-import type { NotchConfig } from "./types";
+import {
+  NOTCH_IDLE_FADE_MS,
+  notchScaleFromSizeDp,
+  type NotchBallEdge,
+  type NotchConfig,
+} from "./types";
+import {
+  fetchWebWeather,
+  formatWeatherCondition,
+  loadCachedWebWeather,
+  localizeDigits,
+  type WebWeatherSnapshot,
+} from "./weatherClient";
 
 type NotchTab = "home" | "focus" | "timer";
 
+const EASE_CURVE = "cubic-bezier(0.4, 0, 0.2, 1)";
+const EDGE_MARGIN_PX = 4;
+
 const DAILY_MOTIVATIONS_EN = [
+  "Your time matters. You don't have to be available every moment.",
   "One calm block at a time.",
   "Protect your focus, finish what matters.",
   "Small steady steps beat rushing.",
-  "Stay present for the next 25 minutes.",
 ];
 const DAILY_MOTIVATIONS_BN = [
+  "তোমার সময় মূল্যবান। সবসময় সবার জন্য উপস্থিত থাকতে হবে না।",
   "একবারে একটি শান্ত ফোকাস সেশন।",
   "মনোযোগ ধরে রাখো, জরুরি কাজটা শেষ করো।",
   "ধীর স্থির অগ্রগতিই সবচেয়ে বড় শক্তি।",
-  "পরের ২৫ মিনিট শুধু এই কাজে থাকো।",
 ];
 
 const GLORY_GENTLE_MESSAGES_EN = [
@@ -56,38 +77,116 @@ const GLORY_GENTLE_MESSAGES_BN = [
   "আজকের একটি ছোট কাজ শেষ করো।",
 ];
 
-function formatClock(date: Date, isBn: boolean): { time: string; period: string; dateStr: string } {
+function formatHomeDateInfo(date: Date, isBn: boolean) {
   const h24 = date.getHours();
   const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
   const mins = String(date.getMinutes()).padStart(2, "0");
-  const period = h24 >= 12 ? (isBn ? "অপরাহ্ণ" : "PM") : (isBn ? "পূর্বাহ্ণ" : "AM");
+  const period = h24 >= 12 ? (isBn ? "PM" : "PM") : isBn ? "AM" : "AM";
+  const dayPeriod =
+    h24 < 5
+      ? isBn
+        ? "রাত"
+        : "Night"
+      : h24 < 12
+        ? isBn
+          ? "সকাল"
+          : "Morning"
+        : h24 < 17
+          ? isBn
+            ? "দুপুর"
+            : "Afternoon"
+          : h24 < 20
+            ? isBn
+              ? "সন্ধ্যা"
+              : "Evening"
+            : isBn
+              ? "রাত"
+              : "Night";
   const dateStr = date.toLocaleDateString(isBn ? "bn-BD" : "en-US", {
-    weekday: "short",
+    weekday: "long",
     month: "short",
     day: "numeric",
   });
-  return { time: `${h12}:${mins}`, period, dateStr };
+  return {
+    clock: localizeDigits(`${h12}:${mins}`, isBn),
+    period,
+    dateLine: `${dayPeriod} · ${dateStr}`,
+  };
 }
 
-function formatMmSs(totalSec: number): string {
+function formatMmSs(totalSec: number, isBn: boolean): string {
   const s = Math.max(0, Math.floor(totalSec));
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
   const ss = String(s % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
+  return localizeDigits(`${mm}:${ss}`, isBn);
 }
 
-function buttonSizePxForPreset(size: string | undefined): number {
-  switch ((size || "").toLowerCase()) {
-    case "low":
-      return 42;
-    case "medium":
-      return 50;
-    case "high":
-    case "large":
-      return 54;
+function resolveBallPosition(
+  edge: NotchBallEdge,
+  offsetPercent: number,
+  ballSize: number,
+  vw: number,
+  vh: number
+): { x: number; y: number } {
+  const minX = EDGE_MARGIN_PX;
+  const maxX = Math.max(minX, vw - EDGE_MARGIN_PX - ballSize);
+  const minY = 56;
+  const maxY = Math.max(minY, vh - 24 - ballSize);
+  const p = Math.max(0, Math.min(100, offsetPercent)) / 100;
+  switch (edge) {
+    case "left":
+      return { x: minX, y: Math.round(minY + (maxY - minY) * p) };
+    case "top":
+      return { x: Math.round(minX + (maxX - minX) * p), y: minY };
+    case "bottom":
+      return { x: Math.round(minX + (maxX - minX) * p), y: maxY };
     default:
-      return 46;
+      return { x: maxX, y: Math.round(minY + (maxY - minY) * p) };
   }
+}
+
+function resolveNearestEdge(
+  x: number,
+  y: number,
+  ballSize: number,
+  vw: number,
+  vh: number
+): { edge: NotchBallEdge; offsetPercent: number } {
+  const minX = EDGE_MARGIN_PX;
+  const maxX = Math.max(minX, vw - EDGE_MARGIN_PX - ballSize);
+  const minY = 56;
+  const maxY = Math.max(minY, vh - 24 - ballSize);
+  const cx = Math.max(minX, Math.min(maxX, x));
+  const cy = Math.max(minY, Math.min(maxY, y));
+
+  const dLeft = Math.abs(cx - minX);
+  const dRight = Math.abs(maxX - cx);
+  const dTop = Math.abs(cy - minY);
+  const dBottom = Math.abs(maxY - cy);
+  const minDist = Math.min(dLeft, dRight, dTop, dBottom);
+
+  if (minDist === dLeft) {
+    return {
+      edge: "left",
+      offsetPercent: Math.round(((cy - minY) / Math.max(1, maxY - minY)) * 100),
+    };
+  }
+  if (minDist === dRight) {
+    return {
+      edge: "right",
+      offsetPercent: Math.round(((cy - minY) / Math.max(1, maxY - minY)) * 100),
+    };
+  }
+  if (minDist === dTop) {
+    return {
+      edge: "top",
+      offsetPercent: Math.round(((cx - minX) / Math.max(1, maxX - minX)) * 100),
+    };
+  }
+  return {
+    edge: "bottom",
+    offsetPercent: Math.round(((cx - minX) / Math.max(1, maxX - minX)) * 100),
+  };
 }
 
 export function WebNotchOverlay() {
@@ -96,13 +195,15 @@ export function WebNotchOverlay() {
   const isAndroid = isAndroidNotchSupported();
 
   const [mounted, setMounted] = useState(false);
+  const [viewport, setViewport] = useState({ w: 1280, h: 800 });
   const [config, setConfig] = useState<NotchConfig>(() => loadWebNotchConfig());
   const [expanded, setExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<NotchTab>("home");
   const [now, setNow] = useState<Date>(() => new Date());
   const [previewHighlight, setPreviewHighlight] = useState(false);
+  const [weather, setWeather] = useState<WebWeatherSnapshot | null>(null);
 
-  // Local quick timer/focus state inside PC notch
+  // Quick Focus & Timer state inside PC notch
   const [focusPresetMin, setFocusPresetMin] = useState(25);
   const [focusRunning, setFocusRunning] = useState(false);
   const [focusRemainingSec, setFocusRemainingSec] = useState(25 * 60);
@@ -112,14 +213,14 @@ export function WebNotchOverlay() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSec, setTimerSec] = useState(10 * 60);
 
-  // Add task inline popup
+  // Inline add-task popup
   const [addTaskOpen, setAddTaskOpen] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
 
-  // Glory collapsed message bubble
+  // Glory collapsed message
   const [activeMessage, setActiveMessage] = useState<{ text: string; mood: GloryFaceMood } | null>(null);
 
-  // Side notch drag & idle auto-fade
+  // Side Ball drag & fixed 10s idle auto-fade
   const [isDragging, setIsDragging] = useState(false);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const [isFaded, setIsFaded] = useState(false);
@@ -139,8 +240,35 @@ export function WebNotchOverlay() {
 
   useEffect(() => {
     setMounted(true);
-    setConfig(loadWebNotchConfig());
+    const loaded = loadWebNotchConfig();
+    setConfig(loaded);
+    const updateVp = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    updateVp();
+    window.addEventListener("resize", updateVp);
+    return () => window.removeEventListener("resize", updateVp);
   }, []);
+
+  // Fetch & refresh MET Norway weather via server-side /api/weather whenever saved city changes or panel opens
+  useEffect(() => {
+    if (isAndroid || !mounted) return;
+    const city = config.weatherCity?.trim();
+    if (!city) {
+      setWeather(null);
+      return;
+    }
+    const cached = loadCachedWebWeather(city);
+    if (cached) {
+      setWeather(cached);
+      return;
+    }
+    let cancelled = false;
+    void fetchWebWeather(city, config.weatherLat, config.weatherLon).then((snap) => {
+      if (!cancelled && snap) setWeather(snap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAndroid, mounted, config.weatherCity, config.weatherLat, config.weatherLon, expanded]);
 
   // Listen to live config & preview events from NotchSettingsPage
   useEffect(() => {
@@ -159,7 +287,8 @@ export function WebNotchOverlay() {
         text: isBn ? "Focentia নচ প্রিভিউ!" : "Focentia Notch preview!",
         mood: "happy",
       });
-      setTimeout(() => {
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      msgTimerRef.current = setTimeout(() => {
         setPreviewHighlight(false);
         setActiveMessage(null);
       }, ms);
@@ -172,7 +301,7 @@ export function WebNotchOverlay() {
     };
   }, [isAndroid, isBn]);
 
-  // Clock + running focus/timer tick (1s only when mounted)
+  // Clock + active focus/timer tick
   useEffect(() => {
     if (isAndroid || !mounted) return;
     const id = setInterval(() => {
@@ -210,7 +339,7 @@ export function WebNotchOverlay() {
     return () => clearInterval(id);
   }, [isAndroid, mounted, focusRunning, focusPresetMin, timerRunning, timerMode, timerPresetMin, isBn]);
 
-  // Periodic gentle Glory tip/message (every 90s when collapsed & idle)
+  // Periodic gentle Glory message (same 6s hold)
   useEffect(() => {
     if (isAndroid || !mounted || !config.enabled) return;
     let idx = 0;
@@ -222,7 +351,7 @@ export function WebNotchOverlay() {
       setActiveMessage({ text, mood: idx % 2 === 0 ? "caring" : "side_text" });
       setIsFaded(false);
       if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
-      msgTimerRef.current = setTimeout(() => setActiveMessage(null), 5500);
+      msgTimerRef.current = setTimeout(() => setActiveMessage(null), 6000);
     }, 90_000);
     return () => {
       clearInterval(id);
@@ -230,13 +359,12 @@ export function WebNotchOverlay() {
     };
   }, [isAndroid, mounted, config.enabled, expanded, isDragging, isBn]);
 
-  // Auto-fade idle timer for Side Notch
+  // Fixed 10-second silent idle auto-fade for Side Ball (Section 6.2 & 8)
   const resetFadeTimer = useCallback(() => {
     if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
     setIsFaded(false);
     if (
       config.placementMode !== "side" ||
-      !config.idleFadeEnabled ||
       expanded ||
       isDragging ||
       isHovered ||
@@ -244,19 +372,10 @@ export function WebNotchOverlay() {
     ) {
       return;
     }
-    const delayMs = (config.idleFadeDelaySec || 12) * 1000;
     fadeTimerRef.current = setTimeout(() => {
       setIsFaded(true);
-    }, delayMs);
-  }, [
-    config.placementMode,
-    config.idleFadeEnabled,
-    config.idleFadeDelaySec,
-    expanded,
-    isDragging,
-    isHovered,
-    activeMessage,
-  ]);
+    }, NOTCH_IDLE_FADE_MS);
+  }, [config.placementMode, expanded, isDragging, isHovered, activeMessage]);
 
   useEffect(() => {
     resetFadeTimer();
@@ -265,7 +384,7 @@ export function WebNotchOverlay() {
     };
   }, [resetFadeTimer]);
 
-  // Close on click outside or Escape
+  // Close on click outside or Escape (no cross button per Image 7)
   useEffect(() => {
     if (!expanded) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -298,27 +417,37 @@ export function WebNotchOverlay() {
   const isDark = effectiveTheme === "dark";
   const accentHex = readLiveAccentHex(state.theme?.mode);
   const isSide = config.placementMode === "side";
-  const isButtonOnly = config.displayStyle === "button_only";
-  const dockLeft = config.sideDock === "left";
+  const sizeScale = config.sizeScale || 48;
+  const scaleFactor = notchScaleFromSizeDp(sizeScale);
 
-  const glassSurface = isDark
-    ? "rgba(11, 17, 30, 0.94)"
-    : "rgba(228, 237, 248, 0.93)";
+  // Real translucent glassmorphism matching Image 7 (dark glass vs blue-tinted light glass)
+  const panelGlassBg = isDark
+    ? "rgba(13, 20, 36, 0.84)"
+    : "rgba(224, 235, 248, 0.82)";
+  const railGlassBg = isDark
+    ? "rgba(255, 255, 255, 0.04)"
+    : "rgba(34, 58, 94, 0.06)";
+  const innerCardBg = isDark
+    ? "rgba(255, 255, 255, 0.065)"
+    : "rgba(255, 255, 255, 0.56)";
   const glassBorder = isDark
-    ? "rgba(255, 255, 255, 0.16)"
-    : "rgba(148, 175, 210, 0.58)";
-  const textPrimary = isDark ? "#F8FAFC" : "#0F172A";
+    ? "rgba(255, 255, 255, 0.14)"
+    : "rgba(148, 175, 210, 0.55)";
+  const ballGlassBg = isDark
+    ? "rgba(13, 20, 36, 0.88)"
+    : "rgba(224, 235, 248, 0.88)";
+  const textPrimary = isDark ? "#F5F7FA" : "#0F172A";
   const textSecondary = isDark ? "#94A3B8" : "#475569";
-  const softTint = isDark ? "rgba(148, 163, 255, 0.11)" : "rgba(34, 58, 94, 0.08)";
+  const textMuted = isDark ? "#64748B" : "#64748B";
 
-  const { time: clockDigits, period: clockPeriod, dateStr } = formatClock(now, isBn);
+  const { clock: clockDigits, period: clockPeriod, dateLine } = formatHomeDateInfo(now, isBn);
   const dayIndex = now.getDate() % DAILY_MOTIVATIONS_EN.length;
   const dailyMotivation = isBn ? DAILY_MOTIVATIONS_BN[dayIndex] : DAILY_MOTIVATIONS_EN[dayIndex];
 
   const activeTimerText = focusRunning
-    ? formatMmSs(focusRemainingSec)
+    ? formatMmSs(focusRemainingSec, isBn)
     : timerRunning
-      ? formatMmSs(timerSec)
+      ? formatMmSs(timerSec, isBn)
       : "";
 
   const currentMood: GloryFaceMood = activeMessage
@@ -350,106 +479,85 @@ export function WebNotchOverlay() {
     });
     setNewTaskTitle("");
     setAddTaskOpen(false);
-    setActiveMessage({ text: isBn ? "টাস্ক যোগ হয়েছে!" : "Task added!", mood: "happy" });
-    setTimeout(() => setActiveMessage(null), 2600);
   };
 
-  const handleSidePointerDown = (e: React.PointerEvent) => {
-    if (!isSide || expanded) return;
-    const btnSize = buttonSizePxForPreset(config.pillSize);
-    const vh = window.innerHeight;
-    const minY = 64;
-    const maxY = Math.max(minY, vh - 96 - btnSize);
-    const currentY = minY + ((maxY - minY) * config.sideVerticalPercent) / 100;
-    const currentX = dockLeft ? 0 : window.innerWidth - btnSize;
+  // =========================================================================
+  // SHARED IMAGE 7 OPENED PANEL (used identically by PC Top Notch & PC Side Ball)
+  // =========================================================================
+  const quickAccessItems = [
+    { route: "planner", label: isBn ? "প্ল্যানার" : "Planner", Icon: Calendar },
+    { route: "tasks", label: isBn ? "নোটস" : "Notes", Icon: FileText },
+    { route: "mind", label: isBn ? "মাইন্ড" : "Mind", Icon: Brain },
+    { route: "diary", label: isBn ? "ডায়েরি" : "Diary", Icon: BookOpen },
+    { route: "learning", label: isBn ? "লার্ন" : "Learn", Icon: GraduationCap },
+    { route: "ai-agent", label: "Glory", Icon: Sparkles },
+    { route: "focus", label: isBn ? "ব্লক" : "Block", Icon: ShieldBan },
+  ];
 
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: currentX,
-      origY: currentY,
-      moved: false,
-    };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
+  const renderImage7Panel = () => (
+    <div
+      style={{
+        width: "min(450px, calc(100vw - 24px))",
+        background: panelGlassBg,
+        border: `1px solid ${glassBorder}`,
+        backdropFilter: "blur(26px) saturate(165%)",
+        WebkitBackdropFilter: "blur(26px) saturate(165%)",
+        boxShadow: isDark
+          ? "0 20px 50px rgba(0, 0, 0, 0.45)"
+          : "0 18px 44px rgba(15, 23, 42, 0.16)",
+        borderRadius: "24px",
+        transition: `transform 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+      }}
+      className="flex overflow-hidden select-none"
+    >
+      {/* Left Vertical Rail: icon-only tabs (Home, Focus, Timer), NO Glory face */}
+      <div
+        style={{ background: railGlassBg }}
+        className="w-[50px] shrink-0 flex flex-col items-center py-3 gap-1.5"
+      >
+        {(
+          [
+            ["home", Home, isBn ? "হোম" : "Home"],
+            ["focus", Target, isBn ? "ফোকাস" : "Focus"],
+            ["timer", Timer, isBn ? "টাইমার" : "Timer"],
+          ] as const
+        ).map(([tabKey, IconComp, label]) => {
+          const active = activeTab === tabKey;
+          return (
+            <button
+              key={tabKey}
+              type="button"
+              aria-label={label}
+              onClick={() => setActiveTab(tabKey)}
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
+              style={{
+                background: active ? `${accentHex}28` : "transparent",
+                color: active ? accentHex : textSecondary,
+              }}
+            >
+              <IconComp size={17} />
+            </button>
+          );
+        })}
+      </div>
 
-  const handleSidePointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-    if (!d.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
-      d.moved = true;
-      setIsDragging(true);
-      setIsFaded(false);
-    }
-    if (d.moved) {
-      const btnSize = buttonSizePxForPreset(config.pillSize);
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      const minY = 64;
-      const maxY = Math.max(minY, vh - 96 - btnSize);
-      const nextX = Math.max(0, Math.min(vw - btnSize, d.origX + dx));
-      const nextY = Math.max(minY, Math.min(maxY, d.origY + dy));
-      setDragPos({ x: nextX, y: nextY });
-    }
-  };
-
-  const handleSidePointerUp = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    dragRef.current = null;
-    if (!d) return;
-    if (d.moved) {
-      const btnSize = buttonSizePxForPreset(config.pillSize);
-      const vh = window.innerHeight;
-      const vw = window.innerWidth;
-      const minY = 64;
-      const maxY = Math.max(minY, vh - 96 - btnSize);
-      const finalX = dragPos ? dragPos.x : d.origX;
-      const finalY = dragPos ? dragPos.y : d.origY;
-      const nextDock = finalX + btnSize / 2 < vw / 2 ? "left" : "right";
-      const nextPercent = Math.max(
-        0,
-        Math.min(100, Math.round(((finalY - minY) / Math.max(1, maxY - minY)) * 100))
-      );
-      const updated: NotchConfig = {
-        ...config,
-        sideDock: nextDock,
-        sideVerticalPercent: nextPercent,
-      };
-      setConfig(updated);
-      saveWebNotchConfig(updated);
-      setDragPos(null);
-      setIsDragging(false);
-    } else {
-      setExpanded(true);
-    }
-    try {
-      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-  };
-
-  // Shared inner tab content (Home / Focus / Timer) reused by BOTH Top Notch & Side Notch
-  const renderPanelContent = () => (
-    <div className="flex flex-col gap-2.5 min-w-0 flex-1">
-      {/* Header row */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold tracking-wide" style={{ color: textSecondary }}>
-          {activeTab === "home"
-            ? isBn
-              ? "হোম"
-              : "Home"
-            : activeTab === "focus"
+      {/* Main Panel Column */}
+      <div className="flex-1 min-w-0 p-3.5 flex flex-col gap-3">
+        {/* Header: tab title left, single small open-in-app icon right (NO cross button, NO Glory face) */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold" style={{ color: textSecondary }}>
+            {activeTab === "home"
               ? isBn
-                ? "ফোকাস"
-                : "Focus"
-              : isBn
-                ? "টাইমার"
-                : "Timer"}
-        </span>
-        <div className="flex items-center gap-1">
+                ? "হোম"
+                : "Home"
+              : activeTab === "focus"
+                ? isBn
+                  ? "ফোকাস"
+                  : "Focus"
+                : isBn
+                  ? "টাইমার"
+                  : "Timer"}
+          </span>
           <button
             type="button"
             title={isBn ? "অ্যাপে খুলুন" : "Open in app"}
@@ -458,73 +566,79 @@ export function WebNotchOverlay() {
               navigateTo(activeTab === "home" ? "today" : "focus");
             }}
             className="w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            style={{ background: softTint, color: textSecondary }}
+            style={{ background: innerCardBg, color: textSecondary }}
           >
             <ExternalLink size={13} />
           </button>
-          <button
-            type="button"
-            title={isBn ? "বন্ধ করুন" : "Close"}
-            onClick={() => setExpanded(false)}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer"
-            style={{ background: softTint, color: textSecondary }}
-          >
-            <X size={13} />
-          </button>
         </div>
-      </div>
 
-      {/* Active tab body */}
-      {activeTab === "home" && (
-        <div className="space-y-2.5">
-          {/* Clock + Weather city */}
-          <div className="flex items-end justify-between gap-2">
-            <div>
-              <div className="flex items-baseline gap-1">
-                <span className="text-2xl font-bold leading-none" style={{ color: textPrimary }}>
-                  {clockDigits}
-                </span>
-                <span className="text-[11px] font-medium" style={{ color: textSecondary }}>
-                  {clockPeriod}
-                </span>
+        {/* HOME TAB (exact Image 7 layout & order) */}
+        {activeTab === "home" && (
+          <div className="space-y-3">
+            {/* 1. Big Clock + AM/PM + Date line (left) + Live MET Norway Weather (right) */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className="text-[32px] font-bold leading-none tracking-tight tabular-nums"
+                    style={{ color: textPrimary }}
+                  >
+                    {clockDigits}
+                  </span>
+                  <span className="text-xs font-medium" style={{ color: textSecondary }}>
+                    {clockPeriod}
+                  </span>
+                </div>
+                <p className="text-[11.5px] mt-1 truncate" style={{ color: textSecondary }}>
+                  {dateLine}
+                </p>
               </div>
-              <p className="text-[11px] mt-0.5" style={{ color: textSecondary }}>
-                {dateStr}
-              </p>
+
+              {/* Weather block on the right */}
+              {weather?.valid ? (
+                <div className="text-right shrink-0">
+                  <div className="inline-flex items-center gap-1 justify-end">
+                    <CloudSun size={14} style={{ color: accentHex }} />
+                    <span className="text-xs font-semibold" style={{ color: textPrimary }}>
+                      {localizeDigits(`${weather.tempC}°`, isBn)}{" "}
+                      {formatWeatherCondition(weather.symbolCode, weather.tempC, isBn)}
+                    </span>
+                  </div>
+                  <p className="text-[10.5px] mt-0.5 truncate max-w-[110px]" style={{ color: textSecondary }}>
+                    {weather.city}
+                  </p>
+                </div>
+              ) : config.weatherCity ? (
+                <div className="text-right shrink-0">
+                  <p className="text-[11px]" style={{ color: textMuted }}>
+                    {config.weatherCity}
+                  </p>
+                </div>
+              ) : null}
             </div>
-            {config.weatherCity && (
-              <span
-                className="text-[11px] px-2.5 py-1 rounded-full font-medium"
-                style={{ background: softTint, color: textSecondary }}
-              >
-                {config.weatherCity}
-              </span>
-            )}
-          </div>
 
-          {/* Daily Motivation */}
-          <div
-            className="px-3 py-2 rounded-2xl text-xs font-medium leading-relaxed"
-            style={{ background: softTint, color: textPrimary }}
-          >
-            {dailyMotivation}
-          </div>
+            {/* 2. Daily motivation card */}
+            <div
+              className="px-3.5 py-2.5 rounded-2xl text-[13px] font-medium leading-snug"
+              style={{ background: innerCardBg, color: textPrimary }}
+            >
+              {dailyMotivation}
+            </div>
 
-          {/* Today's Tasks */}
-          {config.showTasks && (
-            <div className="space-y-1.5">
+            {/* 3. Today's tasks + round plus button */}
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold" style={{ color: textSecondary }}>
-                  {isBn ? "আজকের কাজ" : "Today's Tasks"} ({todayTasks.filter((t) => !t.completed).length})
+                <span className="text-[11.5px] font-semibold" style={{ color: textSecondary }}>
+                  {isBn ? "আজকের কাজ" : "Today's tasks"}
                 </span>
                 <button
                   type="button"
                   onClick={() => setAddTaskOpen((v) => !v)}
-                  className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
-                  style={{ background: accentHex, color: "#fff" }}
+                  className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                  style={{ background: `${accentHex}24`, color: accentHex }}
                   aria-label={isBn ? "কাজ যোগ করুন" : "Add task"}
                 >
-                  <Plus size={13} />
+                  <Plus size={14} />
                 </button>
               </div>
 
@@ -534,18 +648,18 @@ export function WebNotchOverlay() {
                     type="text"
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
-                    placeholder={isBn ? "নতুন কাজ..." : "New task..."}
+                    placeholder={isBn ? "নতুন কাজ লিখুন..." : "Add a task..."}
                     autoFocus
-                    className="flex-1 px-2.5 py-1.5 rounded-xl text-xs outline-none"
+                    className="flex-1 px-3 py-1.5 rounded-xl text-xs outline-none"
                     style={{
-                      background: softTint,
+                      background: innerCardBg,
                       color: textPrimary,
                       border: `1px solid ${glassBorder}`,
                     }}
                   />
                   <button
                     type="submit"
-                    className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
                     style={{ background: accentHex }}
                   >
                     {isBn ? "যোগ" : "Add"}
@@ -553,13 +667,23 @@ export function WebNotchOverlay() {
                 </form>
               )}
 
-              <div className="max-h-28 overflow-y-auto space-y-1 pr-0.5">
-                {todayTasks.length === 0 ? (
-                  <p className="text-[11px] py-1.5 text-center" style={{ color: textSecondary }}>
-                    {isBn ? "আজকের কোনো কাজ নেই" : "No tasks for today"}
-                  </p>
-                ) : (
-                  todayTasks.slice(0, 4).map((t) => {
+              {todayTasks.length === 0 ? (
+                <div
+                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-xs"
+                  style={{ background: innerCardBg, color: textSecondary }}
+                >
+                  <GloryFaceSvg
+                    sizePx={22}
+                    accentHex={accentHex}
+                    isDarkSurface={isDark}
+                    movementEnabled={false}
+                    mood="idle"
+                  />
+                  <span>{isBn ? "সব কাজ শেষ — শান্ত থাকুন" : "All clear — enjoy the calm"}</span>
+                </div>
+              ) : (
+                <div className="max-h-28 overflow-y-auto space-y-1.5 pr-0.5">
+                  {todayTasks.slice(0, 4).map((t) => {
                     const done = Boolean(t.completed || t.status === "completed");
                     return (
                       <button
@@ -571,8 +695,8 @@ export function WebNotchOverlay() {
                             status: !done ? "completed" : "not_started",
                           })
                         }
-                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs transition-colors cursor-pointer"
-                        style={{ background: softTint, color: textPrimary }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer"
+                        style={{ background: innerCardBg, color: textPrimary }}
                       >
                         <span
                           className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
@@ -588,214 +712,308 @@ export function WebNotchOverlay() {
                         </span>
                       </button>
                     );
-                  })
-                )}
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 4. Quick access grid (exact 7 items matching Image 7) */}
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold" style={{ color: textMuted }}>
+                {isBn ? "দ্রুত প্রবেশ" : "Quick access"}
+              </span>
+              <div className="grid grid-cols-4 gap-1.5">
+                {quickAccessItems.map(({ route, label, Icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      setExpanded(false);
+                      navigateTo(route);
+                    }}
+                    className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl transition-colors cursor-pointer"
+                    style={{ background: innerCardBg, color: textSecondary }}
+                  >
+                    <Icon size={15} style={{ color: textPrimary }} />
+                    <span className="text-[10px] font-medium truncate max-w-full">{label}</span>
+                  </button>
+                ))}
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Quick Access */}
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {(
-              [
-                ["planner", isBn ? "প্ল্যানার" : "Planner"],
-                ["focus", isBn ? "ফোকাস" : "Focus"],
-                ["ai-agent", "Glory AI"],
-              ] as const
-            ).map(([route, label]) => (
-              <button
-                key={route}
-                type="button"
-                onClick={() => {
-                  setExpanded(false);
-                  navigateTo(route);
-                }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer"
-                style={{ background: softTint, color: textPrimary }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "focus" && config.showFocusTimer && (
-        <div className="space-y-3 text-center py-1">
-          <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
-            {formatMmSs(focusRemainingSec)}
-          </div>
-          <div className="flex justify-center gap-1.5">
-            {[15, 25, 45, 60].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setFocusPresetMin(m);
-                  if (!focusRunning) setFocusRemainingSec(m * 60);
-                }}
-                className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
-                style={{
-                  background: focusPresetMin === m ? accentHex : softTint,
-                  color: focusPresetMin === m ? "#fff" : textSecondary,
-                }}
-              >
-                {m}m
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!focusRunning) {
-                  startFocusSession(
-                    isBn ? "ফোকাস সেশন" : "Focus Session",
-                    "",
-                    undefined,
-                    focusPresetMin
-                  );
-                }
-                setFocusRunning((r) => !r);
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
-              style={{ background: accentHex }}
-            >
-              {focusRunning ? <Pause size={13} /> : <Play size={13} />}
-              {focusRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFocusRunning(false);
-                setFocusRemainingSec(focusPresetMin * 60);
-              }}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-              style={{ background: softTint, color: textSecondary }}
-              aria-label="Reset focus"
-            >
-              <RotateCcw size={13} />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {activeTab === "timer" && config.showFocusTimer && (
-        <div className="space-y-3 text-center py-1">
-          <div className="inline-flex p-0.5 rounded-full" style={{ background: softTint }}>
-            {(["countdown", "stopwatch"] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => {
-                  setTimerRunning(false);
-                  setTimerMode(mode);
-                  setTimerSec(mode === "countdown" ? timerPresetMin * 60 : 0);
-                }}
-                className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
-                style={{
-                  background: timerMode === mode ? accentHex : "transparent",
-                  color: timerMode === mode ? "#fff" : textSecondary,
-                }}
-              >
-                {mode === "countdown"
-                  ? isBn
-                    ? "কাউন্টডাউন"
-                    : "Countdown"
-                  : isBn
-                    ? "স্টপওয়াচ"
-                    : "Stopwatch"}
-              </button>
-            ))}
-          </div>
-          <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
-            {formatMmSs(timerSec)}
-          </div>
-          {timerMode === "countdown" && (
+        {/* FOCUS TAB */}
+        {activeTab === "focus" && (
+          <div className="space-y-3 text-center py-2">
+            <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
+              {formatMmSs(focusRemainingSec, isBn)}
+            </div>
             <div className="flex justify-center gap-1.5">
-              {[5, 10, 15, 30].map((m) => (
+              {[15, 25, 45, 60].map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => {
-                    setTimerPresetMin(m);
-                    if (!timerRunning) setTimerSec(m * 60);
+                    setFocusPresetMin(m);
+                    if (!focusRunning) setFocusRemainingSec(m * 60);
                   }}
                   className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                   style={{
-                    background: timerPresetMin === m ? accentHex : softTint,
-                    color: timerPresetMin === m ? "#fff" : textSecondary,
+                    background: focusPresetMin === m ? accentHex : innerCardBg,
+                    color: focusPresetMin === m ? "#fff" : textSecondary,
                   }}
                 >
-                  {m}m
+                  {localizeDigits(`${m}m`, isBn)}
                 </button>
               ))}
             </div>
-          )}
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTimerRunning((r) => !r)}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
-              style={{ background: accentHex }}
-            >
-              {timerRunning ? <Pause size={13} /> : <Play size={13} />}
-              {timerRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTimerRunning(false);
-                setTimerSec(timerMode === "countdown" ? timerPresetMin * 60 : 0);
-              }}
-              className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-              style={{ background: softTint, color: textSecondary }}
-              aria-label="Reset timer"
-            >
-              <RotateCcw size={13} />
-            </button>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!focusRunning) {
+                    startFocusSession(
+                      isBn ? "ফোকাস সেশন" : "Focus Session",
+                      "",
+                      undefined,
+                      focusPresetMin
+                    );
+                  }
+                  setFocusRunning((r) => !r);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                style={{ background: accentHex }}
+              >
+                {focusRunning ? <Pause size={13} /> : <Play size={13} />}
+                {focusRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusRunning(false);
+                  setFocusRemainingSec(focusPresetMin * 60);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ background: innerCardBg, color: textSecondary }}
+                aria-label="Reset focus"
+              >
+                <RotateCcw size={13} />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* TIMER TAB */}
+        {activeTab === "timer" && (
+          <div className="space-y-3 text-center py-2">
+            <div className="inline-flex p-0.5 rounded-full" style={{ background: innerCardBg }}>
+              {(["countdown", "stopwatch"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerMode(mode);
+                    setTimerSec(mode === "countdown" ? timerPresetMin * 60 : 0);
+                  }}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: timerMode === mode ? accentHex : "transparent",
+                    color: timerMode === mode ? "#fff" : textSecondary,
+                  }}
+                >
+                  {mode === "countdown"
+                    ? isBn
+                      ? "কাউন্টডাউন"
+                      : "Countdown"
+                    : isBn
+                      ? "স্টপওয়াচ"
+                      : "Stopwatch"}
+                </button>
+              ))}
+            </div>
+            <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
+              {formatMmSs(timerSec, isBn)}
+            </div>
+            {timerMode === "countdown" && (
+              <div className="flex justify-center gap-1.5">
+                {[5, 10, 15, 30].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setTimerPresetMin(m);
+                      if (!timerRunning) setTimerSec(m * 60);
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                    style={{
+                      background: timerPresetMin === m ? accentHex : innerCardBg,
+                      color: timerPresetMin === m ? "#fff" : textSecondary,
+                    }}
+                  >
+                    {localizeDigits(`${m}m`, isBn)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTimerRunning((r) => !r)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                style={{ background: accentHex }}
+              >
+                {timerRunning ? <Pause size={13} /> : <Play size={13} />}
+                {timerRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setTimerSec(timerMode === "countdown" ? timerPresetMin * 60 : 0);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ background: innerCardBg, color: textSecondary }}
+                aria-label="Reset timer"
+              >
+                <RotateCcw size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 
   // =========================================================================
-  // RENDER 1: PC SIDE NOTCH (Image 1 + Image 2 style)
+  // RENDER 1: PC SIDE BALL (Perfect round circle, 4-edge snap, lengthwise message pill)
   // =========================================================================
   if (isSide) {
-    const btnSize = buttonSizePxForPreset(config.pillSize);
-    const glorySize = Math.round(btnSize * 0.68);
-    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-    const minY = 64;
-    const maxY = Math.max(minY, vh - 96 - btnSize);
-    const dockedY = minY + ((maxY - minY) * config.sideVerticalPercent) / 100;
+    const ballSize = sizeScale; // 40..64 px
+    const glorySize = Math.round(ballSize * 0.72);
+    const docked = resolveBallPosition(
+      config.ballEdge,
+      config.ballOffsetPercent,
+      ballSize,
+      viewport.w,
+      viewport.h
+    );
+    const growLeft =
+      config.ballEdge === "right" ||
+      ((config.ballEdge === "top" || config.ballEdge === "bottom") &&
+        config.ballOffsetPercent > 50);
 
-    const sideContainerStyle: React.CSSProperties = dragPos
+    const handleSidePointerDown = (e: React.PointerEvent) => {
+      if (expanded) return;
+      dragRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: docked.x,
+        origY: docked.y,
+        moved: false,
+      };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    };
+
+    const handleSidePointerMove = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (!d.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+        d.moved = true;
+        setIsDragging(true);
+        setIsFaded(false);
+      }
+      if (d.moved) {
+        const minX = EDGE_MARGIN_PX;
+        const maxX = Math.max(minX, viewport.w - EDGE_MARGIN_PX - ballSize);
+        const minY = 56;
+        const maxY = Math.max(minY, viewport.h - 24 - ballSize);
+        setDragPos({
+          x: Math.max(minX, Math.min(maxX, d.origX + dx)),
+          y: Math.max(minY, Math.min(maxY, d.origY + dy)),
+        });
+      }
+    };
+
+    const handleSidePointerUp = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d) return;
+      if (d.moved) {
+        const fx = dragPos ? dragPos.x : d.origX;
+        const fy = dragPos ? dragPos.y : d.origY;
+        const snapped = resolveNearestEdge(fx, fy, ballSize, viewport.w, viewport.h);
+        const updated: NotchConfig = {
+          ...config,
+          ballEdge: snapped.edge,
+          ballOffsetPercent: snapped.offsetPercent,
+        };
+        setConfig(updated);
+        saveWebNotchConfig(updated);
+        setDragPos(null);
+        setIsDragging(false);
+      } else {
+        setExpanded(true);
+      }
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    };
+
+    const ballText = !isDragging ? activeMessage?.text || activeTimerText : "";
+    const isStretched = Boolean(ballText);
+
+    // Position opened panel safely inside viewport away from the ball's edge
+    const panelW = Math.min(450, viewport.w - 24);
+    const panelLeft =
+      config.ballEdge === "left"
+        ? 12
+        : config.ballEdge === "right"
+          ? Math.max(12, viewport.w - panelW - 12)
+          : Math.max(12, Math.min(viewport.w - panelW - 12, docked.x - panelW / 2 + ballSize / 2));
+    const panelTop = Math.max(56, Math.min(viewport.h - 390, docked.y));
+
+    const collapsedPosStyle: React.CSSProperties = dragPos
       ? {
           position: "fixed",
           left: `${dragPos.x}px`,
           top: `${dragPos.y}px`,
           zIndex: 70,
         }
-      : {
-          position: "fixed",
-          [dockLeft ? "left" : "right"]: 0,
-          top: `${expanded ? Math.max(60, Math.min(vh - 340, dockedY - 36)) : dockedY}px`,
-          zIndex: 70,
-          transition: isDragging
-            ? "none"
-            : "top 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 300ms ease, transform 300ms ease",
-        };
-
-    const restingTransform = isFaded
-      ? `translateX(${dockLeft ? "-5px" : "5px"}) scale(0.92)`
-      : "translateX(0) scale(1)";
+      : growLeft && config.ballEdge === "right"
+        ? {
+            position: "fixed",
+            right: `${EDGE_MARGIN_PX}px`,
+            top: `${docked.y}px`,
+            zIndex: 70,
+            transition: `top 280ms ${EASE_CURVE}, right 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+          }
+        : {
+            position: "fixed",
+            left: `${docked.x}px`,
+            top: `${docked.y}px`,
+            zIndex: 70,
+            transition: `left 280ms ${EASE_CURVE}, top 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+          };
 
     return (
       <div
         ref={containerRef}
-        style={sideContainerStyle}
+        style={
+          expanded
+            ? {
+                position: "fixed",
+                left: `${panelLeft}px`,
+                top: `${panelTop}px`,
+                zIndex: 70,
+              }
+            : collapsedPosStyle
+        }
         onMouseEnter={() => {
           setIsHovered(true);
           setIsFaded(false);
@@ -803,200 +1021,66 @@ export function WebNotchOverlay() {
         onMouseLeave={() => setIsHovered(false)}
       >
         {!expanded ? (
+          /* Perfect round Glory ball that stretches lengthwise into a rounded pill for messages */
           <div
-            className={`flex items-center ${dockLeft ? "flex-row" : "flex-row-reverse"} gap-2`}
+            role="button"
+            tabIndex={0}
+            aria-label="Focentia Side Notch"
+            onPointerDown={handleSidePointerDown}
+            onPointerMove={handleSidePointerMove}
+            onPointerUp={handleSidePointerUp}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") setExpanded(true);
+            }}
+            style={{
+              minWidth: `${ballSize}px`,
+              minHeight: `${ballSize}px`,
+              maxWidth: "min(360px, 75vw)",
+              paddingLeft: isStretched ? "10px" : "0px",
+              paddingRight: isStretched ? "10px" : "0px",
+              paddingTop: "4px",
+              paddingBottom: "4px",
+              background: ballGlassBg,
+              border: `1px solid ${glassBorder}`,
+              borderRadius: "999px",
+              backdropFilter: "blur(20px) saturate(160%)",
+              WebkitBackdropFilter: "blur(20px) saturate(160%)",
+              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.18)",
+              opacity: isFaded && !isStretched ? 0.4 : 1,
+              transition: `opacity 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
+            }}
+            className={`flex items-center justify-center gap-2 cursor-grab active:cursor-grabbing select-none ${
+              growLeft && isStretched ? "flex-row-reverse" : "flex-row"
+            }`}
           >
-            {/* Docked edge button with concave curve transitions */}
-            <div
-              role="button"
-              tabIndex={0}
-              aria-label="Focentia Side Notch"
-              onPointerDown={handleSidePointerDown}
-              onPointerMove={handleSidePointerMove}
-              onPointerUp={handleSidePointerUp}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setExpanded(true);
-              }}
-              style={{
-                width: `${btnSize + 4}px`,
-                height: `${btnSize}px`,
-                background: glassSurface,
-                border: `1px solid ${glassBorder}`,
-                borderLeft: dockLeft ? "none" : `1px solid ${glassBorder}`,
-                borderRight: dockLeft ? `1px solid ${glassBorder}` : "none",
-                borderRadius: dockLeft ? "0 999px 999px 0" : "999px 0 0 999px",
-                backdropFilter: "blur(18px)",
-                WebkitBackdropFilter: "blur(18px)",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
-                opacity: isFaded ? 0.42 : 1,
-                transform: restingTransform,
-                transition: "opacity 300ms ease, transform 300ms ease",
-              }}
-              className="relative flex items-center justify-center cursor-grab active:cursor-grabbing select-none"
-            >
-              {/* Top & bottom concave edge flares */}
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 10 10"
-                className="pointer-events-none absolute -top-[9px]"
-                style={{ [dockLeft ? "left" : "right"]: 0 }}
+            <GloryFaceSvg
+              sizePx={glorySize}
+              accentHex={accentHex}
+              isDarkSurface={isDark}
+              movementEnabled={true}
+              mood={currentMood}
+              showRing={focusRunning}
+              progressFraction={focusProgress}
+              resting={isFaded}
+            />
+            {isStretched && (
+              <span
+                className="text-xs font-medium leading-snug line-clamp-2"
+                style={{ color: textPrimary }}
               >
-                <path
-                  d={dockLeft ? "M0,0 Q0,10 10,10 L0,10 Z" : "M10,0 Q10,10 0,10 L10,10 Z"}
-                  fill={glassSurface}
-                />
-              </svg>
-              <svg
-                width="10"
-                height="10"
-                viewBox="0 0 10 10"
-                className="pointer-events-none absolute -bottom-[9px]"
-                style={{ [dockLeft ? "left" : "right"]: 0 }}
-              >
-                <path
-                  d={dockLeft ? "M0,10 Q0,0 10,0 L0,0 Z" : "M10,10 Q10,0 0,0 L10,0 Z"}
-                  fill={glassSurface}
-                />
-              </svg>
-
-              {config.showGlory ? (
-                <GloryFaceSvg
-                  sizePx={glorySize}
-                  accentHex={accentHex}
-                  isDarkSurface={isDark}
-                  movementEnabled={config.gloryMovement}
-                  mood={currentMood}
-                  showRing={focusRunning}
-                  progressFraction={focusProgress}
-                  resting={isFaded}
-                />
-              ) : (
-                <Clock size={18} style={{ color: textPrimary }} />
-              )}
-            </div>
-
-            {/* Speech-bubble popup for Glory messages (Image 2 style) */}
-            {activeMessage && !isDragging && (
-              <div
-                onClick={() => setExpanded(true)}
-                style={{
-                  background: glassSurface,
-                  border: `1px solid ${glassBorder}`,
-                  color: textPrimary,
-                  backdropFilter: "blur(18px)",
-                  WebkitBackdropFilter: "blur(18px)",
-                  boxShadow: "0 10px 28px rgba(0,0,0,0.28)",
-                  maxWidth: "min(280px, 70vw)",
-                }}
-                className="relative px-3.5 py-2 rounded-2xl text-xs font-medium leading-snug cursor-pointer animate-[fadeIn_220ms_ease-out]"
-              >
-                {/* Small pointer toward the docked button */}
-                <span
-                  aria-hidden="true"
-                  style={{
-                    background: glassSurface,
-                    borderLeft: dockLeft ? `1px solid ${glassBorder}` : "none",
-                    borderBottom: dockLeft ? `1px solid ${glassBorder}` : "none",
-                    borderRight: !dockLeft ? `1px solid ${glassBorder}` : "none",
-                    borderTop: !dockLeft ? `1px solid ${glassBorder}` : "none",
-                    [dockLeft ? "left" : "right"]: "-5px",
-                  }}
-                  className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rotate-45"
-                />
-                <span className="line-clamp-3">{activeMessage.text}</span>
-              </div>
+                {ballText}
+              </span>
             )}
           </div>
         ) : (
-          /* Expanded Vertical Side Panel (Image 1 vertical edge rail + Image 2 glass card) */
-          <div
-            className={`flex items-start ${dockLeft ? "flex-row" : "flex-row-reverse"} gap-2.5`}
-          >
-            {/* Edge-docked vertical rail capsule */}
-            <div
-              style={{
-                background: glassSurface,
-                border: `1px solid ${glassBorder}`,
-                borderLeft: dockLeft ? "none" : `1px solid ${glassBorder}`,
-                borderRight: dockLeft ? `1px solid ${glassBorder}` : "none",
-                borderRadius: dockLeft ? "0 24px 24px 0" : "24px 0 0 24px",
-                backdropFilter: "blur(20px)",
-                WebkitBackdropFilter: "blur(20px)",
-                boxShadow: "0 14px 36px rgba(0,0,0,0.28)",
-              }}
-              className="flex flex-col items-center gap-2 py-3 px-2"
-            >
-              {config.showGlory && (
-                <button
-                  type="button"
-                  onClick={() => setExpanded(false)}
-                  title={isBn ? "বন্ধ করুন" : "Collapse"}
-                  className="p-1 rounded-full cursor-pointer hover:scale-105 transition-transform"
-                >
-                  <GloryFaceSvg
-                    sizePx={30}
-                    accentHex={accentHex}
-                    isDarkSurface={isDark}
-                    movementEnabled={config.gloryMovement}
-                    mood={currentMood}
-                    showRing={focusRunning}
-                    progressFraction={focusProgress}
-                  />
-                </button>
-              )}
-              {(
-                [
-                  ["home", Home, isBn ? "হোম" : "Home"],
-                  ...(config.showFocusTimer
-                    ? ([
-                        ["focus", Target, isBn ? "ফোকাস" : "Focus"],
-                        ["timer", Timer, isBn ? "টাইমার" : "Timer"],
-                      ] as const)
-                    : []),
-                ] as const
-              ).map(([tabKey, IconComp, label]) => {
-                const active = activeTab === tabKey;
-                return (
-                  <button
-                    key={tabKey}
-                    type="button"
-                    aria-label={label}
-                    onClick={() => setActiveTab(tabKey)}
-                    className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
-                    style={{
-                      background: active ? `${accentHex}28` : "transparent",
-                      color: active ? accentHex : textSecondary,
-                    }}
-                  >
-                    <IconComp size={17} />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Anchored glass content card sliding out toward screen center */}
-            <div
-              style={{
-                width: "min(330px, calc(100vw - 80px))",
-                background: glassSurface,
-                border: `1px solid ${glassBorder}`,
-                backdropFilter: "blur(22px)",
-                WebkitBackdropFilter: "blur(22px)",
-                boxShadow: "0 16px 40px rgba(0,0,0,0.32)",
-              }}
-              className="relative rounded-3xl p-3.5"
-            >
-              {renderPanelContent()}
-            </div>
-          </div>
+          renderImage7Panel()
         )}
       </div>
     );
   }
 
   // =========================================================================
-  // RENDER 2: PC TOP NOTCH (Image 3 MacBook concave style + Button-only mode)
+  // RENDER 2: PC TOP NOTCH (MacBook concave top-center dark glass -> Image 7 panel)
   // =========================================================================
   const handleTopMouseEnter = () => {
     if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
@@ -1008,235 +1092,67 @@ export function WebNotchOverlay() {
     hoverCloseTimerRef.current = setTimeout(() => setExpanded(false), 320);
   };
 
-  if (isButtonOnly) {
-    const btnSize = buttonSizePxForPreset(config.pillSize);
-    return (
-      <div
-        ref={containerRef}
-        className="hidden md:flex fixed top-2 left-1/2 -translate-x-1/2 z-[70] flex-col items-center gap-2"
-      >
-        {!expanded ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setExpanded(true)}
-              aria-label="Focentia Notch"
-              style={{
-                width: `${btnSize}px`,
-                height: `${btnSize}px`,
-                background: glassSurface,
-                border: `1px solid ${glassBorder}`,
-                backdropFilter: "blur(18px)",
-                WebkitBackdropFilter: "blur(18px)",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.22)",
-              }}
-              className="rounded-full flex items-center justify-center cursor-pointer hover:scale-105 transition-transform"
-            >
-              <GloryFaceSvg
-                sizePx={Math.round(btnSize * 0.7)}
-                accentHex={accentHex}
-                isDarkSurface={isDark}
-                movementEnabled={config.gloryMovement}
-                mood={currentMood}
-                showRing={focusRunning}
-                progressFraction={focusProgress}
-              />
-            </button>
-            {activeMessage && (
-              <div
-                onClick={() => setExpanded(true)}
-                style={{
-                  background: glassSurface,
-                  border: `1px solid ${glassBorder}`,
-                  color: textPrimary,
-                  backdropFilter: "blur(16px)",
-                }}
-                className="px-3.5 py-1.5 rounded-2xl text-xs font-medium shadow-lg cursor-pointer"
-              >
-                {activeMessage.text}
-              </div>
-            )}
-          </>
-        ) : (
-          <div
-            style={{
-              width: "min(410px, calc(100vw - 32px))",
-              background: glassSurface,
-              border: `1px solid ${glassBorder}`,
-              backdropFilter: "blur(22px)",
-              WebkitBackdropFilter: "blur(22px)",
-              boxShadow: "0 18px 44px rgba(0,0,0,0.34)",
-            }}
-            className="rounded-3xl p-3.5 flex gap-3"
-          >
-            <div className="flex flex-col items-center gap-1.5 pr-1">
-              {(
-                [
-                  ["home", Home],
-                  ...(config.showFocusTimer
-                    ? ([
-                        ["focus", Target],
-                        ["timer", Timer],
-                      ] as const)
-                    : []),
-                ] as const
-              ).map(([tabKey, IconComp]) => (
-                <button
-                  key={tabKey}
-                  type="button"
-                  onClick={() => setActiveTab(tabKey)}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer"
-                  style={{
-                    background: activeTab === tabKey ? `${accentHex}28` : "transparent",
-                    color: activeTab === tabKey ? accentHex : textSecondary,
-                  }}
-                >
-                  <IconComp size={16} />
-                </button>
-              ))}
-            </div>
-            {renderPanelContent()}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // MacBook-style Top Center Concave Notch (Image 3)
   const collapsedText = activeMessage?.text || activeTimerText;
+  const topNotchH = Math.round(34 * scaleFactor);
+  const topGlorySz = Math.round(23 * scaleFactor);
+  const topDarkBg = "rgba(11, 15, 25, 0.92)";
+  const topDarkBorder = "rgba(255, 255, 255, 0.14)";
 
   return (
     <div
       ref={containerRef}
       onMouseEnter={handleTopMouseEnter}
       onMouseLeave={handleTopMouseLeave}
-      className="hidden md:flex fixed top-0 left-1/2 -translate-x-1/2 z-[70] items-start justify-center"
+      className="hidden md:flex fixed top-0 left-1/2 -translate-x-1/2 z-[70] flex-col items-center"
     >
-      {/* Left concave fillet blending into top bezel */}
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 16 16"
-        className="pointer-events-none shrink-0"
-        aria-hidden="true"
-      >
-        <path d="M0,0 L16,0 L16,16 C16,7.16 8.84,0 0,0 Z" fill={glassSurface} />
-      </svg>
-
-      {/* Main MacBook-style top notch body */}
-      <div
-        onClick={() => {
-          if (!expanded) setExpanded(true);
-        }}
-        style={{
-          background: glassSurface,
-          borderLeft: `1px solid ${glassBorder}`,
-          borderRight: `1px solid ${glassBorder}`,
-          borderBottom: `1px solid ${glassBorder}`,
-          backdropFilter: "blur(22px)",
-          WebkitBackdropFilter: "blur(22px)",
-          boxShadow: expanded
-            ? "0 18px 46px rgba(0,0,0,0.34)"
-            : "0 6px 20px rgba(0,0,0,0.22)",
-          width: expanded
-            ? "min(440px, calc(100vw - 48px))"
-            : collapsedText
-              ? "auto"
-              : "146px",
-          minWidth: expanded ? "360px" : "136px",
-          borderRadius: expanded ? "0 0 26px 26px" : "0 0 18px 18px",
-          transition:
-            "width 300ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 260ms ease, padding 260ms ease",
-        }}
-        className={`overflow-hidden ${expanded ? "px-4 py-3.5" : "px-4 py-1.5 cursor-pointer"}`}
-      >
-        {!expanded ? (
-          <div className="flex items-center justify-center gap-2.5 min-h-[28px]">
-            {config.showGlory && (
-              <GloryFaceSvg
-                sizePx={24}
-                accentHex={accentHex}
-                isDarkSurface={isDark}
-                movementEnabled={config.gloryMovement}
-                mood={currentMood}
-                showRing={focusRunning}
-                progressFraction={focusProgress}
-              />
-            )}
+      {!expanded ? (
+        <div className="flex items-start justify-center">
+          <svg width="16" height="16" viewBox="0 0 16 16" className="pointer-events-none shrink-0" aria-hidden="true">
+            <path d="M0,0 L16,0 L16,16 C16,7.16 8.84,0 0,0 Z" fill={topDarkBg} />
+          </svg>
+          <div
+            onClick={() => setExpanded(true)}
+            style={{
+              height: `${topNotchH}px`,
+              minWidth: `${Math.round(132 * scaleFactor)}px`,
+              background: topDarkBg,
+              borderLeft: `1px solid ${topDarkBorder}`,
+              borderRight: `1px solid ${topDarkBorder}`,
+              borderBottom: `1px solid ${topDarkBorder}`,
+              borderRadius: "0 0 18px 18px",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.24)",
+              transition: `min-width 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
+            }}
+            className="px-4 flex items-center justify-center gap-2.5 cursor-pointer"
+          >
+            <GloryFaceSvg
+              sizePx={topGlorySz}
+              accentHex={accentHex}
+              isDarkSurface={true}
+              movementEnabled={true}
+              mood={currentMood}
+              showRing={focusRunning}
+              progressFraction={focusProgress}
+            />
             {collapsedText ? (
-              <span
-                className="text-xs font-medium whitespace-nowrap max-w-[220px] truncate"
-                style={{ color: textPrimary }}
-              >
+              <span className="text-xs font-medium whitespace-nowrap max-w-[240px] truncate text-[#F5F7FA]">
                 {collapsedText}
               </span>
             ) : (
-              <span className="text-[11px] font-medium" style={{ color: textSecondary }}>
+              <span className="text-[11px] font-medium text-slate-300 tabular-nums">
                 {clockDigits}
               </span>
             )}
           </div>
-        ) : (
-          <div className="flex items-start gap-3">
-            {/* Slim vertical tab rail */}
-            <div
-              className="flex flex-col items-center gap-1.5 py-1 px-1 rounded-2xl shrink-0"
-              style={{ background: softTint }}
-            >
-              {config.showGlory && (
-                <div className="py-1">
-                  <GloryFaceSvg
-                    sizePx={26}
-                    accentHex={accentHex}
-                    isDarkSurface={isDark}
-                    movementEnabled={config.gloryMovement}
-                    mood={currentMood}
-                    showRing={focusRunning}
-                    progressFraction={focusProgress}
-                  />
-                </div>
-              )}
-              {(
-                [
-                  ["home", Home, isBn ? "হোম" : "Home"],
-                  ...(config.showFocusTimer
-                    ? ([
-                        ["focus", Target, isBn ? "ফোকাস" : "Focus"],
-                        ["timer", Timer, isBn ? "টাইমার" : "Timer"],
-                      ] as const)
-                    : []),
-                ] as const
-              ).map(([tabKey, IconComp, label]) => (
-                <button
-                  key={tabKey}
-                  type="button"
-                  aria-label={label}
-                  onClick={() => setActiveTab(tabKey)}
-                  className="w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition-colors"
-                  style={{
-                    background: activeTab === tabKey ? `${accentHex}28` : "transparent",
-                    color: activeTab === tabKey ? accentHex : textSecondary,
-                  }}
-                >
-                  <IconComp size={15} />
-                </button>
-              ))}
-            </div>
-            {renderPanelContent()}
-          </div>
-        )}
-      </div>
-
-      {/* Right concave fillet blending into top bezel */}
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 16 16"
-        className="pointer-events-none shrink-0"
-        aria-hidden="true"
-      >
-        <path d="M16,0 L0,0 L0,16 C0,7.16 7.16,0 16,0 Z" fill={glassSurface} />
-      </svg>
+          <svg width="16" height="16" viewBox="0 0 16 16" className="pointer-events-none shrink-0" aria-hidden="true">
+            <path d="M16,0 L0,0 L0,16 C0,7.16 7.16,0 16,0 Z" fill={topDarkBg} />
+          </svg>
+        </div>
+      ) : (
+        <div className="pt-2">{renderImage7Panel()}</div>
+      )}
     </div>
   );
 }
