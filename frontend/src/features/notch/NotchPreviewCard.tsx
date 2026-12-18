@@ -58,17 +58,27 @@ export function NotchPreviewCard({
           : "";
 
   const mood = demoStateToMood(demoState);
+  const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
   const ballPx = Math.round(sizeScale * 0.88);
   const ballGloryPx = Math.round(ballPx * 0.72);
-  const topPillH = Math.round(30 * factor);
-  const topGloryPx = Math.round(21 * factor);
+  const topPillH = Math.round(24 + sizeT * 12);         // 24px..36px (sleek)
+  const topBaseW = Math.round(112 + sizeT * 92);        // 112px..204px (clean elongated width)
+  const topNotchW = hasText ? topBaseW + 52 : topBaseW;
+  const topEar = 13;
+  const topR = Math.round(10 + sizeT * 3);
+  const topSvgW = topNotchW + topEar * 2;
+  const topGloryPx = Math.round(16 + sizeT * 8);        // 16px..24px
+  const topFontPx = +(10 + sizeT * 2).toFixed(1);
 
   const ballGlassBg = isDarkNotch ? "rgba(13,20,36,0.92)" : "rgba(224,235,248,0.92)";
+  const solidNotchFill = isDarkNotch ? "#101828" : "#E4EEF9";
   const ballBorder = isDarkNotch ? "rgba(255,255,255,0.18)" : "rgba(148,175,210,0.62)";
   const ballTextColor = isDarkNotch ? "#F5F7FA" : "#111827";
+  const statusTextColor = isDarkNotch ? "rgba(241,245,249,0.72)" : "#475569";
 
   const cameraPillBg = "rgba(10,14,24,0.96)";
   const cameraPillBorder = "rgba(255,255,255,0.14)";
+  const topNotchPath = `M 0 0 L ${topSvgW} 0 Q ${topSvgW - topEar} 0 ${topSvgW - topEar} ${topEar} L ${topSvgW - topEar} ${topPillH - topR} Q ${topSvgW - topEar} ${topPillH} ${topSvgW - topEar - topR} ${topPillH} L ${topEar + topR} ${topPillH} Q ${topEar} ${topPillH} ${topEar} ${topPillH - topR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
 
   return (
     <div className="space-y-2.5">
@@ -84,9 +94,8 @@ export function NotchPreviewCard({
       >
         {/* Status bar row */}
         <div
-          className={`absolute top-0 left-0 right-0 px-4 h-7 flex items-center justify-between text-[11px] font-medium ${
-            isDarkNotch ? "text-white/65" : "text-slate-600"
-          }`}
+          className="absolute top-0 left-0 right-0 px-4 h-7 flex items-center justify-between text-[11px] font-medium"
+          style={{ color: statusTextColor }}
         >
           <span>9:41</span>
           <span>84%</span>
@@ -124,22 +133,27 @@ export function NotchPreviewCard({
             />
           </div>
         ) : isDesktopPreview ? (
-          /* MODE B: PC TOP CONCAVE MACBOOK NOTCH (theme-aware) */
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-start">
-            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0" style={{ marginRight: "-0.5px" }}>
-              <path d="M0,0 L12,0 L12,12 C12,5.37 6.63,0 0,0 Z" fill={ballGlassBg} />
-            </svg>
-            <div
-              className="flex items-center justify-center gap-2 px-3.5 shadow-lg"
-              style={{
-                minWidth: `${Math.round((hasText ? 124 : 96) * factor)}px`,
-                height: `${topPillH}px`,
-                background: ballGlassBg,
-                borderBottom: `1px solid ${ballBorder}`,
-                borderRadius: "0 0 14px 14px",
-                color: ballTextColor,
-              }}
+          /* MODE B: PC TOP CONCAVE NOTCH (Single seamless SVG path, elongated sleek scaling) */
+          <div
+            className="absolute top-0 left-1/2 -translate-x-1/2 flex items-center justify-center"
+            style={{
+              width: `${topSvgW}px`,
+              height: `${topPillH}px`,
+              filter: isDarkNotch
+                ? "drop-shadow(0 4px 10px rgba(0,0,0,0.34))"
+                : "drop-shadow(0 3px 8px rgba(15,23,42,0.12))",
+            }}
+          >
+            <svg
+              width={topSvgW}
+              height={topPillH}
+              viewBox={`0 0 ${topSvgW} ${topPillH}`}
+              className="absolute inset-0 pointer-events-none"
+              aria-hidden="true"
             >
+              <path d={topNotchPath} fill={solidNotchFill} />
+            </svg>
+            <div className="relative z-10 flex items-center justify-center gap-2 px-4">
               <GloryFaceSvg
                 sizePx={topGloryPx}
                 accentHex={accentHex}
@@ -149,14 +163,14 @@ export function NotchPreviewCard({
                 showRing={demoState === "timer"}
               />
               {hasText && (
-                <span className="whitespace-nowrap text-[11px] font-medium leading-none" style={{ color: ballTextColor }}>
+                <span
+                  className="whitespace-nowrap font-medium leading-none"
+                  style={{ color: ballTextColor, fontSize: `${topFontPx}px` }}
+                >
                   {pillText}
                 </span>
               )}
             </div>
-            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0" style={{ marginLeft: "-0.5px" }}>
-              <path d="M12,0 L0,0 L0,12 C0,5.37 5.37,0 12,0 Z" fill={ballGlassBg} />
-            </svg>
           </div>
         ) : (
           /* MODE C: PHONE CAMERA-HUGGING TOP NOTCH (Image 6: Glory left, camera center uncovered, text right) */

@@ -1085,15 +1085,24 @@ export function WebNotchOverlay() {
   }
 
   // =========================================================================
-  // RENDER 2: PC TOP NOTCH (Theme-aware concave notch -> click only to open)
+  // RENDER 2: PC TOP NOTCH (Single-path seamless concave notch -> click only)
   // =========================================================================
   const collapsedText = activeMessage?.text || activeTimerText;
-  const topNotchH = Math.round(32 * scaleFactor);
-  const topGlorySz = Math.round(22 * scaleFactor);
-  const topNotchBg = isDark ? "rgba(11, 15, 25, 0.94)" : "rgba(224, 235, 248, 0.94)";
-  const topNotchBorder = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(148, 175, 210, 0.55)";
+  const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
+  const topNotchH = Math.round(26 + sizeT * 12);          // 26px..38px (sleek, not chunky)
+  const topBaseW = Math.round(136 + sizeT * 96);          // 136px..232px (clean wide shape)
+  const topNotchW = collapsedText
+    ? Math.max(topBaseW + 76, Math.min(360, topBaseW + collapsedText.length * 6))
+    : topBaseW;
+  const topGlorySz = Math.round(18 + sizeT * 8);          // 18px..26px
+  const topFontPx = +(10.5 + sizeT * 2.5).toFixed(1);     // 10.5px..13px
+  const topEar = 14;
+  const topCornerR = Math.round(12 + sizeT * 3);
+  const svgW = topNotchW + topEar * 2;
+  const topNotchBg = isDark ? "#0D1321" : "#E4EEF9";
   const topNotchText = isDark ? "#F8FAFC" : "#0F172A";
   const topNotchSubText = isDark ? "#E2E8F0" : "#1E293B";
+  const topNotchPath = `M 0 0 L ${svgW} 0 Q ${svgW - topEar} 0 ${svgW - topEar} ${topEar} L ${svgW - topEar} ${topNotchH - topCornerR} Q ${svgW - topEar} ${topNotchH} ${svgW - topEar - topCornerR} ${topNotchH} L ${topEar + topCornerR} ${topNotchH} Q ${topEar} ${topNotchH} ${topEar} ${topNotchH - topCornerR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
 
   return (
     <div
@@ -1109,33 +1118,31 @@ export function WebNotchOverlay() {
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") setExpanded(true);
           }}
-          className="flex items-start justify-center cursor-pointer select-none"
+          style={{
+            width: `${svgW}px`,
+            height: `${topNotchH}px`,
+            transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}`,
+            filter: isDark
+              ? "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.32))"
+              : "drop-shadow(0 4px 12px rgba(15, 23, 42, 0.14))",
+          }}
+          className="relative flex items-center justify-center cursor-pointer select-none"
         >
+          {/* Single seamless SVG path — zero vertical seams or borders */}
           <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            className="pointer-events-none shrink-0"
-            style={{ marginRight: "-0.5px" }}
+            width={svgW}
+            height={topNotchH}
+            viewBox={`0 0 ${svgW} ${topNotchH}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}` }}
             aria-hidden="true"
           >
-            <path d="M0,0 L16,0 L16,16 C16,7.16 8.84,0 0,0 Z" fill={topNotchBg} />
+            <path d={topNotchPath} fill={topNotchBg} />
           </svg>
+
           <div
-            style={{
-              height: `${topNotchH}px`,
-              minWidth: `${Math.round(126 * scaleFactor)}px`,
-              background: topNotchBg,
-              borderBottom: `1px solid ${topNotchBorder}`,
-              borderRadius: "0 0 16px 16px",
-              backdropFilter: "blur(20px) saturate(160%)",
-              WebkitBackdropFilter: "blur(20px) saturate(160%)",
-              boxShadow: isDark
-                ? "0 6px 18px rgba(0, 0, 0, 0.28)"
-                : "0 6px 18px rgba(15, 23, 42, 0.12)",
-              transition: `min-width 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
-            }}
-            className="px-3.5 flex items-center justify-center gap-2"
+            className="relative z-10 flex items-center justify-center gap-2"
+            style={{ paddingLeft: `${topEar + 12}px`, paddingRight: `${topEar + 12}px`, maxWidth: "100%" }}
           >
             <GloryFaceSvg
               sizePx={topGlorySz}
@@ -1148,30 +1155,20 @@ export function WebNotchOverlay() {
             />
             {collapsedText ? (
               <span
-                className="text-[11.5px] font-medium whitespace-nowrap max-w-[220px] truncate"
-                style={{ color: topNotchText }}
+                className="font-medium whitespace-nowrap truncate"
+                style={{ color: topNotchText, fontSize: `${topFontPx}px`, maxWidth: `${topNotchW - topGlorySz - 36}px` }}
               >
                 {collapsedText}
               </span>
             ) : (
               <span
-                className="text-[11px] font-semibold tabular-nums"
-                style={{ color: topNotchSubText }}
+                className="font-semibold tabular-nums whitespace-nowrap"
+                style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
               >
                 {clockDigits}
               </span>
             )}
           </div>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            className="pointer-events-none shrink-0"
-            style={{ marginLeft: "-0.5px" }}
-            aria-hidden="true"
-          >
-            <path d="M16,0 L0,0 L0,16 C0,7.16 7.16,0 16,0 Z" fill={topNotchBg} />
-          </svg>
         </div>
       ) : (
         <div className="pt-2">{renderImage7Panel()}</div>
