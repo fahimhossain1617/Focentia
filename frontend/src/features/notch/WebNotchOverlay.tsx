@@ -436,9 +436,9 @@ export function WebNotchOverlay() {
   const ballGlassBg = isDark
     ? "rgba(13, 20, 36, 0.88)"
     : "rgba(224, 235, 248, 0.88)";
-  const textPrimary = isDark ? "#F5F7FA" : "#0F172A";
-  const textSecondary = isDark ? "#94A3B8" : "#475569";
-  const textMuted = isDark ? "#64748B" : "#64748B";
+  const textPrimary = isDark ? "#F8FAFC" : "#0F172A";
+  const textSecondary = isDark ? "#CBD5E1" : "#475569";
+  const textMuted = isDark ? "#94A3B8" : "#64748B";
 
   const { clock: clockDigits, period: clockPeriod, dateLine } = formatHomeDateInfo(now, isBn);
   const dayIndex = now.getDate() % DAILY_MOTIVATIONS_EN.length;
@@ -497,15 +497,15 @@ export function WebNotchOverlay() {
   const renderImage7Panel = () => (
     <div
       style={{
-        width: "min(450px, calc(100vw - 24px))",
+        width: "min(350px, calc(100vw - 24px))",
         background: panelGlassBg,
         border: `1px solid ${glassBorder}`,
         backdropFilter: "blur(26px) saturate(165%)",
         WebkitBackdropFilter: "blur(26px) saturate(165%)",
         boxShadow: isDark
-          ? "0 20px 50px rgba(0, 0, 0, 0.45)"
-          : "0 18px 44px rgba(15, 23, 42, 0.16)",
-        borderRadius: "24px",
+          ? "0 18px 42px rgba(0, 0, 0, 0.48)"
+          : "0 16px 38px rgba(15, 23, 42, 0.16)",
+        borderRadius: "20px",
         transition: `transform 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
       }}
       className="flex overflow-hidden select-none"
@@ -513,7 +513,7 @@ export function WebNotchOverlay() {
       {/* Left Vertical Rail: icon-only tabs (Home, Focus, Timer), NO Glory face */}
       <div
         style={{ background: railGlassBg }}
-        className="w-[50px] shrink-0 flex flex-col items-center py-3 gap-1.5"
+        className="w-[42px] shrink-0 flex flex-col items-center py-2.5 gap-1"
       >
         {(
           [
@@ -529,23 +529,23 @@ export function WebNotchOverlay() {
               type="button"
               aria-label={label}
               onClick={() => setActiveTab(tabKey)}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
               style={{
                 background: active ? `${accentHex}28` : "transparent",
                 color: active ? accentHex : textSecondary,
               }}
             >
-              <IconComp size={17} />
+              <IconComp size={15} />
             </button>
           );
         })}
       </div>
 
-      {/* Main Panel Column */}
-      <div className="flex-1 min-w-0 p-3.5 flex flex-col gap-3">
+      {/* Main Panel Column (compact for laptop) */}
+      <div className="flex-1 min-w-0 p-2.5 flex flex-col gap-2">
         {/* Header: tab title left, single small open-in-app icon right (NO cross button, NO Glory face) */}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold" style={{ color: textSecondary }}>
+          <span className="text-[11px] font-semibold" style={{ color: textSecondary }}>
             {activeTab === "home"
               ? isBn
                 ? "হোম"
@@ -565,31 +565,31 @@ export function WebNotchOverlay() {
               setExpanded(false);
               navigateTo(activeTab === "home" ? "today" : "focus");
             }}
-            className="w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+            className="w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer"
             style={{ background: innerCardBg, color: textSecondary }}
           >
-            <ExternalLink size={13} />
+            <ExternalLink size={12} />
           </button>
         </div>
 
-        {/* HOME TAB (exact Image 7 layout & order) */}
+        {/* HOME TAB (compact Image 7 layout & order for laptop) */}
         {activeTab === "home" && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* 1. Big Clock + AM/PM + Date line (left) + Live MET Norway Weather (right) */}
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-baseline gap-1.5">
+                <div className="flex items-baseline gap-1">
                   <span
-                    className="text-[32px] font-bold leading-none tracking-tight tabular-nums"
+                    className="text-[24px] font-bold leading-none tracking-tight tabular-nums"
                     style={{ color: textPrimary }}
                   >
                     {clockDigits}
                   </span>
-                  <span className="text-xs font-medium" style={{ color: textSecondary }}>
+                  <span className="text-[10.5px] font-medium" style={{ color: textSecondary }}>
                     {clockPeriod}
                   </span>
                 </div>
-                <p className="text-[11.5px] mt-1 truncate" style={{ color: textSecondary }}>
+                <p className="text-[10.5px] mt-0.5 truncate" style={{ color: textSecondary }}>
                   {dateLine}
                 </p>
               </div>
@@ -598,19 +598,19 @@ export function WebNotchOverlay() {
               {weather?.valid ? (
                 <div className="text-right shrink-0">
                   <div className="inline-flex items-center gap-1 justify-end">
-                    <CloudSun size={14} style={{ color: accentHex }} />
-                    <span className="text-xs font-semibold" style={{ color: textPrimary }}>
+                    <CloudSun size={13} style={{ color: accentHex }} />
+                    <span className="text-[11px] font-semibold" style={{ color: textPrimary }}>
                       {localizeDigits(`${weather.tempC}°`, isBn)}{" "}
                       {formatWeatherCondition(weather.symbolCode, weather.tempC, isBn)}
                     </span>
                   </div>
-                  <p className="text-[10.5px] mt-0.5 truncate max-w-[110px]" style={{ color: textSecondary }}>
+                  <p className="text-[10px] truncate max-w-[96px]" style={{ color: textSecondary }}>
                     {weather.city}
                   </p>
                 </div>
               ) : config.weatherCity ? (
                 <div className="text-right shrink-0">
-                  <p className="text-[11px]" style={{ color: textMuted }}>
+                  <p className="text-[10px]" style={{ color: textMuted }}>
                     {config.weatherCity}
                   </p>
                 </div>
@@ -619,26 +619,26 @@ export function WebNotchOverlay() {
 
             {/* 2. Daily motivation card */}
             <div
-              className="px-3.5 py-2.5 rounded-2xl text-[13px] font-medium leading-snug"
+              className="px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium leading-snug"
               style={{ background: innerCardBg, color: textPrimary }}
             >
               {dailyMotivation}
             </div>
 
             {/* 3. Today's tasks + round plus button */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11.5px] font-semibold" style={{ color: textSecondary }}>
+                <span className="text-[10.5px] font-semibold" style={{ color: textSecondary }}>
                   {isBn ? "আজকের কাজ" : "Today's tasks"}
                 </span>
                 <button
                   type="button"
                   onClick={() => setAddTaskOpen((v) => !v)}
-                  className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer"
+                  className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
                   style={{ background: `${accentHex}24`, color: accentHex }}
                   aria-label={isBn ? "কাজ যোগ করুন" : "Add task"}
                 >
-                  <Plus size={14} />
+                  <Plus size={12} />
                 </button>
               </div>
 
@@ -650,7 +650,7 @@ export function WebNotchOverlay() {
                     onChange={(e) => setNewTaskTitle(e.target.value)}
                     placeholder={isBn ? "নতুন কাজ লিখুন..." : "Add a task..."}
                     autoFocus
-                    className="flex-1 px-3 py-1.5 rounded-xl text-xs outline-none"
+                    className="flex-1 px-2.5 py-1 rounded-lg text-[11px] outline-none"
                     style={{
                       background: innerCardBg,
                       color: textPrimary,
@@ -659,7 +659,7 @@ export function WebNotchOverlay() {
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold text-white cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
                     style={{ background: accentHex }}
                   >
                     {isBn ? "যোগ" : "Add"}
@@ -669,11 +669,11 @@ export function WebNotchOverlay() {
 
               {todayTasks.length === 0 ? (
                 <div
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-xs"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px]"
                   style={{ background: innerCardBg, color: textSecondary }}
                 >
                   <GloryFaceSvg
-                    sizePx={22}
+                    sizePx={18}
                     accentHex={accentHex}
                     isDarkSurface={isDark}
                     movementEnabled={false}
@@ -682,7 +682,7 @@ export function WebNotchOverlay() {
                   <span>{isBn ? "সব কাজ শেষ — শান্ত থাকুন" : "All clear — enjoy the calm"}</span>
                 </div>
               ) : (
-                <div className="max-h-28 overflow-y-auto space-y-1.5 pr-0.5">
+                <div className="max-h-[92px] overflow-y-auto space-y-1 pr-0.5">
                   {todayTasks.slice(0, 4).map((t) => {
                     const done = Boolean(t.completed || t.status === "completed");
                     return (
@@ -695,19 +695,22 @@ export function WebNotchOverlay() {
                             status: !done ? "completed" : "not_started",
                           })
                         }
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition-colors cursor-pointer"
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] transition-colors cursor-pointer"
                         style={{ background: innerCardBg, color: textPrimary }}
                       >
                         <span
-                          className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
+                          className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0"
                           style={{
                             background: done ? accentHex : "transparent",
                             border: `1.5px solid ${done ? accentHex : textSecondary}`,
                           }}
                         >
-                          {done && <Check size={10} color="#fff" />}
+                          {done && <Check size={9} color="#fff" />}
                         </span>
-                        <span className={`truncate ${done ? "line-through opacity-55" : ""}`}>
+                        <span
+                          className={`truncate ${done ? "line-through opacity-70" : ""}`}
+                          style={{ color: textPrimary }}
+                        >
                           {t.name || t.title}
                         </span>
                       </button>
@@ -717,12 +720,12 @@ export function WebNotchOverlay() {
               )}
             </div>
 
-            {/* 4. Quick access grid (exact 7 items matching Image 7) */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-semibold" style={{ color: textMuted }}>
+            {/* 4. Quick access grid (compact 7 items matching Image 7) */}
+            <div className="space-y-1">
+              <span className="text-[10px] font-semibold" style={{ color: textMuted }}>
                 {isBn ? "দ্রুত প্রবেশ" : "Quick access"}
               </span>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-1">
                 {quickAccessItems.map(({ route, label, Icon }) => (
                   <button
                     key={label}
@@ -731,11 +734,13 @@ export function WebNotchOverlay() {
                       setExpanded(false);
                       navigateTo(route);
                     }}
-                    className="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-2xl transition-colors cursor-pointer"
+                    className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-colors cursor-pointer"
                     style={{ background: innerCardBg, color: textSecondary }}
                   >
-                    <Icon size={15} style={{ color: textPrimary }} />
-                    <span className="text-[10px] font-medium truncate max-w-full">{label}</span>
+                    <Icon size={13} style={{ color: textPrimary }} />
+                    <span className="text-[9.5px] font-medium truncate max-w-full" style={{ color: textSecondary }}>
+                      {label}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -969,14 +974,14 @@ export function WebNotchOverlay() {
     const isStretched = Boolean(ballText);
 
     // Position opened panel safely inside viewport away from the ball's edge
-    const panelW = Math.min(450, viewport.w - 24);
+    const panelW = Math.min(350, viewport.w - 24);
     const panelLeft =
       config.ballEdge === "left"
         ? 12
         : config.ballEdge === "right"
           ? Math.max(12, viewport.w - panelW - 12)
           : Math.max(12, Math.min(viewport.w - panelW - 12, docked.x - panelW / 2 + ballSize / 2));
-    const panelTop = Math.max(56, Math.min(viewport.h - 390, docked.y));
+    const panelTop = Math.max(56, Math.min(viewport.h - 320, docked.y));
 
     const collapsedPosStyle: React.CSSProperties = dragPos
       ? {
@@ -1080,74 +1085,92 @@ export function WebNotchOverlay() {
   }
 
   // =========================================================================
-  // RENDER 2: PC TOP NOTCH (MacBook concave top-center dark glass -> Image 7 panel)
+  // RENDER 2: PC TOP NOTCH (Theme-aware concave notch -> click only to open)
   // =========================================================================
-  const handleTopMouseEnter = () => {
-    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
-    setExpanded(true);
-  };
-  const handleTopMouseLeave = () => {
-    if (addTaskOpen) return;
-    if (hoverCloseTimerRef.current) clearTimeout(hoverCloseTimerRef.current);
-    hoverCloseTimerRef.current = setTimeout(() => setExpanded(false), 320);
-  };
-
   const collapsedText = activeMessage?.text || activeTimerText;
-  const topNotchH = Math.round(34 * scaleFactor);
-  const topGlorySz = Math.round(23 * scaleFactor);
-  const topDarkBg = "rgba(11, 15, 25, 0.92)";
-  const topDarkBorder = "rgba(255, 255, 255, 0.14)";
+  const topNotchH = Math.round(32 * scaleFactor);
+  const topGlorySz = Math.round(22 * scaleFactor);
+  const topNotchBg = isDark ? "rgba(11, 15, 25, 0.94)" : "rgba(224, 235, 248, 0.94)";
+  const topNotchBorder = isDark ? "rgba(255, 255, 255, 0.14)" : "rgba(148, 175, 210, 0.55)";
+  const topNotchText = isDark ? "#F8FAFC" : "#0F172A";
+  const topNotchSubText = isDark ? "#E2E8F0" : "#1E293B";
 
   return (
     <div
       ref={containerRef}
-      onMouseEnter={handleTopMouseEnter}
-      onMouseLeave={handleTopMouseLeave}
       className="hidden md:flex fixed top-0 left-1/2 -translate-x-1/2 z-[70] flex-col items-center"
     >
       {!expanded ? (
-        <div className="flex items-start justify-center">
-          <svg width="16" height="16" viewBox="0 0 16 16" className="pointer-events-none shrink-0" aria-hidden="true">
-            <path d="M0,0 L16,0 L16,16 C16,7.16 8.84,0 0,0 Z" fill={topDarkBg} />
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Focentia Top Notch"
+          onClick={() => setExpanded(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") setExpanded(true);
+          }}
+          className="flex items-start justify-center cursor-pointer select-none"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            className="pointer-events-none shrink-0"
+            style={{ marginRight: "-0.5px" }}
+            aria-hidden="true"
+          >
+            <path d="M0,0 L16,0 L16,16 C16,7.16 8.84,0 0,0 Z" fill={topNotchBg} />
           </svg>
           <div
-            onClick={() => setExpanded(true)}
             style={{
               height: `${topNotchH}px`,
-              minWidth: `${Math.round(132 * scaleFactor)}px`,
-              background: topDarkBg,
-              borderLeft: `1px solid ${topDarkBorder}`,
-              borderRight: `1px solid ${topDarkBorder}`,
-              borderBottom: `1px solid ${topDarkBorder}`,
-              borderRadius: "0 0 18px 18px",
-              backdropFilter: "blur(20px)",
-              WebkitBackdropFilter: "blur(20px)",
-              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.24)",
+              minWidth: `${Math.round(126 * scaleFactor)}px`,
+              background: topNotchBg,
+              borderBottom: `1px solid ${topNotchBorder}`,
+              borderRadius: "0 0 16px 16px",
+              backdropFilter: "blur(20px) saturate(160%)",
+              WebkitBackdropFilter: "blur(20px) saturate(160%)",
+              boxShadow: isDark
+                ? "0 6px 18px rgba(0, 0, 0, 0.28)"
+                : "0 6px 18px rgba(15, 23, 42, 0.12)",
               transition: `min-width 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
             }}
-            className="px-4 flex items-center justify-center gap-2.5 cursor-pointer"
+            className="px-3.5 flex items-center justify-center gap-2"
           >
             <GloryFaceSvg
               sizePx={topGlorySz}
               accentHex={accentHex}
-              isDarkSurface={true}
+              isDarkSurface={isDark}
               movementEnabled={true}
               mood={currentMood}
               showRing={focusRunning}
               progressFraction={focusProgress}
             />
             {collapsedText ? (
-              <span className="text-xs font-medium whitespace-nowrap max-w-[240px] truncate text-[#F5F7FA]">
+              <span
+                className="text-[11.5px] font-medium whitespace-nowrap max-w-[220px] truncate"
+                style={{ color: topNotchText }}
+              >
                 {collapsedText}
               </span>
             ) : (
-              <span className="text-[11px] font-medium text-slate-300 tabular-nums">
+              <span
+                className="text-[11px] font-semibold tabular-nums"
+                style={{ color: topNotchSubText }}
+              >
                 {clockDigits}
               </span>
             )}
           </div>
-          <svg width="16" height="16" viewBox="0 0 16 16" className="pointer-events-none shrink-0" aria-hidden="true">
-            <path d="M16,0 L0,0 L0,16 C0,7.16 7.16,0 16,0 Z" fill={topDarkBg} />
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            className="pointer-events-none shrink-0"
+            style={{ marginLeft: "-0.5px" }}
+            aria-hidden="true"
+          >
+            <path d="M16,0 L0,0 L0,16 C0,7.16 7.16,0 16,0 Z" fill={topNotchBg} />
           </svg>
         </div>
       ) : (

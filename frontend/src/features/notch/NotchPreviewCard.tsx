@@ -124,40 +124,38 @@ export function NotchPreviewCard({
             />
           </div>
         ) : isDesktopPreview ? (
-          /* MODE B: PC TOP CONCAVE MACBOOK NOTCH */
+          /* MODE B: PC TOP CONCAVE MACBOOK NOTCH (theme-aware) */
           <div className="absolute top-0 left-1/2 -translate-x-1/2 flex items-start">
-            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
-              <path d="M0,0 L12,0 L12,12 C12,5.37 6.63,0 0,0 Z" fill={cameraPillBg} />
+            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0" style={{ marginRight: "-0.5px" }}>
+              <path d="M0,0 L12,0 L12,12 C12,5.37 6.63,0 0,0 Z" fill={ballGlassBg} />
             </svg>
             <div
               className="flex items-center justify-center gap-2 px-3.5 shadow-lg"
               style={{
                 minWidth: `${Math.round((hasText ? 124 : 96) * factor)}px`,
                 height: `${topPillH}px`,
-                background: cameraPillBg,
-                borderLeft: `1px solid ${cameraPillBorder}`,
-                borderRight: `1px solid ${cameraPillBorder}`,
-                borderBottom: `1px solid ${cameraPillBorder}`,
+                background: ballGlassBg,
+                borderBottom: `1px solid ${ballBorder}`,
                 borderRadius: "0 0 14px 14px",
-                color: "#F5F7FA",
+                color: ballTextColor,
               }}
             >
               <GloryFaceSvg
                 sizePx={topGloryPx}
                 accentHex={accentHex}
-                isDarkSurface={true}
+                isDarkSurface={isDarkNotch}
                 movementEnabled={true}
                 mood={mood}
                 showRing={demoState === "timer"}
               />
               {hasText && (
-                <span className="whitespace-nowrap text-[11px] font-medium leading-none">
+                <span className="whitespace-nowrap text-[11px] font-medium leading-none" style={{ color: ballTextColor }}>
                   {pillText}
                 </span>
               )}
             </div>
-            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0">
-              <path d="M12,0 L0,0 L0,12 C0,5.37 5.37,0 12,0 Z" fill={cameraPillBg} />
+            <svg width="12" height="12" viewBox="0 0 12 12" className="shrink-0" style={{ marginLeft: "-0.5px" }}>
+              <path d="M12,0 L0,0 L0,12 C0,5.37 5.37,0 12,0 Z" fill={ballGlassBg} />
             </svg>
           </div>
         ) : (
