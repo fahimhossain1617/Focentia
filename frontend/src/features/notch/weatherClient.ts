@@ -53,6 +53,37 @@ export async function geocodeCityName(rawQuery: string): Promise<GeocodedCity | 
     return { name: curated.name, lat: curated.lat, lon: curated.lon };
   }
 
+  // 1. Try server-side geocoder (/api/weather?geocode=...) which combines Open-Meteo + Nominatim
+  try {
+    const res = await fetch(`/api/weather?geocode=${encodeURIComponent(trimmed)}`, {
+      method: "GET",
+    });
+    if (res.ok) {
+      const data = (await res.json()) as {
+        found?: boolean;
+        name?: string;
+        lat?: number;
+        lon?: number;
+      };
+      if (
+        data?.found &&
+        typeof data.lat === "number" &&
+        typeof data.lon === "number" &&
+        Number.isFinite(data.lat) &&
+        Number.isFinite(data.lon)
+      ) {
+        return {
+          name: (data.name || trimmed).trim(),
+          lat: data.lat,
+          lon: data.lon,
+        };
+      }
+    }
+    if (res.status === 404) return null;
+  } catch {
+    // Fallback to direct Open-Meteo (e.g. inside static Capacitor Android WebView)
+  }
+
   try {
     const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
       trimmed

@@ -9,6 +9,71 @@ const MET_NORWAY_USER_AGENT = "Focentia/1.1.30 (https://focentia.vercel.app)";
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
+
+  // Optional free key-less geocoding fallback (Open-Meteo -> Nominatim) for any typed city/town (e.g. Cumilla)
+  const geocodeQuery = (searchParams.get("geocode") || "").trim();
+  if (geocodeQuery) {
+    try {
+      const omRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          geocodeQuery
+        )}&count=1&language=en&format=json`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (omRes.ok) {
+        const omJson = (await omRes.json()) as {
+          results?: Array<{ name?: string; latitude?: number; longitude?: number }>;
+        };
+        const first = omJson?.results?.[0];
+        if (first && typeof first.latitude === "number" && typeof first.longitude === "number") {
+          return NextResponse.json({
+            found: true,
+            name: (first.name || geocodeQuery).trim(),
+            lat: first.latitude,
+            lon: first.longitude,
+          });
+        }
+      }
+
+      // Fallback to OpenStreetMap Nominatim (recognizes Cumilla, Bogura, Jashore, and all local spellings)
+      const nomRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
+          geocodeQuery
+        )}&format=json&limit=1`,
+        {
+          headers: {
+            "User-Agent": MET_NORWAY_USER_AGENT,
+            Accept: "application/json",
+          },
+        }
+      );
+      if (nomRes.ok) {
+        const nomArr = (await nomRes.json()) as Array<{
+          name?: string;
+          display_name?: string;
+          lat?: string;
+          lon?: string;
+        }>;
+        const first = nomArr?.[0];
+        const lat = Number(first?.lat);
+        const lon = Number(first?.lon);
+        if (first && Number.isFinite(lat) && Number.isFinite(lon)) {
+          const shortName =
+            (first.name || first.display_name?.split(",")[0] || geocodeQuery).trim();
+          return NextResponse.json({
+            found: true,
+            name: shortName,
+            lat,
+            lon,
+          });
+        }
+      }
+      return NextResponse.json({ found: false }, { status: 404 });
+    } catch {
+      return NextResponse.json({ found: false }, { status: 502 });
+    }
+  }
+
   const latRaw = Number(searchParams.get("lat"));
   const lonRaw = Number(searchParams.get("lon"));
   const city = (searchParams.get("city") || "").trim();
