@@ -3,8 +3,12 @@ import { MediaNotch } from "@/plugins/media-notch";
 import {
   createDefaultNotchConfig,
   createDefaultNotchFocusState,
+  NOTCH_DEFAULT_SIZE_DP,
+  NOTCH_MAX_SIZE_DP,
+  NOTCH_MIN_SIZE_DP,
   type NotchActionItem,
   type NotchAppearanceMode,
+  type NotchBallEdge,
   type NotchConfig,
   type NotchDisplayMetrics,
   type NotchFocusState,
@@ -17,6 +21,108 @@ const EMPTY_PERMS: NotchPermissionStatus = {
   overlay: false,
   notifications: false,
 };
+
+const WEB_NOTCH_CONFIG_STORAGE_KEY = "focentia_web_notch_config_v1";
+export const WEB_NOTCH_CONFIG_EVENT = "focentia:web_notch_config_changed";
+export const WEB_NOTCH_PREVIEW_EVENT = "focentia:web_notch_preview";
+
+function migrateLegacySizeScale(raw: Record<string, unknown>): number {
+  const explicit = Number(raw.sizeScale);
+  if (Number.isFinite(explicit) && explicit >= NOTCH_MIN_SIZE_DP && explicit <= NOTCH_MAX_SIZE_DP) {
+    return Math.round(explicit);
+  }
+  const legacyPill = typeof raw.pillSize === "string" ? raw.pillSize.trim().toLowerCase() : "";
+  switch (legacyPill) {
+    case "low":
+      return 42;
+    case "medium":
+      return 54;
+    case "high":
+    case "large":
+      return 60;
+    default:
+      return NOTCH_DEFAULT_SIZE_DP;
+  }
+}
+
+function migrateBallEdge(raw: Record<string, unknown>): NotchBallEdge {
+  const edge = typeof raw.ballEdge === "string" ? raw.ballEdge.trim().toLowerCase() : "";
+  if (edge === "left" || edge === "right" || edge === "top" || edge === "bottom") {
+    return edge;
+  }
+  const legacyDock = typeof raw.sideDock === "string" ? raw.sideDock.trim().toLowerCase() : "";
+  return legacyDock === "left" ? "left" : "right";
+}
+
+export function sanitizeNotchConfig(raw: Partial<NotchConfig> | Record<string, unknown> | null | undefined): NotchConfig {
+  const def = createDefaultNotchConfig();
+  const c = (raw || {}) as Record<string, unknown>;
+  const rawOffset =
+    c.ballOffsetPercent !== undefined ? Number(c.ballOffsetPercent) : Number(c.sideVerticalPercent);
+  const ballOffsetPercent = Number.isFinite(rawOffset)
+    ? Math.max(0, Math.min(100, Math.round(rawOffset)))
+    : def.ballOffsetPercent;
+
+  const appearanceRaw = typeof c.appearanceMode === "string" ? c.appearanceMode : "follow";
+  const appearanceMode: NotchAppearanceMode =
+    appearanceRaw === "light" || appearanceRaw === "dark" ? appearanceRaw : "follow";
+
+  return {
+    enabled: Boolean(c.enabled),
+    // Permanently ON per v2 brief (ignore any legacy stored false)
+    showGlory: true,
+    gloryMovement: true,
+    showTasks: true,
+    showFocusTimer: true,
+    language: c.language === "bn" ? "bn" : "en",
+    accentHex: typeof c.accentHex === "string" && /^#[0-9a-fA-F]{6}$/.test(c.accentHex) ? c.accentHex : def.accentHex,
+    themeMode: c.themeMode === "dark" ? "dark" : "light",
+    appearanceMode,
+    sizeScale: migrateLegacySizeScale(c),
+    weatherCity: typeof c.weatherCity === "string" ? c.weatherCity.trim() : def.weatherCity,
+    weatherLat: typeof c.weatherLat === "number" && Number.isFinite(c.weatherLat) ? c.weatherLat : def.weatherLat,
+    weatherLon: typeof c.weatherLon === "number" && Number.isFinite(c.weatherLon) ? c.weatherLon : def.weatherLon,
+    customFocusMinutes:
+      typeof c.customFocusMinutes === "number" && Number.isFinite(c.customFocusMinutes)
+        ? Math.max(0, Math.min(720, Math.round(c.customFocusMinutes)))
+        : 0,
+    placementMode: c.placementMode === "side" ? "side" : "top",
+    ballEdge: migrateBallEdge(c),
+    ballOffsetPercent,
+  };
+}
+
+export function loadWebNotchConfig(): NotchConfig {
+  if (typeof window === "undefined") return createDefaultNotchConfig();
+  try {
+    const raw = localStorage.getItem(WEB_NOTCH_CONFIG_STORAGE_KEY);
+    if (!raw) {
+      // Enable PC notch by default on desktop web so user sees it immediately
+      return sanitizeNotchConfig({ enabled: true });
+    }
+    return sanitizeNotchConfig(JSON.parse(raw) as Partial<NotchConfig>);
+  } catch {
+    return sanitizeNotchConfig({ enabled: true });
+  }
+}
+
+export function saveWebNotchConfig(config: NotchConfig): NotchConfig {
+  const clean = sanitizeNotchConfig(config);
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(WEB_NOTCH_CONFIG_STORAGE_KEY, JSON.stringify(clean));
+    } catch {
+      // ignore quota errors
+    }
+    window.dispatchEvent(new CustomEvent(WEB_NOTCH_CONFIG_EVENT, { detail: clean }));
+  }
+  return clean;
+}
+
+export function triggerWebNotchPreview(durationMs = 3500): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(WEB_NOTCH_PREVIEW_EVENT, { detail: { durationMs } }));
+}
 
 export function isAndroidNotchSupported(): boolean {
   if (typeof window === "undefined") return false;
@@ -109,18 +215,23 @@ export const notchBridge = {
   },
 
   async getConfig(): Promise<NotchConfig> {
-    if (!isAndroidNotchSupported()) return createDefaultNotchConfig();
+    if (!isAndroidNotchSupported()) return loadWebNotchConfig();
     try {
-      return (await MediaNotch.getConfig()) ?? createDefaultNotchConfig();
+      const cfg = await MediaNotch.getConfig();
+      return sanitizeNotchConfig(cfg);
     } catch {
       return createDefaultNotchConfig();
     }
   },
 
   async setConfig(config: NotchConfig): Promise<boolean> {
-    if (!isAndroidNotchSupported()) return false;
+    const clean = sanitizeNotchConfig(config);
+    if (!isAndroidNotchSupported()) {
+      saveWebNotchConfig(clean);
+      return true;
+    }
     try {
-      const res = await MediaNotch.setConfig({ config });
+      const res = await MediaNotch.setConfig({ config: clean });
       return Boolean(res?.saved);
     } catch {
       return false;
@@ -205,7 +316,10 @@ export const notchBridge = {
   },
 
   async previewNotch(durationMs = 3500): Promise<{ shown: boolean; needsOverlay?: boolean }> {
-    if (!isAndroidNotchSupported()) return { shown: false };
+    if (!isAndroidNotchSupported()) {
+      triggerWebNotchPreview(durationMs);
+      return { shown: true };
+    }
     try {
       return await MediaNotch.previewNotch({ durationMs });
     } catch {

@@ -1,0 +1,1180 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BookOpen,
+  Brain,
+  Calendar,
+  Check,
+  CloudSun,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  Home,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldBan,
+  Sparkles,
+  Target,
+  Timer,
+} from "lucide-react";
+import { useAppContext } from "@/context/AppContext";
+import { getLocalDateString, getTodayTasks } from "@/services/taskService";
+import { GloryFaceSvg, type GloryFaceMood } from "./GloryFaceSvg";
+import {
+  isAndroidNotchSupported,
+  loadWebNotchConfig,
+  readLiveAccentHex,
+  resolveNotchAppearanceTheme,
+  saveWebNotchConfig,
+  WEB_NOTCH_CONFIG_EVENT,
+  WEB_NOTCH_PREVIEW_EVENT,
+} from "./notchBridge";
+import {
+  NOTCH_IDLE_FADE_MS,
+  notchScaleFromSizeDp,
+  type NotchBallEdge,
+  type NotchConfig,
+} from "./types";
+import {
+  fetchWebWeather,
+  formatWeatherCondition,
+  loadCachedWebWeather,
+  localizeDigits,
+  type WebWeatherSnapshot,
+} from "./weatherClient";
+
+type NotchTab = "home" | "focus" | "timer";
+
+const EASE_CURVE = "cubic-bezier(0.4, 0, 0.2, 1)";
+const EDGE_MARGIN_PX = 4;
+
+const DAILY_MOTIVATIONS_EN = [
+  "Your time matters. You don't have to be available every moment.",
+  "One calm block at a time.",
+  "Protect your focus, finish what matters.",
+  "Small steady steps beat rushing.",
+];
+const DAILY_MOTIVATIONS_BN = [
+  "তোমার সময় মূল্যবান। সবসময় সবার জন্য উপস্থিত থাকতে হবে না।",
+  "একবারে একটি শান্ত ফোকাস সেশন।",
+  "মনোযোগ ধরে রাখো, জরুরি কাজটা শেষ করো।",
+  "ধীর স্থির অগ্রগতিই সবচেয়ে বড় শক্তি।",
+];
+
+const GLORY_GENTLE_MESSAGES_EN = [
+  "Just five focused minutes.",
+  "Drink a sip of water.",
+  "You're doing great — keep going!",
+  "Check one small task off today.",
+];
+const GLORY_GENTLE_MESSAGES_BN = [
+  "মাত্র পাঁচ মিনিট মনোযোগ দাও।",
+  "একটু পানি খেয়ে নাও।",
+  "দারুণ করছো — এগিয়ে যাও!",
+  "আজকের একটি ছোট কাজ শেষ করো।",
+];
+
+function formatHomeDateInfo(date: Date, isBn: boolean) {
+  const h24 = date.getHours();
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const mins = String(date.getMinutes()).padStart(2, "0");
+  const period = h24 >= 12 ? (isBn ? "PM" : "PM") : isBn ? "AM" : "AM";
+  const dayPeriod =
+    h24 < 5
+      ? isBn
+        ? "রাত"
+        : "Night"
+      : h24 < 12
+        ? isBn
+          ? "সকাল"
+          : "Morning"
+        : h24 < 17
+          ? isBn
+            ? "দুপুর"
+            : "Afternoon"
+          : h24 < 20
+            ? isBn
+              ? "সন্ধ্যা"
+              : "Evening"
+            : isBn
+              ? "রাত"
+              : "Night";
+  const dateStr = date.toLocaleDateString(isBn ? "bn-BD" : "en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+  return {
+    clock: localizeDigits(`${h12}:${mins}`, isBn),
+    period,
+    dateLine: `${dayPeriod} · ${dateStr}`,
+  };
+}
+
+function formatMmSs(totalSec: number, isBn: boolean): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return localizeDigits(`${mm}:${ss}`, isBn);
+}
+
+function resolveBallPosition(
+  edge: NotchBallEdge,
+  offsetPercent: number,
+  ballSize: number,
+  vw: number,
+  vh: number
+): { x: number; y: number } {
+  const minX = EDGE_MARGIN_PX;
+  const maxX = Math.max(minX, vw - EDGE_MARGIN_PX - ballSize);
+  const minY = 56;
+  const maxY = Math.max(minY, vh - 24 - ballSize);
+  const p = Math.max(0, Math.min(100, offsetPercent)) / 100;
+  switch (edge) {
+    case "left":
+      return { x: minX, y: Math.round(minY + (maxY - minY) * p) };
+    case "top":
+      return { x: Math.round(minX + (maxX - minX) * p), y: minY };
+    case "bottom":
+      return { x: Math.round(minX + (maxX - minX) * p), y: maxY };
+    default:
+      return { x: maxX, y: Math.round(minY + (maxY - minY) * p) };
+  }
+}
+
+function resolveNearestEdge(
+  x: number,
+  y: number,
+  ballSize: number,
+  vw: number,
+  vh: number
+): { edge: NotchBallEdge; offsetPercent: number } {
+  const minX = EDGE_MARGIN_PX;
+  const maxX = Math.max(minX, vw - EDGE_MARGIN_PX - ballSize);
+  const minY = 56;
+  const maxY = Math.max(minY, vh - 24 - ballSize);
+  const cx = Math.max(minX, Math.min(maxX, x));
+  const cy = Math.max(minY, Math.min(maxY, y));
+
+  const dLeft = Math.abs(cx - minX);
+  const dRight = Math.abs(maxX - cx);
+  const dTop = Math.abs(cy - minY);
+  const dBottom = Math.abs(maxY - cy);
+  const minDist = Math.min(dLeft, dRight, dTop, dBottom);
+
+  if (minDist === dLeft) {
+    return {
+      edge: "left",
+      offsetPercent: Math.round(((cy - minY) / Math.max(1, maxY - minY)) * 100),
+    };
+  }
+  if (minDist === dRight) {
+    return {
+      edge: "right",
+      offsetPercent: Math.round(((cy - minY) / Math.max(1, maxY - minY)) * 100),
+    };
+  }
+  if (minDist === dTop) {
+    return {
+      edge: "top",
+      offsetPercent: Math.round(((cx - minX) / Math.max(1, maxX - minX)) * 100),
+    };
+  }
+  return {
+    edge: "bottom",
+    offsetPercent: Math.round(((cx - minX) / Math.max(1, maxX - minX)) * 100),
+  };
+}
+
+export function WebNotchOverlay() {
+  const { state, addTask, updateTask, startFocusSession, navigateTo } = useAppContext();
+  const isBn = state.lang === "bn";
+  const isAndroid = isAndroidNotchSupported();
+
+  const [mounted, setMounted] = useState(false);
+  const [viewport, setViewport] = useState({ w: 1280, h: 800 });
+  const [config, setConfig] = useState<NotchConfig>(() => loadWebNotchConfig());
+  const [expanded, setExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<NotchTab>("home");
+  const [now, setNow] = useState<Date>(() => new Date());
+  const [previewHighlight, setPreviewHighlight] = useState(false);
+  const [weather, setWeather] = useState<WebWeatherSnapshot | null>(null);
+
+  // Quick Focus & Timer state inside PC notch
+  const [focusPresetMin, setFocusPresetMin] = useState(25);
+  const [focusRunning, setFocusRunning] = useState(false);
+  const [focusRemainingSec, setFocusRemainingSec] = useState(25 * 60);
+
+  const [timerMode, setTimerMode] = useState<"countdown" | "stopwatch">("countdown");
+  const [timerPresetMin, setTimerPresetMin] = useState(10);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerSec, setTimerSec] = useState(10 * 60);
+
+  // Inline add-task popup
+  const [addTaskOpen, setAddTaskOpen] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+
+  // Glory collapsed message
+  const [activeMessage, setActiveMessage] = useState<{ text: string; mood: GloryFaceMood } | null>(null);
+
+  // Side Ball drag & fixed 10s idle auto-fade
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [isFaded, setIsFaded] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+  const hoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const msgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    const loaded = loadWebNotchConfig();
+    setConfig(loaded);
+    const updateVp = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    updateVp();
+    window.addEventListener("resize", updateVp);
+    return () => window.removeEventListener("resize", updateVp);
+  }, []);
+
+  // Fetch & refresh MET Norway weather via server-side /api/weather whenever saved city changes or panel opens
+  useEffect(() => {
+    if (isAndroid || !mounted) return;
+    const city = config.weatherCity?.trim();
+    if (!city) {
+      setWeather(null);
+      return;
+    }
+    const cached = loadCachedWebWeather(city);
+    if (cached) {
+      setWeather(cached);
+      return;
+    }
+    let cancelled = false;
+    void fetchWebWeather(city, config.weatherLat, config.weatherLon).then((snap) => {
+      if (!cancelled && snap) setWeather(snap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAndroid, mounted, config.weatherCity, config.weatherLat, config.weatherLon, expanded]);
+
+  // Listen to live config & preview events from NotchSettingsPage
+  useEffect(() => {
+    if (isAndroid || typeof window === "undefined") return;
+    const onCfg = (ev: Event) => {
+      const detail = (ev as CustomEvent<NotchConfig>).detail;
+      if (detail) setConfig(detail);
+      else setConfig(loadWebNotchConfig());
+      setIsFaded(false);
+    };
+    const onPreview = (ev: Event) => {
+      const ms = (ev as CustomEvent<{ durationMs?: number }>).detail?.durationMs ?? 3500;
+      setPreviewHighlight(true);
+      setIsFaded(false);
+      setActiveMessage({
+        text: isBn ? "Focentia নচ প্রিভিউ!" : "Focentia Notch preview!",
+        mood: "happy",
+      });
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      msgTimerRef.current = setTimeout(() => {
+        setPreviewHighlight(false);
+        setActiveMessage(null);
+      }, ms);
+    };
+    window.addEventListener(WEB_NOTCH_CONFIG_EVENT, onCfg);
+    window.addEventListener(WEB_NOTCH_PREVIEW_EVENT, onPreview);
+    return () => {
+      window.removeEventListener(WEB_NOTCH_CONFIG_EVENT, onCfg);
+      window.removeEventListener(WEB_NOTCH_PREVIEW_EVENT, onPreview);
+    };
+  }, [isAndroid, isBn]);
+
+  // Clock + active focus/timer tick
+  useEffect(() => {
+    if (isAndroid || !mounted) return;
+    const id = setInterval(() => {
+      setNow(new Date());
+      if (focusRunning) {
+        setFocusRemainingSec((prev) => {
+          if (prev <= 1) {
+            setFocusRunning(false);
+            setActiveMessage({
+              text: isBn ? "ফোকাস সম্পন্ন!" : "Focus done!",
+              mood: "happy",
+            });
+            return focusPresetMin * 60;
+          }
+          return prev - 1;
+        });
+      }
+      if (timerRunning) {
+        setTimerSec((prev) => {
+          if (timerMode === "countdown") {
+            if (prev <= 1) {
+              setTimerRunning(false);
+              setActiveMessage({
+                text: isBn ? "টাইমার শেষ!" : "Time's up!",
+                mood: "happy",
+              });
+              return timerPresetMin * 60;
+            }
+            return prev - 1;
+          }
+          return prev + 1;
+        });
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isAndroid, mounted, focusRunning, focusPresetMin, timerRunning, timerMode, timerPresetMin, isBn]);
+
+  // Periodic gentle Glory message (same 6s hold)
+  useEffect(() => {
+    if (isAndroid || !mounted || !config.enabled) return;
+    let idx = 0;
+    const id = setInterval(() => {
+      if (expanded || isDragging) return;
+      const pool = isBn ? GLORY_GENTLE_MESSAGES_BN : GLORY_GENTLE_MESSAGES_EN;
+      const text = pool[idx % pool.length];
+      idx += 1;
+      setActiveMessage({ text, mood: idx % 2 === 0 ? "caring" : "side_text" });
+      setIsFaded(false);
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+      msgTimerRef.current = setTimeout(() => setActiveMessage(null), 6000);
+    }, 90_000);
+    return () => {
+      clearInterval(id);
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+    };
+  }, [isAndroid, mounted, config.enabled, expanded, isDragging, isBn]);
+
+  // Fixed 10-second silent idle auto-fade for Side Ball (Section 6.2 & 8)
+  const resetFadeTimer = useCallback(() => {
+    if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    setIsFaded(false);
+    if (
+      config.placementMode !== "side" ||
+      expanded ||
+      isDragging ||
+      isHovered ||
+      Boolean(activeMessage)
+    ) {
+      return;
+    }
+    fadeTimerRef.current = setTimeout(() => {
+      setIsFaded(true);
+    }, NOTCH_IDLE_FADE_MS);
+  }, [config.placementMode, expanded, isDragging, isHovered, activeMessage]);
+
+  useEffect(() => {
+    resetFadeTimer();
+    return () => {
+      if (fadeTimerRef.current) clearTimeout(fadeTimerRef.current);
+    };
+  }, [resetFadeTimer]);
+
+  // Close on click outside or Escape (no cross button per Image 7)
+  useEffect(() => {
+    if (!expanded) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setExpanded(false);
+        setAddTaskOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (addTaskOpen) setAddTaskOpen(false);
+        else setExpanded(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [expanded, addTaskOpen]);
+
+  const todayTasks = useMemo(() => getTodayTasks(state.tasks || []), [state.tasks]);
+
+  if (isAndroid || !mounted || (!config.enabled && !previewHighlight)) {
+    return null;
+  }
+
+  const effectiveTheme = resolveNotchAppearanceTheme(config.appearanceMode, state.theme?.mode);
+  const isDark = effectiveTheme === "dark";
+  const accentHex = readLiveAccentHex(state.theme?.mode);
+  const isSide = config.placementMode === "side";
+  const sizeScale = config.sizeScale || 48;
+  const scaleFactor = notchScaleFromSizeDp(sizeScale);
+
+  // Real translucent glassmorphism matching Image 7 (dark glass vs blue-tinted light glass)
+  const panelGlassBg = isDark
+    ? "rgba(13, 20, 36, 0.84)"
+    : "rgba(224, 235, 248, 0.82)";
+  const railGlassBg = isDark
+    ? "rgba(255, 255, 255, 0.04)"
+    : "rgba(34, 58, 94, 0.06)";
+  const innerCardBg = isDark
+    ? "rgba(255, 255, 255, 0.065)"
+    : "rgba(255, 255, 255, 0.56)";
+  const glassBorder = isDark
+    ? "rgba(255, 255, 255, 0.14)"
+    : "rgba(148, 175, 210, 0.55)";
+  const ballGlassBg = isDark
+    ? "rgba(13, 20, 36, 0.88)"
+    : "rgba(224, 235, 248, 0.88)";
+  const textPrimary = isDark ? "#F8FAFC" : "#0F172A";
+  const textSecondary = isDark ? "#CBD5E1" : "#475569";
+  const textMuted = isDark ? "#94A3B8" : "#64748B";
+
+  const { clock: clockDigits, period: clockPeriod, dateLine } = formatHomeDateInfo(now, isBn);
+  const dayIndex = now.getDate() % DAILY_MOTIVATIONS_EN.length;
+  const dailyMotivation = isBn ? DAILY_MOTIVATIONS_BN[dayIndex] : DAILY_MOTIVATIONS_EN[dayIndex];
+
+  const activeTimerText = focusRunning
+    ? formatMmSs(focusRemainingSec, isBn)
+    : timerRunning
+      ? formatMmSs(timerSec, isBn)
+      : "";
+
+  const currentMood: GloryFaceMood = activeMessage
+    ? activeMessage.mood
+    : focusRunning
+      ? "focus"
+      : timerRunning
+        ? "timer"
+        : "idle";
+
+  const focusProgress = focusRunning
+    ? 1 - focusRemainingSec / Math.max(1, focusPresetMin * 60)
+    : 0.66;
+
+  const handleAddTaskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newTaskTitle.trim();
+    if (!trimmed) return;
+    const today = getLocalDateString();
+    addTask({
+      id: Date.now(),
+      name: trimmed,
+      title: trimmed,
+      time: "",
+      targetDate: today,
+      date: today,
+      completed: false,
+      status: "not_started",
+    });
+    setNewTaskTitle("");
+    setAddTaskOpen(false);
+  };
+
+  // =========================================================================
+  // SHARED IMAGE 7 OPENED PANEL (used identically by PC Top Notch & PC Side Ball)
+  // =========================================================================
+  const quickAccessItems = [
+    { route: "planner", label: isBn ? "প্ল্যানার" : "Planner", Icon: Calendar },
+    { route: "tasks", label: isBn ? "নোটস" : "Notes", Icon: FileText },
+    { route: "mind", label: isBn ? "মাইন্ড" : "Mind", Icon: Brain },
+    { route: "diary", label: isBn ? "ডায়েরি" : "Diary", Icon: BookOpen },
+    { route: "learning", label: isBn ? "লার্ন" : "Learn", Icon: GraduationCap },
+    { route: "ai-agent", label: "Glory", Icon: Sparkles },
+    { route: "focus", label: isBn ? "ব্লক" : "Block", Icon: ShieldBan },
+  ];
+
+  const renderImage7Panel = () => (
+    <div
+      style={{
+        width: "min(350px, calc(100vw - 24px))",
+        background: panelGlassBg,
+        border: `1px solid ${glassBorder}`,
+        backdropFilter: "blur(26px) saturate(165%)",
+        WebkitBackdropFilter: "blur(26px) saturate(165%)",
+        boxShadow: isDark
+          ? "0 18px 42px rgba(0, 0, 0, 0.48)"
+          : "0 16px 38px rgba(15, 23, 42, 0.16)",
+        borderRadius: "20px",
+        transition: `transform 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+      }}
+      className="flex overflow-hidden select-none"
+    >
+      {/* Left Vertical Rail: icon-only tabs (Home, Focus, Timer), NO Glory face */}
+      <div
+        style={{ background: railGlassBg }}
+        className="w-[42px] shrink-0 flex flex-col items-center py-2.5 gap-1"
+      >
+        {(
+          [
+            ["home", Home, isBn ? "হোম" : "Home"],
+            ["focus", Target, isBn ? "ফোকাস" : "Focus"],
+            ["timer", Timer, isBn ? "টাইমার" : "Timer"],
+          ] as const
+        ).map(([tabKey, IconComp, label]) => {
+          const active = activeTab === tabKey;
+          return (
+            <button
+              key={tabKey}
+              type="button"
+              aria-label={label}
+              onClick={() => setActiveTab(tabKey)}
+              className="w-8 h-8 rounded-xl flex items-center justify-center transition-colors cursor-pointer"
+              style={{
+                background: active ? `${accentHex}28` : "transparent",
+                color: active ? accentHex : textSecondary,
+              }}
+            >
+              <IconComp size={15} />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Panel Column (compact for laptop) */}
+      <div className="flex-1 min-w-0 p-2.5 flex flex-col gap-2">
+        {/* Header: tab title left, single small open-in-app icon right (NO cross button, NO Glory face) */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold" style={{ color: textSecondary }}>
+            {activeTab === "home"
+              ? isBn
+                ? "হোম"
+                : "Home"
+              : activeTab === "focus"
+                ? isBn
+                  ? "ফোকাস"
+                  : "Focus"
+                : isBn
+                  ? "টাইমার"
+                  : "Timer"}
+          </span>
+          <button
+            type="button"
+            title={isBn ? "অ্যাপে খুলুন" : "Open in app"}
+            onClick={() => {
+              setExpanded(false);
+              navigateTo(activeTab === "home" ? "today" : "focus");
+            }}
+            className="w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer"
+            style={{ background: innerCardBg, color: textSecondary }}
+          >
+            <ExternalLink size={12} />
+          </button>
+        </div>
+
+        {/* HOME TAB (compact Image 7 layout & order for laptop) */}
+        {activeTab === "home" && (
+          <div className="space-y-2">
+            {/* 1. Big Clock + AM/PM + Date line (left) + Live MET Norway Weather (right) */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-1">
+                  <span
+                    className="text-[24px] font-bold leading-none tracking-tight tabular-nums"
+                    style={{ color: textPrimary }}
+                  >
+                    {clockDigits}
+                  </span>
+                  <span className="text-[10.5px] font-medium" style={{ color: textSecondary }}>
+                    {clockPeriod}
+                  </span>
+                </div>
+                <p className="text-[10.5px] mt-0.5 truncate" style={{ color: textSecondary }}>
+                  {dateLine}
+                </p>
+              </div>
+
+              {/* Weather block on the right */}
+              {weather?.valid ? (
+                <div className="text-right shrink-0">
+                  <div className="inline-flex items-center gap-1 justify-end">
+                    <CloudSun size={13} style={{ color: accentHex }} />
+                    <span className="text-[11px] font-semibold" style={{ color: textPrimary }}>
+                      {localizeDigits(`${weather.tempC}°`, isBn)}{" "}
+                      {formatWeatherCondition(weather.symbolCode, weather.tempC, isBn)}
+                    </span>
+                  </div>
+                  <p className="text-[10px] truncate max-w-[96px]" style={{ color: textSecondary }}>
+                    {weather.city}
+                  </p>
+                </div>
+              ) : config.weatherCity ? (
+                <div className="text-right shrink-0">
+                  <p className="text-[10px]" style={{ color: textMuted }}>
+                    {config.weatherCity}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            {/* 2. Daily motivation card */}
+            <div
+              className="px-2.5 py-1.5 rounded-xl text-[11.5px] font-medium leading-snug"
+              style={{ background: innerCardBg, color: textPrimary }}
+            >
+              {dailyMotivation}
+            </div>
+
+            {/* 3. Today's tasks + round plus button */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10.5px] font-semibold" style={{ color: textSecondary }}>
+                  {isBn ? "আজকের কাজ" : "Today's tasks"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAddTaskOpen((v) => !v)}
+                  className="w-6 h-6 rounded-full flex items-center justify-center cursor-pointer"
+                  style={{ background: `${accentHex}24`, color: accentHex }}
+                  aria-label={isBn ? "কাজ যোগ করুন" : "Add task"}
+                >
+                  <Plus size={12} />
+                </button>
+              </div>
+
+              {addTaskOpen && (
+                <form onSubmit={handleAddTaskSubmit} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    placeholder={isBn ? "নতুন কাজ লিখুন..." : "Add a task..."}
+                    autoFocus
+                    className="flex-1 px-2.5 py-1 rounded-lg text-[11px] outline-none"
+                    style={{
+                      background: innerCardBg,
+                      color: textPrimary,
+                      border: `1px solid ${glassBorder}`,
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-white cursor-pointer"
+                    style={{ background: accentHex }}
+                  >
+                    {isBn ? "যোগ" : "Add"}
+                  </button>
+                </form>
+              )}
+
+              {todayTasks.length === 0 ? (
+                <div
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px]"
+                  style={{ background: innerCardBg, color: textSecondary }}
+                >
+                  <GloryFaceSvg
+                    sizePx={18}
+                    accentHex={accentHex}
+                    isDarkSurface={isDark}
+                    movementEnabled={false}
+                    mood="idle"
+                  />
+                  <span>{isBn ? "সব কাজ শেষ — শান্ত থাকুন" : "All clear — enjoy the calm"}</span>
+                </div>
+              ) : (
+                <div className="max-h-[92px] overflow-y-auto space-y-1 pr-0.5">
+                  {todayTasks.slice(0, 4).map((t) => {
+                    const done = Boolean(t.completed || t.status === "completed");
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          updateTask(t.id, {
+                            completed: !done,
+                            status: !done ? "completed" : "not_started",
+                          })
+                        }
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[11px] transition-colors cursor-pointer"
+                        style={{ background: innerCardBg, color: textPrimary }}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0"
+                          style={{
+                            background: done ? accentHex : "transparent",
+                            border: `1.5px solid ${done ? accentHex : textSecondary}`,
+                          }}
+                        >
+                          {done && <Check size={9} color="#fff" />}
+                        </span>
+                        <span
+                          className={`truncate ${done ? "line-through opacity-70" : ""}`}
+                          style={{ color: textPrimary }}
+                        >
+                          {t.name || t.title}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 4. Quick access grid (compact 7 items matching Image 7) */}
+            <div className="space-y-1">
+              <span className="text-[10px] font-semibold" style={{ color: textMuted }}>
+                {isBn ? "দ্রুত প্রবেশ" : "Quick access"}
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {quickAccessItems.map(({ route, label, Icon }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => {
+                      setExpanded(false);
+                      navigateTo(route);
+                    }}
+                    className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-colors cursor-pointer"
+                    style={{ background: innerCardBg, color: textSecondary }}
+                  >
+                    <Icon size={13} style={{ color: textPrimary }} />
+                    <span className="text-[9.5px] font-medium truncate max-w-full" style={{ color: textSecondary }}>
+                      {label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* FOCUS TAB */}
+        {activeTab === "focus" && (
+          <div className="space-y-3 text-center py-2">
+            <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
+              {formatMmSs(focusRemainingSec, isBn)}
+            </div>
+            <div className="flex justify-center gap-1.5">
+              {[15, 25, 45, 60].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setFocusPresetMin(m);
+                    if (!focusRunning) setFocusRemainingSec(m * 60);
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: focusPresetMin === m ? accentHex : innerCardBg,
+                    color: focusPresetMin === m ? "#fff" : textSecondary,
+                  }}
+                >
+                  {localizeDigits(`${m}m`, isBn)}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!focusRunning) {
+                    startFocusSession(
+                      isBn ? "ফোকাস সেশন" : "Focus Session",
+                      "",
+                      undefined,
+                      focusPresetMin
+                    );
+                  }
+                  setFocusRunning((r) => !r);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                style={{ background: accentHex }}
+              >
+                {focusRunning ? <Pause size={13} /> : <Play size={13} />}
+                {focusRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFocusRunning(false);
+                  setFocusRemainingSec(focusPresetMin * 60);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ background: innerCardBg, color: textSecondary }}
+                aria-label="Reset focus"
+              >
+                <RotateCcw size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* TIMER TAB */}
+        {activeTab === "timer" && (
+          <div className="space-y-3 text-center py-2">
+            <div className="inline-flex p-0.5 rounded-full" style={{ background: innerCardBg }}>
+              {(["countdown", "stopwatch"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerMode(mode);
+                    setTimerSec(mode === "countdown" ? timerPresetMin * 60 : 0);
+                  }}
+                  className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                  style={{
+                    background: timerMode === mode ? accentHex : "transparent",
+                    color: timerMode === mode ? "#fff" : textSecondary,
+                  }}
+                >
+                  {mode === "countdown"
+                    ? isBn
+                      ? "কাউন্টডাউন"
+                      : "Countdown"
+                    : isBn
+                      ? "স্টপওয়াচ"
+                      : "Stopwatch"}
+                </button>
+              ))}
+            </div>
+            <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
+              {formatMmSs(timerSec, isBn)}
+            </div>
+            {timerMode === "countdown" && (
+              <div className="flex justify-center gap-1.5">
+                {[5, 10, 15, 30].map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setTimerPresetMin(m);
+                      if (!timerRunning) setTimerSec(m * 60);
+                    }}
+                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
+                    style={{
+                      background: timerPresetMin === m ? accentHex : innerCardBg,
+                      color: timerPresetMin === m ? "#fff" : textSecondary,
+                    }}
+                  >
+                    {localizeDigits(`${m}m`, isBn)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTimerRunning((r) => !r)}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                style={{ background: accentHex }}
+              >
+                {timerRunning ? <Pause size={13} /> : <Play size={13} />}
+                {timerRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerRunning(false);
+                  setTimerSec(timerMode === "countdown" ? timerPresetMin * 60 : 0);
+                }}
+                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                style={{ background: innerCardBg, color: textSecondary }}
+                aria-label="Reset timer"
+              >
+                <RotateCcw size={13} />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  // =========================================================================
+  // RENDER 1: PC SIDE BALL (Perfect round circle, 4-edge snap, lengthwise message pill)
+  // =========================================================================
+  if (isSide) {
+    const ballSize = sizeScale; // 40..64 px
+    const glorySize = Math.round(ballSize * 0.72);
+    const docked = resolveBallPosition(
+      config.ballEdge,
+      config.ballOffsetPercent,
+      ballSize,
+      viewport.w,
+      viewport.h
+    );
+    const growLeft =
+      config.ballEdge === "right" ||
+      ((config.ballEdge === "top" || config.ballEdge === "bottom") &&
+        config.ballOffsetPercent > 50);
+
+    const handleSidePointerDown = (e: React.PointerEvent) => {
+      if (expanded) return;
+      dragRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: docked.x,
+        origY: docked.y,
+        moved: false,
+      };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    };
+
+    const handleSidePointerMove = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      const dx = e.clientX - d.startX;
+      const dy = e.clientY - d.startY;
+      if (!d.moved && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
+        d.moved = true;
+        setIsDragging(true);
+        setIsFaded(false);
+      }
+      if (d.moved) {
+        const minX = EDGE_MARGIN_PX;
+        const maxX = Math.max(minX, viewport.w - EDGE_MARGIN_PX - ballSize);
+        const minY = 56;
+        const maxY = Math.max(minY, viewport.h - 24 - ballSize);
+        setDragPos({
+          x: Math.max(minX, Math.min(maxX, d.origX + dx)),
+          y: Math.max(minY, Math.min(maxY, d.origY + dy)),
+        });
+      }
+    };
+
+    const handleSidePointerUp = (e: React.PointerEvent) => {
+      const d = dragRef.current;
+      dragRef.current = null;
+      if (!d) return;
+      if (d.moved) {
+        const fx = dragPos ? dragPos.x : d.origX;
+        const fy = dragPos ? dragPos.y : d.origY;
+        const snapped = resolveNearestEdge(fx, fy, ballSize, viewport.w, viewport.h);
+        const updated: NotchConfig = {
+          ...config,
+          ballEdge: snapped.edge,
+          ballOffsetPercent: snapped.offsetPercent,
+        };
+        setConfig(updated);
+        saveWebNotchConfig(updated);
+        setDragPos(null);
+        setIsDragging(false);
+      } else {
+        setExpanded(true);
+      }
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    };
+
+    const ballText = !isDragging ? activeMessage?.text || activeTimerText : "";
+    const isStretched = Boolean(ballText);
+
+    // Position opened panel safely inside viewport away from the ball's edge
+    const panelW = Math.min(350, viewport.w - 24);
+    const panelLeft =
+      config.ballEdge === "left"
+        ? 12
+        : config.ballEdge === "right"
+          ? Math.max(12, viewport.w - panelW - 12)
+          : Math.max(12, Math.min(viewport.w - panelW - 12, docked.x - panelW / 2 + ballSize / 2));
+    const panelTop = Math.max(56, Math.min(viewport.h - 320, docked.y));
+
+    const collapsedPosStyle: React.CSSProperties = dragPos
+      ? {
+          position: "fixed",
+          left: `${dragPos.x}px`,
+          top: `${dragPos.y}px`,
+          zIndex: 70,
+        }
+      : growLeft && config.ballEdge === "right"
+        ? {
+            position: "fixed",
+            right: `${EDGE_MARGIN_PX}px`,
+            top: `${docked.y}px`,
+            zIndex: 70,
+            transition: `top 280ms ${EASE_CURVE}, right 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+          }
+        : {
+            position: "fixed",
+            left: `${docked.x}px`,
+            top: `${docked.y}px`,
+            zIndex: 70,
+            transition: `left 280ms ${EASE_CURVE}, top 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+          };
+
+    return (
+      <div
+        ref={containerRef}
+        style={
+          expanded
+            ? {
+                position: "fixed",
+                left: `${panelLeft}px`,
+                top: `${panelTop}px`,
+                zIndex: 70,
+              }
+            : collapsedPosStyle
+        }
+        onMouseEnter={() => {
+          setIsHovered(true);
+          setIsFaded(false);
+        }}
+        onMouseLeave={() => setIsHovered(false)}
+      >
+        {!expanded ? (
+          /* Perfect round Glory ball that stretches lengthwise into a rounded pill for messages */
+          <div
+            role="button"
+            tabIndex={0}
+            aria-label="Focentia Side Notch"
+            onPointerDown={handleSidePointerDown}
+            onPointerMove={handleSidePointerMove}
+            onPointerUp={handleSidePointerUp}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") setExpanded(true);
+            }}
+            style={{
+              minWidth: `${ballSize}px`,
+              minHeight: `${ballSize}px`,
+              maxWidth: "min(360px, 75vw)",
+              paddingLeft: isStretched ? "10px" : "0px",
+              paddingRight: isStretched ? "10px" : "0px",
+              paddingTop: "4px",
+              paddingBottom: "4px",
+              background: ballGlassBg,
+              border: `1px solid ${glassBorder}`,
+              borderRadius: "999px",
+              backdropFilter: "blur(20px) saturate(160%)",
+              WebkitBackdropFilter: "blur(20px) saturate(160%)",
+              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.18)",
+              opacity: isFaded && !isStretched ? 0.4 : 1,
+              transition: `opacity 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
+            }}
+            className={`flex items-center justify-center gap-2 cursor-grab active:cursor-grabbing select-none ${
+              growLeft && isStretched ? "flex-row-reverse" : "flex-row"
+            }`}
+          >
+            <GloryFaceSvg
+              sizePx={glorySize}
+              accentHex={accentHex}
+              isDarkSurface={isDark}
+              movementEnabled={true}
+              mood={currentMood}
+              showRing={focusRunning}
+              progressFraction={focusProgress}
+              resting={isFaded}
+            />
+            {isStretched && (
+              <span
+                className="text-xs font-medium leading-snug line-clamp-2"
+                style={{ color: textPrimary }}
+              >
+                {ballText}
+              </span>
+            )}
+          </div>
+        ) : (
+          renderImage7Panel()
+        )}
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // RENDER 2: PC TOP NOTCH (Single-path seamless concave notch -> click only)
+  // =========================================================================
+  const collapsedText = activeMessage?.text || activeTimerText;
+  const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
+  const topNotchH = Math.round(26 + sizeT * 12);          // 26px..38px (sleek, not chunky)
+  const topBaseW = Math.round(136 + sizeT * 96);          // 136px..232px (clean wide shape)
+  const topNotchW = collapsedText
+    ? Math.max(topBaseW + 76, Math.min(360, topBaseW + collapsedText.length * 6))
+    : topBaseW;
+  const topGlorySz = Math.round(18 + sizeT * 8);          // 18px..26px
+  const topFontPx = +(10.5 + sizeT * 2.5).toFixed(1);     // 10.5px..13px
+  const topEar = 14;
+  const topCornerR = Math.round(12 + sizeT * 3);
+  const svgW = topNotchW + topEar * 2;
+  const topNotchBg = isDark ? "#0D1321" : "#E4EEF9";
+  const topNotchText = isDark ? "#F8FAFC" : "#0F172A";
+  const topNotchSubText = isDark ? "#E2E8F0" : "#1E293B";
+  const topNotchPath = `M 0 0 L ${svgW} 0 Q ${svgW - topEar} 0 ${svgW - topEar} ${topEar} L ${svgW - topEar} ${topNotchH - topCornerR} Q ${svgW - topEar} ${topNotchH} ${svgW - topEar - topCornerR} ${topNotchH} L ${topEar + topCornerR} ${topNotchH} Q ${topEar} ${topNotchH} ${topEar} ${topNotchH - topCornerR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
+
+  return (
+    <div
+      ref={containerRef}
+      className="hidden md:flex fixed top-0 left-1/2 -translate-x-1/2 z-[70] flex-col items-center"
+    >
+      {!expanded ? (
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label="Focentia Top Notch"
+          onClick={() => setExpanded(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") setExpanded(true);
+          }}
+          style={{
+            width: `${svgW}px`,
+            height: `${topNotchH}px`,
+            transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}`,
+            filter: isDark
+              ? "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.32))"
+              : "drop-shadow(0 4px 12px rgba(15, 23, 42, 0.14))",
+          }}
+          className="relative flex items-center justify-center cursor-pointer select-none"
+        >
+          {/* Single seamless SVG path — zero vertical seams or borders */}
+          <svg
+            width={svgW}
+            height={topNotchH}
+            viewBox={`0 0 ${svgW} ${topNotchH}`}
+            className="absolute inset-0 pointer-events-none"
+            style={{ transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}` }}
+            aria-hidden="true"
+          >
+            <path d={topNotchPath} fill={topNotchBg} />
+          </svg>
+
+          <div
+            className="relative z-10 flex items-center justify-center gap-2"
+            style={{ paddingLeft: `${topEar + 12}px`, paddingRight: `${topEar + 12}px`, maxWidth: "100%" }}
+          >
+            <GloryFaceSvg
+              sizePx={topGlorySz}
+              accentHex={accentHex}
+              isDarkSurface={isDark}
+              movementEnabled={true}
+              mood={currentMood}
+              showRing={focusRunning}
+              progressFraction={focusProgress}
+            />
+            {collapsedText ? (
+              <span
+                className="font-medium whitespace-nowrap truncate"
+                style={{ color: topNotchText, fontSize: `${topFontPx}px`, maxWidth: `${topNotchW - topGlorySz - 36}px` }}
+              >
+                {collapsedText}
+              </span>
+            ) : (
+              <span
+                className="font-semibold tabular-nums whitespace-nowrap"
+                style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
+              >
+                {clockDigits}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="pt-2">{renderImage7Panel()}</div>
+      )}
+    </div>
+  );
+}
+
+export default WebNotchOverlay;

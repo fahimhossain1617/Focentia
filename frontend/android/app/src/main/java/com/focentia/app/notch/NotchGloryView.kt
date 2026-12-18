@@ -50,6 +50,7 @@ class NotchGloryView(context: Context) : View(context) {
     private var activePlayMood: NotchGloryMood? = null
     private var movementEnabled: Boolean = true
     private var screenInteractive: Boolean = true
+    private var restingMode: Boolean = false
     private var idlePlayAllowed: Boolean = true
     private var isBusyWithMessageOrTimer: Boolean = false
     private var maxHorizontalSlidePx: Float = 0f
@@ -111,6 +112,14 @@ class NotchGloryView(context: Context) : View(context) {
                 setMood(NotchGloryMood.IDLE)
             }
             if (nowMs > debugOverrideUntilMs) {
+                if (restingMode) {
+                    // Battery-friendly resting state: minimal low-frequency blink only
+                    if (rng.nextInt(14) == 0) {
+                        triggerBlink()
+                    }
+                    animHandler.postDelayed(this, IDLE_SCHEDULER_POLL_MS * 2L)
+                    return
+                }
                 val busyForIdle = isBusyWithMessageOrTimer || !isPassiveIdleMood(mood)
                 val action = idleScheduler.tick(
                     nowMs = nowMs,
@@ -579,6 +588,20 @@ class NotchGloryView(context: Context) : View(context) {
         playPhase = 0f
     }
 
+    fun setRestingMode(resting: Boolean) {
+        if (restingMode == resting) return
+        restingMode = resting
+        if (resting) {
+            breathAnimator?.cancel()
+            breathAnimator = null
+            breathScale = 1f
+            floatOffsetPx = 0f
+            invalidate()
+        } else if (canAnimate()) {
+            startSubtleBreathingLoop()
+        }
+    }
+
     private fun ensureLoopsRunning() {
         animHandler.removeCallbacks(idleTickRunnable)
         if (!canAnimate()) {
@@ -586,7 +609,9 @@ class NotchGloryView(context: Context) : View(context) {
             breathAnimator = null
             return
         }
-        startSubtleBreathingLoop()
+        if (!restingMode) {
+            startSubtleBreathingLoop()
+        }
         animHandler.postDelayed(idleTickRunnable, IDLE_SCHEDULER_POLL_MS)
     }
 

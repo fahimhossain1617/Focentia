@@ -192,7 +192,15 @@ class MediaNotchPlugin : Plugin() {
             val raw = call.getObject("config") ?: call.data ?: JSONObject()
             val cfg = NotchJsonCodec.configFromJson(raw)
             store.saveConfig(cfg)
-            NotchService.syncServiceState(context)
+            val svc = NotchService.instance
+            if (svc != null && cfg.enabled) {
+                svc.refreshConfigInPlace()
+            } else if (svc != null && previewStopRunnable != null) {
+                // Keep active preview alive while user adjusts settings
+                svc.refreshConfigInPlace()
+            } else {
+                NotchService.syncServiceState(context)
+            }
             call.resolve(JSObject().put("saved", true))
         } catch (err: Throwable) {
             call.reject("ERR_NOTCH_SET_CFG", err.message ?: "Failed to save notch config")
@@ -323,6 +331,7 @@ class MediaNotchPlugin : Plugin() {
             previewStopRunnable?.let { mainHandler.removeCallbacks(it) }
             NotchService.syncServiceState(context, preview = true)
             val stopTask = Runnable {
+                previewStopRunnable = null
                 NotchService.syncServiceState(context, preview = false)
             }
             previewStopRunnable = stopTask
