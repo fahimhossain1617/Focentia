@@ -1,5 +1,7 @@
 package com.focentia.app.notch
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
@@ -22,10 +24,11 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -41,6 +44,7 @@ import com.focentia.app.usage.SocialUsageEngine
 import com.focentia.app.usage.UsageStore
 import java.util.Random
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -64,6 +68,7 @@ class NotchOverlayManager(
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
     private var gloryView: NotchGloryView? = null
+    private var cameraHoleSpacer: View? = null
     private var pillRightText: TextView? = null
     private var promptLineView: TextView? = null
 
@@ -122,6 +127,7 @@ class NotchOverlayManager(
 
     private var layoutParams: WindowManager.LayoutParams? = null
     private var morphAnimator: ValueAnimator? = null
+    private var snapAnimator: ValueAnimator? = null
 
     private var isExpanded: Boolean = false
     private var isAddPopupOpen: Boolean = false
@@ -129,6 +135,15 @@ class NotchOverlayManager(
     private var isPreviewMode: Boolean = false
     private var isScreenInteractive: Boolean = true
     private var isLandscapeOrFullscreen: Boolean = false
+
+    // Side Ball drag, 4-edge snap & fixed 10s idle fade state
+    private var isDraggingSide: Boolean = false
+    private var isSideFaded: Boolean = false
+    private var lastSideInteractionMs: Long = System.currentTimeMillis()
+    private var dragDownRawX: Float = 0f
+    private var dragDownRawY: Float = 0f
+    private var dragStartWinX: Int = 0
+    private var dragStartWinY: Int = 0
 
     private var swipeStartY: Float = 0f
 
@@ -160,8 +175,35 @@ class NotchOverlayManager(
                 updateWindowPosition(cfg)
                 applyThemeAndPillSize(cfg)
             }
+            wakeSideNotchFromFade(cfg)
             refreshContent()
-            startTicker()
+            scheduleNextTicker()
+        }
+    }
+
+    /**
+     * Updates the existing overlay window in-place when settings change without
+     * resetting an active preview session or recreating the overlay window.
+     */
+    fun refreshConfigInPlace() {
+        mainHandler.post {
+            val cfg = store.loadConfig()
+            val canShow = (cfg.enabled || isPreviewMode) &&
+                NotchPermissionsHelper.hasOverlayPermission(context) &&
+                !isLandscapeOrFullscreen
+            if (!canShow) {
+                hideInternal()
+                return@post
+            }
+            if (rootFrame == null) {
+                createAndAttachWindow(cfg)
+            } else {
+                applyThemeAndPillSize(cfg)
+                updateWindowPosition(cfg)
+            }
+            wakeSideNotchFromFade(cfg)
+            refreshContent()
+            scheduleNextTicker()
         }
     }
 
@@ -410,11 +452,20 @@ class NotchOverlayManager(
         }
     }
 
+    private fun scheduleNextTicker() {
+        mainHandler.removeCallbacks(tickerRunnable)
+        if (isScreenInteractive && rootFrame != null) {
+            mainHandler.postDelayed(tickerRunnable, 250L)
+        }
+    }
+
     private fun hideInternal() {
         morphAnimator?.cancel()
         morphAnimator = null
         pillMorphAnimator?.cancel()
         pillMorphAnimator = null
+        snapAnimator?.cancel()
+        snapAnimator = null
         usageStore.saveWaterScreenOnAccumMs(waterScreenOnAccumMs)
         store.saveGreetingTrackerState(greetingTracker.exportState())
         store.saveSideTextState(sideTextEngine.exportState())
@@ -422,12 +473,15 @@ class NotchOverlayManager(
         mainHandler.removeCallbacks(tickerRunnable)
         isAddPopupOpen = false
         isExpanded = false
+        isDraggingSide = false
+        isSideFaded = false
         lastRenderedTabKey = ""
         lastAppliedThemeSig = ""
         val view = rootFrame
         rootFrame = null
         pillContainer = null
         gloryView = null
+        cameraHoleSpacer = null
         pillRightText = null
         promptLineView = null
         expandedPanel = null
@@ -570,6 +624,11 @@ class NotchOverlayManager(
             setScreenInteractive(isScreenInteractive)
         }
 
+        val cameraSpacer = View(context).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(0, 1)
+        }
+
         val rightText = TextView(context).apply {
             setTextColor(palette.textPrimary)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -583,7 +642,62 @@ class NotchOverlayManager(
         }
 
         pill.addView(glory)
+        pill.addView(cameraSpacer)
         pill.addView(rightText)
+
+        // Side Ball drag anywhere + 4-edge snap + tap handler (active when placementMode == "side")
+        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        pill.setOnTouchListener { v, ev ->
+            val currentCfg = store.loadConfig()
+            if (currentCfg.placementMode != NotchConfig.PLACEMENT_SIDE || isExpanded) {
+                return@setOnTouchListener false
+            }
+            val p = layoutParams ?: return@setOnTouchListener false
+            val rootView = rootFrame ?: return@setOnTouchListener false
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    wakeSideNotchFromFade(currentCfg)
+                    snapAnimator?.cancel()
+                    dragDownRawX = ev.rawX
+                    dragDownRawY = ev.rawY
+                    val loc = IntArray(2)
+                    rootView.getLocationOnScreen(loc)
+                    dragStartWinX = loc[0]
+                    dragStartWinY = loc[1]
+                    isDraggingSide = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - dragDownRawX
+                    val dy = ev.rawY - dragDownRawY
+                    if (!isDraggingSide && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                        isDraggingSide = true
+                        p.gravity = Gravity.TOP or Gravity.START
+                    }
+                    if (isDraggingSide) {
+                        val ballPx = dp(NotchSideGeometry.ballDiameterDp(currentCfg.sizeScale))
+                        val safe = computeSafeBallRect(ballPx)
+                        p.x = (dragStartWinX + dx.roundToInt()).coerceIn(safe.left, safe.right)
+                        p.y = (dragStartWinY + dy.roundToInt()).coerceIn(safe.top, safe.bottom)
+                        try {
+                            wm?.updateViewLayout(rootView, p)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (isDraggingSide) {
+                        isDraggingSide = false
+                        snapSideBallToEdge(currentCfg)
+                    } else if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                        v.performClick()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
 
         // 2. Missing Permission 1-line prompt
         val missingPermPrompt = TextView(context).apply {
@@ -632,7 +746,7 @@ class NotchOverlayManager(
             )
         }
 
-        // Slim Left Rail (46dp wide, pinned to TOP with fixed margin, identical in every section)
+        // Slim Left Rail (46dp wide, icon-only Home / Focus / Timer — NO Glory face per Image 7)
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
@@ -763,19 +877,35 @@ class NotchOverlayManager(
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
+        val isSideInit = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = computeTopInsetPx(cfg)
+            if (isSideInit) {
+                val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+                val safe = computeSafeBallRect(ballPx)
+                val (bx, by) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safe)
+                gravity = Gravity.TOP or Gravity.START
+                x = bx
+                y = by
+            } else {
+                val topPlace = computeTopPlacement(cfg)
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                x = 0
+                y = topPlace.yPx
+            }
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
@@ -786,6 +916,7 @@ class NotchOverlayManager(
             rootFrame = root
             pillContainer = pill
             gloryView = glory
+            cameraHoleSpacer = cameraSpacer
             pillRightText = rightText
             promptLineView = missingPermPrompt
             expandedPanel = panel
@@ -803,6 +934,7 @@ class NotchOverlayManager(
             rightContentContainer = contentHolder
             addTaskPopupContainer = popupContainer
             layoutParams = params
+            lastSideInteractionMs = System.currentTimeMillis()
 
             applyThemeAndPillSize(cfg, force = true)
             greetingTracker.importState(store.loadGreetingTrackerState())
@@ -830,43 +962,118 @@ class NotchOverlayManager(
 
     private fun applyThemeAndPillSize(cfg: NotchConfig, force: Boolean = false) {
         val effectiveTheme = NotchTheme.resolveEffectiveThemeMode(cfg.appearanceMode, cfg.themeMode)
-        val sig = "$effectiveTheme:${cfg.accentHex}:${cfg.pillSize}:${cfg.showGlory}"
+        val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
+        val hasText = pillRightText?.visibility == View.VISIBLE && !pillRightText?.text.isNullOrBlank()
+        val stretchDir = NotchSideGeometry.resolveStretchDirection(cfg.ballEdge, cfg.ballOffsetPercent)
+        val topPlace = computeTopPlacement(cfg)
+        val sig = "$effectiveTheme:${cfg.accentHex}:${cfg.sizeScale}:$isSide:$stretchDir:${topPlace.usesCutout}:$hasText"
         if (!force && sig == lastAppliedThemeSig) return
         lastAppliedThemeSig = sig
 
         val palette = NotchTheme.resolve(effectiveTheme, cfg.accentHex)
-        val spec = NotchPillDimensions.forPreset(cfg.pillSize)
-        val hasText = pillRightText?.visibility == View.VISIBLE && !pillRightText?.text.isNullOrBlank()
+        val dm = context.resources.displayMetrics
+        val factor = NotchSideGeometry.scaleFactor(cfg.sizeScale)
+        val pill = pillContainer
+        val glory = gloryView
+        val spacer = cameraHoleSpacer
+        val rightText = pillRightText
 
-        pillContainer?.apply {
-            minimumHeight = dp(spec.heightDp)
-            minimumWidth = dp(if (hasText) spec.activeMinWidthDp else spec.idleMinWidthDp)
-            val startP = if (cfg.showGlory) dp(spec.padStartDp) else dp(spec.padEndDp)
-            setPadding(startP, dp(3), dp(spec.padEndDp), dp(3))
-            background = buildGlassDrawable(
-                surfaceColor = palette.pillSurface,
-                borderColor = palette.borderStroke,
-                glowColor = palette.accentGlow,
-                cornerRadiusPx = dp(999).toFloat(),
-                isDark = palette.isDark,
-            )
-        }
+        if (pill != null && glory != null && spacer != null && rightText != null) {
+            pill.removeAllViews()
+            if (isSide) {
+                // Perfect round ball (40..64 dp) that stretches lengthwise away from its edge for messages
+                val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+                val gPx = dp(NotchSideGeometry.ballGlorySizeDp(cfg.sizeScale))
+                val growLeft = stretchDir == NotchSideGeometry.StretchDirection.GROW_LEFT
 
-        gloryView?.apply {
-            setAccentColor(palette.accent)
-            setDarkSurface(palette.isDark)
-            val gPx = dp(spec.glorySizeDp)
-            layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
-                marginEnd = if (hasText) dp(8) else 0
+                if (growLeft && hasText) {
+                    pill.addView(rightText)
+                    pill.addView(glory)
+                } else {
+                    pill.addView(glory)
+                    pill.addView(rightText)
+                }
+
+                spacer.visibility = View.GONE
+                val padH = if (hasText) (10f * factor).roundToInt().let { dp(it) } else 0
+                pill.minimumWidth = ballPx
+                pill.minimumHeight = ballPx
+                pill.setPadding(padH, dp(4), padH, dp(4))
+                pill.background = buildGlassDrawable(
+                    surfaceColor = palette.pillSurface,
+                    borderColor = palette.borderStroke,
+                    glowColor = palette.accentGlow,
+                    cornerRadiusPx = dp(999).toFloat(),
+                    isDark = palette.isDark,
+                )
+
+                glory.setAccentColor(palette.accent)
+                glory.setDarkSurface(palette.isDark)
+                glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
+                    marginEnd = if (!growLeft && hasText) dp(8) else 0
+                    marginStart = if (growLeft && hasText) dp(8) else 0
+                }
+                glory.setIdlePlayConfig(allowed = false, maxSlidePx = 0f)
+
+                rightText.setTextColor(palette.textPrimary)
+                rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, topPlace.textSp)
+                rightText.maxLines = 2
+                rightText.maxWidth = (dm.widthPixels * 0.75f).roundToInt() - gPx - dp(32)
+            } else {
+                // Camera-hugging Top Notch (Image 6): Glory on LEFT of camera, spacer over camera, text on RIGHT
+                pill.alpha = 1f
+                pill.scaleX = 1f
+                pill.scaleY = 1f
+                pill.translationX = 0f
+                pill.addView(glory)
+                pill.addView(spacer)
+                pill.addView(rightText)
+
+                val padH = dp((11f * factor).roundToInt().coerceAtLeast(8))
+                val seamlessDarkSurface = if (topPlace.usesCutout) {
+                    Color.argb(248, 10, 14, 24)
+                } else {
+                    palette.pillSurface
+                }
+                val seamlessBorder = if (topPlace.usesCutout) {
+                    Color.argb(46, 255, 255, 255)
+                } else {
+                    palette.borderStroke
+                }
+                val seamlessTextColor = if (topPlace.usesCutout) Color.parseColor("#F5F7FA") else palette.textPrimary
+
+                pill.minimumHeight = topPlace.pillHeightPx
+                pill.minimumWidth = if (topPlace.usesCutout) {
+                    topPlace.glorySizePx + topPlace.cameraSpacerWidthPx + padH * 2 + dp(20)
+                } else {
+                    dp((110f * factor).roundToInt())
+                }
+                pill.setPadding(padH, dp(3), padH, dp(3))
+                pill.background = buildGlassDrawable(
+                    surfaceColor = seamlessDarkSurface,
+                    borderColor = seamlessBorder,
+                    glowColor = if (topPlace.usesCutout) Color.TRANSPARENT else palette.accentGlow,
+                    cornerRadiusPx = dp(999).toFloat(),
+                    isDark = topPlace.usesCutout || palette.isDark,
+                )
+
+                spacer.visibility = if (topPlace.usesCutout) View.VISIBLE else View.GONE
+                spacer.layoutParams = LinearLayout.LayoutParams(topPlace.cameraSpacerWidthPx, 1)
+
+                glory.setRestingMode(false)
+                glory.setAccentColor(palette.accent)
+                glory.setDarkSurface(topPlace.usesCutout || palette.isDark)
+                glory.layoutParams = LinearLayout.LayoutParams(topPlace.glorySizePx, topPlace.glorySizePx).apply {
+                    marginEnd = if (!topPlace.usesCutout && hasText) dp(8) else 0
+                    marginStart = 0
+                }
+                glory.setIdlePlayConfig(allowed = !hasText && !topPlace.usesCutout, maxSlidePx = if (topPlace.usesCutout) 0f else dp(12).toFloat())
+
+                rightText.setTextColor(seamlessTextColor)
+                rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, topPlace.textSp)
+                rightText.maxLines = 1
+                rightText.maxWidth = (dm.widthPixels * 0.44f).roundToInt()
             }
-            val slideTrack = ((dp(spec.idleMinWidthDp) - gPx - dp(spec.padStartDp + spec.padEndDp)) / 2f)
-                .coerceAtLeast(0f)
-            setIdlePlayConfig(allowed = !hasText, maxSlidePx = slideTrack)
-        }
-
-        pillRightText?.apply {
-            setTextColor(palette.textPrimary)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, spec.textSp)
         }
 
         promptLineView?.background = buildGlassDrawable(
@@ -877,13 +1084,23 @@ class NotchOverlayManager(
             isDark = palette.isDark,
         )
 
-        expandedPanel?.background = buildGlassDrawable(
-            surfaceColor = palette.panelSurface,
-            borderColor = palette.borderStroke,
-            glowColor = palette.accentGlow,
-            cornerRadiusPx = dp(24).toFloat(),
-            isDark = palette.isDark,
-        )
+        // ONE unified Image 7 glass panel for both Top Notch and Side Ball
+        val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
+        expandedPanel?.apply {
+            layoutParams = FrameLayout.LayoutParams(
+                expandedWidth,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL or Gravity.TOP,
+            )
+            background = buildGlassDrawable(
+                surfaceColor = palette.panelSurface,
+                borderColor = palette.borderStroke,
+                glowColor = palette.accentGlow,
+                cornerRadiusPx = dp(24).toFloat(),
+                isDark = palette.isDark,
+            )
+            elevation = dp(14).toFloat()
+        }
 
         railContainer?.background = GradientDrawable().apply {
             cornerRadii = floatArrayOf(
@@ -940,10 +1157,13 @@ class NotchOverlayManager(
         val panel = expandedPanel ?: return
         val root = rootFrame ?: return
         val params = layoutParams ?: return
+        val cfg = store.loadConfig()
+        val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
 
         // Always open on Home per V2 spec
         activeTab = NotchTab.HOME
         isExpanded = true
+        wakeSideNotchFromFade(cfg)
         promptLineView?.visibility = View.GONE
         gloryView?.wakeUpForUser()
 
@@ -956,7 +1176,20 @@ class NotchOverlayManager(
             }
         }
 
+        val dm = context.resources.displayMetrics
         params.width = WindowManager.LayoutParams.MATCH_PARENT
+        params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        params.x = 0
+        if (isSide) {
+            val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+            val safeBall = computeSafeBallRect(ballPx)
+            val (_, ballY) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safeBall)
+            val estPanelH = (dm.heightPixels * 0.45f).roundToInt().coerceAtLeast(dp(260))
+            val safePanel = computeSafeBallRect(estPanelH)
+            params.y = ballY.coerceIn(safePanel.top, safePanel.bottom)
+        } else {
+            params.y = computeExpandedTopPanelY()
+        }
         try {
             wm?.updateViewLayout(root, params)
         } catch (_: Throwable) {
@@ -976,20 +1209,24 @@ class NotchOverlayManager(
         morphAnimator?.cancel()
         panel.visibility = View.VISIBLE
         panel.alpha = 0f
-        panel.scaleX = 0.78f
-        panel.scaleY = 0.68f
-        panel.pivotX = panel.layoutParams.width / 2f
-        panel.pivotY = 0f
+        panel.scaleX = 0.90f
+        panel.scaleY = 0.90f
+        panel.pivotX = when {
+            isSide && cfg.ballEdge == NotchConfig.EDGE_LEFT -> 0f
+            isSide && cfg.ballEdge == NotchConfig.EDGE_RIGHT -> panel.layoutParams.width.toFloat()
+            else -> panel.layoutParams.width / 2f
+        }
+        panel.pivotY = if (isSide && cfg.ballEdge == NotchConfig.EDGE_BOTTOM) dp(200).toFloat() else 0f
         pill.visibility = View.GONE
 
         morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 290L
-            interpolator = OvershootInterpolator(0.85f)
+            duration = NotchSideGeometry.ANIM_DURATION_MS
+            interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 panel.alpha = f.coerceIn(0f, 1f)
-                panel.scaleX = 0.78f + (1f - 0.78f) * f
-                panel.scaleY = 0.68f + (1f - 0.68f) * f
+                panel.scaleX = 0.90f + 0.10f * f
+                panel.scaleY = 0.90f + 0.10f * f
             }
             start()
         }
@@ -1002,19 +1239,26 @@ class NotchOverlayManager(
         val panel = expandedPanel ?: return
         val root = rootFrame ?: return
         val params = layoutParams ?: return
+        val cfg = store.loadConfig()
 
         isExpanded = false
+        lastSideInteractionMs = System.currentTimeMillis()
         morphAnimator?.cancel()
 
+        var finished = false
         val finishCollapse = {
-            panel.visibility = View.GONE
-            pill.visibility = View.VISIBLE
-            params.width = WindowManager.LayoutParams.WRAP_CONTENT
-            try {
-                wm?.updateViewLayout(root, params)
-            } catch (_: Throwable) {
+            if (!finished) {
+                finished = true
+                panel.visibility = View.GONE
+                pill.visibility = View.VISIBLE
+                params.width = WindowManager.LayoutParams.WRAP_CONTENT
+                applyCollapsedWindowPosition(cfg, params)
+                try {
+                    wm?.updateViewLayout(root, params)
+                } catch (_: Throwable) {
+                }
+                refreshContent()
             }
-            refreshContent()
         }
 
         if (NotchGloryView.areSystemAnimationsDisabled(context)) {
@@ -1023,17 +1267,19 @@ class NotchOverlayManager(
         }
 
         morphAnimator = ValueAnimator.ofFloat(1f, 0f).apply {
-            duration = 210L
-            interpolator = DecelerateInterpolator()
+            duration = 250L
+            interpolator = AccelerateDecelerateInterpolator()
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 panel.alpha = f.coerceIn(0f, 1f)
-                panel.scaleX = 0.80f + 0.20f * f
-                panel.scaleY = 0.70f + 0.30f * f
-                if (f <= 0.02f) {
+                panel.scaleX = 0.90f + 0.10f * f
+                panel.scaleY = 0.90f + 0.10f * f
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
                     finishCollapse()
                 }
-            }
+            })
             start()
         }
     }
@@ -2858,15 +3104,43 @@ class NotchOverlayManager(
     }
 
     private fun updateWindowPosition(cfg: NotchConfig) {
+        if (isDraggingSide || isExpanded) return
         val params = layoutParams ?: return
         val root = rootFrame ?: return
-        val nextY = computeTopInsetPx(cfg)
-        if (params.y != nextY) {
-            params.y = nextY
+        val prevG = params.gravity
+        val prevX = params.x
+        val prevY = params.y
+        applyCollapsedWindowPosition(cfg, params)
+        if (params.gravity != prevG || params.x != prevX || params.y != prevY) {
             try {
                 wm?.updateViewLayout(root, params)
             } catch (_: Throwable) {
             }
+        }
+    }
+
+    private fun applyCollapsedWindowPosition(cfg: NotchConfig, params: WindowManager.LayoutParams) {
+        val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
+        if (isSide) {
+            val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+            val safe = computeSafeBallRect(ballPx)
+            val (bx, by) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safe)
+            val stretchDir = NotchSideGeometry.resolveStretchDirection(cfg.ballEdge, cfg.ballOffsetPercent)
+            val growLeft = stretchDir == NotchSideGeometry.StretchDirection.GROW_LEFT
+            if (growLeft && cfg.ballEdge == NotchConfig.EDGE_RIGHT) {
+                params.gravity = Gravity.TOP or Gravity.END
+                params.x = dp(NotchSideGeometry.EDGE_MARGIN_DP)
+                params.y = by
+            } else {
+                params.gravity = Gravity.TOP or Gravity.START
+                params.x = bx
+                params.y = by
+            }
+        } else {
+            val topPlace = computeTopPlacement(cfg)
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.x = 0
+            params.y = topPlace.yPx
         }
     }
 
@@ -3191,8 +3465,13 @@ class NotchOverlayManager(
             else -> glory.setExternalGazeHint(0f, isSocialPassive = false)
         }
 
-        // Pill right text: critical alert -> running focus/timer -> queued message/chip -> EMPTY (normal Glory pill!)
+        val isSideMode = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
+
+        // Collapsed text: critical alert -> running focus/timer -> queued message/chip -> EMPTY
+        // In Top Notch: shown on the RIGHT side of the camera cutout.
+        // In Side Ball: ball stretches lengthwise away from its edge into a rounded pill.
         val nextRightText = when {
+            isDraggingSide -> ""
             isCriticalAlert -> activeDisplay?.item?.text
             showTimer -> {
                 val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
@@ -3212,15 +3491,11 @@ class NotchOverlayManager(
             rightText.text = nextRightText
             if (hasTextNow && hasActiveMessage && !NotchGloryView.areSystemAnimationsDisabled(context)) {
                 rightText.animate().cancel()
-                rightText.alpha = 0.25f
-                rightText.scaleX = 0.94f
-                rightText.scaleY = 0.94f
+                rightText.alpha = 0f
                 rightText.animate()
                     .alpha(1f)
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(220L)
-                    .setInterpolator(DecelerateInterpolator())
+                    .setDuration(250L)
+                    .setInterpolator(AccelerateDecelerateInterpolator())
                     .start()
             }
         }
@@ -3239,6 +3514,28 @@ class NotchOverlayManager(
             else -> NotchGloryMood.IDLE
         }
         glory.setMood(nextMood)
+
+        // Side Ball fixed 10-second silent idle auto-fade (Section 6.2)
+        if (isSideMode) {
+            if (hasActiveMessage || isCriticalAlert || hasTextNow) {
+                wakeSideNotchFromFade(cfg)
+            } else {
+                val shouldFade = NotchSideGeometry.shouldEnterIdleFade(
+                    placementMode = cfg.placementMode,
+                    isExpanded = isExpanded,
+                    isDragging = isDraggingSide,
+                    hasActiveMessage = hasActiveMessage || isCriticalAlert,
+                    isScreenInteractive = isScreenInteractive,
+                    nowMs = now,
+                    lastInteractionMs = lastSideInteractionMs,
+                )
+                if (shouldFade && !isSideFaded) {
+                    enterSideIdleFade()
+                }
+            }
+        } else if (isSideFaded) {
+            wakeSideNotchFromFade(cfg)
+        }
 
         if (!isExpanded) {
             val missingNotifications = !NotchPermissionsHelper.hasNotificationsPermission(context)
@@ -3290,72 +3587,181 @@ class NotchOverlayManager(
     }
 
     private fun updatePillTextPresence(cfg: NotchConfig, hasText: Boolean) {
-        val spec = NotchPillDimensions.forPreset(cfg.pillSize)
-        val pill = pillContainer ?: return
-        val glory = gloryView ?: return
         val rightText = pillRightText ?: return
-
         rightText.visibility = if (hasText) View.VISIBLE else View.GONE
-        pill.minimumWidth = dp(if (hasText) spec.activeMinWidthDp else spec.idleMinWidthDp)
-
-        val gPx = dp(spec.glorySizeDp)
-        val lp = (glory.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(gPx, gPx)
-        lp.marginEnd = if (hasText) dp(8) else 0
-        glory.layoutParams = lp
-
-        val slideTrack = ((dp(spec.idleMinWidthDp) - gPx - dp(spec.padStartDp + spec.padEndDp)) / 2f)
-            .coerceAtLeast(0f)
-        glory.setIdlePlayConfig(allowed = !hasText, maxSlidePx = slideTrack)
-
-        // Smooth center-origin pill scale settle when expanding/collapsing for messages
-        if (!NotchGloryView.areSystemAnimationsDisabled(context)) {
-            pillMorphAnimator?.cancel()
-            pill.pivotX = (pill.width.takeIf { it > 0 } ?: dp(spec.idleMinWidthDp)) / 2f
-            pill.pivotY = (pill.height.takeIf { it > 0 } ?: dp(spec.heightDp)) / 2f
-            val fromScale = if (hasText) 0.94f else 1.03f
-            pillMorphAnimator = ValueAnimator.ofFloat(fromScale, 1f).apply {
-                duration = 210L
-                interpolator = OvershootInterpolator(0.8f)
-                addUpdateListener { anim ->
-                    val s = anim.animatedValue as Float
-                    pill.scaleX = s
-                    pill.scaleY = 0.96f + 0.04f * s
-                }
-                start()
-            }
+        applyThemeAndPillSize(cfg, force = true)
+        if (!hasText && cfg.placementMode == NotchConfig.PLACEMENT_SIDE) {
+            lastSideInteractionMs = System.currentTimeMillis()
         }
     }
 
-    private fun computeTopInsetPx(cfg: NotchConfig): Int {
-        val spec = NotchPillDimensions.forPreset(cfg.pillSize)
-        var statusTop = 0
-        var cutoutSafeTop = 0
+    private fun enterSideIdleFade() {
+        val pill = pillContainer ?: return
+        isSideFaded = true
+        gloryView?.setRestingMode(true)
+        if (NotchGloryView.areSystemAnimationsDisabled(context)) {
+            pill.alpha = NotchSideGeometry.RESTING_ALPHA
+            return
+        }
+        pill.animate().cancel()
+        pill.animate()
+            .alpha(NotchSideGeometry.RESTING_ALPHA)
+            .setDuration(NotchSideGeometry.ANIM_DURATION_MS)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .start()
+    }
+
+    private fun wakeSideNotchFromFade(cfg: NotchConfig) {
+        lastSideInteractionMs = System.currentTimeMillis()
+        val pill = pillContainer ?: return
+        val wasFaded = isSideFaded
+        isSideFaded = false
+        gloryView?.setRestingMode(false)
+        if (!wasFaded && pill.alpha >= 0.99f) return
+        if (NotchGloryView.areSystemAnimationsDisabled(context)) {
+            pill.alpha = 1f
+            return
+        }
+        pill.animate().cancel()
+        pill.animate()
+            .alpha(1f)
+            .setDuration(250L)
+            .setInterpolator(AccelerateDecelerateInterpolator())
+            .start()
+    }
+
+    private fun readCameraCutoutSpec(): NotchSideGeometry.CameraCutoutSpec {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
             try {
-                val metrics = wm.currentWindowMetrics
-                val statusInsets = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())
-                statusTop = statusInsets.top
-                val cutout = metrics.windowInsets.displayCutout
-                if (cutout != null) {
-                    cutoutSafeTop = cutout.safeInsetTop
+                val rect = wm.currentWindowMetrics.windowInsets.displayCutout?.boundingRectTop
+                if (rect != null && !rect.isEmpty) {
+                    return NotchSideGeometry.CameraCutoutSpec(
+                        hasCutout = true,
+                        leftPx = rect.left,
+                        topPx = rect.top,
+                        rightPx = rect.right,
+                        bottomPx = rect.bottom,
+                    )
                 }
+            } catch (_: Throwable) {
+            }
+        }
+        return NotchSideGeometry.CameraCutoutSpec(false, 0, 0, 0, 0)
+    }
+
+    private fun computeStatusBarTopPx(): Int {
+        var statusTop = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+            try {
+                statusTop = wm.currentWindowMetrics.windowInsets
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
             } catch (_: Throwable) {
             }
         }
         if (statusTop <= 0) {
             val resId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
-            if (resId > 0) {
-                statusTop = context.resources.getDimensionPixelSize(resId)
+            statusTop = if (resId > 0) context.resources.getDimensionPixelSize(resId) else dp(28)
+        }
+        return statusTop
+    }
+
+    private fun computeTopPlacement(cfg: NotchConfig): NotchSideGeometry.TopNotchPlacement {
+        val dm = context.resources.displayMetrics
+        return NotchSideGeometry.computeTopNotchPlacement(
+            sizeDp = cfg.sizeScale,
+            density = dm.density,
+            statusBarTopPx = computeStatusBarTopPx(),
+            cutout = readCameraCutoutSpec(),
+        )
+    }
+
+    private fun computeExpandedTopPanelY(): Int {
+        val cutout = readCameraCutoutSpec()
+        val safeTop = maxOf(computeStatusBarTopPx(), if (cutout.hasCutout) cutout.bottomPx else 0)
+        return safeTop + dp(8)
+    }
+
+    private fun computeSafeBallRect(ballSizePx: Int): NotchSideGeometry.SafeRect {
+        val dm = context.resources.displayMetrics
+        val statusTop = computeStatusBarTopPx()
+        val cutout = readCameraCutoutSpec()
+        val cutoutTop = if (cutout.hasCutout) cutout.bottomPx else 0
+        var navBottom = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+            try {
+                navBottom = wm.currentWindowMetrics.windowInsets
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom
+            } catch (_: Throwable) {
             }
         }
-        if (statusTop <= 0) {
-            statusTop = dp(28)
+        if (navBottom <= 0) {
+            val resId = context.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            navBottom = if (resId > 0) context.resources.getDimensionPixelSize(resId) else dp(24)
         }
-        val baseTop = maxOf(statusTop, cutoutSafeTop)
-        // Grow slightly upward toward top edge as preset increases while strictly staying clear of camera cutout
-        val minSafeTop = maxOf(cutoutSafeTop, dp(6))
-        val desired = baseTop - dp(spec.topGrowOffsetDp) + dp(cfg.verticalOffsetDp)
-        return desired.coerceAtLeast(minSafeTop)
+        return NotchSideGeometry.computeSafeBallRect(
+            screenWidthPx = dm.widthPixels,
+            screenHeightPx = dm.heightPixels,
+            statusBarTopPx = statusTop,
+            cutoutTopPx = cutoutTop,
+            navBarBottomPx = navBottom,
+            ballSizePx = ballSizePx,
+            edgeMarginPx = dp(NotchSideGeometry.EDGE_MARGIN_DP),
+        )
+    }
+
+    private fun snapSideBallToEdge(cfg: NotchConfig) {
+        val p = layoutParams ?: return
+        val root = rootFrame ?: return
+        val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+        val safe = computeSafeBallRect(ballPx)
+        val snap = NotchSideGeometry.resolveSnapEdge(p.x, p.y, safe)
+
+        var finished = false
+        val finishSnap = {
+            if (!finished) {
+                finished = true
+                val updatedCfg = cfg.copy(
+                    ballEdge = snap.edge,
+                    ballOffsetPercent = snap.offsetPercent,
+                )
+                store.saveConfig(updatedCfg)
+                applyCollapsedWindowPosition(updatedCfg, p)
+                try {
+                    wm?.updateViewLayout(root, p)
+                } catch (_: Throwable) {
+                }
+                applyThemeAndPillSize(updatedCfg, force = true)
+                lastSideInteractionMs = System.currentTimeMillis()
+            }
+        }
+
+        if (NotchGloryView.areSystemAnimationsDisabled(context)) {
+            finishSnap()
+            return
+        }
+
+        val startX = p.x
+        val startY = p.y
+        snapAnimator?.cancel()
+        snapAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = NotchSideGeometry.ANIM_DURATION_MS
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener { anim ->
+                val f = anim.animatedValue as Float
+                p.x = (startX + (snap.targetX - startX) * f).roundToInt()
+                p.y = (startY + (snap.targetY - startY) * f).roundToInt()
+                try {
+                    wm?.updateViewLayout(root, p)
+                } catch (_: Throwable) {
+                }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    finishSnap()
+                }
+            })
+            start()
+        }
     }
 
     private fun openFocentiaApp() {

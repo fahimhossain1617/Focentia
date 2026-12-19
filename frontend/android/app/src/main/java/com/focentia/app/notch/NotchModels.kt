@@ -16,13 +16,21 @@ data class NotchConfig(
     val themeMode: String = "light",
     /** "follow" | "light" | "dark" */
     val appearanceMode: String = APPEARANCE_FOLLOW,
-    /** "low" | "small" | "medium" | "high" (legacy "large" maps to "high") */
+    /** Legacy pill size preset kept for backward compatibility with older unit tests */
     val pillSize: String = PILL_SIZE_SMALL,
+    /** Shared continuous size value (40..64 dp for Side ball; Top notch scales proportionally by sizeScale/48) */
+    val sizeScale: Int = DEFAULT_SIZE_DP,
     val weatherCity: String = DEFAULT_WEATHER_CITY,
     val weatherLat: Double = DEFAULT_WEATHER_LAT,
     val weatherLon: Double = DEFAULT_WEATHER_LON,
     /** Optional user-chosen custom focus duration saved from the app's Focus screen (0 = none). */
     val customFocusMinutes: Int = 0,
+    /** "top" | "side" */
+    val placementMode: String = PLACEMENT_TOP,
+    /** "left" | "right" | "top" | "bottom" (internal persisted edge for Side ball) */
+    val ballEdge: String = EDGE_RIGHT,
+    /** 0..100 position percentage along the docked edge */
+    val ballOffsetPercent: Int = 38,
 ) {
     companion object {
         const val PILL_SIZE_LOW = "low"
@@ -34,6 +42,15 @@ data class NotchConfig(
         const val APPEARANCE_FOLLOW = "follow"
         const val APPEARANCE_LIGHT = "light"
         const val APPEARANCE_DARK = "dark"
+        const val PLACEMENT_TOP = "top"
+        const val PLACEMENT_SIDE = "side"
+        const val EDGE_LEFT = "left"
+        const val EDGE_RIGHT = "right"
+        const val EDGE_TOP = "top"
+        const val EDGE_BOTTOM = "bottom"
+        const val MIN_SIZE_DP = 40
+        const val DEFAULT_SIZE_DP = 48
+        const val MAX_SIZE_DP = 64
         const val DEFAULT_WEATHER_CITY = "Dhaka"
         const val DEFAULT_WEATHER_LAT = 23.8103
         const val DEFAULT_WEATHER_LON = 90.4125
@@ -217,20 +234,24 @@ object NotchJsonCodec {
 
     fun configToJson(cfg: NotchConfig): JSONObject = JSONObject().apply {
         put("enabled", cfg.enabled)
-        put("showGlory", cfg.showGlory)
-        put("gloryMovement", cfg.gloryMovement)
-        put("showTasks", cfg.showTasks)
-        put("showFocusTimer", cfg.showFocusTimer)
+        put("showGlory", true)
+        put("gloryMovement", true)
+        put("showTasks", true)
+        put("showFocusTimer", true)
         put("verticalOffsetDp", cfg.verticalOffsetDp)
         put("language", if (cfg.language == "bn") "bn" else "en")
         put("accentHex", cfg.accentHex)
         put("themeMode", if (cfg.themeMode == "dark") "dark" else "light")
         put("appearanceMode", sanitizeAppearanceMode(cfg.appearanceMode))
         put("pillSize", sanitizePillSize(cfg.pillSize))
+        put("sizeScale", cfg.sizeScale.coerceIn(NotchConfig.MIN_SIZE_DP, NotchConfig.MAX_SIZE_DP))
         put("weatherCity", cfg.weatherCity)
         if (!cfg.weatherLat.isNaN()) put("weatherLat", cfg.weatherLat)
         if (!cfg.weatherLon.isNaN()) put("weatherLon", cfg.weatherLon)
         put("customFocusMinutes", cfg.customFocusMinutes.coerceIn(0, 720))
+        put("placementMode", sanitizePlacementMode(cfg.placementMode))
+        put("ballEdge", sanitizeBallEdge(cfg.ballEdge))
+        put("ballOffsetPercent", cfg.ballOffsetPercent.coerceIn(0, 100))
     }
 
     fun configFromJson(obj: JSONObject): NotchConfig {
@@ -238,24 +259,64 @@ object NotchJsonCodec {
         val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else "#5B8DEF"
         val lat = if (obj.has("weatherLat") && !obj.isNull("weatherLat")) obj.optDouble("weatherLat", Double.NaN) else Double.NaN
         val lon = if (obj.has("weatherLon") && !obj.isNull("weatherLon")) obj.optDouble("weatherLon", Double.NaN) else Double.NaN
+        val rawPillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL))
+        val migratedSize = if (obj.has("sizeScale") && !obj.isNull("sizeScale")) {
+            obj.optInt("sizeScale", NotchConfig.DEFAULT_SIZE_DP)
+        } else {
+            when (rawPillSize) {
+                NotchConfig.PILL_SIZE_LOW -> 42
+                NotchConfig.PILL_SIZE_MEDIUM -> 54
+                NotchConfig.PILL_SIZE_HIGH -> 60
+                else -> NotchConfig.DEFAULT_SIZE_DP
+            }
+        }.coerceIn(NotchConfig.MIN_SIZE_DP, NotchConfig.MAX_SIZE_DP)
+
+        val migratedEdge = if (obj.has("ballEdge") && !obj.isNull("ballEdge")) {
+            sanitizeBallEdge(obj.optString("ballEdge", NotchConfig.EDGE_RIGHT))
+        } else {
+            sanitizeBallEdge(obj.optString("sideDock", NotchConfig.EDGE_RIGHT))
+        }
+        val migratedOffset = if (obj.has("ballOffsetPercent") && !obj.isNull("ballOffsetPercent")) {
+            obj.optInt("ballOffsetPercent", 38)
+        } else {
+            obj.optInt("sideVerticalPercent", 38)
+        }.coerceIn(0, 100)
+
         return NotchConfig(
             enabled = obj.optBoolean("enabled", false),
-            showGlory = obj.optBoolean("showGlory", true),
-            gloryMovement = obj.optBoolean("gloryMovement", true),
-            showTasks = obj.optBoolean("showTasks", true),
-            showFocusTimer = obj.optBoolean("showFocusTimer", true),
+            // Permanently ON per v2 brief (ignore any legacy stored false)
+            showGlory = true,
+            gloryMovement = true,
+            showTasks = true,
+            showFocusTimer = true,
             verticalOffsetDp = obj.optInt("verticalOffsetDp", 4).coerceIn(-8, 40),
             language = if (obj.optString("language", "en") == "bn") "bn" else "en",
             accentHex = safeAccent,
             themeMode = if (obj.optString("themeMode", "light") == "dark") "dark" else "light",
             appearanceMode = sanitizeAppearanceMode(obj.optString("appearanceMode", NotchConfig.APPEARANCE_FOLLOW)),
-            pillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL)),
+            pillSize = rawPillSize,
+            sizeScale = migratedSize,
             weatherCity = obj.optString("weatherCity", NotchConfig.DEFAULT_WEATHER_CITY).trim()
                 .ifEmpty { NotchConfig.DEFAULT_WEATHER_CITY },
             weatherLat = if (lat.isNaN()) NotchConfig.DEFAULT_WEATHER_LAT else lat,
             weatherLon = if (lon.isNaN()) NotchConfig.DEFAULT_WEATHER_LON else lon,
             customFocusMinutes = obj.optInt("customFocusMinutes", 0).coerceIn(0, 720),
+            placementMode = sanitizePlacementMode(obj.optString("placementMode", NotchConfig.PLACEMENT_TOP)),
+            ballEdge = migratedEdge,
+            ballOffsetPercent = migratedOffset,
         )
+    }
+
+    fun sanitizePlacementMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.PLACEMENT_SIDE -> NotchConfig.PLACEMENT_SIDE
+        else -> NotchConfig.PLACEMENT_TOP
+    }
+
+    fun sanitizeBallEdge(raw: String?): String = when (raw?.trim()?.lowercase()) {
+        NotchConfig.EDGE_LEFT -> NotchConfig.EDGE_LEFT
+        NotchConfig.EDGE_TOP -> NotchConfig.EDGE_TOP
+        NotchConfig.EDGE_BOTTOM -> NotchConfig.EDGE_BOTTOM
+        else -> NotchConfig.EDGE_RIGHT
     }
 
     fun sanitizePillSize(raw: String?): String = when (raw?.trim()?.lowercase()) {

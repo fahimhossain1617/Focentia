@@ -125,6 +125,12 @@ class NotchService : Service() {
         }
     }
 
+    fun refreshConfigInPlace() {
+        if (::overlayManager.isInitialized) {
+            overlayManager.refreshConfigInPlace()
+        }
+    }
+
     fun setInAppGazeHint(gazeDown: Boolean) {
         if (::overlayManager.isInitialized) {
             overlayManager.setInAppGazeHint(gazeDown)
@@ -219,8 +225,8 @@ class NotchService : Service() {
             }
 
             val svc = instance
-            if (svc != null && !preview) {
-                svc.refreshOverlay(previewMode = false)
+            if (svc != null) {
+                svc.refreshOverlay(previewMode = preview)
                 return
             }
 
