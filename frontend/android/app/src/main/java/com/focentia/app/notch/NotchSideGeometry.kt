@@ -27,7 +27,8 @@ object NotchSideGeometry {
     const val MIN_TOP_PILL_HEIGHT_DP = 32f
     const val DEFAULT_TOP_PILL_HEIGHT_DP = 37f
     const val MAX_TOP_PILL_HEIGHT_DP = 40f
-    const val DEFAULT_TOP_OFFSET_DP = 11f
+    /** The compact pill sits 4dp lower than v1.1.32 without changing its dimensions. */
+    const val DEFAULT_TOP_OFFSET_DP = 15f
     const val TOP_WIDTH_FRACTION = 0.40f
     const val MIN_TOP_WIDTH_DP = 148f
     const val MAX_TOP_WIDTH_DP = 200f
@@ -101,8 +102,8 @@ object NotchSideGeometry {
      * - Idle/collapsed height is HARD-CAPPED at 40 dp (default ~37 dp on 412 dp phone).
      * - Never derives height from statusBarTopPx * factor (Android 13+ reports larger insets).
      * - When a DisplayCutout exists, height is also capped at `cutout.heightPx + 10 dp`
-     *   and vertically centered on the cutout hole.
-     * - Without a cutout, uses a fixed 36-38 dp pill placed 10-12 dp from the top edge.
+     *   and placed 4dp below the former cutout-centered position.
+     * - Without a cutout, uses a fixed 36-38 dp pill placed 15 dp from the top edge.
      * - Width is ~40% of screen width (~160-168 dp on a 412 dp phone).
      * - Glory diameter is ~75% of pill height (~28 dp).
      * - Text is 13-14 sp tabular digits.
@@ -136,8 +137,10 @@ object NotchSideGeometry {
             val glorySizePx = (pillHeightPx * GLORY_HEIGHT_RATIO)
                 .roundToInt()
                 .coerceIn((24f * d).roundToInt(), pillHeightPx - (6f * d).roundToInt())
-            val yPx = (cutout.centerYPx - pillHeightPx / 2).coerceAtLeast((2f * d).roundToInt())
-            val cameraSpacerWidthPx = cutout.widthPx + (6f * d).roundToInt()
+            val yPx = ((cutout.centerYPx - pillHeightPx / 2) + (4f * d).roundToInt())
+                .coerceAtLeast((2f * d).roundToInt())
+            // Camera width plus 8dp of protected space on both sides.
+            val cameraSpacerWidthPx = cutout.widthPx + (16f * d).roundToInt()
             return TopNotchPlacement(
                 usesCutout = true,
                 yPx = yPx,

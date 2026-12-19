@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.roundToInt
 
 class NotchSideModeTest {
 
@@ -113,7 +114,7 @@ class NotchSideModeTest {
     }
 
     @Test
-    fun cameraHuggingTopNotchCentersOnCutoutAndFallsBackWithoutCutout() {
+    fun cameraHuggingTopNotchReservesCameraZoneAndUsesLowerOffset() {
         val cutout = NotchSideGeometry.CameraCutoutSpec(
             hasCutout = true,
             leftPx = 500,
@@ -128,9 +129,9 @@ class NotchSideModeTest {
             cutout = cutout,
         )
         assertTrue(withCutout.usesCutout)
-        assertTrue(withCutout.cameraSpacerWidthPx >= cutout.widthPx)
+        assertTrue(withCutout.cameraSpacerWidthPx >= cutout.widthPx + 48)
         val pillCenterY = withCutout.yPx + withCutout.pillHeightPx / 2
-        assertTrue(kotlin.math.abs(pillCenterY - cutout.centerYPx) <= 2)
+        assertTrue(kotlin.math.abs(pillCenterY - cutout.centerYPx - 12) <= 2)
 
         val noCutout = NotchSideGeometry.computeTopNotchPlacement(
             sizeDp = 48,
@@ -140,8 +141,16 @@ class NotchSideModeTest {
         )
         assertFalse(noCutout.usesCutout)
         assertEquals(0, noCutout.cameraSpacerWidthPx)
-        // Part 2: fixed 10-12dp top offset without cutout (never derived from statusBarTopPx)
-        assertEquals(33, noCutout.yPx)
+        // Fixed 15dp top offset without cutout (never derived from statusBarTopPx).
+        assertEquals(45, noCutout.yPx)
+    }
+
+    @Test
+    fun sideBallUsesUniformDiameterAndSeventyTwoPercentGloryAtEverySliderValue() {
+        listOf(40, 48, 64).forEach { sizeDp ->
+            assertEquals(sizeDp, NotchSideGeometry.ballDiameterDp(sizeDp))
+            assertEquals((sizeDp * 0.72f).roundToInt(), NotchSideGeometry.ballGlorySizeDp(sizeDp))
+        }
     }
 
     @Test
