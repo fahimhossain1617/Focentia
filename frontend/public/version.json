@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.28",
-  "latestVersionCode": 10128,
-  "latestVersion": "1.1.28",
-  "version": "1.1.28",
-  "versionName": "1.1.28",
-  "versionCode": 10128,
-  "buildNumber": 10128,
+  "latestVersionName": "1.1.31",
+  "latestVersionCode": 10131,
+  "latestVersion": "1.1.31",
+  "version": "1.1.31",
+  "versionName": "1.1.31",
+  "versionCode": 10131,
+  "buildNumber": 10131,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.28.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.28.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.28.apk",
+  "apkFileName": "Focentia-1.1.31.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.31.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.31.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.28.apk",
-  "sha256": "95bbb463f69a82479921114b8fb6a0ad194b2c0dcd00c025e9f267af62575327",
-  "sizeBytes": 15648018,
-  "sizeMB": 14.92,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.31.apk",
+  "sha256": "8ae4642535f15ad077b58b4f42fe0548b9c9d8cae5d5f0c879fdd31f2f1138c3",
+  "sizeBytes": 15674665,
+  "sizeMB": 14.95,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-17",
+  "releaseDate": "2026-12-19",
   "changelog": [
-    "Study Pages Fix Round: structured Gemini OCR with KaTeX validation & self-heal (zero raw LaTeX leaks), deterministic standard A4 typed layout, color-preserving callouts & tight figure cropping, Clean Document scan pipeline (ML Kit BASE mode), crisp glowing dot-grid conversion animation, and native Print / Save as PDF."
+    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
   ],
   "releaseNotes": [
-    "Study Pages Fix Round: structured Gemini OCR with KaTeX validation & self-heal (zero raw LaTeX leaks), deterministic standard A4 typed layout, color-preserving callouts & tight figure cropping, Clean Document scan pipeline (ML Kit BASE mode), crisp glowing dot-grid conversion animation, and native Print / Save as PDF."
+    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
   ]
 }
