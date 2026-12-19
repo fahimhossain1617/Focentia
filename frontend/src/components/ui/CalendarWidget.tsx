@@ -8,12 +8,14 @@ interface CalendarWidgetProps {
   selectedDateStr: string;
   onDateSelect: (date: Date) => void;
   onAddEvent: () => void;
+  /** When true the popover anchors to the nearest positioned ancestor (e.g. a card header) instead of the icon. */
+  anchorToParent?: boolean;
 }
 
 type ViewMode = 'Weekly' | 'Monthly' | 'Yearly';
 type SubView = 'Calendar' | 'MonthPicker' | 'YearPicker';
 
-export default function CalendarWidget({ currentDate, selectedDateStr, onDateSelect, onAddEvent }: CalendarWidgetProps) {
+export default function CalendarWidget({ currentDate, selectedDateStr, onDateSelect, onAddEvent, anchorToParent = false }: CalendarWidgetProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('Monthly');
@@ -246,7 +248,7 @@ export default function CalendarWidget({ currentDate, selectedDateStr, onDateSel
   return (
     <div 
       ref={wrapperRef} 
-      className="relative"
+      className={anchorToParent ? "static" : "relative"}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
@@ -262,7 +264,7 @@ export default function CalendarWidget({ currentDate, selectedDateStr, onDateSel
       {/* Popover */}
       {isOpen && (
         <div 
-          className="calendar-popover absolute right-0 top-[110%] mt-2 w-[310px] z-50 overflow-hidden fade-in origin-top-right rounded-2xl bg-white dark:bg-[#0c1424] border border-[#DCE5F0] dark:border-[rgba(59,130,246,0.25)] shadow-none"
+          className={`calendar-popover absolute right-0 ${anchorToParent ? 'top-full max-w-full' : 'top-[110%]'} mt-2 w-[310px] z-50 overflow-hidden fade-in origin-top-right rounded-2xl bg-white dark:bg-[#0c1424] border border-[#DCE5F0] dark:border-[rgba(59,130,246,0.25)] shadow-none`}
         >
           {/* Tabs */}
           <div 

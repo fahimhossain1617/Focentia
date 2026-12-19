@@ -1,13 +1,13 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.34",
-  "versionCode": 10134,
-  "minNativeVersion": "1.1.34",
+  "versionName": "1.1.35",
+  "versionCode": 10135,
+  "minNativeVersion": "1.1.35",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Home date capsule now shows a centered three-slot date wheel and Performance no longer lists social app opens or longest sessions.",
-    "Side Notch ball is uniformly circular at every size and phone top notch has safer camera clearance."
+    "Home cards now fit phone width; Today's Tasks uses a compact calendar icon (same popup as Planner) instead of the date slider.",
+    "Notch panel closes when you tap anywhere outside it, and switching Side to Top notch applies the correct top layout immediately."
   ]
 }

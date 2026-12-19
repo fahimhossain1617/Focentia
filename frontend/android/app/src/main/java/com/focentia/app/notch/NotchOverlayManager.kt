@@ -559,6 +559,19 @@ class NotchOverlayManager(
             }
 
             override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+                // The expanded overlay is a full-screen window, so taps outside the panel land
+                // here (never as ACTION_OUTSIDE). Tapping anywhere outside the panel minimizes it.
+                if (ev != null && isExpanded && !isAddPopupOpen && ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val panelView = expandedPanel
+                    if (panelView != null && panelView.visibility == View.VISIBLE) {
+                        val hit = android.graphics.Rect()
+                        panelView.getHitRect(hit)
+                        if (!hit.contains(ev.x.toInt(), ev.y.toInt())) {
+                            collapsePanel()
+                            return true
+                        }
+                    }
+                }
                 if (ev != null && isExpanded && !isAddPopupOpen) {
                     when (ev.actionMasked) {
                         MotionEvent.ACTION_DOWN -> swipeStartY = ev.rawY
@@ -1035,12 +1048,13 @@ class NotchOverlayManager(
                 val seamlessTextColor = palette.textPrimary
 
                 pill.minimumHeight = topPlace.pillHeightPx
-                pill.layoutParams = (pill.layoutParams ?: LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                // Always rebuild the pill params: after a Side -> Top switch the old ball-sized
+                // (fixed width, CENTER gravity) params would otherwise leak into the Top notch.
+                pill.layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
                     topPlace.pillHeightPx,
-                )).apply {
-                    height = topPlace.pillHeightPx
-                }
+                    Gravity.CENTER_HORIZONTAL or Gravity.TOP,
+                )
                 pill.minimumWidth = topPlace.pillWidthPx
                 pill.setPadding(padH, dp(2), padH, dp(2))
                 pill.background = buildGlassDrawable(

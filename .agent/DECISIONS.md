@@ -3201,3 +3201,5 @@
 - **Status:** IMPLEMENTED — local build, signed APK, and Android JVM verification complete; physical-device visual QA pending.
 - **Decision:** The Home task selector uses only three visible equal-width snap slots, based on local-midnight dates. The side overlay remains a fixed square window and renders only a circular ball; it never expands horizontally for text. The compact top notch keeps its dimensions, moves down 4dp, reserves camera width + 8dp per side, and constrains resting text to the right slot.
 - **Reason:** Prevent date-strip overflow, deformed side overlay geometry, and camera/text collisions without changing Glory reactions, Social Time collection, or the desktop notch.
+
+- 2026-12-19 v1.1.35: Home Today's Tasks date capsule replaced by calendar icon (reuses Planner CalendarWidget); home grid uses minmax(0,1fr) so cards fit phones; Notch expanded panel collapses on any outside tap (root dispatchTouchEvent); Side->Top switch rebuilds pill layout params. Build verified via tsc + signed APK; on-device NOT VERIFIED.

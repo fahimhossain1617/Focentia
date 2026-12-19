@@ -26,7 +26,7 @@ import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { resolveIsLightTheme } from "../../utils/resolveTheme";
 import { DashboardSkeleton } from "../ui/skeleton";
 import GloryCheckIcon from "../ui/GloryCheckIcon";
-import DateCapsule from "../dashboard/DateCapsule";
+import CalendarWidget from "../ui/CalendarWidget";
 import PerformanceCard from "../dashboard/PerformanceCard";
 import {
   formatDurationMinutes,
@@ -163,6 +163,25 @@ export default function DashboardPage() {
   const completedCount = tasksList.filter((t) => t.completed).length;
   const pendingCount = tasksList.length - completedCount;
   const tasksTitle = formatTasksCardTitle(selectedDate, today, lang);
+
+  const parseLocalKey = (key: string): Date => {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  };
+
+  // Calendar popup "New Event": open the Planner on the chosen date with its drawer open.
+  const handleAddEventFromCalendar = () => {
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("focusforge_planner_selected_date", selectedDate);
+      sessionStorage.setItem("focusforge_planner_open_drawer", "true");
+      window.dispatchEvent(
+        new CustomEvent("focusforge:open_planner_date", {
+          detail: { date: selectedDate, openDrawer: true },
+        })
+      );
+    }
+    navigateTo("planner");
+  };
 
   const handleToggleTask = (item: TaskItem) => {
     if (item.taskId !== undefined) {
@@ -333,11 +352,21 @@ export default function DashboardPage() {
         {/* 1. Today's Tasks Card (with compact 32px scrollable Date Capsule, hugs content) */}
         <section className={styles.card}>
           <div>
-            <div className="flex items-start justify-between gap-3 pb-1">
+            <div className="relative flex items-start justify-between gap-3 pb-3">
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight">
-                  {tasksTitle}
-                </h2>
+                <div className="flex items-center gap-1 min-w-0">
+                  <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight truncate">
+                    {tasksTitle}
+                  </h2>
+                  {/* Same calendar popup as the Planner's calendar icon */}
+                  <CalendarWidget
+                    anchorToParent
+                    currentDate={parseLocalKey(selectedDate)}
+                    selectedDateStr={selectedDate}
+                    onDateSelect={(date) => setSelectedDate(getLocalDateString(date))}
+                    onAddEvent={handleAddEventFromCalendar}
+                  />
+                </div>
                 <p className="text-xs text-[var(--color-muted-foreground)] mt-0.5 font-normal tabular-nums">
                   {lang === "bn"
                     ? `${toBanglaDigits(tasksList.length)}টি কাজ | ${toBanglaDigits(completedCount)}টি সম্পন্ন | ${toBanglaDigits(pendingCount)}টি বাকি`
@@ -354,14 +383,6 @@ export default function DashboardPage() {
                 <Plus size={20} strokeWidth={2.2} />
               </button>
             </div>
-
-            {/* Scrollable Date Capsule (Part 3 — 32px height, Today selected & centered) */}
-            <DateCapsule
-              todayDate={today}
-              selectedDate={selectedDate}
-              onSelectDate={setSelectedDate}
-              lang={lang}
-            />
 
             {/* Task List */}
             <div className="space-y-2">
