@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.30",
-  "versionCode": 10130,
+  "versionName": "1.1.31",
+  "versionCode": 10131,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Focentia Notch Redesign v2: Camera-hugging Top Notch (DisplayCutout), perfect round Side Ball with 4-edge snap & fixed 10s idle fade, lengthwise stretching message pill, unified Image 7 glass panel on phone & PC, live MET Norway weather with any-city geocoding (Save/Change), radically simplified Settings screen, and flicker fix."
+    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
   ]
 }
