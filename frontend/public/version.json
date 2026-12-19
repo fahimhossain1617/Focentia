@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.31",
-  "latestVersionCode": 10131,
-  "latestVersion": "1.1.31",
-  "version": "1.1.31",
-  "versionName": "1.1.31",
-  "versionCode": 10131,
-  "buildNumber": 10131,
+  "latestVersionName": "1.1.32",
+  "latestVersionCode": 10132,
+  "latestVersion": "1.1.32",
+  "version": "1.1.32",
+  "versionName": "1.1.32",
+  "versionCode": 10132,
+  "buildNumber": 10132,
   "minSupportedVersionCode": 10120,
   "minNativeVersion": "1.1.20",
-  "apkFileName": "Focentia-1.1.31.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.31.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.31.apk",
+  "apkFileName": "Focentia-1.1.32.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.32.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.32.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.31.apk",
-  "sha256": "8ae4642535f15ad077b58b4f42fe0548b9c9d8cae5d5f0c879fdd31f2f1138c3",
-  "sizeBytes": 15674665,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.32.apk",
+  "sha256": "3d4ee2b0f4b9ce34e0cf0b1871afbc65422afd155f55c533138afc4868f0bc82",
+  "sizeBytes": 15681166,
   "sizeMB": 14.95,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-19",
   "changelog": [
-    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
+    "Restored full v1.1.30 Notch (Top + Side ball + PC MacBook notch + settings), compact phone top notch (<=40dp hard cap, ~37dp default on 412dp phone, cutout-aware), fixed Today's Tasks compact 32px date strip with centered Today and + button, and 100% theme-token Light/Dark color matching across Home Dashboard."
   ],
   "releaseNotes": [
-    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
+    "Restored full v1.1.30 Notch (Top + Side ball + PC MacBook notch + settings), compact phone top notch (<=40dp hard cap, ~37dp default on 412dp phone, cutout-aware), fixed Today's Tasks compact 32px date strip with centered Today and + button, and 100% theme-token Light/Dark color matching across Home Dashboard."
   ]
 }

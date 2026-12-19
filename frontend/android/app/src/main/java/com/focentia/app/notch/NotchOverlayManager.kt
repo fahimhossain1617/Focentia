@@ -1043,12 +1043,21 @@ class NotchOverlayManager(
                 val seamlessTextColor = if (topPlace.usesCutout) Color.parseColor("#F5F7FA") else palette.textPrimary
 
                 pill.minimumHeight = topPlace.pillHeightPx
-                pill.minimumWidth = if (topPlace.usesCutout) {
-                    topPlace.glorySizePx + topPlace.cameraSpacerWidthPx + padH * 2 + dp(20)
-                } else {
-                    dp((110f * factor).roundToInt())
+                pill.layoutParams = (pill.layoutParams ?: LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    topPlace.pillHeightPx,
+                )).apply {
+                    height = topPlace.pillHeightPx
                 }
-                pill.setPadding(padH, dp(3), padH, dp(3))
+                pill.minimumWidth = if (topPlace.usesCutout) {
+                    maxOf(
+                        topPlace.pillWidthPx,
+                        topPlace.glorySizePx + topPlace.cameraSpacerWidthPx + padH * 2 + dp(20),
+                    )
+                } else {
+                    topPlace.pillWidthPx
+                }
+                pill.setPadding(padH, dp(2), padH, dp(2))
                 pill.background = buildGlassDrawable(
                     surfaceColor = seamlessDarkSurface,
                     borderColor = seamlessBorder,
@@ -1071,6 +1080,7 @@ class NotchOverlayManager(
 
                 rightText.setTextColor(seamlessTextColor)
                 rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, topPlace.textSp)
+                rightText.fontFeatureSettings = "tnum"
                 rightText.maxLines = 1
                 rightText.maxWidth = (dm.widthPixels * 0.44f).roundToInt()
             }
@@ -3672,6 +3682,7 @@ class NotchOverlayManager(
             density = dm.density,
             statusBarTopPx = computeStatusBarTopPx(),
             cutout = readCameraCutoutSpec(),
+            screenWidthPx = dm.widthPixels,
         )
     }
 

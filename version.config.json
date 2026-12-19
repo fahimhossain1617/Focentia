@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.31",
-  "versionCode": 10131,
+  "versionName": "1.1.32",
+  "versionCode": 10132,
   "minNativeVersion": "1.1.20",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Home Dashboard Redesign: compact scrollable Date Capsule, merged Performance card with calm ⋮ mode menu (Today / Weekly / Monthly), scalloped SVG Focus badge, task blocks grid, relative-fill Social Time circles & Social habit bar, exact Phone Time & Other Apps, Blocked Apps durations, and custom SVG gradient trend graph."
+    "Restored full v1.1.30 Notch (Top + Side ball + PC MacBook notch + settings), compact phone top notch (<=40dp hard cap, ~37dp default on 412dp phone, cutout-aware), fixed Today's Tasks compact 32px date strip with centered Today and + button, and 100% theme-token Light/Dark color matching across Home Dashboard."
   ]
 }
