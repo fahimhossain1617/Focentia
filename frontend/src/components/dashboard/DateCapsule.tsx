@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   addLocalDays,
   formatChipDateLabel,
@@ -69,15 +69,19 @@ export default function DateCapsule({
     });
   }, []);
 
-  // Center Today immediately on first mount without jump
-  useEffect(() => {
+  // Center Today synchronously on first mount with NO animation (Part 3)
+  useLayoutEffect(() => {
     if (!hasCenteredInitiallyRef.current) {
       hasCenteredInitiallyRef.current = true;
-      requestAnimationFrame(() => {
-        scrollDateToCenter(selectedDate, false);
-      });
+      const scroller = scrollerRef.current;
+      const chip = chipRefs.current.get(selectedDate);
+      if (scroller && chip) {
+        const targetLeft =
+          chip.offsetLeft - scroller.clientWidth / 2 + chip.clientWidth / 2;
+        scroller.scrollLeft = Math.max(0, targetLeft);
+      }
     }
-  }, [selectedDate, scrollDateToCenter]);
+  }, [selectedDate]);
 
   const handleChipClick = (dateKey: string) => {
     if (dragStateRef.current.moved) {

@@ -111,7 +111,7 @@ export default function TaskBlocksGrid({
                 hasCompletion
                   ? {
                       background: `color-mix(in srgb, var(--color-accent) ${Math.round(alpha * 100)}%, transparent)`,
-                      color: alpha >= 0.65 ? "#ffffff" : "var(--color-foreground)",
+                      color: alpha >= 0.65 ? "var(--color-surface)" : "var(--color-foreground)",
                     }
                   : undefined
               }

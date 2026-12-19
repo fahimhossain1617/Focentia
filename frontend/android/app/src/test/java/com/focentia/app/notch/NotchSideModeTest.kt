@@ -140,7 +140,8 @@ class NotchSideModeTest {
         )
         assertFalse(noCutout.usesCutout)
         assertEquals(0, noCutout.cameraSpacerWidthPx)
-        assertTrue(noCutout.yPx >= 90)
+        // Part 2: fixed 10-12dp top offset without cutout (never derived from statusBarTopPx)
+        assertEquals(33, noCutout.yPx)
     }
 
     @Test

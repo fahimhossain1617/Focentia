@@ -23,6 +23,17 @@ object NotchSideGeometry {
     const val CORNER_CLEARANCE_DP = 24
     const val ANIM_DURATION_MS = 280L
 
+    /** Compact phone top-notch hard bounds (Part 2). */
+    const val MIN_TOP_PILL_HEIGHT_DP = 32f
+    const val DEFAULT_TOP_PILL_HEIGHT_DP = 37f
+    const val MAX_TOP_PILL_HEIGHT_DP = 40f
+    const val DEFAULT_TOP_OFFSET_DP = 11f
+    const val TOP_WIDTH_FRACTION = 0.40f
+    const val MIN_TOP_WIDTH_DP = 148f
+    const val MAX_TOP_WIDTH_DP = 200f
+    const val GLORY_HEIGHT_RATIO = 0.75f
+    const val CUTOUT_HEIGHT_ALLOWANCE_DP = 10f
+
     data class SafeRect(
         val left: Int,
         val top: Int,
@@ -57,6 +68,7 @@ object NotchSideGeometry {
         val usesCutout: Boolean,
         val yPx: Int,
         val pillHeightPx: Int,
+        val pillWidthPx: Int,
         val cameraSpacerWidthPx: Int,
         val glorySizePx: Int,
         val textSp: Float,
@@ -83,42 +95,70 @@ object NotchSideGeometry {
         (sanitizeSizeDp(sizeDp) * 0.72f).roundToInt().coerceAtLeast(26)
 
     /**
-     * Computes camera-hugging Top Notch placement (Image 6).
-     * When a real DisplayCutout exists, aligns the pill's vertical center directly with the
-     * camera hole center and reserves a middle spacer so nothing is ever drawn over the camera.
-     * When no cutout exists, falls back cleanly below the status bar.
+     * Computes compact camera-hugging Top Notch placement (Part 2).
+     *
+     * Rules:
+     * - Idle/collapsed height is HARD-CAPPED at 40 dp (default ~37 dp on 412 dp phone).
+     * - Never derives height from statusBarTopPx * factor (Android 13+ reports larger insets).
+     * - When a DisplayCutout exists, height is also capped at `cutout.heightPx + 10 dp`
+     *   and vertically centered on the cutout hole.
+     * - Without a cutout, uses a fixed 36-38 dp pill placed 10-12 dp from the top edge.
+     * - Width is ~40% of screen width (~160-168 dp on a 412 dp phone).
+     * - Glory diameter is ~75% of pill height (~28 dp).
+     * - Text is 13-14 sp tabular digits.
      */
     fun computeTopNotchPlacement(
         sizeDp: Int,
         density: Float,
         statusBarTopPx: Int,
         cutout: CameraCutoutSpec,
+        screenWidthPx: Int = (412f * density.coerceAtLeast(1f)).roundToInt(),
     ): TopNotchPlacement {
         val d = density.coerceAtLeast(1f)
         val factor = scaleFactor(sizeDp)
-        val basePillHeightPx = (34f * factor * d).roundToInt()
-        val glorySizePx = (24f * factor * d).roundToInt().coerceAtLeast((20f * d).roundToInt())
-        val textSp = (12.5f * factor).coerceIn(10.5f, 16.5f)
+        val minHeightPx = (MIN_TOP_PILL_HEIGHT_DP * d).roundToInt()
+        val maxHeightPx = (MAX_TOP_PILL_HEIGHT_DP * d).roundToInt()
+        val desiredHeightPx = (DEFAULT_TOP_PILL_HEIGHT_DP * factor * d)
+            .roundToInt()
+            .coerceIn(minHeightPx, maxHeightPx)
+
+        val safeScreenWidthPx = screenWidthPx.coerceAtLeast((320f * d).roundToInt())
+        val baseWidthPx = (safeScreenWidthPx * TOP_WIDTH_FRACTION).roundToInt()
+        val pillWidthPx = (baseWidthPx * (0.92f + 0.08f * factor))
+            .roundToInt()
+            .coerceIn((MIN_TOP_WIDTH_DP * d).roundToInt(), (MAX_TOP_WIDTH_DP * d).roundToInt())
+
+        val textSp = (13.5f * (0.96f + 0.04f * factor)).coerceIn(13.0f, 14.0f)
 
         if (cutout.hasCutout && cutout.widthPx > 0 && cutout.heightPx > 0) {
-            val pillHeightPx = maxOf(basePillHeightPx, cutout.heightPx + (6f * d).roundToInt())
+            val cutoutCapPx = cutout.heightPx + (CUTOUT_HEIGHT_ALLOWANCE_DP * d).roundToInt()
+            val pillHeightPx = minOf(desiredHeightPx, maxHeightPx, cutoutCapPx).coerceAtLeast(minHeightPx)
+            val glorySizePx = (pillHeightPx * GLORY_HEIGHT_RATIO)
+                .roundToInt()
+                .coerceIn((24f * d).roundToInt(), pillHeightPx - (6f * d).roundToInt())
             val yPx = (cutout.centerYPx - pillHeightPx / 2).coerceAtLeast((2f * d).roundToInt())
-            val cameraSpacerWidthPx = cutout.widthPx + (8f * d).roundToInt()
+            val cameraSpacerWidthPx = cutout.widthPx + (6f * d).roundToInt()
             return TopNotchPlacement(
                 usesCutout = true,
                 yPx = yPx,
                 pillHeightPx = pillHeightPx,
+                pillWidthPx = pillWidthPx,
                 cameraSpacerWidthPx = cameraSpacerWidthPx,
                 glorySizePx = glorySizePx,
                 textSp = textSp,
             )
         }
 
-        val fallbackY = maxOf(statusBarTopPx, (28f * d).roundToInt()) + (4f * d).roundToInt()
+        val pillHeightPx = desiredHeightPx.coerceIn(minHeightPx, maxHeightPx)
+        val glorySizePx = (pillHeightPx * GLORY_HEIGHT_RATIO)
+            .roundToInt()
+            .coerceIn((24f * d).roundToInt(), pillHeightPx - (6f * d).roundToInt())
+        val fallbackY = (DEFAULT_TOP_OFFSET_DP * d).roundToInt()
         return TopNotchPlacement(
             usesCutout = false,
             yPx = fallbackY,
-            pillHeightPx = basePillHeightPx,
+            pillHeightPx = pillHeightPx,
+            pillWidthPx = pillWidthPx,
             cameraSpacerWidthPx = 0,
             glorySizePx = glorySizePx,
             textSp = textSp,

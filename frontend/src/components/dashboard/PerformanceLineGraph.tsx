@@ -341,7 +341,7 @@ export default function PerformanceLineGraph({
                   {/* Bright center */}
                   <circle
                     r={innerR}
-                    fill={isBest ? "var(--color-success)" : "#ffffff"}
+                    fill={isBest ? "var(--color-success)" : "var(--color-foreground)"}
                   />
                 </g>
               );

@@ -330,15 +330,15 @@ export default function DashboardPage() {
 
       {/* Row 1 (Mobile: Tasks -> Notes & Files; Tablet/PC: 2-column side by side) */}
       <div className={styles.topGrid}>
-        {/* 1. Today's Tasks Card (with scrollable Date Capsule) */}
-        <section className={`${styles.card} flex flex-col justify-between`}>
+        {/* 1. Today's Tasks Card (with compact 32px scrollable Date Capsule, hugs content) */}
+        <section className={styles.card}>
           <div>
-            <div className="flex items-start justify-between gap-3 pb-3">
-              <div className="min-w-0">
-                <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--color-foreground)] tracking-tight">
+            <div className="flex items-start justify-between gap-3 pb-1">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight">
                   {tasksTitle}
                 </h2>
-                <p className="text-[13px] text-[var(--color-muted-foreground)] mt-0.5 font-normal tabular-nums">
+                <p className="text-xs text-[var(--color-muted-foreground)] mt-0.5 font-normal tabular-nums">
                   {lang === "bn"
                     ? `${toBanglaDigits(tasksList.length)}টি কাজ | ${toBanglaDigits(completedCount)}টি সম্পন্ন | ${toBanglaDigits(pendingCount)}টি বাকি`
                     : `${tasksList.length} tasks | ${completedCount} completed | ${pendingCount} pending`}
@@ -347,7 +347,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigateTo("planner")}
-                className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors cursor-pointer shrink-0"
+                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors p-1.5 -mr-1 rounded-lg cursor-pointer shrink-0 mt-0.5 min-w-[36px] min-h-[36px] flex items-center justify-center"
                 title={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
                 aria-label={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
               >
@@ -355,7 +355,7 @@ export default function DashboardPage() {
               </button>
             </div>
 
-            {/* Scrollable Date Capsule (Section 3) */}
+            {/* Scrollable Date Capsule (Part 3 — 32px height, Today selected & centered) */}
             <DateCapsule
               todayDate={today}
               selectedDate={selectedDate}
@@ -370,7 +370,7 @@ export default function DashboardPage() {
                   <div
                     key={item.id}
                     onClick={() => handleToggleTask(item)}
-                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-2xl bg-[var(--color-bg-secondary)] dark:bg-white/[0.03] border border-[var(--color-border-subtle)] transition-colors cursor-pointer hover:border-[var(--color-accent)]/50"
+                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-1">
                       <GloryCheckIcon
@@ -409,7 +409,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={(e) => handleOpenTaskInPlanner(item, e)}
-                        className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer hover:bg-[var(--color-surface-hover)] shrink-0"
+                        className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer hover:bg-[var(--color-border-subtle)] shrink-0"
                         title={lang === "bn" ? "প্ল্যানারে খুলুন" : "Open in Planner"}
                         aria-label={lang === "bn" ? "প্ল্যানারে খুলুন" : "Open in Planner"}
                       >
@@ -419,11 +419,13 @@ export default function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <div className="py-7 text-center text-[var(--color-muted-foreground)] text-[13px] flex flex-col items-center">
-                  <Check size={22} className="text-[var(--color-muted-foreground)] mb-2 opacity-75" />
-                  {lang === "bn"
-                    ? "এই দিনের জন্য কোনো কাজ রেকর্ড করা হয়নি"
-                    : "No tasks recorded for this day"}
+                <div className="py-4 px-2 text-center text-[var(--color-muted-foreground)] text-[13px] flex flex-col items-center justify-center gap-1.5 max-h-[72px]">
+                  <Check size={20} className="text-[var(--color-muted-foreground)] opacity-75" />
+                  <span>
+                    {lang === "bn"
+                      ? "এই দিনের জন্য কোনো কাজ রেকর্ড করা হয়নি"
+                      : "No tasks recorded for this day"}
+                  </span>
                 </div>
               )}
             </div>
@@ -431,7 +433,7 @@ export default function DashboardPage() {
         </section>
 
         {/* 2. Notes & Files Card (moved directly under Today's Tasks) */}
-        <section className={`${styles.card} flex flex-col justify-between`}>
+        <section className={styles.card}>
           <div>
             <div className="flex items-start justify-between gap-3 pb-3">
               <div className="min-w-0">
@@ -471,7 +473,7 @@ export default function DashboardPage() {
                       }
                       navigateTo("tasks");
                     }}
-                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-2xl bg-[var(--color-bg-secondary)] dark:bg-white/[0.03] border border-[var(--color-border-subtle)] transition-colors cursor-pointer hover:border-[var(--color-accent)]/50"
+                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
                   >
                     <Folder size={16} className="text-[var(--color-accent)] shrink-0" />
                     <span
@@ -544,7 +546,7 @@ export default function DashboardPage() {
                     }
                     navigateTo("learning");
                   }}
-                  className="flex items-center gap-3 py-2.5 px-3 rounded-2xl bg-[var(--color-bg-secondary)] dark:bg-white/[0.03] border border-[var(--color-border-subtle)] transition-colors cursor-pointer hover:border-[var(--color-accent)]/50"
+                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
                 >
                   <IconComponent size={16} className="text-[var(--color-accent)] shrink-0" />
                   <span

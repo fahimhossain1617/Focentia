@@ -36,84 +36,58 @@
 }
 
 .card {
-  border-radius: 24px;
-  padding: 18px;
+  border-radius: 18px;
+  padding: 16px;
   background: var(--dashboard-card-bg);
   border: 1px solid var(--dashboard-card-border);
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+  box-shadow: var(--dashboard-card-shadow, none);
   transition: border-color 180ms ease-out;
-}
-
-:global([data-theme="dark"]) .card,
-:global(.dark) .card {
-  box-shadow: none;
 }
 
 @media (min-width: 768px) {
   .card {
-    border-radius: 26px;
-    padding: 24px;
+    border-radius: 20px;
+    padding: 20px;
   }
 }
 
 .innerSurface {
-  border-radius: 18px;
-  padding: 16px;
-  background: var(--color-bg-secondary);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--color-surface-hover);
   border: 1px solid var(--color-border-subtle);
 }
 
-:global([data-theme="dark"]) .innerSurface,
-:global(.dark) .innerSurface {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.07);
-}
-
-/* ── Date Capsule (Section 3) ─────────────────────────────────────────────── */
+/* ── Date Capsule (Part 3 — compact 32px track, 26px chips, zero invisible fades) ── */
 
 .dateCapsuleWrap {
   position: relative;
   width: 100%;
-  height: 42px;
+  height: 32px;
   border-radius: 9999px;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  padding: 3px;
+  margin-top: 10px;
+  margin-bottom: 10px;
   overflow: hidden;
-  margin-bottom: 12px;
-}
-
-:global([data-theme="dark"]) .dateCapsuleWrap,
-:global(.dark) .dateCapsuleWrap {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
 }
 
 .dateCapsuleScroller {
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
   height: 100%;
-  padding: 4px 20px;
+  padding: 0 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
   cursor: grab;
-  mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    black 10%,
-    black 90%,
-    transparent 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    black 10%,
-    black 90%,
-    transparent 100%
-  );
 }
 
 .dateCapsuleScroller::-webkit-scrollbar {
@@ -127,24 +101,24 @@
 .dateChip {
   flex: 0 0 auto;
   scroll-snap-align: center;
-  height: 32px;
-  min-width: 76px;
-  padding: 0 14px;
+  height: 26px;
+  padding: 0 11px;
   border-radius: 9999px;
   border: none;
   background: transparent;
   color: var(--color-muted-foreground);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition:
-    background-color 200ms ease-out,
-    color 200ms ease-out,
-    transform 150ms ease-out;
+    background-color 180ms ease-out,
+    color 180ms ease-out,
+    transform 140ms ease-out;
 }
 
 .dateChip:hover {
@@ -153,17 +127,27 @@
 
 .dateChip:focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
 }
 
 .dateChipActive {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent, var(--color-background));
   font-weight: 600;
 }
 
+:global([data-theme="light"]) .dateChipActive,
+:global(.light) .dateChipActive {
+  color: var(--color-surface);
+}
+
+:global([data-theme="dark"]) .dateChipActive,
+:global(.dark) .dateChipActive {
+  color: var(--color-foreground);
+}
+
 .dateChipActive:hover {
-  color: #ffffff;
+  opacity: 0.96;
 }
 
 /* ── Performance Card Header & Morphing ⋮ Mode Menu (Section 4) ───────────── */
@@ -294,11 +278,16 @@
 }
 
 .modeOptionActive {
-  color: #ffffff;
+  color: var(--color-surface);
+}
+
+:global([data-theme="dark"]) .modeOptionActive,
+:global(.dark) .modeOptionActive {
+  color: var(--color-foreground);
 }
 
 .modeOptionActive:hover {
-  color: #ffffff;
+  opacity: 0.96;
 }
 
 .modeHighlight {
@@ -392,8 +381,13 @@
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
+  color: var(--color-surface);
   text-align: center;
+}
+
+:global([data-theme="dark"]) .scallopValue,
+:global(.dark) .scallopValue {
+  color: var(--color-foreground);
 }
 
 @media (min-width: 768px) {
@@ -406,8 +400,14 @@
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--color-surface);
+  opacity: 0.9;
   margin-top: 2px;
+}
+
+:global([data-theme="dark"]) .scallopLabel,
+:global(.dark) .scallopLabel {
+  color: var(--color-foreground);
 }
 
 .breakSubline {
@@ -476,14 +476,14 @@
   transition: transform 180ms ease-out, background-color 220ms ease-out;
 }
 
-:global([data-theme="dark"]) .taskBlock,
-:global(.dark) .taskBlock {
-  background: rgba(255, 255, 255, 0.08);
-}
-
 .taskBlockDone {
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-surface);
+}
+
+:global([data-theme="dark"]) .taskBlockDone,
+:global(.dark) .taskBlockDone {
+  color: var(--color-foreground);
 }
 
 .taskBlockTodayRing {
@@ -651,8 +651,13 @@
 }
 
 .socialCircleValueOnFill {
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(10, 14, 26, 0.45);
+  color: var(--color-surface);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-background) 45%, transparent);
+}
+
+:global([data-theme="dark"]) .socialCircleValueOnFill,
+:global(.dark) .socialCircleValueOnFill {
+  color: var(--color-foreground);
 }
 
 .socialCircleValueOnEmpty {
