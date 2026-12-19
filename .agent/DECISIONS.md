@@ -3194,3 +3194,10 @@
      - `NotchCrypto` + `NotchStore` encrypt today's task snapshot and queued Notch actions at rest using Android Keystore (`AES/GCM/NoPadding`), wiped on logout/account switch (`AuthContext.tsx`).
      - `NotchTimerMath` computes remaining/elapsed Focus & Timer values from wall clock timestamps (`startedAtWallMs`, `accumulatedPausedMs`, `durationMs`) rather than tick counters; removed Android-only `visibilitychange` auto-pause & early-exit modal in `FocusPage.tsx` (web stays unchanged).
      - Verified with 9 unit tests in `NotchEngineTest.kt` + 16 in `BlockEngineTest.kt` (25/25 passing) and `aapt dump permissions` parity vs `backups/rollback-v1.1.12/Focentia-1.1.12.apk`.
+
+## ADR-055: Home Three-Slot Date Wheel and Uniform Notch Geometry (`v1.1.33`)
+
+- **Date:** December 19, 2026
+- **Status:** IMPLEMENTED — local build, signed APK, and Android JVM verification complete; physical-device visual QA pending.
+- **Decision:** The Home task selector uses only three visible equal-width snap slots, based on local-midnight dates. The side overlay remains a fixed square window and renders only a circular ball; it never expands horizontally for text. The compact top notch keeps its dimensions, moves down 4dp, reserves camera width + 8dp per side, and constrains resting text to the right slot.
+- **Reason:** Prevent date-strip overflow, deformed side overlay geometry, and camera/text collisions without changing Glory reactions, Social Time collection, or the desktop notch.

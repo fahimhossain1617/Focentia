@@ -1060,3 +1060,14 @@ Focentia is an active, functional productivity suite built with Next.js 16 App R
       - Fixed Distraction Blocker pause/resume sync (`FocusPage.tsx`, `StopwatchTimer.tsx`), cellular call immunity (`AudioManager` + `InCallService`), 300ms debounce, post-reboot/expiry notification cleanup (`FocentiaBlockerService.kt`), and Glory's rotating Bangla warning messages (`BlockScreenViewFactory.kt`).
       - Built & signed `frontend/public/downloads/Focentia-1.1.3.apk` (`versionCode: 10103`, `67813273` bytes / `64.67 MB`, SHA-256 `3d65d6ab912bfcad2d3bd28e09c015faafa8f35cb0015c8e130654772fb8e068`, Signer `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`).
       - **Known Active External Issue Found in Part 3 Verification:** Both local env and live Vercel `GEMINI_API_KEY` return `401 ACCOUNT_STATE_INVALID` (service account deleted/disabled); local Glory router + Supabase chat DB work, cloud Gemini endpoints await a fresh API key from owner.
+
+### Home/Notch refinement release — v1.1.33 (December 19, 2026)
+
+- Dashboard task-date selection now uses a centered, three-slot local-time date wheel; the Home Performance card no longer renders per-platform opens/longest-session rows while Social Time data collection remains unchanged.
+- Side Notch uses a square `40..64dp` window with a circular outer ring and a centered Glory face at `72%` of the ball diameter. Top Notch is unchanged in size, moved down `4dp`, reserves camera width plus `8dp` on both sides, and places resting Glory `7dp` farther left.
+- Signed release: `Focentia-1.1.33.apk`, `versionCode 10133`, `15,680,995` bytes (`14.95 MB`), SHA-256 `1f5d88f4083c016eab4190bb0f09af2eaa784b208f49dc5b386b8bccbff3a2f0`; locked signing certificate unchanged. Local frontend/backend builds and 90 Android JVM tests passed. Physical-device/API 33–35 visual verification remains pending.
+
+### Web app hydration parity — December 19, 2026
+
+- `WebAppShell` now renders the same `AppShellSkeleton` for the server render and the first client render. Browser-only onboarding storage and the shared-note URL parameter are considered only after mount, preventing their client-specific initial values from replacing server markup during React hydration.
+- Frontend production build passed. Signed release `Focentia-1.1.34.apk` (`versionCode 10134`) includes this change; release metadata and update manifest were synchronized. Local `/app` returned HTTP 200; direct browser-overlay verification was unavailable because the local browser connector was not exposed to this chat.

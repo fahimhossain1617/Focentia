@@ -78,23 +78,24 @@ export default function WebAppShell() {
   useEffect(() => {
     setMounted(true);
   }, []);
-  const [sharedNoteId] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
-    return params.get("shared_note");
-  });
-  const [showOnboarding, setShowOnboarding] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    if (window.location.search.includes("shared_note=")) return false;
-    const local = onboardingStorage.getLocalState();
-    return !local?.onboardingCompleted;
-  });
+  // These values depend on browser-only APIs. Start with the same values the
+  // server has, then resolve them after hydration to keep the initial tree equal.
+  const [sharedNoteId, setSharedNoteId] = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [launchDone, setLaunchDone] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     if (!document.documentElement.classList.contains("ff-launch")) return true;
     return Boolean((window as any).__ffLaunchDone);
   });
+
+  useEffect(() => {
+    const frameId = requestAnimationFrame(() => {
+      const params = new URLSearchParams(window.location.search);
+      setSharedNoteId(params.get("shared_note"));
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, []);
 
   // If page was loaded with a password recovery hash/query, redirect immediately to reset password
   useEffect(() => {
@@ -276,13 +277,20 @@ export default function WebAppShell() {
     setShowOnboarding(false);
   };
 
+  // Browser-only state (the shared-note query and onboarding storage) must not
+  // choose the initial markup. The server cannot read either value, so rendering
+  // them before mount would make the hydration tree differ from the server shell.
+  if (!mounted || (!isLoaded && isAuthLoading)) {
+    return <AppShellSkeleton page="today" />;
+  }
+
   // Dedicated Standalone Shared Note View (100% focused, persistent, read-only)
   if (sharedNoteId) {
     return <SharedNoteStandaloneView shareId={sharedNoteId} />;
   }
 
-  // Instant Onboarding for New Visitors (Zero skeleton, zero delay on link click)
-  // New visitors with no session or account see the onboarding screen immediately without skeleton lag.
+  // Instant Onboarding for New Visitors (shown immediately after the matching
+  // server/client shell has hydrated).
   if (showOnboarding && !user) {
     return (
       <OnboardingModal
@@ -290,11 +298,6 @@ export default function WebAppShell() {
         onEnterApp={handleEnterAppFromOnboarding}
       />
     );
-  }
-
-  // Initial App Shell Skeleton: only shown when data is truly not yet loaded and waiting
-  if (!mounted || (!isLoaded && isAuthLoading)) {
-    return <AppShellSkeleton page="today" />;
   }
 
   const ActivePage = pageComponents[state.activePage] || DashboardPage;

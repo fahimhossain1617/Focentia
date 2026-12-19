@@ -68,6 +68,7 @@ class NotchOverlayManager(
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
     private var gloryView: NotchGloryView? = null
+    private var gloryLeftSpacer: View? = null
     private var cameraHoleSpacer: View? = null
     private var pillRightText: TextView? = null
     private var promptLineView: TextView? = null
@@ -481,6 +482,7 @@ class NotchOverlayManager(
         rootFrame = null
         pillContainer = null
         gloryView = null
+        gloryLeftSpacer = null
         cameraHoleSpacer = null
         pillRightText = null
         promptLineView = null
@@ -628,6 +630,10 @@ class NotchOverlayManager(
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(0, 1)
         }
+        val glorySpacer = View(context).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(0, 1)
+        }
 
         val rightText = TextView(context).apply {
             setTextColor(palette.textPrimary)
@@ -641,6 +647,7 @@ class NotchOverlayManager(
             )
         }
 
+        pill.addView(glorySpacer)
         pill.addView(glory)
         pill.addView(cameraSpacer)
         pill.addView(rightText)
@@ -890,6 +897,8 @@ class NotchOverlayManager(
         ).apply {
             if (isSideInit) {
                 val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+                width = ballPx
+                height = ballPx
                 val safe = computeSafeBallRect(ballPx)
                 val (bx, by) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safe)
                 gravity = Gravity.TOP or Gravity.START
@@ -916,6 +925,7 @@ class NotchOverlayManager(
             rootFrame = root
             pillContainer = pill
             gloryView = glory
+            gloryLeftSpacer = glorySpacer
             cameraHoleSpacer = cameraSpacer
             pillRightText = rightText
             promptLineView = missingPermPrompt
@@ -975,72 +985,54 @@ class NotchOverlayManager(
         val factor = NotchSideGeometry.scaleFactor(cfg.sizeScale)
         val pill = pillContainer
         val glory = gloryView
+        val leftSpacer = gloryLeftSpacer
         val spacer = cameraHoleSpacer
         val rightText = pillRightText
 
-        if (pill != null && glory != null && spacer != null && rightText != null) {
+        if (pill != null && glory != null && leftSpacer != null && spacer != null && rightText != null) {
             pill.removeAllViews()
             if (isSide) {
-                // Perfect round ball (40..64 dp) that stretches lengthwise away from its edge for messages
+                // Keep the real overlay identical to the settings preview: one square window, one circle.
                 val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
                 val gPx = dp(NotchSideGeometry.ballGlorySizeDp(cfg.sizeScale))
-                val growLeft = stretchDir == NotchSideGeometry.StretchDirection.GROW_LEFT
+                pill.addView(glory)
 
-                if (growLeft && hasText) {
-                    pill.addView(rightText)
-                    pill.addView(glory)
-                } else {
-                    pill.addView(glory)
-                    pill.addView(rightText)
-                }
-
+                leftSpacer.visibility = View.GONE
                 spacer.visibility = View.GONE
-                val padH = if (hasText) (10f * factor).roundToInt().let { dp(it) } else 0
+                pill.layoutParams = FrameLayout.LayoutParams(ballPx, ballPx, Gravity.CENTER)
                 pill.minimumWidth = ballPx
                 pill.minimumHeight = ballPx
-                pill.setPadding(padH, dp(4), padH, dp(4))
+                pill.setPadding(0, 0, 0, 0)
                 pill.background = buildGlassDrawable(
                     surfaceColor = palette.pillSurface,
                     borderColor = palette.borderStroke,
-                    glowColor = palette.accentGlow,
+                    glowColor = Color.TRANSPARENT,
                     cornerRadiusPx = dp(999).toFloat(),
                     isDark = palette.isDark,
                 )
 
                 glory.setAccentColor(palette.accent)
                 glory.setDarkSurface(palette.isDark)
-                glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
-                    marginEnd = if (!growLeft && hasText) dp(8) else 0
-                    marginStart = if (growLeft && hasText) dp(8) else 0
-                }
+                glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx)
                 glory.setIdlePlayConfig(allowed = false, maxSlidePx = 0f)
 
-                rightText.setTextColor(palette.textPrimary)
-                rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, topPlace.textSp)
-                rightText.maxLines = 2
-                rightText.maxWidth = (dm.widthPixels * 0.75f).roundToInt() - gPx - dp(32)
+                // A collapsed ball never carries text; message content remains available in its panel.
+                rightText.visibility = View.GONE
             } else {
                 // Camera-hugging Top Notch (Image 6): Glory on LEFT of camera, spacer over camera, text on RIGHT
                 pill.alpha = 1f
                 pill.scaleX = 1f
                 pill.scaleY = 1f
                 pill.translationX = 0f
+                pill.addView(leftSpacer)
                 pill.addView(glory)
                 pill.addView(spacer)
                 pill.addView(rightText)
 
                 val padH = dp((11f * factor).roundToInt().coerceAtLeast(8))
-                val seamlessDarkSurface = if (topPlace.usesCutout) {
-                    Color.argb(248, 10, 14, 24)
-                } else {
-                    palette.pillSurface
-                }
-                val seamlessBorder = if (topPlace.usesCutout) {
-                    Color.argb(46, 255, 255, 255)
-                } else {
-                    palette.borderStroke
-                }
-                val seamlessTextColor = if (topPlace.usesCutout) Color.parseColor("#F5F7FA") else palette.textPrimary
+                val seamlessDarkSurface = palette.pillSurface
+                val seamlessBorder = palette.borderStroke
+                val seamlessTextColor = palette.textPrimary
 
                 pill.minimumHeight = topPlace.pillHeightPx
                 pill.layoutParams = (pill.layoutParams ?: LinearLayout.LayoutParams(
@@ -1049,14 +1041,7 @@ class NotchOverlayManager(
                 )).apply {
                     height = topPlace.pillHeightPx
                 }
-                pill.minimumWidth = if (topPlace.usesCutout) {
-                    maxOf(
-                        topPlace.pillWidthPx,
-                        topPlace.glorySizePx + topPlace.cameraSpacerWidthPx + padH * 2 + dp(20),
-                    )
-                } else {
-                    topPlace.pillWidthPx
-                }
+                pill.minimumWidth = topPlace.pillWidthPx
                 pill.setPadding(padH, dp(2), padH, dp(2))
                 pill.background = buildGlassDrawable(
                     surfaceColor = seamlessDarkSurface,
@@ -1069,12 +1054,21 @@ class NotchOverlayManager(
                 spacer.visibility = if (topPlace.usesCutout) View.VISIBLE else View.GONE
                 spacer.layoutParams = LinearLayout.LayoutParams(topPlace.cameraSpacerWidthPx, 1)
 
+                // Fixed left/right slots keep the camera cutout at the exact pill midpoint.
+                val leftSlotPx = topPlace.pillWidthPx / 2 - topPlace.cameraSpacerWidthPx / 2 - padH
+                leftSpacer.visibility = if (topPlace.usesCutout) View.VISIBLE else View.GONE
+                leftSpacer.layoutParams = LinearLayout.LayoutParams(
+                    (leftSlotPx - topPlace.glorySizePx - dp(7)).coerceAtLeast(0),
+                    1,
+                )
+
                 glory.setRestingMode(false)
                 glory.setAccentColor(palette.accent)
                 glory.setDarkSurface(topPlace.usesCutout || palette.isDark)
                 glory.layoutParams = LinearLayout.LayoutParams(topPlace.glorySizePx, topPlace.glorySizePx).apply {
-                    marginEnd = if (!topPlace.usesCutout && hasText) dp(8) else 0
+                    // Resting Glory is 7dp further left; roaming animation remains unchanged.
                     marginStart = 0
+                    marginEnd = if (topPlace.usesCutout) dp(7) else 0
                 }
                 glory.setIdlePlayConfig(allowed = !hasText && !topPlace.usesCutout, maxSlidePx = if (topPlace.usesCutout) 0f else dp(12).toFloat())
 
@@ -1082,7 +1076,12 @@ class NotchOverlayManager(
                 rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, topPlace.textSp)
                 rightText.fontFeatureSettings = "tnum"
                 rightText.maxLines = 1
-                rightText.maxWidth = (dm.widthPixels * 0.44f).roundToInt()
+                rightText.maxWidth = leftSlotPx
+                    .coerceAtLeast(dp(36))
+                rightText.layoutParams = LinearLayout.LayoutParams(
+                    if (topPlace.usesCutout) leftSlotPx.coerceAtLeast(dp(36)) else LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                )
             }
         }
 
@@ -1188,6 +1187,7 @@ class NotchOverlayManager(
 
         val dm = context.resources.displayMetrics
         params.width = WindowManager.LayoutParams.MATCH_PARENT
+        params.height = WindowManager.LayoutParams.MATCH_PARENT
         params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         params.x = 0
         if (isSide) {
@@ -1261,7 +1261,6 @@ class NotchOverlayManager(
                 finished = true
                 panel.visibility = View.GONE
                 pill.visibility = View.VISIBLE
-                params.width = WindowManager.LayoutParams.WRAP_CONTENT
                 applyCollapsedWindowPosition(cfg, params)
                 try {
                     wm?.updateViewLayout(root, params)
@@ -3133,6 +3132,9 @@ class NotchOverlayManager(
         val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
         if (isSide) {
             val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
+            // Keep the WindowManager surface square at every slider value and dock location.
+            params.width = ballPx
+            params.height = ballPx
             val safe = computeSafeBallRect(ballPx)
             val (bx, by) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safe)
             val stretchDir = NotchSideGeometry.resolveStretchDirection(cfg.ballEdge, cfg.ballOffsetPercent)
@@ -3147,6 +3149,8 @@ class NotchOverlayManager(
                 params.y = by
             }
         } else {
+            params.width = WindowManager.LayoutParams.WRAP_CONTENT
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT
             val topPlace = computeTopPlacement(cfg)
             params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             params.x = 0

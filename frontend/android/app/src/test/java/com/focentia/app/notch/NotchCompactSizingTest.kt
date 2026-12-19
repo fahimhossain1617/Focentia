@@ -58,7 +58,7 @@ class NotchCompactSizingTest {
                 val heightDp = placeNoCutout.pillHeightPx / d
                 val topOffsetDp = placeNoCutout.yPx / d
                 assertTrue("Hard cap violated at density=$d sb=$sbDp: $heightDp", heightDp <= 40.5f)
-                assertEquals("No-cutout top offset must stay fixed at 11dp", 11f, topOffsetDp, 1.0f)
+                assertEquals("No-cutout top offset must stay fixed at 15dp", 15f, topOffsetDp, 1.0f)
             }
         }
     }

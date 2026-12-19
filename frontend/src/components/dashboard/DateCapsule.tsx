@@ -42,6 +42,7 @@ export default function DateCapsule({
     moved: false,
   });
   const hasCenteredInitiallyRef = useRef(false);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dates = useMemo(() => {
     const arr: string[] = [];
@@ -92,6 +93,23 @@ export default function DateCapsule({
     scrollDateToCenter(dateKey, true);
   };
 
+  const selectCenteredDate = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const center = scroller.scrollLeft + scroller.clientWidth / 2;
+    let closestDate: string | null = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    chipRefs.current.forEach((chip, dateKey) => {
+      const distance = Math.abs(chip.offsetLeft + chip.clientWidth / 2 - center);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestDate = dateKey;
+      }
+    });
+    if (closestDate && closestDate !== selectedDate) onSelectDate(closestDate);
+  }, [onSelectDate, selectedDate]);
+
   // Lazy edge extension
   const handleScroll = () => {
     const el = scrollerRef.current;
@@ -108,6 +126,8 @@ export default function DateCapsule({
     } else if (el.scrollWidth - (el.scrollLeft + el.clientWidth) < EDGE_THRESHOLD_PX) {
       setFutureDays((prev) => prev + EXTEND_CHUNK);
     }
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = setTimeout(selectCenteredDate, 110);
   };
 
   // Mouse wheel horizontal scroll on PC
@@ -174,6 +194,7 @@ export default function DateCapsule({
         onPointerUp={handlePointerUp}
         onPointerLeave={handlePointerUp}
         onKeyDown={handleKeyDown}
+        onScrollEnd={selectCenteredDate}
       >
         {dates.map((dateKey) => {
           const isSelected = dateKey === selectedDate;

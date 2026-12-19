@@ -97,30 +97,6 @@ export default function SocialTimeCircles({
         })}
       </div>
 
-      {/* Calm per-platform details list (Opens + Longest session) */}
-      <div className="flex flex-col">
-        {platforms.map((p) => {
-          const opensLabel =
-            lang === "bn"
-              ? `খোলা হয়েছে ${toBanglaDigits(p.openCount)} বার`
-              : `Opened ${p.openCount}×`;
-          const longestLabel =
-            lang === "bn"
-              ? `সর্বোচ্চ ${formatDurationMinutes(p.longestSessionMinutes, lang)}`
-              : `Longest ${formatDurationMinutes(p.longestSessionMinutes, lang)}`;
-          return (
-            <div key={p.key} className={styles.detailRow}>
-              <span className="font-medium text-[var(--color-foreground)]">
-                {lang === "bn" ? p.labelBn : p.labelEn}
-              </span>
-              <span className="text-[var(--color-muted-foreground)] font-mono tabular-nums text-right">
-                {opensLabel} · {longestLabel}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-
       {/* Compact Social Habit row */}
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex items-center justify-between gap-2 text-[13px]">
