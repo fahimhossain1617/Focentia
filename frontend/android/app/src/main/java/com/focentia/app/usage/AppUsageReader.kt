@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import android.util.Log
+import com.focentia.app.blocker.InstalledAppsProvider
 import java.util.TimeZone
 
 /**
@@ -92,7 +93,7 @@ object AppUsageReader {
         )
 
         val stored = store.replaceDailyRecordIdempotent(
-            computed = computation.record,
+            computed = enrichOtherAppLabels(context, computation.record),
             isToday = true,
             hasAnySystemEventsInDay = computation.hasAnySystemEventsInDay,
         )
@@ -111,10 +112,10 @@ object AppUsageReader {
         days: Int = 7,
         reason: String = "load_daily",
     ): Pair<List<DailyUsageRecord>, ActiveSessionSnapshot?> {
-        val clampedDays = days.coerceIn(1, 30)
+        val clampedDays = days.coerceIn(1, 90)
         val settings = store.loadSettings()
-        val canQueryUsage = settings.enabled && hasUsageAccessPermission(context)
-        val usm = if (canQueryUsage) {
+        val hasUsageAccess = hasUsageAccessPermission(context)
+        val usm = if (hasUsageAccess) {
             context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
         } else {
             null
@@ -122,13 +123,15 @@ object AppUsageReader {
         val displayUsable = isScreenInteractiveAndUnlocked(context)
         val nowMs = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
+        val labelMap = buildLabelMap(context)
 
         val results = mutableListOf<DailyUsageRecord>()
         var todayActiveSession: ActiveSessionSnapshot? = null
 
         for (offset in (clampedDays - 1) downTo 0) {
             val window = AppUsageCalculator.computeLocalDayWindow(nowMs, daysAgo = offset, timeZone = zone)
-            if (usm != null && window.endMs > window.startMs) {
+            // Query Android UsageEvents for recent days (last 10 days); older days read cached store
+            if (usm != null && offset < 10 && window.endMs > window.startMs) {
                 val queryStart = (window.startMs - LOOKBACK_MS).coerceAtLeast(0L)
                 val queryEnd = if (window.isToday) {
                     window.endMs
@@ -145,8 +148,9 @@ object AppUsageReader {
                     closeOpenAtEnd = window.isToday && displayUsable,
                     collectDebugTrace = window.isToday,
                 )
+                val enriched = enrichOtherAppLabelsWithMap(computation.record, labelMap)
                 val saved = store.replaceDailyRecordIdempotent(
-                    computed = computation.record,
+                    computed = enriched,
                     isToday = window.isToday,
                     hasAnySystemEventsInDay = computation.hasAnySystemEventsInDay,
                 )
@@ -156,11 +160,38 @@ object AppUsageReader {
                     logComputationSummary(window.date, computation, reason)
                 }
             } else {
-                results.add(store.loadDailyRecord(window.date))
+                results.add(enrichOtherAppLabelsWithMap(store.loadDailyRecord(window.date), labelMap))
             }
         }
 
+        store.pruneOldRecords(maxKeepDays = 90)
         return results to todayActiveSession
+    }
+
+    private fun buildLabelMap(context: Context): Map<String, String> {
+        return try {
+            InstalledAppsProvider.getLaunchableApps(context, includeIcons = false)
+                .associate { it.packageName to it.label }
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
+    private fun enrichOtherAppLabels(context: Context, record: DailyUsageRecord): DailyUsageRecord {
+        if (record.otherApps.isEmpty()) return record
+        return enrichOtherAppLabelsWithMap(record, buildLabelMap(context))
+    }
+
+    private fun enrichOtherAppLabelsWithMap(
+        record: DailyUsageRecord,
+        labelMap: Map<String, String>,
+    ): DailyUsageRecord {
+        if (record.otherApps.isEmpty() || labelMap.isEmpty()) return record
+        val mapped = record.otherApps.map { app ->
+            val resolved = labelMap[app.packageName]
+            if (!resolved.isNullOrBlank()) app.copy(label = resolved) else app
+        }
+        return record.copy(otherApps = mapped)
     }
 
     /**

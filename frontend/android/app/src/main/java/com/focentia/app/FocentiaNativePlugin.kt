@@ -496,6 +496,54 @@ class FocentiaNativePlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun getBlockedTimeUsage(call: PluginCall) {
+        val days = call.getInt("days") ?: 62
+        ioExecutor.execute {
+            try {
+                val (dayList, todayLive) = store.computeAndPersistBlockedUsage(days = days)
+                val daysArr = JSArray()
+                for ((dateKey, appsMap) in dayList) {
+                    val appsObj = JSObject()
+                    for ((pkg, pair) in appsMap) {
+                        appsObj.put(
+                            pkg,
+                            JSObject().apply {
+                                put("label", pair.first)
+                                put("minutes", pair.second)
+                            }
+                        )
+                    }
+                    daysArr.put(
+                        JSObject().apply {
+                            put("date", dateKey)
+                            put("apps", appsObj)
+                        }
+                    )
+                }
+                val liveObj = JSObject()
+                for ((pkg, triple) in todayLive) {
+                    liveObj.put(
+                        pkg,
+                        JSObject().apply {
+                            put("label", triple.first)
+                            put("minutes", triple.second)
+                            put("isLive", triple.third)
+                        }
+                    )
+                }
+                call.resolve(
+                    JSObject().apply {
+                        put("days", daysArr)
+                        put("todayLive", liveObj)
+                    }
+                )
+            } catch (err: Throwable) {
+                call.reject("ERR_GET_BLOCKED_TIME", err.message ?: "Failed to load blocked time usage")
+            }
+        }
+    }
+
     private fun buildPermissionStatusPayload(): JSObject {
         val usageAccess = InstalledAppsProvider.hasUsageStatsPermission(context)
         val overlay = InstalledAppsProvider.hasOverlayPermission(context)

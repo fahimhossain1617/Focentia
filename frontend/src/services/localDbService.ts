@@ -39,6 +39,7 @@ export type StoreName =
   | "app_preferences"
   | "app_state"
   | "reels_daily_usage"
+  | "blocked_daily_usage"
   | "study_notes"
   | "study_pages"
   | "sync_queue";
@@ -249,6 +250,7 @@ class LocalDatabaseManager {
       "app_preferences",
       "app_state",
       "reels_daily_usage",
+      "blocked_daily_usage",
       "study_notes",
       "study_pages",
       "sync_queue",
@@ -292,6 +294,7 @@ class LocalDatabaseManager {
       "ai_sessions",
       "ai_messages",
       "ai_memory",
+      "blocked_daily_usage",
     ];
 
     for (const storeName of stores) {

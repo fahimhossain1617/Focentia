@@ -106,6 +106,12 @@ export interface DexieSocialPlatformStats {
  * Store name `reels_daily_usage` is preserved in Dexie v2 so existing local records
  * and cloud E2EE sync blobs remain 100% readable without data loss.
  */
+export interface DexieOtherAppDailyStat {
+  packageName: string;
+  label: string;
+  totalTimeMs: number;
+}
+
 export interface DexieSocialDailyUsage extends DexieBaseRecord {
   date: string; // YYYY-MM-DD (local calendar date)
   deviceId: string;
@@ -117,6 +123,15 @@ export interface DexieSocialDailyUsage extends DexieBaseRecord {
   };
   otherSocialMediaTimeMs: number;
   otherSocialMediaOpenCount?: number;
+  totalPhoneTimeMs?: number;
+  otherApps?: DexieOtherAppDailyStat[];
+}
+
+export interface DexieBlockedDailyUsage extends DexieBaseRecord {
+  date: string; // YYYY-MM-DD (local calendar date)
+  deviceId: string;
+  /** packageName -> { label, minutes } */
+  apps: Record<string, { label: string; minutes: number }>;
 }
 
 export type DexieReelsPlatformStats = DexieSocialPlatformStats;
@@ -166,6 +181,7 @@ export class FocentiaDatabase extends Dexie {
   app_preferences!: EntityTable<DexieAppPreferences, "localKey">;
   app_state!: EntityTable<DexieAppStateBackup, "localKey">;
   reels_daily_usage!: EntityTable<DexieReelsDailyUsage, "localKey">;
+  blocked_daily_usage!: EntityTable<DexieBlockedDailyUsage, "localKey">;
   study_notes!: EntityTable<DexieStudyNote, "localKey">;
   study_pages!: EntityTable<DexieStudyPage, "localKey">;
   sync_queue!: EntityTable<DexieSyncQueueItem, "localKey">;
@@ -237,6 +253,32 @@ export class FocentiaDatabase extends Dexie {
       app_preferences: "localKey, userId, updatedAt",
       app_state: "localKey, userId, updatedAt",
       reels_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
+      study_notes: "localKey, id, userId, folderId, [userId+folderId], [userId+updatedAt], isDeleted",
+      study_pages: "localKey, id, userId, folderId, noteId, pageOrder, [userId+noteId], [userId+folderId], [userId+updatedAt], isDeleted",
+      sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",
+      crypto_metadata: "userId, keyVersion, updatedAt",
+    });
+
+    // Version 4: Strictly additive upgrade adding `blocked_daily_usage` for compact per-day,
+    // per-app blocked duration aggregates (E2EE synced for logged-in users, local-only for guests).
+    this.version(4).stores({
+      tasks: "localKey, id, userId, targetDate, status, tier, [userId+targetDate], [userId+updatedAt], isDeleted",
+      routine_templates: "localKey, id, userId, weekday, [userId+updatedAt], isDeleted",
+      notes: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      diary_topics: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      diary_entries: "localKey, id, userId, topicId, date, [userId+topicId], [userId+date], [userId+updatedAt], isDeleted",
+      focus_sessions: "localKey, id, userId, startTime, [userId+startTime], [userId+updatedAt], isDeleted",
+      learning_folders: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      learning_logs: "localKey, id, userId, folderId, date, [userId+folderId], [userId+updatedAt], isDeleted",
+      mind_items: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      attachments: "localKey, id, userId, fileType, [userId+updatedAt], isDeleted",
+      ai_sessions: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      ai_messages: "localKey, id, userId, sessionId, [userId+sessionId], [userId+updatedAt], isDeleted",
+      ai_memory: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      app_preferences: "localKey, userId, updatedAt",
+      app_state: "localKey, userId, updatedAt",
+      reels_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
+      blocked_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
       study_notes: "localKey, id, userId, folderId, [userId+folderId], [userId+updatedAt], isDeleted",
       study_pages: "localKey, id, userId, folderId, noteId, pageOrder, [userId+noteId], [userId+folderId], [userId+updatedAt], isDeleted",
       sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",

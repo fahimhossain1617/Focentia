@@ -117,6 +117,16 @@ export interface SaveStudyPdfResult {
   uri?: string;
 }
 
+export interface BlockedTimeDayRecord {
+  date: string;
+  apps: Record<string, { label: string; minutes: number }>;
+}
+
+export interface BlockedTimeUsageResult {
+  days: BlockedTimeDayRecord[];
+  todayLive: Record<string, { label: string; minutes: number; isLive: boolean }>;
+}
+
 export interface FocentiaNativePlugin {
   // System bars background color sync (for Light/Dark theme on WebView < 140)
   setSystemBarsBackgroundColor(options: { color: string }): Promise<{ applied: boolean }>;
@@ -140,6 +150,7 @@ export interface FocentiaNativePlugin {
   getBlockerConfig(): Promise<BlockerConfig>;
   setFocusState(options: { state: FocusState }): Promise<SaveResult>;
   getFocusState(): Promise<FocusState>;
+  getBlockedTimeUsage(options?: { days?: number }): Promise<BlockedTimeUsageResult>;
 
   addListener(
     eventName: "blockerStateChanged",
