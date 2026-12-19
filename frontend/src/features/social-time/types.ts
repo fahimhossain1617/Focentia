@@ -13,11 +13,21 @@ export interface PlatformDailyStats {
   longestSessionMs?: number;
 }
 
+export interface OtherAppDailyStat {
+  packageName: string;
+  label: string;
+  totalTimeMs: number;
+}
+
 export interface DailyUsageRecord {
   date: string; // YYYY-MM-DD (local date)
   platforms: Record<SocialPlatformKey, PlatformDailyStats>;
   otherSocialMediaTimeMs: number;
   otherSocialMediaOpenCount?: number;
+  /** Exact total active phone screen-on usage time for this local day (from UsageEvents). */
+  totalPhoneTimeMs?: number;
+  /** Non-social (and merged other-social) per-app daily usage totals. */
+  otherApps?: OtherAppDailyStat[];
 }
 
 export interface SocialTimeSettings {

@@ -379,6 +379,33 @@ object AppUsageCalculator {
             )
         }
 
+        // 3b. Compute exact total phone active usage (merging all foreground intervals so nothing
+        // is double-counted, excluding systemui/lockscreen noise) and Other Apps list
+        val allForegroundIntervals = mutableListOf<Pair<Long, Long>>()
+        val otherAppsList = mutableListOf<OtherAppDailyStat>()
+
+        for ((pkg, rawList) in rawIntervalsByPkg) {
+            if (isExcludedFromPhoneUsage(pkg)) continue
+            allForegroundIntervals.addAll(rawList)
+        }
+        val totalPhoneStats = buildMergedPackageStats(allForegroundIntervals, dayStartMs, dayEndMs)
+
+        for ((pkg, pkgStats) in statsByPkg) {
+            if (isExcludedFromPhoneUsage(pkg)) continue
+            if (SocialPlatformRegistry.platformForPackage(pkg) != null) continue
+            if (pkgStats.totalTimeMs <= 0L) continue
+            otherAppsList.add(
+                OtherAppDailyStat(
+                    packageName = pkg,
+                    label = pkg,
+                    totalTimeMs = pkgStats.totalTimeMs,
+                )
+            )
+        }
+        val sortedOtherApps = otherAppsList
+            .sortedByDescending { it.totalTimeMs }
+            .take(MAX_OTHER_APPS_PER_DAY)
+
         // 4. Build live active session anchor if the currently foreground app is an enabled social platform
         val activeSession: ActiveSessionSnapshot? = run {
             val fgPkg = liveOpenPkg ?: return@run null
@@ -408,6 +435,8 @@ object AppUsageCalculator {
                 platforms = platformStatsMap,
                 otherSocialMediaTimeMs = otherSocialMs,
                 otherSocialMediaOpenCount = otherSocialOpens,
+                totalPhoneTimeMs = totalPhoneStats.totalTimeMs,
+                otherApps = sortedOtherApps,
             ),
             activeSession = activeSession,
             hasAnySystemEventsInDay = hasAnySystemEventsInDay,
@@ -483,6 +512,17 @@ object AppUsageCalculator {
             longestSessionMs = longestMs,
             sessions = sessions,
         )
+    }
+
+    private const val MAX_OTHER_APPS_PER_DAY = 30
+
+    private fun isExcludedFromPhoneUsage(packageName: String): Boolean {
+        val pkg = packageName.trim().lowercase(Locale.US)
+        if (pkg.isEmpty()) return true
+        return pkg == "com.android.systemui" ||
+            pkg == "android" ||
+            pkg == "com.android.permissioncontroller" ||
+            pkg == "com.google.android.permissioncontroller"
     }
 
     private fun tieBreakPriority(kind: UsageEventKind): Int = when (kind) {

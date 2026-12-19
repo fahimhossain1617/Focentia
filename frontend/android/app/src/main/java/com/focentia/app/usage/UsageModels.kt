@@ -158,11 +158,37 @@ data class PlatformDailyStats(
     }
 }
 
+data class OtherAppDailyStat(
+    val packageName: String,
+    val label: String,
+    val totalTimeMs: Long,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("packageName", packageName)
+        put("label", label)
+        put("totalTimeMs", totalTimeMs.coerceAtLeast(0L))
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): OtherAppDailyStat? {
+            if (obj == null) return null
+            val pkg = obj.optString("packageName", "").trim()
+            if (pkg.isEmpty()) return null
+            val label = obj.optString("label", pkg).trim().ifEmpty { pkg }
+            val ms = obj.optLong("totalTimeMs", 0L).coerceAtLeast(0L)
+            if (ms <= 0L) return null
+            return OtherAppDailyStat(packageName = pkg, label = label, totalTimeMs = ms)
+        }
+    }
+}
+
 data class DailyUsageRecord(
     val date: String, // YYYY-MM-DD (local date)
     val platforms: Map<String, PlatformDailyStats>,
     val otherSocialMediaTimeMs: Long = 0L,
     val otherSocialMediaOpenCount: Int = 0,
+    val totalPhoneTimeMs: Long = 0L,
+    val otherApps: List<OtherAppDailyStat> = emptyList(),
 ) {
     fun totalSocialTimeMs(): Long =
         platforms.values.sumOf { it.totalTimeMs } + otherSocialMediaTimeMs
@@ -179,6 +205,12 @@ data class DailyUsageRecord(
         put("platforms", platformsObj)
         put("otherSocialMediaTimeMs", otherSocialMediaTimeMs.coerceAtLeast(0L))
         put("otherSocialMediaOpenCount", otherSocialMediaOpenCount.coerceAtLeast(0))
+        put("totalPhoneTimeMs", totalPhoneTimeMs.coerceAtLeast(0L))
+        val otherArr = JSONArray()
+        for (app in otherApps) {
+            otherArr.put(app.toJson())
+        }
+        put("otherApps", otherArr)
     }
 
     companion object {
@@ -187,6 +219,8 @@ data class DailyUsageRecord(
             platforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { PlatformDailyStats() },
             otherSocialMediaTimeMs = 0L,
             otherSocialMediaOpenCount = 0,
+            totalPhoneTimeMs = 0L,
+            otherApps = emptyList(),
         )
 
         fun fromJson(obj: JSONObject): DailyUsageRecord {
@@ -195,11 +229,23 @@ data class DailyUsageRecord(
             val platforms = SocialPlatformRegistry.ALL_PLATFORMS.associateWith { key ->
                 PlatformDailyStats.fromJson(pObj?.optJSONObject(key))
             }
+            val otherArr = obj.optJSONArray("otherApps")
+            val otherApps = if (otherArr != null) {
+                buildList {
+                    for (i in 0 until otherArr.length()) {
+                        OtherAppDailyStat.fromJson(otherArr.optJSONObject(i))?.let { add(it) }
+                    }
+                }
+            } else {
+                emptyList()
+            }
             return DailyUsageRecord(
                 date = date,
                 platforms = platforms,
                 otherSocialMediaTimeMs = obj.optLong("otherSocialMediaTimeMs", 0L).coerceAtLeast(0L),
                 otherSocialMediaOpenCount = obj.optInt("otherSocialMediaOpenCount", 0).coerceAtLeast(0),
+                totalPhoneTimeMs = obj.optLong("totalPhoneTimeMs", 0L).coerceAtLeast(0L),
+                otherApps = otherApps,
             )
         }
     }

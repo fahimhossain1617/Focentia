@@ -98,6 +98,13 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
     return createDefaultFocusState();
   }
 
+  async getBlockedTimeUsage(): Promise<{
+    days: Array<{ date: string; apps: Record<string, { label: string; minutes: number }> }>;
+    todayLive: Record<string, { label: string; minutes: number; isLive: boolean }>;
+  }> {
+    return { days: [], todayLive: {} };
+  }
+
   async getOtaInfo(): Promise<OtaInfoResult> {
     const ver = process.env.NEXT_PUBLIC_APP_VERSION || "1.1.2";
     const build = Number(process.env.NEXT_PUBLIC_BUILD_NUMBER || "10102") || 10102;

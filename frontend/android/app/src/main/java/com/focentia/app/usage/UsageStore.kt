@@ -74,11 +74,37 @@ class UsageStore(context: Context) {
         hasAnySystemEventsInDay: Boolean,
     ): DailyUsageRecord {
         val existing = loadDailyRecord(computed.date)
-        if (!isToday && !hasAnySystemEventsInDay && existing.totalSocialTimeMs() > 0L) {
+        if (!isToday && !hasAnySystemEventsInDay && (existing.totalSocialTimeMs() > 0L || existing.totalPhoneTimeMs > 0L)) {
             return existing
         }
         saveDailyRecord(computed)
         return computed
+    }
+
+    /**
+     * Prunes locally cached daily records older than `maxKeepDays` (default 90 days)
+     * so storage stays compact while preserving 62+ days of Weekly/Monthly history.
+     */
+    fun pruneOldRecords(maxKeepDays: Int = 90) {
+        val cutoffWindow = AppUsageCalculator.computeLocalDayWindow(
+            nowMs = System.currentTimeMillis(),
+            daysAgo = maxKeepDays.coerceAtLeast(62),
+        )
+        val cutoffDate = cutoffWindow.date
+        val editor = prefs.edit()
+        var removedAny = false
+        for (key in prefs.all.keys) {
+            if (key.startsWith(KEY_DAY_PREFIX)) {
+                val datePart = key.removePrefix(KEY_DAY_PREFIX)
+                if (datePart.length == 10 && datePart < cutoffDate) {
+                    editor.remove(key)
+                    removedAny = true
+                }
+            }
+        }
+        if (removedAny) {
+            editor.apply()
+        }
     }
 
     // Daily total milestones across all social apps (30, 60, 120, 180 min) — persisted across restarts

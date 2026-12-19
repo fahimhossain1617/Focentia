@@ -13,9 +13,11 @@ import {
 export interface SanitizedDailySocialPayload {
   date: string;
   deviceId: string;
-  platforms: Record<SocialPlatformKey, { totalTimeMs: number; openCount: number }>;
+  platforms: Record<SocialPlatformKey, { totalTimeMs: number; openCount: number; longestSessionMs: number }>;
   otherSocialMediaTimeMs: number;
   otherSocialMediaOpenCount: number;
+  totalPhoneTimeMs: number;
+  otherApps: Array<{ packageName: string; label: string; totalTimeMs: number }>;
 }
 
 /**
@@ -59,11 +61,11 @@ export function sanitizeDailySocialPayload(
   const safeDeviceId = String(deviceId || "unknown").trim() || "unknown";
   const safeDate = String(record.date || "").slice(0, 10);
 
-  const platforms: Record<SocialPlatformKey, { totalTimeMs: number; openCount: number }> = {
-    facebook: { totalTimeMs: 0, openCount: 0 },
-    instagram: { totalTimeMs: 0, openCount: 0 },
-    youtube: { totalTimeMs: 0, openCount: 0 },
-    tiktok: { totalTimeMs: 0, openCount: 0 },
+  const platforms: Record<SocialPlatformKey, { totalTimeMs: number; openCount: number; longestSessionMs: number }> = {
+    facebook: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
+    instagram: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
+    youtube: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
+    tiktok: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
   };
 
   for (const key of SOCIAL_PLATFORM_KEYS) {
@@ -71,8 +73,20 @@ export function sanitizeDailySocialPayload(
     platforms[key] = {
       totalTimeMs: normalized.totalTimeMs,
       openCount: normalized.openCount,
+      longestSessionMs: normalized.longestSessionMs ?? 0,
     };
   }
+
+  const otherApps = Array.isArray(record.otherApps)
+    ? record.otherApps
+        .filter((a) => a && typeof a.packageName === "string" && a.packageName.trim() && Number(a.totalTimeMs) > 0)
+        .slice(0, 40)
+        .map((a) => ({
+          packageName: a.packageName.trim(),
+          label: String(a.label || a.packageName).trim().slice(0, 80),
+          totalTimeMs: Math.max(0, Math.floor(Number(a.totalTimeMs) || 0)),
+        }))
+    : [];
 
   return {
     date: safeDate,
@@ -86,6 +100,8 @@ export function sanitizeDailySocialPayload(
       0,
       Math.floor(Number(record.otherSocialMediaOpenCount) || 0)
     ),
+    totalPhoneTimeMs: Math.max(0, Math.floor(Number(record.totalPhoneTimeMs) || 0)),
+    otherApps,
   };
 }
 
@@ -98,12 +114,19 @@ export function mergeMultiDeviceRecords(
   records: Array<
     Pick<
       DexieSocialDailyUsage,
-      "date" | "platforms" | "otherSocialMediaTimeMs" | "otherSocialMediaOpenCount" | "isDeleted"
+      | "date"
+      | "platforms"
+      | "otherSocialMediaTimeMs"
+      | "otherSocialMediaOpenCount"
+      | "totalPhoneTimeMs"
+      | "otherApps"
+      | "isDeleted"
     >
   >,
   localLongestByDate?: Map<string, Record<SocialPlatformKey, number>>
 ): DailyUsageRecord[] {
   const byDate = new Map<string, DailyUsageRecord>();
+  const otherAppsByDate = new Map<string, Map<string, { label: string; totalTimeMs: number }>>();
 
   for (const rec of records) {
     if (!rec || rec.isDeleted || !rec.date) continue;
@@ -119,14 +142,33 @@ export function mergeMultiDeviceRecords(
         },
         otherSocialMediaTimeMs: 0,
         otherSocialMediaOpenCount: 0,
+        totalPhoneTimeMs: 0,
+        otherApps: [],
       };
       byDate.set(rec.date, agg);
+      otherAppsByDate.set(rec.date, new Map());
     }
 
     agg.otherSocialMediaTimeMs += Math.max(0, Number(rec.otherSocialMediaTimeMs) || 0);
     agg.otherSocialMediaOpenCount =
       (agg.otherSocialMediaOpenCount || 0) +
       Math.max(0, Number(rec.otherSocialMediaOpenCount) || 0);
+    agg.totalPhoneTimeMs =
+      (agg.totalPhoneTimeMs || 0) + Math.max(0, Number(rec.totalPhoneTimeMs) || 0);
+
+    const dayOtherMap = otherAppsByDate.get(rec.date)!;
+    if (Array.isArray(rec.otherApps)) {
+      for (const app of rec.otherApps) {
+        if (!app?.packageName) continue;
+        const ms = Math.max(0, Number(app.totalTimeMs) || 0);
+        if (ms <= 0) continue;
+        const prev = dayOtherMap.get(app.packageName);
+        dayOtherMap.set(app.packageName, {
+          label: app.label || prev?.label || app.packageName,
+          totalTimeMs: (prev?.totalTimeMs || 0) + ms,
+        });
+      }
+    }
 
     for (const key of SOCIAL_PLATFORM_KEYS) {
       const norm = normalizePlatformStats(rec.platforms?.[key]);
@@ -141,11 +183,31 @@ export function mergeMultiDeviceRecords(
     }
   }
 
+  for (const [dateKey, agg] of byDate.entries()) {
+    const appMap = otherAppsByDate.get(dateKey);
+    agg.otherApps = appMap
+      ? Array.from(appMap.entries())
+          .map(([packageName, info]) => ({
+            packageName,
+            label: info.label,
+            totalTimeMs: info.totalTimeMs,
+          }))
+          .sort((a, b) => b.totalTimeMs - a.totalTimeMs)
+      : [];
+  }
+
   return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 function hasNonZeroData(rec: SanitizedDailySocialPayload): boolean {
-  if (rec.otherSocialMediaTimeMs > 0 || rec.otherSocialMediaOpenCount > 0) return true;
+  if (
+    rec.otherSocialMediaTimeMs > 0 ||
+    rec.otherSocialMediaOpenCount > 0 ||
+    rec.totalPhoneTimeMs > 0 ||
+    rec.otherApps.length > 0
+  ) {
+    return true;
+  }
   for (const key of SOCIAL_PLATFORM_KEYS) {
     const p = rec.platforms[key];
     if (p.totalTimeMs > 0 || p.openCount > 0) return true;
@@ -160,10 +222,25 @@ function areSameAggregates(
   if (!existing || existing.isDeleted) return false;
   if ((existing.otherSocialMediaTimeMs || 0) !== next.otherSocialMediaTimeMs) return false;
   if ((existing.otherSocialMediaOpenCount || 0) !== next.otherSocialMediaOpenCount) return false;
+  if ((existing.totalPhoneTimeMs || 0) !== next.totalPhoneTimeMs) return false;
+  const exOther = existing.otherApps || [];
+  if (exOther.length !== next.otherApps.length) return false;
+  for (let i = 0; i < next.otherApps.length; i++) {
+    if (
+      exOther[i]?.packageName !== next.otherApps[i].packageName ||
+      exOther[i]?.totalTimeMs !== next.otherApps[i].totalTimeMs
+    ) {
+      return false;
+    }
+  }
   for (const key of SOCIAL_PLATFORM_KEYS) {
     const pa = normalizePlatformStats(existing.platforms?.[key]);
     const pb = next.platforms[key];
-    if (pa.totalTimeMs !== pb.totalTimeMs || pa.openCount !== pb.openCount) {
+    if (
+      pa.totalTimeMs !== pb.totalTimeMs ||
+      pa.openCount !== pb.openCount ||
+      (pa.longestSessionMs || 0) !== pb.longestSessionMs
+    ) {
       return false;
     }
   }
