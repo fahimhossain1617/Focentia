@@ -800,6 +800,12 @@
   color: var(--color-accent);
 }
 
+:global([data-theme="light"]) .denseTasksCountTileActive,
+:global(.light) .denseTasksCountTileActive {
+  background: #E7F0FF;
+  color: #1E3E7B;
+}
+
 .denseTasksGrid {
   display: grid;
   gap: 3.5px;
@@ -985,13 +991,15 @@
 .blockedAppIconBox {
   width: 42px;
   height: 42px;
+  padding: 6px;
   border-radius: 12px;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--color-bg-secondary);
+  background: #ffffff;
   border: 1px solid var(--color-border-subtle);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 .blockedAppDuration {
@@ -1014,16 +1022,24 @@
   border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
   color: var(--color-accent);
   cursor: pointer;
-  transition: transform 150ms ease-out, background-color 150ms ease-out;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
   flex-shrink: 0;
+}
+
+:global([data-theme="light"]) .blockedAddTile,
+:global(.light) .blockedAddTile {
+  background: #E7F0FF;
+  border-color: #C8DCFC;
+  color: #1E3E7B;
+}
+
+:global([data-theme="light"]) .blockedAddTile:hover,
+:global(.light) .blockedAddTile:hover {
+  background: #D8E7FF;
 }
 
 .blockedAddTile:hover {
   background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-}
-
-.blockedAddTile:active {
-  transform: scale(0.94);
 }
 
 /* ── Overall Performance Graph (Owner Reference: smooth wave, no fill, no glow) ── */

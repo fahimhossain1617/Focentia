@@ -237,7 +237,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                 disabled={!input.trim()}
                 className={`px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-none ${
                   input.trim()
-                    ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm shadow-blue-500/20 active:scale-95'
+                    ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm shadow-blue-500/20 '
                     : 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 border border-slate-200/50 dark:border-white/5 cursor-not-allowed opacity-60'
                 }`}
               >

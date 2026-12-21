@@ -64,8 +64,8 @@ class UsageStore(context: Context) {
 
     /**
      * Replaces cached daily totals idempotently from recomputed UsageEvents.
-     * For past days beyond Android's UsageEvents retention window (`hasAnySystemEventsInDay == false`),
-     * preserves existing stored history so older days are never wiped out.
+     * For past days where Android's UsageEvents ring buffer has already dropped early or all events,
+     * preserves existing complete stored history so older days are never truncated or wiped out.
      */
     @Synchronized
     fun replaceDailyRecordIdempotent(
@@ -74,8 +74,18 @@ class UsageStore(context: Context) {
         hasAnySystemEventsInDay: Boolean,
     ): DailyUsageRecord {
         val existing = loadDailyRecord(computed.date)
-        if (!isToday && !hasAnySystemEventsInDay && (existing.totalSocialTimeMs() > 0L || existing.totalPhoneTimeMs > 0L)) {
-            return existing
+        if (!isToday) {
+            val existingHasData = existing.totalSocialTimeMs() > 0L || existing.totalPhoneTimeMs > 0L
+            if (!hasAnySystemEventsInDay && existingHasData) {
+                return existing
+            }
+            if (existingHasData && (
+                    computed.totalPhoneTimeMs < existing.totalPhoneTimeMs ||
+                        computed.totalSocialTimeMs() < existing.totalSocialTimeMs()
+                    )
+            ) {
+                return existing
+            }
         }
         saveDailyRecord(computed)
         return computed

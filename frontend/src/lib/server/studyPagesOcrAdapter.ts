@@ -8,6 +8,7 @@ import {
 } from "./prompts/pageTranscription";
 import {
   debugLogOcrStage,
+  sanitizeRecoveredLatex,
   structuredPageToPlainText,
   validateLatexWithKatex,
   validateStructuredPage,
@@ -305,8 +306,11 @@ function normalizeRuns(raw: unknown): StructuredRun[] {
     const o = item as Record<string, unknown>;
     const kind = o.kind === "math" ? "math" : "text";
     if (typeof o.value !== "string") continue;
-    // STRICT RULE: Only .trim() on math values; NFC normalize on plain text (preserves U+200C/U+200D).
-    const value = kind === "math" ? o.value.trim() : o.value.normalize("NFC");
+    // STRICT RULE: Preserve Unicode Bengali NFC in prose; recover any JSON-unescaped TeX control chars in math runs.
+    const value =
+      kind === "math"
+        ? sanitizeRecoveredLatex(o.value)
+        : o.value.normalize("NFC");
     if (!value.trim()) continue;
     out.push({ kind, value });
   }
@@ -402,7 +406,7 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     const id = `blk_${idx}_${type}`;
 
     if (type === "math") {
-      const latex = typeof b.latex === "string" ? b.latex.trim() : "";
+      const latex = typeof b.latex === "string" ? sanitizeRecoveredLatex(b.latex) : "";
       if (!latex) return;
       blocks.push({
         id,
@@ -662,7 +666,10 @@ async function callGeminiWithRetry(params: {
 }
 
 function parseJsonStrict(raw: string): Record<string, unknown> | null {
-  const trimmed = raw.trim();
+  let trimmed = raw.trim();
+  if (trimmed.startsWith("```")) {
+    trimmed = trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  }
   try {
     const parsed = JSON.parse(trimmed);
     return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;

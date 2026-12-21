@@ -95,7 +95,7 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
         <button 
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer shrink-0"
+          className="ff-glass-icon-btn w-10 h-10 shrink-0"
           aria-label={(t.myMind.backText || t.myMind.backLeft || "Back").replace(/^[←\s]+/, "")}
           title={(t.myMind.backText || t.myMind.backLeft || "Back").replace(/^[←\s]+/, "")}
         >

@@ -55,7 +55,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
         <button 
           type="button"
           onClick={() => navigate('home')}
-          className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer"
+          className="ff-glass-icon-btn w-10 h-10 shrink-0"
           aria-label={t.myMind.backToMyMind || "Back to Capture"}
           title={t.myMind.backToMyMind || "Back to Capture"}
         >

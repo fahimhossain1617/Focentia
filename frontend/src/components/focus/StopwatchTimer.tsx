@@ -601,17 +601,17 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           <button
             type="button"
             onClick={handleTimerActiveBack}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[#52627A] dark:text-zinc-400 hover:text-[#111827] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="ff-glass-icon-btn w-10 h-10 shrink-0"
             title={state.lang === "bn" ? "ফিরে যান" : "Back"}
             aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
           >
             <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5B8DEF] dark:text-blue-400">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#223A5E] dark:text-blue-400">
             <span
               className={`w-2 h-2 rounded-full ${
-                isRunning ? "bg-[#5B8DEF] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"
+                isRunning ? "bg-[#223A5E] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"
               }`}
             />
             <span>
@@ -697,7 +697,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 borderColor: "#1E3E7B",
                 color: "#FFFFFF",
               }}
-              className="w-24 h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-95 shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
+              className="w-24 h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
               title={isRunning ? (state.lang === "bn" ? "থামান" : "Pause") : (state.lang === "bn" ? "চালিয়ে যান" : "Resume")}
             >
               {isRunning ? (
@@ -712,7 +712,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               <button
                 type="button"
                 onClick={handleSaveAndStop}
-                className="btn-primary h-12 px-7 rounded-full text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-none"
+                className="btn-primary h-12 px-7 rounded-full text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center cursor-pointer shadow-none"
               >
                 <span>{state.lang === "bn" ? "সেশন সেভ করুন" : "Save Session"}</span>
               </button>
@@ -723,7 +723,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               <button
                 type="button"
                 onClick={handleReset}
-                className="w-12 h-12 rounded-full bg-[#F7FAFE] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white transition-all flex items-center justify-center cursor-pointer active:scale-95 shadow-none"
+                className="w-12 h-12 rounded-full bg-[#F7FAFE] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white transition-all flex items-center justify-center cursor-pointer shadow-none"
                 title={state.lang === "bn" ? "রিসেট করুন" : "Reset Timer"}
               >
                 <RotateCcw className="w-4 h-4" />
@@ -978,7 +978,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                         onClick={() =>
                           setTopicName(state.lang === "bn" ? topic.bn : topic.en)
                         }
-                        className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer active:scale-95 font-medium"
+                        className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer font-medium"
                       >
                         {state.lang === "bn" ? topic.bn : topic.en}
                       </button>
@@ -1081,7 +1081,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               <button
                 type="button"
                 onClick={handleStartFromSetup}
-                className="btn-primary w-full py-3.5 px-6 rounded-xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-colors"
+                className="btn-primary w-full py-3.5 px-6 rounded-xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Play className="w-4 h-4 fill-current ml-0.5" />
                 <span>{state.lang === "bn" ? "টাইমার শুরু করুন" : "Start Timer"}</span>

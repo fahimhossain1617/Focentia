@@ -1,4 +1,5 @@
 import katex from "katex";
+import { sanitizeRecoveredLatex } from "./latexValidation";
 import type { StudySolutionStep, StudyTypedBlock } from "./types";
 
 function escapeHtml(text: string): string {
@@ -87,7 +88,7 @@ export function normalizeRawMathInProse(input: string): string {
 }
 
 function repairLatex(raw: string): string {
-  let s = stripOuterDelimiters(raw);
+  let s = stripOuterDelimiters(sanitizeRecoveredLatex(raw));
   // Strip ONLY standalone \( \) \[ \] delimiters, NEVER \\[6pt] or \left[ / \right]
   s = s.replace(/(?<!\\)\\[()]/g, "");
   // Convert Unicode superscripts to LaTeX

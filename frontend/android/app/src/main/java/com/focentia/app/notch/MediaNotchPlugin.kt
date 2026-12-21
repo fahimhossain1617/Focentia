@@ -190,7 +190,7 @@ class MediaNotchPlugin : Plugin() {
     fun setConfig(call: PluginCall) {
         try {
             val raw = call.getObject("config") ?: call.data ?: JSONObject()
-            val cfg = NotchJsonCodec.configFromJson(raw)
+            val cfg = NotchJsonCodec.configFromJson(raw).copy(placementMode = NotchConfig.PLACEMENT_SIDE)
             store.saveConfig(cfg)
             val svc = NotchService.instance
             if (svc != null && cfg.enabled) {

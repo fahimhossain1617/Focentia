@@ -1055,14 +1055,14 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={() => openAuth("login")}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[44px]"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[44px]"
         >
           {t.auth.logIn}
         </button>
         <button
           type="button"
           onClick={() => openAuth("signup")}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] active:scale-[0.98] transition-all cursor-pointer min-h-[44px]"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
         >
           {t.auth.signUp}
         </button>
@@ -1143,7 +1143,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => profileFileInputRef.current?.click()}
-                    className="absolute bottom-0 right-0 p-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 ring-2 ring-[var(--color-surface)] shadow-sm active:scale-95 transition-all cursor-pointer"
+                    className="absolute bottom-0 right-0 p-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 ring-2 ring-[var(--color-surface)] shadow-sm transition-all cursor-pointer"
                     title="Change Photo"
                     aria-label="Change Photo"
                   >
@@ -1155,7 +1155,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setShowRemoveAvatarModal(true)}
-                      className="absolute top-0 right-0 p-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white ring-2 ring-[var(--color-surface)] shadow-sm active:scale-95 transition-all cursor-pointer"
+                      className="absolute top-0 right-0 p-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white ring-2 ring-[var(--color-surface)] shadow-sm transition-all cursor-pointer"
                       title="Remove Photo"
                       aria-label="Remove Photo"
                     >
@@ -1180,7 +1180,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => setIsEditingProfile(true)}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[40px] shrink-0"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[40px] shrink-0"
                       >
                         <Edit3 size={14} />
                         <span>{t.settings.profile.editProfile}</span>
@@ -1207,7 +1207,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setIsEditingProfile(false)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface-hover)] transition-all cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface-hover)] transition-all cursor-pointer "
                     >
                       <X size={13} />
                       <span>{t.settings.profile.cancel}</span>
@@ -1216,7 +1216,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={(e) => handleSavePersonalInfo(e)}
                       disabled={isSavingProfile}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 active:scale-95 shadow-sm shadow-blue-500/20"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
                       {isSavingProfile ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
@@ -1226,7 +1226,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => setIsEditingProfile(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-500 dark:text-blue-400 bg-transparent hover:bg-blue-500/10 border border-blue-500/30 hover:border-blue-500/60 transition-all cursor-pointer active:scale-95 ml-auto shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-500 dark:text-blue-400 bg-transparent hover:bg-blue-500/10 border border-blue-500/30 hover:border-blue-500/60 transition-all cursor-pointer ml-auto shrink-0"
                   >
                     <Pencil size={12} />
                     <span>{isBn ? "এডিট" : "Edit"}</span>
@@ -1601,14 +1601,14 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setIsEditingProfile(false)}
-                      className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer active:scale-95"
+                      className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer "
                     >
                       {t.settings.profile.cancel}
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 active:scale-95 shadow-sm shadow-blue-500/20"
+                      className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
                       {isSavingProfile ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
@@ -1707,7 +1707,7 @@ export default function SettingsPage() {
                           type="button"
                           onClick={handleSendForgotPassword}
                           disabled={isSendingReset}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 min-h-[42px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[42px]"
                         >
                           {isSendingReset
                             ? (t.settings.passwordSecurity.sendingResetLink || "Sending...")
@@ -1719,7 +1719,7 @@ export default function SettingsPage() {
                             setIsForgotPasswordMode(false);
                             setResetSentSuccess(false);
                           }}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] active:scale-[0.98] transition-all cursor-pointer min-h-[42px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[42px]"
                         >
                           {t.settings.passwordSecurity.backToChangePassword || "Back to Change Password"}
                         </button>
@@ -1757,7 +1757,7 @@ export default function SettingsPage() {
                         <button
                           type="submit"
                           disabled={isSendingReset}
-                          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
                         >
                           {isSendingReset
                             ? (t.settings.passwordSecurity.sendingResetLink || "Sending...")
@@ -1769,7 +1769,7 @@ export default function SettingsPage() {
                             setIsForgotPasswordMode(false);
                             setForgotEmailError("");
                           }}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] active:scale-[0.98] transition-all cursor-pointer min-h-[44px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
                         >
                           {t.settings.passwordSecurity.backToChangePassword || "Cancel"}
                         </button>
@@ -1910,7 +1910,7 @@ export default function SettingsPage() {
                     <button
                       type="submit"
                       disabled={isChangingPassword}
-                      className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                      className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
                     >
                       {isChangingPassword ? t.settings.passwordSecurity.changing : t.settings.passwordSecurity.changePassword}
                     </button>
@@ -2217,7 +2217,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => handleLanguageChange("en")}
-                className={`flex items-center justify-between p-4 rounded-xl border text-left active:scale-[0.98] transition-all cursor-pointer min-h-[56px] ${
+                className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "en"
                     ? "border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
                     : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]"
@@ -2231,7 +2231,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => handleLanguageChange("bn")}
-                className={`flex items-center justify-between p-4 rounded-xl border text-left active:scale-[0.98] transition-all cursor-pointer min-h-[56px] ${
+                className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "bn"
                     ? "border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
                     : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]"
@@ -2706,7 +2706,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingReport}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingReport ? t.settings.support.submitting : t.settings.support.submitReport}
                   </button>
@@ -2813,7 +2813,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingContact}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingContact ? t.settings.support.sending : t.settings.support.sendMessage}
                   </button>
@@ -2882,7 +2882,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingFeedback}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingFeedback ? t.settings.support.submitting : t.settings.support.submitFeedback}
                   </button>
@@ -2980,7 +2980,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleTriggerSyncNow}
                   disabled={isSyncingNow}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#1E3E7B] hover:bg-[#28539E] active:scale-[0.98] transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#1E3E7B] hover:bg-[#28539E] transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw size={13} className={isSyncingNow ? "animate-spin" : ""} />
                   <span>{isSyncingNow ? (isBn ? "সিঙ্ক হচ্ছে..." : "Syncing...") : (isBn ? "এখনই সিঙ্ক করুন" : "Sync Now")}</span>
@@ -3131,7 +3131,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => setShowClearMemoryConfirm(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-red-500 hover:text-white hover:bg-red-500/90 border border-red-500/30 active:scale-[0.98] transition-all shadow-sm cursor-pointer flex items-center"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-red-500 hover:text-white hover:bg-red-500/90 border border-red-500/30 transition-all shadow-sm cursor-pointer flex items-center"
                 >
                   <Trash2 size={13} className="mr-1.5" />
                   {isBn ? "মেমোরি মুছুন" : "Clear Memories"}
@@ -3536,7 +3536,7 @@ export default function SettingsPage() {
                       setDeleteError("");
                       setShowDeleteAccountModal(true);
                     }}
-                    className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] transition-all shadow-sm cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center justify-center"
+                    className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-all shadow-sm cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center justify-center"
                   >
                     {isDeletingAccount ? t.settings.privacy.deleteAccount.deleting : t.settings.privacy.deleteAccount.confirmButton}
                   </button>
@@ -3548,7 +3548,7 @@ export default function SettingsPage() {
                       setDeleteError("");
                       handleBack();
                     }}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] active:scale-[0.98] transition-all cursor-pointer min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
                   >
                     {t.settings.privacy.deleteAccount.cancelButton}
                   </button>
@@ -3609,7 +3609,7 @@ export default function SettingsPage() {
         <button
           type="button"
           onClick={handleBack}
-          className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer"
+          className="ff-glass-icon-btn w-10 h-10 shrink-0"
           aria-label={state.lang === 'bn' ? "ফিরে যান" : "Back"}
           title={state.lang === 'bn' ? "ফিরে যান" : "Back"}
         >
@@ -3651,7 +3651,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => openAuth("login")}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] transition-all shadow-sm cursor-pointer shrink-0"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer shrink-0"
               >
                 {t.auth.logIn}
               </button>
@@ -3687,7 +3687,7 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => selectSubItem(group.id, sub.id)}
                           aria-current={isSubActive ? "page" : undefined}
-                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all cursor-pointer min-h-[38px] text-left active:scale-[0.99] ${
+                          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all cursor-pointer min-h-[38px] text-left ${
                             isSubActive
                               ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold shadow-sm"
                               : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] font-normal"

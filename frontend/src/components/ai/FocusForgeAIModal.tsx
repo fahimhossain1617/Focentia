@@ -16,7 +16,7 @@ export default function FocentiaAIModal() {
       {/* Floating AI Action Button (Bottom Right) */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white  border border-violet-400/30 transition-all hover:scale-105 active:scale-95 group cursor-pointer"
+        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white  border border-violet-400/30 transition-all hover:scale-105 group cursor-pointer"
         title="Focentia AI Intelligence (Ctrl+J)"
       >
         <Bot className="w-4 h-4 animate-pulse group-hover:rotate-12 transition-transform" />

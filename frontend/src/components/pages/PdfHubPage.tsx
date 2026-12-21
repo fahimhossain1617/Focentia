@@ -7,9 +7,9 @@ import {
   Clock,
   FileText,
   Loader2,
-  MoreVertical,
   Plus,
   Search,
+  SlidersHorizontal,
   Trash2,
   Undo2,
   X,
@@ -247,10 +247,10 @@ export default function PdfHubPage() {
     showToast(isBn ? "ডকুমেন্ট ফিরিয়ে আনা হয়েছে" : "Document restored", "success");
   };
 
-  // Document View — exact same container width & margins as LearningHubPage / WorkspacePage
+  // Document View — exact same container width & margins as Notes & Files / My Diary
   if (activeNote) {
     return (
-      <div className="motion-page max-w-6xl mx-auto w-full pb-14 pt-[var(--page-safe-top)] md:pt-0">
+      <div className="motion-page w-full flex flex-col relative pb-16 pt-[var(--page-safe-top)] md:pt-0">
         <StudyPageViewer
           note={activeNote}
           userId={userId}
@@ -279,22 +279,36 @@ export default function PdfHubPage() {
   }
 
   return (
-    <div className="motion-page max-w-6xl mx-auto w-full pb-14">
-      <div className="flex flex-col gap-5">
-      {/* ── TOP HEADER ROW (Title + Search Box + New document + 3-dot) ────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-1">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            {isBn ? "পিডিএফ" : "PDF"}
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
+    <div className="motion-page w-full flex flex-col relative pb-16">
+      {/* ── TOP HEADER ROW (Matches Notes & Files / My Diary spacing; Filter aligned horizontally with PDF title; New document left + Search right) ────── */}
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2.5 gap-y-3 mb-5">
+        <div className="order-1 min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              {isBn ? "পিডিএফ" : "PDF"}
+            </h1>
+            <span className="text-xs sm:text-sm font-semibold text-muted-foreground ml-1">
+              ({notes.length}{" "}
+              {isBn ? "টি ডকুমেন্ট" : notes.length === 1 ? "document" : "documents"})
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 font-normal">
             {isBn
-              ? `${notes.length}টি ডকুমেন্ট`
-              : `${notes.length} ${notes.length === 1 ? "document" : "documents"}`}
+              ? "স্ক্যান করা পেজ ও টাইপ করা পিডিএফ এক জায়গায় সাজিয়ে রাখুন।"
+              : "Scan, enhance, and organize your documents and study pages."}
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2 shrink-0">
+        <div className="order-3 sm:order-2 flex items-center justify-end gap-2.5 w-full sm:w-auto shrink-0">
+          <button
+            type="button"
+            onClick={openCreateDialog}
+            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.3} />
+            <span>{isBn ? "নতুন ডকুমেন্ট" : "New document"}</span>
+          </button>
+
           <GlassSearch
             value={searchQuery}
             onChange={setSearchQuery}
@@ -303,65 +317,58 @@ export default function PdfHubPage() {
             suggestions={pdfSuggestions}
             onSelect={(item) => setActiveNote(item.data)}
           />
+        </div>
 
+        {/* Filter menu aligned on same horizontal line as PDF title (mobile + desktop) */}
+        <div ref={headerMenuRef} className="order-2 sm:order-3 relative shrink-0 self-start sm:self-center">
           <button
             type="button"
-            onClick={openCreateDialog}
-            className="inline-flex items-center justify-center gap-1.5 h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl text-xs sm:text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors active:scale-[0.98] cursor-pointer shrink-0"
+            onClick={() => setIsHeaderMenuOpen((v) => !v)}
+            aria-label={isBn ? "সর্ট ও ফিল্টার" : "Filter & sort"}
+            aria-expanded={isHeaderMenuOpen}
+            className="ff-glass-icon-btn w-10 h-10 sm:w-11 sm:h-11"
           >
-            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.3} />
-            <span>{isBn ? "নতুন ডকুমেন্ট" : "New document"}</span>
+            <SlidersHorizontal className="w-[18px] h-[18px]" />
           </button>
 
-          {/* Anchored top-right 3-dot menu (Sort only, smooth popover animation, 44dp touch target) */}
-          <div ref={headerMenuRef} className="relative shrink-0">
+          <AnimatedOverflowMenu open={isHeaderMenuOpen} className="w-48 space-y-0.5">
             <button
               type="button"
-              onClick={() => setIsHeaderMenuOpen((v) => !v)}
-              aria-label={isBn ? "মেনু" : "More options"}
-              aria-expanded={isHeaderMenuOpen}
-              className="inline-flex items-center justify-center w-11 h-11 rounded-xl text-foreground/75 hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              role="menuitem"
+              onClick={() => {
+                setSortBy("recent");
+                setIsHeaderMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                sortBy === "recent"
+                  ? "bg-[#E7F0FF] text-[#1E3E7B] dark:bg-blue-500/15 dark:text-blue-400 font-semibold"
+                  : "text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06]"
+              }`}
             >
-              <MoreVertical className="w-5 h-5" />
+              <Clock className="w-4 h-4" />
+              <span>{isBn ? "সাম্প্রতিক আগে" : "Sort by recent"}</span>
             </button>
-
-            <AnimatedOverflowMenu open={isHeaderMenuOpen} className="w-48 space-y-0.5">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setSortBy("recent");
-                  setIsHeaderMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                  sortBy === "recent"
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.06]"
-                }`}
-              >
-                <Clock className="w-4 h-4" />
-                <span>{isBn ? "সাম্প্রতিক আগে" : "Sort by recent"}</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setSortBy("title");
-                  setIsHeaderMenuOpen(false);
-                }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
-                  sortBy === "title"
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.06]"
-                }`}
-              >
-                <ArrowDownAZ className="w-4 h-4" />
-                <span>{isBn ? "নাম অনুযায়ী" : "Sort by name"}</span>
-              </button>
-            </AnimatedOverflowMenu>
-          </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setSortBy("title");
+                setIsHeaderMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium cursor-pointer transition-colors ${
+                sortBy === "title"
+                  ? "bg-[#E7F0FF] text-[#1E3E7B] dark:bg-blue-500/15 dark:text-blue-400 font-semibold"
+                  : "text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06]"
+              }`}
+            >
+              <ArrowDownAZ className="w-4 h-4" />
+              <span>{isBn ? "নাম অনুযায়ী" : "Sort by name"}</span>
+            </button>
+          </AnimatedOverflowMenu>
         </div>
       </div>
+
+      <div className="flex flex-col gap-5">
 
       {/* ── DOCUMENT LIST (FOLDER-STYLE CARDS, NO HORIZONTAL DIVIDERS) ─────── */}
       {loading ? (
@@ -386,21 +393,21 @@ export default function PdfHubPage() {
           <button
             type="button"
             onClick={openCreateDialog}
-            className="min-h-[44px] px-5 py-2.5 rounded-2xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors active:scale-[0.98] cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 rounded-2xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors cursor-pointer"
           >
             {isBn ? "প্রথম ডকুমেন্ট বানান" : "Create first document"}
           </button>
         </div>
       ) : filteredAndSortedNotes.length === 0 ? (
         <div className="py-16 flex flex-col items-center justify-center text-center gap-3">
-          <Search className="w-8 h-8 text-muted-foreground/60" />
+          <Search className="w-8 h-8 text-slate-500 dark:text-slate-400" />
           <p className="text-sm text-muted-foreground">
             {isBn ? "কোনো ডকুমেন্ট পাওয়া যায়নি" : "No matching documents found"}
           </p>
           <button
             type="button"
             onClick={() => setSearchQuery("")}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-semibold text-[#1E3E7B] bg-[#E7F0FF] hover:bg-[#D8E7FF] dark:text-blue-400 dark:bg-blue-500/10 dark:hover:bg-blue-500/20 cursor-pointer"
           >
             {isBn ? "সার্চ মুছুন" : "Clear search"}
           </button>
@@ -431,13 +438,13 @@ export default function PdfHubPage() {
             return (
               <div
                 key={note.id}
-                className="group relative transition-transform duration-150 active:scale-[0.99]"
+                className="group relative"
                 style={{
                   animationDelay: `${Math.min(idx * 25, 180)}ms`,
                 }}
               >
                 {/* Calm, spacious document card (subtle shadow in light, soft border in dark) */}
-                <div className="relative flex items-center gap-4 p-4 rounded-[20px] border border-[var(--color-border)]/80 bg-[var(--color-surface)] shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none hover:border-[var(--color-accent,theme(colors.blue.500))]/35 transition-all">
+                <div className="relative flex items-center gap-4 p-4 rounded-[20px] border border-[var(--color-border)]/80 bg-[var(--color-surface)] shadow-[0_2px_10px_rgba(15,23,42,0.04)] dark:shadow-none hover:border-[var(--color-accent)]/35 transition-colors">
                   <button
                     type="button"
                     onClick={() => setActiveNote(note)}
@@ -466,7 +473,7 @@ export default function PdfHubPage() {
                           }}
                         />
                       ) : (
-                        <PdfNavIcon size={20} className="text-muted-foreground/60" />
+                        <PdfNavIcon size={20} className="text-slate-500 dark:text-slate-400" />
                       )}
                     </div>
 
@@ -475,7 +482,7 @@ export default function PdfHubPage() {
                       <p className="text-[15.5px] font-semibold tracking-tight text-foreground truncate">
                         {note.title}
                       </p>
-                      <p className="text-xs text-muted-foreground/85 mt-1 truncate">
+                      <p className="text-xs text-muted-foreground mt-1 truncate">
                         {pagesLabel}
                         {dateLabel ? ` · ${dateLabel}` : ""}
                       </p>
@@ -490,7 +497,7 @@ export default function PdfHubPage() {
                       setDeleteConfirmNote(note);
                     }}
                     aria-label={isBn ? "ডকুমেন্ট মুছুন" : "Delete document"}
-                    className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-muted-foreground/60 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-[17px] h-[17px]" strokeWidth={1.8} />
                   </button>

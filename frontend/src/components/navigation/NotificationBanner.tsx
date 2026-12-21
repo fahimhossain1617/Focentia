@@ -217,7 +217,7 @@ export function NotificationBanner() {
                       action.onClick();
                       handleDismiss();
                     }}
-                    className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all active:scale-95 ${
+                    className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
                       action.variant === "primary"
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : isLight
@@ -233,14 +233,14 @@ export function NotificationBanner() {
                   <button
                     type="button"
                     onClick={handleTapNotification}
-                    className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all active:scale-95 bg-blue-600 hover:bg-blue-700 text-white"
+                    className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     {isBn ? "টাস্ক খুলুন" : "Open task"}
                   </button>
                   <button
                     type="button"
                     onClick={handleTaskDone}
-                    className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all active:scale-95 ${
+                    className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
                       isLight
                         ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
                         : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08]"
@@ -253,7 +253,7 @@ export function NotificationBanner() {
                 <button
                   type="button"
                   onClick={handleTapNotification}
-                  className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all active:scale-95 bg-blue-600 hover:bg-blue-700 text-white"
+                  className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-blue-600 hover:bg-blue-700 text-white"
                 >
                   {isBn ? "দেখুন" : "View"}
                 </button>

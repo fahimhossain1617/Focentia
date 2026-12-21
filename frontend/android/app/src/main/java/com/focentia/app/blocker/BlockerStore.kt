@@ -66,7 +66,32 @@ class BlockerStore(context: Context) {
     fun saveConfig(config: BlockerConfig) {
         val prev = loadConfig()
         val nowMs = System.currentTimeMillis()
-        updateAlwaysEnabledTimestampsLocked(prev.alwaysApps, config.alwaysApps, nowMs)
+        val alwaysMapBefore = loadAlwaysEnabledTimestampsLocked()
+        val schedMapBefore = loadScheduleEnabledTimestampsLocked(prev, nowMs)
+        val firstSeenMs = loadOrInitFirstSeenMsLocked(prev, config, alwaysMapBefore, nowMs)
+
+        if (prev.enabled) {
+            // Snapshot unfinalized past days with previous rules before mutating config,
+            // and record closed windows for rules disabled/removed mid-day today.
+            finalizePastDaysIfNeededLocked(
+                config = prev,
+                alwaysMap = alwaysMapBefore,
+                schedMap = schedMapBefore,
+                firstSeenMs = firstSeenMs,
+                maxDays = 90,
+                nowMs = nowMs,
+            )
+            recordClosedWindowsOnConfigChangeLocked(
+                prev = prev,
+                next = config,
+                alwaysMapBefore = alwaysMapBefore,
+                schedMapBefore = schedMapBefore,
+                nowMs = nowMs,
+            )
+        }
+
+        updateAlwaysEnabledTimestampsLocked(prev.enabled, prev.alwaysApps, config.enabled, config.alwaysApps, nowMs)
+        updateScheduleEnabledTimestampsLocked(prev, config, schedMapBefore, nowMs)
         val json = BlockerJsonCodec.configToJson(config).toString()
         prefs.edit().putString(KEY_CONFIG_JSON, json).commit()
     }
@@ -188,9 +213,12 @@ class BlockerStore(context: Context) {
             endsAtElapsedMs = current.endsAtElapsedMs + extraMs,
             endsAtWallMs = current.endsAtWallMs + extraMs,
             warningShownForEndsAtElapsedMs = 0L,
+            warnedOneMinForEndsAtElapsedMs = 0L,
         )
         passes[packageName] = next
         saveAllTempPassesLocked(passes)
+        val extStartWall = if (current.endsAtWallMs > 0L) current.endsAtWallMs else nowWallMs
+        appendTempPassLogLocked(packageName, extStartWall, extStartWall + extraMs)
         return next
     }
 
@@ -387,7 +415,10 @@ class BlockerStore(context: Context) {
         val liveFocus = loadFocusState(nowMs)
         val focusWindows = loadFocusBlockWindowsLocked()
         val tempPassWindows = loadTempPassLogLocked()
+        val closedWindows = loadClosedBlockWindowsLocked()
         val alwaysMap = loadAlwaysEnabledTimestampsLocked()
+        val schedMap = loadScheduleEnabledTimestampsLocked(cfg, nowMs)
+        val firstSeenMs = loadOrInitFirstSeenMsLocked(cfg, cfg, alwaysMap, nowMs)
         val labelMap = try {
             InstalledAppsProvider.getLaunchableApps(appContext, includeIcons = false)
                 .associate { it.packageName to it.label }
@@ -396,6 +427,19 @@ class BlockerStore(context: Context) {
         }
 
         val zone = java.util.TimeZone.getDefault()
+        finalizePastDaysIfNeededLocked(
+            config = cfg,
+            alwaysMap = alwaysMap,
+            schedMap = schedMap,
+            firstSeenMs = firstSeenMs,
+            maxDays = clamped,
+            nowMs = nowMs,
+            labelMap = labelMap,
+            focusWindows = focusWindows,
+            tempPassWindows = tempPassWindows,
+            closedWindows = closedWindows,
+        )
+
         val todayWindow = com.focentia.app.usage.AppUsageCalculator.computeLocalDayWindow(nowMs, 0, zone)
         val todayComputed = BlockedTimeCalculator.computeDayBlockedApps(
             config = cfg,
@@ -407,25 +451,15 @@ class BlockerStore(context: Context) {
             dayEndMs = todayWindow.endMs,
             nowMs = nowMs,
             zone = zone,
+            scheduleEnabledAtById = schedMap,
+            closedBlockWindows = closedWindows,
         )
 
-        // Compute per-app used 5-minute pass minutes for today (clamped to [dayStartMs, min(dayEndMs, nowMs)])
-        val effectiveEndMs = minOf(todayWindow.endMs, nowMs)
-        val todayPassMinutesByPkg = LinkedHashMap<String, Int>()
-        val passesByPkg = tempPassWindows.groupBy { it.packageName }
-        for ((pkg, list) in passesByPkg) {
-            val clampedIntervals = list.mapNotNull { w ->
-                val s = maxOf(w.startMs, todayWindow.startMs)
-                val e = minOf(w.endMs, effectiveEndMs)
-                if (e > s) BlockedTimeCalculator.TimeInterval(s, e) else null
-            }
-            if (clampedIntervals.isNotEmpty()) {
-                val merged = BlockedTimeCalculator.mergeIntervals(clampedIntervals)
-                val totalMs = merged.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
-                val mins = (totalMs / 60_000L).toInt()
-                if (mins > 0) todayPassMinutesByPkg[pkg] = mins
-            }
-        }
+        val todayPassMinutesByPkg = computePassMinutesForDay(
+            tempPassWindows = tempPassWindows,
+            dayStartMs = todayWindow.startMs,
+            effectiveEndMs = minOf(todayWindow.endMs, nowMs),
+        )
 
         val allTodayPkgs = linkedSetOf<String>().apply {
             addAll(todayComputed.keys)
@@ -459,15 +493,207 @@ class BlockerStore(context: Context) {
         return daysOut to todayLive
     }
 
+    private fun computePassMinutesForDay(
+        tempPassWindows: List<BlockedTimeCalculator.TempPassWindow>,
+        dayStartMs: Long,
+        effectiveEndMs: Long,
+    ): Map<String, Int> {
+        if (effectiveEndMs <= dayStartMs) return emptyMap()
+        val out = LinkedHashMap<String, Int>()
+        val passesByPkg = tempPassWindows.groupBy { it.packageName }
+        for ((pkg, list) in passesByPkg) {
+            val clampedIntervals = list.mapNotNull { w ->
+                val s = maxOf(w.startMs, dayStartMs)
+                val e = minOf(w.endMs, effectiveEndMs)
+                if (e > s) BlockedTimeCalculator.TimeInterval(s, e) else null
+            }
+            if (clampedIntervals.isNotEmpty()) {
+                val merged = BlockedTimeCalculator.mergeIntervals(clampedIntervals)
+                val totalMs = merged.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
+                val mins = (totalMs / 60_000L).toInt()
+                if (mins > 0) out[pkg] = mins
+            }
+        }
+        return out
+    }
+
+    private fun finalizePastDaysIfNeededLocked(
+        config: BlockerConfig,
+        alwaysMap: Map<String, Long>,
+        schedMap: Map<String, Long>,
+        firstSeenMs: Long,
+        maxDays: Int,
+        nowMs: Long,
+        labelMap: Map<String, String> = emptyMap(),
+        focusWindows: List<BlockedTimeCalculator.FocusBlockWindow> = loadFocusBlockWindowsLocked(),
+        tempPassWindows: List<BlockedTimeCalculator.TempPassWindow> = loadTempPassLogLocked(),
+        closedWindows: List<BlockedTimeCalculator.ClosedBlockWindow> = loadClosedBlockWindowsLocked(),
+    ) {
+        if (maxDays <= 1) return
+        val zone = java.util.TimeZone.getDefault()
+        val resolvedLabels = if (labelMap.isNotEmpty()) labelMap else try {
+            InstalledAppsProvider.getLaunchableApps(appContext, includeIcons = false)
+                .associate { it.packageName to it.label }
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+
+        val earliestStart = listOfNotNull(
+            firstSeenMs.takeIf { it > 0L },
+            alwaysMap.values.minOrNull(),
+            schedMap.values.minOrNull(),
+            focusWindows.minOfOrNull { it.startMs },
+            closedWindows.minOfOrNull { it.startMs },
+        ).minOrNull() ?: nowMs
+
+        val noLiveFocus = FocusState(active = false)
+        for (offset in (maxDays - 1) downTo 1) {
+            val w = com.focentia.app.usage.AppUsageCalculator.computeLocalDayWindow(nowMs, offset, zone)
+            if (w.isToday || w.endMs > nowMs || isDayFinalizedLocked(w.date)) continue
+            if (w.endMs <= earliestStart) {
+                markDayFinalizedLocked(w.date)
+                continue
+            }
+
+            val dayComputed = BlockedTimeCalculator.computeDayBlockedApps(
+                config = config,
+                focusWindows = focusWindows,
+                liveFocus = noLiveFocus,
+                tempPassWindows = tempPassWindows,
+                alwaysEnabledAtByPkg = alwaysMap,
+                dayStartMs = w.startMs,
+                dayEndMs = w.endMs,
+                nowMs = w.endMs,
+                zone = zone,
+                scheduleEnabledAtById = schedMap,
+                closedBlockWindows = closedWindows,
+            )
+            val passByPkg = computePassMinutesForDay(tempPassWindows, w.startMs, w.endMs)
+            val existing = loadBlockedDayAggregateLocked(w.date)
+            val allPkgs = linkedSetOf<String>().apply {
+                addAll(existing.keys)
+                addAll(dayComputed.keys)
+                addAll(passByPkg.keys)
+            }
+            val merged = LinkedHashMap<String, BlockedAppDayEntry>()
+            for (pkg in allPkgs) {
+                val prevEntry = existing[pkg]
+                val recomputedMins = dayComputed[pkg]?.blockedMinutes ?: 0
+                val recomputedPass = passByPkg[pkg] ?: 0
+                val mins = maxOf(prevEntry?.minutes ?: 0, recomputedMins)
+                val usedPass = maxOf(prevEntry?.usedPassMinutes ?: 0, recomputedPass)
+                val label = resolvedLabels[pkg] ?: prevEntry?.label ?: pkg
+                if (mins > 0 || usedPass > 0) {
+                    merged[pkg] = BlockedAppDayEntry(label, mins, usedPass)
+                }
+            }
+            if (merged.isNotEmpty()) {
+                saveBlockedDayAggregateLocked(w.date, merged)
+            }
+            markDayFinalizedLocked(w.date)
+        }
+    }
+
+    private fun recordClosedWindowsOnConfigChangeLocked(
+        prev: BlockerConfig,
+        next: BlockerConfig,
+        alwaysMapBefore: Map<String, Long>,
+        schedMapBefore: Map<String, Long>,
+        nowMs: Long,
+    ) {
+        if (!prev.enabled) return
+        val zone = java.util.TimeZone.getDefault()
+        val todayWindow = com.focentia.app.usage.AppUsageCalculator.computeLocalDayWindow(nowMs, 0, zone)
+        val newClosed = mutableListOf<BlockedTimeCalculator.ClosedBlockWindow>()
+
+        // 1. Removed always-blocked apps (or blocker toggled off)
+        for (pkg in prev.alwaysApps) {
+            if (!next.enabled || pkg !in next.alwaysApps) {
+                val startMs = maxOf(todayWindow.startMs, alwaysMapBefore[pkg] ?: todayWindow.startMs)
+                if (nowMs > startMs) {
+                    newClosed.add(BlockedTimeCalculator.ClosedBlockWindow(pkg, startMs, nowMs))
+                }
+            }
+        }
+
+        // 2. Removed/disabled/edited schedules on today up to nowMs
+        val nextSchedById = next.schedules.associateBy { it.id }
+        val todayIso = BlockEngine.isoWeekday(java.util.Calendar.getInstance(zone).apply { timeInMillis = todayWindow.startMs })
+        val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+
+        for (ps in prev.schedules) {
+            if (!ps.enabled || ps.days.isEmpty()) continue
+            val ns = nextSchedById[ps.id]
+            val keptUnchanged = next.enabled &&
+                ns != null &&
+                ns.enabled &&
+                ns.days == ps.days &&
+                ns.startMin == ps.startMin &&
+                ns.endMin == ps.endMin &&
+                ns.useFocusApps == ps.useFocusApps &&
+                (if (ps.useFocusApps) next.focusApps == prev.focusApps else ns.apps == ps.apps)
+            if (keptUnchanged) continue
+
+            val prevApps = if (ps.useFocusApps) prev.focusApps else ps.apps
+            if (prevApps.isEmpty()) continue
+            val schedEnabledAt = schedMapBefore[ps.id] ?: todayWindow.startMs
+            val startMin = ps.startMin.coerceIn(0, 1439)
+            val endMin = ps.endMin.coerceIn(0, 1439)
+            val rawIntervals = mutableListOf<BlockedTimeCalculator.TimeInterval>()
+            if (endMin > startMin) {
+                if (todayIso in ps.days) {
+                    rawIntervals.add(
+                        BlockedTimeCalculator.TimeInterval(
+                            todayWindow.startMs + startMin * 60_000L,
+                            todayWindow.startMs + endMin * 60_000L,
+                        )
+                    )
+                }
+            } else {
+                if (yesterdayIso in ps.days && endMin > 0) {
+                    rawIntervals.add(
+                        BlockedTimeCalculator.TimeInterval(todayWindow.startMs, todayWindow.startMs + endMin * 60_000L)
+                    )
+                }
+                if (todayIso in ps.days) {
+                    rawIntervals.add(
+                        BlockedTimeCalculator.TimeInterval(todayWindow.startMs + startMin * 60_000L, todayWindow.endMs)
+                    )
+                }
+            }
+            for (iv in rawIntervals) {
+                val s = maxOf(iv.startMs, todayWindow.startMs, schedEnabledAt)
+                val e = minOf(iv.endMs, nowMs)
+                if (e > s) {
+                    for (pkg in prevApps) {
+                        newClosed.add(BlockedTimeCalculator.ClosedBlockWindow(pkg, s, e))
+                    }
+                }
+            }
+        }
+
+        if (newClosed.isNotEmpty()) {
+            appendClosedBlockWindowsLocked(newClosed, nowMs)
+        }
+    }
+
     private fun updateAlwaysEnabledTimestampsLocked(
+        prevEnabled: Boolean,
         prevApps: Set<String>,
+        nextEnabled: Boolean,
         nextApps: Set<String>,
         nowMs: Long,
     ) {
+        if (!nextEnabled) {
+            if (prefs.contains(KEY_ALWAYS_ENABLED_AT_JSON)) {
+                prefs.edit().remove(KEY_ALWAYS_ENABLED_AT_JSON).apply()
+            }
+            return
+        }
         val current = loadAlwaysEnabledTimestampsLocked().toMutableMap()
         var dirty = false
         for (pkg in nextApps) {
-            if (pkg !in prevApps || pkg !in current) {
+            if (!prevEnabled || pkg !in prevApps || pkg !in current) {
                 current[pkg] = nowMs
                 dirty = true
             }
@@ -482,6 +708,114 @@ class BlockerStore(context: Context) {
             for ((pkg, ts) in current) obj.put(pkg, ts)
             prefs.edit().putString(KEY_ALWAYS_ENABLED_AT_JSON, obj.toString()).apply()
         }
+    }
+
+    private fun updateScheduleEnabledTimestampsLocked(
+        prev: BlockerConfig,
+        next: BlockerConfig,
+        schedMapBefore: Map<String, Long>,
+        nowMs: Long,
+    ) {
+        if (!next.enabled) {
+            if (prefs.contains(KEY_SCHEDULE_ENABLED_AT_JSON)) {
+                prefs.edit().remove(KEY_SCHEDULE_ENABLED_AT_JSON).apply()
+            }
+            return
+        }
+        val prevById = prev.schedules.associateBy { it.id }
+        val updated = LinkedHashMap<String, Long>()
+        for (sched in next.schedules) {
+            if (!sched.enabled) continue
+            val ps = prevById[sched.id]
+            val wasActiveUnchanged = prev.enabled &&
+                ps != null &&
+                ps.enabled &&
+                ps.days == sched.days &&
+                ps.startMin == sched.startMin &&
+                ps.endMin == sched.endMin &&
+                ps.useFocusApps == sched.useFocusApps &&
+                (if (sched.useFocusApps) next.focusApps == prev.focusApps else ps.apps == sched.apps)
+            updated[sched.id] = if (wasActiveUnchanged) {
+                schedMapBefore[sched.id] ?: nowMs
+            } else {
+                nowMs
+            }
+        }
+        val obj = JSONObject()
+        for ((id, ts) in updated) obj.put(id, ts)
+        prefs.edit().putString(KEY_SCHEDULE_ENABLED_AT_JSON, obj.toString()).apply()
+    }
+
+    private fun loadScheduleEnabledTimestampsLocked(cfg: BlockerConfig, nowMs: Long): Map<String, Long> {
+        val raw = prefs.getString(KEY_SCHEDULE_ENABLED_AT_JSON, null)
+        val out = LinkedHashMap<String, Long>()
+        if (raw != null) {
+            try {
+                val obj = JSONObject(raw)
+                val it = obj.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    val v = obj.optLong(k, 0L)
+                    if (v > 0L) out[k] = v
+                }
+            } catch (_: Throwable) {
+            }
+        } else if (cfg.enabled && cfg.schedules.any { it.enabled }) {
+            // Migrate pre-existing enabled schedules without fabricating distant history
+            val baseline = loadFirstSeenTimestampOrNullLocked() ?: nowMs
+            for (s in cfg.schedules) {
+                if (s.enabled) out[s.id] = baseline
+            }
+        }
+        return out
+    }
+
+    private fun loadFirstSeenTimestampOrNullLocked(): Long? {
+        val v = prefs.getLong(KEY_BLOCKED_FIRST_SEEN_MS, 0L)
+        return v.takeIf { it > 0L }
+    }
+
+    private fun loadOrInitFirstSeenMsLocked(
+        prev: BlockerConfig,
+        next: BlockerConfig,
+        alwaysMap: Map<String, Long>,
+        nowMs: Long,
+    ): Long {
+        val existing = loadFirstSeenTimestampOrNullLocked()
+        if (existing != null) return existing
+        if (!prev.enabled && !next.enabled) return nowMs
+        val earliestSavedDate = prefs.all.keys
+            .asSequence()
+            .filter { it.startsWith(KEY_BLOCKED_DAY_PREFIX) }
+            .map { it.removePrefix(KEY_BLOCKED_DAY_PREFIX) }
+            .filter { it.length == 10 }
+            .minOrNull()
+        val savedDateMs = earliestSavedDate?.let { d ->
+            try {
+                val parts = d.split("-")
+                val cal = java.util.Calendar.getInstance().apply {
+                    set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
+                    set(java.util.Calendar.MILLISECOND, 0)
+                }
+                cal.timeInMillis
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val candidate = listOfNotNull(
+            savedDateMs,
+            alwaysMap.values.minOrNull(),
+            nowMs,
+        ).minOrNull() ?: nowMs
+        prefs.edit().putLong(KEY_BLOCKED_FIRST_SEEN_MS, candidate).apply()
+        return candidate
+    }
+
+    private fun isDayFinalizedLocked(date: String): Boolean =
+        prefs.getBoolean("$KEY_BLOCKED_FINALIZED_PREFIX$date", false)
+
+    private fun markDayFinalizedLocked(date: String) {
+        prefs.edit().putBoolean("$KEY_BLOCKED_FINALIZED_PREFIX$date", true).apply()
     }
 
     private fun loadAlwaysEnabledTimestampsLocked(): Map<String, Long> {
@@ -504,8 +838,8 @@ class BlockerStore(context: Context) {
     private fun appendFocusBlockWindowLocked(startMs: Long, endMs: Long, apps: Set<String>) {
         val list = loadFocusBlockWindowsLocked().toMutableList()
         list.add(BlockedTimeCalculator.FocusBlockWindow(startMs, endMs, apps))
-        val cutoff = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
-        val kept = list.filter { it.endMs >= cutoff }.takeLast(120)
+        val cutoff = System.currentTimeMillis() - RECORD_RETENTION_MS
+        val kept = list.filter { it.endMs >= cutoff }.takeLast(1000)
         val arr = JSONArray()
         for (w in kept) {
             arr.put(JSONObject().apply {
@@ -547,8 +881,8 @@ class BlockerStore(context: Context) {
     private fun appendTempPassLogLocked(pkg: String, startMs: Long, endMs: Long) {
         val list = loadTempPassLogLocked().toMutableList()
         list.add(BlockedTimeCalculator.TempPassWindow(pkg, startMs, endMs))
-        val cutoff = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1000L
-        val kept = list.filter { it.endMs >= cutoff }.takeLast(200)
+        val cutoff = System.currentTimeMillis() - RECORD_RETENTION_MS
+        val kept = list.filter { it.endMs >= cutoff }.takeLast(1000)
         val arr = JSONArray()
         for (p in kept) {
             arr.put(JSONObject().apply {
@@ -620,6 +954,45 @@ class BlockerStore(context: Context) {
         }
     }
 
+    private fun appendClosedBlockWindowsLocked(
+        additions: List<BlockedTimeCalculator.ClosedBlockWindow>,
+        nowMs: Long = System.currentTimeMillis(),
+    ) {
+        val list = loadClosedBlockWindowsLocked().toMutableList()
+        list.addAll(additions)
+        val cutoff = nowMs - RECORD_RETENTION_MS
+        val kept = list.filter { it.endMs >= cutoff }.takeLast(2000)
+        val arr = JSONArray()
+        for (w in kept) {
+            arr.put(JSONObject().apply {
+                put("packageName", w.packageName)
+                put("startMs", w.startMs)
+                put("endMs", w.endMs)
+            })
+        }
+        prefs.edit().putString(KEY_CLOSED_BLOCK_WINDOWS_JSON, arr.toString()).apply()
+    }
+
+    private fun loadClosedBlockWindowsLocked(): List<BlockedTimeCalculator.ClosedBlockWindow> {
+        val raw = prefs.getString(KEY_CLOSED_BLOCK_WINDOWS_JSON, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val pkg = o.optString("packageName", "").trim()
+                    val s = o.optLong("startMs", 0L)
+                    val e = o.optLong("endMs", 0L)
+                    if (pkg.isNotEmpty() && e > s) {
+                        add(BlockedTimeCalculator.ClosedBlockWindow(pkg, s, e))
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
     private fun pruneOldBlockedLogsLocked(nowMs: Long) {
         val cutoff = com.focentia.app.usage.AppUsageCalculator.computeLocalDayWindow(nowMs, 90).date
         val editor = prefs.edit()
@@ -627,6 +1000,12 @@ class BlockerStore(context: Context) {
         for (key in prefs.all.keys) {
             if (key.startsWith(KEY_BLOCKED_DAY_PREFIX)) {
                 val d = key.removePrefix(KEY_BLOCKED_DAY_PREFIX)
+                if (d.length == 10 && d < cutoff) {
+                    editor.remove(key)
+                    dirty = true
+                }
+            } else if (key.startsWith(KEY_BLOCKED_FINALIZED_PREFIX)) {
+                val d = key.removePrefix(KEY_BLOCKED_FINALIZED_PREFIX)
                 if (d.length == 10 && d < cutoff) {
                     editor.remove(key)
                     dirty = true
@@ -644,9 +1023,14 @@ class BlockerStore(context: Context) {
         private const val KEY_TEMP_PASS_JSON = "temp_pass_state_json"
         private const val KEY_TEMP_PASSES_JSON = "temp_passes_map_json"
         private const val KEY_ALWAYS_ENABLED_AT_JSON = "always_enabled_at_json"
+        private const val KEY_SCHEDULE_ENABLED_AT_JSON = "schedule_enabled_at_json"
+        private const val KEY_BLOCKED_FIRST_SEEN_MS = "blocked_first_seen_ms"
         private const val KEY_FOCUS_WINDOWS_JSON = "focus_block_windows_json"
         private const val KEY_TEMP_PASS_LOG_JSON = "temp_pass_log_json"
+        private const val KEY_CLOSED_BLOCK_WINDOWS_JSON = "closed_block_windows_json"
         private const val KEY_BLOCKED_DAY_PREFIX = "blocked_day_"
+        private const val KEY_BLOCKED_FINALIZED_PREFIX = "blocked_day_finalized_"
+        private const val RECORD_RETENTION_MS = 90L * 24L * 60L * 60L * 1000L
         const val TEMP_PASS_DURATION_MS = 5L * 60L * 1000L
         const val TEMP_PASS_WARNING_BEFORE_MS = 2L * 60L * 1000L
         const val TEMP_PASS_WARNING_ONE_MIN_MS = 1L * 60L * 1000L

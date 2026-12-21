@@ -1430,7 +1430,7 @@ export function AIAgentPage() {
 
           {/* AI accuracy disclaimer placed OUTSIDE the message bubble, and ONLY under the latest AI response */}
           {isLatestAiMessage && (
-            <div className="text-[11px] text-slate-400 dark:text-muted-foreground/70 mt-1 pl-1 select-none">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-1 select-none">
               {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
             </div>
           )}
@@ -1476,14 +1476,14 @@ export function AIAgentPage() {
           {/* 3-Dot Button */}
           <button
             type="button"
-            className={`${styles.iconButton} ${menuOpen ? styles.iconButtonActive : ""}`}
+            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "!bg-[#E7F0FF] !text-[#1E3E7B] dark:!bg-blue-500/20 dark:!text-blue-400" : ""}`}
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Chat history"
             aria-haspopup="true"
             aria-expanded={menuOpen}
             title={isSystemBn ? "চ্যাট হিস্ট্রি" : "Chat History"}
           >
-            <MoreVertical size={20} strokeWidth={1.8} />
+            <MoreVertical size={18} strokeWidth={1.9} />
           </button>
 
           {/* 3-DOT DROPDOWN POPOVER (Opens directly under the 3-dot button) */}

@@ -155,7 +155,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
           <button 
             type="button"
             onClick={() => navigate('home')}
-            className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className="ff-glass-icon-btn w-10 h-10 shrink-0"
             aria-label={t.myMind.backToMyMind || "Back to Capture"}
             title={t.myMind.backToMyMind || "Back to Capture"}
           >
@@ -169,18 +169,6 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
 
         {/* Right: GlassSearch & Delete All Action */}
         <div className="flex items-center justify-end gap-2 shrink-0">
-          <GlassSearch
-            value={searchQuery}
-            onChange={(next) => {
-              setSearchQuery(next);
-              setVisibleCount(PAGE_SIZE);
-            }}
-            placeholder={t.myMind.searchPlaceholder || "Search thoughts..."}
-            lang={lang}
-            suggestions={thoughtSuggestions}
-            onSelect={(item) => openDetail(item.data)}
-          />
-
           {state.mindItems.length > 0 && (
             <button 
               type="button"
@@ -193,6 +181,18 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
               <span className="hidden md:inline">{t.myMind.deleteAll}</span>
             </button>
           )}
+
+          <GlassSearch
+            value={searchQuery}
+            onChange={(next) => {
+              setSearchQuery(next);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            placeholder={t.myMind.searchPlaceholder || "Search thoughts..."}
+            lang={lang}
+            suggestions={thoughtSuggestions}
+            onSelect={(item) => openDetail(item.data)}
+          />
         </div>
       </div>
 

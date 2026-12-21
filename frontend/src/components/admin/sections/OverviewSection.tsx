@@ -346,7 +346,7 @@ function MetricCardLink({
   return (
     <Link
       href={href}
-      className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer active:scale-[0.99] block"
+      className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer block"
       title={`Open ${title} section`}
     >
       <div className="flex items-center justify-between">
@@ -412,7 +412,7 @@ function HealthItemLink({
   return (
     <Link
       href={href}
-      className="p-3 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer active:scale-[0.98] block"
+      className="p-3 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer block"
       title={`Inspect ${label}`}
     >
       <Icon size={16} className={`${color} mb-1 group-hover:scale-110 transition-transform`} />

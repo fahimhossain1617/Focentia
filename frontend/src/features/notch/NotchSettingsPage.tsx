@@ -105,6 +105,7 @@ export default function NotchSettingsPage() {
     ]);
     const nextCfg = sanitizeNotchConfig({
       ...cfg,
+      ...(isAndroid ? { placementMode: "side" } : {}),
       language: isBn ? "bn" : "en",
       accentHex: readLiveAccentHex(state.theme?.mode),
       themeMode: resolveEffectiveThemeMode(state.theme?.mode),
@@ -145,6 +146,7 @@ export default function NotchSettingsPage() {
     async (next: NotchConfig, { debounceMs = 0 }: { debounceMs?: number } = {}) => {
       const withTokens = sanitizeNotchConfig({
         ...next,
+        ...(isAndroid ? { placementMode: "side" } : {}),
         language: isBn ? "bn" : "en",
         accentHex: readLiveAccentHex(state.theme?.mode),
         themeMode: resolveEffectiveThemeMode(state.theme?.mode),
@@ -360,45 +362,47 @@ export default function NotchSettingsPage() {
         </section>
       )}
 
-      {/* 3. Placement: Top notch | Side notch (ONLY 2 options, no sub-options) */}
-      <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
-        <p className="text-sm font-semibold text-[var(--color-text-primary)]">
-          {S.placementTitle}
-        </p>
-        <div
-          role="radiogroup"
-          aria-label={S.placementTitle}
-          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)]"
-        >
-          {(
-            [
-              ["top", S.placementTop],
-              ["side", S.placementSide],
-            ] as [NotchPlacementMode, string][]
-          ).map(([modeKey, label]) => {
-            const active = config.placementMode === modeKey;
-            return (
-              <button
-                key={modeKey}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => {
-                  void hapticSelection();
-                  void commitConfig({ ...config, placementMode: modeKey });
-                }}
-                className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-[var(--color-accent)] text-white shadow-sm"
-                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
-                }`}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      {/* 3. Placement (Desktop/Web only — Android phones & tablets automatically use Side Notch) */}
+      {!isAndroid && (
+        <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
+          <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+            {S.placementTitle}
+          </p>
+          <div
+            role="radiogroup"
+            aria-label={S.placementTitle}
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)]"
+          >
+            {(
+              [
+                ["top", S.placementTop],
+                ["side", S.placementSide],
+              ] as [NotchPlacementMode, string][]
+            ).map(([modeKey, label]) => {
+              const active = config.placementMode === modeKey;
+              return (
+                <button
+                  key={modeKey}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    void hapticSelection();
+                    void commitConfig({ ...config, placementMode: modeKey });
+                  }}
+                  className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white shadow-sm"
+                      : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 4. Size (ONE continuous slider) + 5. Live Preview & Preview on screen */}
       <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-4">
@@ -481,7 +485,7 @@ export default function NotchSettingsPage() {
                 }}
                 className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--color-accent)] text-white shadow-sm"
+                    ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white shadow-sm"
                     : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
                 }`}
               >
@@ -541,7 +545,7 @@ export default function NotchSettingsPage() {
               type="button"
               disabled={citySaving}
               onClick={() => void handleSaveCity(cityInput)}
-              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold bg-[var(--color-accent)] text-white cursor-pointer shrink-0 disabled:opacity-60"
+              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-[var(--color-accent)] text-white cursor-pointer shrink-0 disabled:opacity-60"
             >
               {citySaving ? S.weatherSavingBtn : S.weatherSaveBtn}
             </button>
@@ -573,7 +577,7 @@ export default function NotchSettingsPage() {
                 }}
                 className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? "bg-[var(--color-accent)] text-white"
+                    ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white"
                     : "bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]"
                 }`}
               >

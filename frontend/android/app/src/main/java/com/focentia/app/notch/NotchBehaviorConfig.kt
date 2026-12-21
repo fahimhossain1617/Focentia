@@ -62,19 +62,19 @@ object NotchBehaviorConfig {
     const val DEFAULT_QUEUE_TTL_MS = 45_000L
 
     // -------------------------------------------------------------------------
-    // 5. Glory Idle Life Scheduler (Smooth, Varied, Non-Repetitive)
+    // 5. Glory Idle Life Scheduler (Smooth, Varied, Naturally Visible Intervals)
     // -------------------------------------------------------------------------
-    /** Small micro-actions (blink, double blink, glance, eye roll, subtle tilt): random 3-8s. */
-    const val IDLE_SMALL_MIN_MS = 3_000L
-    const val IDLE_SMALL_MAX_MS = 8_000L
+    /** Small micro-actions (blink, double blink, smile, 3D glance, gentle tilt): random 2.5-6s. */
+    const val IDLE_SMALL_MIN_MS = 2_500L
+    const val IDLE_SMALL_MAX_MS = 6_000L
 
-    /** Bigger actions (side-to-side drift, rare dizzy swirl): random 5-10 min. */
-    const val IDLE_BIG_MIN_MS = 5L * 60_000L
-    const val IDLE_BIG_MAX_MS = 10L * 60_000L
+    /** Bigger actions (side-to-side drift, rare dizzy swirl): random 40-85s. */
+    const val IDLE_BIG_MIN_MS = 40_000L
+    const val IDLE_BIG_MAX_MS = 85_000L
 
-    /** Special "play" actions (juggling, typing, yawn, peek, hum): random 10-20 min. */
-    const val IDLE_PLAY_MIN_MS = 10L * 60_000L
-    const val IDLE_PLAY_MAX_MS = 20L * 60_000L
+    /** Special "play" actions (juggling, typing, yawn, peek, hum): random 30-75s. */
+    const val IDLE_PLAY_MIN_MS = 30_000L
+    const val IDLE_PLAY_MAX_MS = 75_000L
 
     /** Minimum cooldown between any two big or play actions. */
     const val IDLE_BIG_ACTION_COOLDOWN_MS = 20_000L

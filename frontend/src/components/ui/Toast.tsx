@@ -84,7 +84,7 @@ function ToastItem({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer active:scale-[0.95]"
+          className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer "
         >
           {action.label}
         </button>

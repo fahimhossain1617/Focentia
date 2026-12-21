@@ -81,10 +81,6 @@
   color: #f8fafc;
 }
 
-.closeButton:active {
-  transform: scale(0.92);
-}
-
 :global([data-theme="light"]) .closeButton {
   background: #F1F5F9;
   border-color: #CBD5E1;
@@ -168,10 +164,6 @@
 
 .starButton:hover {
   background: rgba(255, 255, 255, 0.04);
-}
-
-.starButton:active {
-  transform: scale(0.95) !important;
 }
 
 .starActive {
@@ -276,10 +268,6 @@
   color: #f1f5f9;
 }
 
-.skipButton:active {
-  transform: scale(0.95);
-}
-
 :global([data-theme="light"]) .skipButton {
   color: #223A5E !important;
   font-weight: 700 !important;
@@ -311,10 +299,6 @@
   background: #1d4ed8;
   border-color: #1d4ed8;
   box-shadow: none !important;
-}
-
-.submitButton:active:not(:disabled) {
-  transform: scale(0.985) !important;
 }
 
 .submitButton:disabled {

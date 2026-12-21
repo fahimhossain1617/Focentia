@@ -258,8 +258,9 @@ export default function CalendarWidget({
     const days: React.ReactNode[] = [];
     const todayStr = formatLocalKey(new Date());
 
+        // Empty spacer for previous month's trailing days
     for (let i = 0; i < firstDay; i++) {
-      days.push(<div key={`empty-${i}`} className="h-9" />);
+      days.push(<div key={`empty-${i}`} className="h-8 my-0.5" />);
     }
 
     for (let i = 1; i <= daysInMonth; i++) {
@@ -275,16 +276,16 @@ export default function CalendarWidget({
           type="button"
           onClick={() => handleDaySelect(i)}
           aria-label={`${dateStr}${taskCount > 0 ? `, ${taskCount} tasks` : ""}`}
-          className={`h-9 w-9 mx-auto flex flex-col items-center justify-center rounded-full transition-all duration-150 cursor-pointer active:scale-[0.94] ${
+          className={`w-8 h-8 my-0.5 mx-auto flex flex-col items-center justify-center rounded-full transition-colors duration-150 cursor-pointer ${
             isSelected
-              ? "bg-[var(--color-accent)] text-white font-bold"
+              ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white font-bold"
               : isToday
-              ? "border border-[var(--color-accent)]/60 text-[var(--color-accent)] bg-[var(--color-accent)]/10 font-bold"
+              ? "border border-[#223A5E]/35 dark:border-blue-400/50 text-[#1E3E7B] dark:text-blue-400 bg-[#E7F0FF] dark:bg-blue-500/15 font-bold"
               : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
           }`}
         >
           <span className="text-[12px] leading-none tabular-nums">{fmtNum(i)}</span>
-          {taskCount > 0 ? (
+          {taskCount > 0 && (
             <span
               className={`text-[8.5px] leading-none mt-[2px] font-medium tabular-nums ${
                 isSelected ? "text-white/90" : "text-[var(--color-muted-foreground)]"
@@ -292,8 +293,6 @@ export default function CalendarWidget({
             >
               {fmtNum(taskCount)}
             </span>
-          ) : (
-            <span className="h-[10px]" aria-hidden="true" />
           )}
         </button>
       );
@@ -327,7 +326,7 @@ export default function CalendarWidget({
       <button
         type="button"
         onClick={handleToggle}
-        className="calendar-trigger relative w-7 h-7 rounded-[9px] flex items-center justify-center transition-all duration-150 ease-out cursor-pointer bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] text-[var(--color-muted-foreground)] hover:text-[var(--color-accent)] hover:border-[var(--color-border)] active:scale-[0.94] after:content-[''] after:absolute after:-inset-2 shrink-0"
+        className="calendar-trigger relative w-7 h-7 rounded-[9px] flex items-center justify-center transition-colors duration-150 ease-out cursor-pointer after:content-[''] after:absolute after:-inset-2 shrink-0"
         aria-label={lang === "bn" ? "ক্যালেন্ডার খুলুন" : "Open Calendar"}
         aria-expanded={isOpen}
       >
@@ -432,7 +431,7 @@ export default function CalendarWidget({
                 closePopover();
                 onAddEvent();
               }}
-              className="w-full h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-white bg-[var(--color-accent)] hover:opacity-95 active:scale-[0.98] transition-all cursor-pointer"
+              className="w-full h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-[var(--color-accent)] transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>{lang === "bn" ? "নতুন ইভেন্ট" : "New Event"}</span>

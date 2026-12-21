@@ -409,4 +409,73 @@ class BlockEngineTest {
         val satEarly = epoch(2026, 12, 12, 5, 30)
         assertTrue(engine.isBlocked(ig, satEarly, tzDhaka).blocked)
     }
+
+    @Test
+    fun blockedTimeCalculatorRespectsEnabledTimestampsOverlapsPassesAndClosedWindows() {
+        val dayStart = epoch(2026, 12, 11, 0, 0)
+        val dayEnd = epoch(2026, 12, 12, 0, 0)
+        val nineAm = epoch(2026, 12, 11, 9, 0)
+        val twelvePm = epoch(2026, 12, 11, 12, 0)
+
+        val cfg = BlockerConfig(
+            enabled = true,
+            focusModeEnabled = true,
+            focusApps = setOf(ig),
+            alwaysApps = setOf(yt),
+            schedules = listOf(
+                BlockSchedule(
+                    id = "s1",
+                    name = "Study",
+                    enabled = true,
+                    days = setOf(5), // Friday 2026-12-11
+                    startMin = 8 * 60,
+                    endMin = 11 * 60,
+                    apps = setOf(yt, ig),
+                    useFocusApps = false,
+                )
+            ),
+        )
+
+        val summary = BlockedTimeCalculator.computeDayBlockedApps(
+            config = cfg,
+            focusWindows = listOf(
+                // Focus 10:00..11:00 overlaps schedule s1 for ig -> must not double count
+                BlockedTimeCalculator.FocusBlockWindow(
+                    startMs = epoch(2026, 12, 11, 10, 0),
+                    endMs = epoch(2026, 12, 11, 11, 0),
+                    apps = setOf(ig),
+                )
+            ),
+            liveFocus = FocusState(active = false),
+            tempPassWindows = listOf(
+                // 5-min temp pass inside 10:30..10:35 for yt
+                BlockedTimeCalculator.TempPassWindow(
+                    packageName = yt,
+                    startMs = epoch(2026, 12, 11, 10, 30),
+                    endMs = epoch(2026, 12, 11, 10, 35),
+                )
+            ),
+            alwaysEnabledAtByPkg = mapOf(yt to nineAm),
+            dayStartMs = dayStart,
+            dayEndMs = dayEnd,
+            nowMs = twelvePm,
+            zone = tzDhaka,
+            scheduleEnabledAtById = mapOf("s1" to nineAm), // Schedule created at 9 AM, not midnight/8 AM
+            closedBlockWindows = listOf(
+                // Earlier closed always-block window for fb: 7:00..8:30 (90m)
+                BlockedTimeCalculator.ClosedBlockWindow(
+                    packageName = fb,
+                    startMs = epoch(2026, 12, 11, 7, 0),
+                    endMs = epoch(2026, 12, 11, 8, 30),
+                )
+            ),
+        )
+
+        // yt: schedule [9:00..11:00] union always [9:00..12:00] = [9:00..12:00] (180m) minus 5m pass = 175m
+        assertEquals(175, summary[yt]?.blockedMinutes)
+        // ig: schedule [9:00..11:00] union focus [10:00..11:00] = [9:00..11:00] = 120m (no double counting)
+        assertEquals(120, summary[ig]?.blockedMinutes)
+        // fb: preserved 90m from ClosedBlockWindow even though fb is no longer in alwaysApps/schedules
+        assertEquals(90, summary[fb]?.blockedMinutes)
+    }
 }

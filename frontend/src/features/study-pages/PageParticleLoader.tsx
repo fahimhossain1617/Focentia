@@ -109,88 +109,86 @@ export default function PageParticleLoader({
       const accentRgb = parseColorToRgb(
         styles.getPropertyValue("--color-accent") ||
           styles.getPropertyValue("--color-primary") ||
-          "#3B82F6",
-        [59, 130, 246]
+          (isDark ? "#3B82F6" : "#223A5E"),
+        isDark ? [59, 130, 246] : [34, 58, 94]
       );
       const bgRgb = parseColorToRgb(
         styles.getPropertyValue("--color-surface") || (isDark ? "#0B1120" : "#F8FAFC"),
         isDark ? [11, 17, 32] : [248, 250, 252]
       );
-      const softRgb: [number, number, number] = isDark ? [241, 245, 249] : [34, 58, 94];
-      return { isDark, accentRgb, bgRgb, softRgb };
+      const primaryRgb: [number, number, number] = isDark ? [241, 245, 249] : [34, 58, 94];
+      const secondaryRgb: [number, number, number] = isDark ? [96, 165, 250] : [59, 130, 246];
+      return { isDark, accentRgb, bgRgb, primaryRgb, secondaryRgb };
     };
 
     let palette = resolvePalette();
     let width = Math.max(80, container.clientWidth || 180);
     let height = Math.max(100, container.clientHeight || 254);
 
-    // Determine fixed small particle count (80..160), lowered on low-end devices
+    // Responsive lightweight particle count covering full card smoothly with zero lag
     const cores =
       typeof navigator !== "undefined" && typeof navigator.hardwareConcurrency === "number"
         ? navigator.hardwareConcurrency
         : 6;
     const isLowEnd = cores <= 4;
-    const computeCount = (w: number) => {
-      if (isLowEnd) return w < 220 ? 80 : 100;
-      return w < 220 ? 110 : 148;
+    const computeCount = (w: number, h: number) => {
+      const areaFactor = Math.min(2.2, Math.max(0.9, (w * h) / (180 * 254)));
+      const base = isLowEnd ? 95 : 155;
+      return Math.round(base * areaFactor);
     };
 
-    let particleCount = computeCount(width);
-    let baseRadius = new Float32Array(particleCount);
-    let radialWobbleAmp = new Float32Array(particleCount);
-    let radialWobbleFreq = new Float32Array(particleCount);
-    let radialWobblePhase = new Float32Array(particleCount);
-    let angle0 = new Float32Array(particleCount);
-    let angularSpeed = new Float32Array(particleCount);
-    let ellipticalRatio = new Float32Array(particleCount);
-    let tilt = new Float32Array(particleCount);
+    let particleCount = computeCount(width, height);
+    let posX = new Float32Array(particleCount);
+    let posY = new Float32Array(particleCount);
+    let velX = new Float32Array(particleCount);
+    let velY = new Float32Array(particleCount);
+    let waveAmp = new Float32Array(particleCount);
+    let waveFreq = new Float32Array(particleCount);
+    let wavePhase = new Float32Array(particleCount);
     let dotSize = new Float32Array(particleCount);
     let baseAlpha = new Float32Array(particleCount);
     let twinkleFreq = new Float32Array(particleCount);
     let twinklePhase = new Float32Array(particleCount);
-    let isAccent = new Uint8Array(particleCount);
+    let colorBand = new Uint8Array(particleCount);
 
     const buildParticles = () => {
-      particleCount = computeCount(width);
-      baseRadius = new Float32Array(particleCount);
-      radialWobbleAmp = new Float32Array(particleCount);
-      radialWobbleFreq = new Float32Array(particleCount);
-      radialWobblePhase = new Float32Array(particleCount);
-      angle0 = new Float32Array(particleCount);
-      angularSpeed = new Float32Array(particleCount);
-      ellipticalRatio = new Float32Array(particleCount);
-      tilt = new Float32Array(particleCount);
+      particleCount = computeCount(width, height);
+      posX = new Float32Array(particleCount);
+      posY = new Float32Array(particleCount);
+      velX = new Float32Array(particleCount);
+      velY = new Float32Array(particleCount);
+      waveAmp = new Float32Array(particleCount);
+      waveFreq = new Float32Array(particleCount);
+      wavePhase = new Float32Array(particleCount);
       dotSize = new Float32Array(particleCount);
       baseAlpha = new Float32Array(particleCount);
       twinkleFreq = new Float32Array(particleCount);
       twinklePhase = new Float32Array(particleCount);
-      isAccent = new Uint8Array(particleCount);
+      colorBand = new Uint8Array(particleCount);
 
       const rand = createSeededRandom(pageSeed);
       const minDim = Math.min(width, height);
-      const maxOrbit = minDim * 0.44;
-      const minOrbit = minDim * 0.08;
 
       for (let i = 0; i < particleCount; i++) {
-        // Spread particles smoothly across inner, middle, and outer shells
-        const shell = Math.pow(rand(), 0.72);
-        baseRadius[i] = minOrbit + shell * (maxOrbit - minOrbit);
-        radialWobbleAmp[i] = minDim * (0.012 + rand() * 0.025);
-        radialWobbleFreq[i] = 0.25 + rand() * 0.45;
-        radialWobblePhase[i] = rand() * Math.PI * 2;
-        angle0[i] = rand() * Math.PI * 2;
-        const dir = rand() < 0.78 ? 1 : -1;
-        angularSpeed[i] = dir * (0.14 + rand() * 0.22) * (1.15 - shell * 0.45);
-        ellipticalRatio[i] = 0.78 + rand() * 0.36;
-        tilt[i] = (rand() - 0.5) * 0.6;
+        // Uniform full-card galaxy distribution with multi-directional flow streams
+        posX[i] = rand() * width;
+        posY[i] = rand() * height;
+        const streamAngle = rand() * Math.PI * 2;
+        const speed = minDim * (0.04 + rand() * 0.08);
+        velX[i] = Math.cos(streamAngle) * speed;
+        velY[i] = Math.sin(streamAngle) * speed;
 
-        // Crisp dots ~1..2.5dp, with a few slightly larger for depth
-        const big = rand() < 0.1;
-        dotSize[i] = big ? 1.8 + rand() * 0.9 : 0.75 + rand() * 0.95;
-        baseAlpha[i] = big ? 0.68 + rand() * 0.24 : 0.26 + rand() * 0.48;
-        twinkleFreq[i] = 0.6 + rand() * 1.1;
+        waveAmp[i] = minDim * (0.025 + rand() * 0.055);
+        waveFreq[i] = 0.35 + rand() * 0.75;
+        wavePhase[i] = rand() * Math.PI * 2;
+
+        const isStar = rand() < 0.14;
+        dotSize[i] = isStar ? 1.85 + rand() * 0.85 : 0.75 + rand() * 1.0;
+        baseAlpha[i] = isStar ? 0.65 + rand() * 0.25 : 0.24 + rand() * 0.48;
+        twinkleFreq[i] = 0.7 + rand() * 1.4;
         twinklePhase[i] = rand() * Math.PI * 2;
-        isAccent[i] = rand() < 0.52 ? 1 : 0;
+        const pick = rand();
+        colorBand[i] = pick < 0.45 ? 0 : pick < 0.8 ? 1 : 2;
       }
     };
 
@@ -209,63 +207,68 @@ export default function PageParticleLoader({
     ro?.observe(container);
 
     const drawFrame = (tSec: number) => {
-      const { isDark, accentRgb, bgRgb, softRgb } = palette;
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const minDim = Math.min(width, height);
+      const { isDark, accentRgb, bgRgb, primaryRgb, secondaryRgb } = palette;
 
-      // Clean theme-aware background surface
+      // Full-card theme-aware surface base
       ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
       ctx.fillRect(0, 0, width, height);
 
-      // Single soft glowing light at the center (gentle, never harsh)
-      const pulse = 1 + 0.08 * Math.sin(tSec * 1.15);
-      const glowR = minDim * 0.42 * pulse;
-      const centerGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
-      if (isDark) {
-        centerGrad.addColorStop(0, `rgba(${softRgb[0]}, ${softRgb[1]}, ${softRgb[2]}, 0.16)`);
-        centerGrad.addColorStop(0.26, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.20)`);
-        centerGrad.addColorStop(0.62, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.06)`);
-        centerGrad.addColorStop(1, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0)`);
-      } else {
-        centerGrad.addColorStop(0, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.22)`);
-        centerGrad.addColorStop(0.32, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.11)`);
-        centerGrad.addColorStop(0.68, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.03)`);
-        centerGrad.addColorStop(1, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0)`);
-      }
-      ctx.fillStyle = centerGrad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Tiny crisp core dot at exact center
-      const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(8, minDim * 0.055));
-      coreGrad.addColorStop(
+      // Soft drifting galaxy nebula waves sweeping smoothly across the full card
+      const w1x = width * (0.5 + 0.28 * Math.sin(tSec * 0.42));
+      const w1y = height * (0.38 + 0.24 * Math.cos(tSec * 0.36));
+      const r1 = Math.max(width, height) * 0.72;
+      const neb1 = ctx.createRadialGradient(w1x, w1y, 0, w1x, w1y, r1);
+      neb1.addColorStop(
         0,
         isDark
-          ? "rgba(255, 255, 255, 0.55)"
-          : `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.42)`
+          ? `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.16)`
+          : `rgba(${secondaryRgb[0]}, ${secondaryRgb[1]}, ${secondaryRgb[2]}, 0.14)`
       );
-      coreGrad.addColorStop(1, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0)`);
-      ctx.fillStyle = coreGrad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(8, minDim * 0.055), 0, Math.PI * 2);
-      ctx.fill();
+      neb1.addColorStop(
+        0.5,
+        isDark
+          ? `rgba(${secondaryRgb[0]}, ${secondaryRgb[1]}, ${secondaryRgb[2]}, 0.06)`
+          : `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.06)`
+      );
+      neb1.addColorStop(1, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0)`);
+      ctx.fillStyle = neb1;
+      ctx.fillRect(0, 0, width, height);
 
-      // Tiny crisp orbiting particles
+      const w2x = width * (0.5 - 0.26 * Math.cos(tSec * 0.33));
+      const w2y = height * (0.64 + 0.22 * Math.sin(tSec * 0.48));
+      const r2 = Math.max(width, height) * 0.65;
+      const neb2 = ctx.createRadialGradient(w2x, w2y, 0, w2x, w2y, r2);
+      neb2.addColorStop(
+        0,
+        isDark
+          ? `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.09)`
+          : `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.09)`
+      );
+      neb2.addColorStop(1, `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0)`);
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, width, height);
+
+      // Edge-to-edge multi-directional galaxy particle wave (wrap seamlessly across edges)
+      const margin = 12;
+      const spanW = width + margin * 2;
+      const spanH = height + margin * 2;
+
       for (let i = 0; i < particleCount; i++) {
-        const theta = angle0[i] + angularSpeed[i] * tSec;
-        const r =
-          baseRadius[i] +
-          radialWobbleAmp[i] * Math.sin(radialWobbleFreq[i] * tSec + radialWobblePhase[i]);
-        const lx = Math.cos(theta) * r;
-        const ly = Math.sin(theta) * r * ellipticalRatio[i];
-        const cosT = Math.cos(tilt[i]);
-        const sinT = Math.sin(tilt[i]);
-        const px = cx + lx * cosT - ly * sinT;
-        const py = cy + lx * sinT + ly * cosT;
+        const waveOffset = Math.sin(tSec * waveFreq[i] + wavePhase[i]) * waveAmp[i];
+        const waveOrth = Math.cos(tSec * waveFreq[i] * 0.8 + wavePhase[i]) * (waveAmp[i] * 0.65);
 
-        const twinkle = 0.8 + 0.2 * Math.sin(twinkleFreq[i] * tSec + twinklePhase[i]);
+        let px = ((posX[i] + velX[i] * tSec + waveOffset + margin) % spanW);
+        if (px < 0) px += spanW;
+        px -= margin;
+
+        let py = ((posY[i] + velY[i] * tSec + waveOrth + margin) % spanH);
+        if (py < 0) py += spanH;
+        py -= margin;
+
+        const twinkle = 0.72 + 0.28 * Math.sin(twinkleFreq[i] * tSec + twinklePhase[i]);
         const alpha = Math.min(1, baseAlpha[i] * twinkle);
-        const rgb = isAccent[i] === 1 ? accentRgb : softRgb;
+        const band = colorBand[i];
+        const rgb = band === 0 ? accentRgb : band === 1 ? primaryRgb : secondaryRgb;
 
         ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha.toFixed(3)})`;
         ctx.beginPath();

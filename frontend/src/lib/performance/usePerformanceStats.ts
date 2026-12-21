@@ -22,6 +22,7 @@ import type {
 
 interface NativeUsageCache {
   fetchedAt: number;
+  todayDate: string;
   socialRecords: DailyUsageRecord[];
   usageAccessGranted: boolean;
   socialTimeEnabled: boolean;
@@ -95,9 +96,11 @@ export function usePerformanceStats(
       if (inFlightRef.current) return;
 
       const now = Date.now();
+      const currentDayKey = toLocalDateKey(new Date(now));
       if (
         !force &&
         sharedNativeCache &&
+        sharedNativeCache.todayDate === currentDayKey &&
         now - sharedNativeCache.fetchedAt < PERFORMANCE_REFRESH.NATIVE_USAGE_CACHE_MS
       ) {
         setSocialRecords(sharedNativeCache.socialRecords);
@@ -200,6 +203,7 @@ export function usePerformanceStats(
 
         sharedNativeCache = {
           fetchedAt: Date.now(),
+          todayDate: currentDayKey,
           socialRecords: nextSocialRecords,
           usageAccessGranted: nextUsageGranted,
           socialTimeEnabled: nextSocialEnabled,

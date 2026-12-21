@@ -135,7 +135,7 @@ export default function AIMemoryModal({ isOpen, userId, lang = "bn", onClose }: 
             </div>
           ) : memories.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground space-y-2">
-              <Shield className="w-8 h-8 mx-auto text-muted-foreground/40" />
+              <Shield className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500" />
               <p className="text-sm">
                 {isBn ? "এখনও কোনো এআই মেমোরি নেই।" : "No memories stored yet."}
               </p>

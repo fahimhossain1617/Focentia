@@ -185,7 +185,7 @@ export default function SocialTimeConsentModal({
           <button
             type="button"
             onClick={onAgree}
-            className="w-full rounded-xl px-5 py-3 text-sm font-semibold text-white transition active:scale-[0.99] cursor-pointer"
+            className="w-full rounded-xl px-5 py-3 text-sm font-semibold text-white transition cursor-pointer"
             style={{ backgroundColor: "var(--color-accent)" }}
           >
             {isBn ? "আমি রাজি, এগিয়ে যাই" : "I Agree & Continue"}

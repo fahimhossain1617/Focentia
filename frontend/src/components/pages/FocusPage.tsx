@@ -1100,7 +1100,7 @@ export default function FocusPage() {
           <button
             type="button"
             onClick={() => setIsDeepFocus(false)}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="ff-glass-icon-btn w-10 h-10 shrink-0"
             aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             title={state.lang === "bn" ? "ফিরে যান" : "Back"}
           >
@@ -1140,7 +1140,7 @@ export default function FocusPage() {
             <div className="flex items-center justify-center gap-3">
               <button
                 onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
-                className="w-20 h-12 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none active:scale-95 cursor-pointer"
+                className="w-20 h-12 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none cursor-pointer"
                 title={timer.isRunning ? t.focus.pause : t.focus.resume}
                 aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
               >
@@ -1154,7 +1154,7 @@ export default function FocusPage() {
               <button
                 type="button"
                 onClick={() => setShowDistraction((prev) => !prev)}
-                className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer active:scale-95 shadow-none ${
+                className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
                   showDistraction
                     ? "bg-[#223A5E] dark:bg-blue-600 text-white border-[#223A5E] dark:border-blue-500 shadow-none"
                     : "bg-[#F7FAFE] dark:bg-white/5 hover:bg-[#F0F5FD] dark:hover:bg-white/10 text-[#52627A] dark:text-zinc-300 hover:text-[#111827] dark:hover:text-white border-[#DCE5F0] dark:border-white/10"
@@ -1211,7 +1211,7 @@ export default function FocusPage() {
                     type="button"
                     onClick={handleLogDistraction}
                     disabled={!distractionText.trim()}
-                    className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none active:scale-98 cursor-pointer"
+                    className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none cursor-pointer"
                   >
                     {t.focus.saveReturn}
                   </button>
@@ -1544,7 +1544,7 @@ export default function FocusPage() {
                                 category: "",
                               })
                             }
-                            className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer active:scale-95 font-medium"
+                            className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer font-medium"
                           >
                             {state.lang === "bn" ? topic.bn : topic.en}
                           </button>
@@ -1612,7 +1612,7 @@ export default function FocusPage() {
                             key={preset.mins}
                             type="button"
                             onClick={() => handleDurationPreset(preset.mins)}
-                            className={`py-2.5 px-2 sm:px-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center active:scale-95 ${
+                            className={`py-2.5 px-2 sm:px-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
                               isSelected
                                 ? "bg-[#EBF3FE] dark:bg-blue-500/20 border-2 border-[#1E3E7B] dark:border-blue-400 text-[#111827] dark:text-white shadow-none font-semibold"
                                 : "bg-[#F7FAFE] dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] border-[#DCE5F0] dark:border-white/[0.06] text-[#111827] dark:text-foreground"
@@ -1652,7 +1652,7 @@ export default function FocusPage() {
                             type="button"
                             onClick={() => handleCustomHoursChange(customHours - 1)}
                             disabled={customHours <= 0}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-90"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Decrease hours"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -1694,7 +1694,7 @@ export default function FocusPage() {
                             type="button"
                             onClick={() => handleCustomHoursChange(customHours + 1)}
                             disabled={customHours >= 12}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-90"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Increase hours"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1712,7 +1712,7 @@ export default function FocusPage() {
                             type="button"
                             onClick={() => handleCustomMinutesChange(Math.max(0, customMinutes - 5))}
                             disabled={customMinutes <= 0}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-90"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Decrease minutes"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -1753,7 +1753,7 @@ export default function FocusPage() {
                           <button
                             type="button"
                             onClick={() => handleCustomMinutesChange(customMinutes + 5)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer active:scale-90"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Increase minutes"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1769,7 +1769,7 @@ export default function FocusPage() {
                   <button
                     type="button"
                     onClick={handleStartFocus}
-                    className="btn-primary w-full py-3.5 px-6 rounded-xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] transition-colors"
+                    className="btn-primary w-full py-3.5 px-6 rounded-xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <Play className="w-4 h-4 fill-current" />
                     <span>{t.focus.startFocus}</span>
@@ -1822,7 +1822,7 @@ export default function FocusPage() {
             <button
               type="button"
               onClick={handleSessionBack}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              className="ff-glass-icon-btn w-10 h-10 shrink-0"
               title={state.lang === "bn" ? "ফিরে যান" : "Back"}
               aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             >
@@ -1830,8 +1830,8 @@ export default function FocusPage() {
             </button>
 
             <div className="flex items-center">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5B8DEF] dark:text-blue-400">
-                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-[#5B8DEF] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"}`} />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#223A5E] dark:text-blue-400">
+                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-[#223A5E] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"}`} />
                 <span>
                   {timer.isRunning
                     ? (state.lang === "bn" ? "চলমান" : "Active")
@@ -1881,7 +1881,7 @@ export default function FocusPage() {
                       borderColor: "#1E3E7B",
                       color: "#FFFFFF",
                     }}
-                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
+                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
                     title={timer.isRunning ? t.focus.pause : t.focus.resume}
                     aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
                   >
@@ -1895,7 +1895,7 @@ export default function FocusPage() {
                   <button
                     type="button"
                     onClick={() => setShowDistraction((prev) => !prev)}
-                    className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer active:scale-95 shadow-none ${
+                    className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
                       showDistraction
                         ? "bg-[#223A5E] dark:bg-blue-600 text-white border-[#223A5E] dark:border-blue-500 shadow-none"
                         : "bg-[#F7FAFE] dark:bg-white/5 hover:bg-[#F0F5FD] dark:hover:bg-white/10 text-[#52627A] dark:text-zinc-300 hover:text-[#111827] dark:hover:text-white border-[#DCE5F0] dark:border-white/10"
@@ -1952,7 +1952,7 @@ export default function FocusPage() {
                         type="button"
                         onClick={handleLogDistraction}
                         disabled={!distractionText.trim()}
-                        className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none active:scale-98 cursor-pointer"
+                        className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none cursor-pointer"
                       >
                         {t.focus.saveReturn}
                       </button>
@@ -2037,7 +2037,7 @@ export default function FocusPage() {
                   <button
                     key={mins}
                     onClick={() => handleSelectBreak(mins)}
-                    className="group relative p-3 rounded-xl border border-[#DCE5F0] dark:border-white/10 hover:border-[#5B8DEF] dark:hover:border-purple-500/50 bg-white dark:bg-black/30 hover:bg-[#F0F5FD] dark:hover:bg-purple-950/20 text-center transition-all hover:scale-[1.03] active:scale-[0.98] focus:outline-none cursor-pointer shadow-none"
+                    className="group relative p-3 rounded-xl border border-[#DCE5F0] dark:border-white/10 hover:border-[#5B8DEF] dark:hover:border-purple-500/50 bg-white dark:bg-black/30 hover:bg-[#F0F5FD] dark:hover:bg-purple-950/20 text-center transition-all hover:scale-[1.03] focus:outline-none cursor-pointer shadow-none"
                   >
                     <div className="text-lg font-bold text-[#111827] dark:text-foreground group-hover:text-[#223A5E] dark:group-hover:text-purple-300 transition-colors">
                       {mins}
@@ -2081,7 +2081,7 @@ export default function FocusPage() {
             <button
               type="button"
               onClick={handleSessionBack}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              className="ff-glass-icon-btn w-10 h-10 shrink-0"
               title={state.lang === "bn" ? "ফিরে যান" : "Back"}
               aria-label={state.lang === "bn" ? "ফিরে যান" : "Back"}
             >
@@ -2128,7 +2128,7 @@ export default function FocusPage() {
               <div className="flex items-center justify-center gap-4 relative z-10">
                 <button
                   onClick={timer.isRunning ? handlePauseBreak : handleResumeBreak}
-                  className="w-16 h-11 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none active:scale-95 cursor-pointer"
+                  className="w-16 h-11 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none cursor-pointer"
                   title={timer.isRunning ? t.focus.pause : t.focus.resume}
                   aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
                 >

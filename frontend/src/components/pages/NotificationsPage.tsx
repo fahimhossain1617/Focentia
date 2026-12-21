@@ -249,7 +249,7 @@ export default function NotificationsPage() {
             <button
               type="button"
               onClick={navigateBack}
-              className="inline-flex items-center justify-center w-8 h-8 -ml-1 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
+              className="ff-glass-icon-btn w-10 h-10 shrink-0"
               aria-label={isBn ? "ফিরে যান" : "Back"}
               title={isBn ? "ফিরে যান" : "Back"}
             >

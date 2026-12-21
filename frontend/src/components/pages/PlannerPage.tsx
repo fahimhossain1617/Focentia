@@ -832,7 +832,7 @@ export default function PlannerPage() {
                     <button
                       type="button"
                       onClick={() => setDrawerDateStr(null)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] cursor-pointer active:scale-[0.94]"
+                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] cursor-pointer "
                       aria-label="Close Sheet"
                     >
                       <X className="w-4 h-4" />
@@ -847,7 +847,7 @@ export default function PlannerPage() {
                         setEditingTask(null);
                         setShowAddTaskModal(true);
                       }}
-                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--color-accent)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--color-accent)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer "
                     >
                       <Plus className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                       <span>{t.planner.addTask || "Add Task"}</span>
@@ -855,7 +855,7 @@ export default function PlannerPage() {
                     <button
                       type="button"
                       onClick={() => setShowCopyTasksModal(true)}
-                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-[var(--color-foreground)] bg-transparent border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-[var(--color-foreground)] bg-transparent border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] transition-all flex items-center justify-center gap-1.5 cursor-pointer "
                     >
                       <Copy className="w-4 h-4 shrink-0" strokeWidth={2} />
                       <span>{t.planner.copyTasks || "Copy Tasks"}</span>

@@ -33,6 +33,12 @@ object BlockedTimeCalculator {
         val endMs: Long,
     )
 
+    data class ClosedBlockWindow(
+        val packageName: String,
+        val startMs: Long,
+        val endMs: Long,
+    )
+
     data class AppBlockedSummary(
         val packageName: String,
         val blockedMinutes: Int,
@@ -49,8 +55,10 @@ object BlockedTimeCalculator {
         dayEndMs: Long,
         nowMs: Long,
         zone: TimeZone = TimeZone.getDefault(),
+        scheduleEnabledAtById: Map<String, Long> = emptyMap(),
+        closedBlockWindows: List<ClosedBlockWindow> = emptyList(),
     ): Map<String, AppBlockedSummary> {
-        if (!config.enabled || dayEndMs <= dayStartMs) return emptyMap()
+        if (dayEndMs <= dayStartMs) return emptyMap()
         val effectiveEndMs = minOf(dayEndMs, nowMs)
         if (effectiveEndMs <= dayStartMs) return emptyMap()
 
@@ -65,86 +73,96 @@ object BlockedTimeCalculator {
             }
         }
 
-        // 1. Always-block list
-        for (pkg in config.alwaysApps) {
-            val enabledAt = alwaysEnabledAtByPkg[pkg] ?: dayStartMs
-            addInterval(pkg, maxOf(dayStartMs, enabledAt), effectiveEndMs)
-            if (nowMs in dayStartMs..dayEndMs) {
-                livePkgs.add(pkg)
-            }
+        // 0. Closed historical windows preserved across earlier config/schedule edits
+        for (cw in closedBlockWindows) {
+            addInterval(cw.packageName, cw.startMs, cw.endMs)
         }
 
-        // 2. Schedules (including overnight windows)
-        val calDay = Calendar.getInstance(zone).apply { timeInMillis = dayStartMs }
-        val todayIso = BlockEngine.isoWeekday(calDay)
-        val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+        if (!config.enabled && intervalsByPkg.isEmpty()) return emptyMap()
 
-        for (schedule in config.schedules) {
-            if (!schedule.enabled || schedule.days.isEmpty()) continue
-            val apps = if (schedule.useFocusApps) config.focusApps else schedule.apps
-            if (apps.isEmpty()) continue
-
-            val startMin = schedule.startMin.coerceIn(0, 1439)
-            val endMin = schedule.endMin.coerceIn(0, 1439)
-            val schedIntervals = mutableListOf<TimeInterval>()
-
-            if (endMin > startMin) {
-                if (todayIso in schedule.days) {
-                    schedIntervals.add(
-                        TimeInterval(
-                            dayStartMs + startMin * 60_000L,
-                            dayStartMs + endMin * 60_000L,
-                        )
-                    )
-                }
-            } else {
-                // Overnight (or full day when start == end)
-                if (yesterdayIso in schedule.days && endMin > 0) {
-                    schedIntervals.add(
-                        TimeInterval(dayStartMs, dayStartMs + endMin * 60_000L)
-                    )
-                }
-                if (todayIso in schedule.days) {
-                    schedIntervals.add(
-                        TimeInterval(dayStartMs + startMin * 60_000L, dayEndMs)
-                    )
-                }
-            }
-
-            val scheduleLiveNow = nowMs in dayStartMs..dayEndMs &&
-                BlockEngine.isScheduleActive(schedule, nowMs, zone)
-
-            for (pkg in apps) {
-                for (iv in schedIntervals) {
-                    addInterval(pkg, iv.startMs, iv.endMs)
-                }
-                if (scheduleLiveNow) {
+        if (config.enabled) {
+            // 1. Always-block list
+            for (pkg in config.alwaysApps) {
+                val enabledAt = alwaysEnabledAtByPkg[pkg] ?: dayStartMs
+                addInterval(pkg, maxOf(dayStartMs, enabledAt), effectiveEndMs)
+                if (nowMs in dayStartMs..dayEndMs) {
                     livePkgs.add(pkg)
                 }
             }
-        }
 
-        // 3. Focus-block windows (historical + currently live)
-        if (config.focusModeEnabled) {
-            for (fw in focusWindows) {
-                for (pkg in fw.apps) {
-                    addInterval(pkg, fw.startMs, fw.endMs)
+            // 2. Schedules (including overnight windows)
+            val calDay = Calendar.getInstance(zone).apply { timeInMillis = dayStartMs }
+            val todayIso = BlockEngine.isoWeekday(calDay)
+            val yesterdayIso = if (todayIso == 1) 7 else todayIso - 1
+
+            for (schedule in config.schedules) {
+                if (!schedule.enabled || schedule.days.isEmpty()) continue
+                val apps = if (schedule.useFocusApps) config.focusApps else schedule.apps
+                if (apps.isEmpty()) continue
+                val schedEnabledAt = scheduleEnabledAtById[schedule.id] ?: 0L
+
+                val startMin = schedule.startMin.coerceIn(0, 1439)
+                val endMin = schedule.endMin.coerceIn(0, 1439)
+                val schedIntervals = mutableListOf<TimeInterval>()
+
+                if (endMin > startMin) {
+                    if (todayIso in schedule.days) {
+                        schedIntervals.add(
+                            TimeInterval(
+                                dayStartMs + startMin * 60_000L,
+                                dayStartMs + endMin * 60_000L,
+                            )
+                        )
+                    }
+                } else {
+                    // Overnight (or full day when start == end)
+                    if (yesterdayIso in schedule.days && endMin > 0) {
+                        schedIntervals.add(
+                            TimeInterval(dayStartMs, dayStartMs + endMin * 60_000L)
+                        )
+                    }
+                    if (todayIso in schedule.days) {
+                        schedIntervals.add(
+                            TimeInterval(dayStartMs + startMin * 60_000L, dayEndMs)
+                        )
+                    }
+                }
+
+                val scheduleLiveNow = nowMs in dayStartMs..dayEndMs &&
+                    BlockEngine.isScheduleActive(schedule, nowMs, zone)
+
+                for (pkg in apps) {
+                    for (iv in schedIntervals) {
+                        addInterval(pkg, maxOf(iv.startMs, schedEnabledAt), iv.endMs)
+                    }
+                    if (scheduleLiveNow) {
+                        livePkgs.add(pkg)
+                    }
                 }
             }
-            if (BlockEngine.isFocusLive(liveFocus, nowMs)) {
-                val onBreak = liveFocus.phase == FocusState.PHASE_BREAK
-                if (!onBreak || !config.unblockDuringBreaks) {
-                    val liveStart = liveFocus.startedAtMillis
-                    val liveEnd = if (liveFocus.endsAtMillis > 0L) {
-                        minOf(nowMs, liveFocus.endsAtMillis)
-                    } else {
-                        minOf(nowMs, liveStart + BlockEngine.STOPWATCH_CAP_MS)
+
+            // 3. Focus-block windows (historical + currently live)
+            if (config.focusModeEnabled) {
+                for (fw in focusWindows) {
+                    for (pkg in fw.apps) {
+                        addInterval(pkg, fw.startMs, fw.endMs)
                     }
-                    if (liveStart > 0L && liveEnd > liveStart) {
-                        for (pkg in config.focusApps) {
-                            addInterval(pkg, liveStart, liveEnd)
-                            if (nowMs in dayStartMs..dayEndMs) {
-                                livePkgs.add(pkg)
+                }
+                if (BlockEngine.isFocusLive(liveFocus, nowMs)) {
+                    val onBreak = liveFocus.phase == FocusState.PHASE_BREAK
+                    if (!onBreak || !config.unblockDuringBreaks) {
+                        val liveStart = liveFocus.startedAtMillis
+                        val liveEnd = if (liveFocus.endsAtMillis > 0L) {
+                            minOf(nowMs, liveFocus.endsAtMillis)
+                        } else {
+                            minOf(nowMs, liveStart + BlockEngine.STOPWATCH_CAP_MS)
+                        }
+                        if (liveStart > 0L && liveEnd > liveStart) {
+                            for (pkg in config.focusApps) {
+                                addInterval(pkg, liveStart, liveEnd)
+                                if (nowMs in dayStartMs..dayEndMs) {
+                                    livePkgs.add(pkg)
+                                }
                             }
                         }
                     }

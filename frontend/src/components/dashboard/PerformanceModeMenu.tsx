@@ -132,9 +132,9 @@ export default function PerformanceModeMenu({
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={lang === "bn" ? "পারফরম্যান্স সময়সীমা পরিবর্তন করুন" : "Change performance range"}
-        className={`${styles.dotsButton} ${open ? styles.dotsButtonHidden : ""}`}
+        className={`ff-glass-icon-btn w-10 h-10 transition-opacity duration-150 ${open ? "opacity-0 pointer-events-none" : ""}`}
       >
-        <MoreVertical size={20} strokeWidth={2} />
+        <MoreVertical size={18} strokeWidth={2} />
       </button>
 
       <div

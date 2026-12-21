@@ -139,7 +139,7 @@ export default function MobileHeader() {
         <button
           type="button"
           onClick={() => navigateTo("today")}
-          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] border-none text-left min-h-[40px] sm:min-h-[44px]"
+          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] border-none text-left min-h-[40px] sm:min-h-[44px]"
           aria-label="Focentia Home"
           title="Focentia Home"
         >
@@ -170,7 +170,7 @@ export default function MobileHeader() {
           <button
             type="button"
             onClick={(e) => toggleTheme(e)}
-            className={`w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-transparent border-none shadow-none outline-none active:scale-95 ${
+            className={`w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-transparent border-none shadow-none outline-none ${
               isLight
                 ? "text-[#52627A] hover:text-[#111827] hover:bg-slate-200/50"
                 : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
@@ -188,7 +188,7 @@ export default function MobileHeader() {
               setIsMenuOpen(false);
               navigateTo("notifications");
             }}
-            className={`relative w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer active:scale-95 ${
+            className={`relative w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
               activePage === "notifications"
                 ? isLight
                   ? "text-slate-900 bg-slate-200/60"
@@ -226,14 +226,12 @@ export default function MobileHeader() {
               }}
               aria-expanded={isMenuOpen}
               aria-label={isBn ? "অতিরিক্ত অপশন" : "More options"}
-              className={`w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer active:scale-95 ${
+              className={`ff-glass-icon-btn w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] ${
                 isMenuOpen
                   ? isLight
-                    ? "text-[#2563EB] bg-blue-50"
-                    : "text-blue-400 bg-white/[0.08]"
-                  : isLight
-                  ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                  : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
+                    ? "!text-[#1E3E7B] !bg-[#E7F0FF]"
+                    : "!text-blue-400 !bg-white/[0.12]"
+                  : ""
               }`}
             >
               <MoreVertical className="w-[18px] h-[18px] sm:w-5 sm:h-5" strokeWidth={2.1} />

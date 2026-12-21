@@ -1,8 +1,23 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
-**Document Version:** 1.0.0  
-**Last Updated:** December 15, 2026  
+**Document Version:** 1.0.1  
+**Last Updated:** December 22, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-058: Focentia 15-Item Fix Brief Consolidation (Shared Light Palette, Study Pages/OCR, Usage/Blocker Accuracy, Side Notch Life & Zero-Squeeze)
+
+- **Date:** December 22, 2026
+- **Status:** Implemented & locally verified on `fix/brief-15-items` (awaiting physical Android phone check before release/deploy)
+- **Decision:**
+  1. Standardize Light-mode primary UI accent on `#223A5E` (hover `#2E4E7B`) and secondary accent on `#E7F0FF` with `#1E3E7B` ink in `globals.css`, `home-dashboard.module.css`, `CalendarWidget.tsx`, `NotchSettingsPage.tsx`, and `download.css`, preserving `#3B82F6` in Dark mode.
+  2. Standardize Back, Filter, and 3-dot icon buttons on shared frosted-glass `.ff-glass-icon-btn` circles while keeping page-card `SquarePen` edit icons free of glassmorphism blur, and remove `:active` tap-squeeze scale transforms across the app.
+  3. Recover accidental JSON backslash unescaping (`\t`, `\r`, `\f`, `\b`) at the Gemini OCR source (`studyPagesOcrAdapter.ts`, `pageTranscription.ts`) and via pure `sanitizeRecoveredLatex` before KaTeX rendering (`latexValidation.ts`, `structuredPageRenderer.ts`, `typedPageRenderer.ts`).
+  4. Enforce Android-only `PLACEMENT_SIDE` in `NotchStore.kt` & `MediaNotchPlugin.kt` (retaining Top/Side on PC), enable Side Notch `pillRightText` lengthwise stretching (`GROW_LEFT`/`GROW_RIGHT`) and idle animations (`SMILE`, juggling, typing, 3D gaze) while locking `SLEEPY` night sleep to closed eyes with gentle head sway only.
+  5. Preserve past-day blocked durations via `ClosedBlockWindow`, `scheduleEnabledAtById`, 90-day retention, and past-day finalization in `BlockedTimeCalculator.kt` & `BlockerStore.kt`, and exclude home launchers (`nexuslauncher`, `.launcher`) from `AppUsageCalculator` phone time.
+- **Impact:** `frontend/src/app/globals.css`, `frontend/src/app/download/download.css`, `frontend/src/components/**`, `frontend/src/features/study-pages/**`, `frontend/src/features/notch/**`, `frontend/src/lib/server/**`, `frontend/src/lib/performance/usePerformanceStats.ts`, and `frontend/android/app/src/{main,test}/java/com/focentia/app/{blocker,notch,usage}/*`.
+- **Do Not Change Without Approval:** Never reintroduce top/notch placement on Android phones/tablets; never count home launchers toward active phone usage; never reintroduce `active:scale-*` button squeeze globally.
 
 ---
 

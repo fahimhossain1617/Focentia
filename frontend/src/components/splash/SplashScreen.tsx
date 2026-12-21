@@ -329,7 +329,7 @@ export default function SplashScreen({
         <button
           onClick={handleSkip}
           type="button"
-          className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 z-30 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/40 backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 flex items-center gap-1.5 shadow-lg group cursor-pointer"
+          className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 z-30 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/40 backdrop-blur-md transition-all duration-200 hover:scale-105 flex items-center gap-1.5 shadow-lg group cursor-pointer"
           title="Skip Intro Animation"
         >
           <span>Skip</span>

@@ -160,7 +160,7 @@ export default function NotificationsDemoPage() {
           <button
             type="button"
             onClick={() => setIsNotifCenterOpen(true)}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition-all active:scale-95"
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition-all "
           >
             <Bell size={15} />
             <span>{isBn ? "নোটিফিকেশন সেন্টার খুলুন" : "Open Notification Center"}</span>
@@ -222,7 +222,7 @@ export default function NotificationsDemoPage() {
                   triggerPermissionPrompt();
                   refreshStats();
                 }}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all active:scale-95 cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all cursor-pointer"
               >
                 {isBn ? "প্রম্পট টেস্ট করুন" : "Trigger Permission Prompt"}
               </button>

@@ -168,7 +168,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
           <button
             type="button"
             onClick={handleCopyLink}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] hover:border-blue-500/40 text-[var(--color-text-primary)] transition-all cursor-pointer active:scale-95"
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] hover:border-blue-500/40 text-[var(--color-text-primary)] transition-all cursor-pointer "
             title={isBn ? "লিংক কপি করুন" : "Copy link"}
           >
             {copiedLink ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
@@ -180,7 +180,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
             <button
               type="button"
               onClick={handleGoToLogin}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer active:scale-95"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer "
             >
               <LogIn size={14} />
               <span>{isBn ? "লগইন" : "Login"}</span>
@@ -189,7 +189,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
             <button
               type="button"
               onClick={handleGoToApp}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer active:scale-95"
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer "
             >
               <span>{isBn ? "অ্যাপে যান" : "Go to App"}</span>
               <ArrowRight size={14} />
