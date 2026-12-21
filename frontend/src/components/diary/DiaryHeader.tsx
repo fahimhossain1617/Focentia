@@ -1,13 +1,16 @@
 "use client";
 
 import React from "react";
-import { Search, Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
+import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
 
 interface DiaryHeaderProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onOpenCreateModal: () => void;
   lang?: "en" | "bn";
+  suggestions?: GlassSearchSuggestion<string>[];
+  onSelectSuggestion?: (item: GlassSearchSuggestion<string>) => void;
 }
 
 export default function DiaryHeader({
@@ -15,6 +18,8 @@ export default function DiaryHeader({
   onSearchChange,
   onOpenCreateModal,
   lang = "en",
+  suggestions,
+  onSelectSuggestion,
 }: DiaryHeaderProps) {
   return (
     <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
@@ -30,34 +35,16 @@ export default function DiaryHeader({
         </p>
       </div>
 
-      {/* Right: Search bar & + New Diary button */}
-      <div className="flex items-center gap-3 w-full sm:w-auto">
-        <div className="relative flex-1 sm:w-60 md:w-64 flex items-center h-9 sm:h-10">
-          <Search 
-            className="w-4 h-4 text-muted-foreground/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" 
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder={lang === "bn" ? "ডায়েরি খুঁজুন..." : "Search your diaries..."}
-            className="w-full h-full text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-black/5 dark:bg-white/5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-blue-500 transition-colors shadow-none"
-            style={{
-              paddingLeft: "2.25rem",
-              paddingRight: searchQuery ? "2rem" : "0.85rem",
-            }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => onSearchChange("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex items-center justify-center"
-              aria-label="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+      {/* Right: GlassSearch & + New Diary button */}
+      <div className="flex items-center justify-end gap-2.5 shrink-0">
+        <GlassSearch
+          value={searchQuery}
+          onChange={onSearchChange}
+          placeholder={lang === "bn" ? "ডায়েরি খুঁজুন..." : "Search your diaries..."}
+          lang={lang}
+          suggestions={suggestions}
+          onSelect={onSelectSuggestion}
+        />
 
         {/* + New Diary Button */}
         <button

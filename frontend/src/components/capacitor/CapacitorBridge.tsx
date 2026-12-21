@@ -68,10 +68,18 @@ export default function CapacitorBridge() {
           );
 
           if (!isRootPath) {
+            if (pathname === "/app" || pathname === "/app/") {
+              if (activePageRef.current !== "today") {
+                navigateToRef.current("today", true);
+              } else {
+                void App.exitApp();
+              }
+              return;
+            }
             if (canGoBack || window.history.length > 1) {
               window.history.back();
             } else {
-              window.location.href = "/";
+              navigateToRef.current("today", true);
             }
             return;
           }

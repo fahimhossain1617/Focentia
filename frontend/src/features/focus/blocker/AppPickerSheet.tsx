@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check } from "lucide-react";
+import GlassSearch from "@/components/ui/GlassSearch";
 import { appBlocker } from "@/lib/native/appBlocker";
 import { hapticImpact, hapticSelection } from "@/lib/native/haptics";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -295,22 +296,19 @@ export function AppPickerSheet({
             </div>
           )}
 
-          {/* Instant Search */}
-          <div className="relative flex items-center">
-            <Search className="w-4 h-4 text-[var(--color-muted-foreground)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setScrollTop(0);
-                if (gridContainerRef.current) gridContainerRef.current.scrollTop = 0;
-              }}
-              placeholder={S.pickerSearchPlaceholder}
-              style={{ paddingLeft: "2.5rem", paddingRight: "1rem" }}
-              className={`${styles.focusRing} w-full min-h-[48px] rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
-            />
-          </div>
+          {/* Instant GlassSearch */}
+          <GlassSearch
+            value={searchQuery}
+            onChange={(next) => {
+              setSearchQuery(next);
+              setScrollTop(0);
+              if (gridContainerRef.current) gridContainerRef.current.scrollTop = 0;
+            }}
+            placeholder={S.pickerSearchPlaceholder}
+            lang={bLang}
+            fullWidth
+            hideSuggestions
+          />
 
           {/* One-Tap Category Preset Chips */}
           <div className="flex flex-wrap gap-2">

@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { formatDurationMinutes } from "../../lib/performance/calculations";
 import { toBanglaDigits } from "../../lib/performance/dateRanges";
 import type { PerformanceGraphPoint, PerformanceMode } from "../../lib/performance/types";
 import styles from "./home-dashboard.module.css";
@@ -20,8 +19,22 @@ interface PlotPt {
 }
 
 /**
- * Computes a monotone cubic Hermite spline (Fritsch-Carlson) SVG path
- * guaranteed never to overshoot below 0 or above 100.
+ * Returns a natural value-mapped stroke color matching the owner's reference graph:
+ * - Low (0..35): cool teal / blue
+ * - Mid (35..65): soft green
+ * - High (65..100): warm amber / yellow
+ */
+function scoreToColor(score: number): string {
+  const s = Math.max(0, Math.min(100, score));
+  if (s >= 70) return "#E8C547"; // warm yellow-amber
+  if (s >= 50) return "#8CD97A"; // soft yellow-green
+  if (s >= 30) return "#4DBEA6"; // green-teal
+  return "#4A8FD9"; // cool blue-teal
+}
+
+/**
+ * Monotone cubic Hermite spline (Fritsch-Carlson) clamped strictly between the
+ * minimum and maximum of the real data points so it never overshoots.
  */
 function buildMonotoneCubicPath(pts: PlotPt[], minY: number, maxY: number): string {
   if (pts.length === 0) return "";
@@ -55,7 +68,6 @@ function buildMonotoneCubicPath(pts: PlotPt[], minY: number, maxY: number): stri
     }
   }
 
-  // Fritsch-Carlson monotonicity clamp
   for (let i = 0; i < n - 1; i++) {
     if (Math.abs(m[i]) < 1e-6) {
       tangents[i] = 0;
@@ -96,18 +108,19 @@ export default function PerformanceLineGraph({
   const uid = useId().replace(/:/g, "");
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
-  const viewW = 600;
-  const viewH = 220;
-  const padL = 34;
-  const padR = 20;
-  const padT = 22;
-  const padB = 38;
+  // Compact height (~135-150dp on phone) matching the owner's reference graph proportions
+  const viewW = 560;
+  const viewH = 148;
+  const padL = 32;
+  const padR = 16;
+  const padT = 14;
+  const padB = 26;
   const plotW = viewW - padL - padR;
   const plotH = viewH - padT - padB;
 
   const yTicks = [0, 25, 50, 75, 100];
 
-  const { allSlots, plottedSegments, allPlottedPts } = useMemo(() => {
+  const { allSlots, plottedSegments, allPlottedPts, isSparseOrFlat } = useMemo(() => {
     const count = Math.max(1, points.length);
     const slots = points.map((pt, idx) => {
       const x = count === 1 ? padL + plotW / 2 : padL + (idx / (count - 1)) * plotW;
@@ -117,7 +130,6 @@ export default function PerformanceLineGraph({
       return { x, y, hasScore, data: pt };
     });
 
-    // Split into contiguous scored segments so future or empty days break cleanly
     const segments: PlotPt[][] = [];
     let current: PlotPt[] = [];
     for (const s of slots) {
@@ -130,33 +142,39 @@ export default function PerformanceLineGraph({
     }
     if (current.length > 0) segments.push(current);
 
+    const plotted = slots
+      .filter((s) => s.hasScore)
+      .map((s) => ({ x: s.x, y: s.y, data: s.data }));
+
+    const scores = plotted.map((p) => p.data.score ?? 0);
+    const allEqualOrZero =
+      scores.length > 0 && scores.every((v) => v === scores[0]);
+    const sparseOrFlat = plotted.length < 3 || allEqualOrZero;
+
     return {
       allSlots: slots,
       plottedSegments: segments,
-      allPlottedPts: slots.filter((s) => s.hasScore).map((s) => ({ x: s.x, y: s.y, data: s.data })),
+      allPlottedPts: plotted,
+      isSparseOrFlat: sparseOrFlat,
     };
   }, [points, padL, padT, plotW, plotH]);
 
-  const activePoint = useMemo(() => {
+  const activeSlot = useMemo(() => {
     if (!activeKey) return null;
-    return points.find((p) => p.key === activeKey && p.score !== null && !p.isFuture) ?? null;
-  }, [activeKey, points]);
+    return allPlottedPts.find((p) => p.data.key === activeKey) ?? null;
+  }, [activeKey, allPlottedPts]);
 
   const hasAnyScore = allPlottedPts.length > 0;
+  const minPlotY = padT;
+  const maxPlotY = padT + plotH;
 
   return (
     <div className={styles.graphContainer}>
-      {/* Best day/week chip */}
-      {bestPoint && bestPoint.score !== null && (
-        <div className="flex items-center justify-end mb-2">
-          <span
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-semibold tabular-nums"
-            style={{
-              background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
-              color: "var(--color-accent)",
-            }}
-          >
-            {lang === "bn" ? `সেরা: ${bestPoint.label}` : `Best: ${bestPoint.label}`}
+      {/* Quiet Best day/week label */}
+      {bestPoint && bestPoint.score !== null && !isSparseOrFlat && (
+        <div className="flex items-center justify-end mb-1">
+          <span className="text-[11px] font-medium text-[var(--color-muted-foreground)] tabular-nums">
+            {lang === "bn" ? `সেরা ${bestPoint.label}` : `Best ${bestPoint.label}`}
             {" · "}
             {lang === "bn" ? toBanglaDigits(bestPoint.score) : bestPoint.score}
           </span>
@@ -164,10 +182,10 @@ export default function PerformanceLineGraph({
       )}
 
       {!hasAnyScore ? (
-        <div className="py-10 text-center text-[13px] text-[var(--color-muted-foreground)]">
+        <div className="py-7 text-center text-[13px] text-[var(--color-muted-foreground)]">
           {lang === "bn"
-            ? "এই সময়সীমায় দেখানোর মতো কোনো পারফরম্যান্স ডেটা নেই"
-            : "No performance data recorded in this range yet"}
+            ? "ট্রেন্ড দেখতে কয়েকটি কাজ শেষ করুন"
+            : "Complete a few tasks to see your trend"}
         </div>
       ) : (
         <div className="relative">
@@ -180,62 +198,47 @@ export default function PerformanceLineGraph({
                 ? "সামগ্রিক পারফরম্যান্স গ্রাফ"
                 : "Overall performance trend graph"
             }
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setActiveKey(null);
+            }}
           >
             <defs>
-              {/* Gradient stroke built strictly from theme tokens */}
-              <linearGradient id={`line-grad-${uid}`} x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="var(--color-accent)" />
-                <stop offset="55%" stopColor="var(--color-purple-bright, var(--color-accent))" />
-                <stop offset="100%" stopColor="var(--color-success)" />
+              {/* Value-mapped vertical gradient: low = cool teal/blue, mid = green, high = warm amber/yellow */}
+              <linearGradient
+                id={`line-grad-${uid}`}
+                gradientUnits="userSpaceOnUse"
+                x1={0}
+                y1={padT + plotH}
+                x2={0}
+                y2={padT}
+              >
+                <stop offset="0%" stopColor="#4A8FD9" />
+                <stop offset="35%" stopColor="#4DBEA6" />
+                <stop offset="62%" stopColor="#8CD97A" />
+                <stop offset="100%" stopColor="#E8C547" />
               </linearGradient>
-
-              <filter id={`glow-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="4" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-
-              <filter id={`glow-best-${uid}`} x="-60%" y="-60%" width="220%" height="220%">
-                <feGaussianBlur stdDeviation="6.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
             </defs>
 
-            {/* Soft y-axis ticks & faint horizontal guides */}
+            {/* Clean Y axis labels (no noisy horizontal dashes, matching reference) */}
             {yTicks.map((tick) => {
               const y = padT + plotH - (tick / 100) * plotH;
               return (
-                <g key={tick}>
-                  <line
-                    x1={padL}
-                    x2={viewW - padR}
-                    y1={y}
-                    y2={y}
-                    stroke="var(--color-border-subtle)"
-                    strokeOpacity={0.5}
-                    strokeDasharray="2 4"
-                    strokeWidth={1}
-                  />
-                  <text
-                    x={padL - 8}
-                    y={y + 4}
-                    textAnchor="end"
-                    fontSize={11}
-                    fill="var(--color-muted-foreground)"
-                    style={{ fontVariantNumeric: "tabular-nums" }}
-                  >
-                    {lang === "bn" ? toBanglaDigits(tick) : tick}
-                  </text>
-                </g>
+                <text
+                  key={tick}
+                  x={padL - 8}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  fontSize={10}
+                  fill="var(--color-muted-foreground)"
+                  opacity={0.78}
+                  style={{ fontVariantNumeric: "tabular-nums" }}
+                >
+                  {lang === "bn" ? toBanglaDigits(tick) : tick}
+                </text>
               );
             })}
 
-            {/* Faint vertical guide lines per x-label */}
+            {/* Faint vertical guide line through every point + readable X labels */}
             {allSlots.map((slot) => (
               <g key={`v-${slot.data.key}`}>
                 <line
@@ -249,44 +252,35 @@ export default function PerformanceLineGraph({
                 />
                 <text
                   x={slot.x}
-                  y={viewH - 18}
+                  y={viewH - 6}
                   textAnchor="middle"
-                  fontSize={12}
-                  fontWeight={slot.data.isToday || slot.data.isBest ? 700 : 500}
+                  fontSize={10.5}
+                  fontWeight={slot.data.isToday ? 600 : 400}
                   fill={
-                    slot.data.isToday || slot.data.isBest
+                    slot.data.isToday
                       ? "var(--color-foreground)"
                       : "var(--color-muted-foreground)"
                   }
                 >
                   {slot.data.label}
                 </text>
-                {mode === "weekly" && (
-                  <text
-                    x={slot.x}
-                    y={viewH - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    fill="var(--color-muted-foreground)"
-                    opacity={0.78}
-                  >
-                    {slot.data.shortLabel}
-                  </text>
-                )}
               </g>
             ))}
 
-            {/* Smooth monotone Bézier curve segments */}
+            {/* Smooth monotone Bézier curve — NO fill under curve, NO glow, NO shadow */}
             {plottedSegments.map((seg, idx) => {
               if (seg.length < 2) return null;
-              const d = buildMonotoneCubicPath(seg, padT, padT + plotH);
+              const segScores = seg.map((p) => p.y);
+              const segMinY = Math.max(minPlotY, Math.min(...segScores));
+              const segMaxY = Math.min(maxPlotY, Math.max(...segScores));
+              const d = buildMonotoneCubicPath(seg, segMinY, segMaxY);
               return (
                 <path
-                  key={`seg-${mode}-${idx}`}
+                  key={`seg-${mode}-${idx}-${points[0]?.key ?? ""}`}
                   d={d}
                   fill="none"
                   stroke={`url(#line-grad-${uid})`}
-                  strokeWidth={3.25}
+                  strokeWidth={3.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   strokeDasharray="1200"
@@ -296,12 +290,13 @@ export default function PerformanceLineGraph({
               );
             })}
 
-            {/* Glowing circular ring markers */}
+            {/* Clean ring markers on every real point (value-colored ring + surface center) */}
             {allPlottedPts.map((pt) => {
-              const isBest = pt.data.isBest;
+              const score = pt.data.score ?? 0;
+              const ringColor = scoreToColor(score);
+              const isBest = pt.data.isBest && !isSparseOrFlat;
               const isSelected = activeKey === pt.data.key;
-              const ringR = isBest ? 9.5 : 8;
-              const innerR = isBest ? 4.2 : 3.2;
+              const ringR = isBest || isSelected ? 7.2 : 5.8;
               return (
                 <g
                   key={`pt-${pt.data.key}`}
@@ -322,81 +317,47 @@ export default function PerformanceLineGraph({
                     }
                   }}
                 >
-                  {/* Touch target hit area */}
-                  <circle r={20} fill="transparent" />
-                  {/* Ambient halo */}
-                  <circle
-                    r={isBest || isSelected ? 14 : 11}
-                    fill={isBest ? "var(--color-success)" : "var(--color-accent)"}
-                    fillOpacity={isBest || isSelected ? 0.22 : 0.14}
-                    filter={isBest ? `url(#glow-best-${uid})` : `url(#glow-${uid})`}
-                  />
-                  {/* Outer ring */}
+                  {/* Generous touch target */}
+                  <circle r={18} fill="transparent" />
                   <circle
                     r={ringR}
                     fill="var(--color-surface)"
-                    stroke={isBest ? "var(--color-success)" : "var(--color-accent)"}
-                    strokeWidth={2.75}
-                  />
-                  {/* Bright center */}
-                  <circle
-                    r={innerR}
-                    fill={isBest ? "var(--color-success)" : "var(--color-foreground)"}
+                    stroke={ringColor}
+                    strokeWidth={2.6}
                   />
                 </g>
               );
             })}
           </svg>
 
-          {/* Interactive glass tooltip */}
-          {activePoint && activePoint.score !== null && (
+          {/* Small floating value bubble with soft fade */}
+          {activeSlot && activeSlot.data.score !== null && (
             <div
-              className="mt-2 rounded-2xl px-3.5 py-2.5 text-[13px] flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+              className={styles.graphTooltipBubble}
               style={{
-                background: "var(--color-surface)",
-                border: "1px solid var(--color-border-subtle)",
+                left: `${Math.min(86, Math.max(14, (activeSlot.x / viewW) * 100))}%`,
+                top: `${Math.max(4, (activeSlot.y / viewH) * 100 - 24)}%`,
               }}
             >
-              <div>
-                <span className="font-semibold text-[var(--color-foreground)]">
-                  {activePoint.tooltipTitle}
-                </span>
-                {mode === "monthly" && (
-                  <span className="ml-2 text-[12px] text-[var(--color-muted-foreground)] font-mono">
-                    {activePoint.tooltipRange}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-[12px] font-mono tabular-nums text-[var(--color-muted-foreground)]">
-                <span className="font-semibold text-[var(--color-accent)]">
-                  {lang === "bn"
-                    ? `স্কোর ${toBanglaDigits(activePoint.score)}`
-                    : `Score ${activePoint.score}`}
-                </span>
-                <span>
-                  {lang === "bn" ? "ফোকাস" : "Focus"}{" "}
-                  {formatDurationMinutes(activePoint.focusMinutes, lang)}
-                </span>
-                <span>
-                  {lang === "bn" ? "কাজ" : "Tasks"}{" "}
-                  {lang === "bn"
-                    ? `${toBanglaDigits(activePoint.tasksDone)}/${toBanglaDigits(activePoint.tasksTotal)}`
-                    : `${activePoint.tasksDone}/${activePoint.tasksTotal}`}
-                </span>
-                <span>
-                  {lang === "bn" ? "মিস" : "Missed"}{" "}
-                  {lang === "bn"
-                    ? toBanglaDigits(activePoint.tasksMissed)
-                    : activePoint.tasksMissed}
-                </span>
-                <span>
-                  {lang === "bn" ? "বিক্ষেপ" : "Distractions"}{" "}
-                  {lang === "bn"
-                    ? toBanglaDigits(activePoint.distractionsCount)
-                    : activePoint.distractionsCount}
-                </span>
-              </div>
+              <span className="font-semibold text-[var(--color-foreground)]">
+                {activeSlot.data.label}
+              </span>
+              <span className="mx-1 text-[var(--color-muted-foreground)]">·</span>
+              <span className="font-semibold tabular-nums text-[var(--color-accent)]">
+                {lang === "bn"
+                  ? toBanglaDigits(activeSlot.data.score)
+                  : activeSlot.data.score}
+              </span>
             </div>
+          )}
+
+          {/* Honest hint for sparse or flat real data (no invented waves) */}
+          {isSparseOrFlat && (
+            <p className="mt-1.5 text-center text-[11.5px] text-[var(--color-muted-foreground)] m-0">
+              {lang === "bn"
+                ? "ট্রেন্ড দেখতে আরও কয়েকটি কাজ শেষ করুন"
+                : "Complete a few tasks to see your trend"}
+            </p>
           )}
         </div>
       )}

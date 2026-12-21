@@ -120,6 +120,7 @@ export interface DexieSocialDailyUsage extends DexieBaseRecord {
     instagram: DexieSocialPlatformStats;
     youtube: DexieSocialPlatformStats;
     tiktok: DexieSocialPlatformStats;
+    messenger?: DexieSocialPlatformStats;
   };
   otherSocialMediaTimeMs: number;
   otherSocialMediaOpenCount?: number;

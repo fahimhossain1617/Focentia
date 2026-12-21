@@ -1,4 +1,7 @@
+import { WEEK_START } from "./constants";
 import type { DateRangeWindow, PerformanceMode, WeekBucket } from "./types";
+
+export { WEEK_START };
 
 const SHORT_MONTHS_EN = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -148,12 +151,13 @@ export function buildDayRange(anchorDate: string, todayDate: string = anchorDate
 }
 
 /**
- * Builds the Sunday–Saturday week containing `anchorDate`.
+ * Builds the global 7-day calendar week containing `anchorDate` starting on `WEEK_START` (Sunday).
  */
 export function buildWeekRange(anchorDate: string, todayDate: string = anchorDate): DateRangeWindow {
   const anchor = parseLocalDateKey(anchorDate);
   const dow = anchor.getDay(); // 0 = Sun .. 6 = Sat
-  const startDate = addLocalDays(anchorDate, -dow);
+  const offset = (dow - WEEK_START + 7) % 7;
+  const startDate = addLocalDays(anchorDate, -offset);
   const days: string[] = [];
   for (let i = 0; i < 7; i++) {
     days.push(addLocalDays(startDate, i));
@@ -167,6 +171,52 @@ export function buildWeekRange(anchorDate: string, todayDate: string = anchorDat
     days,
     weekBuckets: [],
   };
+}
+
+/**
+ * Shifts an anchor date backward/forward by one period for Weekly or Monthly navigation.
+ */
+export function shiftAnchorDate(
+  mode: PerformanceMode,
+  anchorDate: string,
+  delta: number
+): string {
+  if (mode === "weekly") {
+    return addLocalDays(anchorDate, delta * 7);
+  }
+  if (mode === "monthly") {
+    const d = parseLocalDateKey(anchorDate);
+    return toLocalDateKey(new Date(d.getFullYear(), d.getMonth() + delta, 1, 0, 0, 0, 0));
+  }
+  return addLocalDays(anchorDate, delta);
+}
+
+/**
+ * Formats a concise readable period label for Weekly / Monthly navigation.
+ */
+export function formatPeriodLabel(
+  range: DateRangeWindow,
+  lang: "en" | "bn" = "en"
+): string {
+  if (range.mode === "weekly") {
+    const s = parseLocalDateKey(range.startDate);
+    const e = parseLocalDateKey(range.endDate);
+    const sameMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
+    if (sameMonth) {
+      const m = lang === "bn" ? SHORT_MONTHS_BN[s.getMonth()] : SHORT_MONTHS_EN[s.getMonth()];
+      const sd = lang === "bn" ? toBanglaDigits(s.getDate()) : String(s.getDate());
+      const ed = lang === "bn" ? toBanglaDigits(e.getDate()) : String(e.getDate());
+      return `${sd}–${ed} ${m}`;
+    }
+    return `${formatShortDate(range.startDate, lang)} – ${formatShortDate(range.endDate, lang)}`;
+  }
+  if (range.mode === "monthly") {
+    const d = parseLocalDateKey(range.startDate);
+    const m = lang === "bn" ? SHORT_MONTHS_BN[d.getMonth()] : SHORT_MONTHS_EN[d.getMonth()];
+    const y = lang === "bn" ? toBanglaDigits(d.getFullYear()) : String(d.getFullYear());
+    return `${m} ${y}`;
+  }
+  return formatShortDate(range.startDate, lang);
 }
 
 /**

@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { BookOpen } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { DiaryTopic } from "../../types";
+import { matchesSearchQuery } from "../../lib/search/searchMatch";
+import type { GlassSearchSuggestion } from "../ui/GlassSearch";
 import DiaryHeader from "./DiaryHeader";
 import DiaryCard from "./DiaryCard";
 import DiaryEmptyState from "./DiaryEmptyState";
@@ -38,18 +41,34 @@ export default function DiaryTableOfContents({
 
   // Filter topics based on search query
   const filteredTopics = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     if (!q) return topics || [];
 
     return (topics || []).filter((topic) => {
-      const matchTitle = typeof topic?.title === "string" && topic.title.toLowerCase().includes(q);
-      const matchEntries = topic.entries?.some((e) => 
-        (e.title && e.title.toLowerCase().includes(q)) || 
-        (e.content && e.content.toLowerCase().includes(q))
+      const matchTitle = matchesSearchQuery(topic?.title, q);
+      const matchEntries = topic.entries?.some((e) =>
+        matchesSearchQuery(e.title, q) || matchesSearchQuery(e.content, q)
       );
       return matchTitle || matchEntries;
     });
   }, [topics, searchQuery]);
+
+  const diarySuggestions = useMemo<GlassSearchSuggestion<string>[]>(() => {
+    if (!searchQuery.trim()) return [];
+    return filteredTopics.slice(0, 6).map((topic) => {
+      const entryCount = topic.entries?.length || 0;
+      return {
+        id: topic.id,
+        title: topic.title,
+        subtitle:
+          lang === "bn"
+            ? `${entryCount}টি পৃষ্ঠা`
+            : `${entryCount} ${entryCount === 1 ? "entry" : "entries"}`,
+        icon: <BookOpen className="w-3.5 h-3.5" />,
+        data: topic.id,
+      };
+    });
+  }, [filteredTopics, searchQuery, lang]);
 
   const handleCreateCardClick = () => {
     setEditingTopic(null);
@@ -82,6 +101,8 @@ export default function DiaryTableOfContents({
         onSearchChange={setSearchQuery}
         onOpenCreateModal={handleCreateCardClick}
         lang={lang}
+        suggestions={diarySuggestions}
+        onSelectSuggestion={(item) => onOpenTopic(item.data)}
       />
 
       {/* Content Area: Empty State vs Search Empty State vs Saved Diaries Grid */}

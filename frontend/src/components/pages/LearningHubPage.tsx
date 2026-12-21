@@ -22,6 +22,8 @@ import {
   Image as ImageIcon,
   FileText
 } from "lucide-react";
+import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import { matchesSearchQuery } from "../../lib/search/searchMatch";
 import {
   topicAttachmentService,
   openAttachmentWithSystemApp,
@@ -529,19 +531,36 @@ export default function LearningHubPage() {
 
   // Filter folders by search query
   const filteredFolders = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = searchQuery.trim();
     if (!q) return state.learningFolders || [];
 
     return (state.learningFolders || []).filter((folder) => {
-      if ((folder?.name || "").toLowerCase().includes(q)) return true;
+      if (matchesSearchQuery(folder?.name, q)) return true;
       const folderLogs = (state.learningLogs || []).filter((l) => l?.folderId === folder?.id);
       return folderLogs.some(
         (log) =>
-          (typeof log?.topics === "string" && log.topics.toLowerCase().includes(q)) ||
-          (typeof log?.practiceDetails === "string" && log.practiceDetails.toLowerCase().includes(q))
+          matchesSearchQuery(log?.topics, q) ||
+          matchesSearchQuery(log?.practiceDetails, q)
       );
     });
   }, [state.learningFolders, state.learningLogs, searchQuery]);
+
+  const learningSuggestions = useMemo<GlassSearchSuggestion<string>[]>(() => {
+    if (!searchQuery.trim()) return [];
+    return filteredFolders.slice(0, 6).map((folder) => {
+      const logsCount = (state.learningLogs || []).filter((l) => l?.folderId === folder.id).length;
+      return {
+        id: folder.id,
+        title: folder.name,
+        subtitle:
+          state.lang === "bn"
+            ? `${logsCount}টি লগ`
+            : `${logsCount} ${logsCount === 1 ? "log" : "logs"}`,
+        icon: <Clock className="w-3.5 h-3.5" />,
+        data: folder.id,
+      };
+    });
+  }, [filteredFolders, searchQuery, state.learningLogs, state.lang]);
 
   // Map each folder to its topics & stats for cards
   const folderStatsMap = useMemo(() => {
@@ -608,30 +627,16 @@ export default function LearningHubPage() {
               </p>
             </div>
 
-            {/* Actions: Search bar & New Skill Button */}
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              {/* Standardized Search Bar */}
-              <div className="relative flex-1 sm:w-60 md:w-64 flex items-center h-9 sm:h-10">
-                <Search className="w-4 h-4 text-muted-foreground/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.learningHub.searchPlaceholder}
-                  style={{ paddingLeft: "2.25rem", paddingRight: searchQuery ? "2rem" : "0.85rem" }}
-                  className="w-full h-full text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-black/5 dark:bg-white/5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-blue-500 transition-colors shadow-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex items-center justify-center"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+            {/* Actions: Search & New Skill Button */}
+            <div className="flex items-center justify-end gap-2.5 shrink-0">
+              <GlassSearch
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder={t.learningHub.searchPlaceholder}
+                lang={state.lang === "bn" ? "bn" : "en"}
+                suggestions={learningSuggestions}
+                onSelect={(item) => setSelectedFolderId(item.data)}
+              />
 
               {/* AI Roadmaps Access Button */}
               {roadmaps.length > 0 && (

@@ -405,16 +405,17 @@ export function useBlocker(options?: UseBlockerOptions) {
     [commitConfig]
   );
 
+  // Forced permanently on (More Options UI removed per owner decision; keys retained silently).
   const setUnblockDuringBreaks = useCallback(
-    (unblockDuringBreaks: boolean) => {
-      commitConfig((prev) => ({ ...prev, unblockDuringBreaks }), { immediate: true });
+    (_unblockDuringBreaks: boolean) => {
+      commitConfig((prev) => ({ ...prev, unblockDuringBreaks: true }), { immediate: true });
     },
     [commitConfig]
   );
 
   const setStrictMode = useCallback(
-    (strictMode: boolean) => {
-      commitConfig((prev) => ({ ...prev, strictMode }), { immediate: true });
+    (_strictMode: boolean) => {
+      commitConfig((prev) => ({ ...prev, strictMode: true }), { immediate: true });
     },
     [commitConfig]
   );

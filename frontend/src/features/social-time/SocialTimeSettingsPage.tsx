@@ -23,6 +23,7 @@ const PLATFORM_LABELS: Record<SocialPlatformKey, { en: string; bn: string }> = {
   instagram: { en: "Instagram", bn: "Instagram" },
   youtube: { en: "YouTube", bn: "YouTube" },
   tiktok: { en: "TikTok", bn: "TikTok" },
+  messenger: { en: "Messenger", bn: "Messenger" },
 };
 
 export default function SocialTimeSettingsPage({

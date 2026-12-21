@@ -14,6 +14,11 @@ import {
   subtractTimeIntervals,
   sumIntervalsMs,
 } from "../frontend/src/lib/performance";
+import {
+  computeSocialHabitScore,
+  computeSocialHabitScoreForSummary,
+  getSocialHabitLevel,
+} from "../frontend/src/features/social-time/socialHabitScore";
 import type { FocusSession, Task } from "../frontend/src/types";
 
 let passed = 0;
@@ -64,18 +69,19 @@ test("2. Week range (Sun-Sat) crosses two months cleanly", () => {
   assert.equal(diffLocalDays(wk.startDate, wk.endDate), 6);
 });
 
-test("3. Duration formatting obeys Section 10 rules (0m, <1m, 12m, 1h 05m, no NaN/raw seconds)", () => {
+test("3. Duration formatting obeys PDF 1 rules (no <1m, 0m, 12m, 1h 05m, no NaN/raw seconds)", () => {
   assert.equal(formatDurationMinutes(0), "0m");
   assert.equal(formatDurationMinutes(-5), "0m");
   assert.equal(formatDurationMinutes(Number.NaN), "0m");
   assert.equal(formatDurationMinutes(Number.POSITIVE_INFINITY), "0m");
-  assert.equal(formatDurationMinutes(0.15), "<1m");
+  assert.equal(formatDurationMinutes(0.15), "0m");
+  assert.equal(formatDurationMinutes(0.8), "1m");
   assert.equal(formatDurationMinutes(12), "12m");
   assert.equal(formatDurationMinutes(65), "1h 05m");
   assert.equal(formatDurationMinutes(312), "5h 12m");
   assert.equal(formatDurationMinutes(65, "bn"), "১ঘ ০৫মি");
   assert.equal(formatDurationMinutes(0, "bn"), "০মি");
-  assert.equal(formatDurationMinutes(0.3, "bn"), "<১মি");
+  assert.equal(formatDurationMinutes(0.3, "bn"), "০মি");
 });
 
 test("4. Overall performance score: empty day = null, normal formula, and unscheduled weight redistribution", () => {
@@ -125,29 +131,33 @@ test("4. Overall performance score: empty day = null, normal formula, and unsche
 });
 
 test("5. Social circles relative fill ratios match Worked Examples A & B and all-zero safely", () => {
-  // Worked example A: FB 90m, YT 20m, IG 10m, TT 0m
+  // Worked example A: FB 90m, YT 20m, IG 10m, TT 0m, Messenger 30m
   const exA = computeRelativeFillRatios({
     facebook: 90 * 60_000,
     youtube: 20 * 60_000,
     instagram: 10 * 60_000,
     tiktok: 0,
+    messenger: 30 * 60_000,
   });
   assert.equal(exA.facebook, 1);
   assert.ok(Math.abs(exA.youtube - 20 / 90) < 0.001);
   assert.ok(Math.abs(exA.instagram - 10 / 90) < 0.001);
+  assert.ok(Math.abs(exA.messenger - 30 / 90) < 0.001);
   assert.equal(exA.tiktok, 0);
 
-  // Worked example B: YT 31m, FB 26m, IG 7m, TT 0m
+  // Worked example B: YT 31m, FB 26m, IG 7m, TT 0m, Messenger 0m
   const exB = computeRelativeFillRatios({
     facebook: 26 * 60_000,
     youtube: 31 * 60_000,
     instagram: 7 * 60_000,
     tiktok: 0,
+    messenger: 0,
   });
   assert.equal(exB.youtube, 1);
   assert.ok(Math.abs(exB.facebook - 26 / 31) < 0.001);
   assert.ok(Math.abs(exB.instagram - 7 / 31) < 0.001);
   assert.equal(exB.tiktok, 0);
+  assert.equal(exB.messenger, 0);
 
   // All-zero: no NaN, no division by zero
   const zeros = computeRelativeFillRatios({
@@ -155,8 +165,9 @@ test("5. Social circles relative fill ratios match Worked Examples A & B and all
     instagram: 0,
     youtube: 0,
     tiktok: 0,
+    messenger: 0,
   });
-  assert.deepEqual(zeros, { facebook: 0, instagram: 0, youtube: 0, tiktok: 0 });
+  assert.deepEqual(zeros, { facebook: 0, instagram: 0, youtube: 0, tiktok: 0, messenger: 0 });
 });
 
 test("6. Focus session crossing local midnight splits accurately across both days", () => {
@@ -279,6 +290,149 @@ test("9. Local date addition across DST / year boundaries never drifts", () => {
   assert.equal(addLocalDays("2026-11-01", 1), "2026-11-02"); // US DST fall back date
   assert.equal(diffLocalDays("2026-03-07", "2026-03-09"), 2);
   assert.equal(buildDayRange("2026-12-19").days.length, 1);
+});
+
+test("10. Social habit thresholds (Low, Moderate, High, Extreme) and 7-day daily average", () => {
+  assert.equal(getSocialHabitLevel(0), "low");
+  assert.equal(getSocialHabitLevel(59.9), "low");
+  assert.equal(getSocialHabitLevel(60), "moderate");
+  assert.equal(getSocialHabitLevel(149.9), "moderate");
+  assert.equal(getSocialHabitLevel(150), "high");
+  assert.equal(getSocialHabitLevel(239.9), "high");
+  assert.equal(getSocialHabitLevel(240), "extreme");
+  assert.equal(getSocialHabitLevel(360), "extreme");
+
+  assert.equal(computeSocialHabitScore(0).score, 0);
+  assert.equal(computeSocialHabitScore(60).score, 25);
+  assert.equal(computeSocialHabitScore(150).score, 55);
+  assert.equal(computeSocialHabitScore(240).score, 82);
+  assert.equal(computeSocialHabitScore(360).score, 100);
+
+  // 7-day summary with 7 * 120m = 840m -> daily average 120m -> moderate
+  const weekly = computeSocialHabitScoreForSummary({
+    range: "7d",
+    daysCount: 7,
+    totalSocialTimeMs: 840 * 60_000,
+    totalOpens: 35,
+  });
+  assert.equal(weekly.level, "moderate");
+  assert.equal(weekly.dailyAverageMinutes, 120);
+});
+
+test("11. Weekly Missed vs Pending: only finished past days count as Missed", () => {
+  const now = new Date(2026, 11, 16, 12, 0, 0, 0).getTime(); // Wed Dec 16, 2026 noon
+  const tasks: Task[] = [
+    {
+      id: 101,
+      name: "Past finished day unfinished",
+      targetDate: "2026-12-14", // Monday (finished)
+      time: "09:00",
+      endTime: "10:00",
+      priority: "medium",
+      estHours: 1,
+      estMinutes: 0,
+      status: "not_started",
+      completed: false,
+      category: "Study",
+      notes: "",
+      tier: "now",
+      createdAt: "2026-12-14T08:00:00Z",
+    },
+    {
+      id: 102,
+      name: "Today unfinished",
+      targetDate: "2026-12-16", // Wednesday (today, not finished)
+      time: "09:00",
+      endTime: "10:00",
+      priority: "medium",
+      estHours: 1,
+      estMinutes: 0,
+      status: "not_started",
+      completed: false,
+      category: "Study",
+      notes: "",
+      tier: "now",
+      createdAt: "2026-12-16T08:00:00Z",
+    },
+    {
+      id: 103,
+      name: "Future day unfinished",
+      targetDate: "2026-12-18", // Friday (future)
+      time: "09:00",
+      endTime: "10:00",
+      priority: "medium",
+      estHours: 1,
+      estMinutes: 0,
+      status: "not_started",
+      completed: false,
+      category: "Study",
+      notes: "",
+      tier: "next",
+      createdAt: "2026-12-16T08:00:00Z",
+    },
+  ];
+
+  const stats = computePerformanceStats({
+    mode: "weekly",
+    anchorDate: "2026-12-16",
+    todayDate: "2026-12-16",
+    nowMs: now,
+    tasks,
+    timeBlocks: [],
+    focusSessions: [],
+    socialDailyRecords: [],
+    blockedDailyRecords: [],
+  });
+
+  assert.equal(stats.tasks.total, 3);
+  assert.equal(stats.tasks.missed, 1); // Only Dec 14 (finished day)
+  assert.equal(stats.tasks.total - stats.tasks.done - stats.tasks.missed, 2); // Dec 16 + Dec 18 are pending
+});
+
+test("12. Blocked-time per app aggregates accurately across days", () => {
+  const stats = computePerformanceStats({
+    mode: "weekly",
+    anchorDate: "2026-12-16",
+    todayDate: "2026-12-16",
+    nowMs: new Date(2026, 11, 16, 18, 0, 0, 0).getTime(),
+    tasks: [],
+    timeBlocks: [],
+    focusSessions: [],
+    socialDailyRecords: [],
+    blockedDailyRecords: [
+      {
+        date: "2026-12-14",
+        deviceId: "test-device",
+        apps: {
+          "com.facebook.katana": {
+            label: "Facebook",
+            minutes: 40,
+            usedPassMinutes: 5,
+          },
+          "com.instagram.android": {
+            label: "Instagram",
+            minutes: 20,
+          },
+        },
+      },
+      {
+        date: "2026-12-15",
+        deviceId: "test-device",
+        apps: {
+          "com.facebook.katana": {
+            label: "Facebook",
+            minutes: 30,
+          },
+        },
+      },
+    ],
+  });
+
+  const fb = stats.blockedApps.find((a) => a.packageName === "com.facebook.katana");
+  const ig = stats.blockedApps.find((a) => a.packageName === "com.instagram.android");
+  assert.ok(fb && fb.blockedMinutes === 70, "Facebook blockedMinutes should sum to 70");
+  assert.ok(fb && fb.usedPassMinutes === 5, "Facebook usedPassMinutes should be 5");
+  assert.ok(ig && ig.blockedMinutes === 20, "Instagram blockedMinutes should be 20");
 });
 
 console.log(`\nAll ${passed}/${passed} performance stats unit tests passed!`);

@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Smartphone } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldPlus, Smartphone } from "lucide-react";
+import { useAppContext } from "../../context/AppContext";
 import {
   formatDurationMinutes,
+  formatPeriodLabel,
+  shiftAnchorDate,
   toBanglaDigits,
+  toLocalDateKey,
   usePerformanceStats,
   type PerformanceMode,
 } from "../../lib/performance";
@@ -23,17 +27,25 @@ const DEFAULT_DISTRACTION_LIMIT = 5;
 const DEFAULT_OTHER_APPS_LIMIT = 5;
 
 /**
- * Merged Home Performance card (Sections 4–12).
+ * Merged Home Performance card.
  * Dumb presentation layer: every number comes from `usePerformanceStats(mode)`.
  * Default mode is always "today" on fresh mount.
  */
 export default function PerformanceCard({ lang }: PerformanceCardProps) {
+  const { navigateTo } = useAppContext();
   const [mode, setMode] = useState<PerformanceMode>("today");
+  const [anchorDate, setAnchorDate] = useState<string | undefined>(undefined);
   const [showAllDistractions, setShowAllDistractions] = useState(false);
   const [showAllOtherApps, setShowAllOtherApps] = useState(false);
 
-  const stats = usePerformanceStats(mode);
+  const stats = usePerformanceStats(mode, mode === "today" ? undefined : anchorDate);
   const { flags } = stats;
+
+  const todayKey = toLocalDateKey(new Date());
+  const isCurrentPeriod = stats.range.endDate >= todayKey;
+
+  const isDaily = mode === "today";
+  const pendingCount = Math.max(0, stats.tasks.total - stats.tasks.done);
 
   const visibleDistractions = showAllDistractions
     ? stats.distractions.items
@@ -53,22 +65,85 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
 
   const handleModeChange = (next: PerformanceMode) => {
     setMode(next);
+    setAnchorDate(undefined);
     setShowAllDistractions(false);
     setShowAllOtherApps(false);
+  };
+
+  const handleShiftPeriod = (delta: number) => {
+    const base = anchorDate || todayKey;
+    const next = shiftAnchorDate(mode, base, delta);
+    if (delta > 0 && next > todayKey) {
+      setAnchorDate(undefined);
+      return;
+    }
+    setAnchorDate(next);
+  };
+
+  const handleOpenBlocker = () => {
+    if (typeof window !== "undefined") {
+      try {
+        sessionStorage.setItem("focusforge_focus_open_blocker", "true");
+      } catch {}
+      window.dispatchEvent(new CustomEvent("focusforge:open_blocker"));
+    }
+    navigateTo("focus");
   };
 
   return (
     <section className={styles.card} aria-label={lang === "bn" ? "পারফরম্যান্স" : "Performance"}>
       {/* Header: Title on left (no subtitle), calm ⋮ morphing menu on right */}
       <div className={styles.perfHeader}>
-        <h2 className={styles.perfTitle}>
-          {lang === "bn" ? "পারফরম্যান্স" : "Performance"}
-        </h2>
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className={styles.perfTitle}>
+            {lang === "bn" ? "পারফরম্যান্স" : "Performance"}
+          </h2>
+          {!isDaily && (
+            <div className="flex items-center gap-0.5 ml-1">
+              <button
+                type="button"
+                onClick={() => handleShiftPeriod(-1)}
+                aria-label={
+                  mode === "weekly"
+                    ? lang === "bn"
+                      ? "আগের সপ্তাহ"
+                      : "Previous week"
+                    : lang === "bn"
+                    ? "আগের মাস"
+                    : "Previous month"
+                }
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span className="text-[12px] font-medium text-[var(--color-muted-foreground)] tabular-nums whitespace-nowrap px-0.5">
+                {formatPeriodLabel(stats.range, lang)}
+              </span>
+              <button
+                type="button"
+                onClick={() => handleShiftPeriod(1)}
+                disabled={isCurrentPeriod}
+                aria-label={
+                  mode === "weekly"
+                    ? lang === "bn"
+                      ? "পরের সপ্তাহ"
+                      : "Next week"
+                    : lang === "bn"
+                    ? "পরের মাস"
+                    : "Next month"
+                }
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
+        </div>
         <PerformanceModeMenu mode={mode} onChangeMode={handleModeChange} lang={lang} />
       </div>
 
       <div className={styles.perfBody}>
-        {/* A + B + C + D: Focus scalloped badge, Task blocks, Missed & Distractions */}
+        {/* Focus scalloped badge (unchanged) + Dense Task blocks + Pending/Missed & Distractions */}
         <div className={styles.heroRow}>
           <div className={`${styles.innerSurface} ${styles.focusAndTasksBox}`}>
             <FocusScallopedBadge
@@ -89,14 +164,26 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
           <div className={styles.statTilesGrid}>
             <div className={styles.statTile}>
               <span className={styles.statTileLabel}>
-                {lang === "bn" ? "মিস হওয়া কাজ" : "Missed"}
+                {isDaily
+                  ? lang === "bn"
+                    ? "বাকি"
+                    : "Pending"
+                  : lang === "bn"
+                  ? "মিস হওয়া কাজ"
+                  : "Missed"}
               </span>
               <span
                 className={`${styles.statTileNumber} ${
-                  stats.tasks.missed > 0 ? styles.statTileDangerNumber : ""
+                  !isDaily && stats.tasks.missed > 0 ? styles.statTileDangerNumber : ""
                 }`}
               >
-                {lang === "bn" ? toBanglaDigits(stats.tasks.missed) : stats.tasks.missed}
+                {isDaily
+                  ? lang === "bn"
+                    ? toBanglaDigits(pendingCount)
+                    : pendingCount
+                  : lang === "bn"
+                  ? toBanglaDigits(stats.tasks.missed)
+                  : stats.tasks.missed}
               </span>
             </div>
 
@@ -139,7 +226,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
           </div>
         )}
 
-        {/* J: Overall Performance Graph (Weekly & Monthly only) */}
+        {/* Overall Performance Graph (Weekly & Monthly only) */}
         {(mode === "weekly" || mode === "monthly") && (
           <>
             <hr className={styles.sectionDivider} />
@@ -154,7 +241,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
 
         <hr className={styles.sectionDivider} />
 
-        {/* E + F + G + H + I: Phone Time, Social Time Circles, Other Apps, Blocked Apps */}
+        {/* Phone Time, Social Time Circles, Other Apps, Blocked Apps */}
         {!flags.nativeAvailable ? (
           <p className="text-[13px] text-[var(--color-muted-foreground)] m-0 py-1">
             {lang === "bn" ? "অ্যান্ড্রয়েডে উপলব্ধ" : "Available on Android"}
@@ -183,11 +270,11 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
             ) : flags.isLoading ? (
               <div className="space-y-3 animate-pulse" aria-busy="true">
                 <div className="h-8 w-36 rounded-xl bg-[var(--skeleton-base)]" />
-                <div className="flex justify-between gap-3">
-                  {[0, 1, 2, 3].map((i) => (
+                <div className="flex justify-between gap-2">
+                  {[0, 1, 2, 3, 4].map((i) => (
                     <div
                       key={i}
-                      className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-[var(--skeleton-base)]"
+                      className="w-14 h-14 md:w-18 md:h-18 rounded-full bg-[var(--skeleton-base)]"
                     />
                   ))}
                 </div>
@@ -200,17 +287,25 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
               </p>
             ) : (
               <>
-                {/* E: Total Phone Time (ONE exact figure) */}
+                {/* Phone time + quiet Social time line */}
                 <div className={styles.phoneTimeRow}>
                   <span className={styles.phoneTimeLabel}>
                     {lang === "bn" ? "ফোন ব্যবহার" : "Phone time"}
                   </span>
-                  <span className={styles.phoneTimeValue}>
-                    {formatDurationMinutes(stats.phoneTime.totalMinutes, lang)}
-                  </span>
+                  <div className="flex flex-col items-end">
+                    <span className={styles.phoneTimeValue}>
+                      {formatDurationMinutes(stats.phoneTime.totalMinutes, lang)}
+                    </span>
+                    <span className={styles.socialTimeSubline}>
+                      {lang === "bn" ? "সোশ্যাল সময়" : "Social time"}{" "}
+                      <span className="font-semibold text-[var(--color-foreground)]/80 tabular-nums">
+                        {formatDurationMinutes(stats.social.totalSocialMinutes, lang)}
+                      </span>
+                    </span>
+                  </div>
                 </div>
 
-                {/* F + G: Social Time Circles + Per-platform details + Social Habit */}
+                {/* 5 Social Time Circles (FB, IG, YT, TikTok, Messenger) + Social Habit */}
                 <SocialTimeCircles
                   platforms={stats.social.platforms}
                   habitScore={stats.social.habitScore}
@@ -218,45 +313,63 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                   animationKey={`${mode}-${stats.range.startDate}`}
                 />
 
-                {/* H: Other Apps */}
+                {/* Other Apps: clean rows with inset hairlines */}
                 {stats.phoneTime.otherApps.length > 0 && (
                   <>
                     <hr className={styles.sectionDivider} />
                     <div className="flex flex-col">
-                      <span className="text-[13px] font-medium text-[var(--color-muted-foreground)] mb-2">
+                      <span className="text-[13px] font-medium text-[var(--color-muted-foreground)] mb-1.5">
                         {lang === "bn" ? "অন্যান্য অ্যাপ" : "Other apps"}
                       </span>
-                      {visibleOtherApps.map((app) => (
-                        <div key={app.packageName} className={styles.detailRow}>
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {app.iconBase64 ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={
-                                  app.iconBase64.startsWith("data:")
-                                    ? app.iconBase64
-                                    : `data:image/png;base64,${app.iconBase64}`
-                                }
-                                alt=""
-                                width={22}
-                                height={22}
-                                className="w-[22px] h-[22px] rounded-md shrink-0 object-cover"
-                              />
-                            ) : (
-                              <Smartphone
-                                size={16}
-                                className="text-[var(--color-muted-foreground)] shrink-0"
-                              />
-                            )}
-                            <span className="font-medium text-[var(--color-foreground)] truncate">
-                              {app.label}
-                            </span>
-                          </div>
-                          <span className="font-mono tabular-nums text-[var(--color-muted-foreground)] shrink-0">
-                            {formatDurationMinutes(app.totalMinutes, lang)}
-                          </span>
-                        </div>
-                      ))}
+                      <div className={styles.otherAppsList}>
+                        {visibleOtherApps.map((app, idx) => {
+                          const isLast = idx === visibleOtherApps.length - 1;
+                          return (
+                            <div key={app.packageName} className={styles.otherAppRow}>
+                              {app.packageName === "com.focentia.app" ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src="/logo.png"
+                                  alt=""
+                                  width={24}
+                                  height={24}
+                                  className="w-6 h-6 rounded-md shrink-0 object-cover"
+                                />
+                              ) : app.iconBase64 ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={
+                                    app.iconBase64.startsWith("data:")
+                                      ? app.iconBase64
+                                      : `data:image/png;base64,${app.iconBase64}`
+                                  }
+                                  alt=""
+                                  width={24}
+                                  height={24}
+                                  className="w-6 h-6 rounded-md shrink-0 object-cover"
+                                />
+                              ) : (
+                                <Smartphone
+                                  size={18}
+                                  className="text-[var(--color-muted-foreground)] shrink-0 mx-[3px]"
+                                />
+                              )}
+                              <div
+                                className={`${styles.otherAppContent} ${
+                                  isLast ? styles.otherAppContentLast : ""
+                                }`}
+                              >
+                                <span className="text-[13px] font-medium text-[var(--color-foreground)] truncate">
+                                  {app.label}
+                                </span>
+                                <span className="text-[13px] font-mono tabular-nums text-[var(--color-muted-foreground)] shrink-0">
+                                  {formatDurationMinutes(app.totalMinutes, lang)}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                       {hiddenOtherAppsCount > 0 && (
                         <button
                           type="button"
@@ -278,27 +391,91 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
               </>
             )}
 
-            {/* I: Blocked Apps (Very last part of Performance — plain tidy text lines, no graphics) */}
+            {/* Blocked Apps: very last section — icons + durations + "+" blocker shortcut */}
             <hr className={styles.sectionDivider} />
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-2.5">
+              <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
+                {lang === "bn" ? "ব্লক করা অ্যাপ" : "Blocked apps"}
+              </span>
+
               {stats.blockedApps.length === 0 ? (
-                <p className="text-[13px] text-[var(--color-muted-foreground)] m-0">
-                  {lang === "bn" ? "কোনো অ্যাপ ব্লক ছিল না" : "No apps were blocked"}
-                </p>
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[13px] text-[var(--color-muted-foreground)] m-0">
+                    {lang === "bn" ? "কোনো অ্যাপ ব্লক করা নেই" : "No apps blocked"}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleOpenBlocker}
+                    className={styles.blockedAddTile}
+                    aria-label={lang === "bn" ? "ডিস্ট্র্যাকশন ব্লকার খুলুন" : "Open Distraction Blocker"}
+                    title={lang === "bn" ? "ডিস্ট্র্যাকশন ব্লকার খুলুন" : "Open Distraction Blocker"}
+                  >
+                    <ShieldPlus size={20} strokeWidth={2} />
+                  </button>
+                </div>
               ) : (
-                stats.blockedApps.map((item) => {
-                  const dur = formatDurationMinutes(item.blockedMinutes, lang);
-                  return (
-                    <p
-                      key={item.packageName}
-                      className="text-[13px] text-[var(--color-muted-foreground)] m-0 leading-relaxed tabular-nums"
+                <div className={styles.blockedAppsScroller}>
+                  {stats.blockedApps.map((item) => {
+                    const dur = formatDurationMinutes(item.blockedMinutes, lang);
+                    const usedMins = item.usedPassMinutes ?? 0;
+                    const usedDur = usedMins > 0 ? formatDurationMinutes(usedMins, lang) : null;
+                    return (
+                      <div
+                        key={item.packageName}
+                        className={styles.blockedAppItem}
+                        title={
+                          usedDur
+                            ? `${item.label} — ${dur} (${lang === "bn" ? "ব্যবহৃত" : "used"} ${usedDur})`
+                            : `${item.label} — ${dur}`
+                        }
+                        aria-label={
+                          usedDur
+                            ? `${item.label}: ${dur}, ${lang === "bn" ? "ব্যবহৃত" : "used"} ${usedDur}`
+                            : `${item.label}: ${dur}`
+                        }
+                      >
+                        <div className={styles.blockedAppIconBox}>
+                          {item.iconBase64 ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={
+                                item.iconBase64.startsWith("data:")
+                                  ? item.iconBase64
+                                  : `data:image/png;base64,${item.iconBase64}`
+                              }
+                              alt={item.label}
+                              width={42}
+                              height={42}
+                              className="w-[42px] h-[42px] rounded-xl object-cover"
+                            />
+                          ) : (
+                            <Smartphone size={20} className="text-[var(--color-muted-foreground)]" />
+                          )}
+                        </div>
+                        <span className={styles.blockedAppDuration}>{dur}</span>
+                        {usedDur && (
+                          <span className="text-[10px] leading-tight text-[var(--color-muted-foreground)] tabular-nums">
+                            {lang === "bn" ? `ব্যবহার ${usedDur}` : `used ${usedDur}`}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <div className={styles.blockedAppItem}>
+                    <button
+                      type="button"
+                      onClick={handleOpenBlocker}
+                      className={styles.blockedAddTile}
+                      aria-label={lang === "bn" ? "ডিস্ট্র্যাকশন ব্লকার খুলুন" : "Open Distraction Blocker"}
+                      title={lang === "bn" ? "ডিস্ট্র্যাকশন ব্লকার খুলুন" : "Open Distraction Blocker"}
                     >
-                      {lang === "bn"
-                        ? `${item.label} — ${dur} ব্লক ছিল`
-                        : `${item.label} — blocked ${dur}`}
-                    </p>
-                  );
-                })
+                      <ShieldPlus size={20} strokeWidth={2} />
+                    </button>
+                    <span className={styles.blockedAppDuration}>
+                      {lang === "bn" ? "ম্যানেজ" : "Manage"}
+                    </span>
+                  </div>
+                </div>
               )}
             </div>
           </div>

@@ -505,12 +505,13 @@ class FocentiaNativePlugin : Plugin() {
                 val daysArr = JSArray()
                 for ((dateKey, appsMap) in dayList) {
                     val appsObj = JSObject()
-                    for ((pkg, pair) in appsMap) {
+                    for ((pkg, entry) in appsMap) {
                         appsObj.put(
                             pkg,
                             JSObject().apply {
-                                put("label", pair.first)
-                                put("minutes", pair.second)
+                                put("label", entry.label)
+                                put("minutes", entry.minutes)
+                                put("usedPassMinutes", entry.usedPassMinutes)
                             }
                         )
                     }
@@ -522,13 +523,14 @@ class FocentiaNativePlugin : Plugin() {
                     )
                 }
                 val liveObj = JSObject()
-                for ((pkg, triple) in todayLive) {
+                for ((pkg, entry) in todayLive) {
                     liveObj.put(
                         pkg,
                         JSObject().apply {
-                            put("label", triple.first)
-                            put("minutes", triple.second)
-                            put("isLive", triple.third)
+                            put("label", entry.label)
+                            put("minutes", entry.minutes)
+                            put("usedPassMinutes", entry.usedPassMinutes)
+                            put("isLive", entry.isLive)
                         }
                     )
                 }

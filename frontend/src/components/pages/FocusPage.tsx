@@ -18,7 +18,9 @@ import {
   X, 
   ArrowLeft, 
   Flame, 
-  ShieldAlert, 
+  Shield,
+  ShieldAlert,
+  ShieldCheck, 
   Target, 
   Lock, 
   Coffee, 
@@ -1343,7 +1345,7 @@ export default function FocusPage() {
                 </p>
               </div>
 
-              {/* Right Controls: Social Media Blocker Button + [ Focus ] [ Timer ] */}
+              {/* Right Controls: Distraction Blocker entry + [ Focus ] [ Timer ] */}
               <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
                 <button
                   type="button"
@@ -1351,16 +1353,21 @@ export default function FocusPage() {
                     setOpenBlockerSetupOnMount(false);
                     setShowBlockerSettings(true);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer bg-[#F7FAFE] hover:bg-[#EAF1FB] border-[#DCE5F0] text-[#223A5E] dark:bg-white/[0.05] dark:hover:bg-white/[0.09] dark:border-white/10 dark:text-slate-100"
+                  aria-label={blockerS.pageTitle}
+                  className="inline-flex items-center gap-2 h-[38px] min-h-[38px] px-3.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer bg-[var(--color-surface-hover)] hover:bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-foreground)]"
                 >
+                  {blocker.isBlockerHealthy ? (
+                    <ShieldCheck className="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                  ) : (
+                    <Shield className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
+                  )}
+                  <span className="whitespace-nowrap">{blockerS.pageTitle}</span>
                   {blocker.isBlockerHealthy && (
                     <span
                       aria-hidden="true"
                       className="w-2 h-2 rounded-full bg-[var(--color-success)] shrink-0"
                     />
                   )}
-                  <span>{blockerS.pageTitle}</span>
-                  <ChevronRight className="w-3.5 h-3.5 opacity-75 shrink-0" />
                 </button>
 
                 {/* Smooth Morphing Mode Toggle: [ Focus ] [ Timer ] */}

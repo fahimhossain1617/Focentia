@@ -1,21 +1,27 @@
 import type { AggregatedSocialSummary } from "./types";
 
 /**
- * Pure, reusable Social Habit Score module.
- * All thresholds and weights live in this single constant object so the score
- * can later be displayed directly inside the Home Dashboard Performance section
- * with zero duplication.
+ * Pure, reusable Social Habit Rating module (single source of truth for thresholds).
+ * Daily thresholds based on total Social time (Facebook + Instagram + YouTube + TikTok + Messenger):
+ * - Under 1 hour (< 60m): Low
+ * - 1 to 2.5 hours (60m .. <150m): Moderate
+ * - 2.5 to 4 hours (150m .. <240m): High
+ * - 4 hours and above (>= 240m): Extreme
+ * Weekly and Monthly reuse the exact same scale on the daily average.
  */
 export const SOCIAL_HABIT_SCORE_CONFIG = {
-  MAX_MINUTES_FOR_FULL_TIME_SCORE: 180,
-  TIME_SCORE_WEIGHT: 60,
-  MAX_OPENS_FOR_FULL_OPEN_SCORE: 40,
-  OPEN_SCORE_WEIGHT: 40,
-  LOW_UPPER_BOUND: 35, // score < 35 -> Low
-  HIGH_LOWER_BOUND: 65, // 35..65 -> Moderate, > 65 -> High
+  LOW_MAX_MINUTES: 60,        // < 1h
+  MODERATE_MAX_MINUTES: 150,  // 1h .. 2.5h
+  HIGH_MAX_MINUTES: 240,      // 2.5h .. 4h
+  EXTREME_FULL_MINUTES: 300,  // 5h reads near-full (~95-100)
+  MAX_CAP_MINUTES: 360,       // 6h = 100
+  SCORE_AT_LOW_MAX: 25,
+  SCORE_AT_MODERATE_MAX: 55,
+  SCORE_AT_HIGH_MAX: 82,
+  SCORE_AT_EXTREME_5H: 95,
 } as const;
 
-export type SocialHabitLevel = "low" | "moderate" | "high";
+export type SocialHabitLevel = "low" | "moderate" | "high" | "extreme";
 
 export interface SocialHabitScoreResult {
   score: number;
@@ -26,45 +32,78 @@ export interface SocialHabitScoreResult {
   dailyAverageOpens: number;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
+function lerp(value: number, inMin: number, inMax: number, outMin: number, outMax: number): number {
+  if (inMax <= inMin) return outMax;
+  const t = Math.min(1, Math.max(0, (value - inMin) / (inMax - inMin)));
+  return outMin + t * (outMax - outMin);
+}
+
+export function getSocialHabitLevel(totalMinutes: number): SocialHabitLevel {
+  const m = Math.max(0, Number.isFinite(totalMinutes) ? totalMinutes : 0);
+  const c = SOCIAL_HABIT_SCORE_CONFIG;
+  if (m < c.LOW_MAX_MINUTES) return "low";
+  if (m < c.MODERATE_MAX_MINUTES) return "moderate";
+  if (m < c.HIGH_MAX_MINUTES) return "high";
+  return "extreme";
 }
 
 /**
- * Computes the Social Habit score (0..100) from daily minutes and daily opens:
- *   timeScore = clamp(totalMinutes / 180, 0, 1) * 60
- *   openScore = clamp(totalOpens / 40, 0, 1) * 40
- *   score = timeScore + openScore
- *   Low < 35, Moderate 35-65, High > 65
+ * Computes the continuous Social Habit score (0..100) from daily social minutes:
+ *   - 0m   -> 0   (Low)
+ *   - 60m  -> 25  (Moderate starts)
+ *   - 150m -> 55  (High starts)
+ *   - 240m -> 82  (Extreme starts)
+ *   - 300m -> 95  (5 hours clearly reads very high)
+ *   - 360m+ -> 100
  */
 export function computeSocialHabitScore(
   totalMinutes: number,
-  totalOpens: number
+  totalOpens: number = 0
 ): SocialHabitScoreResult {
   const safeMinutes = Math.max(0, Number.isFinite(totalMinutes) ? totalMinutes : 0);
   const safeOpens = Math.max(0, Number.isFinite(totalOpens) ? totalOpens : 0);
   const c = SOCIAL_HABIT_SCORE_CONFIG;
 
-  const timeScore =
-    clamp(safeMinutes / c.MAX_MINUTES_FOR_FULL_TIME_SCORE, 0, 1) * c.TIME_SCORE_WEIGHT;
-  const openScore =
-    clamp(safeOpens / c.MAX_OPENS_FOR_FULL_OPEN_SCORE, 0, 1) * c.OPEN_SCORE_WEIGHT;
-  const score = Math.round((timeScore + openScore) * 10) / 10;
-
-  let level: SocialHabitLevel;
-  if (score < c.LOW_UPPER_BOUND) {
-    level = "low";
-  } else if (score <= c.HIGH_LOWER_BOUND) {
-    level = "moderate";
+  let rawScore: number;
+  if (safeMinutes <= 0) {
+    rawScore = 0;
+  } else if (safeMinutes < c.LOW_MAX_MINUTES) {
+    rawScore = lerp(safeMinutes, 0, c.LOW_MAX_MINUTES, 0, c.SCORE_AT_LOW_MAX);
+  } else if (safeMinutes < c.MODERATE_MAX_MINUTES) {
+    rawScore = lerp(
+      safeMinutes,
+      c.LOW_MAX_MINUTES,
+      c.MODERATE_MAX_MINUTES,
+      c.SCORE_AT_LOW_MAX,
+      c.SCORE_AT_MODERATE_MAX
+    );
+  } else if (safeMinutes < c.HIGH_MAX_MINUTES) {
+    rawScore = lerp(
+      safeMinutes,
+      c.MODERATE_MAX_MINUTES,
+      c.HIGH_MAX_MINUTES,
+      c.SCORE_AT_MODERATE_MAX,
+      c.SCORE_AT_HIGH_MAX
+    );
+  } else if (safeMinutes < c.EXTREME_FULL_MINUTES) {
+    rawScore = lerp(
+      safeMinutes,
+      c.HIGH_MAX_MINUTES,
+      c.EXTREME_FULL_MINUTES,
+      c.SCORE_AT_HIGH_MAX,
+      c.SCORE_AT_EXTREME_5H
+    );
   } else {
-    level = "high";
+    rawScore = lerp(safeMinutes, c.EXTREME_FULL_MINUTES, c.MAX_CAP_MINUTES, c.SCORE_AT_EXTREME_5H, 100);
   }
+
+  const score = Math.round(rawScore * 10) / 10;
+  const level = getSocialHabitLevel(safeMinutes);
 
   return {
     score,
-    timeScore: Math.round(timeScore * 10) / 10,
-    openScore: Math.round(openScore * 10) / 10,
+    timeScore: score,
+    openScore: 0,
     level,
     dailyAverageMinutes: Math.round(safeMinutes * 10) / 10,
     dailyAverageOpens: Math.round(safeOpens * 10) / 10,

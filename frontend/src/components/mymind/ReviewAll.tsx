@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { ArrowLeft, Search, X, Trash2, ArrowUpDown, Brain, Lightbulb, PenLine, Inbox } from "lucide-react";
+import { ArrowLeft, X, Trash2, ArrowUpDown, Brain, Lightbulb, PenLine, Inbox } from "lucide-react";
+import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import { matchesSearchQuery } from "../../lib/search/searchMatch";
 import { useAppContext } from "../../context/AppContext";
 import { useTranslation } from "../../hooks/useTranslation";
 import { getThoughtDisplayData } from "../../utils/mindUtils";
@@ -104,11 +106,11 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
 
         // 2. Search query filter
         if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase().trim();
-          const matchTitle = data.title.toLowerCase().includes(q);
-          const matchPreview = data.preview.toLowerCase().includes(q);
-          const matchContent = item.content.toLowerCase().includes(q);
-          const matchCategory = data.categoryLabel.toLowerCase().includes(q);
+          const q = searchQuery.trim();
+          const matchTitle = matchesSearchQuery(data.title, q);
+          const matchPreview = matchesSearchQuery(data.preview, q);
+          const matchContent = matchesSearchQuery(item.content, q);
+          const matchCategory = matchesSearchQuery(data.categoryLabel, q);
 
           if (!matchTitle && !matchPreview && !matchContent && !matchCategory) {
             return false;
@@ -123,6 +125,20 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
         return sortOrder === 'newest' ? timeB - timeA : timeA - timeB;
       });
   }, [state.mindItems, selectedCategory, searchQuery, sortOrder, t, lang]);
+
+  const thoughtSuggestions = useMemo<GlassSearchSuggestion<string>[]>(() => {
+    if (!searchQuery.trim()) return [];
+    return filteredAndSortedThoughts.slice(0, 6).map((item) => {
+      const data = getThoughtDisplayData(item, t, lang);
+      return {
+        id: item.id,
+        title: data.title || data.preview.slice(0, 48) || (lang === "bn" ? "চিন্তা" : "Thought"),
+        subtitle: data.categoryLabel,
+        icon: <Brain className="w-3.5 h-3.5" />,
+        data: item.id,
+      };
+    });
+  }, [filteredAndSortedThoughts, searchQuery, t, lang]);
 
   const displayedThoughts = useMemo(() => {
     return filteredAndSortedThoughts.slice(0, visibleCount);
@@ -151,32 +167,19 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
           </h1>
         </div>
 
-        {/* Right: Search Input & Delete All Action */}
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-64 flex items-center h-9">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 pointer-events-none shrink-0" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setVisibleCount(PAGE_SIZE);
-              }}
-              placeholder={t.myMind.searchPlaceholder || "Search thoughts..."}
-              style={{ paddingLeft: "2.1rem", paddingRight: searchQuery ? "2rem" : "0.85rem" }}
-              className="w-full h-full text-xs rounded-xl border border-slate-200 dark:border-white/10 bg-black/5 dark:bg-white/5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-slate-400 dark:focus:border-white/20 transition-colors shadow-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex items-center justify-center"
-                aria-label="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+        {/* Right: GlassSearch & Delete All Action */}
+        <div className="flex items-center justify-end gap-2 shrink-0">
+          <GlassSearch
+            value={searchQuery}
+            onChange={(next) => {
+              setSearchQuery(next);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            placeholder={t.myMind.searchPlaceholder || "Search thoughts..."}
+            lang={lang}
+            suggestions={thoughtSuggestions}
+            onSelect={(item) => openDetail(item.data)}
+          />
 
           {state.mindItems.length > 0 && (
             <button 

@@ -36,6 +36,7 @@ export function computeSocialSummary(
     instagram: createEmptyPlatformStats(),
     youtube: createEmptyPlatformStats(),
     tiktok: createEmptyPlatformStats(),
+    messenger: createEmptyPlatformStats(),
   };
 
   let otherSocialMediaTimeMs = 0;

@@ -48,6 +48,28 @@
   letter-spacing: normal !important;
 }
 
+.sectionDivider {
+  border: none;
+  border-top: 1px solid var(--color-border-subtle);
+  opacity: 0.7;
+  margin: 24px 0;
+}
+
+.insetHairline {
+  border-top: 1px solid var(--color-border-subtle);
+  opacity: 0.45;
+  margin-left: 4px;
+}
+
+.flatRow {
+  background: transparent;
+  border: none;
+}
+
+.flatRow:active {
+  background: var(--color-surface-hover);
+}
+
 /* Disable press scale/translate/bounce/ripple animations inside Distraction Blocker only */
 .noPressEffect :is(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost),
 .noPressEffect :is(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost):active {

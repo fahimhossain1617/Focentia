@@ -7,7 +7,7 @@ import type { DailyBlockedAppRecord } from "./types";
 
 function areSameBlockedApps(
   existing: DexieBlockedDailyUsage | undefined,
-  nextApps: Record<string, { label: string; minutes: number }>
+  nextApps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>
 ): boolean {
   if (!existing || existing.isDeleted) return false;
   const exApps = existing.apps || {};
@@ -15,9 +15,16 @@ function areSameBlockedApps(
   const nextKeys = Object.keys(nextApps);
   if (exKeys.length !== nextKeys.length) return false;
   for (const key of nextKeys) {
-    const a = exApps[key];
+    const a = exApps[key] as { label: string; minutes: number; usedPassMinutes?: number } | undefined;
     const b = nextApps[key];
-    if (!a || a.minutes !== b.minutes || a.label !== b.label) return false;
+    if (
+      !a ||
+      a.minutes !== b.minutes ||
+      (a.usedPassMinutes ?? 0) !== (b.usedPassMinutes ?? 0) ||
+      a.label !== b.label
+    ) {
+      return false;
+    }
   }
   return true;
 }
@@ -42,12 +49,15 @@ export function mergeBlockedDailyRecords(
       byDate.set(rec.date, agg);
     }
     for (const [pkg, info] of Object.entries(rec.apps || {})) {
-      const mins = Math.max(0, Math.round(Number(info?.minutes) || 0));
-      if (mins <= 0) continue;
+      const typed = info as { label: string; minutes: number; usedPassMinutes?: number };
+      const mins = Math.max(0, Math.round(Number(typed?.minutes) || 0));
+      const usedMins = Math.max(0, Math.round(Number(typed?.usedPassMinutes) || 0));
+      if (mins <= 0 && usedMins <= 0) continue;
       const prev = agg.apps[pkg];
       agg.apps[pkg] = {
-        label: info.label || prev?.label || pkg,
+        label: typed.label || prev?.label || pkg,
         minutes: (prev?.minutes || 0) + mins,
+        usedPassMinutes: (prev?.usedPassMinutes || 0) + usedMins,
       };
     }
   }
@@ -64,7 +74,10 @@ export const blockedTimeStore = {
   async persistAndLoadMerged(
     userId: string | null | undefined,
     isGuest: boolean,
-    nativeDays: Array<{ date: string; apps: Record<string, { label: string; minutes: number }> }>
+    nativeDays: Array<{
+      date: string;
+      apps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>;
+    }>
   ): Promise<DailyBlockedAppRecord[]> {
     const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : "guest";
     const deviceId = getDeviceId();
@@ -74,13 +87,15 @@ export const blockedTimeStore = {
 
     for (const day of nativeDays) {
       if (!day?.date || day.date < cutoffDate) continue;
-      const cleanApps: Record<string, { label: string; minutes: number }> = {};
+      const cleanApps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }> = {};
       for (const [pkg, info] of Object.entries(day.apps || {})) {
         const mins = Math.max(0, Math.round(Number(info?.minutes) || 0));
-        if (mins > 0) {
+        const usedMins = Math.max(0, Math.round(Number(info?.usedPassMinutes) || 0));
+        if (mins > 0 || usedMins > 0) {
           cleanApps[pkg] = {
             label: String(info.label || pkg).trim().slice(0, 80),
             minutes: mins,
+            ...(usedMins > 0 ? { usedPassMinutes: usedMins } : {}),
           };
         }
       }

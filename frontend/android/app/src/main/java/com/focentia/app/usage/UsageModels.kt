@@ -12,8 +12,9 @@ object SocialPlatformRegistry {
     const val INSTAGRAM = "instagram"
     const val YOUTUBE = "youtube"
     const val TIKTOK = "tiktok"
+    const val MESSENGER = "messenger"
 
-    val ALL_PLATFORMS = listOf(FACEBOOK, INSTAGRAM, YOUTUBE, TIKTOK)
+    val ALL_PLATFORMS = listOf(FACEBOOK, INSTAGRAM, YOUTUBE, TIKTOK, MESSENGER)
 
     val PACKAGE_TO_PLATFORM: Map<String, String> = mapOf(
         "com.facebook.katana" to FACEBOOK,
@@ -22,6 +23,8 @@ object SocialPlatformRegistry {
         "com.google.android.youtube" to YOUTUBE,
         "com.zhiliaoapp.musically" to TIKTOK,
         "com.ss.android.ugc.trill" to TIKTOK,
+        "com.facebook.orca" to MESSENGER,
+        "com.facebook.mlite" to MESSENGER,
     )
 
     /**
@@ -36,8 +39,6 @@ object SocialPlatformRegistry {
         "com.pinterest",
         "com.linkedin.android",
         "com.instagram.barcelona", // Threads
-        "com.facebook.orca",       // Messenger
-        "com.facebook.mlite",      // Messenger Lite
         "com.whatsapp",
         "com.whatsapp.w4b",
         "org.telegram.messenger",
@@ -61,6 +62,7 @@ object SocialPlatformRegistry {
         INSTAGRAM -> "INSTA"
         YOUTUBE -> "YT"
         TIKTOK -> "TIK"
+        MESSENGER -> "MSG"
         else -> ""
     }
 
@@ -69,6 +71,7 @@ object SocialPlatformRegistry {
         INSTAGRAM -> "Instagram"
         YOUTUBE -> "YouTube"
         TIKTOK -> "TikTok"
+        MESSENGER -> "Messenger"
         else -> platform
     }
 
@@ -77,6 +80,7 @@ object SocialPlatformRegistry {
         INSTAGRAM -> "ইনস্টাগ্রাম"
         YOUTUBE -> "ইউটিউব"
         TIKTOK -> "টিকটক"
+        MESSENGER -> "মেসেঞ্জার"
         else -> platform
     }
 }

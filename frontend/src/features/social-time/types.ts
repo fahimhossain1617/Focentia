@@ -1,10 +1,11 @@
-export type SocialPlatformKey = "facebook" | "instagram" | "youtube" | "tiktok";
+export type SocialPlatformKey = "facebook" | "instagram" | "youtube" | "tiktok" | "messenger";
 
 export const SOCIAL_PLATFORM_KEYS: SocialPlatformKey[] = [
   "facebook",
   "instagram",
   "youtube",
   "tiktok",
+  "messenger",
 ];
 
 export interface PlatformDailyStats {
@@ -64,6 +65,7 @@ export function createDefaultSocialTimeSettings(): SocialTimeSettings {
       instagram: true,
       youtube: true,
       tiktok: true,
+      messenger: true,
     },
     notchTipsEnabled: true,
     waterReminderEnabled: true,

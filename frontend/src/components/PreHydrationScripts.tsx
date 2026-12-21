@@ -112,8 +112,12 @@ export default function PreHydrationScripts() {
     }
 
     var isBackForward = (navType === 'back_forward');
+    var alreadyLaunched = false;
+    try {
+      alreadyLaunched = sessionStorage.getItem('ff_launch') === '1';
+    } catch(e) {}
 
-    if (!isBackForward) {
+    if (!isBackForward && !alreadyLaunched) {
       document.documentElement.classList.add('ff-launch');
       try {
         sessionStorage.setItem('ff_launch', '1');

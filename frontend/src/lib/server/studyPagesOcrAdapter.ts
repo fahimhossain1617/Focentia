@@ -14,10 +14,13 @@ import {
 } from "../../features/study-pages/latexValidation";
 import type {
   BlockHighlightColor,
+  StructuredAlignment,
   StructuredBlock,
   StructuredBlockType,
+  StructuredEmphasis,
   StructuredPage,
   StructuredRun,
+  StructuredSpacing,
 } from "../../features/study-pages/types";
 
 export type OcrProviderName =
@@ -165,18 +168,39 @@ const BLOCK_SCHEMA: Schema = {
     type: {
       type: Type.STRING,
       enum: [
+        "title",
         "heading",
         "paragraph",
         "listItem",
+        "numbered",
+        "bullet",
         "math",
+        "equation",
+        "answerLine",
+        "label",
+        "caption",
         "note",
         "callout",
         "table",
         "figure",
+        "diagram",
         "crop",
       ],
     },
     level: { type: Type.INTEGER },
+    alignment: { type: Type.STRING, enum: ["left", "center", "right"] },
+    indentLevel: { type: Type.INTEGER },
+    listMarker: { type: Type.STRING },
+    listNumber: { type: Type.INTEGER },
+    emphasis: {
+      type: Type.OBJECT,
+      properties: {
+        bold: { type: Type.BOOLEAN },
+        underline: { type: Type.BOOLEAN },
+      },
+    },
+    spacingBefore: { type: Type.STRING, enum: ["small", "medium", "large"] },
+    spacingAfter: { type: Type.STRING, enum: ["small", "medium", "large"] },
     label: { type: Type.STRING },
     runs: {
       type: Type.ARRAY,
@@ -230,16 +254,27 @@ const REPAIR_LATEX_SCHEMA: Schema = {
 // ── Pure Schema Normalization (ZERO regex over latex or value!) ───────────────
 
 const VALID_TYPES = new Set<StructuredBlockType>([
+  "title",
   "heading",
   "paragraph",
   "listItem",
+  "numbered",
+  "bullet",
   "math",
+  "equation",
+  "answerLine",
+  "label",
+  "caption",
   "note",
   "callout",
   "table",
   "figure",
+  "diagram",
   "crop",
 ]);
+
+const VALID_ALIGNMENTS = new Set<StructuredAlignment>(["left", "center", "right"]);
+const VALID_SPACINGS = new Set<StructuredSpacing>(["small", "medium", "large"]);
 
 const VALID_HIGHLIGHTS = new Set<BlockHighlightColor>([
   "none",
@@ -293,7 +328,20 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     if (!item || typeof item !== "object") return;
     const b = item as Record<string, unknown>;
     const rawType = typeof b.type === "string" ? (b.type as StructuredBlockType) : "paragraph";
-    const type: StructuredBlockType = VALID_TYPES.has(rawType) ? rawType : "paragraph";
+    // Normalize alias types onto canonical renderer types while preserving intent
+    let type: StructuredBlockType = VALID_TYPES.has(rawType) ? rawType : "paragraph";
+    let inferredLevel: 1 | 2 | 3 | undefined;
+    if (type === "title") {
+      type = "heading";
+      inferredLevel = 1;
+    } else if (type === "equation") {
+      type = "math";
+    } else if (type === "diagram") {
+      type = "figure";
+    } else if (type === "numbered" || type === "bullet") {
+      type = "listItem";
+    }
+
     const highlight: BlockHighlightColor =
       typeof b.highlight === "string" && VALID_HIGHLIGHTS.has(b.highlight as BlockHighlightColor)
         ? (b.highlight as BlockHighlightColor)
@@ -304,12 +352,70 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
       typeof b.label === "string" && b.label.trim()
         ? b.label.trim().normalize("NFC")
         : undefined;
+    const rawAlignment = typeof b.alignment === "string" ? b.alignment.toLowerCase() : "";
+    const alignment: StructuredAlignment | undefined = VALID_ALIGNMENTS.has(
+      rawAlignment as StructuredAlignment
+    )
+      ? (rawAlignment as StructuredAlignment)
+      : type === "math" || type === "caption"
+      ? "center"
+      : "left";
+
+    const rawIndent = Number(b.indentLevel);
+    const indentLevel =
+      Number.isFinite(rawIndent) && rawIndent >= 0
+        ? Math.min(4, Math.floor(rawIndent))
+        : undefined;
+
+    const listMarker =
+      typeof b.listMarker === "string" && b.listMarker.trim()
+        ? b.listMarker.trim().normalize("NFC")
+        : undefined;
+    const rawListNum = Number(b.listNumber);
+    const listNumber =
+      Number.isFinite(rawListNum) && rawListNum > 0 ? Math.floor(rawListNum) : undefined;
+
+    let emphasis: StructuredEmphasis | undefined;
+    if (b.emphasis && typeof b.emphasis === "object") {
+      const em = b.emphasis as Record<string, unknown>;
+      const bold = typeof em.bold === "boolean" ? em.bold : undefined;
+      const underline = typeof em.underline === "boolean" ? em.underline : undefined;
+      if (bold !== undefined || underline !== undefined) {
+        emphasis = { bold, underline };
+      }
+    }
+
+    const rawBefore = typeof b.spacingBefore === "string" ? b.spacingBefore.toLowerCase() : "";
+    const spacingBefore: StructuredSpacing | undefined = VALID_SPACINGS.has(
+      rawBefore as StructuredSpacing
+    )
+      ? (rawBefore as StructuredSpacing)
+      : undefined;
+
+    const rawAfter = typeof b.spacingAfter === "string" ? b.spacingAfter.toLowerCase() : "";
+    const spacingAfter: StructuredSpacing | undefined = VALID_SPACINGS.has(
+      rawAfter as StructuredSpacing
+    )
+      ? (rawAfter as StructuredSpacing)
+      : undefined;
+
     const id = `blk_${idx}_${type}`;
 
     if (type === "math") {
       const latex = typeof b.latex === "string" ? b.latex.trim() : "";
       if (!latex) return;
-      blocks.push({ id, type: "math", latex, boxed, highlight, label, bbox });
+      blocks.push({
+        id,
+        type: "math",
+        latex,
+        boxed,
+        highlight,
+        label,
+        bbox,
+        alignment,
+        spacingBefore,
+        spacingAfter,
+      });
       return;
     }
 
@@ -319,7 +425,16 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
         type === "figure" && typeof b.caption === "string" && b.caption.trim()
           ? b.caption.trim().normalize("NFC")
           : undefined;
-      blocks.push({ id, type, bbox, caption, highlight });
+      blocks.push({
+        id,
+        type,
+        bbox,
+        caption,
+        highlight,
+        alignment: alignment || "center",
+        spacingBefore,
+        spacingAfter,
+      });
       return;
     }
 
@@ -329,22 +444,50 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
         .filter((r): r is unknown[] => Array.isArray(r))
         .map((r) => r.map((cell) => normalizeRuns(cell)));
       if (rows.length === 0) return;
-      blocks.push({ id, type: "table", rows, highlight, boxed, bbox });
+      blocks.push({
+        id,
+        type: "table",
+        rows,
+        highlight,
+        boxed,
+        bbox,
+        alignment,
+        spacingBefore,
+        spacingAfter,
+      });
       return;
     }
 
     const runs = normalizeRuns(b.runs);
-    if (runs.length === 0 && !label) return;
+    if (runs.length === 0 && !label && !listMarker) {
+      // Malformed block fallback: safely skip empty block instead of failing the page
+      return;
+    }
 
     const levelNum = Number(b.level);
     const level: 1 | 2 | 3 | undefined =
       type === "heading"
-        ? levelNum === 1 || levelNum === 2 || levelNum === 3
-          ? levelNum
-          : 2
+        ? inferredLevel ??
+          (levelNum === 1 || levelNum === 2 || levelNum === 3 ? levelNum : 2)
         : undefined;
 
-    blocks.push({ id, type, level, label, runs, boxed, highlight, bbox });
+    blocks.push({
+      id,
+      type,
+      level,
+      label: label ?? listMarker,
+      listMarker: listMarker ?? (type === "listItem" ? label : undefined),
+      listNumber,
+      indentLevel,
+      alignment,
+      emphasis,
+      spacingBefore,
+      spacingAfter,
+      runs,
+      boxed,
+      highlight,
+      bbox,
+    });
   });
 
   return { pageLanguage, blocks };

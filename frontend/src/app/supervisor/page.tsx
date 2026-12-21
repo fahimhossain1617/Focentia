@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { fetchBackend } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { useAppContext } from "@/context/AppContext";
+import GlassSearch from "@/components/ui/GlassSearch";
 
 import { 
   Shield, 
@@ -498,14 +499,12 @@ export default function SupervisorPortal() {
 
             {/* Search and Filters */}
             <div className="p-4 border-b border-[var(--color-border)] space-y-3">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-                <input
-                  type="text"
-                  placeholder="Search ticket #, subject, sender..."
+              <div className="flex justify-end">
+                <GlassSearch
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] focus:outline-none focus:border-primary"
+                  onChange={setSearchQuery}
+                  placeholder="Search ticket #, subject, sender..."
+                  hideSuggestions
                 />
               </div>
 
@@ -803,14 +802,12 @@ export default function SupervisorPortal() {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-              <input
-                type="text"
-                placeholder="Search user name, email, phone..."
+            <div className="flex justify-end shrink-0">
+              <GlassSearch
                 value={userSearchQuery}
-                onChange={(e) => setUserSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] focus:outline-none focus:border-primary"
+                onChange={setUserSearchQuery}
+                placeholder="Search user name, email, phone..."
+                hideSuggestions
               />
             </div>
           </div>
@@ -932,14 +929,12 @@ export default function SupervisorPortal() {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-              <input
-                type="text"
-                placeholder="Search reviews or feedback..."
+            <div className="flex justify-end shrink-0">
+              <GlassSearch
                 value={reviewSearchQuery}
-                onChange={(e) => setReviewSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] focus:outline-none focus:border-primary"
+                onChange={setReviewSearchQuery}
+                placeholder="Search reviews or feedback..."
+                hideSuggestions
               />
             </div>
           </div>

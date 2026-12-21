@@ -35,15 +35,31 @@ export interface StudyNoteRecord {
 }
 
 export type StructuredBlockType =
+  | "title"
   | "heading"
   | "paragraph"
   | "listItem"
+  | "numbered"
+  | "bullet"
   | "math"
+  | "equation"
+  | "answerLine"
+  | "label"
+  | "caption"
   | "note"
   | "callout"
   | "table"
   | "figure"
+  | "diagram"
   | "crop";
+
+export type StructuredAlignment = "left" | "center" | "right";
+export type StructuredSpacing = "small" | "medium" | "large";
+
+export interface StructuredEmphasis {
+  bold?: boolean;
+  underline?: boolean;
+}
 
 export type BlockHighlightColor =
   | "none"
@@ -65,6 +81,20 @@ export interface StructuredBlock {
   type: StructuredBlockType;
   /** Heading level 1..3 (heading only). */
   level?: 1 | 2 | 3;
+  /** Horizontal alignment decided by Gemini from original ink position on the page. */
+  alignment?: StructuredAlignment;
+  /** Nesting / indent level (0 = margin, 1..4 = nested steps). */
+  indentLevel?: number;
+  /** Exact marker string for list items (e.g. "1.", "2.", "a)", "•"). */
+  listMarker?: string;
+  /** Numeric index for numbered list items when applicable. */
+  listNumber?: number;
+  /** Optional text emphasis decided by Gemini. */
+  emphasis?: StructuredEmphasis;
+  /** Vertical spacing before this block. */
+  spacingBefore?: StructuredSpacing;
+  /** Vertical spacing after this block. */
+  spacingAfter?: StructuredSpacing;
   /** Exact label as written: "Q1)", "(a)", "1.", circled number, etc. */
   label?: string;
   /** Inline runs in reading order (heading, paragraph, listItem, note, callout). */

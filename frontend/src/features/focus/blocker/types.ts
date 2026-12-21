@@ -89,8 +89,9 @@ export function createDefaultBlockerConfig(): BlockerConfig {
     focusApps: [],
     alwaysApps: [],
     schedules: [],
-    unblockDuringBreaks: false,
-    strictMode: false,
+    // Forced permanently on (More Options UI removed per owner decision; keys retained for compatibility).
+    unblockDuringBreaks: true,
+    strictMode: true,
     language: "en",
     theme: { ...DEFAULT_LIGHT_BLOCK_THEME },
   };
@@ -175,15 +176,10 @@ export function sanitizeBlockerConfig(raw: unknown): BlockerConfig {
       ? (obj.unlock as Record<string, unknown>)
       : null;
 
-  const strictMode =
-    typeof obj.strictMode === "boolean"
-      ? obj.strictMode
-      : typeof legacyUnlock?.strict === "boolean"
-      ? legacyUnlock.strict
-      : false;
-
-  const unblockDuringBreaks =
-    typeof obj.unblockDuringBreaks === "boolean" ? obj.unblockDuringBreaks : false;
+  // Forced permanently on (More Options UI removed per owner decision).
+  // Stored keys are preserved silently so existing users do not lose their configuration.
+  const strictMode = true;
+  const unblockDuringBreaks = true;
 
   const schedules: BlockSchedule[] = [];
   if (Array.isArray(obj.schedules)) {

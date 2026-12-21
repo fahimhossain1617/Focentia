@@ -52,6 +52,7 @@ import {
 } from "./scanEnhancer";
 import { cropFigureFromCleanCanvas, type NormalizedBbox } from "./figureCropper";
 import { debugLogOcrStage } from "./latexValidation";
+import AnimatedOverflowMenu from "./AnimatedOverflowMenu";
 import CaptureReviewModal from "./CaptureReviewModal";
 import FullscreenPageReader from "./FullscreenPageReader";
 import PageParticleLoader from "./PageParticleLoader";
@@ -918,14 +919,14 @@ export default function StudyPageViewer({
         onChange={handleWebFileInput}
       />
 
-      {/* ── NOTE HEADER: Back arrow | Note name | Anchored ⋮ menu aligned slightly higher ── */}
+      {/* ── NOTE HEADER: Back arrow | Note name | Smooth ⋮ menu (44dp touch targets) ── */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <button
             type="button"
             onClick={onBack}
             aria-label={isBn ? "ফিরে যান" : "Back"}
-            className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-full text-foreground/75 hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
@@ -936,15 +937,15 @@ export default function StudyPageViewer({
               setRenameDraft(note.title);
               setIsRenameSheetOpen(true);
             }}
-            className="min-w-0 text-left truncate text-lg font-bold text-foreground hover:opacity-80 cursor-pointer"
+            className="min-w-0 text-left truncate text-lg font-bold tracking-tight text-foreground hover:opacity-80 cursor-pointer"
             title={isBn ? "নাম বদলাতে ট্যাপ করুন" : "Tap to rename"}
           >
             {note.title}
           </button>
         </div>
 
-        {/* Three-dot "⋮" button + compact anchored popup (NOT a bottom sheet) */}
-        <div ref={menuAnchorRef} className="relative shrink-0 -mt-1">
+        {/* Three-dot "⋮" button + smooth anchored popover */}
+        <div ref={menuAnchorRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -953,17 +954,13 @@ export default function StudyPageViewer({
             }}
             aria-label={isBn ? "মেনু" : "More options"}
             aria-expanded={isMenuOpen}
-            className="inline-flex items-center justify-center w-9 h-9 -mr-1 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-11 h-11 -mr-1.5 rounded-full text-foreground/75 hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
           >
             <MoreVertical className="w-5 h-5" />
           </button>
 
-          {/* Compact Anchored 3-Dot Popup Menu */}
-          {isMenuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 top-full mt-1 z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-0.5"
-            >
+          {/* Compact Animated 3-Dot Popup Menu */}
+          <AnimatedOverflowMenu open={isMenuOpen} className="w-56 space-y-0.5">
               {/* 1. Print (Problem 6: direct print / save as PDF bottom sheet) */}
               <button
                 type="button"
@@ -1051,16 +1048,15 @@ export default function StudyPageViewer({
                   <span>{isBn ? "নোট মুছুন" : "Delete note"}</span>
                 </button>
               )}
-            </div>
-          )}
+          </AnimatedOverflowMenu>
 
           {/* Secondary Compact Popup next to 3-dot menu: "This page only" vs "All pages" */}
-          {isMenuOpen && isAiScopeMenuOpen && pages.length > 0 && (
-            <div
-              role="dialog"
-              aria-label={isBn ? "কোন পৃষ্ঠা রূপান্তর করবেন?" : "Choose pages to convert"}
-              className="absolute right-0 sm:right-[14.5rem] top-[calc(100%+12.5rem)] sm:top-[calc(100%+6.5rem)] z-50 w-56 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 shadow-xl space-y-2"
-            >
+          <AnimatedOverflowMenu
+            open={isMenuOpen && isAiScopeMenuOpen && pages.length > 0}
+            role="dialog"
+            ariaLabel={isBn ? "কোন পৃষ্ঠা রূপান্তর করবেন?" : "Choose pages to convert"}
+            className="sm:right-[14.5rem] top-[calc(100%+12.5rem)] sm:top-[calc(100%+6.5rem)] w-56 p-2.5 space-y-2"
+          >
               <p className="text-[11px] font-semibold text-muted-foreground px-1">
                 {isBn ? "AI টাইপড ভার্সন" : "Make typed version (AI)"}
               </p>
@@ -1113,8 +1109,7 @@ export default function StudyPageViewer({
                   {pages.length}
                 </span>
               </button>
-            </div>
-          )}
+          </AnimatedOverflowMenu>
         </div>
       </div>
 
@@ -1154,7 +1149,13 @@ export default function StudyPageViewer({
               <motion.div
                 key={page.id}
                 layout
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.2,
+                  delay: Math.min(idx * 0.025, 0.2),
+                  ease: [0.22, 1, 0.36, 1],
+                }}
                 role="button"
                 tabIndex={0}
                 onClick={() => setReaderState({ index: idx, openEdit: false })}
@@ -1164,7 +1165,7 @@ export default function StudyPageViewer({
                     setReaderState({ index: idx, openEdit: false });
                   }
                 }}
-                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-white dark:bg-[#111827] border border-[var(--color-border)] transition-colors cursor-pointer active:scale-[0.985] text-left"
+                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--color-surface)] border border-[var(--color-border)]/80 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-transform duration-150 cursor-pointer active:scale-[0.985] text-left"
               >
                 <div
                   className={`w-full h-full transition-opacity duration-250 ${
@@ -1244,14 +1245,14 @@ export default function StudyPageViewer({
             );
           })}
 
-          {/* Last tile: dashed "+" tile to add a page */}
+          {/* Last tile: elegant dashed "+" tile matching thumbnails */}
           <button
             type="button"
             onClick={openAddSheet}
             aria-label={isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}
-            className="aspect-[210/297] w-full rounded-xl border-2 border-dashed border-slate-300 dark:border-white/15 hover:border-blue-500/60 hover:bg-blue-500/[0.04] flex flex-col items-center justify-center gap-1.5 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer active:scale-[0.98]"
+            className="aspect-[210/297] w-full rounded-[16px] border-2 border-dashed border-[var(--color-border)] hover:border-blue-500/50 bg-[var(--color-surface)]/40 hover:bg-blue-500/[0.04] flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer active:scale-[0.98]"
           >
-            <Plus className="w-6 h-6" strokeWidth={2} />
+            <Plus className="w-6 h-6" strokeWidth={1.8} />
             <span className="text-xs font-medium">
               {isBn ? "পৃষ্ঠা যোগ" : "Add page"}
             </span>

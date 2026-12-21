@@ -3585,6 +3585,32 @@ class NotchOverlayManager(
         }
     }
 
+    /**
+     * Enqueues a short, friendly Glory notch message for an Always Block 5-minute pass
+     * (pass start countdown, 2m/1m warnings, and polite goodbye) using the existing queue.
+     * Does not modify Side Notch layout or notch settings.
+     */
+    fun showTempPassNotice(
+        id: String,
+        message: String,
+        mood: NotchGloryMood = NotchGloryMood.CARING,
+        category: NotchMessageQueue.Category = NotchMessageQueue.Category.WARNING,
+        durationMs: Long = 5000L,
+    ) {
+        val nowWallMs = System.currentTimeMillis()
+        enqueueCentralMessage(
+            id = id,
+            message = message,
+            mood = mood,
+            durationMs = durationMs,
+            nowWallMs = nowWallMs,
+            priority = NotchMessageQueue.Priority.HIGH,
+            category = category,
+            requiredContextTag = null,
+            isWater = false,
+        )
+    }
+
     private fun enqueueCentralMessage(
         id: String,
         message: String?,

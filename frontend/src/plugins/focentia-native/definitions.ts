@@ -119,12 +119,15 @@ export interface SaveStudyPdfResult {
 
 export interface BlockedTimeDayRecord {
   date: string;
-  apps: Record<string, { label: string; minutes: number }>;
+  apps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>;
 }
 
 export interface BlockedTimeUsageResult {
   days: BlockedTimeDayRecord[];
-  todayLive: Record<string, { label: string; minutes: number; isLive: boolean }>;
+  todayLive: Record<
+    string,
+    { label: string; minutes: number; usedPassMinutes?: number; isLive: boolean }
+  >;
 }
 
 export interface FocentiaNativePlugin {

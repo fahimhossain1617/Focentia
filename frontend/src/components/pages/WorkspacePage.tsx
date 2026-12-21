@@ -4,9 +4,11 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useAppContext } from "../../context/AppContext";
 import type { Note, NoteBlock } from "../../types";
 import EmptyState from "../ui/EmptyState";
+import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
 import NoteCard from "../workspace/NoteCard";
 import NoteEditorView from "./NoteEditorView";
-import { Plus, Search, Filter, X } from "lucide-react";
+import { Plus, FileText } from "lucide-react";
+import { matchesSearchQuery } from "../../lib/search/searchMatch";
 
 
 import { useSubViewBack } from "../../hooks/useSubViewBack";
@@ -155,7 +157,7 @@ export default function WorkspacePage() {
 
   // Filter notes based on search & category and sort recent-first
   const filteredNotes = useMemo(() => {
-    const query = (searchQuery || "").toLowerCase().trim();
+    const query = (searchQuery || "").trim();
     const list = (state.notes || []).filter(note => {
       if (!note) return false;
       // Category filter
@@ -164,18 +166,15 @@ export default function WorkspacePage() {
       }
       // Search query filter
       if (!query) return true;
-      const noteTitle = typeof note.title === "string" ? note.title.toLowerCase() : "";
-      if (noteTitle.includes(query)) return true;
-      const noteCat = typeof note.category === "string" ? note.category.toLowerCase() : "";
-      if (noteCat.includes(query)) return true;
+      if (matchesSearchQuery(note.title, query)) return true;
+      if (matchesSearchQuery(note.category, query)) return true;
       const blocks = Array.isArray(note.blocks) ? note.blocks : [];
       return blocks.some(b => {
         if (!b) return false;
-        const content = typeof b.content === "string" ? b.content.toLowerCase() : "";
-        if (content.includes(query)) return true;
-        if (typeof b.fileName === "string" && b.fileName.toLowerCase().includes(query)) return true;
-        if (typeof b.caption === "string" && b.caption.toLowerCase().includes(query)) return true;
-        if (typeof b.linkTitle === "string" && b.linkTitle.toLowerCase().includes(query)) return true;
+        if (matchesSearchQuery(b.content, query)) return true;
+        if (matchesSearchQuery(b.fileName, query)) return true;
+        if (matchesSearchQuery(b.caption, query)) return true;
+        if (matchesSearchQuery(b.linkTitle, query)) return true;
         return false;
       });
     });
@@ -187,6 +186,24 @@ export default function WorkspacePage() {
       return (a?.id || 0) - (b?.id || 0);
     });
   }, [state.notes, searchQuery, selectedCategory]);
+
+  const noteSuggestions = useMemo<GlassSearchSuggestion<Note>[]>(() => {
+    if (!searchQuery.trim()) return [];
+    return filteredNotes.slice(0, 6).map((note) => {
+      const title = note.title?.trim() || (isBn ? "শিরোনামহীন নোট" : "Untitled note");
+      const firstFile = (note.blocks || []).find((b) => b?.fileName)?.fileName;
+      const subtitle = firstFile
+        ? `${note.category || "Personal"} · ${firstFile}`
+        : note.category || "Personal";
+      return {
+        id: String(note.id),
+        title,
+        subtitle,
+        icon: <FileText className="w-3.5 h-3.5" />,
+        data: note,
+      };
+    });
+  }, [filteredNotes, searchQuery, isBn]);
 
   if (view === 'editor') {
     return (
@@ -236,28 +253,15 @@ export default function WorkspacePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-60 md:w-64 flex items-center h-9 sm:h-10">
-            <Search className="w-4 h-4 text-muted-foreground/70 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none shrink-0" />
-            <input 
-              type="text" 
-              placeholder={isBn ? "নোট অথবা ফাইল খুঁজুন..." : "Search notes or files..."} 
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ paddingLeft: '2.25rem', paddingRight: searchQuery ? '2rem' : '0.85rem' }}
-              className="w-full h-full text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-black/5 dark:bg-white/5 text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-slate-400 dark:focus:border-white/20 transition-colors shadow-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex items-center justify-center"
-                aria-label="Clear search"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+        <div className="flex items-center justify-end gap-2.5 shrink-0">
+          <GlassSearch
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder={isBn ? "নোট অথবা ফাইল খুঁজুন..." : "Search notes or files..."}
+            lang={isBn ? "bn" : "en"}
+            suggestions={noteSuggestions}
+            onSelect={(item) => openEditNote(item.data)}
+          />
           <button
             type="button"
             onClick={openNewNote}

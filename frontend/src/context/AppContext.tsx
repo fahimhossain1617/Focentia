@@ -168,8 +168,18 @@ interface AppContextType {
   deleteActivity: (id: number) => void;
 
   // Toast
-  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
-  toasts: { id: string; message: string; type: string }[];
+  showToast: (
+    message: string,
+    type?: 'success' | 'error' | 'info',
+    options?: { durationMs?: number; action?: { label: string; onClick: () => void } }
+  ) => void;
+  toasts: {
+    id: string;
+    message: string;
+    type: string;
+    durationMs?: number;
+    action?: { label: string; onClick: () => void };
+  }[];
 
   // Learning Hub
   addLearningFolder: (name: string) => string;
@@ -199,7 +209,7 @@ interface AppContextType {
     sourceDateStr: string;
     destinationDateStr: string;
     skipDuplicates?: boolean;
-  }) => { copiedCount: number; skippedCount: number };
+  }) => { copiedCount: number; skippedCount: number; createdTaskIds: number[]; createdBlockIds: string[] };
 
   // Review System Meaningful Action Tracking
   trackMeaningfulAction: (actionType: string) => void;
@@ -271,7 +281,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isOnline, setIsOnline] = useState<boolean>(() => {
     return connectivityService.isOnline();
   });
-  const [toasts, setToasts] = useState<{ id: string; message: string; type: string }[]>([]);
+  const [toasts, setToasts] = useState<{
+    id: string;
+    message: string;
+    type: string;
+    durationMs?: number;
+    action?: { label: string; onClick: () => void };
+  }[]>([]);
   const stateRef = useRef<AppState>(state);
 
   useEffect(() => {
@@ -803,31 +819,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const recentToastsRef = useRef<Map<string, number>>(new Map());
 
-  const showToast = useCallback((message: string, type: string = 'success') => {
+  const showToast = useCallback((
+    message: string,
+    type: string = 'success',
+    options?: { durationMs?: number; action?: { label: string; onClick: () => void } }
+  ) => {
     if (!message || !message.trim()) return;
     const cleanMsg = message.trim();
     const now = Date.now();
+    const durationMs = options?.durationMs ?? 2800;
 
     // Deduplication within 2.5s: prevent rapid duplicate toasts from firing across components
     const lastShown = recentToastsRef.current.get(cleanMsg);
-    if (lastShown && now - lastShown < 2500) {
+    if (!options?.action && lastShown && now - lastShown < 2500) {
       return;
     }
     recentToastsRef.current.set(cleanMsg, now);
 
     const id = generateId();
+    const wrappedAction = options?.action
+      ? {
+          label: options.action.label,
+          onClick: () => {
+            try {
+              options.action?.onClick();
+            } finally {
+              setToasts((prev) => prev.filter((t) => t.id !== id));
+              recentToastsRef.current.delete(cleanMsg);
+            }
+          },
+        }
+      : undefined;
+
     setToasts((prev) => {
       // Remove any existing toast with the exact same message
       const withoutDup = prev.filter((t) => t.message.trim() !== cleanMsg);
       // Keep at most 1 previous toast so at most 2 exist on screen
       const truncated = withoutDup.slice(-1);
-      return [...truncated, { id, message: cleanMsg, type }];
+      return [...truncated, { id, message: cleanMsg, type, durationMs, action: wrappedAction }];
     });
 
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
       recentToastsRef.current.delete(cleanMsg);
-    }, 2800);
+    }, durationMs);
   }, []);
 
   // ==================== Service Worker & Push Navigation Synchronization ====================
@@ -1492,118 +1527,118 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     sourceDateStr: string;
     destinationDateStr: string;
     skipDuplicates?: boolean;
-  }): { copiedCount: number; skippedCount: number } => {
+  }): { copiedCount: number; skippedCount: number; createdTaskIds: number[]; createdBlockIds: string[] } => {
     const { taskIds, sourceDateStr, destinationDateStr, skipDuplicates = true } = params;
+
+    if (!taskIds || taskIds.length === 0 || !destinationDateStr) {
+      return { copiedCount: 0, skippedCount: 0, createdTaskIds: [], createdBlockIds: [] };
+    }
+
+    const prev = stateRef.current;
+    const sourceTasks = (prev.tasks || []).filter((t) => taskIds.some((id) => String(id) === String(t.id)));
+    const sourceBlocks = (prev.timeBlocks || []).filter((b) => b.date === sourceDateStr);
+
+    const destinationExistingTasks = (prev.tasks || []).filter((t) => t.targetDate === destinationDateStr || t.date === destinationDateStr);
+    const destinationExistingBlocks = (prev.timeBlocks || []).filter((b) => b.date === destinationDateStr);
+
+    const newTasksToCreate: Task[] = [];
+    const newBlocksToCreate: TimeBlock[] = [];
     let copiedCount = 0;
     let skippedCount = 0;
 
-    if (!taskIds || taskIds.length === 0 || !destinationDateStr) {
-      return { copiedCount: 0, skippedCount: 0 };
-    }
+    taskIds.forEach((id, index) => {
+      const srcTask = sourceTasks.find((t) => String(t.id) === String(id));
+      const srcBlock = sourceBlocks.find((b) => String(b.taskId) === String(id) || String(b.id) === String(id));
 
-    setState((prev) => {
-      // Find source tasks or timeblocks
-      const sourceTasks = (prev.tasks || []).filter((t) => taskIds.some((id) => String(id) === String(t.id)));
-      const sourceBlocks = (prev.timeBlocks || []).filter((b) => b.date === sourceDateStr);
-      
-      const destinationExistingTasks = (prev.tasks || []).filter((t) => t.targetDate === destinationDateStr || t.date === destinationDateStr);
-      const destinationExistingBlocks = (prev.timeBlocks || []).filter((b) => b.date === destinationDateStr);
+      const taskTitle = (srcTask?.title || srcTask?.name || srcBlock?.label || 'Untitled Task').trim();
+      const startTime = srcTask?.time || srcBlock?.startTime || '10:00';
+      const endTime = srcTask?.endTime || srcBlock?.endTime || '11:00';
+      const category = srcTask?.category || srcBlock?.category || '';
+      const priority = srcTask?.priority || 'medium';
+      const notes = srcTask?.notes || srcTask?.description || '';
+      const reminderEnabled = Boolean(srcTask?.reminderEnabled);
+      const reminderTime = srcTask?.reminderTime;
+      const isBreak = Boolean(srcBlock?.isBreak);
 
-      const newTasksToCreate: Task[] = [];
-      const newBlocksToCreate: TimeBlock[] = [];
-
-      taskIds.forEach((id, index) => {
-        const srcTask = sourceTasks.find((t) => String(t.id) === String(id));
-        const srcBlock = sourceBlocks.find((b) => String(b.taskId) === String(id) || String(b.id) === String(id));
-
-        const taskTitle = (srcTask?.title || srcTask?.name || srcBlock?.label || 'Untitled Task').trim();
-        const startTime = srcTask?.time || srcBlock?.startTime || '10:00';
-        const endTime = srcTask?.endTime || srcBlock?.endTime || '11:00';
-        const category = srcTask?.category || srcBlock?.category || '';
-        const priority = srcTask?.priority || 'medium';
-        const notes = srcTask?.notes || srcTask?.description || '';
-        const reminderEnabled = Boolean(srcTask?.reminderEnabled);
-        const reminderTime = srcTask?.reminderTime;
-        const isBreak = Boolean(srcBlock?.isBreak);
-
-        // Check for duplicate on destination date
-        const isDuplicate = destinationExistingTasks.some((ext) => {
-          const sameTitle = (ext.title || ext.name || '').trim().toLowerCase() === taskTitle.toLowerCase();
-          const sameTime = ext.time === startTime;
-          return sameTitle && sameTime;
-        }) || destinationExistingBlocks.some((exb) => {
-          const sameTitle = (exb.label || '').trim().toLowerCase() === taskTitle.toLowerCase();
-          const sameTime = exb.startTime === startTime;
-          return sameTitle && sameTime;
-        });
-
-        if (isDuplicate && skipDuplicates) {
-          skippedCount++;
-          return;
-        }
-
-        const newTaskId = Date.now() + Math.floor(Math.random() * 100000) + index;
-        const newTask: Task = {
-          id: newTaskId,
-          name: taskTitle,
-          title: taskTitle,
-          description: notes,
-          notes: notes,
-          targetDate: destinationDateStr,
-          date: destinationDateStr,
-          time: startTime,
-          endTime: endTime,
-          priority: priority,
-          estHours: srcTask?.estHours ?? 1,
-          estMinutes: srcTask?.estMinutes ?? 60,
-          status: 'not_started',
-          completed: false,
-          reminderEnabled: reminderEnabled,
-          reminderTime: reminderEnabled ? (reminderTime || startTime) : undefined,
-          category: category,
-          tier: priority === 'urgent' || priority === 'high' ? 'now' : 'next',
-          sourceType: 'custom',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-
-        const newBlock: TimeBlock = {
-          id: generateId(),
-          date: destinationDateStr,
-          startTime: startTime,
-          endTime: endTime,
-          label: taskTitle,
-          category: category,
-          isBreak: isBreak,
-          taskId: newTaskId,
-          sourceType: 'custom',
-        };
-
-        newTasksToCreate.push(newTask);
-        newBlocksToCreate.push(newBlock);
-        copiedCount++;
+      // Check for duplicate on destination date (same title & time)
+      const isDuplicate = destinationExistingTasks.some((ext) => {
+        const sameTitle = (ext.title || ext.name || '').trim().toLowerCase() === taskTitle.toLowerCase();
+        const sameTime = (ext.time || '') === startTime;
+        return sameTitle && sameTime;
+      }) || destinationExistingBlocks.some((exb) => {
+        const sameTitle = (exb.label || '').trim().toLowerCase() === taskTitle.toLowerCase();
+        const sameTime = (exb.startTime || '') === startTime;
+        return sameTitle && sameTime;
       });
 
-      if (newTasksToCreate.length > 0) {
-        // Sync asynchronously to backend
-        newTasksToCreate.forEach((t) => {
-          syncTaskToBackend(t).catch((err) => console.warn('[AppContext] Failed to sync copied task:', err));
-        });
-
-        trackMeaningfulAction('copy_tasks');
-
-        return {
-          ...prev,
-          tasks: [...(prev.tasks || []), ...newTasksToCreate],
-          timeBlocks: [...(prev.timeBlocks || []), ...newBlocksToCreate],
-        };
+      if (isDuplicate && skipDuplicates) {
+        skippedCount++;
+        return;
       }
 
-      return prev;
+      const newTaskId = Date.now() + Math.floor(Math.random() * 100000) + index;
+      const newTask: Task = {
+        id: newTaskId,
+        name: taskTitle,
+        title: taskTitle,
+        description: notes,
+        notes: notes,
+        targetDate: destinationDateStr,
+        date: destinationDateStr,
+        time: startTime,
+        endTime: endTime,
+        priority: priority,
+        estHours: srcTask?.estHours ?? 1,
+        estMinutes: srcTask?.estMinutes ?? 60,
+        status: 'not_started',
+        completed: false,
+        reminderEnabled: reminderEnabled,
+        reminderTime: reminderEnabled ? (reminderTime || startTime) : undefined,
+        category: category,
+        tier: priority === 'urgent' || priority === 'high' ? 'now' : 'next',
+        sourceType: 'custom',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const newBlock: TimeBlock = {
+        id: generateId(),
+        date: destinationDateStr,
+        startTime: startTime,
+        endTime: endTime,
+        label: taskTitle,
+        category: category,
+        isBreak: isBreak,
+        taskId: newTaskId,
+        sourceType: 'custom',
+      };
+
+      newTasksToCreate.push(newTask);
+      newBlocksToCreate.push(newBlock);
+      copiedCount++;
     });
 
-    return { copiedCount, skippedCount };
-  }, [showToast, trackMeaningfulAction]);
+    if (newTasksToCreate.length > 0) {
+      setState((current) => ({
+        ...current,
+        tasks: [...(current.tasks || []), ...newTasksToCreate],
+        timeBlocks: [...(current.timeBlocks || []), ...newBlocksToCreate],
+      }));
+
+      newTasksToCreate.forEach((t) => {
+        syncTaskToBackend(t).catch((err) => console.warn('[AppContext] Failed to sync copied task:', err));
+      });
+
+      trackMeaningfulAction('copy_tasks');
+    }
+
+    return {
+      copiedCount,
+      skippedCount,
+      createdTaskIds: newTasksToCreate.map((t) => t.id),
+      createdBlockIds: newBlocksToCreate.map((b) => b.id),
+    };
+  }, [trackMeaningfulAction]);
 
   // ==================== Focus Sessions ====================
 

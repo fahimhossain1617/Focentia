@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { getEffectiveScanRotation } from "./scanEnhancer";
+import AnimatedOverflowMenu from "./AnimatedOverflowMenu";
 import PageParticleLoader from "./PageParticleLoader";
 import TypedPageSheet from "./TypedPageSheet";
 import PageAnnotationLayer, { type ActiveAnnotateTool } from "./PageAnnotationLayer";
@@ -77,15 +78,43 @@ export default function FullscreenPageReader({
   // True immersive fullscreen (hides top bar + bottom nav, shows floating Minimize icon)
   const [isImmersiveFullscreen, setIsImmersiveFullscreen] = useState(false);
 
-  // Vertical right-side annotation toolbar
+  // Vertical right-side annotation toolbar (with smooth slide-in/out exit state)
   const [isAnnotateOpen, setIsAnnotateOpen] = useState(initialAnnotateOpen);
+  const [shouldRenderToolbar, setShouldRenderToolbar] = useState(initialAnnotateOpen);
+  const [toolbarVisible, setToolbarVisible] = useState(initialAnnotateOpen);
   const [activeTool, setActiveTool] = useState<ActiveAnnotateTool>("highlighter");
   const [highlighterColor, setHighlighterColor] = useState(HIGHLIGHTER_COLORS[0]);
   const [penColor, setPenColor] = useState(PEN_COLORS[1]);
 
-  // Native smooth horizontal scroll container
+  // Reader open/close smooth fade + gentle scale transition (~240ms)
+  const [readerVisible, setReaderVisible] = useState(false);
+  const [isClosingReader, setIsClosingReader] = useState(false);
+  // Lazy neighbor preloading: neighbors mount silently AFTER the tapped page is visible
+  const [neighborsReady, setNeighborsReady] = useState(false);
+
+  // Native horizontal scroll container (positioned synchronously before paint)
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const hasScrolledInitialRef = useRef(false);
+  const hasPositionedInitialRef = useRef(false);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setReaderVisible(true);
+      const raf2 = requestAnimationFrame(() => setNeighborsReady(true));
+      return () => cancelAnimationFrame(raf2);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    if (isAnnotateOpen) {
+      setShouldRenderToolbar(true);
+      const raf = requestAnimationFrame(() => setToolbarVisible(true));
+      return () => cancelAnimationFrame(raf);
+    }
+    setToolbarVisible(false);
+    const timer = setTimeout(() => setShouldRenderToolbar(false), 230);
+    return () => clearTimeout(timer);
+  }, [isAnnotateOpen]);
 
   // Local annotations state + undo/redo stacks per page
   const [localAnnotations, setLocalAnnotations] = useState<Record<string, PageAnnotation[]>>(
@@ -136,14 +165,15 @@ export default function FullscreenPageReader({
     };
   }, []);
 
-  // Scroll immediately to initialIndex on mount without transition flash
-  useEffect(() => {
+  // Position synchronously to initialIndex BEFORE first paint so pages 1..N-1 never flash or slide past
+  useLayoutEffect(() => {
     const el = scrollerRef.current;
-    if (!el || hasScrolledInitialRef.current) return;
-    hasScrolledInitialRef.current = true;
+    if (!el || hasPositionedInitialRef.current) return;
+    hasPositionedInitialRef.current = true;
+    const clamped = Math.max(0, Math.min(pages.length - 1, initialIndex));
     const w = el.clientWidth || window.innerWidth;
-    el.scrollTo({ left: initialIndex * w, behavior: "auto" });
-  }, [initialIndex]);
+    el.scrollLeft = clamped * w;
+  }, [initialIndex, pages.length]);
 
   // Close 3-dot menu on outside click
   useEffect(() => {
@@ -166,12 +196,19 @@ export default function FullscreenPageReader({
     onBack: () => setIsImmersiveFullscreen(false),
   });
 
+  const handleAnimatedClose = useCallback(() => {
+    if (isClosingReader) return;
+    setIsClosingReader(true);
+    setReaderVisible(false);
+    setTimeout(() => onClose(), 190);
+  }, [isClosingReader, onClose]);
+
   // 2) Close reader back to page grid
   const { triggerBack: closeReaderBack } = useSubViewBack({
     active: true,
     subViewName: "study-pages-reader",
     page: "pdf",
-    onBack: onClose,
+    onBack: handleAnimatedClose,
   });
 
   useEffect(() => {
@@ -221,10 +258,15 @@ export default function FullscreenPageReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [goPrev, goNext, isAnnotateOpen, isMenuOpen, isImmersiveFullscreen, exitFullscreenBack, closeReaderBack]);
 
-  // Pre-create object URLs for smooth flicker-free scrolling
+  // Lazy object URLs: allocate ONLY for current page (and adjacent neighbors once ready).
+  // Far-away pages are freed automatically to protect memory on large (30+ page) notes.
   const urlMap = useMemo(() => {
     const map = new Map<string, { url: string; rotation: number }>();
-    for (const p of pages) {
+    const start = neighborsReady ? Math.max(0, index - 1) : index;
+    const end = neighborsReady ? Math.min(pages.length - 1, index + 1) : index;
+    for (let i = start; i <= end; i++) {
+      const p = pages[i];
+      if (!p) continue;
       const useScan = p.displayMode === "scan" && Boolean(p.scanBlob);
       const blob = useScan && p.scanBlob ? p.scanBlob : p.imageBlob;
       map.set(p.id, {
@@ -233,7 +275,7 @@ export default function FullscreenPageReader({
       });
     }
     return map;
-  }, [pages]);
+  }, [pages, index, neighborsReady]);
 
   useEffect(() => {
     return () => {
@@ -409,6 +451,13 @@ export default function FullscreenPageReader({
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "পৃষ্ঠা রিডার" : "Page reader"}
+      style={{
+        opacity: readerVisible ? 1 : 0,
+        transform: readerVisible ? "scale(1)" : "scale(0.965)",
+        transition: readerVisible
+          ? "opacity 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+          : "opacity 180ms ease-in, transform 180ms ease-in",
+      }}
     >
       {/* ── TOP BAR (hidden in immersive fullscreen mode) ───────────────────── */}
       {!isImmersiveFullscreen && (
@@ -481,97 +530,92 @@ export default function FullscreenPageReader({
               <MoreVertical className="w-5 h-5" />
             </button>
 
-            {isMenuOpen && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full mt-1.5 z-50 w-52 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-xl space-y-1"
-              >
-                {/* Original / Typed segmented control */}
-                {hasTyped && (
-                  <div className="px-1.5 py-1">
-                    <div
-                      role="tablist"
-                      className="grid grid-cols-2 h-[32px] rounded-xl p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
+            <AnimatedOverflowMenu open={isMenuOpen} className="w-52 space-y-1">
+              {/* Original / Typed segmented control */}
+              {hasTyped && (
+                <div className="px-1 py-1">
+                  <div
+                    role="tablist"
+                    className="grid grid-cols-2 h-[34px] rounded-xl p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeVersion === "original"}
+                      onClick={() => {
+                        handleToggleVersion("original");
+                        setIsMenuOpen(false);
+                      }}
+                      className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                        activeVersion === "original"
+                          ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
                     >
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeVersion === "original"}
-                        onClick={() => {
-                          handleToggleVersion("original");
-                          setIsMenuOpen(false);
-                        }}
-                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                          activeVersion === "original"
-                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isBn ? "আসল" : "Original"}
-                      </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeVersion === "typed"}
-                        onClick={() => {
-                          handleToggleVersion("typed");
-                          setIsMenuOpen(false);
-                        }}
-                        className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                          activeVersion === "typed"
-                            ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isBn ? "টাইপড" : "Typed"}
-                      </button>
-                    </div>
+                      {isBn ? "আসল" : "Original"}
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeVersion === "typed"}
+                      onClick={() => {
+                        handleToggleVersion("typed");
+                        setIsMenuOpen(false);
+                      }}
+                      className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                        activeVersion === "typed"
+                          ? "bg-[#223A5E] text-white dark:bg-blue-600"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {isBn ? "টাইপড" : "Typed"}
+                    </button>
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* Edit (Annotation toolbar) */}
+              {/* Tidy icon-only row: Draw pencil icon (replaces "Edit"/"Close edit") + Full screen */}
+              <div className="flex items-center justify-between gap-1.5 px-1 py-0.5">
                 <button
                   type="button"
                   role="menuitem"
+                  aria-label={isBn ? "আঁকুন" : "Draw"}
+                  aria-pressed={isAnnotateOpen}
+                  title={isBn ? "আঁকুন" : "Draw"}
                   onClick={() => {
                     setIsMenuOpen(false);
                     setIsAnnotateOpen((v) => !v);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                  className={`flex-1 inline-flex items-center justify-center h-11 rounded-xl transition-colors active:scale-95 cursor-pointer ${
+                    isAnnotateOpen
+                      ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+                      : "text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.08]"
+                  }`}
                 >
-                  <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <span>
-                    {isAnnotateOpen
-                      ? isBn
-                        ? "এডিট বন্ধ করুন"
-                        : "Close edit"
-                      : isBn
-                      ? "এডিট"
-                      : "Edit"}
-                  </span>
+                  <Pencil className="w-5 h-5" strokeWidth={1.9} />
                 </button>
 
-                {/* Full screen */}
                 <button
                   type="button"
                   role="menuitem"
+                  aria-label={isBn ? "ফুলস্ক্রিন" : "Full screen"}
+                  title={isBn ? "ফুলস্ক্রিন" : "Full screen"}
                   onClick={() => {
                     setIsMenuOpen(false);
                     setIsImmersiveFullscreen(true);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center h-11 rounded-xl text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors active:scale-95 cursor-pointer"
                 >
-                  <Maximize2 className="w-4 h-4 text-muted-foreground shrink-0" />
-                  <span>{isBn ? "ফুলস্ক্রিন" : "Full screen"}</span>
+                  <Maximize2 className="w-5 h-5" strokeWidth={1.9} />
                 </button>
               </div>
-            )}
+            </AnimatedOverflowMenu>
           </div>
           </div>
         </div>
       )}
 
-      {/* ── NATIVE SMOOTH HORIZONTAL PAGE VIEWPORT (Zero slide/zoom/fade jank) ── */}
+      {/* ── HORIZONTAL PAGE VIEWPORT (Direct open, lazy neighbor loading) ── */}
       <div className="relative flex-1 w-full overflow-hidden">
         <div
           ref={scrollerRef}
@@ -579,11 +623,25 @@ export default function FullscreenPageReader({
           className={`flex w-full h-full ${
             lockHorizontalScroll
               ? "overflow-x-hidden"
-              : "overflow-x-auto snap-x snap-mandatory scroll-smooth"
+              : "overflow-x-auto snap-x snap-mandatory"
           } [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
           style={{ WebkitOverflowScrolling: "touch" }}
         >
           {pages.map((page, pIdx) => {
+            const isCurrent = pIdx === index;
+            const shouldMount =
+              isCurrent || (neighborsReady && Math.abs(pIdx - index) === 1);
+
+            if (!shouldMount) {
+              return (
+                <div
+                  key={page.id}
+                  className="w-full h-full shrink-0 snap-center overflow-hidden"
+                  aria-hidden="true"
+                />
+              );
+            }
+
             const media = urlMap.get(page.id);
             const blocks = getPageBlocks(page);
             const pageHasStructured = Boolean(
@@ -594,7 +652,6 @@ export default function FullscreenPageReader({
               ? localVersionOverrides[page.id] || page.activeVersion || "typed"
               : "original";
             const pageAnns = localAnnotations[page.id] ?? page.annotations ?? [];
-            const isCurrent = pIdx === index;
             const isPageConverting = convertingPageIds.includes(page.id);
 
             return (
@@ -725,11 +782,17 @@ export default function FullscreenPageReader({
           </>
         )}
 
-        {/* ── VERTICAL RIGHT-SIDE ANNOTATION TOOLBAR ────────────────────────── */}
-        {isAnnotateOpen && (
+        {/* ── VERTICAL RIGHT-SIDE ANNOTATION TOOLBAR (smooth slide-in/out ~220ms) ── */}
+        {shouldRenderToolbar && (
           <aside
             aria-label={isBn ? "অ্যানোটেশন টুলস" : "Annotation tools"}
             className="absolute top-3 right-2.5 z-30 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md shadow-lg"
+            style={{
+              opacity: toolbarVisible ? 1 : 0,
+              transform: toolbarVisible ? "translateX(0)" : "translateX(20px)",
+              transition: "opacity 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+              pointerEvents: toolbarVisible ? "auto" : "none",
+            }}
           >
             <button
               type="button"

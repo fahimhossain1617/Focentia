@@ -352,10 +352,10 @@ export default function DashboardPage() {
         {/* 1. Today's Tasks Card (with compact 32px scrollable Date Capsule, hugs content) */}
         <section className={styles.card}>
           <div>
-            <div className="relative flex items-start justify-between gap-3 pb-3">
+            <div className="relative flex items-start justify-between gap-2 pb-3">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1 min-w-0">
-                  <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight truncate">
+                <div className="flex items-center gap-2 min-w-0 min-h-[28px]">
+                  <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight leading-none truncate">
                     {tasksTitle}
                   </h2>
                   {/* Same calendar popup as the Planner's calendar icon */}
@@ -367,7 +367,7 @@ export default function DashboardPage() {
                     onAddEvent={handleAddEventFromCalendar}
                   />
                 </div>
-                <p className="text-xs text-[var(--color-muted-foreground)] mt-0.5 font-normal tabular-nums">
+                <p className="text-xs text-[var(--color-muted-foreground)] mt-1 font-normal tabular-nums">
                   {lang === "bn"
                     ? `${toBanglaDigits(tasksList.length)}টি কাজ | ${toBanglaDigits(completedCount)}টি সম্পন্ন | ${toBanglaDigits(pendingCount)}টি বাকি`
                     : `${tasksList.length} tasks | ${completedCount} completed | ${pendingCount} pending`}
@@ -376,11 +376,11 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigateTo("planner")}
-                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors p-1.5 -mr-1 rounded-lg cursor-pointer shrink-0 mt-0.5 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors rounded-lg cursor-pointer shrink-0 w-7 h-7 flex items-center justify-center relative after:content-[''] after:absolute after:-inset-2 active:scale-[0.94]"
                 title={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
                 aria-label={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
               >
-                <Plus size={20} strokeWidth={2.2} />
+                <Plus size={18} strokeWidth={2.2} />
               </button>
             </div>
 

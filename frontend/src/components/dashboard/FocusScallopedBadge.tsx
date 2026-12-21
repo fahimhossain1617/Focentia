@@ -56,7 +56,13 @@ export default function FocusScallopedBadge({
   lang,
 }: FocusScallopedBadgeProps) {
   const scallopPath = useMemo(() => buildScallopPath(64, 64, 60, 53.5, 26), []);
-  const formattedFocus = formatDurationMinutes(focusMinutes, lang);
+  // Show plain "0" (never "<1m") when there was no focus in the period.
+  const hasFocus = Number.isFinite(focusMinutes) && Math.round(focusMinutes) >= 1;
+  const formattedFocus = hasFocus
+    ? formatDurationMinutes(focusMinutes, lang)
+    : lang === "bn"
+    ? "০"
+    : "0";
   const formattedBreak = formatDurationMinutes(breakMinutes, lang);
 
   return (

@@ -64,7 +64,9 @@ export interface BlockedAppSummaryItem {
   packageName: string;
   label: string;
   blockedMinutes: number;
+  usedPassMinutes?: number;
   isLive: boolean;
+  iconBase64?: string | null;
 }
 
 export interface PerformanceGraphPoint {
@@ -95,8 +97,8 @@ export interface LiveFocusSnapshot {
 export interface DailyBlockedAppRecord {
   date: string; // YYYY-MM-DD
   deviceId: string;
-  /** packageName -> { label, minutes } */
-  apps: Record<string, { label: string; minutes: number }>;
+  /** packageName -> { label, minutes, usedPassMinutes? } */
+  apps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>;
 }
 
 export interface PerformanceStatsResult {
@@ -120,6 +122,8 @@ export interface PerformanceStatsResult {
   };
   social: {
     platforms: SocialPlatformCircleData[];
+    totalSocialTimeMs: number;
+    totalSocialMinutes: number;
     habitScore: SocialHabitScoreResult;
     hasAnyData: boolean;
   };

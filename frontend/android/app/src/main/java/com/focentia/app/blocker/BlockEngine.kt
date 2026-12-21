@@ -104,6 +104,10 @@ class BlockEngine(
         // Priority: ALWAYS > SCHEDULE > FOCUS, so that "end focus" on the block screen is only
         // offered when ending focus would actually unblock the app.
         if (pkg in config.alwaysApps) {
+            // Deliberate, counted 5-minute pass is allowed for Always Block even when Strict Mode is on.
+            if (pkg in tempPassPackages) {
+                return BlockDecision.allow("always_temp_pass")
+            }
             return BlockDecision(blocked = true, reason = BlockReason.ALWAYS, note = "always")
         }
 

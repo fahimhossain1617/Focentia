@@ -133,7 +133,7 @@ class BlockActivity : AppCompatActivity() {
                 finish()
             },
             onUseFiveMinutes = {
-                if (!cfg.strictMode && pkg.isNotBlank()) {
+                if ((!cfg.strictMode || effectiveDecision.reason == BlockReason.ALWAYS) && pkg.isNotBlank()) {
                     store.grantTempPass(pkg, label)
                     FocentiaBlockerService.syncServiceState(this)
                     finish()

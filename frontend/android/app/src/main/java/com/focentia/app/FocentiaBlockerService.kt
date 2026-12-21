@@ -37,6 +37,9 @@ import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
 import com.focentia.app.blocker.FocusState
 import com.focentia.app.blocker.InstalledAppsProvider
+import com.focentia.app.notch.NotchGloryMood
+import com.focentia.app.notch.NotchMessageQueue
+import com.focentia.app.notch.NotchService
 import com.focentia.app.usage.SocialUsageEngine
 import java.util.TimeZone
 
@@ -108,16 +111,21 @@ class FocentiaBlockerService : Service() {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         val cfg = store.loadConfig()
-        if (cfg.strictMode) return@Runnable
         val passes = store.loadAllActiveTempPasses(nowElapsed, nowWall)
         val currentPkg = detectForegroundPackage(nowWall)
         val pass = (if (currentPkg != null) passes[currentPkg] else null) ?: passes.values.minByOrNull { it.endsAtElapsedMs } ?: return@Runnable
+        if (cfg.strictMode && pass.packageName !in cfg.alwaysApps) return@Runnable
         val remMs = pass.endsAtElapsedMs - nowElapsed
-        if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
+        if (remMs <= BlockerStore.TEMP_PASS_WARNING_ONE_MIN_MS &&
+            pass.warnedOneMinForEndsAtElapsedMs != pass.endsAtElapsedMs
+        ) {
+            triggerTempPassWarning(pass.packageName, pass.appLabel, pass.endsAtElapsedMs, cfg, nowElapsed, nowWall, minutesLeft = 1)
+        } else if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
             pass.warningShownForEndsAtElapsedMs != pass.endsAtElapsedMs
         ) {
-            triggerTempPassWarning(pass.packageName, pass.appLabel, pass.endsAtElapsedMs, cfg, nowElapsed, nowWall)
+            triggerTempPassWarning(pass.packageName, pass.appLabel, pass.endsAtElapsedMs, cfg, nowElapsed, nowWall, minutesLeft = 2)
         }
+        scheduleTempPassTimers(cfg)
     }
 
     private val tempPassExpiryRunnable = Runnable {
@@ -125,10 +133,15 @@ class FocentiaBlockerService : Service() {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         Log.d(TAG, "temp pass expiry timer fired at elapsed=$nowElapsed")
+        val beforePasses = store.loadAllActiveTempPasses(nowElapsed - 2_000L, nowWall - 2_000L)
+        val cfg = store.loadConfig()
         removeWarningBanner()
         FocusNotificationHelper.cancelTempPassWarning(this)
-        store.loadAllActiveTempPasses(nowElapsed, nowWall) // prunes expired passes
-        val cfg = store.loadConfig()
+        val afterPasses = store.loadAllActiveTempPasses(nowElapsed, nowWall) // prunes expired passes
+        val expiredPass = beforePasses.values.firstOrNull { it.packageName !in afterPasses }
+        if (expiredPass != null && expiredPass.packageName in cfg.alwaysApps) {
+            showGoodbyeBanner(expiredPass.appLabel, cfg)
+        }
         scheduleTempPassTimers(cfg)
         reevaluateOverlay()
     }
@@ -279,13 +292,11 @@ class FocentiaBlockerService : Service() {
             scheduleTempPassTimers(cfg)
             scheduleNextBoundaryAlarm(cfg, now)
             val pkg = detectForegroundPackage(now) ?: overlayPkg ?: lastForegroundPkg ?: return@post
+            val allActivePasses = store.loadAllActiveTempPasses(SystemClock.elapsedRealtime(), now)
             val activePassPkgs = if (cfg.strictMode) {
-                store.clearTempPass()
-                removeWarningBanner()
-                FocusNotificationHelper.cancelTempPassWarning(this)
-                emptySet()
+                allActivePasses.keys.filterTo(linkedSetOf()) { it in cfg.alwaysApps }
             } else {
-                store.loadAllActiveTempPasses(SystemClock.elapsedRealtime(), now).keys
+                allActivePasses.keys
             }
             val decision = BlockEngine(cfg, focus, cachedSafePackages, packageName, activePassPkgs)
                 .isBlocked(pkg, now, TimeZone.getDefault())
@@ -336,28 +347,40 @@ class FocentiaBlockerService : Service() {
         refreshSafePackages(force = false)
 
         val nowElapsed = SystemClock.elapsedRealtime()
+        val allPasses = store.loadAllActiveTempPasses(nowElapsed, now)
         val activePasses = if (cfg.strictMode) {
-            emptyMap()
+            allPasses.filterKeys { it in cfg.alwaysApps }
         } else {
-            store.loadAllActiveTempPasses(nowElapsed, now)
+            allPasses
         }
 
-        if (!cfg.strictMode) {
-            val activeForPkg = activePasses[pkg]
-            if (activeForPkg != null) {
-                val remMs = activeForPkg.endsAtElapsedMs - nowElapsed
-                if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
-                    activeForPkg.warningShownForEndsAtElapsedMs != activeForPkg.endsAtElapsedMs
-                ) {
-                    triggerTempPassWarning(
-                        pkg = activeForPkg.packageName,
-                        appLabel = activeForPkg.appLabel,
-                        endsAtElapsedMs = activeForPkg.endsAtElapsedMs,
-                        cfg = cfg,
-                        nowElapsedMs = nowElapsed,
-                        nowWallMs = now
-                    )
-                }
+        val activeForPkg = activePasses[pkg]
+        if (activeForPkg != null) {
+            val remMs = activeForPkg.endsAtElapsedMs - nowElapsed
+            if (remMs <= BlockerStore.TEMP_PASS_WARNING_ONE_MIN_MS &&
+                activeForPkg.warnedOneMinForEndsAtElapsedMs != activeForPkg.endsAtElapsedMs
+            ) {
+                triggerTempPassWarning(
+                    pkg = activeForPkg.packageName,
+                    appLabel = activeForPkg.appLabel,
+                    endsAtElapsedMs = activeForPkg.endsAtElapsedMs,
+                    cfg = cfg,
+                    nowElapsedMs = nowElapsed,
+                    nowWallMs = now,
+                    minutesLeft = 1
+                )
+            } else if (remMs <= BlockerStore.TEMP_PASS_WARNING_BEFORE_MS &&
+                activeForPkg.warningShownForEndsAtElapsedMs != activeForPkg.endsAtElapsedMs
+            ) {
+                triggerTempPassWarning(
+                    pkg = activeForPkg.packageName,
+                    appLabel = activeForPkg.appLabel,
+                    endsAtElapsedMs = activeForPkg.endsAtElapsedMs,
+                    cfg = cfg,
+                    nowElapsedMs = nowElapsed,
+                    nowWallMs = now,
+                    minutesLeft = 2
+                )
             }
         }
 
@@ -520,11 +543,26 @@ class FocentiaBlockerService : Service() {
                 removeOverlay()
             },
             onUseFiveMinutes = {
-                if (!cfg.strictMode) {
+                if (!cfg.strictMode || decision.reason == BlockReason.ALWAYS) {
                     val nowElapsed = SystemClock.elapsedRealtime()
                     val nowWall = System.currentTimeMillis()
                     val pass = store.grantTempPass(pkg, appLabel, nowElapsed, nowWall)
                     Log.d(TAG, "pass start: pkg=$pkg endsAtElapsed=${pass.endsAtElapsedMs} endsAtWall=${pass.endsAtWallMs}")
+                    if (decision.reason == BlockReason.ALWAYS) {
+                        val safeApp = appLabel.ifBlank { if (cfg.language == "bn") "অ্যাপ" else "app" }
+                        val msg = if (cfg.language == "bn") {
+                            "$safeApp — ৫ মিনিটের পাস শুরু হয়েছে।"
+                        } else {
+                            "5 min left for $safeApp."
+                        }
+                        NotchService.showTempPassNotice(
+                            id = "temp_pass_start_$pkg",
+                            message = msg,
+                            mood = NotchGloryMood.CARING,
+                            category = NotchMessageQueue.Category.WARNING,
+                            durationMs = 5000L,
+                        )
+                    }
                     removeWarningBanner()
                     FocusNotificationHelper.cancelTempPassWarning(this)
                     scheduleTempPassTimers(cfg)
@@ -580,10 +618,24 @@ class FocentiaBlockerService : Service() {
         cfg: BlockerConfig,
         nowElapsedMs: Long,
         nowWallMs: Long,
+        minutesLeft: Int = 2,
     ) {
-        store.markTempPassWarningShown(pkg, endsAtElapsedMs, nowElapsedMs, nowWallMs)
-        Log.d(TAG, "pass warning shown (2m left): pkg=$pkg endsAtElapsed=$endsAtElapsedMs")
-        showWarningBanner(pkg, appLabel, cfg)
+        store.markTempPassWarningShown(pkg, endsAtElapsedMs, nowElapsedMs, nowWallMs, minutesLeft)
+        Log.d(TAG, "pass warning shown (${minutesLeft}m left): pkg=$pkg endsAtElapsed=$endsAtElapsedMs")
+        val safeApp = appLabel.ifBlank { if (cfg.language == "bn") "অ্যাপ" else "app" }
+        val notchMsg = if (cfg.language == "bn") {
+            if (minutesLeft <= 1) "আর ১ মিনিট বাকি ($safeApp)।" else "আর ২ মিনিট বাকি ($safeApp)।"
+        } else {
+            if (minutesLeft <= 1) "1 min left for $safeApp — wrap up soon." else "2 min left for $safeApp."
+        }
+        NotchService.showTempPassNotice(
+            id = "temp_pass_warn_${minutesLeft}m_$pkg",
+            message = notchMsg,
+            mood = NotchGloryMood.CARING,
+            category = NotchMessageQueue.Category.WARNING,
+            durationMs = 5000L,
+        )
+        showWarningBanner(pkg, appLabel, cfg, minutesLeft = minutesLeft, isGoodbye = false)
         FocusNotificationHelper.showTempPassWarning(
             context = this,
             packageName = pkg,
@@ -592,10 +644,35 @@ class FocentiaBlockerService : Service() {
         )
     }
 
+    private fun showGoodbyeBanner(appLabel: String, cfg: BlockerConfig) {
+        val safeApp = appLabel.ifBlank { if (cfg.language == "bn") "অ্যাপ" else "app" }
+        val byeMsg = if (cfg.language == "bn") {
+            "সময় শেষ — বিদায়! আবার ফোকাসে ফিরে যাও।"
+        } else {
+            "Time's up for $safeApp. Back to focus!"
+        }
+        NotchService.showTempPassNotice(
+            id = "temp_pass_goodbye_${System.currentTimeMillis()}",
+            message = byeMsg,
+            mood = NotchGloryMood.ENCOURAGING,
+            category = NotchMessageQueue.Category.WARNING,
+            durationMs = 5000L,
+        )
+        showWarningBanner(
+            pkg = "",
+            appLabel = appLabel,
+            cfg = cfg,
+            minutesLeft = 0,
+            isGoodbye = true
+        )
+    }
+
     private fun showWarningBanner(
         pkg: String,
         appLabel: String,
         cfg: BlockerConfig,
+        minutesLeft: Int = 2,
+        isGoodbye: Boolean = false,
     ) {
         if (!InstalledAppsProvider.hasOverlayPermission(this)) return
         val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return
@@ -616,7 +693,9 @@ class FocentiaBlockerService : Service() {
             },
             onDismiss = {
                 removeWarningBanner()
-            }
+            },
+            minutesLeft = minutesLeft,
+            isGoodbye = isGoodbye
         )
 
         val windowType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -670,10 +749,14 @@ class FocentiaBlockerService : Service() {
     private fun scheduleTempPassTimers(cfg: BlockerConfig) {
         mainHandler.removeCallbacks(tempPassWarningRunnable)
         mainHandler.removeCallbacks(tempPassExpiryRunnable)
-        if (cfg.strictMode) return
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
-        val passes = store.loadAllActiveTempPasses(nowElapsed, nowWall)
+        val rawPasses = store.loadAllActiveTempPasses(nowElapsed, nowWall)
+        val passes = if (cfg.strictMode) {
+            rawPasses.filterKeys { it in cfg.alwaysApps }
+        } else {
+            rawPasses
+        }
         if (passes.isEmpty()) return
 
         val earliestExpiry = passes.values.minByOrNull { it.endsAtElapsedMs } ?: return
@@ -684,21 +767,32 @@ class FocentiaBlockerService : Service() {
         }
         mainHandler.postDelayed(tempPassExpiryRunnable, earliestRemainingMs + 100L)
 
-        // Find the earliest unwarned pass for the 2-minute warning
-        val nextWarnPass = passes.values
-            .filter { it.warningShownForEndsAtElapsedMs != it.endsAtElapsedMs }
-            .minByOrNull { it.endsAtElapsedMs }
+        // Find the earliest unwarned pass for either the 2-minute or 1-minute warning
+        var nextWarnAtElapsedMs: Long? = null
+        for (p in passes.values) {
+            if (p.warningShownForEndsAtElapsedMs != p.endsAtElapsedMs) {
+                val at2m = p.endsAtElapsedMs - BlockerStore.TEMP_PASS_WARNING_BEFORE_MS
+                if (nextWarnAtElapsedMs == null || at2m < nextWarnAtElapsedMs) {
+                    nextWarnAtElapsedMs = at2m
+                }
+            }
+            if (p.warnedOneMinForEndsAtElapsedMs != p.endsAtElapsedMs) {
+                val at1m = p.endsAtElapsedMs - BlockerStore.TEMP_PASS_WARNING_ONE_MIN_MS
+                if (nextWarnAtElapsedMs == null || at1m < nextWarnAtElapsedMs) {
+                    nextWarnAtElapsedMs = at1m
+                }
+            }
+        }
 
         var nextAlarmAtElapsedMs = earliestExpiry.endsAtElapsedMs + 100L
-        if (nextWarnPass != null) {
-            val warnAtElapsedMs = nextWarnPass.endsAtElapsedMs - BlockerStore.TEMP_PASS_WARNING_BEFORE_MS
-            val warnDelayMs = warnAtElapsedMs - nowElapsed
+        if (nextWarnAtElapsedMs != null) {
+            val warnDelayMs = nextWarnAtElapsedMs - nowElapsed
             if (warnDelayMs <= 0L) {
                 mainHandler.post(tempPassWarningRunnable)
             } else {
                 mainHandler.postDelayed(tempPassWarningRunnable, warnDelayMs)
-                if (warnAtElapsedMs < nextAlarmAtElapsedMs) {
-                    nextAlarmAtElapsedMs = warnAtElapsedMs
+                if (nextWarnAtElapsedMs < nextAlarmAtElapsedMs) {
+                    nextAlarmAtElapsedMs = nextWarnAtElapsedMs
                 }
             }
         }

@@ -7,6 +7,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import EmptyState from "../ui/EmptyState";
 import CalendarWidget from "../ui/CalendarWidget";
 import { ChevronLeft, ChevronRight, Plus, X, AlignLeft, Calendar as CalendarIcon, Clock, Bell, Layers, Sparkles, Copy, Pencil, Trash2 } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import FocusForgeTimePicker from "../ui/FocusForgeTimePicker";
 import AddTaskModal from "../planner/AddTaskModal";
@@ -21,6 +22,7 @@ import { useSubViewBack } from "../../hooks/useSubViewBack";
 export default function PlannerPage() {
   const { state, addTimeBlock, deleteTimeBlock, updateTimeBlock, addTask, updateTask, deleteTask } = useAppContext();
   const { t } = useTranslation();
+  const prefersReducedMotion = useReducedMotion();
   
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -782,114 +784,165 @@ export default function PlannerPage() {
 
       </div>
 
-      {/* GLASSMORPHISM SIDE DRAWER */}
-      {mounted && drawerAnim.shouldRender && createPortal(
-        <div className="fixed inset-0 z-[9999] pointer-events-auto">
-          <div 
-            className={`${drawerAnim.isExiting ? "motion-exit-fade" : "motion-overlay"} fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-sm z-[9998]`} 
-            onClick={() => setDrawerDateStr(null)}
-          />
-          
-          <div 
-            ref={drawerContentRef}
-            className={`planner-drawer ${drawerAnim.isExiting ? "motion-exit-drawer" : "motion-drawer"} fixed top-0 right-0 h-full w-full max-w-[420px] z-[9999] flex flex-col p-6 overflow-y-auto shadow-none bg-white dark:bg-[#0c1424] border-l border-slate-200 dark:border-blue-500/15`}
-            style={{ paddingTop: "calc(24px + var(--safe-area-top, env(safe-area-inset-top, 0px)))" }}
-          >
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-foreground">
-                {t.planner.editDetails}
-              </h2>
-              <button 
-                type="button"
-                onClick={() => setDrawerDateStr(null)} 
-                className="p-2 rounded-full transition-colors hover:bg-slate-100 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-                aria-label="Close Drawer"
+      {/* SMOOTH BOTTOM SHEET — Edit details */}
+      {mounted && createPortal(
+        <AnimatePresence>
+          {Boolean(drawerDateStr) && (
+            <div className="fixed inset-0 z-[9999] flex flex-col justify-end pointer-events-auto">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: "easeOut" }}
+                className="fixed inset-0 bg-slate-900/45 dark:bg-black/65 backdrop-blur-[2px] z-[9998]"
+                onClick={() => setDrawerDateStr(null)}
+              />
+
+              <motion.div
+                ref={drawerContentRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={t.planner.editDetails}
+                initial={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+                animate={prefersReducedMotion ? { opacity: 1 } : { y: 0 }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { y: "100%" }}
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0.05 }
+                    : { type: "spring", stiffness: 360, damping: 34, mass: 0.85 }
+                }
+                drag="y"
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.45 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.y > 90 || info.velocity.y > 480) {
+                    setDrawerDateStr(null);
+                  }
+                }}
+                className="planner-drawer relative z-[9999] w-full max-w-[520px] mx-auto max-h-[85dvh] flex flex-col rounded-t-[24px] bg-[var(--color-surface)] border-t border-x border-[var(--color-border)] overflow-hidden"
+                style={{ paddingBottom: "calc(16px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))" }}
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            
-            {drawerDayItems.length > 0 && (
-              <div className="mb-4 rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/60 dark:bg-slate-900/60 divide-y divide-slate-200 dark:divide-white/[0.06] overflow-hidden">
-                {drawerDayItems.map((item) => {
-                  const hasTime = Boolean(item.startTime);
-                  return (
-                    <div 
-                      key={item.id} 
+                {/* Sticky Header Area: Drag handle + Title row + Add/Copy buttons */}
+                <div className="shrink-0 px-5 pt-2.5 pb-3.5 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
+                  <div className="w-10 h-1 rounded-full bg-[var(--color-border)] mx-auto mb-3 cursor-grab active:cursor-grabbing" aria-hidden="true" />
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h2 className="text-[17px] font-bold text-[var(--color-foreground)] leading-none">
+                      {t.planner.editDetails}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerDateStr(null)}
+                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] cursor-pointer active:scale-[0.94]"
+                      aria-label="Close Sheet"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Always-visible compact action buttons */}
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
                       onClick={() => {
-                        setEditingTask({
-                          id: item.id,
-                          taskId: item.taskId,
-                          blockId: item.blockId,
-                          title: item.label,
-                          startTime: item.startTime,
-                          endTime: item.endTime,
-                        });
+                        setEditingTask(null);
                         setShowAddTaskModal(true);
                       }}
-                      className="px-3.5 py-3 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-all cursor-pointer flex items-center justify-between gap-3 group"
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--color-accent)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
                     >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <GloryCheckIcon
-                          checked={item.completed}
-                          size={28}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            handleTogglePlannerItem(item);
-                          }}
-                        />
-                        <div className="space-y-0.5 min-w-0 flex-1">
-                          <h4 className={`font-semibold text-sm text-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors break-words line-clamp-1 ${item.completed ? 'line-through opacity-60' : ''}`} title={item.label}>
-                            {item.label || "Untitled Task"}
-                          </h4>
-                          {hasTime && (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-mono">
-                              <Clock className="w-3 h-3 text-blue-500 dark:text-blue-400 shrink-0" />
-                              <span>{formatTime12hr(item.startTime)}{item.endTime ? ` – ${formatTime12hr(item.endTime)}` : ""}</span>
+                      <Plus className="w-4 h-4 shrink-0" strokeWidth={2.2} />
+                      <span>{t.planner.addTask || "Add Task"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowCopyTasksModal(true)}
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-[var(--color-foreground)] bg-transparent border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                    >
+                      <Copy className="w-4 h-4 shrink-0" strokeWidth={2} />
+                      <span>{t.planner.copyTasks || "Copy Tasks"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Independently scrollable task list */}
+                <div className="flex-1 overflow-y-auto px-5 py-3.5 overscroll-contain">
+                  {drawerDayItems.length > 0 ? (
+                    <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] divide-y divide-[var(--color-border-subtle)] overflow-hidden">
+                      {drawerDayItems.map((item) => {
+                        const hasTime = Boolean(item.startTime);
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => {
+                              setEditingTask({
+                                id: item.id,
+                                taskId: item.taskId,
+                                blockId: item.blockId,
+                                title: item.label,
+                                startTime: item.startTime,
+                                endTime: item.endTime,
+                              });
+                              setShowAddTaskModal(true);
+                            }}
+                            className="px-3.5 py-3 hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer flex items-center justify-between gap-3 group"
+                          >
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                              <GloryCheckIcon
+                                checked={item.completed}
+                                size={28}
+                                onChange={(e) => {
+                                  e.stopPropagation();
+                                  handleTogglePlannerItem(item);
+                                }}
+                              />
+                              <div className="space-y-0.5 min-w-0 flex-1">
+                                <h4
+                                  className={`font-semibold text-sm text-[var(--color-foreground)] group-hover:text-[var(--color-accent)] transition-colors break-words line-clamp-1 ${
+                                    item.completed ? "line-through opacity-60" : ""
+                                  }`}
+                                  title={item.label}
+                                >
+                                  {item.label || "Untitled Task"}
+                                </h4>
+                                {hasTime && (
+                                  <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)] font-mono">
+                                    <Clock className="w-3 h-3 text-[var(--color-accent)] shrink-0" />
+                                    <span>
+                                      {formatTime12hr(item.startTime)}
+                                      {item.endTime ? ` – ${formatTime12hr(item.endTime)}` : ""}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      </div>
-                      <button 
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteConfirmItem({ blockId: item.blockId, taskId: item.taskId, title: item.label });
-                        }} 
-                        className="text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors p-1.5 rounded-lg cursor-pointer shrink-0"
-                        aria-label="Delete task"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteConfirmItem({
+                                  blockId: item.blockId,
+                                  taskId: item.taskId,
+                                  title: item.label,
+                                });
+                              }}
+                              className="text-[var(--color-muted-foreground)] hover:text-[var(--color-danger)] hover:bg-red-500/10 transition-colors p-1.5 rounded-lg cursor-pointer shrink-0"
+                              aria-label="Delete task"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
-            )}
-            
-            <div className="mt-4 flex flex-col sm:flex-row items-center gap-2.5">
-              <button 
-                type="button"
-                onClick={() => {
-                  setEditingTask(null);
-                  setShowAddTaskModal(true);
-                }} 
-                className="btn-primary w-full sm:flex-1 py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-none active:scale-[0.98]"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>{t.planner.addTask || "Add Task"}</span>
-              </button>
-              <button 
-                type="button"
-                onClick={() => setShowCopyTasksModal(true)} 
-                className="btn-secondary w-full sm:flex-1 py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-none active:scale-[0.98]"
-              >
-                <Copy className="w-4 h-4 shrink-0" />
-                <span>{t.planner.copyTasks || "Copy Tasks"}</span>
-              </button>
+                  ) : (
+                    <div className="py-8 text-center text-xs text-[var(--color-muted-foreground)]">
+                      {state.lang === "bn" ? "এই দিনে এখনো কোনো কাজ নেই" : "No tasks scheduled for this day yet"}
+                    </div>
+                  )}
+                </div>
+              </motion.div>
             </div>
-          </div>
-        </div>,
+          )}
+        </AnimatePresence>,
         document.body
       )}
 

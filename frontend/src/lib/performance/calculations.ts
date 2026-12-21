@@ -35,15 +35,14 @@ const PLATFORM_LABELS: Record<SocialPlatformKey, { en: string; bn: string }> = {
   instagram: { en: "Instagram", bn: "ইনস্টাগ্রাম" },
   youtube: { en: "YouTube", bn: "ইউটিউব" },
   tiktok: { en: "TikTok", bn: "টিকটক" },
+  messenger: { en: "Messenger", bn: "মেসেঞ্জার" },
 };
 
 /**
- * Formats minutes according to Section 10:
- * - 0 (or invalid/negative) -> "0m"
- * - > 0 and < 1 minute -> "<1m"
+ * Formats minutes with NO "<1m":
+ * - < 1 minute (0 or unused or sub-minute) -> "0m" (Bangla: "০মি")
  * - 1..59 minutes -> "12m"
- * - >= 60 minutes -> "1h 05m", "5h 12m" (or "2h" when minutes == 0? Spec says "1h 05m, 5h 12m")
- * Never shows raw seconds like "9s" as the main unit.
+ * - >= 60 minutes -> "1h 05m", "5h 12m"
  */
 export function formatDurationMinutes(
   totalMinutes: number,
@@ -52,10 +51,10 @@ export function formatDurationMinutes(
   if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) {
     return lang === "bn" ? "০মি" : "0m";
   }
-  if (totalMinutes < 1) {
-    return lang === "bn" ? "<১মি" : "<1m";
-  }
   const rounded = Math.round(totalMinutes);
+  if (rounded <= 0) {
+    return lang === "bn" ? "০মি" : "0m";
+  }
   const hours = Math.floor(rounded / 60);
   const mins = rounded % 60;
 
@@ -291,6 +290,7 @@ export function computeRelativeFillRatios(
     instagram: 0,
     youtube: 0,
     tiktok: 0,
+    messenger: 0,
   };
   if (maxMs <= 0) return out;
 
@@ -368,7 +368,10 @@ export interface ComputePerformanceInput {
   liveFocus?: LiveFocusSnapshot | null;
   socialDailyRecords: DailyUsageRecord[];
   blockedDailyRecords: DailyBlockedAppRecord[];
-  liveBlockedTodayByPkg?: Record<string, { label: string; minutes: number; isLive: boolean }>;
+  liveBlockedTodayByPkg?: Record<
+    string,
+    { label: string; minutes: number; usedPassMinutes?: number; isLive: boolean }
+  >;
   appIconsByPkg?: Record<string, string | null>;
   flags?: Partial<PerformanceStatsResult["flags"]>;
 }
@@ -491,9 +494,16 @@ export function computePerformanceStats(
 
     const done = dayTasks.filter((t) => Boolean(t.completed || t.status === "completed")).length;
     const total = dayTasks.length;
-    const missed = dayTasks.filter((t) =>
-      isTaskMissedOnDate(t, input.timeBlocks || [], dayKey, input.todayDate, nowMinutesFromMidnight)
-    ).length;
+    // Weekly & Monthly "Missed" strictly counts uncompleted tasks on days that are ALREADY over.
+    // Today's open tasks are Pending, never Missed.
+    const missed =
+      input.mode === "today"
+        ? dayTasks.filter((t) =>
+            isTaskMissedOnDate(t, input.timeBlocks || [], dayKey, input.todayDate, nowMinutesFromMidnight)
+          ).length
+        : isToday || isFuture
+        ? 0
+        : Math.max(0, total - done);
 
     totalFocusMinutes += dayFocus;
     totalBreakMinutes += dayBreak;
@@ -550,23 +560,27 @@ export function computePerformanceStats(
     instagram: 0,
     youtube: 0,
     tiktok: 0,
+    messenger: 0,
   };
   const socialOpens: Record<SocialPlatformKey, number> = {
     facebook: 0,
     instagram: 0,
     youtube: 0,
     tiktok: 0,
+    messenger: 0,
   };
   const socialLongestMs: Record<SocialPlatformKey, number> = {
     facebook: 0,
     instagram: 0,
     youtube: 0,
     tiktok: 0,
+    messenger: 0,
   };
 
   let totalPhoneTimeMs = 0;
   let dailyHabitScoreSum = 0;
   let dailyHabitDaysWithData = 0;
+  let canonicalSocialDaysWithData = 0;
   const otherAppsMap = new Map<string, { label: string; totalTimeMs: number }>();
 
   const recordsByDate = new Map<string, DailyUsageRecord>();
@@ -582,6 +596,8 @@ export function computePerformanceStats(
 
     let daySocialMs = Math.max(0, Number(rec.otherSocialMediaTimeMs) || 0);
     let daySocialOpens = Math.max(0, Number(rec.otherSocialMediaOpenCount) || 0);
+    let dayCanonicalMs = 0;
+    let dayCanonicalOpens = 0;
 
     for (const key of SOCIAL_PLATFORM_KEYS) {
       const p = rec.platforms?.[key];
@@ -596,6 +612,12 @@ export function computePerformanceStats(
       }
       daySocialMs += ms;
       daySocialOpens += opens;
+      dayCanonicalMs += ms;
+      dayCanonicalOpens += opens;
+    }
+
+    if (dayCanonicalMs > 0 || dayCanonicalOpens > 0) {
+      canonicalSocialDaysWithData += 1;
     }
 
     if (daySocialMs > 0 || daySocialOpens > 0) {
@@ -633,46 +655,77 @@ export function computePerformanceStats(
     fillRatio: fillRatios[key],
   }));
 
-  // Habit score: Today = today's score; Weekly/Monthly = average of daily scores
+  // Total social time across the 5 canonical social platforms (FB, IG, YT, TikTok, Messenger)
+  const totalSocialPlatformsMs = SOCIAL_PLATFORM_KEYS.reduce(
+    (acc, k) => acc + Math.max(0, socialTotalsMs[k] || 0),
+    0
+  );
+  const totalSocialPlatformsMinutes = totalSocialPlatformsMs / 60_000;
+
+  // Habit score: Today = today's social time; Weekly/Monthly = daily average social time
   let habitScore: SocialHabitScoreResult;
   if (input.mode === "today") {
     const todayRec = recordsByDate.get(input.anchorDate);
-    const todaySocialMs =
-      SOCIAL_PLATFORM_KEYS.reduce(
-        (acc, k) => acc + Math.max(0, Number(todayRec?.platforms?.[k]?.totalTimeMs) || 0),
-        0
-      ) + Math.max(0, Number(todayRec?.otherSocialMediaTimeMs) || 0);
-    const todaySocialOpens =
-      SOCIAL_PLATFORM_KEYS.reduce(
-        (acc, k) => acc + Math.max(0, Number(todayRec?.platforms?.[k]?.openCount) || 0),
-        0
-      ) + Math.max(0, Number(todayRec?.otherSocialMediaOpenCount) || 0);
+    const todaySocialMs = SOCIAL_PLATFORM_KEYS.reduce(
+      (acc, k) => acc + Math.max(0, Number(todayRec?.platforms?.[k]?.totalTimeMs) || 0),
+      0
+    );
+    const todaySocialOpens = SOCIAL_PLATFORM_KEYS.reduce(
+      (acc, k) => acc + Math.max(0, Number(todayRec?.platforms?.[k]?.openCount) || 0),
+      0
+    );
     habitScore = computeSocialHabitScore(todaySocialMs / 60_000, todaySocialOpens);
   } else {
-    const avgScore =
-      dailyHabitDaysWithData > 0
-        ? Math.round((dailyHabitScoreSum / dailyHabitDaysWithData) * 10) / 10
-        : 0;
-    const totalSocialMins =
-      SOCIAL_PLATFORM_KEYS.reduce((acc, k) => acc + socialTotalsMs[k], 0) / 60_000;
     const totalSocialOpens = SOCIAL_PLATFORM_KEYS.reduce((acc, k) => acc + socialOpens[k], 0);
-    const divisor = Math.max(1, dailyHabitDaysWithData || range.days.length);
-    const level: SocialHabitScoreResult["level"] =
-      avgScore < 35 ? "low" : avgScore <= 65 ? "moderate" : "high";
-    habitScore = {
-      score: avgScore,
-      timeScore: 0,
-      openScore: 0,
-      level,
-      dailyAverageMinutes: Math.round((totalSocialMins / divisor) * 10) / 10,
-      dailyAverageOpens: Math.round((totalSocialOpens / divisor) * 10) / 10,
-    };
+    // Current week/month divides by elapsed days so far (not 7 or 30);
+    // past periods divide by days that actually have data in the 5 canonical platforms.
+    const isCurrentPeriod = daySet.has(input.todayDate);
+    const elapsedDays = range.days.filter((d) => d <= input.todayDate).length;
+    const divisor = isCurrentPeriod
+      ? Math.max(1, elapsedDays)
+      : Math.max(1, canonicalSocialDaysWithData || dailyHabitDaysWithData || range.days.length);
+    habitScore = computeSocialHabitScore(totalSocialPlatformsMinutes / divisor, totalSocialOpens / divisor);
   }
 
+  const isSystemShellPkg = (pkg: string): boolean => {
+    const lower = pkg.toLowerCase();
+    if (lower === "com.focentia.app") return false;
+    return (
+      lower.includes(".launcher") ||
+      lower.includes("securityhub") ||
+      lower.includes("setupwizard") ||
+      lower === "com.google.android.dialer" ||
+      lower === "com.android.dialer" ||
+      lower === "com.google.android.gms" ||
+      lower === "com.google.android.gsf" ||
+      lower === "com.android.vending" ||
+      lower === "com.android.systemui" ||
+      lower === "com.android.settings" ||
+      lower === "com.facebook.orca" ||
+      lower === "com.facebook.mlite" ||
+      lower.includes(".inputmethod.") ||
+      lower === "com.samsung.android.honeyboard" ||
+      lower === "com.touchtype.swiftkey"
+    );
+  };
+
+  const looksLikeRawPackage = (label: string, pkg: string): boolean => {
+    const trimmed = label.trim();
+    if (!trimmed) return true;
+    if (pkg.toLowerCase() === "com.focentia.app") return false;
+    if (trimmed === pkg) return true;
+    return /^[a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_.]+$/i.test(trimmed);
+  };
+
   const otherApps: OtherAppUsageItem[] = Array.from(otherAppsMap.entries())
+    .filter(([packageName, info]) => {
+      if (isSystemShellPkg(packageName)) return false;
+      if (looksLikeRawPackage(info.label, packageName)) return false;
+      return true;
+    })
     .map(([packageName, info]) => ({
       packageName,
-      label: info.label,
+      label: packageName === "com.focentia.app" ? "Focentia" : info.label,
       totalTimeMs: info.totalTimeMs,
       totalMinutes: info.totalTimeMs / 60_000,
       iconBase64: input.appIconsByPkg?.[packageName] ?? null,
@@ -683,18 +736,23 @@ export function computePerformanceStats(
     socialPlatforms.some((p) => p.totalTimeMs > 0 || p.openCount > 0) || totalPhoneTimeMs > 0;
 
   // 4. Blocked Apps aggregation across range
-  const blockedMap = new Map<string, { label: string; minutes: number; isLive: boolean }>();
+  const blockedMap = new Map<
+    string,
+    { label: string; minutes: number; usedPassMinutes: number; isLive: boolean }
+  >();
   for (const rec of input.blockedDailyRecords || []) {
     if (!rec?.date || !daySet.has(rec.date)) continue;
     // If we have live today calculation, skip stored today to avoid double-counting
     if (rec.date === input.todayDate && input.liveBlockedTodayByPkg) continue;
     for (const [pkg, info] of Object.entries(rec.apps || {})) {
       const mins = Math.max(0, Number(info?.minutes) || 0);
-      if (mins <= 0) continue;
+      const usedMins = Math.max(0, Number(info?.usedPassMinutes) || 0);
+      if (mins <= 0 && usedMins <= 0) continue;
       const prev = blockedMap.get(pkg);
       blockedMap.set(pkg, {
         label: info.label || prev?.label || pkg,
         minutes: (prev?.minutes || 0) + mins,
+        usedPassMinutes: (prev?.usedPassMinutes || 0) + usedMins,
         isLive: prev?.isLive || false,
       });
     }
@@ -702,11 +760,13 @@ export function computePerformanceStats(
   if (daySet.has(input.todayDate) && input.liveBlockedTodayByPkg) {
     for (const [pkg, info] of Object.entries(input.liveBlockedTodayByPkg)) {
       const mins = Math.max(0, Number(info?.minutes) || 0);
-      if (mins <= 0) continue;
+      const usedMins = Math.max(0, Number(info?.usedPassMinutes) || 0);
+      if (mins <= 0 && usedMins <= 0) continue;
       const prev = blockedMap.get(pkg);
       blockedMap.set(pkg, {
         label: info.label || prev?.label || pkg,
         minutes: (prev?.minutes || 0) + mins,
+        usedPassMinutes: (prev?.usedPassMinutes || 0) + usedMins,
         isLive: Boolean(info.isLive || prev?.isLive),
       });
     }
@@ -717,7 +777,9 @@ export function computePerformanceStats(
       packageName,
       label: info.label,
       blockedMinutes: info.minutes,
+      usedPassMinutes: info.usedPassMinutes,
       isLive: info.isLive,
+      iconBase64: input.appIconsByPkg?.[packageName] ?? null,
     }))
     .sort((a, b) => b.blockedMinutes - a.blockedMinutes);
 
@@ -828,6 +890,8 @@ export function computePerformanceStats(
     },
     social: {
       platforms: socialPlatforms,
+      totalSocialTimeMs: totalSocialPlatformsMs,
+      totalSocialMinutes: totalSocialPlatformsMinutes,
       habitScore,
       hasAnyData: hasAnySocialData,
     },

@@ -18,16 +18,19 @@ function habitLevelLabel(level: SocialHabitScoreResult["level"], lang: "en" | "b
   if (lang === "bn") {
     if (level === "low") return "কম";
     if (level === "moderate") return "মাঝারি";
-    return "বেশি";
+    if (level === "high") return "বেশি";
+    return "অত্যধিক";
   }
   if (level === "low") return "Low";
   if (level === "moderate") return "Moderate";
-  return "High";
+  if (level === "high") return "High";
+  return "Extreme";
 }
 
 function habitColorToken(level: SocialHabitScoreResult["level"]): string {
   if (level === "low") return "var(--color-success)";
   if (level === "moderate") return "var(--color-warning)";
+  if (level === "high") return "#F97316";
   return "var(--color-danger)";
 }
 
@@ -53,8 +56,8 @@ export default function SocialTimeCircles({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Row of circles (Section 7) */}
-      <div className={styles.socialCirclesScroller}>
+      {/* Row of 5 platform circles (FB, Instagram, YouTube, TikTok, Messenger) */}
+      <div className={styles.socialCirclesRow5}>
         {platforms.map((p) => {
           const timeText = formatDurationMinutes(p.totalMinutes, lang);
           const ratio = revealed ? Math.max(0, Math.min(1, p.fillRatio)) : 0;
@@ -63,16 +66,16 @@ export default function SocialTimeCircles({
           const useLightText = p.fillRatio >= 0.52;
 
           return (
-            <div key={p.key} className={styles.socialCircleCol}>
-              <span className={styles.socialPlatformLabel}>
+            <div key={p.key} className={styles.socialCircleCol5}>
+              <span className={styles.socialPlatformLabel5}>
                 {lang === "bn" ? p.labelBn : p.labelEn}
               </span>
               <div
-                className={`${styles.socialCircle} ${isFull ? styles.socialCircleFull : ""}`}
+                className={`${styles.socialCircle5} ${isFull ? styles.socialCircleFull : ""}`}
                 role="img"
                 aria-label={`${lang === "bn" ? p.labelBn : p.labelEn}: ${timeText}`}
               >
-                {p.totalTimeMs > 0 && (
+                {p.totalTimeMs > 0 && Math.round(p.totalMinutes) > 0 && (
                   <div
                     aria-hidden="true"
                     className={styles.socialCircleFill}
@@ -82,12 +85,11 @@ export default function SocialTimeCircles({
                   />
                 )}
                 <span
-                  className={`${styles.socialCircleValue} ${
-                    useLightText ? styles.socialCircleValueOnFill : styles.socialCircleValueOnEmpty
+                  className={`${styles.socialCircleValue5} ${
+                    useLightText && Math.round(p.totalMinutes) > 0
+                      ? styles.socialCircleValueOnFill
+                      : styles.socialCircleValueOnEmpty
                   }`}
-                  style={{
-                    fontSize: timeText.length > 6 ? "11px" : undefined,
-                  }}
                 >
                   {timeText}
                 </span>
@@ -104,7 +106,7 @@ export default function SocialTimeCircles({
             {lang === "bn" ? "সোশ্যাল অভ্যাস" : "Social habit"}
           </span>
           <span className="font-semibold tabular-nums" style={{ color: habitColor }}>
-            {habitLevelLabel(habitScore.level, lang)}{" "}
+            {habitLevelLabel(habitScore.level, lang)} ·{" "}
             {lang === "bn"
               ? `${toBanglaDigits(roundedHabit)}/১০০`
               : `${roundedHabit}/100`}

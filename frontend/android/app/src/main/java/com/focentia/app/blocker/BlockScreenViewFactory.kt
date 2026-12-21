@@ -670,7 +670,9 @@ object BlockScreenViewFactory {
         var confirmBoxRef: LinearLayout? = null
         val hadRemaining = decision.reason == BlockReason.FOCUS && decision.focusEndsAtMillis > 0L
 
-        if (!config.strictMode) {
+        // Show "Use for 5 minutes" for Always Block even when Strict Mode is on (deliberate, counted pass).
+        // Focus-session block keeps strictMode rule.
+        if (!config.strictMode || decision.reason == BlockReason.ALWAYS) {
             val countdownBox = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -975,6 +977,8 @@ object BlockScreenViewFactory {
         config: BlockerConfig,
         onExtendFiveMinutes: () -> Unit,
         onDismiss: () -> Unit,
+        minutesLeft: Int = 2,
+        isGoodbye: Boolean = false,
     ): View {
         val isBn = config.language == "bn"
         val bg = parseColorSafe(
@@ -1062,17 +1066,37 @@ object BlockScreenViewFactory {
 
         val safeLabel = appLabel.ifBlank { if (isBn) "অ্যাপ" else "App" }
         val titleText = TextView(context).apply {
-            text = if (isBn) "আর ২ মিনিট বাকি" else "2 minutes left"
+            text = if (isGoodbye) {
+                if (isBn) "সময় শেষ — বিদায়!" else "Time's up — see you later!"
+            } else if (minutesLeft <= 1) {
+                if (isBn) "আর ১ মিনিট বাকি" else "1 minute left"
+            } else {
+                if (isBn) "আর ২ মিনিট বাকি" else "2 minutes left"
+            }
             setTextColor(fg)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
 
         val subText = TextView(context).apply {
-            text = if (isBn) {
-                "$safeLabel ২ মিনিট পর আবার ব্লক হবে।"
+            text = if (isGoodbye) {
+                if (isBn) {
+                    "$safeLabel আবার ব্লক করা হয়েছে। ফোকাসে ফিরে যাও।"
+                } else {
+                    "$safeLabel is blocked again. Back to focus!"
+                }
+            } else if (minutesLeft <= 1) {
+                if (isBn) {
+                    "$safeLabel ১ মিনিট পর আবার ব্লক হবে।"
+                } else {
+                    "$safeLabel will be blocked again in 1 minute."
+                }
             } else {
-                "$safeLabel will be blocked again in 2 minutes."
+                if (isBn) {
+                    "$safeLabel ২ মিনিট পর আবার ব্লক হবে।"
+                } else {
+                    "$safeLabel will be blocked again in 2 minutes."
+                }
             }
             setTextColor(muted)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
@@ -1136,10 +1160,14 @@ object BlockScreenViewFactory {
             setOnClickListener { onExtendFiveMinutes() }
         }
 
-        btnRow.addView(okBtn)
-        btnRow.addView(plusFiveBtn)
-        card.addView(topRow)
-        card.addView(btnRow)
+        if (!isGoodbye) {
+            btnRow.addView(okBtn)
+            btnRow.addView(plusFiveBtn)
+            card.addView(topRow)
+            card.addView(btnRow)
+        } else {
+            card.addView(topRow)
+        }
         wrapper.addView(card)
         return wrapper
     }

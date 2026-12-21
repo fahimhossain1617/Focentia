@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { useAuth } from "../context/AuthContext";
 import Sidebar from "./Sidebar";
@@ -68,16 +68,47 @@ const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () =>
   notifications: NotificationsPage,
 };
 
+const KEEP_ALIVE_PAGES = new Set(["today", "planner", "focus", "ai-agent"]);
+
 export default function WebAppShell() {
   const { state, isLoaded, isPageLoading, navigateTo, isSubViewActive } = useAppContext();
   const { user, isGuest, isLoading: isAuthLoading } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [visitedKeepAlivePages, setVisitedKeepAlivePages] = useState<string[]>(["today"]);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const prevActivePageRef = useRef<string>(state.activePage || "today");
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Track visited main tabs so they stay mounted (no remount, no flicker, no reload)
+  useEffect(() => {
+    const active = state.activePage || "today";
+    if (KEEP_ALIVE_PAGES.has(active)) {
+      setVisitedKeepAlivePages((prev) => (prev.includes(active) ? prev : [...prev, active]));
+    }
+  }, [state.activePage]);
+
+  // Save & restore scroll position per tab
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    const nextPage = state.activePage || "today";
+    const prevPage = prevActivePageRef.current;
+    if (el && prevPage !== nextPage) {
+      scrollPositionsRef.current[prevPage] = el.scrollTop;
+      const savedScroll = scrollPositionsRef.current[nextPage] ?? 0;
+      requestAnimationFrame(() => {
+        if (scrollContainerRef.current) {
+          scrollContainerRef.current.scrollTop = savedScroll;
+        }
+      });
+      prevActivePageRef.current = nextPage;
+    }
+  }, [state.activePage]);
   // These values depend on browser-only APIs. Start with the same values the
   // server has, then resolve them after hydration to keep the initial tree equal.
   const [sharedNoteId, setSharedNoteId] = useState<string | null>(null);
@@ -329,7 +360,7 @@ export default function WebAppShell() {
           <BlockerWatchdogBanner />
 
           {/* Primary Viewport Scroll Container */}
-          <main className="flex-1 w-full min-w-0 h-full min-h-0 flex flex-col overflow-y-auto overflow-x-hidden">
+          <main ref={scrollContainerRef} className="flex-1 w-full min-w-0 h-full min-h-0 flex flex-col overflow-y-auto overflow-x-hidden">
             {/* Page Content */}
             <div className={`w-full min-w-0 ${
               state.activePage === 'ai-agent'
@@ -341,20 +372,45 @@ export default function WebAppShell() {
                 : `flex-1 px-4 sm:px-6 md:px-8 ${isSubViewActive ? 'pt-0 md:pt-4' : 'pt-3 sm:pt-4 md:pt-5'} pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-10 max-w-7xl mx-auto`
             }`}>
               <Suspense fallback={<PageSkeleton page={state.activePage} />}>
-                {isPageLoading ? (
-                  <div className={`app-page-transition ${state.activePage === 'ai-agent' ? 'flex-1 flex flex-col h-full' : ''}`} key={`loading-${state.activePage}`}>
-                    <PageSkeleton page={state.activePage} />
-                  </div>
-                ) : (
-                  <div className={`app-page-transition ${state.activePage === 'ai-agent' ? 'flex-1 flex flex-col h-full' : ''}`} key={state.activePage}>
-                    <PageErrorBoundary
-                      fallbackPage={state.activePage}
-                      onNavigateHome={() => navigateTo("today")}
-                      lang={state.lang}
+                {/* Keep primary tabs mounted so returning to Home/Planner/Focus/Glory is instant */}
+                {visitedKeepAlivePages.map((pageId) => {
+                  const PageComp = pageComponents[pageId] || DashboardPage;
+                  const isActive = state.activePage === pageId;
+                  return (
+                    <div
+                      key={pageId}
+                      style={{ display: isActive ? undefined : "none" }}
+                      className={`${isActive ? "app-page-transition" : ""} ${
+                        pageId === "ai-agent" ? "flex-1 flex flex-col h-full" : ""
+                      }`}
                     >
-                      <ActivePage onOpenSidebar={() => setSidebarOpen(true)} />
-                    </PageErrorBoundary>
-                  </div>
+                      <PageErrorBoundary
+                        fallbackPage={pageId}
+                        onNavigateHome={() => navigateTo("today")}
+                        lang={state.lang}
+                      >
+                        <PageComp onOpenSidebar={() => setSidebarOpen(true)} />
+                      </PageErrorBoundary>
+                    </div>
+                  );
+                })}
+
+                {!KEEP_ALIVE_PAGES.has(state.activePage) && (
+                  isPageLoading ? (
+                    <div className="app-page-transition" key={`loading-${state.activePage}`}>
+                      <PageSkeleton page={state.activePage} />
+                    </div>
+                  ) : (
+                    <div className="app-page-transition" key={state.activePage}>
+                      <PageErrorBoundary
+                        fallbackPage={state.activePage}
+                        onNavigateHome={() => navigateTo("today")}
+                        lang={state.lang}
+                      >
+                        <ActivePage onOpenSidebar={() => setSidebarOpen(true)} />
+                      </PageErrorBoundary>
+                    </div>
+                  )
                 )}
               </Suspense>
             </div>

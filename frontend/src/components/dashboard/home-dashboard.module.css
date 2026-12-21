@@ -725,38 +725,354 @@
   text-decoration: underline;
 }
 
-/* ── Graph Container (Section 11) ─────────────────────────────────────────── */
+/* ── Dense Task Grid (OWNER REFERENCE — Daily view) ───────────────────────── */
 
-.graphContainer {
-  position: relative;
-  width: 100%;
-  border-radius: 18px;
-  padding: 16px 12px 12px;
+.denseTasksCard {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 14px;
   background: var(--color-bg-secondary);
   border: 1px solid var(--color-border-subtle);
 }
 
-:global([data-theme="dark"]) .graphContainer,
-:global(.dark) .graphContainer {
-  background: rgba(6, 10, 20, 0.65);
-  border-color: rgba(148, 179, 255, 0.1);
+:global([data-theme="dark"]) .denseTasksCard,
+:global(.dark) .denseTasksCard {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.denseTasksHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.denseTasksTitleGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.denseTasksIconTile {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.denseTasksTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-foreground);
+  line-height: 1;
+}
+
+.denseTasksCountTile {
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-border-subtle);
+  color: var(--color-muted-foreground);
+  flex-shrink: 0;
+}
+
+.denseTasksCountTileActive {
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  color: var(--color-accent);
+}
+
+.denseTasksGrid {
+  display: grid;
+  gap: 3.5px;
+  width: 100%;
+}
+
+.denseTaskSquare {
+  width: 100%;
+  max-width: 26px;
+  aspect-ratio: 1 / 1;
+  border-radius: 30%;
+  transition: background-color 200ms ease-out;
+}
+
+.denseTaskSquareDone {
+  background: var(--color-accent);
+}
+
+.denseTaskSquarePending {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+:global([data-theme="dark"]) .denseTaskSquarePending,
+:global(.dark) .denseTaskSquarePending {
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.denseTasksSummary {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* ── 5 Social Time Circles (FB, IG, YT, TikTok, Messenger) ────────────────── */
+
+.socialCirclesRow5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  align-items: end;
+}
+
+@media (min-width: 768px) {
+  .socialCirclesRow5 {
+    gap: 12px;
+  }
+}
+
+.socialCircleCol5 {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.socialPlatformLabel5 {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+@media (min-width: 768px) {
+  .socialPlatformLabel5 {
+    font-size: 12.5px;
+  }
+}
+
+.socialCircle5 {
+  position: relative;
+  width: min(100%, 56px);
+  aspect-ratio: 1 / 1;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 1.5px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:global([data-theme="dark"]) .socialCircle5,
+:global(.dark) .socialCircle5 {
+  border-color: rgba(148, 179, 255, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+@media (min-width: 768px) {
+  .socialCircle5 {
+    width: 76px;
+    border-width: 2px;
+  }
+}
+
+.socialCircleValue5 {
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 0 2px;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .socialCircleValue5 {
+    font-size: 13px;
+  }
+}
+
+.socialTimeSubline {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+/* ── Other Apps inset hairline list ───────────────────────────────────────── */
+
+.otherAppsList {
+  display: flex;
+  flex-direction: column;
+}
+
+.otherAppRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.otherAppContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.otherAppContentLast {
+  border-bottom: none;
+}
+
+/* ── Blocked Apps Icon Row & Shortcut Tile ────────────────────────────────── */
+
+.blockedAppsScroller {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.blockedAppsScroller::-webkit-scrollbar {
+  display: none;
+}
+
+.blockedAppItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  width: 48px;
+}
+
+.blockedAppIconBox {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border-subtle);
+}
+
+.blockedAppDuration {
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+
+.blockedAddTile {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 28%, transparent);
+  color: var(--color-accent);
+  cursor: pointer;
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
+  flex-shrink: 0;
+}
+
+.blockedAddTile:hover {
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.blockedAddTile:active {
+  transform: scale(0.94);
+}
+
+/* ── Overall Performance Graph (Owner Reference: smooth wave, no fill, no glow) ── */
+
+.graphContainer {
+  position: relative;
+  width: 100%;
+  border-radius: 14px;
+  padding: 8px 6px 4px;
+  background: transparent;
+  border: none;
 }
 
 .graphSvg {
   width: 100%;
-  height: 210px;
+  height: 136px;
   display: block;
   overflow: visible;
 }
 
 @media (min-width: 768px) {
   .graphSvg {
-    height: 280px;
+    height: 164px;
   }
 }
 
 .graphLinePath {
-  animation: drawLine 700ms ease-out forwards;
+  animation: drawLine 600ms ease-out forwards;
+}
+
+.graphTooltipBubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  animation: gentleFadeScale 150ms ease-out forwards;
+  z-index: 10;
+}
+
+:global([data-theme="dark"]) .graphTooltipBubble,
+:global(.dark) .graphTooltipBubble {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
 }
 
 @keyframes gentleFadeScale {

@@ -1,4 +1,10 @@
 /**
+ * Single constant defining the first day of the global calendar week (0 = Sunday .. 6 = Saturday).
+ * Change it here once to shift both Weekly range boundaries and graph day order.
+ */
+export const WEEK_START = 0; // Sunday
+
+/**
  * Single source of truth for Performance Dashboard scoring weights, targets,
  * retention windows, and live refresh cadence.
  */

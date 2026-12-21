@@ -25,6 +25,63 @@ object AppUsageReader {
     private const val LOOKBACK_MS = 12L * 60L * 60L * 1000L // 12h lookback for cross-midnight sessions
     private const val POST_MIDNIGHT_LOOKAHEAD_MS = 60L * 60L * 1000L // 1h lookahead for past days
 
+    /**
+     * Constant deny-list of Android system shells / vendor internals that must NEVER appear
+     * in the user-facing "Other apps" list. Easy to extend.
+     */
+    private val SYSTEM_SHELL_DENY_LIST: Set<String> = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.settings",
+        "com.android.launcher",
+        "com.android.launcher2",
+        "com.android.launcher3",
+        "com.motorola.launcher3",
+        "com.google.android.apps.nexuslauncher",
+        "com.sec.android.app.launcher",
+        "com.miui.home",
+        "com.oppo.launcher",
+        "com.oneplus.launcher",
+        "com.coloros.launcher",
+        "com.transsion.hilauncher",
+        "com.google.android.dialer",
+        "com.android.dialer",
+        "com.samsung.android.dialer",
+        "com.android.incallui",
+        "com.samsung.android.incallui",
+        "com.google.android.gms",
+        "com.android.vending",
+        "com.google.android.gsf",
+        "com.google.android.setupwizard",
+        "com.android.setupwizard",
+        "com.motorola.securityhubext",
+        "com.google.android.apps.safetyhub",
+        "com.google.android.inputmethod.latin",
+        "com.android.inputmethod.latin",
+        "com.samsung.android.honeyboard",
+        "com.touchtype.swiftkey",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.android.phone",
+        "com.android.server.telecom",
+    )
+
+    private fun isDeniedSystemShell(context: Context, pkg: String): Boolean {
+        val lower = pkg.trim().lowercase(java.util.Locale.US)
+        if (lower.isEmpty()) return true
+        // Focentia itself MUST always be included in usage!
+        if (lower == context.packageName.lowercase(java.util.Locale.US) || lower == "com.focentia.app") {
+            return false
+        }
+        if (lower in SYSTEM_SHELL_DENY_LIST) return true
+        if (lower.contains(".launcher") || lower.contains("securityhub") || lower.contains("setupwizard")) {
+            return true
+        }
+        return pkg in InstalledAppsProvider.getEnabledImePackages(context)
+    }
+
     fun hasUsageAccessPermission(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager ?: return false
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -169,12 +226,22 @@ object AppUsageReader {
     }
 
     private fun buildLabelMap(context: Context): Map<String, String> {
-        return try {
-            InstalledAppsProvider.getLaunchableApps(context, includeIcons = false)
-                .associate { it.packageName to it.label }
+        val map = LinkedHashMap<String, String>()
+        try {
+            // 1. All user-launchable apps (excluding blocker safe-list)
+            for (entry in InstalledAppsProvider.getLaunchableApps(context, includeIcons = false)) {
+                if (!isDeniedSystemShell(context, entry.packageName) && entry.label.isNotBlank() && entry.label != entry.packageName) {
+                    map[entry.packageName] = entry.label
+                }
+            }
+            // 2. Always include Focentia itself with friendly name "Focentia"
+            map[context.packageName] = "Focentia"
+            map["com.focentia.app"] = "Focentia"
         } catch (_: Throwable) {
-            emptyMap()
+            map[context.packageName] = "Focentia"
+            map["com.focentia.app"] = "Focentia"
         }
+        return map
     }
 
     private fun enrichOtherAppLabels(context: Context, record: DailyUsageRecord): DailyUsageRecord {
@@ -186,10 +253,19 @@ object AppUsageReader {
         record: DailyUsageRecord,
         labelMap: Map<String, String>,
     ): DailyUsageRecord {
-        if (record.otherApps.isEmpty() || labelMap.isEmpty()) return record
-        val mapped = record.otherApps.map { app ->
-            val resolved = labelMap[app.packageName]
-            if (!resolved.isNullOrBlank()) app.copy(label = resolved) else app
+        if (record.otherApps.isEmpty()) return record
+        val mapped = record.otherApps.mapNotNull { app ->
+            val pkg = app.packageName.trim()
+            if (pkg.isEmpty()) return@mapNotNull null
+            if (pkg == "com.focentia.app") {
+                return@mapNotNull app.copy(label = "Focentia")
+            }
+            val resolved = labelMap[pkg]?.trim()
+            // Hide any package without a friendly resolved label (never show raw package names)
+            if (resolved.isNullOrBlank() || resolved == pkg || resolved.startsWith("com.") || resolved.startsWith("org.android")) {
+                return@mapNotNull null
+            }
+            app.copy(label = resolved)
         }
         return record.copy(otherApps = mapped)
     }

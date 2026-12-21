@@ -66,6 +66,7 @@ export function sanitizeDailySocialPayload(
     instagram: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
     youtube: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
     tiktok: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
+    messenger: { totalTimeMs: 0, openCount: 0, longestSessionMs: 0 },
   };
 
   for (const key of SOCIAL_PLATFORM_KEYS) {
@@ -139,6 +140,7 @@ export function mergeMultiDeviceRecords(
           instagram: createEmptyPlatformStats(),
           youtube: createEmptyPlatformStats(),
           tiktok: createEmptyPlatformStats(),
+          messenger: createEmptyPlatformStats(),
         },
         otherSocialMediaTimeMs: 0,
         otherSocialMediaOpenCount: 0,
@@ -272,6 +274,7 @@ export const socialTimeSyncService = {
         instagram: Math.max(0, day.platforms?.instagram?.longestSessionMs || 0),
         youtube: Math.max(0, day.platforms?.youtube?.longestSessionMs || 0),
         tiktok: Math.max(0, day.platforms?.tiktok?.longestSessionMs || 0),
+        messenger: Math.max(0, day.platforms?.messenger?.longestSessionMs || 0),
       });
 
       const sanitized = sanitizeDailySocialPayload(day, deviceId);

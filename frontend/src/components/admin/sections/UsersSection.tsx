@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Users,
-  Search,
   Filter,
   ShieldAlert,
   ChevronLeft,
@@ -14,6 +13,7 @@ import {
   AlertCircle,
   Eye,
 } from "lucide-react";
+import GlassSearch from "../../ui/GlassSearch";
 import { adminApiClient } from "../../../services/adminApiClient";
 import { AdminUserListItem, PaginatedResult } from "../../../types/admin";
 import { AdminLoadingView, AdminUnconnectedView, AdminErrorView, AdminEmptyView } from "../AdminStateViews";
@@ -128,17 +128,15 @@ export function UsersSection() {
 
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row gap-2.5">
-        <div className="relative flex-1">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by name, email, or user ID..."
+        <div className="flex-1 flex justify-end">
+          <GlassSearch
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
+            onChange={(next) => {
+              setSearch(next);
               setPage(1);
             }}
-            className="w-full pl-9 pr-4 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground placeholder-slate-400 outline-none focus:border-blue-500"
+            placeholder="Search by name, email, or user ID..."
+            hideSuggestions
           />
         </div>
 

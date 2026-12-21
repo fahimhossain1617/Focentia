@@ -99,8 +99,14 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
   }
 
   async getBlockedTimeUsage(): Promise<{
-    days: Array<{ date: string; apps: Record<string, { label: string; minutes: number }> }>;
-    todayLive: Record<string, { label: string; minutes: number; isLive: boolean }>;
+    days: Array<{
+      date: string;
+      apps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>;
+    }>;
+    todayLive: Record<
+      string,
+      { label: string; minutes: number; usedPassMinutes?: number; isLive: boolean }
+    >;
   }> {
     return { days: [], todayLive: {} };
   }

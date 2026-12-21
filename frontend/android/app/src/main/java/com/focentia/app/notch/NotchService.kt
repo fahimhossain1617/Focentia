@@ -142,6 +142,18 @@ class NotchService : Service() {
         return overlayManager.triggerDebugPreview(action, fakeUsageMinutes)
     }
 
+    fun showTempPassNotice(
+        id: String,
+        message: String,
+        mood: NotchGloryMood = NotchGloryMood.CARING,
+        category: NotchMessageQueue.Category = NotchMessageQueue.Category.WARNING,
+        durationMs: Long = 5000L,
+    ) {
+        if (::overlayManager.isInitialized) {
+            overlayManager.showTempPassNotice(id, message, mood, category, durationMs)
+        }
+    }
+
     private fun startForegroundSafely(cfg: NotchConfig) {
         val notification = buildOngoingNotification(cfg)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -208,6 +220,16 @@ class NotchService : Service() {
         @Volatile
         var instance: NotchService? = null
             private set
+
+        fun showTempPassNotice(
+            id: String,
+            message: String,
+            mood: NotchGloryMood = NotchGloryMood.CARING,
+            category: NotchMessageQueue.Category = NotchMessageQueue.Category.WARNING,
+            durationMs: Long = 5000L,
+        ) {
+            instance?.showTempPassNotice(id, message, mood, category, durationMs)
+        }
 
         fun syncServiceState(context: Context, preview: Boolean = false) {
             val appCtx = context.applicationContext

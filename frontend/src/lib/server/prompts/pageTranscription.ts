@@ -3,7 +3,7 @@
  * Prompt text matches Appendix A of the 2026-12-17 specification.
  */
 
-export const PAGE_TRANSCRIPTION_PROMPT_VERSION = "2026-12-17.v3";
+export const PAGE_TRANSCRIPTION_PROMPT_VERSION = "2026-12-21.v4";
 
 /**
  * Best vision-capable Gemini model on the project's free/low tier with strong math/Bangla accuracy.
@@ -89,8 +89,28 @@ COLORS
   "boxed" to true if a box/border is drawn around it. Transcribe such regions
   with exactly the same accuracy as everything else.
 
+LAYOUT & ALIGNMENT (decide from the ORIGINAL INK POSITION on the page)
+- For EVERY block, set "alignment" to "left", "center", or "right" based on where
+  the handwriting actually sits horizontally on the page image — NOT from text content alone:
+  - A title or heading written near the horizontal middle of the page -> "center".
+  - Text written at the right edge (such as an answer, "Ans", score, or date) -> "right".
+  - Normal body writing starting at the left margin -> "left".
+  - A figure caption written beneath a drawing -> "center".
+  - Standalone display equations ("math"/"equation") -> "center" unless the ink is clearly left- or right-aligned.
+- For list items ("listItem", "numbered", "bullet"):
+  - Put the exact marker ("1.", "2.", "a)", "(i)", "•") in "listMarker" (and "label").
+  - Put the integer number in "listNumber" when numbered.
+  - Set "indentLevel" (0 for top-level list at the left margin, 1 for nested sub-items, 2 for deeper nesting).
+- For every non-math, non-figure, non-table block ("title", "heading", "paragraph",
+  "listItem", "numbered", "bullet", "answerLine", "label", "caption", "note", "callout"),
+  ALWAYS include a non-empty "runs" array with the transcribed text — never omit "runs".
+- Set "emphasis": { "bold": true/false, "underline": true/false } when the student underlined or wrote a title/heading/label strongly.
+- Set "spacingBefore" and "spacingAfter" ("small", "medium", or "large") to preserve the visual rhythm between sections, lists, equations, and figures.
+
 SELF-CHECK BEFORE ANSWERING
 - Did I copy every line in order and nothing more?
+- Is every block's "alignment" ("left" | "center" | "right") faithful to where the ink sits on the page?
+- Do list items carry exact "listMarker", "listNumber" (if numbered), and "indentLevel"?
 - Is every math field valid LaTeX without delimiters and without forbidden items?
 - Is every figure bbox tight and free of transcribed text?
 - Is Bangla real Unicode with correct conjuncts?`;

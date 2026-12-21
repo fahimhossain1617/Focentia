@@ -200,12 +200,17 @@ class BlockerStore(context: Context) {
         endsAtElapsedMs: Long,
         nowElapsedMs: Long = SystemClock.elapsedRealtime(),
         nowWallMs: Long = System.currentTimeMillis(),
+        minutesLeft: Int = 2,
     ) {
         val bootCount = currentBootCount()
         val passes = loadAllActiveTempPassesLocked(nowElapsedMs, nowWallMs, bootCount).toMutableMap()
         val current = passes[packageName] ?: return
         if (current.endsAtElapsedMs != endsAtElapsedMs) return
-        passes[packageName] = current.copy(warningShownForEndsAtElapsedMs = endsAtElapsedMs)
+        passes[packageName] = if (minutesLeft <= 1) {
+            current.copy(warnedOneMinForEndsAtElapsedMs = endsAtElapsedMs)
+        } else {
+            current.copy(warningShownForEndsAtElapsedMs = endsAtElapsedMs)
+        }
         saveAllTempPassesLocked(passes)
     }
 
@@ -285,6 +290,7 @@ class BlockerStore(context: Context) {
                 val endsAtWall = obj.optLong("endsAtWallMs", 0L)
                 val savedBoot = obj.optInt("bootCount", -1)
                 val warnedFor = obj.optLong("warningShownForEndsAtElapsedMs", 0L)
+                val warnedOneMinFor = obj.optLong("warnedOneMinForEndsAtElapsedMs", 0L)
                 val label = obj.optString("appLabel", "").trim()
 
                 // Expire immediately if device rebooted since pass was granted
@@ -321,6 +327,7 @@ class BlockerStore(context: Context) {
                     endsAtWallMs = endsAtWall,
                     bootCount = savedBoot,
                     warningShownForEndsAtElapsedMs = warnedFor,
+                    warnedOneMinForEndsAtElapsedMs = warnedOneMinFor,
                 )
             }
         } catch (_: Throwable) {
@@ -350,17 +357,31 @@ class BlockerStore(context: Context) {
                     put("endsAtWallMs", state.endsAtWallMs)
                     put("bootCount", state.bootCount)
                     put("warningShownForEndsAtElapsedMs", state.warningShownForEndsAtElapsedMs)
+                    put("warnedOneMinForEndsAtElapsedMs", state.warnedOneMinForEndsAtElapsedMs)
                 }
             )
         }
         prefs.edit().putString(KEY_TEMP_PASSES_JSON, root.toString()).commit()
     }
 
+    data class BlockedAppDayEntry(
+        val label: String,
+        val minutes: Int,
+        val usedPassMinutes: Int = 0,
+    )
+
+    data class BlockedAppLiveEntry(
+        val label: String,
+        val minutes: Int,
+        val usedPassMinutes: Int = 0,
+        val isLive: Boolean = false,
+    )
+
     @Synchronized
     fun computeAndPersistBlockedUsage(
         days: Int = 62,
         nowMs: Long = System.currentTimeMillis(),
-    ): Pair<List<Pair<String, Map<String, Pair<String, Int>>>>, Map<String, Triple<String, Int, Boolean>>> {
+    ): Pair<List<Pair<String, Map<String, BlockedAppDayEntry>>>, Map<String, BlockedAppLiveEntry>> {
         val clamped = days.coerceIn(1, 90)
         val cfg = loadConfig()
         val liveFocus = loadFocusState(nowMs)
@@ -388,19 +409,46 @@ class BlockerStore(context: Context) {
             zone = zone,
         )
 
-        val todayAppsForStore = LinkedHashMap<String, Pair<String, Int>>()
-        val todayLive = LinkedHashMap<String, Triple<String, Int, Boolean>>()
-        for ((pkg, summary) in todayComputed) {
+        // Compute per-app used 5-minute pass minutes for today (clamped to [dayStartMs, min(dayEndMs, nowMs)])
+        val effectiveEndMs = minOf(todayWindow.endMs, nowMs)
+        val todayPassMinutesByPkg = LinkedHashMap<String, Int>()
+        val passesByPkg = tempPassWindows.groupBy { it.packageName }
+        for ((pkg, list) in passesByPkg) {
+            val clampedIntervals = list.mapNotNull { w ->
+                val s = maxOf(w.startMs, todayWindow.startMs)
+                val e = minOf(w.endMs, effectiveEndMs)
+                if (e > s) BlockedTimeCalculator.TimeInterval(s, e) else null
+            }
+            if (clampedIntervals.isNotEmpty()) {
+                val merged = BlockedTimeCalculator.mergeIntervals(clampedIntervals)
+                val totalMs = merged.sumOf { (it.endMs - it.startMs).coerceAtLeast(0L) }
+                val mins = (totalMs / 60_000L).toInt()
+                if (mins > 0) todayPassMinutesByPkg[pkg] = mins
+            }
+        }
+
+        val allTodayPkgs = linkedSetOf<String>().apply {
+            addAll(todayComputed.keys)
+            addAll(todayPassMinutesByPkg.keys)
+        }
+
+        val todayAppsForStore = LinkedHashMap<String, BlockedAppDayEntry>()
+        val todayLive = LinkedHashMap<String, BlockedAppLiveEntry>()
+        for (pkg in allTodayPkgs) {
+            val summary = todayComputed[pkg]
+            val blockedMins = summary?.blockedMinutes ?: 0
+            val usedMins = todayPassMinutesByPkg[pkg] ?: 0
+            val isLive = summary?.isLive ?: false
             val label = labelMap[pkg] ?: pkg
-            todayLive[pkg] = Triple(label, summary.blockedMinutes, summary.isLive)
-            if (summary.blockedMinutes > 0) {
-                todayAppsForStore[pkg] = label to summary.blockedMinutes
+            todayLive[pkg] = BlockedAppLiveEntry(label, blockedMins, usedMins, isLive)
+            if (blockedMins > 0 || usedMins > 0) {
+                todayAppsForStore[pkg] = BlockedAppDayEntry(label, blockedMins, usedMins)
             }
         }
         saveBlockedDayAggregateLocked(todayWindow.date, todayAppsForStore)
         pruneOldBlockedLogsLocked(nowMs)
 
-        val daysOut = mutableListOf<Pair<String, Map<String, Pair<String, Int>>>>()
+        val daysOut = mutableListOf<Pair<String, Map<String, BlockedAppDayEntry>>>()
         for (offset in (clamped - 1) downTo 0) {
             val w = com.focentia.app.usage.AppUsageCalculator.computeLocalDayWindow(nowMs, offset, zone)
             val apps = if (w.isToday) todayAppsForStore else loadBlockedDayAggregateLocked(w.date)
@@ -532,30 +580,38 @@ class BlockerStore(context: Context) {
         }
     }
 
-    private fun saveBlockedDayAggregateLocked(date: String, apps: Map<String, Pair<String, Int>>) {
+    private fun saveBlockedDayAggregateLocked(date: String, apps: Map<String, BlockedAppDayEntry>) {
         if (apps.isEmpty()) return
         val obj = JSONObject()
-        for ((pkg, pair) in apps) {
+        for ((pkg, entry) in apps) {
             obj.put(pkg, JSONObject().apply {
-                put("label", pair.first)
-                put("minutes", pair.second)
+                put("label", entry.label)
+                put("minutes", entry.minutes)
+                if (entry.usedPassMinutes > 0) {
+                    put("usedPassMinutes", entry.usedPassMinutes)
+                }
             })
         }
         prefs.edit().putString("$KEY_BLOCKED_DAY_PREFIX$date", obj.toString()).apply()
     }
 
-    private fun loadBlockedDayAggregateLocked(date: String): Map<String, Pair<String, Int>> {
+    private fun loadBlockedDayAggregateLocked(date: String): Map<String, BlockedAppDayEntry> {
         val raw = prefs.getString("$KEY_BLOCKED_DAY_PREFIX$date", null) ?: return emptyMap()
         return try {
             val obj = JSONObject(raw)
-            val out = LinkedHashMap<String, Pair<String, Int>>()
+            val out = LinkedHashMap<String, BlockedAppDayEntry>()
             val it = obj.keys()
             while (it.hasNext()) {
                 val pkg = it.next()
                 val item = obj.optJSONObject(pkg) ?: continue
                 val mins = item.optInt("minutes", 0).coerceAtLeast(0)
-                if (mins > 0) {
-                    out[pkg] = (item.optString("label", pkg).ifBlank { pkg }) to mins
+                val usedMins = item.optInt("usedPassMinutes", 0).coerceAtLeast(0)
+                if (mins > 0 || usedMins > 0) {
+                    out[pkg] = BlockedAppDayEntry(
+                        label = item.optString("label", pkg).ifBlank { pkg },
+                        minutes = mins,
+                        usedPassMinutes = usedMins,
+                    )
                 }
             }
             out
@@ -593,6 +649,7 @@ class BlockerStore(context: Context) {
         private const val KEY_BLOCKED_DAY_PREFIX = "blocked_day_"
         const val TEMP_PASS_DURATION_MS = 5L * 60L * 1000L
         const val TEMP_PASS_WARNING_BEFORE_MS = 2L * 60L * 1000L
+        const val TEMP_PASS_WARNING_ONE_MIN_MS = 1L * 60L * 1000L
     }
 }
 
@@ -604,6 +661,7 @@ data class TempPassState(
     val endsAtWallMs: Long,
     val bootCount: Int = -1,
     val warningShownForEndsAtElapsedMs: Long = 0L,
+    val warnedOneMinForEndsAtElapsedMs: Long = 0L,
 )
 
 object BlockerJsonCodec {
@@ -655,8 +713,9 @@ object BlockerJsonCodec {
         val focusModeEnabled = obj.optBoolean("focusModeEnabled", true)
         val focusApps = readStringSet(obj.optJSONArray("focusApps"))
         val alwaysApps = readStringSet(obj.optJSONArray("alwaysApps"))
-        val unblockDuringBreaks = obj.optBoolean("unblockDuringBreaks", false)
-        val strictMode = obj.optBoolean("strictMode", false)
+        // Forced permanently on (More Options UI removed per owner decision; keys retained silently).
+        val unblockDuringBreaks = true
+        val strictMode = true
         val language = if (obj.optString("language", "en") == "bn") "bn" else "en"
 
         val schedules = mutableListOf<BlockSchedule>()
