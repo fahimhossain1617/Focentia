@@ -195,7 +195,7 @@ export function BlockerPage({
           type="button"
           onClick={onBack}
           aria-label={S.backLabel}
-          className={`${styles.focusRing} inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0`}
+          className={`${styles.focusRing} ff-glass-icon-btn w-10 h-10 shrink-0`}
         >
           <ArrowLeft className="w-5 h-5" />
         </button>

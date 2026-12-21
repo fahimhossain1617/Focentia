@@ -1,6 +1,50 @@
 import katex from "katex";
 import type { StructuredBlock, StructuredPage, StructuredRun } from "./types";
 
+/**
+ * Recovers LaTeX commands corrupted by JSON backslash unescaping (\t -> TAB, \r -> CR,
+ * \f -> FF, \b -> BS) or previously stored mangled fragments such as "extsin", "extcos",
+ * "ightarrow", or "rac{". Safe for KaTeX math strings (never used on plain prose).
+ */
+export function sanitizeRecoveredLatex(raw: string): string {
+  if (!raw) return "";
+  let s = raw
+    // Control chars decoded from accidental single backslashes inside JSON strings
+    .replace(/\u0008/g, "\\b")
+    .replace(/\u0009/g, "\\t")
+    .replace(/\u000C/g, "\\f")
+    .replace(/\u000D/g, "\\r")
+    .replace(
+      /\u000A(?=(?:eq|u|ot|abla|approx|subset|subseteq|supseteq|in|mid|parallel)\b)/g,
+      "\\n"
+    );
+
+  // Convert \text{sin} / \text{cos} etc. inside math to proper KaTeX trig/log commands
+  s = s.replace(
+    /\\text\s*\{\s*(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|log|ln|lim|arcsin|arccos|arctan)\s*\}/g,
+    "\\$1"
+  );
+
+  // Recover already-saved corrupted tokens missing their leading backslash
+  s = s
+    .replace(
+      /(^|[^\\a-zA-Z])ext\s*(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|log|ln|lim)\b/g,
+      "$1\\$2"
+    )
+    .replace(/(^|[^\\a-zA-Z])ext\s*\{([^{}]*)\}/g, "$1\\mathrm{$2}")
+    .replace(/(^|[^\\a-zA-Z])ightarrow\b/g, "$1\\rightarrow")
+    .replace(/(^|[^\\a-zA-Z])ightleftharpoons\b/g, "$1\\rightleftharpoons")
+    .replace(/(^|[^\\a-zA-Z])ight\b(?=\s*[)\]}.|])/g, "$1\\right")
+    .replace(/(^|[^\\a-zA-Z])rac(?=\s*\{)/g, "$1\\frac")
+    .replace(/(^|[^\\a-zA-Z])heta\b/g, "$1\\theta")
+    .replace(/(^|[^\\a-zA-Z])imes\b/g, "$1\\times")
+    .replace(/(^|[^\\a-zA-Z])ho\b/g, "$1\\rho")
+    .replace(/\\ightarrow\b/g, "\\rightarrow")
+    .replace(/\\ext\s*\{(sin|cos|tan|cot|sec|csc|log|ln|lim)\}/g, "\\$1");
+
+  return s.trim();
+}
+
 export interface PageValidationIssue {
   blockIndex: number;
   runIndex?: number;

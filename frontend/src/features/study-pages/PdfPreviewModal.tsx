@@ -407,7 +407,7 @@ export default function PdfPreviewModal({
             type="button"
             disabled={isGenerating || !generated || isSharing}
             onClick={handleShare}
-            className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-all active:scale-[0.98] cursor-pointer"
+            className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white transition-all cursor-pointer"
           >
             {isSharing ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -421,7 +421,7 @@ export default function PdfPreviewModal({
             type="button"
             disabled={isGenerating || !generated || isSaving}
             onClick={handleDownload}
-            className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 disabled:opacity-50 transition-all active:scale-[0.98] cursor-pointer"
+            className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 text-white dark:text-slate-900 disabled:opacity-50 transition-all cursor-pointer"
           >
             {isSaving ? (
               <Loader2 className="w-4 h-4 animate-spin" />

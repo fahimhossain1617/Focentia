@@ -112,11 +112,14 @@ class NotchGloryView(context: Context) : View(context) {
                 setMood(NotchGloryMood.IDLE)
             }
             if (nowMs > debugOverrideUntilMs) {
-                if (restingMode) {
-                    // Battery-friendly resting state: minimal low-frequency blink only
-                    if (rng.nextInt(14) == 0) {
-                        triggerBlink()
+                if (mood == NotchGloryMood.SLEEPY && !isBusyWithMessageOrTimer) {
+                    // Night sleep: keep eyes peacefully closed with ZERO play/juggling/typing/peeking.
+                    if (activePlayMood != null) {
+                        stopPlayLoop()
+                        activePlayMood = null
                     }
+                    nightPeeking = false
+                    idleScheduler.yieldToMessage(nowMs)
                     animHandler.postDelayed(this, IDLE_SCHEDULER_POLL_MS * 2L)
                     return
                 }
@@ -130,13 +133,6 @@ class NotchGloryView(context: Context) : View(context) {
                 )
                 if (action != null) {
                     executeIdleAction(action)
-                } else if (mood == NotchGloryMood.SLEEPY && nowMs > wakeAlertUntilMs && rng.nextInt(10) == 0) {
-                    // Occasional gentle sleepy peek
-                    nightPeeking = true
-                    animateGazeTo(if (rng.nextBoolean()) -0.35f else 0.35f, 0.08f)
-                    invalidate()
-                    animHandler.removeCallbacks(resetMicroRunnable)
-                    animHandler.postDelayed(resetMicroRunnable, 1_400L)
                 } else if ((mood == NotchGloryMood.FOCUS || mood == NotchGloryMood.WORRIED || mood == NotchGloryMood.CUTE_ANGRY) &&
                     rng.nextInt(7) == 0
                 ) {
@@ -631,6 +627,10 @@ class NotchGloryView(context: Context) : View(context) {
                 val s = sin(phase.toDouble()).toFloat()
                 breathScale = 1f + s * 0.022f
                 floatOffsetPx = s * maxFloatPx
+                if (mood == NotchGloryMood.SLEEPY && activePlayMood == null) {
+                    // Gentle, calm left-right head sway while sleeping peacefully
+                    headTiltDeg = s * 3.8f
+                }
                 invalidate()
             }
             start()
@@ -651,17 +651,22 @@ class NotchGloryView(context: Context) : View(context) {
                 triggerBlink()
                 animHandler.postDelayed({ triggerBlink() }, 240L)
             }
+            NotchGloryIdleScheduler.IdleAction.SMILE -> {
+                animateGazeTo((rng.nextFloat() - 0.5f) * 0.16f, -0.06f)
+                scheduleHeadFollowTilt(if (rng.nextBoolean()) 3.5f else -3.5f)
+                triggerPlayAction(NotchGloryMood.HAPPY, action.durationMs, recoverWithBlink = true)
+            }
             NotchGloryIdleScheduler.IdleAction.GLANCE_LEFT -> {
                 val y = if (socialPassiveGaze) baseGazeY else (rng.nextFloat() - 0.5f) * 0.25f
-                animateGazeTo(-0.72f, y)
-                scheduleHeadFollowTilt(-4.2f)
+                animateGazeTo(-0.78f, y)
+                scheduleHeadFollowTilt(-6.0f)
                 animHandler.removeCallbacks(resetMicroRunnable)
                 animHandler.postDelayed(resetMicroRunnable, action.durationMs)
             }
             NotchGloryIdleScheduler.IdleAction.GLANCE_RIGHT -> {
                 val y = if (socialPassiveGaze) baseGazeY else (rng.nextFloat() - 0.5f) * 0.25f
-                animateGazeTo(0.72f, y)
-                scheduleHeadFollowTilt(4.2f)
+                animateGazeTo(0.78f, y)
+                scheduleHeadFollowTilt(6.0f)
                 animHandler.removeCallbacks(resetMicroRunnable)
                 animHandler.postDelayed(resetMicroRunnable, action.durationMs)
             }
@@ -718,7 +723,7 @@ class NotchGloryView(context: Context) : View(context) {
      * center -> slowly glide left -> HOLD -> glide through center to right -> HOLD -> return center.
      */
     private fun triggerSmoothSideToSideDrift() {
-        if (!canAnimate() || !idlePlayAllowed || maxHorizontalSlidePx < 6f) return
+        if (!canAnimate() || !idlePlayAllowed || maxHorizontalSlidePx < 2f) return
         driftAnimatorSet?.cancel()
         val ampLeft = (maxHorizontalSlidePx * (0.70f + rng.nextFloat() * 0.22f)).coerceAtMost(maxHorizontalSlidePx)
         val ampRight = (maxHorizontalSlidePx * (0.58f + rng.nextFloat() * 0.24f)).coerceAtMost(maxHorizontalSlidePx)
@@ -1052,27 +1057,27 @@ class NotchGloryView(context: Context) : View(context) {
         canvas.drawCircle(cx, cy, orbRadius, orbPaint)
         canvas.drawCircle(cx, cy, orbRadius, orbStrokePaint)
 
-        // Top-left glossy specular highlight
+        val gx = if (movementEnabled) gazeX * orbRadius * 0.115f else 0f
+        val gy = if (movementEnabled) gazeY * orbRadius * 0.085f else 0f
+
+        // Top-left glossy specular highlight (counter-shifts slightly with 3D gaze depth)
         canvas.save()
-        canvas.rotate(-28f, cx - orbRadius * 0.38f, cy - orbRadius * 0.48f)
+        canvas.rotate(-28f, cx - orbRadius * 0.38f - gx * 0.22f, cy - orbRadius * 0.48f - gy * 0.18f)
         canvas.drawOval(
-            cx - orbRadius * 0.56f,
-            cy - orbRadius * 0.58f,
-            cx - orbRadius * 0.20f,
-            cy - orbRadius * 0.38f,
+            cx - orbRadius * 0.56f - gx * 0.22f,
+            cy - orbRadius * 0.58f - gy * 0.18f,
+            cx - orbRadius * 0.20f - gx * 0.22f,
+            cy - orbRadius * 0.38f - gy * 0.18f,
             specularPaint
         )
         canvas.restore()
-
-        val gx = if (movementEnabled) gazeX * orbRadius * 0.095f else 0f
-        val gy = if (movementEnabled) gazeY * orbRadius * 0.080f else 0f
 
         // Soft cheek blush
         val blushRx = orbRadius * 0.15f
         val blushRy = orbRadius * 0.09f
         val blushY = cy + orbRadius * 0.07f
-        val blushLx = cx - orbRadius * 0.57f + gx * 0.4f
-        val blushRxPos = cx + orbRadius * 0.57f + gx * 0.4f
+        val blushLx = cx - orbRadius * 0.57f + gx * 0.45f
+        val blushRxPos = cx + orbRadius * 0.57f + gx * 0.45f
         val blushAlpha = when (effectiveMood) {
             NotchGloryMood.FIRM_ANGRY -> 212
             NotchGloryMood.CUTE_ANGRY -> 178 // Warm subtle blush (cute-angry, not over-the-top)
@@ -1093,13 +1098,17 @@ class NotchGloryView(context: Context) : View(context) {
         )
         canvas.drawOval(blushRxPos - blushRx, blushY - blushRy, blushRxPos + blushRx, blushY + blushRy, blushPaint)
 
+        // Subtle 3D eye spacing & perspective scaling when looking left/right
         val eyeLx = cx - orbRadius * 0.33f + gx
         val eyeRx = cx + orbRadius * 0.33f + gx
         val eyeY = cy - orbRadius * 0.13f + gy
+        val gazeDepth = (abs(gazeX) * 0.10f).coerceAtMost(0.10f)
+        val leftEyeScale = if (gazeX < 0f) 1f - gazeDepth else 1f + gazeDepth * 0.35f
+        val rightEyeScale = if (gazeX > 0f) 1f - gazeDepth else 1f + gazeDepth * 0.35f
         val eyeW = orbRadius * 0.165f
         val eyeH = orbRadius * 0.195f
 
-        val effectiveSleepy = effectiveMood == NotchGloryMood.SLEEPY && !nightPeeking
+        val effectiveSleepy = effectiveMood == NotchGloryMood.SLEEPY
 
         browPaint.strokeWidth = (orbRadius * 0.048f).coerceAtLeast(1.1f)
         drawBrows(canvas, eyeLx, eyeRx, eyeY, orbRadius, effectiveMood, effectiveSleepy)
@@ -1140,7 +1149,6 @@ class NotchGloryView(context: Context) : View(context) {
             }
             else -> {
                 val baseOpen = when {
-                    nightPeeking -> 0.58f
                     effectiveMood == NotchGloryMood.ANNOYED -> 0.66f
                     effectiveMood == NotchGloryMood.SIDE_EYE -> 0.76f
                     effectiveMood == NotchGloryMood.STERN -> 0.82f
@@ -1161,7 +1169,7 @@ class NotchGloryView(context: Context) : View(context) {
                     canvas,
                     eyeLx + eyeShiftX + juggleGazeX,
                     eyeY + juggleGazeY,
-                    eyeW,
+                    eyeW * leftEyeScale,
                     eyeH * scaleY,
                     gx,
                     gy,
@@ -1171,7 +1179,7 @@ class NotchGloryView(context: Context) : View(context) {
                     canvas,
                     eyeRx + eyeShiftX + juggleGazeX,
                     eyeY + juggleGazeY,
-                    eyeW,
+                    eyeW * rightEyeScale,
                     eyeH * scaleY,
                     gx,
                     gy,

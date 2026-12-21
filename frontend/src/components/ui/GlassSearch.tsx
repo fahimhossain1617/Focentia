@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { findMatchRange } from "@/lib/search/searchMatch";
 import styles from "./glass-search.module.css";
 
@@ -260,17 +260,6 @@ export default function GlassSearch<T = unknown>({
     return () => document.removeEventListener("pointerdown", handleOutside);
   }, [isOpen, defaultOpen, closeSearch]);
 
-  const handleClearOrClose = () => {
-    if (value) {
-      onChange("");
-      setDebouncedQuery("");
-      setActiveIndex(-1);
-      inputRef.current?.focus();
-    } else {
-      closeSearch();
-    }
-  };
-
   const handleSelectItem = (item: GlassSearchSuggestion<T>) => {
     onSelect?.(item);
     onChange("");
@@ -327,7 +316,7 @@ export default function GlassSearch<T = unknown>({
           isClosing ? styles.pillClosing : ""
         } ${fullWidth && isExpandedVisual ? styles.pillFullWidth : ""}`}
       >
-        {/* Expanding text input + X button */}
+        {/* Expanding text input (borderless & clean, no internal X button) */}
         <div
           className={`${styles.inputArea} ${isExpandedVisual ? styles.inputAreaVisible : ""} ${
             isClosing ? styles.inputAreaClosing : ""
@@ -335,7 +324,8 @@ export default function GlassSearch<T = unknown>({
         >
           <input
             ref={inputRef}
-            type="search"
+            type="text"
+            inputMode="search"
             role="combobox"
             aria-expanded={showSuggestions}
             aria-controls={showSuggestions ? listId : undefined}
@@ -351,40 +341,31 @@ export default function GlassSearch<T = unknown>({
             tabIndex={isExpandedVisual ? 0 : -1}
             className={styles.input}
           />
-          {(value || !defaultOpen) && (
-            <button
-              type="button"
-              onClick={handleClearOrClose}
-              aria-label={
-                value
-                  ? isBn
-                    ? "লেখা মুছুন"
-                    : "Clear search"
-                  : isBn
-                  ? "অনুসন্ধান বন্ধ করুন"
-                  : "Close search"
-              }
-              className={styles.clearBtn}
-              tabIndex={isExpandedVisual ? 0 : -1}
-            >
-              <X className="w-4 h-4" strokeWidth={2.2} />
-            </button>
-          )}
         </div>
 
-        {/* Single round magnifier button anchored on the right (one icon, one object) */}
+        {/* Single round magnifier button anchored on the right (tap opens, tap again closes) */}
         <button
           type="button"
           onClick={() => {
             if (!isExpandedVisual) {
               openSearch();
-            } else if (visibleSuggestions.length > 0 && onSelect) {
-              handleSelectItem(visibleSuggestions[0]);
+            } else if (defaultOpen) {
+              if (visibleSuggestions.length > 0 && onSelect) {
+                handleSelectItem(visibleSuggestions[0]);
+              } else {
+                inputRef.current?.focus();
+              }
             } else {
-              inputRef.current?.focus();
+              closeSearch();
             }
           }}
-          aria-label={resolvedAriaLabel}
+          aria-label={
+            !defaultOpen && isExpandedVisual
+              ? isBn
+                ? "অনুসন্ধান বন্ধ করুন"
+                : "Close search"
+              : resolvedAriaLabel
+          }
           className={styles.iconBtn}
         >
           <Search className="w-[18px] h-[18px]" strokeWidth={2.2} />

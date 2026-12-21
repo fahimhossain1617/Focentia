@@ -692,6 +692,7 @@ export function computePerformanceStats(
     if (lower === "com.focentia.app") return false;
     return (
       lower.includes(".launcher") ||
+      lower.endsWith("launcher") ||
       lower.includes("securityhub") ||
       lower.includes("setupwizard") ||
       lower === "com.google.android.dialer" ||

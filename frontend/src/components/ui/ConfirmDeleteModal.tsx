@@ -102,7 +102,7 @@ export default function ConfirmDeleteModal({
             type="button"
             disabled={isLoading}
             onClick={onConfirm}
-            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none outline-none border-none"
+            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none outline-none border-none"
           >
             {confirmLabel}
           </button>

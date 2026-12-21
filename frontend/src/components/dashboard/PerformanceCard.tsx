@@ -444,9 +444,9 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                                   : `data:image/png;base64,${item.iconBase64}`
                               }
                               alt={item.label}
-                              width={42}
-                              height={42}
-                              className="w-[42px] h-[42px] rounded-xl object-cover"
+                              width={30}
+                              height={30}
+                              className="w-full h-full object-contain rounded-[6px]"
                             />
                           ) : (
                             <Smartphone size={20} className="text-[var(--color-muted-foreground)]" />

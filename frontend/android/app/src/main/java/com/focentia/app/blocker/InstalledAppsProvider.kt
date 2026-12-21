@@ -7,6 +7,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.media.AudioManager
 import android.net.Uri
@@ -386,26 +389,44 @@ object InstalledAppsProvider {
     ): String? {
         return try {
             val drawable = pm.getApplicationIcon(pkg)
-            val bitmap = if (
-                drawable is BitmapDrawable &&
-                drawable.bitmap != null &&
-                drawable.bitmap.width == targetSizePx &&
-                drawable.bitmap.height == targetSizePx
-            ) {
-                drawable.bitmap
-            } else {
-                val bmp = Bitmap.createBitmap(targetSizePx, targetSizePx, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bmp)
+            val isAdaptive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable
+            val bmp = Bitmap.createBitmap(targetSizePx, targetSizePx, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            if (isAdaptive) {
+                // Clip full-bleed square adaptive icons cleanly to a balanced rounded squircle.
+                val corner = targetSizePx * 0.22f
+                val clipPath = Path().apply {
+                    addRoundRect(
+                        RectF(0f, 0f, targetSizePx.toFloat(), targetSizePx.toFloat()),
+                        corner,
+                        corner,
+                        Path.Direction.CW,
+                    )
+                }
+                canvas.save()
+                canvas.clipPath(clipPath)
                 drawable.setBounds(0, 0, targetSizePx, targetSizePx)
                 drawable.draw(canvas)
-                bmp
+                canvas.restore()
+            } else {
+                val iw = drawable.intrinsicWidth
+                val ih = drawable.intrinsicHeight
+                if (iw > 0 && ih > 0 && iw != ih) {
+                    val scale = minOf(targetSizePx.toFloat() / iw, targetSizePx.toFloat() / ih)
+                    val w = (iw * scale).toInt().coerceIn(1, targetSizePx)
+                    val h = (ih * scale).toInt().coerceIn(1, targetSizePx)
+                    val left = (targetSizePx - w) / 2
+                    val top = (targetSizePx - h) / 2
+                    drawable.setBounds(left, top, left + w, top + h)
+                } else {
+                    drawable.setBounds(0, 0, targetSizePx, targetSizePx)
+                }
+                drawable.draw(canvas)
             }
 
             val baos = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 85, baos)
-            if (drawable !is BitmapDrawable || drawable.bitmap !== bitmap) {
-                bitmap.recycle()
-            }
+            bmp.compress(Bitmap.CompressFormat.PNG, 85, baos)
+            bmp.recycle()
             Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
         } catch (_: Throwable) {
             null

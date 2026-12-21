@@ -519,10 +519,17 @@ object AppUsageCalculator {
     private fun isExcludedFromPhoneUsage(packageName: String): Boolean {
         val pkg = packageName.trim().lowercase(Locale.US)
         if (pkg.isEmpty()) return true
+        if (pkg == "com.focentia.app") return false
         return pkg == "com.android.systemui" ||
             pkg == "android" ||
             pkg == "com.android.permissioncontroller" ||
-            pkg == "com.google.android.permissioncontroller"
+            pkg == "com.google.android.permissioncontroller" ||
+            pkg == "com.android.packageinstaller" ||
+            pkg == "com.google.android.packageinstaller" ||
+            pkg.contains(".launcher") ||
+            pkg.endsWith("launcher") ||
+            pkg == "com.miui.home" ||
+            pkg.contains("setupwizard")
     }
 
     private fun tieBreakPriority(kind: UsageEventKind): Int = when (kind) {

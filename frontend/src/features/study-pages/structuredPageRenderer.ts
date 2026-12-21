@@ -1,4 +1,5 @@
 import katex from "katex";
+import { sanitizeRecoveredLatex } from "./latexValidation";
 import { canPlaceMarginNoteBeside } from "./typedLayoutFit";
 import type {
   BlockHighlightColor,
@@ -26,7 +27,7 @@ function escapeHtml(text: string): string {
  * - Never passes math through Markdown.
  */
 export function renderBareLatexToHtml(latex: string, displayMode: boolean): string {
-  const trimmed = (latex || "").trim();
+  const trimmed = sanitizeRecoveredLatex(latex || "");
   if (!trimmed) return "";
   return katex.renderToString(trimmed, {
     displayMode,

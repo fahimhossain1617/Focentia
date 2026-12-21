@@ -561,7 +561,7 @@ export default function AuthModal() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-white border transition-all cursor-pointer shadow-none hover:scale-[1.01] active:scale-[0.99]"
+              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-white border transition-all cursor-pointer shadow-none hover:scale-[1.01] "
               style={{
                 background: "rgba(255, 255, 255, 0.04)",
                 borderColor: "rgba(255, 255, 255, 0.14)",

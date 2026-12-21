@@ -120,7 +120,7 @@ export default function GlobalError({
           <div className="flex flex-col sm:flex-row gap-3 w-full">
             <button
               onClick={handleTryAgain}
-              className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-white border transition-all cursor-pointer shadow-none hover:bg-white/5 active:scale-[0.98]"
+              className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-white border transition-all cursor-pointer shadow-none hover:bg-white/5 "
               style={{
                 background: "rgba(255, 255, 255, 0.04)",
                 borderColor: "rgba(255, 255, 255, 0.14)",
@@ -132,7 +132,7 @@ export default function GlobalError({
             
             <button
               onClick={handleReloadApp}
-              className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white transition-all hover:opacity-95 active:scale-[0.98] cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white transition-all hover:opacity-95 cursor-pointer"
               style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
             >
               <Home size={16} />

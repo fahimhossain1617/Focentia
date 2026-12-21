@@ -111,7 +111,7 @@ export default function DiaryVoiceInput({
       <button
         type="button"
         onClick={handleToggle}
-        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95 ${
+        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${
           isListening
             ? "bg-purple-600 dark:bg-purple-500 text-white shadow-purple-500/20"
             : "bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
@@ -126,7 +126,7 @@ export default function DiaryVoiceInput({
       <button
         type="button"
         onClick={handleToggleLanguage}
-        className="h-8 sm:h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-[11px] font-semibold transition-all cursor-pointer shadow-xs active:scale-95 select-none"
+        className="h-8 sm:h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-[11px] font-semibold transition-all cursor-pointer shadow-xs select-none"
         title={isBn ? "Switch to English (ইংরেজি সিলেক্ট করুন)" : "Switch to Bangla (বাংলা সিলেক্ট করুন)"}
         aria-label={isBn ? "Switch to English speech recognition" : "Switch to Bangla speech recognition"}
       >

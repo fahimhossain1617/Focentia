@@ -133,13 +133,34 @@
   width: 100%;
   min-width: 0;
   height: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
+  padding: 0 8px 0 0 !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
   font-size: 0.875rem;
   line-height: 1.25;
   color: var(--color-foreground, #111827);
-  caret-color: var(--color-accent, #3b82f6);
+  caret-color: var(--ff-btn-primary, #223A5E);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.input:focus,
+.input:focus-visible {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.input::-webkit-search-decoration,
+.input::-webkit-search-cancel-button,
+.input::-webkit-search-results-button,
+.input::-webkit-search-results-decoration {
+  display: none !important;
+  -webkit-appearance: none !important;
 }
 
 .input::placeholder {
@@ -147,42 +168,9 @@
   opacity: 0.78;
 }
 
-/* Clear / close X button inside pill */
-.clearBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  border-radius: 9999px;
-  border: 0;
-  background: transparent;
-  color: var(--color-muted-foreground, #64748b);
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 150ms ease, color 150ms ease, transform 120ms ease;
-}
-
-.clearBtn:hover {
-  background: rgba(15, 23, 42, 0.08);
-  color: var(--color-foreground, #111827);
-}
-
-:global([data-theme="dark"]) .clearBtn:hover,
-:global(.dark) .clearBtn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
-}
-
-.clearBtn:active {
-  transform: scale(0.92);
-}
-
-.clearBtn:focus-visible,
 .iconBtn:focus-visible,
 .suggestionRow:focus-visible {
-  outline: 2px solid var(--color-accent, #3b82f6);
+  outline: 2px solid var(--ff-btn-primary, #223A5E);
   outline-offset: -2px;
 }
 
@@ -204,8 +192,7 @@
   flex-shrink: 0;
   transition:
     background-color 220ms ease,
-    color 220ms ease,
-    transform 150ms ease;
+    color 220ms ease;
 }
 
 :global([data-theme="dark"]) .iconBtn,
@@ -214,7 +201,7 @@
 }
 
 .pillOpen .iconBtn {
-  background: #111827;
+  background: #223A5E;
   color: #ffffff;
 }
 
@@ -222,10 +209,6 @@
 :global(.dark) .pillOpen .iconBtn {
   background: var(--color-accent, #3b82f6);
   color: #ffffff;
-}
-
-.iconBtn:active {
-  transform: scale(0.93);
 }
 
 /* Suggestions glass panel attached directly under the open pill */
@@ -237,12 +220,12 @@
   max-height: min(360px, 55vh);
   overflow-y: auto;
   border-radius: 20px;
-  border: 1px solid rgba(17, 24, 39, 0.1);
-  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(17, 24, 39, 0.12);
+  background: rgba(255, 255, 255, 0.97);
   box-shadow:
-    0 20px 44px -12px rgba(15, 23, 42, 0.22),
-    0 2px 6px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 20px 44px -12px rgba(15, 23, 42, 0.24),
+    0 2px 6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
   z-index: 60;
@@ -253,12 +236,12 @@
 
 :global([data-theme="dark"]) .suggestions,
 :global(.dark) .suggestions {
-  border-color: rgba(255, 255, 255, 0.14);
-  background: rgba(15, 23, 41, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 41, 0.97);
   box-shadow:
-    0 24px 52px -12px rgba(0, 0, 0, 0.65),
-    0 2px 6px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 24px 52px -12px rgba(0, 0, 0, 0.72),
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .suggestionsClosing {

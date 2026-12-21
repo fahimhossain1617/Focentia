@@ -287,7 +287,7 @@ export default function StudyPagesTab({
           <button
             type="button"
             onClick={openCreateSheet}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors active:scale-[0.98] cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors cursor-pointer"
           >
             {isBn ? "প্রথম নোট বানান" : "Create first note"}
           </button>
@@ -386,7 +386,7 @@ export default function StudyPagesTab({
                           }}
                         />
                       ) : (
-                        <span className="text-[11px] font-semibold text-muted-foreground/70">
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                           PDF
                         </span>
                       )}

@@ -254,6 +254,14 @@ export default function WorkspacePage() {
         </div>
 
         <div className="flex items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={openNewNote}
+            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 shadow-none transition-colors cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
+            <span>{isBn ? "নতুন নোট" : "New Note"}</span>
+          </button>
           <GlassSearch
             value={searchQuery}
             onChange={setSearchQuery}
@@ -262,14 +270,6 @@ export default function WorkspacePage() {
             suggestions={noteSuggestions}
             onSelect={(item) => openEditNote(item.data)}
           />
-          <button
-            type="button"
-            onClick={openNewNote}
-            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 shadow-none transition-all active:scale-[0.98] cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
-            <span>{isBn ? "নতুন নোট" : "New Note"}</span>
-          </button>
         </div>
       </div>
 

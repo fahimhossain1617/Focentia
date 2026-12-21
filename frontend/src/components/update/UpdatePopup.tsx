@@ -5,7 +5,6 @@ import { Capacitor } from "@capacitor/core";
 import { useUpdate } from "../../hooks/useUpdate";
 import { useTranslation } from "../../hooks/useTranslation";
 import {
-  getLocalizedReleaseNotes,
   mapErrorToMessage,
   type SimulationScenario,
   type UpdateErrorCode,
@@ -86,7 +85,6 @@ export default function UpdatePopup() {
   const trackRef = useRef<HTMLDivElement>(null);
   const [trackWidth, setTrackWidth] = useState(280);
   const [devPanelOpen, setDevPanelOpen] = useState(false);
-  const [hasReachedEnd, setHasReachedEnd] = useState(false);
 
   const isMandatory = Boolean(manifest?.mandatory);
   const isDownloading =
@@ -136,20 +134,8 @@ export default function UpdatePopup() {
       ? 0
       : Math.min(trackWidth, TRACK_PADDING + orbTranslateX + ORB_SIZE + TRACK_PADDING);
 
-  // Switch Glory to Happy Mode only after the orb physically finishes reaching the end point
-  useEffect(() => {
-    if (!isReady || clampedProgress < 100) {
-      setHasReachedEnd(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setHasReachedEnd(true);
-    }, 150);
-    return () => window.clearTimeout(timer);
-  }, [isReady, clampedProgress]);
-
-  const showHappy = isReady && hasReachedEnd;
-  const localizedNotes = manifest ? getLocalizedReleaseNotes(manifest, isBn) : [];
+  // Switch Glory to Happy Mode the moment installation starts (downloading/verifying/installing/ready)
+  const showHappy = isDownloading || isReady;
   const showInstallGuide = shouldShowInstallPermissionGuide({
     isNativeAndroid,
     status,
@@ -256,22 +242,11 @@ export default function UpdatePopup() {
         <div className={styles.card}>
           <div className={styles.header}>
             <h2 id="focentia-ota-title" className={styles.title}>
-              {isBn ? "নতুন আপডেট এসেছে" : "New Update Available"}
+              {isBn ? "নতুন ভার্সন এসেছে" : "New Version Available"}
             </h2>
           </div>
 
-          {!isDownloading && !isReady && localizedNotes.length > 0 && (
-            <ul className={styles.notesList}>
-              {localizedNotes.slice(0, 3).map((note, idx) => (
-                <li key={idx} className={styles.notesItem}>
-                  <span className={styles.notesDot} aria-hidden="true" />
-                  <span>{note}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* Orb + Full-Height Pill Progress Bar */}
+          {/* Orb + Full-Height Pill Progress Rail */}
           {(!requiresNewApk || isNativeAndroid || isDownloading || isAwaitingInstallPermission) && (
             <div className={styles.progressSection}>
               <div className={styles.rail}>

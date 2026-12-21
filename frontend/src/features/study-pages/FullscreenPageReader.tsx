@@ -469,14 +469,14 @@ export default function FullscreenPageReader({
             type="button"
             onClick={closeReaderBack}
             aria-label={isBn ? "ফিরে যান" : "Back"}
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+            className="ff-glass-icon-btn w-10 h-10"
           >
             <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
 
           {/* Center page indicator */}
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-semibold tabular-nums">
+            <span className="text-sm font-semibold tabular-nums text-foreground">
               {index + 1} / {pages.length}
             </span>
             {addedLabel && (
@@ -485,7 +485,7 @@ export default function FullscreenPageReader({
           </div>
 
           {/* Quick Original/Typed switch icon + Single 3-dot menu */}
-          <div className="flex items-center gap-0.5">
+          <div className="flex items-center gap-1.5">
             {hasTyped && (
               <button
                 type="button"
@@ -510,12 +510,12 @@ export default function FullscreenPageReader({
                     ? "টাইপড"
                     : "Typed"
                 }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
               >
                 {activeVersion === "typed" ? (
-                  <Undo2 className="w-4 h-4" strokeWidth={2} />
+                  <Undo2 className="w-4 h-4" strokeWidth={2.1} />
                 ) : (
-                  <Redo2 className="w-4 h-4" strokeWidth={2} />
+                  <Redo2 className="w-4 h-4" strokeWidth={2.1} />
                 )}
               </button>
             )}
@@ -525,18 +525,21 @@ export default function FullscreenPageReader({
               onClick={() => setIsMenuOpen((v) => !v)}
               aria-label={isBn ? "অপশন" : "Options"}
               aria-expanded={isMenuOpen}
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer"
+              className="ff-glass-icon-btn w-10 h-10"
             >
               <MoreVertical className="w-5 h-5" />
             </button>
 
-            <AnimatedOverflowMenu open={isMenuOpen} className="w-52 space-y-1">
-              {/* Original / Typed segmented control */}
+            <AnimatedOverflowMenu
+              open={isMenuOpen}
+              className={hasTyped ? "w-[116px] space-y-1.5" : "w-14 space-y-1"}
+            >
+              {/* Original / Typed compact vertical toggle */}
               {hasTyped && (
-                <div className="px-1 py-1">
+                <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--color-border)]/70">
                   <div
                     role="tablist"
-                    className="grid grid-cols-2 h-[34px] rounded-xl p-[2px] bg-slate-200/85 dark:bg-white/[0.1]"
+                    className="flex flex-col gap-1 rounded-xl p-1 bg-slate-200/85 dark:bg-white/[0.1]"
                   >
                     <button
                       type="button"
@@ -546,10 +549,10 @@ export default function FullscreenPageReader({
                         handleToggleVersion("original");
                         setIsMenuOpen(false);
                       }}
-                      className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`h-7 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                         activeVersion === "original"
                           ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                          : "text-muted-foreground hover:text-foreground"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
                       {isBn ? "আসল" : "Original"}
@@ -562,10 +565,10 @@ export default function FullscreenPageReader({
                         handleToggleVersion("typed");
                         setIsMenuOpen(false);
                       }}
-                      className={`rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`h-7 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                         activeVersion === "typed"
                           ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                          : "text-muted-foreground hover:text-foreground"
+                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
                       {isBn ? "টাইপড" : "Typed"}
@@ -574,8 +577,8 @@ export default function FullscreenPageReader({
                 </div>
               )}
 
-              {/* Tidy icon-only row: Draw pencil icon (replaces "Edit"/"Close edit") + Full screen */}
-              <div className="flex items-center justify-between gap-1.5 px-1 py-0.5">
+              {/* Portrait vertical stack: Pencil (Draw/Highlight) on top + Fullscreen Expand below */}
+              <div className="flex flex-col items-stretch gap-1 px-0.5 py-0.5">
                 <button
                   type="button"
                   role="menuitem"
@@ -586,13 +589,13 @@ export default function FullscreenPageReader({
                     setIsMenuOpen(false);
                     setIsAnnotateOpen((v) => !v);
                   }}
-                  className={`flex-1 inline-flex items-center justify-center h-11 rounded-xl transition-colors active:scale-95 cursor-pointer ${
+                  className={`w-full inline-flex items-center justify-center h-10 rounded-xl transition-colors cursor-pointer ${
                     isAnnotateOpen
-                      ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-                      : "text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.08]"
+                      ? "bg-[#E7F0FF] text-[#1E3E7B] dark:bg-blue-500/15 dark:text-blue-400"
+                      : "text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/[0.08]"
                   }`}
                 >
-                  <Pencil className="w-5 h-5" strokeWidth={1.9} />
+                  <Pencil className="w-[18px] h-[18px]" strokeWidth={2} />
                 </button>
 
                 <button
@@ -604,9 +607,9 @@ export default function FullscreenPageReader({
                     setIsMenuOpen(false);
                     setIsImmersiveFullscreen(true);
                   }}
-                  className="flex-1 inline-flex items-center justify-center h-11 rounded-xl text-foreground/85 hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors active:scale-95 cursor-pointer"
+                  className="w-full inline-flex items-center justify-center h-10 rounded-xl text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
                 >
-                  <Maximize2 className="w-5 h-5" strokeWidth={1.9} />
+                  <Maximize2 className="w-[18px] h-[18px]" strokeWidth={2} />
                 </button>
               </div>
             </AnimatedOverflowMenu>
@@ -661,7 +664,7 @@ export default function FullscreenPageReader({
               >
                 {pageHasTyped && pageVersion === "typed" ? (
                   <div
-                    className={`w-full h-full overflow-y-auto scroll-smooth ${
+                    className={`w-full h-full overflow-y-auto scroll-smooth flex flex-col items-center ${
                       isImmersiveFullscreen
                         ? "px-2 sm:px-6 pt-[max(0.75rem,var(--page-safe-top))] pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
                         : "px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
@@ -670,7 +673,7 @@ export default function FullscreenPageReader({
                     onTouchMove={isCurrent ? handleTouchMove : undefined}
                     onTouchEnd={isCurrent ? handleTouchEnd : undefined}
                   >
-                    <div className="relative max-w-[720px] mx-auto rounded-xl overflow-hidden">
+                    <div className="relative w-full max-w-[720px] my-auto mx-auto rounded-xl overflow-hidden">
                       <TypedPageSheet
                         structuredPage={page.structuredPage}
                         blocks={blocks}
@@ -750,7 +753,7 @@ export default function FullscreenPageReader({
             aria-label={isBn ? "মিনিমাইজ" : "Exit full screen"}
             title={isBn ? "মিনিমাইজ" : "Exit full screen"}
             style={{ top: "calc(var(--page-safe-top) + 8px)" }}
-            className="fixed right-3 z-40 inline-flex items-center justify-center w-9 h-9 rounded-full bg-black/45 hover:bg-black/60 text-white backdrop-blur-md border border-white/15 shadow-sm active:scale-95 transition-colors cursor-pointer"
+            className="fixed right-3 z-40 ff-glass-icon-btn w-9 h-9"
           >
             <Minimize2 className="w-4 h-4" strokeWidth={2.2} />
           </button>
@@ -801,7 +804,7 @@ export default function FullscreenPageReader({
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "highlighter"
                   ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <Highlighter className="w-4 h-4" />
@@ -814,7 +817,7 @@ export default function FullscreenPageReader({
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "pen"
                   ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <PenTool className="w-4 h-4" />
@@ -827,7 +830,7 @@ export default function FullscreenPageReader({
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "underline"
                   ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <Minus className="w-4 h-4" strokeWidth={2.5} />
@@ -840,7 +843,7 @@ export default function FullscreenPageReader({
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "eraser"
                   ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <Eraser className="w-4 h-4" />
@@ -853,7 +856,7 @@ export default function FullscreenPageReader({
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "text"
                   ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10"
+                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
               }`}
             >
               <TypeIcon className="w-4 h-4" />
@@ -887,7 +890,7 @@ export default function FullscreenPageReader({
               disabled={!canUndo}
               onClick={handleUndo}
               title={isBn ? "আনডু" : "Undo"}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -897,7 +900,7 @@ export default function FullscreenPageReader({
               disabled={!canRedo}
               onClick={handleRedo}
               title={isBn ? "রিডু" : "Redo"}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-foreground/80 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
             >
               <Redo2 className="w-4 h-4" />
             </button>

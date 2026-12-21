@@ -82,10 +82,6 @@
   box-shadow: none !important;
 }
 
-.closeButton:active {
-  transform: scale(0.95) !important;
-}
-
 /* Central Stage hosting the 3D Orb */
 .orbStage {
   position: relative;
@@ -232,10 +228,6 @@
   box-shadow: none !important;
 }
 
-.voiceActionButton:active {
-  transform: scale(0.95) !important;
-}
-
 .pausedButton {
   background: rgba(30, 41, 59, 0.85);
   border-color: rgba(148, 163, 184, 0.35);
@@ -279,10 +271,6 @@
   border-color: rgba(248, 113, 113, 0.6);
   color: #ffffff;
   box-shadow: none !important;
-}
-
-.stopVoiceButton:active {
-  transform: scale(0.95) !important;
 }
 
 .stopIcon {
@@ -552,10 +540,6 @@
 .applyTextButton:hover {
   background: rgba(16, 185, 129, 0.95);
   box-shadow: none !important;
-}
-
-.applyTextButton:active {
-  transform: scale(0.95) !important;
 }
 
 /* The voice stage keeps its depth, but lets the transcript and controls lead. */

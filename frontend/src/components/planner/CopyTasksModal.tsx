@@ -734,7 +734,7 @@ export default function CopyTasksModal({
             className={`flex-1 h-10 px-4 rounded-xl text-xs font-semibold text-white transition-all cursor-pointer truncate ${
               selectedCount === 0 || isCopying
                 ? "bg-[var(--color-accent)]/40 cursor-not-allowed"
-                : "bg-[var(--color-accent)] hover:opacity-95 active:scale-[0.98]"
+                : "bg-[var(--color-accent)] hover:opacity-95 "
             }`}
           >
             {primaryButtonLabel}

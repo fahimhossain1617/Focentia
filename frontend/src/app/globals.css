@@ -112,15 +112,15 @@ body.light {
   --color-bg-elevated: #FFFFFF;
   --color-surface-elevated: #FFFFFF;
 
-  --color-accent: #5B8DEF;
-  --color-accent-hover: #223A5E;
+  --color-accent: #223A5E;
+  --color-accent-hover: #2E4E7B;
 
   --color-text-primary: #111827;
   --color-text-secondary: #52627A;
   --color-text-muted: #8290A5;
 
   --color-border-subtle: #DCE5F0;
-  --color-border-active: #5B8DEF;
+  --color-border-active: #223A5E;
 
   --bg-section-grad: #F3F7FC;
 
@@ -601,10 +601,6 @@ html.light .card-elevated,
 .btn-primary:hover {
   background: #2E4E7B;
   box-shadow: none !important;
-}
-
-.btn-primary:active {
-  transform: scale(0.98);
 }
 
 .dark .btn-primary,
@@ -2428,6 +2424,18 @@ h1.compact-page-heading {
   color: #FFFFFF !important;
   box-shadow: none !important;
 }
+html.light .calendar-trigger,
+:root[data-theme="light"] .calendar-trigger {
+  background: #E7F0FF !important;
+  border: 1px solid #C8DCFC !important;
+  color: #1E3E7B !important;
+}
+html.light .calendar-trigger:hover,
+:root[data-theme="light"] .calendar-trigger:hover {
+  background: #D8E7FF !important;
+  border-color: #223A5E !important;
+  color: #223A5E !important;
+}
 .calendar-popover {
   background: rgba(15, 23, 41, 0.94) !important;
   backdrop-filter: blur(24px) saturate(165%);
@@ -2437,6 +2445,19 @@ h1.compact-page-heading {
   box-shadow: none !important;
 }
 .calendar-popover > div:first-child, .calendar-popover > div:last-child { background: rgba(5, 7, 13, 0.28) !important; border-color: var(--border-subtle) !important; }
+html.light .calendar-popover,
+:root[data-theme="light"] .calendar-popover {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border: 1px solid #DCE5F0 !important;
+  box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.18) !important;
+}
+html.light .calendar-popover > div:first-child,
+html.light .calendar-popover > div:last-child,
+:root[data-theme="light"] .calendar-popover > div:first-child,
+:root[data-theme="light"] .calendar-popover > div:last-child {
+  background: #F7FAFE !important;
+  border-color: #DCE5F0 !important;
+}
 .calendar-popover button:hover { color: var(--accent-300) !important; background-color: rgba(59, 130, 246, 0.12) !important; }
 .calendar-popover button.bg-purple-600 { background: linear-gradient(135deg, #2563EB, #3B82F6) !important; color: var(--text-on-accent) !important; box-shadow: none !important; }
 
@@ -2753,7 +2774,7 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 
   --color-foreground: #111827 !important;
   --color-muted-foreground: #52627A !important;
-  --color-accent: #5B8DEF !important;
+  --color-accent: #223A5E !important;
   --color-accent-hover: #2E4E7B !important;
 
   --color-bg-base: #F3F7FC !important;
@@ -3049,14 +3070,14 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 .light button.bg-blue-600:not(.bg-blue-600\/20):not(.bg-blue-600\/30):not([class*="bg-blue-600/"]),
 .light button.bg-accent:not(.bg-accent\/20),
 .light button.bg-purple-600:not([class*="bg-purple-600/"]) {
-  background-color: #1E3E7B !important;
-  background: #1E3E7B !important;
+  background-color: #223A5E !important;
+  background: #223A5E !important;
   color: #FFFFFF !important;
-  border: 1px solid #1E3E7B !important;
+  border: 1px solid #223A5E !important;
   border-radius: 12px !important;
   font-weight: 700 !important;
   box-shadow: none !important;
-  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.1s ease !important;
+  transition: background-color 0.18s ease, border-color 0.18s ease !important;
 }
 
 :root[data-theme="light"] .btn-primary *,
@@ -3080,19 +3101,11 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 .light button[type="submit"]:not(.btn-secondary):not(.btn-ghost):not(.btn-outline):not(.btn-danger):not(.btn-success):hover,
 .light button.bg-blue-600:not([class*="bg-blue-600/"]):hover,
 .light button.bg-accent:not(.bg-accent\/20):hover {
-  background-color: #28539E !important;
-  background: #28539E !important;
-  border-color: #28539E !important;
+  background-color: #2E4E7B !important;
+  background: #2E4E7B !important;
+  border-color: #2E4E7B !important;
   color: #FFFFFF !important;
   box-shadow: none !important;
-  transform: translateY(-1px);
-}
-
-:root[data-theme="light"] .btn-primary:active,
-:root[data-theme="light"] button.btn-primary:active,
-.light .btn-primary:active,
-.light button.btn-primary:active {
-  transform: scale(0.985);
 }
 
 /* 2. Secondary Button (Soft Accent fill #E7F0FF + Navy text #1E3E7B) */
@@ -4422,15 +4435,7 @@ button,
 .btn-ghost {
   box-shadow: none !important;
   text-shadow: none !important;
-  transition: transform 0.12s ease-in-out, opacity 0.12s ease-in-out !important;
-}
-
-button:active:not(:disabled),
-[role="button"]:active:not([aria-disabled="true"]),
-.btn-primary:active,
-.btn-secondary:active,
-.btn-ghost:active {
-  transform: scale(0.95) !important;
+  transition: opacity 0.12s ease-in-out !important;
 }
 
 button:hover,
@@ -4466,10 +4471,6 @@ button::after,
 .btn-primary:hover {
   background: var(--color-purple-primary);
   box-shadow: none !important;
-}
-
-.btn-primary:active {
-  transform: scale(0.95) !important;
 }
 
 .btn-secondary {
@@ -4744,16 +4745,11 @@ html.light .bct-reset:hover {
 
 .nav-item { transition: background-color var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard), color var(--motion-micro) var(--ease-standard), transform var(--motion-micro) var(--ease-standard) !important; }
 .nav-item:hover { transform: translateX(2px); }
-.nav-item:active { transform: translateX(1px) scale(0.99); }
-.nav-icon { transition: color var(--motion-micro) var(--ease-standard), transform var(--motion-micro) var(--ease-standard) !important; }
-.nav-item.active .nav-icon { transform: scale(1.06); }
+.nav-icon { transition: color var(--motion-micro) var(--ease-standard) !important; }
 
-button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { transition: transform var(--motion-micro) var(--ease-standard), box-shadow var(--motion-ui) var(--ease-standard), background-color var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard), color var(--motion-micro) var(--ease-standard), opacity var(--motion-micro) var(--ease-standard); }
-button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { transform: scale(0.985); }
-.card, .planner-day-cell { transition: transform var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard), box-shadow var(--motion-ui) var(--ease-standard), background-color var(--motion-ui) var(--ease-standard) !important; }
-.card-interactive { transition: transform var(--motion-ui) var(--ease-standard), box-shadow var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard) !important; }
-.card-interactive:hover { transform: translateY(-2px); box-shadow: none !important; }
-.card-interactive:active { transform: translateY(0) scale(0.99); }
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { transition: box-shadow var(--motion-ui) var(--ease-standard), background-color var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard), color var(--motion-micro) var(--ease-standard), opacity var(--motion-micro) var(--ease-standard); }
+.card, .planner-day-cell { transition: border-color var(--motion-ui) var(--ease-standard), box-shadow var(--motion-ui) var(--ease-standard), background-color var(--motion-ui) var(--ease-standard) !important; }
+.card-interactive { transition: box-shadow var(--motion-ui) var(--ease-standard), border-color var(--motion-ui) var(--ease-standard) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .app-page-transition, .motion-page, .motion-reveal, .motion-overlay, .motion-drawer, .motion-toast,
@@ -5273,4 +5269,45 @@ body.light .mind-space-glow-box::after {
     animation: mindGlowColorCycle 9s linear infinite !important;
     transform: none !important;
   }
+}
+
+/* Shared circular frosted-glass button for 3-dot, filter, and back icons (Light & Dark) */
+.ff-glass-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px !important;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  color: #0F172A;
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.ff-glass-icon-btn:hover {
+  background: #E7F0FF;
+  border-color: rgba(34, 58, 94, 0.24);
+  color: #1E3E7B;
+}
+
+html.dark .ff-glass-icon-btn,
+[data-theme="dark"] .ff-glass-icon-btn {
+  background: rgba(15, 23, 42, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F8FAFC;
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+html.dark .ff-glass-icon-btn:hover,
+[data-theme="dark"] .ff-glass-icon-btn:hover {
+  background: rgba(30, 41, 59, 0.86);
+  border-color: rgba(148, 163, 184, 0.34);
+  color: #FFFFFF;
 }

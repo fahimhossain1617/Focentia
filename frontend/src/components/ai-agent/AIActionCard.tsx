@@ -281,7 +281,7 @@ export const AIActionCard = React.memo(function AIActionCard({
                 title={isBn ? "শুরুর সময়" : "Start time"}
               />
             </div>
-            <span className="text-muted-foreground/60 text-xs shrink-0">—</span>
+            <span className="text-muted-foreground text-xs shrink-0">—</span>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-[11px] text-muted-foreground font-mono uppercase whitespace-nowrap shrink-0">
                 End:
@@ -335,7 +335,7 @@ export const AIActionCard = React.memo(function AIActionCard({
                   className="flex items-center gap-1 shrink-0 bg-background/80 px-1.5 py-0.5 rounded border border-border/50"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Clock className="w-3 h-3 text-muted-foreground/70" />
+                  <Clock className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                   <input
                     type="time"
                     value={currentTime}

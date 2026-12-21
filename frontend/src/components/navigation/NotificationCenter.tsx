@@ -329,7 +329,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     <button
                       type="button"
                       onClick={handleDeleteSelected}
-                      className="px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
+                      className="px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
                     >
                       <Trash2 size={13} />
                       <span>{isBn ? `মুছুন (${selectedIds.size})` : `Delete (${selectedIds.size})`}</span>
@@ -338,7 +338,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     <button
                       type="button"
                       onClick={clearAll}
-                      className="px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
+                      className="px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
                     >
                       <Trash2 size={13} />
                       <span>{isBn ? "সব মুছুন" : "Clear all"}</span>
@@ -377,7 +377,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     }
                     await requestBrowserPermission();
                   }}
-                  className="px-3 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all shrink-0 cursor-pointer active:scale-95 shadow-none"
+                  className="px-3 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all shrink-0 cursor-pointer shadow-none"
                 >
                   {isBn ? "অনুমতি দিন" : "Enable"}
                 </button>
@@ -493,7 +493,7 @@ function NotificationItem({
   return (
     <div
       onClick={() => onItemClick(notif)}
-      className={`relative flex items-center gap-3 p-3 rounded-[16px] border transition-all cursor-pointer select-none active:scale-[0.99] ${
+      className={`relative flex items-center gap-3 p-3 rounded-[16px] border transition-all cursor-pointer select-none ${
         isSelected
           ? isLight
             ? "bg-blue-50/70 border-blue-500/60 ring-1 ring-blue-500/40"

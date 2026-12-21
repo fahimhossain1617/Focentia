@@ -211,10 +211,10 @@ class NotchFixRoundTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun playActions_interval10To20Min_andNoConsecutiveRepeat() {
+    fun playActions_interval30To75Sec_andNoConsecutiveRepeat() {
         assertTrue(NotchBehaviorConfig.PLAY_ACTION_DURATION_MS in 6_000L..8_000L)
-        assertEquals(10L * 60_000L, NotchBehaviorConfig.IDLE_PLAY_MIN_MS)
-        assertEquals(20L * 60_000L, NotchBehaviorConfig.IDLE_PLAY_MAX_MS)
+        assertEquals(30_000L, NotchBehaviorConfig.IDLE_PLAY_MIN_MS)
+        assertEquals(75_000L, NotchBehaviorConfig.IDLE_PLAY_MAX_MS)
 
         val scheduler = NotchGloryIdleScheduler(Random(55L))
         var t = 1_000_000L

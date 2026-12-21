@@ -580,7 +580,7 @@ export default function FocusForgeDatePicker({
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-none active:scale-95 transition-all cursor-pointer flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-none transition-all cursor-pointer flex items-center gap-1"
               >
                 <Check size={13} />
                 <span>OK</span>

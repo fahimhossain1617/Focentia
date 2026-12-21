@@ -1005,32 +1005,71 @@ class NotchOverlayManager(
         if (pill != null && glory != null && leftSpacer != null && spacer != null && rightText != null) {
             pill.removeAllViews()
             if (isSide) {
-                // Keep the real overlay identical to the settings preview: one square window, one circle.
                 val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
                 val gPx = dp(NotchSideGeometry.ballGlorySizeDp(cfg.sizeScale))
-                pill.addView(glory)
+                val growLeft = stretchDir == NotchSideGeometry.StretchDirection.GROW_LEFT
 
                 leftSpacer.visibility = View.GONE
                 spacer.visibility = View.GONE
-                pill.layoutParams = FrameLayout.LayoutParams(ballPx, ballPx, Gravity.CENTER)
                 pill.minimumWidth = ballPx
                 pill.minimumHeight = ballPx
-                pill.setPadding(0, 0, 0, 0)
                 pill.background = buildGlassDrawable(
                     surfaceColor = palette.pillSurface,
                     borderColor = palette.borderStroke,
-                    glowColor = Color.TRANSPARENT,
+                    glowColor = if (hasText) palette.accentGlow else Color.TRANSPARENT,
                     cornerRadiusPx = dp(999).toFloat(),
                     isDark = palette.isDark,
                 )
 
                 glory.setAccentColor(palette.accent)
                 glory.setDarkSurface(palette.isDark)
-                glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx)
-                glory.setIdlePlayConfig(allowed = false, maxSlidePx = 0f)
 
-                // A collapsed ball never carries text; message content remains available in its panel.
-                rightText.visibility = View.GONE
+                if (hasText) {
+                    // Stretch lengthwise away from the docked edge into a rounded capsule carrying the message.
+                    val textPadDp = (12f * factor).roundToInt().coerceAtLeast(10)
+                    val ballMarginPx = ((ballPx - gPx) / 2).coerceAtLeast(dp(4))
+                    if (growLeft) {
+                        pill.addView(rightText)
+                        pill.addView(glory)
+                        pill.setPadding(dp(textPadDp), 0, ballMarginPx, 0)
+                        glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
+                            marginStart = dp(8)
+                            marginEnd = 0
+                        }
+                    } else {
+                        pill.addView(glory)
+                        pill.addView(rightText)
+                        pill.setPadding(ballMarginPx, 0, dp(textPadDp), 0)
+                        glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx).apply {
+                            marginStart = 0
+                            marginEnd = dp(8)
+                        }
+                    }
+                    pill.layoutParams = FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        ballPx,
+                        Gravity.CENTER_VERTICAL or if (growLeft) Gravity.END else Gravity.START,
+                    )
+                    rightText.setTextColor(palette.textPrimary)
+                    rightText.setTextSize(TypedValue.COMPLEX_UNIT_SP, (12.8f * (0.95f + 0.05f * factor)).coerceIn(12f, 14f))
+                    rightText.fontFeatureSettings = "tnum"
+                    rightText.maxLines = 1
+                    rightText.maxWidth = (dm.widthPixels * 0.62f).roundToInt().coerceAtLeast(dp(120))
+                    rightText.layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    rightText.visibility = View.VISIBLE
+                    glory.setIdlePlayConfig(allowed = false, maxSlidePx = 0f)
+                } else {
+                    // Collapsed circular ball anchored at the docked edge with Glory alive inside.
+                    pill.addView(glory)
+                    pill.layoutParams = FrameLayout.LayoutParams(ballPx, ballPx, Gravity.CENTER)
+                    pill.setPadding(0, 0, 0, 0)
+                    glory.layoutParams = LinearLayout.LayoutParams(gPx, gPx)
+                    glory.setIdlePlayConfig(allowed = true, maxSlidePx = dp(4).toFloat())
+                    rightText.visibility = View.GONE
+                }
             } else {
                 // Camera-hugging Top Notch (Image 6): Glory on LEFT of camera, spacer over camera, text on RIGHT
                 pill.alpha = 1f
@@ -3133,8 +3172,10 @@ class NotchOverlayManager(
         val prevG = params.gravity
         val prevX = params.x
         val prevY = params.y
+        val prevW = params.width
+        val prevH = params.height
         applyCollapsedWindowPosition(cfg, params)
-        if (params.gravity != prevG || params.x != prevX || params.y != prevY) {
+        if (params.gravity != prevG || params.x != prevX || params.y != prevY || params.width != prevW || params.height != prevH) {
             try {
                 wm?.updateViewLayout(root, params)
             } catch (_: Throwable) {
@@ -3146,8 +3187,8 @@ class NotchOverlayManager(
         val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
         if (isSide) {
             val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
-            // Keep the WindowManager surface square at every slider value and dock location.
-            params.width = ballPx
+            val hasText = pillRightText?.visibility == View.VISIBLE && !pillRightText?.text.isNullOrBlank()
+            params.width = if (hasText) WindowManager.LayoutParams.WRAP_CONTENT else ballPx
             params.height = ballPx
             val safe = computeSafeBallRect(ballPx)
             val (bx, by) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safe)
@@ -3156,6 +3197,12 @@ class NotchOverlayManager(
             if (growLeft && cfg.ballEdge == NotchConfig.EDGE_RIGHT) {
                 params.gravity = Gravity.TOP or Gravity.END
                 params.x = dp(NotchSideGeometry.EDGE_MARGIN_DP)
+                params.y = by
+            } else if (growLeft) {
+                // Top/bottom edge on the right half: anchor right corner at ball's right edge so capsule grows leftward
+                val dm = context.resources.displayMetrics
+                params.gravity = Gravity.TOP or Gravity.END
+                params.x = (dm.widthPixels - bx - ballPx).coerceAtLeast(dp(NotchSideGeometry.EDGE_MARGIN_DP))
                 params.y = by
             } else {
                 params.gravity = Gravity.TOP or Gravity.START
@@ -3644,6 +3691,7 @@ class NotchOverlayManager(
         val rightText = pillRightText ?: return
         rightText.visibility = if (hasText) View.VISIBLE else View.GONE
         applyThemeAndPillSize(cfg, force = true)
+        updateWindowPosition(cfg)
         if (!hasText && cfg.placementMode == NotchConfig.PLACEMENT_SIDE) {
             lastSideInteractionMs = System.currentTimeMillis()
         }

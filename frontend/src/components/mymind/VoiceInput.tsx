@@ -156,7 +156,7 @@ export default function VoiceInput({
           <button
             type="button"
             onClick={toggleListening}
-            className={`w-9 h-9 rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-none active:scale-95 ${
+            className={`w-9 h-9 rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-none ${
               isListening
                 ? 'bg-blue-600 dark:bg-blue-600 text-white shadow-sm shadow-blue-500/20'
                 : 'bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
@@ -172,7 +172,7 @@ export default function VoiceInput({
             <button
               type="button"
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer shadow-none active:scale-95 select-none"
+              className="flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer shadow-none select-none"
               title={isBn ? 'Switch to English (ইংরেজি সিলেক্ট করুন)' : 'বাংলায় সুইচ করুন'}
               aria-label={isBn ? 'Switch voice recognition to English' : 'Switch voice recognition to Bangla'}
             >

@@ -204,10 +204,6 @@
   background-color: var(--surface-2);
 }
 
-.iconButton:active {
-  transform: scale(0.97);
-}
-
 .iconButtonActive {
   background-color: var(--surface-2);
   color: var(--accent);
@@ -328,10 +324,6 @@
 
 .newChatMenuBtn:hover {
   opacity: 0.92;
-}
-
-.newChatMenuBtn:active {
-  transform: scale(0.98);
 }
 
 .sessionItemRow {
@@ -728,10 +720,6 @@
   border-color: var(--line-strong);
 }
 
-.quickBox:active {
-  transform: scale(0.97);
-}
-
 /* ── CHAT THREAD (Fluid full width with natural right/left positioning) ── */
 .conversation {
   display: flex;
@@ -924,10 +912,6 @@
   background: var(--line);
 }
 
-.proposalBtn:active {
-  transform: scale(0.97);
-}
-
 .proposalPrimaryBtn {
   height: 36px;
   padding: 0 14px;
@@ -946,10 +930,6 @@
 
 .proposalPrimaryBtn:hover {
   opacity: 0.92;
-}
-
-.proposalPrimaryBtn:active {
-  transform: scale(0.97);
 }
 
 /* ── COMPOSER (Fixed at the bottom) ── */
@@ -1431,11 +1411,6 @@
 
 .pillSendBtn:hover {
   opacity: 0.92;
-  transform: scale(1.04);
-}
-
-.pillSendBtn:active {
-  transform: scale(0.96);
 }
 
 .toolsLeft {
@@ -1517,10 +1492,6 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.modelOption:active {
-  transform: scale(0.97);
-}
-
 .modelIcon {
   flex-shrink: 0;
 }
@@ -1553,10 +1524,6 @@
   color: var(--text);
 }
 
-.micButton:active {
-  transform: scale(0.97);
-}
-
 .micButtonActive {
   color: var(--accent);
   background: var(--surface-2);
@@ -1586,10 +1553,6 @@
 
 .sendButton:not(:disabled):hover {
   opacity: 0.92;
-}
-
-.sendButton:not(:disabled):active {
-  transform: scale(0.97);
 }
 
 /* Centered muted footnote */

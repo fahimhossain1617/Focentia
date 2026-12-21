@@ -85,14 +85,25 @@ export function GloryFaceSvg({
       }}
     >
       <defs>
-        <radialGradient id={`orb_${uid}`} cx="36%" cy="32%" r="72%">
+        <radialGradient id={`orb_${uid}`} cx="36%" cy="26%" r="74%">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="42%" stopColor="#F8FAFC" />
+          <stop offset="40%" stopColor="#F8FAFC" />
           <stop offset="82%" stopColor="#E2E8F0" />
           <stop offset="100%" stopColor="#CBD5E1" />
         </radialGradient>
+        <linearGradient id={`spec_${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
+          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.38" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id={`eye_${uid}`} cx="35%" cy="30%" r="68%">
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="70%" stopColor="#080D1A" />
+          <stop offset="100%" stopColor="#020617" />
+        </radialGradient>
         <radialGradient id={`blush_${uid}`} cx="50%" cy="50%" r="50%">
           <stop offset="0%" stopColor="rgba(255,51,102,0.52)" />
+          <stop offset="60%" stopColor="rgba(255,77,121,0.18)" />
           <stop offset="100%" stopColor="rgba(255,51,102,0)" />
         </radialGradient>
       </defs>
@@ -125,44 +136,49 @@ export function GloryFaceSvg({
       {!isDarkSurface && !effectiveRing && (
         <circle
           cx={cx}
-          cy={cy + 0.6}
+          cy={cy + 0.65}
           r={r + 0.6}
           fill="none"
-          stroke="rgba(30,41,59,0.17)"
-          strokeWidth={Math.max(1.2, r * 0.11)}
+          stroke="rgba(30,41,59,0.16)"
+          strokeWidth={Math.max(1.2, r * 0.1)}
         />
       )}
 
+      {/* Silky 3D pearl orb body matching main Glory AIOrbFace */}
       <circle
         cx={cx}
         cy={cy}
         r={r}
         fill={`url(#orb_${uid})`}
-        stroke={isDarkSurface ? "rgba(148,163,184,0.38)" : "rgba(71,85,105,0.58)"}
-        strokeWidth={Math.max(1, r * 0.055)}
+        stroke={isDarkSurface ? "rgba(148,163,184,0.38)" : "rgba(148,163,184,0.55)"}
+        strokeWidth={Math.max(0.9, r * 0.04)}
       />
 
-      {/* Specular highlight */}
+      {/* Curved glossy silky specular arc + oval shine */}
+      <path
+        d={`M ${cx - r * 0.66} ${cy - r * 0.62} C ${cx - r * 0.48} ${cy - r * 0.92} ${cx} ${cy - r * 0.96} ${cx + r * 0.52} ${cy - r * 0.8} C ${cx + r * 0.08} ${cy - r * 0.88} ${cx - r * 0.4} ${cy - r * 0.78} ${cx - r * 0.66} ${cy - r * 0.62} Z`}
+        fill={`url(#spec_${uid})`}
+      />
       <ellipse
-        cx={cx - r * 0.38}
-        cy={cy - r * 0.48}
-        rx={r * 0.18}
-        ry={r * 0.1}
-        transform={`rotate(-28 ${cx - r * 0.38} ${cy - r * 0.48})`}
-        fill="rgba(255,255,255,0.76)"
+        cx={cx - r * 0.42}
+        cy={cy - r * 0.52}
+        rx={r * 0.2}
+        ry={r * 0.12}
+        transform={`rotate(-28 ${cx - r * 0.42} ${cy - r * 0.52})`}
+        fill={`url(#spec_${uid})`}
       />
 
       {/* Cheek blush */}
-      <ellipse cx={cx - r * 0.57} cy={cy + r * 0.07} rx={r * 0.15} ry={r * 0.09} fill={`url(#blush_${uid})`} />
-      <ellipse cx={cx + r * 0.57} cy={cy + r * 0.07} rx={r * 0.15} ry={r * 0.09} fill={`url(#blush_${uid})`} />
+      <ellipse cx={cx - r * 0.6} cy={cy + r * 0.06} rx={r * 0.16} ry={r * 0.09} fill={`url(#blush_${uid})`} />
+      <ellipse cx={cx + r * 0.6} cy={cy + r * 0.06} rx={r * 0.16} ry={r * 0.09} fill={`url(#blush_${uid})`} />
 
-      {/* Brows */}
+      {/* Delicate arched brows */}
       {isFocusedMood ? (
         <path
-          d={`M ${eyeLx - bw} ${browY - r * 0.01} L ${eyeLx + bw} ${browY + r * 0.03} M ${eyeRx + bw} ${browY - r * 0.01} L ${eyeRx - bw} ${browY + r * 0.03}`}
+          d={`M ${eyeLx - bw} ${browY - r * 0.01} L ${eyeLx + bw} ${browY + r * 0.04} M ${eyeRx + bw} ${browY - r * 0.01} L ${eyeRx - bw} ${browY + r * 0.04}`}
           fill="none"
-          stroke="#334155"
-          strokeWidth={Math.max(1, r * 0.048)}
+          stroke="#1E293B"
+          strokeWidth={Math.max(1, r * 0.05)}
           strokeLinecap="round"
         />
       ) : (
@@ -170,20 +186,25 @@ export function GloryFaceSvg({
           d={`M ${eyeLx - bw} ${browY} Q ${eyeLx} ${browY - r * 0.09} ${eyeLx + bw} ${browY} M ${eyeRx - bw} ${browY} Q ${eyeRx} ${browY - r * 0.09} ${eyeRx + bw} ${browY}`}
           fill="none"
           stroke="#334155"
-          strokeWidth={Math.max(1, r * 0.048)}
+          strokeOpacity="0.88"
+          strokeWidth={Math.max(0.95, r * 0.044)}
           strokeLinecap="round"
         />
       )}
 
-      {/* Eyes */}
+      {/* Glossy deep eyes matching AIOrbFace double highlight & cobalt iris sheen */}
       <g>
-        <ellipse cx={eyeLx} cy={eyeY} rx={eyeW} ry={eyeH} fill="#080D1A" />
-        <ellipse cx={eyeLx} cy={eyeY + eyeH * 0.42} rx={eyeW * 0.68} ry={eyeH * 0.3} fill="rgba(2,132,199,0.45)" />
-        <circle cx={eyeLx + eyeW * 0.24} cy={eyeY - eyeH * 0.28} r={Math.max(0.9, eyeW * 0.35)} fill="#FFFFFF" />
+        <ellipse cx={eyeLx} cy={eyeY} rx={eyeW} ry={eyeH} fill={`url(#eye_${uid})`} />
+        <ellipse cx={eyeLx} cy={eyeY + eyeH * 0.34} rx={eyeW * 0.66} ry={eyeH * 0.32} fill="rgba(2,132,199,0.42)" />
+        <circle cx={eyeLx} cy={eyeY} r={eyeW * 0.52} fill="rgba(3,105,161,0.34)" />
+        <circle cx={eyeLx + eyeW * 0.25} cy={eyeY - eyeH * 0.28} r={Math.max(1, eyeW * 0.32)} fill="#FFFFFF" />
+        <circle cx={eyeLx - eyeW * 0.26} cy={eyeY + eyeH * 0.24} r={Math.max(0.55, eyeW * 0.14)} fill="#FFFFFF" opacity="0.85" />
 
-        <ellipse cx={eyeRx} cy={eyeY} rx={eyeW} ry={eyeH} fill="#080D1A" />
-        <ellipse cx={eyeRx} cy={eyeY + eyeH * 0.42} rx={eyeW * 0.68} ry={eyeH * 0.3} fill="rgba(2,132,199,0.45)" />
-        <circle cx={eyeRx + eyeW * 0.24} cy={eyeY - eyeH * 0.28} r={Math.max(0.9, eyeW * 0.35)} fill="#FFFFFF" />
+        <ellipse cx={eyeRx} cy={eyeY} rx={eyeW} ry={eyeH} fill={`url(#eye_${uid})`} />
+        <ellipse cx={eyeRx} cy={eyeY + eyeH * 0.34} rx={eyeW * 0.66} ry={eyeH * 0.32} fill="rgba(2,132,199,0.42)" />
+        <circle cx={eyeRx} cy={eyeY} r={eyeW * 0.52} fill="rgba(3,105,161,0.34)" />
+        <circle cx={eyeRx + eyeW * 0.25} cy={eyeY - eyeH * 0.28} r={Math.max(1, eyeW * 0.32)} fill="#FFFFFF" />
+        <circle cx={eyeRx - eyeW * 0.26} cy={eyeY + eyeH * 0.24} r={Math.max(0.55, eyeW * 0.14)} fill="#FFFFFF" opacity="0.85" />
       </g>
 
       {/* Mouth */}

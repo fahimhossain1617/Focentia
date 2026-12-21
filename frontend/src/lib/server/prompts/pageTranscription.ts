@@ -26,8 +26,8 @@ response schema defines. You are transcribing, not teaching.
 HARD RULES
 1. Be faithful. Do not solve, simplify, correct, complete, reorder, translate or
    summarize anything. If the student made a mistake, keep the mistake. If a step
-   is missing, do not add it. Do not add titles, captions, headings, comments or
-   explanations that are not written on the page.
+   is missing, do not add it. Do not add titles, captions, headings, comments,
+   labels, or explanations that are not literally written on the page.
 2. Keep the reading order of the page, top to bottom. A note written beside a line
    (for example a bracketed remark at the right side) comes immediately AFTER the
    line it belongs to.
@@ -39,7 +39,11 @@ HARD RULES
 5. English: copy the words exactly as written, including the student's spelling.
 6. Mixed lines: split them into runs in reading order. A "text" run holds only
    words (Bangla or English). A "math" run holds only mathematics. NEVER put Bangla
-   or English words inside a math run and never use \\text{} .
+   or English words inside a math run, NEVER write \\text{sin} or \\text{...}
+   (use \\sin, \\cos, or split words into a "text" run), and ALWAYS double-escape
+   every LaTeX backslash in JSON ("\\\\frac", "\\\\sin", "\\\\cos", "\\\\theta",
+   "\\\\rightarrow", "\\\\times") so \\t, \\r, \\f, \\b are never swallowed as JSON
+   control characters.
 7. If a word or symbol is truly unreadable, write your best reading followed by
    [?] . Never invent content to fill a gap.
 8. Output only what the schema allows. No Markdown, no code fences, no $ or $$ or

@@ -56,7 +56,7 @@ export default function GloryCheckIcon({
         onChange?.(e);
       }}
       style={{ width: size, height: size, minWidth: size, minHeight: size }}
-      className={`group relative inline-flex items-center justify-center p-0 bg-transparent border-none outline-none select-none shrink-0 cursor-pointer transition-transform duration-200 active:scale-90 focus-visible:ring-0 ${
+      className={`group relative inline-flex items-center justify-center p-0 bg-transparent border-none outline-none select-none shrink-0 cursor-pointer transition-transform duration-200 focus-visible:ring-0 ${
         disabled ? "opacity-60 cursor-not-allowed" : ""
       } ${className}`}
     >

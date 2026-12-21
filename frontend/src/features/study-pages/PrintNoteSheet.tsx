@@ -403,7 +403,7 @@ export default function PrintNoteSheet({
             type="button"
             disabled={targetPages.length === 0 || Boolean(busyAction)}
             onClick={() => void prepareAndExecute("print")}
-            className="w-full h-11 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white disabled:opacity-45 inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.985] cursor-pointer"
+            className="w-full h-11 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white disabled:opacity-45 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             {busyAction === "print" ? (
               <Loader2 className="w-4 h-4 animate-spin" />

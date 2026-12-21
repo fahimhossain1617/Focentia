@@ -58,19 +58,21 @@ class NotchStore @JvmOverloads constructor(
 
     @Synchronized
     fun loadConfig(): NotchConfig {
-        val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return NotchConfig()
+        val raw = prefs.getString(KEY_CONFIG_JSON, null)
+            ?: return NotchConfig(placementMode = NotchConfig.PLACEMENT_SIDE)
         return try {
-            NotchJsonCodec.configFromJson(JSONObject(raw))
+            NotchJsonCodec.configFromJson(JSONObject(raw)).copy(placementMode = NotchConfig.PLACEMENT_SIDE)
         } catch (_: Throwable) {
-            NotchConfig()
+            NotchConfig(placementMode = NotchConfig.PLACEMENT_SIDE)
         }
     }
 
     @Synchronized
     fun saveConfig(config: NotchConfig) {
         val prev = loadConfig()
-        prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(config).toString()).commit()
-        if (!prev.weatherCity.equals(config.weatherCity, ignoreCase = true)) {
+        val enforced = config.copy(placementMode = NotchConfig.PLACEMENT_SIDE)
+        prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(enforced).toString()).commit()
+        if (!prev.weatherCity.equals(enforced.weatherCity, ignoreCase = true)) {
             prefs.edit().remove(KEY_WEATHER_JSON).commit()
         }
     }

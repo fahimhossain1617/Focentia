@@ -29,9 +29,10 @@ class NotchGloryIdleScheduler(
     }
 
     enum class IdleAction(val tier: Tier, val durationMs: Long) {
-        // Small micro-actions (3-8s cadence)
+        // Small micro-actions (2.5-6s cadence)
         BLINK(Tier.SMALL, 220L),
         DOUBLE_BLINK(Tier.SMALL, 460L),
+        SMILE(Tier.SMALL, 2_800L),
         GLANCE_LEFT(Tier.SMALL, 1_500L),
         GLANCE_RIGHT(Tier.SMALL, 1_500L),
         GLANCE_DOWN(Tier.SMALL, 1_400L),
@@ -39,11 +40,11 @@ class NotchGloryIdleScheduler(
         EYE_ROLL(Tier.SMALL, 1_800L),
         HEAD_TILT(Tier.SMALL, 1_600L),
 
-        // Bigger actions (5-10m cadence)
+        // Bigger actions (40-85s cadence)
         SIDE_DRIFT(Tier.BIG, 5_600L),
         DIZZY_SWIRL(Tier.BIG, NotchBehaviorConfig.DIZZY_ACTION_DURATION_MS),
 
-        // Special playful actions (10-20m cadence, ~6-8s each)
+        // Special playful actions (30-75s cadence, ~6-8s each)
         JUGGLING(Tier.PLAY, NotchBehaviorConfig.PLAY_ACTION_DURATION_MS),
         TYPING(Tier.PLAY, NotchBehaviorConfig.PLAY_ACTION_DURATION_MS),
         YAWN(Tier.PLAY, 6_000L),
@@ -271,6 +272,7 @@ class NotchGloryIdleScheduler(
         val SMALL_ACTIONS = listOf(
             IdleAction.BLINK,
             IdleAction.DOUBLE_BLINK,
+            IdleAction.SMILE,
             IdleAction.GLANCE_LEFT,
             IdleAction.GLANCE_RIGHT,
             IdleAction.GLANCE_DOWN,

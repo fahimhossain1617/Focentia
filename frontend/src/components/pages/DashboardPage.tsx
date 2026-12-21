@@ -309,7 +309,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={(e) => toggleTheme(e)}
-            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none active:scale-95"
+            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none "
             title={
               isLight
                 ? lang === "bn"
@@ -335,7 +335,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => navigateTo("notifications")}
-            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none active:scale-95"
+            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none "
             title={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
             aria-label={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
           >
@@ -376,7 +376,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigateTo("planner")}
-                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors rounded-lg cursor-pointer shrink-0 w-7 h-7 flex items-center justify-center relative after:content-[''] after:absolute after:-inset-2 active:scale-[0.94]"
+                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors rounded-lg cursor-pointer shrink-0 w-7 h-7 flex items-center justify-center relative after:content-[''] after:absolute after:-inset-2 "
                 title={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
                 aria-label={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
               >
@@ -430,7 +430,7 @@ export default function DashboardPage() {
                       <button
                         type="button"
                         onClick={(e) => handleOpenTaskInPlanner(item, e)}
-                        className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] w-8 h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer hover:bg-[var(--color-border-subtle)] shrink-0"
+                        className="ff-glass-icon-btn w-8 h-8 shrink-0"
                         title={lang === "bn" ? "প্ল্যানারে খুলুন" : "Open in Planner"}
                         aria-label={lang === "bn" ? "প্ল্যানারে খুলুন" : "Open in Planner"}
                       >

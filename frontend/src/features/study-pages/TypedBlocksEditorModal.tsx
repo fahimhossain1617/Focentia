@@ -149,7 +149,7 @@ export default function TypedBlocksEditorModal({
           <button
             type="button"
             onClick={triggerBack}
-            className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+            className="ff-glass-icon-btn w-10 h-10 shrink-0"
             aria-label={isBn ? "ফিরে যান" : "Back"}
           >
             <ArrowLeft className="w-5 h-5" />

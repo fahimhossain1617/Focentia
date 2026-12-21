@@ -627,17 +627,8 @@ export default function LearningHubPage() {
               </p>
             </div>
 
-            {/* Actions: Search & New Skill Button */}
+            {/* Actions: Roadmap, New Skill, and GlassSearch on right */}
             <div className="flex items-center justify-end gap-2.5 shrink-0">
-              <GlassSearch
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder={t.learningHub.searchPlaceholder}
-                lang={state.lang === "bn" ? "bn" : "en"}
-                suggestions={learningSuggestions}
-                onSelect={(item) => setSelectedFolderId(item.data)}
-              />
-
               {/* AI Roadmaps Access Button */}
               {roadmaps.length > 0 && (
                 <button
@@ -645,12 +636,12 @@ export default function LearningHubPage() {
                   onClick={() => {
                     setActiveRoadmapModal(roadmaps[0]);
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 shadow-none transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#1E3E7B] dark:text-blue-400 bg-[#E7F0FF] hover:bg-[#D8E7FF] dark:bg-blue-500/10 dark:hover:bg-blue-500/20 border border-[#1E3E7B]/15 dark:border-blue-500/25 shadow-none transition-colors cursor-pointer shrink-0"
                   title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmaps"}
                 >
                   <Layers className="w-4 h-4 shrink-0" />
                   <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-blue-500/15">
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#1E3E7B]/10 dark:bg-blue-500/15">
                     {roadmaps.length}
                   </span>
                 </button>
@@ -660,11 +651,20 @@ export default function LearningHubPage() {
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 shadow-none transition-all active:scale-[0.98] cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 shadow-none transition-colors cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
                 <span>{t.learningHub.newSkillBtn}</span>
               </button>
+
+              <GlassSearch
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder={t.learningHub.searchPlaceholder}
+                lang={state.lang === "bn" ? "bn" : "en"}
+                suggestions={learningSuggestions}
+                onSelect={(item) => setSelectedFolderId(item.data)}
+              />
             </div>
           </div>
 
@@ -848,8 +848,8 @@ export default function LearningHubPage() {
                           ))}
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground/60 italic">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-400/50 shrink-0" />
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 italic">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#223A5E]/50 dark:bg-blue-400/50 shrink-0" />
                           <span>
                             {state.lang === "bn"
                               ? "লগ যুক্ত করলে টপিক দেখা যাবে"
@@ -877,7 +877,7 @@ export default function LearningHubPage() {
             <button
               type="button"
               onClick={handleFolderBack}
-              className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer shrink-0"
+              className="ff-glass-icon-btn w-10 h-10 shrink-0"
               aria-label={t.learningHub.backToSkills}
               title={t.learningHub.backToSkills}
             >
@@ -1375,7 +1375,7 @@ export default function LearningHubPage() {
                                         key={img.id}
                                         type="button"
                                         onClick={() => setViewerImages({ images: imgs, index: i })}
-                                        className="w-12 h-12 rounded-lg overflow-hidden border border-black/10 dark:border-white/15 shrink-0 cursor-pointer active:scale-95 transition-transform"
+                                        className="w-12 h-12 rounded-lg overflow-hidden border border-black/10 dark:border-white/15 shrink-0 cursor-pointer transition-transform"
                                       >
                                         {url && (
                                           // eslint-disable-next-line @next/next/no-img-element

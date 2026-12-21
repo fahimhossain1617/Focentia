@@ -91,7 +91,7 @@ export default function TopicAttachmentViewer({
           type="button"
           onClick={triggerBack}
           aria-label={isBn ? "ফিরে যান" : "Back"}
-          className="absolute left-3 inline-flex items-center justify-center w-11 h-11 rounded-full text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+          className="ff-glass-icon-btn absolute left-3 w-10 h-10"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>

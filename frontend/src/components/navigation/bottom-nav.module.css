@@ -93,11 +93,6 @@
   outline: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
-  transition: transform 140ms ease;
-}
-
-.tabButton:active {
-  transform: scale(0.94);
 }
 
 .tabButton:focus-visible {
@@ -201,11 +196,6 @@
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   min-width: 0;
-  transition: transform 130ms ease;
-}
-
-.tileButton:active {
-  transform: scale(0.93);
 }
 
 .tileButton:focus-visible .tileIconWell {
@@ -292,7 +282,6 @@
 
 .plusButton:active {
   background: var(--nav-plus-bg-active);
-  transform: scale(0.93);
 }
 
 .plusButton:focus-visible {

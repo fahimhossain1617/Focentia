@@ -97,7 +97,7 @@ export default function DiaryTopicView({
         <button
           type="button"
           onClick={onBackToTOC}
-          className="inline-flex items-center justify-center w-9 h-9 -ml-1.5 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 transition-colors cursor-pointer shrink-0"
+          className="ff-glass-icon-btn w-10 h-10 shrink-0"
           aria-label={t.diary?.backToTOC || "Table of Contents"}
           title={t.diary?.backToTOC || "Table of Contents"}
         >

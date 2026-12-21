@@ -402,4 +402,30 @@ class AppUsageCalculatorTest {
         assertEquals(false, fbObj.has("reelsCount"))
         assertEquals(false, fbObj.has("reelsTimeMs"))
     }
+
+    @Test
+    fun golden16_phoneTimeExcludesLaunchersWhileKeepingSocialCirclesAndOtherAppsExact() {
+        val events = listOf(
+            // System launcher idle on home screen: 120s (MUST NOT count toward totalPhoneTimeMs or otherApps)
+            SimpleUsageEvent("com.google.android.apps.nexuslauncher", sec(10), UsageEventKind.ACTIVITY_RESUMED),
+            SimpleUsageEvent("com.google.android.apps.nexuslauncher", sec(130), UsageEventKind.ACTIVITY_PAUSED),
+            // Facebook Messenger: 90s -> Messenger canonical social circle, NOT in otherApps
+            SimpleUsageEvent("com.facebook.orca", sec(130), UsageEventKind.ACTIVITY_RESUMED),
+            SimpleUsageEvent("com.facebook.orca", sec(220), UsageEventKind.ACTIVITY_PAUSED),
+            // Chrome: 60s -> in otherApps + totalPhoneTimeMs
+            SimpleUsageEvent("com.android.chrome", sec(220), UsageEventKind.ACTIVITY_RESUMED),
+            SimpleUsageEvent("com.android.chrome", sec(280), UsageEventKind.ACTIVITY_PAUSED),
+            // SystemUI shade: 20s -> excluded from phone time and otherApps
+            SimpleUsageEvent("com.android.systemui", sec(280), UsageEventKind.ACTIVITY_RESUMED),
+            SimpleUsageEvent("com.android.systemui", sec(300), UsageEventKind.ACTIVITY_PAUSED),
+        )
+
+        val comp = AppUsageCalculator.calculateDayUsage(events, dayStart, dayEnd)
+        val rec = comp.record
+        assertEquals(90_000L, rec.platforms[SocialPlatformRegistry.MESSENGER]!!.totalTimeMs)
+        assertEquals(150_000L, rec.totalPhoneTimeMs)
+        assertEquals(1, rec.otherApps.size)
+        assertEquals("com.android.chrome", rec.otherApps[0].packageName)
+        assertEquals(60_000L, rec.otherApps[0].totalTimeMs)
+    }
 }

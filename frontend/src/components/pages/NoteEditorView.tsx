@@ -643,7 +643,7 @@ export default function NoteEditorView({
         <button 
           type="button" 
           onClick={goBack} 
-          className="inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] -ml-2 rounded-full text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/10 active:scale-95 transition-colors cursor-pointer shrink-0"
+          className="ff-glass-icon-btn w-10 h-10 shrink-0"
           aria-label={isBn ? "ফিরে যান" : "Back"}
           title={isBn ? "ফিরে যান" : "Back"}
         >
@@ -691,7 +691,7 @@ export default function NoteEditorView({
           <div className="relative z-[9999]" ref={moreMenuRef}>
             <button 
               type="button" 
-              className="note-header-icon cursor-pointer w-12 h-12 min-w-[48px] min-h-[48px] -mr-2 inline-flex items-center justify-center rounded-xl text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors" 
+              className="ff-glass-icon-btn w-10 h-10 shrink-0" 
               onClick={() => setMoreOpen((open) => !open)} 
               aria-label="More options"
               title={isBn ? "আরও অপশন" : "More options"}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Loader2, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Sparkles, X } from "lucide-react";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 
@@ -10,6 +10,7 @@ interface CaptureReviewModalProps {
   blobs: Blob[];
   lang: "en" | "bn";
   isSaving?: boolean;
+  onAddMore?: () => void;
   onRetake: () => void;
   onAdd: (
     mode: "scan" | "original",
@@ -25,12 +26,13 @@ interface CaptureReviewModalProps {
  *   always keeps untouched original and derives Clean scan from it).
  * - "AI typed version" shortcut right next to the mode pills so captured page(s) go straight
  *   into structured AI conversion without visiting the 3-dot menu.
- * - Multi-page strip so every captured image stays its own separate page.
+ * - Multi-page strip + "+ Add pages" flow so users can append extra pages into the same batch.
  */
 export default function CaptureReviewModal({
   blobs,
   lang,
   isSaving = false,
+  onAddMore,
   onRetake,
   onAdd,
   onCancel,
@@ -43,6 +45,29 @@ export default function CaptureReviewModal({
   );
   const [enhancingIndex, setEnhancingIndex] = useState<number | null>(null);
   const [showEnhanceProgress, setShowEnhanceProgress] = useState(false);
+  const prevLengthRef = useRef(blobs.length);
+  const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Sync scanBlobs array and jump to newly appended page when user adds more pages
+  useEffect(() => {
+    const prevLen = prevLengthRef.current;
+    if (blobs.length !== prevLen) {
+      setScanBlobs((prev) => blobs.map((_, idx) => prev[idx]));
+      if (blobs.length > prevLen) {
+        setActiveIndex(prevLen);
+      } else if (activeIndex >= blobs.length) {
+        setActiveIndex(Math.max(0, blobs.length - 1));
+      }
+      prevLengthRef.current = blobs.length;
+    }
+  }, [blobs, activeIndex]);
+
+  useEffect(() => {
+    const el = thumbRefs.current[activeIndex];
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [activeIndex, blobs.length]);
 
   // Hide bottom nav while full-screen review is active
   useEffect(() => {
@@ -164,7 +189,19 @@ export default function CaptureReviewModal({
             : "Scan review"}
         </span>
 
-        <div className="w-9" />
+        {onAddMore ? (
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onAddMore}
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] text-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
+            <span>{isBn ? "পৃষ্ঠা যোগ" : "Add pages"}</span>
+          </button>
+        ) : (
+          <div className="w-9" />
+        )}
       </div>
 
       {/* Live Preview */}
@@ -191,20 +228,20 @@ export default function CaptureReviewModal({
           <button
             type="button"
             onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-            aria-label="Previous"
-            className="absolute left-3 p-2 rounded-full bg-slate-900/60 text-white hover:bg-slate-900/80 cursor-pointer"
+            aria-label={isBn ? "আগের পৃষ্ঠা" : "Previous"}
+            className="ff-glass-icon-btn absolute left-3 w-10 h-10 z-20"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
           </button>
         )}
         {blobs.length > 1 && activeIndex < blobs.length - 1 && (
           <button
             type="button"
             onClick={() => setActiveIndex((i) => Math.min(blobs.length - 1, i + 1))}
-            aria-label="Next"
-            className="absolute right-3 p-2 rounded-full bg-slate-900/60 text-white hover:bg-slate-900/80 cursor-pointer"
+            aria-label={isBn ? "পরের পৃষ্ঠা" : "Next"}
+            className="ff-glass-icon-btn absolute right-3 w-10 h-10 z-20"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-5 h-5" strokeWidth={2.2} />
           </button>
         )}
       </div>
@@ -248,33 +285,51 @@ export default function CaptureReviewModal({
         </button>
       </div>
 
-      {/* Multi-page thumbnail strip when more than 1 page captured */}
-      {blobs.length > 1 && (
-        <div className="px-4 pb-2 flex items-center justify-center gap-2 overflow-x-auto shrink-0">
-          {blobs.map((_, idx) => {
-            const thumbSrc =
-              mode === "scan"
-                ? scanUrls[idx] || originalUrls[idx]
-                : originalUrls[idx];
-            return (
+      {/* Multi-page thumbnail strip (inline-flex inside overflow-x-auto so page 1..N never clip on left edge) */}
+      {(blobs.length > 1 || Boolean(onAddMore)) && (
+        <div className="px-4 pb-2 overflow-x-auto shrink-0 custom-scrollbar">
+          <div className="inline-flex min-w-full items-center justify-center gap-2 py-1">
+            {blobs.map((_, idx) => {
+              const thumbSrc =
+                mode === "scan"
+                  ? scanUrls[idx] || originalUrls[idx]
+                  : originalUrls[idx];
+              return (
+                <button
+                  key={idx}
+                  ref={(el) => {
+                    thumbRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  onClick={() => setActiveIndex(idx)}
+                  aria-label={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
+                  className={`relative w-10 aspect-[210/297] rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer transition-colors ${
+                    idx === activeIndex
+                      ? "border-[#223A5E] dark:border-blue-500 ring-2 ring-[#223A5E]/25 dark:ring-blue-500/30"
+                      : "border-[var(--color-border)] opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={thumbSrc} alt="" className="w-full h-full object-cover" />
+                  <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-[#223A5E]/90 dark:bg-slate-900/85 text-white text-[9px] font-bold flex items-center justify-center">
+                    {idx + 1}
+                  </span>
+                </button>
+              );
+            })}
+            {onAddMore && (
               <button
-                key={idx}
                 type="button"
-                onClick={() => setActiveIndex(idx)}
-                className={`relative w-10 aspect-[210/297] rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
-                  idx === activeIndex
-                    ? "border-blue-600 scale-105"
-                    : "border-[var(--color-border)] opacity-70 hover:opacity-100"
-                }`}
+                disabled={isSaving}
+                onClick={onAddMore}
+                aria-label={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
+                title={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
+                className="w-10 aspect-[210/297] rounded-lg border-2 border-dashed border-[var(--color-border)] hover:border-blue-500/50 bg-[var(--color-surface)]/70 flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 disabled:opacity-50 cursor-pointer"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={thumbSrc} alt="" className="w-full h-full object-cover" />
-                <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-900/80 text-white text-[9px] font-bold flex items-center justify-center">
-                  {idx + 1}
-                </span>
+                <Plus className="w-4 h-4" strokeWidth={2.1} />
               </button>
-            );
-          })}
+            )}
+          </div>
         </div>
       )}
 

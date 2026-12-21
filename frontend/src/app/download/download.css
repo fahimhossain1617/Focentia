@@ -307,7 +307,7 @@ html.light .dl-back-link:hover,
   min-height: 52px;
   padding: 0 32px;
   border-radius: 9999px;
-  background-color: var(--color-accent-hover);
+  background-color: var(--color-accent);
   color: #ffffff;
   font-size: 16px;
   font-weight: 600;
@@ -315,18 +315,12 @@ html.light .dl-back-link:hover,
   text-decoration: none;
   white-space: nowrap;
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     filter 180ms ease,
     background-color 180ms ease;
 }
 
 .dl-cta:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-}
-
-.dl-cta:active {
-  transform: scale(0.98);
+  background-color: var(--color-accent-hover);
 }
 
 .dl-meta-line {
