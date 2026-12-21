@@ -6,7 +6,6 @@ import kotlin.math.roundToInt
 /**
  * Pure, JVM-testable geometry and idle-fade logic for Focentia Notch v2:
  * - Unified size scaling (40..64 dp, default 48 dp -> ~0.83x..1.33x)
- * - Camera-hugging Top Notch placement around DisplayCutout (Image 6)
  * - Side Ball 4-edge snapping (left, right, top, bottom) inside safe areas
  * - Fixed 10-second silent idle auto-fade
  * - Lengthwise pill stretch direction away from the docked edge
@@ -22,18 +21,6 @@ object NotchSideGeometry {
     const val EDGE_MARGIN_DP = 4
     const val CORNER_CLEARANCE_DP = 24
     const val ANIM_DURATION_MS = 280L
-
-    /** Compact phone top-notch hard bounds (Part 2). */
-    const val MIN_TOP_PILL_HEIGHT_DP = 32f
-    const val DEFAULT_TOP_PILL_HEIGHT_DP = 37f
-    const val MAX_TOP_PILL_HEIGHT_DP = 40f
-    /** The compact pill sits 4dp lower than v1.1.32 without changing its dimensions. */
-    const val DEFAULT_TOP_OFFSET_DP = 15f
-    const val TOP_WIDTH_FRACTION = 0.40f
-    const val MIN_TOP_WIDTH_DP = 148f
-    const val MAX_TOP_WIDTH_DP = 200f
-    const val GLORY_HEIGHT_RATIO = 0.75f
-    const val CUTOUT_HEIGHT_ALLOWANCE_DP = 10f
 
     data class SafeRect(
         val left: Int,
@@ -65,16 +52,6 @@ object NotchSideGeometry {
         val centerYPx: Int get() = (topPx + bottomPx) / 2
     }
 
-    data class TopNotchPlacement(
-        val usesCutout: Boolean,
-        val yPx: Int,
-        val pillHeightPx: Int,
-        val pillWidthPx: Int,
-        val cameraSpacerWidthPx: Int,
-        val glorySizePx: Int,
-        val textSp: Float,
-    )
-
     enum class StretchDirection {
         GROW_LEFT,
         GROW_RIGHT,
@@ -83,10 +60,7 @@ object NotchSideGeometry {
     fun sanitizeSizeDp(sizeDp: Int): Int =
         sizeDp.coerceIn(MIN_SIZE_DP, MAX_SIZE_DP)
 
-    /**
-     * Unified scale factor shared by both Top Notch and Side Ball:
-     * 40dp -> 0.833x, 48dp -> 1.0x, 64dp -> 1.333x.
-     */
+    /** 40dp -> 0.833x, 48dp -> 1.0x, 64dp -> 1.333x. */
     fun scaleFactor(sizeDp: Int): Float =
         sanitizeSizeDp(sizeDp).toFloat() / DEFAULT_SIZE_DP.toFloat()
 
@@ -94,79 +68,6 @@ object NotchSideGeometry {
 
     fun ballGlorySizeDp(sizeDp: Int): Int =
         (sanitizeSizeDp(sizeDp) * 0.72f).roundToInt().coerceAtLeast(26)
-
-    /**
-     * Computes compact camera-hugging Top Notch placement (Part 2).
-     *
-     * Rules:
-     * - Idle/collapsed height is HARD-CAPPED at 40 dp (default ~37 dp on 412 dp phone).
-     * - Never derives height from statusBarTopPx * factor (Android 13+ reports larger insets).
-     * - When a DisplayCutout exists, height is also capped at `cutout.heightPx + 10 dp`
-     *   and placed 4dp below the former cutout-centered position.
-     * - Without a cutout, uses a fixed 36-38 dp pill placed 15 dp from the top edge.
-     * - Width is ~40% of screen width (~160-168 dp on a 412 dp phone).
-     * - Glory diameter is ~75% of pill height (~28 dp).
-     * - Text is 13-14 sp tabular digits.
-     */
-    fun computeTopNotchPlacement(
-        sizeDp: Int,
-        density: Float,
-        statusBarTopPx: Int,
-        cutout: CameraCutoutSpec,
-        screenWidthPx: Int = (412f * density.coerceAtLeast(1f)).roundToInt(),
-    ): TopNotchPlacement {
-        val d = density.coerceAtLeast(1f)
-        val factor = scaleFactor(sizeDp)
-        val minHeightPx = (MIN_TOP_PILL_HEIGHT_DP * d).roundToInt()
-        val maxHeightPx = (MAX_TOP_PILL_HEIGHT_DP * d).roundToInt()
-        val desiredHeightPx = (DEFAULT_TOP_PILL_HEIGHT_DP * factor * d)
-            .roundToInt()
-            .coerceIn(minHeightPx, maxHeightPx)
-
-        val safeScreenWidthPx = screenWidthPx.coerceAtLeast((320f * d).roundToInt())
-        val baseWidthPx = (safeScreenWidthPx * TOP_WIDTH_FRACTION).roundToInt()
-        val pillWidthPx = (baseWidthPx * (0.92f + 0.08f * factor))
-            .roundToInt()
-            .coerceIn((MIN_TOP_WIDTH_DP * d).roundToInt(), (MAX_TOP_WIDTH_DP * d).roundToInt())
-
-        val textSp = (13.5f * (0.96f + 0.04f * factor)).coerceIn(13.0f, 14.0f)
-
-        if (cutout.hasCutout && cutout.widthPx > 0 && cutout.heightPx > 0) {
-            val cutoutCapPx = cutout.heightPx + (CUTOUT_HEIGHT_ALLOWANCE_DP * d).roundToInt()
-            val pillHeightPx = minOf(desiredHeightPx, maxHeightPx, cutoutCapPx).coerceAtLeast(minHeightPx)
-            val glorySizePx = (pillHeightPx * GLORY_HEIGHT_RATIO)
-                .roundToInt()
-                .coerceIn((24f * d).roundToInt(), pillHeightPx - (6f * d).roundToInt())
-            val yPx = ((cutout.centerYPx - pillHeightPx / 2) + (4f * d).roundToInt())
-                .coerceAtLeast((2f * d).roundToInt())
-            // Camera width plus 8dp of protected space on both sides.
-            val cameraSpacerWidthPx = cutout.widthPx + (16f * d).roundToInt()
-            return TopNotchPlacement(
-                usesCutout = true,
-                yPx = yPx,
-                pillHeightPx = pillHeightPx,
-                pillWidthPx = pillWidthPx,
-                cameraSpacerWidthPx = cameraSpacerWidthPx,
-                glorySizePx = glorySizePx,
-                textSp = textSp,
-            )
-        }
-
-        val pillHeightPx = desiredHeightPx.coerceIn(minHeightPx, maxHeightPx)
-        val glorySizePx = (pillHeightPx * GLORY_HEIGHT_RATIO)
-            .roundToInt()
-            .coerceIn((24f * d).roundToInt(), pillHeightPx - (6f * d).roundToInt())
-        val fallbackY = (DEFAULT_TOP_OFFSET_DP * d).roundToInt()
-        return TopNotchPlacement(
-            usesCutout = false,
-            yPx = fallbackY,
-            pillHeightPx = pillHeightPx,
-            pillWidthPx = pillWidthPx,
-            cameraSpacerWidthPx = 0,
-            glorySizePx = glorySizePx,
-            textSp = textSp,
-        )
-    }
 
     /**
      * Safe area rectangle where the Side Ball's top-left corner may sit.
@@ -260,6 +161,126 @@ object NotchSideGeometry {
         NotchConfig.EDGE_LEFT -> StretchDirection.GROW_RIGHT
         NotchConfig.EDGE_RIGHT -> StretchDirection.GROW_LEFT
         else -> if (offsetPercent <= 50) StretchDirection.GROW_RIGHT else StretchDirection.GROW_LEFT
+    }
+
+    data class SideBubbleWindowBounds(
+        val winX: Int,
+        val winY: Int,
+        val winWidth: Int,
+        val winHeight: Int,
+        val ballLocalX: Int,
+        val ballLocalY: Int,
+        val bubbleLocalX: Int,
+        val bubbleLocalY: Int,
+        val bubbleOnInnerSide: Boolean,
+    )
+
+    /**
+     * Computes exact WindowManager bounds and child offsets for the Side Notch ball
+     * plus its optional adjacent message bubble on ALL 4 docked edges (left, right, top, bottom).
+     * The bubble always opens toward the inner side of the screen (away from the docked edge),
+     * and the ball stays anchored at its exact (ballX, ballY) coordinate without clipping.
+     */
+    fun resolveSideBubbleWindowBounds(
+        edge: String,
+        ballX: Int,
+        ballY: Int,
+        ballPx: Int,
+        showingBubble: Boolean,
+        bubbleWidth: Int,
+        bubbleHeight: Int,
+        gapPx: Int,
+        safe: SafeRect,
+        screenWidthPx: Int,
+        edgeMarginPx: Int,
+    ): SideBubbleWindowBounds {
+        if (!showingBubble || bubbleWidth <= 0 || bubbleHeight <= 0) {
+            return SideBubbleWindowBounds(
+                winX = ballX,
+                winY = ballY,
+                winWidth = ballPx,
+                winHeight = ballPx,
+                ballLocalX = 0,
+                ballLocalY = 0,
+                bubbleLocalX = 0,
+                bubbleLocalY = 0,
+                bubbleOnInnerSide = true,
+            )
+        }
+
+        return when (NotchJsonCodec.sanitizeBallEdge(edge)) {
+            NotchConfig.EDGE_LEFT -> {
+                val winH = maxOf(ballPx, bubbleHeight)
+                val maxY = (safe.bottom + ballPx - winH).coerceAtLeast(safe.top)
+                val winY = (ballY - (winH - ballPx) / 2).coerceIn(safe.top, maxY)
+                SideBubbleWindowBounds(
+                    winX = ballX,
+                    winY = winY,
+                    winWidth = ballPx + gapPx + bubbleWidth,
+                    winHeight = winH,
+                    ballLocalX = 0,
+                    ballLocalY = (ballY - winY).coerceIn(0, winH - ballPx),
+                    bubbleLocalX = ballPx + gapPx,
+                    bubbleLocalY = ((winH - bubbleHeight) / 2).coerceAtLeast(0),
+                    bubbleOnInnerSide = true,
+                )
+            }
+            NotchConfig.EDGE_RIGHT -> {
+                val winH = maxOf(ballPx, bubbleHeight)
+                val maxY = (safe.bottom + ballPx - winH).coerceAtLeast(safe.top)
+                val winY = (ballY - (winH - ballPx) / 2).coerceIn(safe.top, maxY)
+                val winW = ballPx + gapPx + bubbleWidth
+                val winX = (ballX - gapPx - bubbleWidth).coerceAtLeast(edgeMarginPx)
+                SideBubbleWindowBounds(
+                    winX = winX,
+                    winY = winY,
+                    winWidth = winW,
+                    winHeight = winH,
+                    ballLocalX = (ballX - winX).coerceIn(0, winW - ballPx),
+                    ballLocalY = (ballY - winY).coerceIn(0, winH - ballPx),
+                    bubbleLocalX = 0,
+                    bubbleLocalY = ((winH - bubbleHeight) / 2).coerceAtLeast(0),
+                    bubbleOnInnerSide = true,
+                )
+            }
+            NotchConfig.EDGE_TOP -> {
+                // Inner side is BELOW the ball
+                val winW = maxOf(ballPx, bubbleWidth)
+                val maxWinX = (screenWidthPx - edgeMarginPx - winW).coerceAtLeast(edgeMarginPx)
+                val winX = (ballX - (winW - ballPx) / 2).coerceIn(edgeMarginPx, maxWinX)
+                val winH = ballPx + gapPx + bubbleHeight
+                SideBubbleWindowBounds(
+                    winX = winX,
+                    winY = ballY,
+                    winWidth = winW,
+                    winHeight = winH,
+                    ballLocalX = (ballX - winX).coerceIn(0, winW - ballPx),
+                    ballLocalY = 0,
+                    bubbleLocalX = ((winW - bubbleWidth) / 2).coerceAtLeast(0),
+                    bubbleLocalY = ballPx + gapPx,
+                    bubbleOnInnerSide = true,
+                )
+            }
+            else -> {
+                // EDGE_BOTTOM: Inner side is ABOVE the ball
+                val winW = maxOf(ballPx, bubbleWidth)
+                val maxWinX = (screenWidthPx - edgeMarginPx - winW).coerceAtLeast(edgeMarginPx)
+                val winX = (ballX - (winW - ballPx) / 2).coerceIn(edgeMarginPx, maxWinX)
+                val winH = ballPx + gapPx + bubbleHeight
+                val winY = (ballY - gapPx - bubbleHeight).coerceAtLeast(safe.top)
+                SideBubbleWindowBounds(
+                    winX = winX,
+                    winY = winY,
+                    winWidth = winW,
+                    winHeight = winH,
+                    ballLocalX = (ballX - winX).coerceIn(0, winW - ballPx),
+                    ballLocalY = (ballY - winY).coerceIn(0, winH - ballPx),
+                    bubbleLocalX = ((winW - bubbleWidth) / 2).coerceAtLeast(0),
+                    bubbleLocalY = 0,
+                    bubbleOnInnerSide = true,
+                )
+            }
+        }
     }
 
     /**

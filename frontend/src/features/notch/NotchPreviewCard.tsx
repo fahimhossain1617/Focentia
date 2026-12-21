@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { GloryFaceSvg, type GloryFaceMood } from "./GloryFaceSvg";
-import { notchScaleFromSizeDp, type NotchConfig } from "./types";
+import type { NotchConfig } from "./types";
 import type { NotchStrings } from "./notchStrings";
 
 export type PreviewDemoState = "normal" | "chip" | "side_text" | "timer";
@@ -37,9 +37,9 @@ export function NotchPreviewCard({
 }) {
   const [demoState, setDemoState] = useState<PreviewDemoState>("normal");
 
-  const isSide = config.placementMode === "side";
+  // Android ships Side Notch only; desktop retains its existing Top/Side choice.
+  const isSide = !isDesktopPreview || config.placementMode === "side";
   const sizeScale = config.sizeScale || 48;
-  const factor = notchScaleFromSizeDp(sizeScale);
 
   const hasText = demoState !== "normal";
   const pillText =
@@ -76,8 +76,6 @@ export function NotchPreviewCard({
   const ballTextColor = isDarkNotch ? "#F5F7FA" : "#111827";
   const statusTextColor = isDarkNotch ? "rgba(241,245,249,0.72)" : "#475569";
 
-  const cameraPillBg = "rgba(10,14,24,0.96)";
-  const cameraPillBorder = "rgba(255,255,255,0.14)";
   const topNotchPath = `M 0 0 L ${topSvgW} 0 Q ${topSvgW - topEar} 0 ${topSvgW - topEar} ${topEar} L ${topSvgW - topEar} ${topPillH - topR} Q ${topSvgW - topEar} ${topPillH} ${topSvgW - topEar - topR} ${topPillH} L ${topEar + topR} ${topPillH} Q ${topEar} ${topPillH} ${topEar} ${topPillH - topR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
 
   return (
@@ -101,28 +99,18 @@ export function NotchPreviewCard({
           <span>84%</span>
         </div>
 
-        {/* MODE A: SIDE BALL (Perfect circle with margin; stretches lengthwise into pill for messages) */}
+        {/* MODE A: SIDE BALL (Perfect circle with an adjacent inner-side message bubble) */}
         {isSide ? (
-          <div
-            className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center gap-2 rounded-full shadow-md"
+          <>
+            <div
+            className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full shadow-md"
             style={{
-              minWidth: `${ballPx}px`,
+              width: `${ballPx}px`,
               height: `${ballPx}px`,
-              paddingLeft: hasText ? "12px" : "0px",
-              paddingRight: hasText ? "6px" : "0px",
               background: ballGlassBg,
               border: `1px solid ${ballBorder}`,
-              transition: "padding 260ms cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           >
-            {hasText && (
-              <span
-                className="text-xs font-medium whitespace-nowrap"
-                style={{ color: ballTextColor }}
-              >
-                {pillText}
-              </span>
-            )}
             <GloryFaceSvg
               sizePx={ballGloryPx}
               accentHex={accentHex}
@@ -131,7 +119,21 @@ export function NotchPreviewCard({
               mood={mood}
               showRing={demoState === "timer"}
             />
-          </div>
+            </div>
+            {hasText && (
+            <span
+              className="absolute right-[calc(0.75rem+var(--side-ball-width,0px))] top-1/2 -translate-y-1/2 text-xs font-medium whitespace-nowrap rounded-full px-3 py-1.5 shadow-md"
+              style={{
+                "--side-ball-width": `${ballPx}px`,
+                color: ballTextColor,
+                background: ballGlassBg,
+                border: `1px solid ${ballBorder}`,
+              } as React.CSSProperties}
+            >
+              {pillText}
+            </span>
+            )}
+          </>
         ) : isDesktopPreview ? (
           /* MODE B: PC TOP CONCAVE NOTCH (Single seamless SVG path, elongated sleek scaling) */
           <div
@@ -172,39 +174,7 @@ export function NotchPreviewCard({
               )}
             </div>
           </div>
-        ) : (
-          /* MODE C: PHONE CAMERA-HUGGING TOP NOTCH (Image 6: Glory left, camera center uncovered, text right) */
-          <div
-            className="absolute top-2.5 left-1/2 -translate-x-1/2 flex items-center justify-center gap-2 rounded-full shadow-lg"
-            style={{
-              height: `${topPillH}px`,
-              paddingLeft: "8px",
-              paddingRight: "10px",
-              background: cameraPillBg,
-              border: `1px solid ${cameraPillBorder}`,
-              color: "#F5F7FA",
-            }}
-          >
-            <GloryFaceSvg
-              sizePx={topGloryPx}
-              accentHex={accentHex}
-              isDarkSurface={true}
-              movementEnabled={true}
-              mood={mood}
-              showRing={demoState === "timer"}
-            />
-            {/* Real front camera hole left uncovered in the middle */}
-            <div
-              className="rounded-full bg-black border border-white/15 shrink-0"
-              style={{ width: "14px", height: "14px" }}
-            />
-            {hasText && (
-              <span className="whitespace-nowrap text-[11px] font-medium leading-none">
-                {pillText}
-              </span>
-            )}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Preview demo tabs */}

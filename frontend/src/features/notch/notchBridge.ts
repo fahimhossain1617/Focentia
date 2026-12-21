@@ -86,7 +86,12 @@ export function sanitizeNotchConfig(raw: Partial<NotchConfig> | Record<string, u
       typeof c.customFocusMinutes === "number" && Number.isFinite(c.customFocusMinutes)
         ? Math.max(0, Math.min(720, Math.round(c.customFocusMinutes)))
         : 0,
-    placementMode: c.placementMode === "side" ? "side" : "top",
+    placementMode:
+      typeof window !== "undefined" && Capacitor.isNativePlatform()
+        ? "side"
+        : c.placementMode === "side"
+          ? "side"
+          : "top",
     ballEdge: migrateBallEdge(c),
     ballOffsetPercent,
   };

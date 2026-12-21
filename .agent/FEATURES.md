@@ -10,6 +10,7 @@
 
 | Feature | Current Status | Main Location | Important Dependencies | Known Issues |
 | :--- | :--- | :--- | :--- | :--- |
+| **Android Side Notch** | **IMPLEMENTED — NOT VERIFIED** | `frontend/android/app/src/main/java/com/focentia/app/notch/NotchOverlayManager.kt` | Overlay permission, `NotchService`, `UsageStatsManager` | Native message/reaction/phone testing and signed v1.1.36 build await a JDK/Android device. Desktop Notch is unchanged. |
 | **Authentication (Email/Password)** | **VERIFIED** | `frontend/src/services/authService.ts` | Supabase Auth, `auth.users` | None. Tested via `test_auth_isolation.ts`. |
 | **Pre-Verification Signup Flow** | **VERIFIED** | `frontend/src/services/authService.ts`, `route.ts` | `public.pending_signups`, Nodemailer | Requires working SMTP configuration to deliver OTPs. |
 | **Password Reset & Recovery Flow** | **VERIFIED** | `frontend/src/app/reset-password/page.tsx`, `route.ts` | `public.pending_password_resets`, Nodemailer | Dedicated 2-step UI + OTP verification and theme adaptation. |

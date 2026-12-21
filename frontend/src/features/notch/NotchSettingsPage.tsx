@@ -74,6 +74,7 @@ export default function NotchSettingsPage() {
 
   const [config, setConfig] = useState<NotchConfig>(() => ({
     ...createDefaultNotchConfig(),
+    ...(isAndroid ? { placementMode: "side" as const } : {}),
     language: isBn ? "bn" : "en",
     accentHex: readLiveAccentHex(state.theme?.mode),
     themeMode: resolvedTheme,
@@ -105,6 +106,7 @@ export default function NotchSettingsPage() {
     ]);
     const nextCfg = sanitizeNotchConfig({
       ...cfg,
+      ...(isAndroid ? { placementMode: "side" as const } : {}),
       language: isBn ? "bn" : "en",
       accentHex: readLiveAccentHex(state.theme?.mode),
       themeMode: resolveEffectiveThemeMode(state.theme?.mode),
@@ -145,6 +147,7 @@ export default function NotchSettingsPage() {
     async (next: NotchConfig, { debounceMs = 0 }: { debounceMs?: number } = {}) => {
       const withTokens = sanitizeNotchConfig({
         ...next,
+        ...(isAndroid ? { placementMode: "side" as const } : {}),
         language: isBn ? "bn" : "en",
         accentHex: readLiveAccentHex(state.theme?.mode),
         themeMode: resolveEffectiveThemeMode(state.theme?.mode),
@@ -360,8 +363,8 @@ export default function NotchSettingsPage() {
         </section>
       )}
 
-      {/* 3. Placement: Top notch | Side notch (ONLY 2 options, no sub-options) */}
-      <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
+      {/* Desktop keeps both placements. Android has one Side Notch only. */}
+      {!isAndroid && <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
         <p className="text-sm font-semibold text-[var(--color-text-primary)]">
           {S.placementTitle}
         </p>
@@ -398,7 +401,7 @@ export default function NotchSettingsPage() {
             );
           })}
         </div>
-      </section>
+      </section>}
 
       {/* 4. Size (ONE continuous slider) + 5. Live Preview & Preview on screen */}
       <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-4">

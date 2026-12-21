@@ -78,24 +78,13 @@ class NotchSideModeTest {
                 lastInteractionMs = 0L,
             )
         )
-        // Active message / expanded / dragging / Top mode -> never fade
+        // Active message / expanded / dragging -> never fade
         assertFalse(
             NotchSideGeometry.shouldEnterIdleFade(
                 placementMode = NotchConfig.PLACEMENT_SIDE,
                 isExpanded = false,
                 isDragging = false,
                 hasActiveMessage = true,
-                isScreenInteractive = true,
-                nowMs = 25_000L,
-                lastInteractionMs = 0L,
-            )
-        )
-        assertFalse(
-            NotchSideGeometry.shouldEnterIdleFade(
-                placementMode = NotchConfig.PLACEMENT_TOP,
-                isExpanded = false,
-                isDragging = false,
-                hasActiveMessage = false,
                 isScreenInteractive = true,
                 nowMs = 25_000L,
                 lastInteractionMs = 0L,
@@ -111,38 +100,6 @@ class NotchSideModeTest {
         assertEquals(1.0f, NotchSideGeometry.scaleFactor(48), 0.001f)
         assertTrue(NotchSideGeometry.scaleFactor(40) in 0.80f..0.86f)
         assertTrue(NotchSideGeometry.scaleFactor(64) in 1.30f..1.36f)
-    }
-
-    @Test
-    fun cameraHuggingTopNotchReservesCameraZoneAndUsesLowerOffset() {
-        val cutout = NotchSideGeometry.CameraCutoutSpec(
-            hasCutout = true,
-            leftPx = 500,
-            topPx = 24,
-            rightPx = 580,
-            bottomPx = 104,
-        )
-        val withCutout = NotchSideGeometry.computeTopNotchPlacement(
-            sizeDp = 48,
-            density = 3f,
-            statusBarTopPx = 108,
-            cutout = cutout,
-        )
-        assertTrue(withCutout.usesCutout)
-        assertTrue(withCutout.cameraSpacerWidthPx >= cutout.widthPx + 48)
-        val pillCenterY = withCutout.yPx + withCutout.pillHeightPx / 2
-        assertTrue(kotlin.math.abs(pillCenterY - cutout.centerYPx - 12) <= 2)
-
-        val noCutout = NotchSideGeometry.computeTopNotchPlacement(
-            sizeDp = 48,
-            density = 3f,
-            statusBarTopPx = 90,
-            cutout = NotchSideGeometry.CameraCutoutSpec(false, 0, 0, 0, 0),
-        )
-        assertFalse(noCutout.usesCutout)
-        assertEquals(0, noCutout.cameraSpacerWidthPx)
-        // Fixed 15dp top offset without cutout (never derived from statusBarTopPx).
-        assertEquals(45, noCutout.yPx)
     }
 
     @Test
@@ -177,7 +134,8 @@ class NotchSideModeTest {
     fun legacyV1SettingsMigrateSafelyAndForceTogglesOn() {
         val v1Json = JSONObject().apply {
             put("enabled", true)
-            put("placementMode", "side")
+            // v1.1.35 users may have selected the retired Android Top Notch.
+            put("placementMode", "top")
             put("displayStyle", "button_only")
             put("sideDock", "left")
             put("sideVerticalPercent", 65)
@@ -200,5 +158,140 @@ class NotchSideModeTest {
         assertTrue(migrated.gloryMovement)
         assertTrue(migrated.showTasks)
         assertTrue(migrated.showFocusTimer)
+    }
+
+    @Test
+    fun androidConfigAlwaysSerializesAndRestoresSideNotchOnly() {
+        val legacyTop = JSONObject().apply {
+            put("enabled", false)
+            put("placementMode", "top")
+            put("ballEdge", "left")
+            put("ballOffsetPercent", 72)
+            put("sizeScale", 56)
+            put("weatherCity", "Cumilla")
+        }
+
+        val migrated = NotchJsonCodec.configFromJson(legacyTop)
+        assertEquals(NotchConfig.PLACEMENT_SIDE, migrated.placementMode)
+        assertEquals(NotchConfig.EDGE_LEFT, migrated.ballEdge)
+        assertEquals(72, migrated.ballOffsetPercent)
+        assertEquals(56, migrated.sizeScale)
+        assertEquals("Cumilla", migrated.weatherCity)
+        assertEquals(
+            NotchConfig.PLACEMENT_SIDE,
+            NotchJsonCodec.configToJson(migrated).getString("placementMode"),
+        )
+    }
+
+    @Test
+    fun sideMessageQueueShowsOneMessageAtATimeAndRestoresQueuedMessage() {
+        val queue = NotchMessageQueue()
+        val now = 10_000L
+        queue.enqueue(
+            NotchMessageQueue.MessageItem(
+                id = "water",
+                text = "Drink water.",
+                mood = NotchGloryMood.DRINKING,
+                enqueuedAtMs = now,
+            ),
+            nowMs = now,
+        )
+        queue.enqueue(
+            NotchMessageQueue.MessageItem(
+                id = "tip",
+                text = "One small task now.",
+                mood = NotchGloryMood.ENCOURAGING,
+                enqueuedAtMs = now + 1,
+            ),
+            nowMs = now + 1,
+        )
+
+        val water = queue.activeDisplay()
+        assertEquals("water", water?.item?.id)
+        assertEquals(1, queue.pendingCount())
+        val tip = queue.tick(water!!.holdUntilMs)
+        assertEquals("tip", tip?.item?.id)
+        assertEquals(0, queue.pendingCount())
+    }
+
+    @Test
+    fun sideBubbleOpensOnInnerSideForAllFourEdgesWithoutClipping() {
+        val ballPx = 144
+        val bubbleW = 360
+        val bubbleH = 160
+        val gap = 18
+
+        // Left edge -> bubble to the right of ball, height expands to max(ballPx, bubbleH)
+        val leftPos = NotchSideGeometry.positionForEdgeAndPercent(NotchConfig.EDGE_LEFT, 50, safeRect)
+        val leftBounds = NotchSideGeometry.resolveSideBubbleWindowBounds(
+            edge = NotchConfig.EDGE_LEFT,
+            ballX = leftPos.first,
+            ballY = leftPos.second,
+            ballPx = ballPx,
+            showingBubble = true,
+            bubbleWidth = bubbleW,
+            bubbleHeight = bubbleH,
+            gapPx = gap,
+            safe = safeRect,
+            screenWidthPx = 1080,
+            edgeMarginPx = 12,
+        )
+        assertTrue(leftBounds.bubbleLocalX > leftBounds.ballLocalX)
+        assertEquals(ballPx + gap + bubbleW, leftBounds.winWidth)
+        assertEquals(bubbleH, leftBounds.winHeight)
+
+        // Right edge -> bubble to the left of ball
+        val rightPos = NotchSideGeometry.positionForEdgeAndPercent(NotchConfig.EDGE_RIGHT, 50, safeRect)
+        val rightBounds = NotchSideGeometry.resolveSideBubbleWindowBounds(
+            edge = NotchConfig.EDGE_RIGHT,
+            ballX = rightPos.first,
+            ballY = rightPos.second,
+            ballPx = ballPx,
+            showingBubble = true,
+            bubbleWidth = bubbleW,
+            bubbleHeight = bubbleH,
+            gapPx = gap,
+            safe = safeRect,
+            screenWidthPx = 1080,
+            edgeMarginPx = 12,
+        )
+        assertTrue(rightBounds.bubbleLocalX < rightBounds.ballLocalX)
+        assertEquals(rightPos.first, rightBounds.winX + rightBounds.ballLocalX)
+
+        // Top edge -> bubble below ball
+        val topPos = NotchSideGeometry.positionForEdgeAndPercent(NotchConfig.EDGE_TOP, 50, safeRect)
+        val topBounds = NotchSideGeometry.resolveSideBubbleWindowBounds(
+            edge = NotchConfig.EDGE_TOP,
+            ballX = topPos.first,
+            ballY = topPos.second,
+            ballPx = ballPx,
+            showingBubble = true,
+            bubbleWidth = bubbleW,
+            bubbleHeight = bubbleH,
+            gapPx = gap,
+            safe = safeRect,
+            screenWidthPx = 1080,
+            edgeMarginPx = 12,
+        )
+        assertTrue(topBounds.bubbleLocalY > topBounds.ballLocalY)
+        assertEquals(ballPx + gap + bubbleH, topBounds.winHeight)
+
+        // Bottom edge -> bubble above ball
+        val bottomPos = NotchSideGeometry.positionForEdgeAndPercent(NotchConfig.EDGE_BOTTOM, 50, safeRect)
+        val bottomBounds = NotchSideGeometry.resolveSideBubbleWindowBounds(
+            edge = NotchConfig.EDGE_BOTTOM,
+            ballX = bottomPos.first,
+            ballY = bottomPos.second,
+            ballPx = ballPx,
+            showingBubble = true,
+            bubbleWidth = bubbleW,
+            bubbleHeight = bubbleH,
+            gapPx = gap,
+            safe = safeRect,
+            screenWidthPx = 1080,
+            edgeMarginPx = 12,
+        )
+        assertTrue(bottomBounds.bubbleLocalY < bottomBounds.ballLocalY)
+        assertEquals(bottomPos.second, bottomBounds.winY + bottomBounds.ballLocalY)
     }
 }

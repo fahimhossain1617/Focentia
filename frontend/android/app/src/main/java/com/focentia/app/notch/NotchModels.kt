@@ -9,7 +9,6 @@ data class NotchConfig(
     val gloryMovement: Boolean = true,
     val showTasks: Boolean = true,
     val showFocusTimer: Boolean = true,
-    val verticalOffsetDp: Int = 4,
     val language: String = "en",
     val accentHex: String = "#5B8DEF",
     /** "light" | "dark" (resolved app theme) */
@@ -18,15 +17,15 @@ data class NotchConfig(
     val appearanceMode: String = APPEARANCE_FOLLOW,
     /** Legacy pill size preset kept for backward compatibility with older unit tests */
     val pillSize: String = PILL_SIZE_SMALL,
-    /** Shared continuous size value (40..64 dp for Side ball; Top notch scales proportionally by sizeScale/48) */
+    /** Shared continuous Side ball size value (40..64 dp). */
     val sizeScale: Int = DEFAULT_SIZE_DP,
     val weatherCity: String = DEFAULT_WEATHER_CITY,
     val weatherLat: Double = DEFAULT_WEATHER_LAT,
     val weatherLon: Double = DEFAULT_WEATHER_LON,
     /** Optional user-chosen custom focus duration saved from the app's Focus screen (0 = none). */
     val customFocusMinutes: Int = 0,
-    /** "top" | "side" */
-    val placementMode: String = PLACEMENT_TOP,
+    /** Android is Side Notch only. */
+    val placementMode: String = PLACEMENT_SIDE,
     /** "left" | "right" | "top" | "bottom" (internal persisted edge for Side ball) */
     val ballEdge: String = EDGE_RIGHT,
     /** 0..100 position percentage along the docked edge */
@@ -42,7 +41,6 @@ data class NotchConfig(
         const val APPEARANCE_FOLLOW = "follow"
         const val APPEARANCE_LIGHT = "light"
         const val APPEARANCE_DARK = "dark"
-        const val PLACEMENT_TOP = "top"
         const val PLACEMENT_SIDE = "side"
         const val EDGE_LEFT = "left"
         const val EDGE_RIGHT = "right"
@@ -238,7 +236,6 @@ object NotchJsonCodec {
         put("gloryMovement", true)
         put("showTasks", true)
         put("showFocusTimer", true)
-        put("verticalOffsetDp", cfg.verticalOffsetDp)
         put("language", if (cfg.language == "bn") "bn" else "en")
         put("accentHex", cfg.accentHex)
         put("themeMode", if (cfg.themeMode == "dark") "dark" else "light")
@@ -289,7 +286,6 @@ object NotchJsonCodec {
             gloryMovement = true,
             showTasks = true,
             showFocusTimer = true,
-            verticalOffsetDp = obj.optInt("verticalOffsetDp", 4).coerceIn(-8, 40),
             language = if (obj.optString("language", "en") == "bn") "bn" else "en",
             accentHex = safeAccent,
             themeMode = if (obj.optString("themeMode", "light") == "dark") "dark" else "light",
@@ -301,16 +297,15 @@ object NotchJsonCodec {
             weatherLat = if (lat.isNaN()) NotchConfig.DEFAULT_WEATHER_LAT else lat,
             weatherLon = if (lon.isNaN()) NotchConfig.DEFAULT_WEATHER_LON else lon,
             customFocusMinutes = obj.optInt("customFocusMinutes", 0).coerceIn(0, 720),
-            placementMode = sanitizePlacementMode(obj.optString("placementMode", NotchConfig.PLACEMENT_TOP)),
+            // Android's legacy Top Notch is retired. Preserve every other setting while
+            // migrating old stores and every incoming Capacitor config to Side Notch.
+            placementMode = NotchConfig.PLACEMENT_SIDE,
             ballEdge = migratedEdge,
             ballOffsetPercent = migratedOffset,
         )
     }
 
-    fun sanitizePlacementMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
-        NotchConfig.PLACEMENT_SIDE -> NotchConfig.PLACEMENT_SIDE
-        else -> NotchConfig.PLACEMENT_TOP
-    }
+    fun sanitizePlacementMode(raw: String?): String = NotchConfig.PLACEMENT_SIDE
 
     fun sanitizeBallEdge(raw: String?): String = when (raw?.trim()?.lowercase()) {
         NotchConfig.EDGE_LEFT -> NotchConfig.EDGE_LEFT

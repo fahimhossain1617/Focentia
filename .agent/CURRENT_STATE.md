@@ -10,6 +10,8 @@
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
 
+- **Android Side Notch only (`fix/side-notch-only-v1.1.36`, December 19, 2026):** Android native config migration maps every prior Top selection to Side while preserving enable state, size, edge, weather, language and theme. The retired native camera/top overlay and its vertical-position geometry are removed. The native queue now renders its active message in an adjacent inner-side glass bubble without changing the circular Glory ball; debug-only `FocentiaNotchMsg` logs show enqueue/render stages. Side mode no longer disables Glory's lightweight idle scheduler, while horizontal drift remains disabled to keep the face centered. **NOT VERIFIED:** Android JVM/physical-phone/ APK release verification, because this machine has no JDK or `adb`.
+
 - **Study Pages inside Time Log (`feat/study-pages`, December 16, 2026 — awaiting phone test before version bump/deploy):**
   - Integrated `Pages` tab inside `LearningHubPage.tsx` reusing existing `learning_folders` (`StudyPagesTab.tsx`, `StudyPageViewer.tsx`, `PdfPreviewModal.tsx`).
   - Added Dexie v3 stores (`study_notes`, `study_pages`) in `db.ts` & `localDbService.ts` (`LOCAL_ONLY_STORES` excluded from `sync_queue`, migrated on Guest → Login).

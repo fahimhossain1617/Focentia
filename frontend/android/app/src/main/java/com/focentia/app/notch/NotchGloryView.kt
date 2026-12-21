@@ -74,6 +74,10 @@ class NotchGloryView(context: Context) : View(context) {
     private var headTiltDeg: Float = 0f
     private var facePopScale: Float = 1f
     private var playPhase: Float = 0f // 0..1 loop for dizzy / juggling / typing / yawn / peek / hum
+    private var isTalking: Boolean = false
+    private var talkingPhase: Float = 0f
+    private var isPreMessageTyping: Boolean = false
+    private var preTypingPhase: Float = 0f
     private var nightPeeking: Boolean = false
     private var wakeAlertUntilMs: Long = 0L
 
@@ -94,6 +98,8 @@ class NotchGloryView(context: Context) : View(context) {
     private var driftAnimatorSet: AnimatorSet? = null
     private var playLoopAnimator: ValueAnimator? = null
     private var eyeRollAnimator: ValueAnimator? = null
+    private var talkingAnimator: ValueAnimator? = null
+    private var preTypingAnimator: ValueAnimator? = null
 
     private fun isPassiveIdleMood(m: NotchGloryMood): Boolean =
         m == NotchGloryMood.IDLE || m == NotchGloryMood.SLEEPY || m == NotchGloryMood.OVERDUE
@@ -113,11 +119,7 @@ class NotchGloryView(context: Context) : View(context) {
             }
             if (nowMs > debugOverrideUntilMs) {
                 if (restingMode) {
-                    // Battery-friendly resting state: minimal low-frequency blink only
-                    if (rng.nextInt(14) == 0) {
-                        triggerBlink()
-                    }
-                    animHandler.postDelayed(this, IDLE_SCHEDULER_POLL_MS * 2L)
+                    // Battery-friendly resting state: pause idle scheduler while faded/tucked
                     return
                 }
                 val busyForIdle = isBusyWithMessageOrTimer || !isPassiveIdleMood(mood)
@@ -584,21 +586,84 @@ class NotchGloryView(context: Context) : View(context) {
         driftAnimatorSet?.cancel(); driftAnimatorSet = null
         playLoopAnimator?.cancel(); playLoopAnimator = null
         eyeRollAnimator?.cancel(); eyeRollAnimator = null
+        talkingAnimator?.cancel(); talkingAnimator = null
+        preTypingAnimator?.cancel(); preTypingAnimator = null
+        talkingPhase = 0f
+        preTypingPhase = 0f
         facePopScale = 1f
         playPhase = 0f
+    }
+
+    fun setTalkingActive(talking: Boolean) {
+        if (isTalking == talking) return
+        isTalking = talking
+        if (!talking || !canAnimate() || restingMode) {
+            talkingAnimator?.cancel()
+            talkingAnimator = null
+            talkingPhase = 0f
+            invalidate()
+            return
+        }
+        if (talkingAnimator?.isRunning == true) return
+        talkingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 320L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.REVERSE
+            interpolator = easeInOut
+            addUpdateListener {
+                talkingPhase = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    fun setPreMessageTyping(typing: Boolean) {
+        if (isPreMessageTyping == typing) return
+        isPreMessageTyping = typing
+        if (!typing || !canAnimate() || restingMode) {
+            preTypingAnimator?.cancel()
+            preTypingAnimator = null
+            preTypingPhase = 0f
+            invalidate()
+            return
+        }
+        if (preTypingAnimator?.isRunning == true) return
+        preTypingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                preTypingPhase = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
     }
 
     fun setRestingMode(resting: Boolean) {
         if (restingMode == resting) return
         restingMode = resting
         if (resting) {
-            breathAnimator?.cancel()
-            breathAnimator = null
+            animHandler.removeCallbacks(idleTickRunnable)
+            breathAnimator?.cancel(); breathAnimator = null
+            talkingAnimator?.cancel(); talkingAnimator = null
+            preTypingAnimator?.cancel(); preTypingAnimator = null
             breathScale = 1f
             floatOffsetPx = 0f
+            talkingPhase = 0f
+            preTypingPhase = 0f
             invalidate()
         } else if (canAnimate()) {
-            startSubtleBreathingLoop()
+            ensureLoopsRunning()
+            if (isTalking) {
+                isTalking = false
+                setTalkingActive(true)
+            }
+            if (isPreMessageTyping) {
+                isPreMessageTyping = false
+                setPreMessageTyping(true)
+            }
         }
     }
 
@@ -822,10 +887,13 @@ class NotchGloryView(context: Context) : View(context) {
     private fun triggerPeekOverEdge(durationMs: Long) {
         if (!canAnimate()) return
         activePlayMood = NotchGloryMood.PEEKING
-        val dropPx = (height.takeIf { it > 0 } ?: 72) * 0.16f
-        animateGazeTo(0f, -0.45f)
+        animateGazeTo(if (rng.nextBoolean()) -0.35f else 0.35f, -0.45f)
         scheduleHeadFollowTilt(4.5f)
-        animate().translationY(dropPx).setDuration(420L).setInterpolator(easeInOut).start()
+        // Only shift vertically when Glory has horizontal/vertical pill room; inside the round ball, keep centered.
+        if (maxHorizontalSlidePx >= 6f) {
+            val dropPx = (height.takeIf { it > 0 } ?: 72) * 0.16f
+            animate().translationY(dropPx).setDuration(420L).setInterpolator(easeInOut).start()
+        }
         startPlayLoop(durationMs)
         animHandler.removeCallbacks(clearPlayMoodRunnable)
         animHandler.postDelayed(clearPlayMoodRunnable, durationMs)
@@ -992,7 +1060,7 @@ class NotchGloryView(context: Context) : View(context) {
         val orbRadius = if (showProgressRing) {
             (minDim / 2f) - ringStroke * 1.45f
         } else {
-            (minDim / 2f) - 2.0f
+            (minDim / 2f) * 0.90f
         }.coerceAtLeast(4f)
 
         if (showProgressRing) {
@@ -1205,7 +1273,23 @@ class NotchGloryView(context: Context) : View(context) {
             else -> {}
         }
 
+        if (isPreMessageTyping) {
+            drawPreMessageTypingDots(canvas, cx, cy + orbRadius * 0.58f, orbRadius, preTypingPhase)
+        }
+
         canvas.restore()
+    }
+
+    private fun drawPreMessageTypingDots(canvas: Canvas, cx: Float, dy: Float, r: Float, phase: Float) {
+        val dotR = (r * 0.085f).coerceAtLeast(1.4f)
+        val spacing = r * 0.24f
+        for (i in -1..1) {
+            val offset = ((phase * 3f - (i + 1) * 0.33f) % 1f + 1f) % 1f
+            val lift = if (offset < 0.5f) -sin(offset * Math.PI * 2.0).toFloat() * r * 0.08f else 0f
+            val alpha = if (offset < 0.5f) 235 else 135
+            propAccentPaint.color = Color.argb(alpha, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+            canvas.drawCircle(cx + i * spacing, dy + lift, dotR, propAccentPaint)
+        }
     }
 
     private fun drawDizzySpiralEye(canvas: Canvas, ex: Float, ey: Float, r: Float, phase: Float) {
@@ -1423,6 +1507,21 @@ class NotchGloryView(context: Context) : View(context) {
         if (teary || extraSparkle) {
             canvas.drawCircle(ex + rx * 0.10f, ey + ry * 0.42f, glintR * 0.36f, glintPaint)
         }
+        if (extraSparkle || abs(gazeX) > 0.15f || abs(gazeY) > 0.15f) {
+            drawStarGlint(
+                canvas,
+                ex + rx * 0.24f + gx * 0.3f,
+                ey - ry * 0.28f + gy * 0.3f,
+                glintR * 1.35f,
+            )
+        }
+    }
+
+    private fun drawStarGlint(canvas: Canvas, sx: Float, sy: Float, arm: Float) {
+        propStrokePaint.color = Color.WHITE
+        propStrokePaint.strokeWidth = (arm * 0.28f).coerceAtLeast(0.8f)
+        canvas.drawLine(sx - arm, sy, sx + arm, sy, propStrokePaint)
+        canvas.drawLine(sx, sy - arm, sx, sy + arm, propStrokePaint)
     }
 
     private fun drawHappyArchEye(canvas: Canvas, ex: Float, ey: Float, w: Float) {
@@ -1461,6 +1560,17 @@ class NotchGloryView(context: Context) : View(context) {
     ) {
         val mw = r * 0.135f
         mouthPath.reset()
+        if (isTalking && !effectiveSleepy &&
+            effectiveMood != NotchGloryMood.YAWN &&
+            effectiveMood != NotchGloryMood.DIZZY &&
+            effectiveMood != NotchGloryMood.DRINKING
+        ) {
+            val openH = r * (0.045f + talkingPhase * 0.085f)
+            val openW = mw * (0.55f + talkingPhase * 0.22f)
+            canvas.drawOval(mx - openW, my - openH * 0.35f, mx + openW, my + openH, mouthDarkFillPaint)
+            canvas.drawOval(mx - openW * 0.6f, my + openH * 0.2f, mx + openW * 0.6f, my + openH * 0.8f, mouthFillPaint)
+            return
+        }
         when {
             effectiveMood == NotchGloryMood.YAWN -> {
                 val yawnOpen = (0.4f + sin(playPhase * Math.PI).toFloat() * 0.6f).coerceIn(0.35f, 1f)

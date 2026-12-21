@@ -1,13 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.35",
-  "versionCode": 10135,
+  "versionName": "1.1.36",
+  "versionCode": 10136,
   "minNativeVersion": "1.1.35",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Home cards now fit phone width; Today's Tasks uses a compact calendar icon (same popup as Planner) instead of the date slider.",
-    "Notch panel closes when you tap anywhere outside it, and switching Side to Top notch applies the correct top layout immediately."
+    "Android now uses the Side Notch only (phone Top Notch removed; existing Top Notch users migrate automatically to Side Notch while Desktop Top & Side notches stay unchanged).",
+    "Side Notch messages now appear again in a smooth animated inner-side bubble on all 4 edges (motivation, water reminder, social open/reopen, break milestones, and idle tips).",
+    "Glory's face reactions inside the Side Notch round ball are re-enabled with eye glances, star-like eye sparkles, pre-message typing dots, talking motion, and battery-safe pause when faded."
   ]
 }

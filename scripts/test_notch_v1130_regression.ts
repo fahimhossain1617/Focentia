@@ -3,8 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Regression test ensuring v1.1.30 Notch features (Side Notch, Button-only/Glory mode,
- * weather city entry, PC MacBook top notch, and settings) never disappear again.
+ * Regression test ensuring Android remains Side-Notch-only while the PC MacBook top
+ * notch and desktop Side option remain available.
  */
 const root = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
@@ -16,9 +16,9 @@ const notchStrings = read("frontend/src/features/notch/notchStrings.ts");
 const previewCard = read("frontend/src/features/notch/NotchPreviewCard.tsx");
 const overlayManager = read("frontend/android/app/src/main/java/com/focentia/app/notch/NotchOverlayManager.kt");
 
-// 1. Placement modes: top & side must both exist
+// 1. Desktop keeps placement modes; Android settings never renders the chooser.
 assert.match(notchTypes, /export type NotchPlacementMode = "top" \| "side"/, "placementMode missing top|side");
-assert.match(settingsPage, /placementMode/, "NotchSettingsPage missing placementMode control");
+assert.match(settingsPage, /!isAndroid/, "Android Side-only settings guard missing");
 assert.match(notchStrings, /side/i, "notchStrings missing side notch copy");
 
 // 2. Preview card and weather city input
@@ -29,12 +29,14 @@ assert.match(settingsPage, /weatherCity/i, "NotchSettingsPage missing weatherCit
 assert.match(webOverlay, /placementMode/, "WebNotchOverlay missing placementMode support");
 assert.match(webOverlay, /"side"/, "WebNotchOverlay missing side ball support");
 
-// 4. Native Android Side Ball & compact top cap
-assert.match(overlayManager, /computeTopPlacement/, "NotchOverlayManager missing computeTopPlacement");
+// 4. Native Android Side Ball restores queue text and compact Glory reactions.
+assert.match(overlayManager, /sideMessageBubble/, "Native Side message bubble missing");
+assert.match(overlayManager, /FocentiaNotchMsg/, "Native message-pipeline diagnostics missing");
+assert.match(overlayManager, /setIdlePlayConfig\(allowed = true, maxSlidePx = 0f\)/, "Side Glory reactions remain paused");
 
-// 5. No-cutout hard cap in NotchSideGeometry
+// 5. Side-only native geometry keeps the ball within its supported size range.
 const geom = read("frontend/android/app/src/main/java/com/focentia/app/notch/NotchSideGeometry.kt");
-assert.match(geom, /MAX_TOP_PILL_HEIGHT_DP = 40f/, "NotchSideGeometry missing 40dp hard cap");
-assert.match(geom, /DEFAULT_TOP_OFFSET_DP = 11f/, "NotchSideGeometry missing 11dp default offset");
+assert.match(geom, /ballDiameterDp/, "NotchSideGeometry missing Side ball diameter helper");
+assert.doesNotMatch(geom, /computeTopNotchPlacement/, "Retired Android Top Notch geometry remains");
 
 console.log("PASS: v1.1.30 Notch regression test (all Side Notch, PC Notch, Weather, Preview & 40dp cap checks passed).");

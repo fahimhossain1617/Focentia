@@ -60,7 +60,15 @@ class NotchStore @JvmOverloads constructor(
     fun loadConfig(): NotchConfig {
         val raw = prefs.getString(KEY_CONFIG_JSON, null) ?: return NotchConfig()
         return try {
-            NotchJsonCodec.configFromJson(JSONObject(raw))
+            NotchJsonCodec.configFromJson(JSONObject(raw)).also { migrated ->
+                // Android no longer supports the camera/top notch. Persist this one-way
+                // migration so boot, update, and service restarts all select Side Notch.
+                if (JSONObject(raw).optString("placementMode") != NotchConfig.PLACEMENT_SIDE) {
+                    prefs.edit()
+                        .putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(migrated).toString())
+                        .commit()
+                }
+            }
         } catch (_: Throwable) {
             NotchConfig()
         }
@@ -69,8 +77,9 @@ class NotchStore @JvmOverloads constructor(
     @Synchronized
     fun saveConfig(config: NotchConfig) {
         val prev = loadConfig()
-        prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(config).toString()).commit()
-        if (!prev.weatherCity.equals(config.weatherCity, ignoreCase = true)) {
+        val sideOnlyConfig = config.copy(placementMode = NotchConfig.PLACEMENT_SIDE)
+        prefs.edit().putString(KEY_CONFIG_JSON, NotchJsonCodec.configToJson(sideOnlyConfig).toString()).commit()
+        if (!prev.weatherCity.equals(sideOnlyConfig.weatherCity, ignoreCase = true)) {
             prefs.edit().remove(KEY_WEATHER_JSON).commit()
         }
     }
