@@ -166,14 +166,14 @@ export function sendSupportNotificationToOwner(ticket: {
   const supervisorTicketUrl = `${APP_URL}/supervisor?ticket=${ticket.ticketNumber}`;
   const attachmentsHtml = ticket.attachments && ticket.attachments.length > 0
     ? `
-      <div style="margin-top: 16px; padding: 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px;">
-        <strong style="font-size: 13px; color: #475569;">Attached Screenshot / Media:</strong>
+      <div style="margin-top: 16px; padding: 12px; background: #ffffff; border: 1px solid #DCE5F0; border-radius: 6px;">
+        <strong style="font-size: 13px; color: #52627A;">Attached Screenshot / Media:</strong>
         <div style="margin-top: 8px;">
           ${ticket.attachments.map(att => {
             if (att.startsWith('data:image') || att.startsWith('http')) {
-              return `<div style="margin-top: 8px;"><img src="${att}" alt="Screenshot" style="max-width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; display: block;" /></div>`;
+              return `<div style="margin-top: 8px;"><img src="${att}" alt="Screenshot" style="max-width: 100%; border-radius: 8px; border: 1px solid #DCE5F0; display: block;" /></div>`;
             }
-            return `<div style="margin-top: 4px; font-size: 13px;"><a href="${att}" target="_blank" style="color: #2563eb;">${escapeHtml(att)}</a></div>`;
+            return `<div style="margin-top: 4px; font-size: 13px;"><a href="${att}" target="_blank" style="color: #223A5E;">${escapeHtml(att)}</a></div>`;
           }).join('')}
         </div>
       </div>
@@ -186,16 +186,16 @@ export function sendSupportNotificationToOwner(ticket: {
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
-          .header { border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 20px; }
-          .title { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0; }
-          .badge { display: inline-block; padding: 4px 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: #e0f2fe; color: #0369a1; text-transform: uppercase; }
-          .meta { margin-bottom: 16px; font-size: 14px; color: #64748b; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
+          .header { border-bottom: 1px solid #DCE5F0; padding-bottom: 16px; margin-bottom: 20px; }
+          .title { font-size: 18px; font-weight: 700; color: #111827; margin: 0; }
+          .badge { display: inline-block; padding: 4px 8px; font-size: 12px; font-weight: 600; border-radius: 4px; background: #E5EDF8; color: #4A6C9B; text-transform: uppercase; }
+          .meta { margin-bottom: 16px; font-size: 14px; color: var(--text-muted); }
           .meta-item { margin-bottom: 4px; }
-          .message-box { background: #f1f5f9; border-left: 4px solid #3b82f6; padding: 16px; border-radius: 4px; margin: 16px 0; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
-          .btn { display: inline-block; background: #2563eb; color: #ffffff !important; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; margin-top: 16px; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+          .message-box { background: #F7FAFE; border-left: 4px solid #4A6C9B; padding: 16px; border-radius: 4px; margin: 16px 0; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+          .btn { display: inline-block; background: #223A5E; color: #ffffff !important; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: 600; margin-top: 16px; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 24px; border-top: 1px solid #DCE5F0; padding-top: 12px; }
         </style>
       </head>
       <body>
@@ -265,11 +265,11 @@ export function sendSupportConfirmationToUser(ticket: {
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
-          .title { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 0; }
-          .ticket-info { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin: 16px 0; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
+          .title { font-size: 18px; font-weight: 700; color: #111827; margin-top: 0; }
+          .ticket-info { background: #F7FAFE; border: 1px solid #DCE5F0; border-radius: 6px; padding: 14px; margin: 16px 0; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 24px; border-top: 1px solid #DCE5F0; padding-top: 12px; }
         </style>
       </head>
       <body>
@@ -330,11 +330,11 @@ export function sendSupervisorReplyToUser(ticket: {
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
-          .title { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 0; }
-          .message-box { background: #f8fafc; border-left: 4px solid #10b981; padding: 16px; border-radius: 4px; margin: 16px 0; font-size: 15px; white-space: pre-wrap; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
+          .title { font-size: 18px; font-weight: 700; color: #111827; margin-top: 0; }
+          .message-box { background: #F7FAFE; border-left: 4px solid #2E9B73; padding: 16px; border-radius: 4px; margin: 16px 0; font-size: 15px; white-space: pre-wrap; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 24px; border-top: 1px solid #DCE5F0; padding-top: 12px; }
         </style>
       </head>
       <body>
@@ -385,11 +385,11 @@ export function sendPasswordChangedEmail(userEmail: string, userName?: string) {
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
-          .title { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 0; }
-          .warning { background: #fff7ed; border-left: 4px solid #f97316; padding: 14px; border-radius: 4px; margin: 16px 0; font-size: 14px; color: #9a3412; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
+          .title { font-size: 18px; font-weight: 700; color: #111827; margin-top: 0; }
+          .warning { background: #E5EDF8; border-left: 4px solid #D99A32; padding: 14px; border-radius: 4px; margin: 16px 0; font-size: 14px; color: #D99A32; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 24px; border-top: 1px solid #DCE5F0; padding-top: 12px; }
         </style>
       </head>
       <body>
@@ -440,10 +440,10 @@ export function sendAccountDeletedEmail(userEmail: string, userName?: string) {
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
-          .title { font-size: 18px; font-weight: 700; color: #0f172a; margin-top: 0; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 8px; max-width: 600px; margin: 0 auto; padding: 24px; }
+          .title { font-size: 18px; font-weight: 700; color: #111827; margin-top: 0; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 24px; border-top: 1px solid #DCE5F0; padding-top: 12px; }
         </style>
       </head>
       <body>
@@ -492,16 +492,16 @@ export async function sendVerificationOtpEmail(to: string, otpCode: string, reci
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; margin: 0; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 540px; margin: 0 auto; padding: 32px 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
-          .brand { font-size: 22px; font-weight: 800; color: #0356C5; margin-bottom: 20px; display: inline-block; letter-spacing: -0.02em; }
-          .title { font-size: 20px; font-weight: 700; color: #0f172a; margin: 0 0 12px; }
-          .sub { font-size: 15px; color: #475569; margin: 0 0 24px; line-height: 1.5; }
-          .otp-box { background: #f0f6ff; border: 1.5px dashed #0356C5; border-radius: 10px; padding: 20px; text-align: center; margin: 24px 0; }
-          .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #0356C5; font-family: monospace, sans-serif; }
-          .expire-note { font-size: 13px; color: #64748b; margin-top: 10px; }
-          .tip-box { background: #f8fafc; border-left: 4px solid #3b82f6; padding: 12px 16px; border-radius: 6px; margin: 20px 0; font-size: 13px; color: #334155; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 28px; border-top: 1px solid #e2e8f0; padding-top: 16px; text-align: center; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; margin: 0; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 12px; max-width: 540px; margin: 0 auto; padding: 32px 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
+          .brand { font-size: 22px; font-weight: 800; color: #223A5E; margin-bottom: 20px; display: inline-block; letter-spacing: -0.02em; }
+          .title { font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 12px; }
+          .sub { font-size: 15px; color: #52627A; margin: 0 0 24px; line-height: 1.5; }
+          .otp-box { background: #E5EDF8; border: 1.5px dashed #223A5E; border-radius: 10px; padding: 20px; text-align: center; margin: 24px 0; }
+          .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #223A5E; font-family: monospace, sans-serif; }
+          .expire-note { font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+          .tip-box { background: #F7FAFE; border-left: 4px solid #4A6C9B; padding: 12px 16px; border-radius: 6px; margin: 20px 0; font-size: 13px; color: #111827; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 28px; border-top: 1px solid #DCE5F0; padding-top: 16px; text-align: center; }
         </style>
       </head>
       <body>
@@ -519,7 +519,7 @@ export async function sendVerificationOtpEmail(to: string, otpCode: string, reci
             <strong>Tip:</strong> If you don't receive future updates in your primary inbox, please check your <strong>Gmail Spam or Promotions</strong> folder and mark us as "Not Spam".
           </div>
 
-          <p style="font-size: 13px; color: #64748b; margin: 0;">If you did not request this verification code, please ignore this email.</p>
+          <p style="font-size: 13px; color: var(--text-muted); margin: 0;">If you did not request this verification code, please ignore this email.</p>
           
           <div class="footer">
             &copy; 2026 Focentia &bull; Secure Authentication System
@@ -562,16 +562,16 @@ export async function sendPasswordResetOtpEmail(to: string, otpCode: string, rec
       <head>
         <meta charset="utf-8" />
         <style>
-          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #1e293b; background-color: #f8fafc; padding: 24px; margin: 0; }
-          .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; max-width: 540px; margin: 0 auto; padding: 32px 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
-          .brand { font-size: 22px; font-weight: 800; color: #0356C5; margin-bottom: 20px; display: inline-block; letter-spacing: -0.02em; }
-          .title { font-size: 20px; font-weight: 700; color: #0f172a; margin: 0 0 12px; }
-          .sub { font-size: 15px; color: #475569; margin: 0 0 24px; line-height: 1.5; }
-          .otp-box { background: #f0f6ff; border: 1.5px dashed #0356C5; border-radius: 10px; padding: 20px; text-align: center; margin: 24px 0; }
-          .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #0356C5; font-family: monospace, sans-serif; }
-          .expire-note { font-size: 13px; color: #64748b; margin-top: 10px; }
-          .warning-box { background: #fff7ed; border-left: 4px solid #f97316; padding: 12px 16px; border-radius: 6px; margin: 20px 0; font-size: 13px; color: #9a3412; }
-          .footer { font-size: 12px; color: #94a3b8; margin-top: 28px; border-top: 1px solid #e2e8f0; padding-top: 16px; text-align: center; }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; color: #111827; background-color: var(--text); padding: 24px; margin: 0; }
+          .card { background: #ffffff; border: 1px solid #DCE5F0; border-radius: 12px; max-width: 540px; margin: 0 auto; padding: 32px 24px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); }
+          .brand { font-size: 22px; font-weight: 800; color: #223A5E; margin-bottom: 20px; display: inline-block; letter-spacing: -0.02em; }
+          .title { font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 12px; }
+          .sub { font-size: 15px; color: #52627A; margin: 0 0 24px; line-height: 1.5; }
+          .otp-box { background: #E5EDF8; border: 1.5px dashed #223A5E; border-radius: 10px; padding: 20px; text-align: center; margin: 24px 0; }
+          .otp-code { font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #223A5E; font-family: monospace, sans-serif; }
+          .expire-note { font-size: 13px; color: var(--text-muted); margin-top: 10px; }
+          .warning-box { background: #E5EDF8; border-left: 4px solid #D99A32; padding: 12px 16px; border-radius: 6px; margin: 20px 0; font-size: 13px; color: #D99A32; }
+          .footer { font-size: 12px; color: var(--text-muted); margin-top: 28px; border-top: 1px solid #DCE5F0; padding-top: 16px; text-align: center; }
         </style>
       </head>
       <body>

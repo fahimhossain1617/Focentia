@@ -341,24 +341,24 @@ export default function RoutineLibraryModal({
       }}
     >
       <div
-        className={`app-modal-panel relative w-full max-w-3xl my-auto rounded-3xl border flex flex-col shadow-none overflow-hidden max-h-[90vh] bg-white dark:bg-[#0f172a] border-slate-200 dark:border-blue-500/25 ${
+        className={`app-modal-panel relative w-full max-w-3xl my-auto rounded-3xl border flex flex-col shadow-none overflow-hidden max-h-[90vh] bg-[var(--surface)] border-[var(--border)] ${
           isExiting ? "motion-exit-reveal" : "motion-reveal"
         }`}
       >
         {/* MODAL HEADER */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--surface-muted)]">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] tracking-tight">
               {t.planner.routineTemplates || "Your Routine"}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               {t.planner.routineSubtitle || "Create reusable weekly schedules once and import them into any date."}
             </p>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-xl bg-[var(--surface)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -366,7 +366,7 @@ export default function RoutineLibraryModal({
         </div>
 
         {/* WEEKDAY SELECTOR TABS */}
-        <div className="px-5 py-2.5 border-b border-slate-200 dark:border-white/[0.06] bg-slate-50 dark:bg-slate-900/60">
+        <div className="px-5 py-2.5 border-b border-[var(--border)] bg-[var(--surface-muted)]">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
             {ALL_WEEKDAYS.map((day) => {
               const isActive = activeWeekday === day.key;
@@ -382,18 +382,18 @@ export default function RoutineLibraryModal({
                   }}
                   className={`flex-1 min-w-[64px] sm:min-w-[80px] py-1.5 px-1.5 rounded-xl text-xs font-semibold flex flex-col items-center gap-0.5 transition-colors cursor-pointer ${
                     isActive
-                      ? "bg-[#223A5E] text-white shadow-none border border-[#223A5E]"
-                      : "bg-white dark:bg-white/[0.03] text-slate-700 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/[0.06]"
+                      ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none border border-[var(--primary)]"
+                      : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--secondary-soft)] border border-[var(--border)]"
                   }`}
                 >
                   <span className="capitalize text-xs font-bold">{day.short}</span>
                   <span
                     className={`text-[10px] px-1.5 py-0.2 rounded-full font-medium ${
                       isActive
-                        ? "bg-white/20 text-white"
+                        ? "bg-[var(--primary-hover)] text-[var(--on-primary)]"
                         : count > 0
-                        ? "bg-blue-50 dark:bg-blue-500/15 text-[#223A5E] dark:text-blue-300 font-bold"
-                        : "bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-500"
+                        ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-bold"
+                        : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                     }`}
                   >
                     {count} {count === 1 ? "task" : "tasks"}
@@ -405,22 +405,22 @@ export default function RoutineLibraryModal({
         </div>
 
         {/* MODAL BODY */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-white dark:bg-transparent scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-white/10">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-[var(--surface)]">
           {/* DAY SUMMARY BAR */}
-          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.08]">
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)]">
             <div className="flex items-center gap-2.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-[#223A5E] shrink-0"></div>
+              <div className="w-2.5 h-2.5 rounded-full bg-[var(--secondary)] shrink-0"></div>
               <div>
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white capitalize">
+                <h3 className="text-xs sm:text-sm font-bold text-[var(--text)] capitalize">
                   {activeWeekday} Routine
                 </h3>
                 {summary ? (
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-[var(--text-muted)] mt-0.5">
                     {summary.count} {summary.count === 1 ? "task" : "tasks"} scheduled
                     {summary.timeRange ? ` · ${summary.timeRange}` : ""}
                   </p>
                 ) : (
-                  <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">No tasks configured for this weekday</p>
+                  <p className="text-[11px] sm:text-xs text-[var(--text-muted)] mt-0.5">No tasks configured for this weekday</p>
                 )}
               </div>
             </div>
@@ -428,7 +428,7 @@ export default function RoutineLibraryModal({
             {!isEditingTask && (
               <button
                 onClick={handleOpenAddForm}
-                className="px-3.5 py-1.5 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-none cursor-pointer shrink-0"
+                className="px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-1.5 transition-all shadow-none cursor-pointer shrink-0"
                 title="Add Task to Routine"
                 aria-label="Add Task to Routine"
               >
@@ -442,23 +442,23 @@ export default function RoutineLibraryModal({
           {isEditingTask && (
             <form
               onSubmit={handleSaveTask}
-              className="p-4 rounded-2xl border border-slate-200 dark:border-blue-500/25 bg-slate-50 dark:bg-slate-900/95 space-y-3"
+              className="p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] space-y-3"
             >
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
-                <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wide">
+              <div className="flex items-center justify-between pb-2 border-b border-[var(--border)]">
+                <h4 className="text-xs sm:text-sm font-bold text-[var(--text)] uppercase tracking-wide">
                   {editingTaskId ? "Edit Task" : "New Task for " + activeWeekday.toUpperCase()}
                 </h4>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/5 border border-slate-300 dark:border-slate-700/80 transition-colors cursor-pointer bg-white"
+                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-[var(--text)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors cursor-pointer bg-[var(--surface)]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] text-white text-xs font-bold transition-all shadow-none cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-none cursor-pointer"
                   >
                     Save
                   </button>
@@ -466,14 +466,14 @@ export default function RoutineLibraryModal({
               </div>
 
               {formError && (
-                <div className="flex items-center gap-2 p-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs">
+                <div className="flex items-center gap-2 p-2 rounded-xl bg-[var(--surface)] border border-[var(--danger)] text-[var(--danger)] text-xs">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   {formError}
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Task Title *</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[var(--text)]">Task Title *</label>
                 <input
                   type="text"
                   placeholder="e.g. Morning Study Block"
@@ -482,7 +482,7 @@ export default function RoutineLibraryModal({
                     setFormTitle(e.target.value);
                     if (formError) setFormError(null);
                   }}
-                  className="w-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2.5 outline-none transition-colors text-xs text-slate-900 dark:text-white focus:border-[#223A5E] placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 outline-none transition-colors text-xs text-[var(--text)] focus:border-[var(--secondary)] placeholder:text-[var(--text-muted)]"
                   required
                   autoFocus
                 />
@@ -490,7 +490,7 @@ export default function RoutineLibraryModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Start Time</label>
+                  <label className="block text-[11px] font-semibold mb-1 text-[var(--text)]">Start Time</label>
                   <FocusForgeTimePicker
                     value={formStartTime}
                     onChange={(val) => setFormStartTime(val)}
@@ -498,7 +498,7 @@ export default function RoutineLibraryModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">End Time</label>
+                  <label className="block text-[11px] font-semibold mb-1 text-[var(--text)]">End Time</label>
                   <FocusForgeTimePicker
                     value={formEndTime}
                     onChange={(val) => setFormEndTime(val)}
@@ -508,13 +508,13 @@ export default function RoutineLibraryModal({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">Notes / Objectives (Optional)</label>
+                <label className="block text-[11px] font-semibold mb-1 text-[var(--text)]">Notes / Objectives (Optional)</label>
                 <textarea
                   rows={2}
                   placeholder="Additional instructions or checklists..."
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700/80 rounded-xl px-3.5 py-2 outline-none transition-colors text-xs text-slate-900 dark:text-white focus:border-[#223A5E] resize-none placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2 outline-none transition-colors text-xs text-[var(--text)] focus:border-[var(--secondary)] resize-none placeholder:text-[var(--text-muted)]"
                 />
               </div>
             </form>
@@ -527,7 +527,7 @@ export default function RoutineLibraryModal({
                 return (
                   <div
                     key={task.id}
-                    className="group relative p-3 sm:p-3.5 rounded-2xl border border-slate-200 dark:border-blue-500/15 bg-white dark:bg-slate-900/60 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-[#223A5E]/40 shadow-none"
+                    className="group relative p-3 sm:p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-[var(--secondary)] shadow-none"
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       {/* Reorder Buttons (Desktop + Mobile) */}
@@ -535,7 +535,7 @@ export default function RoutineLibraryModal({
                         <button
                           onClick={() => handleMoveTask(index, "up")}
                           disabled={index === 0}
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-white disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
                           title="Move up"
                         >
                           <ChevronUp className="w-3.5 h-3.5" />
@@ -543,7 +543,7 @@ export default function RoutineLibraryModal({
                         <button
                           onClick={() => handleMoveTask(index, "down")}
                           disabled={index === tasksList.length - 1}
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-white disabled:opacity-20 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed transition-colors"
                           title="Move down"
                         >
                           <ChevronDown className="w-3.5 h-3.5" />
@@ -553,34 +553,34 @@ export default function RoutineLibraryModal({
                       {/* Task Info */}
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white truncate">{task.title}</h4>
+                          <h4 className="font-bold text-xs sm:text-sm text-[var(--text)] truncate">{task.title}</h4>
                         </div>
 
-                        <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                        <div className="flex items-center gap-3 text-xs text-[var(--text-muted)] flex-wrap">
                           <span className="flex items-center gap-1 font-mono text-[11px]">
-                            <Clock className="w-3 h-3 text-[#223A5E] dark:text-blue-400" />
+                            <Clock className="w-3 h-3 text-[var(--secondary-ink)]" />
                             {formatTime12hr(task.startTime)} – {formatTime12hr(task.endTime)}
                           </span>
                         </div>
 
                         {task.notes && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 italic line-clamp-2 pt-0.5">{task.notes}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] italic line-clamp-2 pt-0.5">{task.notes}</p>
                         )}
                       </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex items-center justify-end gap-1 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-white/5">
+                    <div className="flex items-center justify-end gap-1 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
                       <button
                         onClick={() => handleOpenEditForm(task)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-[#223A5E] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-blue-500/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                         title="Edit task"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={() => setTaskToDelete(task.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                         title="Delete task"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -590,22 +590,22 @@ export default function RoutineLibraryModal({
                 );
               })
             ) : (
-              <div className="py-8 px-4 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.01] flex flex-col items-center justify-center text-center space-y-2.5">
-                <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[#223A5E] dark:text-blue-400">
+              <div className="py-8 px-4 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] flex flex-col items-center justify-center text-center space-y-2.5">
+                <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--secondary-ink)]">
                   <Calendar className="w-6 h-6" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  <h4 className="text-xs sm:text-sm font-bold text-[var(--text)]">
                     {t.planner.noRoutineForDay || "You haven't created a routine for this day yet."}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-sm">
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5 max-w-sm">
                     Add standard recurring tasks like study sessions, workouts, lectures, or focus blocks.
                   </p>
                 </div>
                 {!isEditingTask && (
                   <button
                     onClick={handleOpenAddForm}
-                    className="mt-1 px-4 py-2 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] text-white text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer"
+                    className="mt-1 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-none flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     {t.planner.addTask || "Add Task"}
@@ -618,9 +618,9 @@ export default function RoutineLibraryModal({
 
         {/* MODAL FOOTER - SELECTED DATE */}
         {targetDateStr && (
-          <div className="flex items-center px-5 py-3 border-t border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-slate-900/60 text-xs">
-            <span className="text-slate-600 dark:text-slate-400 font-medium">
-              Selected date: <span className="text-[#223A5E] dark:text-blue-400 font-bold font-mono">{targetDateStr}</span>
+          <div className="flex items-center px-5 py-3 border-t border-[var(--border)] bg-[var(--surface-muted)] text-xs">
+            <span className="text-[var(--text-muted)] font-medium">
+              Selected date: <span className="text-[var(--secondary-ink)] font-bold font-mono">{targetDateStr}</span>
             </span>
           </div>
         )}

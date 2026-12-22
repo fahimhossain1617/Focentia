@@ -70,16 +70,16 @@ export function OverviewSection() {
       {/* Header & Range Selector */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Overview Dashboard
           </h1>
-          <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             System status, telemetry aggregates, and operational metrics for Focentia.
           </p>
         </div>
 
         {/* Time Range Pills: Daily, Weekly, Monthly */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-white/[0.06] rounded-xl self-start sm:self-auto border border-slate-200/60 dark:border-white/[0.04]">
+        <div className="flex items-center gap-1 p-1 bg-[var(--primary-soft)] rounded-xl self-start sm:self-auto">
           {(["24h", "7d", "30d"] as TimeRangeFilter[]).map((r) => (
             <button
               key={r}
@@ -87,8 +87,8 @@ export function OverviewSection() {
               onClick={() => setRange(r)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                 range === r
-                  ? "bg-white dark:bg-[#1E2638] text-blue-600 dark:text-blue-400 shadow-sm"
-                  : "text-[#52627A] dark:text-muted-foreground hover:text-[#111827] dark:hover:text-foreground"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-sm"
+                  : "bg-transparent text-[var(--text)]"
               }`}
               title={rangeLabels[r].full}
             >
@@ -163,7 +163,7 @@ export function OverviewSection() {
           {/* Health & Operations Summary Bar - All Fully Interactive */}
           <div>
             <div className="flex items-center justify-between mb-2 px-0.5">
-              <span className="text-xs font-semibold text-[#52627A] dark:text-muted-foreground uppercase tracking-wider">
+              <span className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
                 System Health & Inbox (Click to Inspect)
               </span>
             </div>
@@ -173,7 +173,7 @@ export function OverviewSection() {
                 icon={MessageSquare}
                 label="Open Feedback"
                 count={data.openFeedbackCount}
-                color="text-blue-500"
+                color="text-[var(--secondary-ink)]"
                 hint="User messages"
               />
               <HealthItemLink
@@ -181,7 +181,7 @@ export function OverviewSection() {
                 icon={Bug}
                 label="Unresolved Bugs"
                 count={data.unresolvedBugsCount}
-                color="text-rose-500"
+                color="text-[var(--danger)]"
                 hint="Auto-detected"
               />
               <HealthItemLink
@@ -189,7 +189,7 @@ export function OverviewSection() {
                 icon={ShieldAlert}
                 label="Security Events"
                 count={data.criticalSecurityEvents}
-                color="text-amber-500"
+                color="text-[var(--warning)]"
                 hint="Security audit"
               />
               <HealthItemLink
@@ -197,7 +197,7 @@ export function OverviewSection() {
                 icon={Gauge}
                 label="Perf Issues"
                 count={data.performanceIssuesCount}
-                color="text-indigo-500"
+                color="text-[var(--secondary-ink)]"
                 hint="Web Vitals"
               />
               <HealthItemLink
@@ -205,7 +205,7 @@ export function OverviewSection() {
                 icon={RefreshCw}
                 label="Sync Errors"
                 count={data.syncErrorsCount}
-                color="text-purple-500"
+                color="text-[var(--secondary-ink)]"
                 hint="Data sync"
               />
               <HealthItemLink
@@ -213,7 +213,7 @@ export function OverviewSection() {
                 icon={GitBranch}
                 label="App Release"
                 count={data.currentReleaseVersion}
-                color="text-emerald-500"
+                color="text-[var(--secondary-ink)]"
                 hint="Deploy status"
               />
             </div>
@@ -222,23 +222,23 @@ export function OverviewSection() {
           {/* Feature Usage Rankings */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Most Used Features */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 shadow-none">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-none">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <Sparkles size={16} className="text-amber-500" />
-                  <h3 className="text-sm font-bold text-[#111827] dark:text-foreground">
+                  <Sparkles size={16} className="text-[var(--warning)]" />
+                  <h3 className="text-sm font-bold text-[var(--text)]">
                     Most Used Features
                   </h3>
                 </div>
-                <span className="text-[11px] font-semibold text-[#52627A] dark:text-muted-foreground uppercase">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
                   {rangeLabels[range].short}
                 </span>
               </div>
 
               {data.mostUsedFeatures.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                <div className="py-6 text-center text-xs text-[var(--text-muted)]">
                   <p>No feature events recorded yet for this period.</p>
-                  <p className="text-[11px] mt-1 text-slate-400">
+                  <p className="text-[11px] mt-1 text-[var(--text-muted)]">
                     As users use Tasks, Focus Timer, Mind Space, and Diary, usage will appear here.
                   </p>
                 </div>
@@ -248,22 +248,22 @@ export function OverviewSection() {
                     <Link
                       key={feat.featureName}
                       href={`/admin/analytics?feature=${encodeURIComponent(feat.featureName)}`}
-                      className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition-all text-xs group cursor-pointer"
+                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent hover:border-[var(--border)] transition-all text-xs group cursor-pointer"
                       title={`Inspect ${feat.featureName} analytics`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-lg bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-bold text-[10px] flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="font-semibold text-[#111827] dark:text-slate-200 truncate capitalize">
+                        <span className="font-semibold text-[var(--text)] truncate capitalize">
                           {feat.featureName.replace(/_/g, " ")}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[#52627A] dark:text-muted-foreground font-mono">
+                        <span className="text-[var(--text-muted)] font-mono">
                           {feat.usageCount} uses ({feat.percentageOfTotal}%)
                         </span>
-                        <ChevronRight size={13} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
+                        <ChevronRight size={13} className="text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] transition-colors" />
                       </div>
                     </Link>
                   ))}
@@ -272,20 +272,20 @@ export function OverviewSection() {
             </div>
 
             {/* Least Used Features */}
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 shadow-none">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-none">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-bold text-[#111827] dark:text-foreground">
+                <h3 className="text-sm font-bold text-[var(--text)]">
                   Least Used Features
                 </h3>
-                <span className="text-[11px] font-semibold text-[#52627A] dark:text-muted-foreground uppercase">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
                   {rangeLabels[range].short}
                 </span>
               </div>
 
               {data.leastUsedFeatures.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+                <div className="py-6 text-center text-xs text-[var(--text-muted)]">
                   <p>No least-used features recorded for this period.</p>
-                  <p className="text-[11px] mt-1 text-slate-400">
+                  <p className="text-[11px] mt-1 text-[var(--text-muted)]">
                     Feature adoption metrics will display automatically as activity grows.
                   </p>
                 </div>
@@ -295,22 +295,22 @@ export function OverviewSection() {
                     <Link
                       key={feat.featureName}
                       href={`/admin/analytics?feature=${encodeURIComponent(feat.featureName)}`}
-                      className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-white/[0.04] border border-transparent hover:border-slate-200 dark:hover:border-white/10 transition-all text-xs group cursor-pointer"
+                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent hover:border-[var(--border)] transition-all text-xs group cursor-pointer"
                       title={`Inspect ${feat.featureName} analytics`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-5 h-5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-400 font-bold text-[10px] flex items-center justify-center shrink-0">
+                        <span className="w-5 h-5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-muted)] font-bold text-[10px] flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
-                        <span className="font-semibold text-[#111827] dark:text-slate-200 truncate capitalize">
+                        <span className="font-semibold text-[var(--text)] truncate capitalize">
                           {feat.featureName.replace(/_/g, " ")}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[#52627A] dark:text-muted-foreground font-mono">
+                        <span className="text-[var(--text-muted)] font-mono">
                           {feat.usageCount} uses ({feat.percentageOfTotal}%)
                         </span>
-                        <ChevronRight size={13} className="text-slate-400 group-hover:text-blue-500 transition-colors" />
+                        <ChevronRight size={13} className="text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] transition-colors" />
                       </div>
                     </Link>
                   ))}
@@ -346,34 +346,34 @@ function MetricCardLink({
   return (
     <Link
       href={href}
-      className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer block"
+      className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--secondary)] hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer block"
       title={`Open ${title} section`}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[#52627A] dark:text-muted-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+          <span className="text-xs font-semibold text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] transition-colors">
             {title}
           </span>
           {badge && (
-            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-white/[0.06] text-slate-600 dark:text-slate-400">
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--surface-muted)] text-[var(--text-muted)]">
               {badge}
             </span>
           )}
         </div>
-        <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-white/[0.06] text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors">
+        <div className="w-8 h-8 rounded-xl bg-[var(--surface-muted)] text-[var(--secondary-ink)] flex items-center justify-center group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
           <Icon size={16} />
         </div>
       </div>
 
       <div className="mt-3 flex items-baseline justify-between">
         <div className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold text-[#111827] dark:text-foreground tracking-tight">
+          <span className="text-2xl font-bold text-[var(--text)] tracking-tight">
             {value}
           </span>
           {change !== undefined && (
             <span
               className={`text-xs font-semibold flex items-center ${
-                change >= 0 ? "text-emerald-600" : "text-rose-600"
+                change >= 0 ? "text-[var(--success)]" : "text-[var(--danger)]"
               }`}
             >
               {change >= 0 ? <TrendingUp size={12} className="mr-0.5" /> : <TrendingDown size={12} className="mr-0.5" />}
@@ -381,10 +381,10 @@ function MetricCardLink({
             </span>
           )}
         </div>
-        <ChevronRight size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-blue-500 transition-colors" />
+        <ChevronRight size={14} className="text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] transition-colors" />
       </div>
 
-      <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-white/[0.04] flex items-center justify-between text-[11px] text-[#52627A] dark:text-muted-foreground">
+      <div className="mt-2.5 pt-2 border-t border-[var(--border)] flex items-center justify-between text-[11px] text-[var(--text-muted)]">
         <span className="truncate" title={definition}>
           {definition}
         </span>
@@ -412,18 +412,18 @@ function HealthItemLink({
   return (
     <Link
       href={href}
-      className="p-3 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 hover:border-blue-500/50 hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer block"
+      className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--secondary)] hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer block"
       title={`Inspect ${label}`}
     >
       <Icon size={16} className={`${color} mb-1 group-hover:scale-110 transition-transform`} />
-      <span className="text-base font-bold text-[#111827] dark:text-foreground leading-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+      <span className="text-base font-bold text-[var(--text)] leading-tight group-hover:text-[var(--secondary-ink)] transition-colors">
         {count}
       </span>
-      <span className="text-[10px] text-[#52627A] dark:text-muted-foreground mt-0.5 truncate w-full font-medium">
+      <span className="text-[10px] text-[var(--text-muted)] mt-0.5 truncate w-full font-medium">
         {label}
       </span>
       {hint && (
-        <span className="text-[9px] text-slate-400 dark:text-slate-500 mt-0.5">
+        <span className="text-[9px] text-[var(--text-muted)] mt-0.5">
           {hint}
         </span>
       )}

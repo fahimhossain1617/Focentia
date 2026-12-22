@@ -499,6 +499,91 @@ export const studyPagesService = {
       .sort((a, b) => a.pageOrder - b.pageOrder);
   },
 
+  async addPagesBatch(
+    params: {
+      folderId: string;
+      noteId: string;
+      inputs: Array<Blob | string>;
+      source: StudyPageSource;
+      displayMode?: "scan" | "original";
+      scanBlobs?: Array<Blob | undefined>;
+      onProgress?: (current: number, total: number) => void;
+    },
+    userId?: string | null
+  ): Promise<{ created: StudyPageRecord[]; failedCount: number }> {
+    const uid = cleanUser(userId);
+    const existing = await this.listPagesForNote(params.noteId, uid);
+    let nextOrder = existing.length;
+    const now = new Date().toISOString();
+    const created: StudyPageRecord[] = [];
+    const chosenMode = params.displayMode || "scan";
+    const total = params.inputs.length;
+    let failedCount = 0;
+
+    const yieldFrame = () =>
+      new Promise<void>((resolve) => {
+        if (typeof requestAnimationFrame !== "undefined") {
+          requestAnimationFrame(() => resolve());
+        } else {
+          setTimeout(resolve, 16);
+        }
+      });
+
+    for (let i = 0; i < total; i++) {
+      params.onProgress?.(i + 1, total);
+      try {
+        const input = params.inputs[i];
+        const { blob, width, height } = await compressImageToJpegBlob(input);
+        let scanBlob = params.scanBlobs?.[i];
+        if (chosenMode === "scan" && !scanBlob) {
+          try {
+            scanBlob = await enhanceDocumentToScanBlob(blob, 0, null);
+          } catch {
+            scanBlob = undefined;
+          }
+        }
+        const page: StudyPageRecord = {
+          id: makeId("spage"),
+          userId: uid,
+          folderId: params.folderId,
+          noteId: params.noteId,
+          pageOrder: nextOrder++,
+          addedAt: now,
+          source: params.source,
+          rotation: 0,
+          imageBlob: blob,
+          scanBlob,
+          scanBlobRotation: scanBlob ? 0 : undefined,
+          displayMode: chosenMode,
+          width,
+          height,
+          sizeBytes: blob.size,
+          createdAt: now,
+          updatedAt: now,
+          isDeleted: false,
+          deletedAt: null,
+        };
+        await localDb.put("study_pages", page);
+        created.push(page);
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          throw err;
+        }
+        failedCount++;
+      }
+      await yieldFrame();
+    }
+
+    if (created.length > 0) {
+      const note = await localDb.get<StudyNoteRecord>("study_notes", uid, params.noteId);
+      if (note) {
+        await localDb.put("study_notes", { ...note, updatedAt: new Date().toISOString() });
+      }
+    }
+
+    return { created, failedCount };
+  },
+
   async addPages(
     params: {
       folderId: string;
@@ -510,56 +595,8 @@ export const studyPagesService = {
     },
     userId?: string | null
   ): Promise<StudyPageRecord[]> {
-    const uid = cleanUser(userId);
-    const existing = await this.listPagesForNote(params.noteId, uid);
-    let nextOrder = existing.length;
-    const now = new Date().toISOString();
-    const created: StudyPageRecord[] = [];
-    const chosenMode = params.displayMode || "scan";
-
-    for (let i = 0; i < params.inputs.length; i++) {
-      const input = params.inputs[i];
-      const { blob, width, height } = await compressImageToJpegBlob(input);
-      let scanBlob = params.scanBlobs?.[i];
-      if (chosenMode === "scan" && !scanBlob) {
-        try {
-          scanBlob = await enhanceDocumentToScanBlob(blob, 0, null);
-        } catch {
-          scanBlob = undefined;
-        }
-      }
-      const page: StudyPageRecord = {
-        id: makeId("spage"),
-        userId: uid,
-        folderId: params.folderId,
-        noteId: params.noteId,
-        pageOrder: nextOrder++,
-        addedAt: now,
-        source: params.source,
-        rotation: 0,
-        imageBlob: blob,
-        scanBlob,
-        scanBlobRotation: scanBlob ? 0 : undefined,
-        displayMode: chosenMode,
-        width,
-        height,
-        sizeBytes: blob.size,
-        createdAt: now,
-        updatedAt: now,
-        isDeleted: false,
-        deletedAt: null,
-      };
-      await localDb.put("study_pages", page);
-      created.push(page);
-    }
-
-    // Touch note updatedAt
-    const note = await localDb.get<StudyNoteRecord>("study_notes", uid, params.noteId);
-    if (note) {
-      await localDb.put("study_notes", { ...note, updatedAt: new Date().toISOString() });
-    }
-
-    return created;
+    const res = await this.addPagesBatch(params, userId);
+    return res.created;
   },
 
   async rotatePage(

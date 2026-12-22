@@ -154,13 +154,16 @@ export function resolveNotchAppearanceTheme(
 
 export function readLiveAccentHex(themeMode?: "dark" | "light" | "system"): string {
   const effective = resolveEffectiveThemeMode(themeMode);
-  const fallback = effective === "dark" ? "#3B82F6" : "#5B8DEF";
+  const fallback = effective === "dark" ? "#8AAEE0" : "#4A6C9B";
   if (typeof window === "undefined" || typeof getComputedStyle !== "function") {
     return fallback;
   }
   try {
     const styles = getComputedStyle(document.documentElement);
-    const raw = styles.getPropertyValue("--color-accent").trim();
+    const raw = (
+      styles.getPropertyValue("--secondary") ||
+      styles.getPropertyValue("--primary")
+    ).trim();
     if (/^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
     if (/^#[0-9a-fA-F]{3}$/.test(raw)) {
       const [, r, g, b] = raw;

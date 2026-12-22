@@ -116,7 +116,7 @@ export default function TaskBlocksGrid({
   return (
     <div className={styles.taskBlocksWrap}>
       <div className={styles.taskBlocksHeader}>
-        <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
+        <span className="text-[13px] font-medium text-[var(--text-muted)]">
           {lang === "bn" ? "কাজ" : "Tasks"}
         </span>
         <span className={styles.taskBlocksRatio}>{ratioText}</span>
@@ -144,8 +144,8 @@ export default function TaskBlocksGrid({
               style={
                 hasCompletion
                   ? {
-                      background: `color-mix(in srgb, var(--color-accent) ${Math.round(alpha * 100)}%, transparent)`,
-                      color: alpha >= 0.65 ? "var(--color-surface)" : "var(--color-foreground)",
+                      background: `color-mix(in srgb, var(--secondary) ${Math.round(alpha * 100)}%, transparent)`,
+                      color: alpha >= 0.55 ? "var(--on-secondary)" : "var(--text)",
                     }
                   : undefined
               }

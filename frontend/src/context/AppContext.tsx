@@ -90,7 +90,7 @@ const defaultState: AppState = {
   activeFocusTaskId: null,
   learningFolders: [],
   learningLogs: [],
-  theme: { accent: '#5B8DEF', background: '#F3F7FC', preset: 'Daylight Clean', mode: 'light' },
+  theme: { accent: '#4A6C9B', background: '#F3F6FB', preset: 'Daylight Clean', mode: 'light' },
   routineTemplates: [],
   diaryTopics: [],
   focusTaskHistory: []

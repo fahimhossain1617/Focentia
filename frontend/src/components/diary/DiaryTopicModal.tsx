@@ -69,15 +69,15 @@ export default function DiaryTopicModal({
         }`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "var(--color-bg-elevated)",
-          borderColor: "var(--color-border-subtle)",
+          background: "var(--surface)",
+          borderColor: "var(--border)",
         }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-black/5 dark:border-white/5">
+        <div className="flex items-center justify-between pb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
             <div>
-              <h3 className="text-base font-bold" style={{ color: "var(--color-text-primary)" }}>
+              <h3 className="text-base font-bold" style={{ color: "var(--text)" }}>
                 {isEditing
                   ? t.diary?.editTopic || "Edit Diary"
                   : t.diary?.createTopic || "Create Topic"}
@@ -87,7 +87,7 @@ export default function DiaryTopicModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -99,7 +99,7 @@ export default function DiaryTopicModal({
           <div>
             <label
               className="block text-xs font-semibold mb-1.5"
-              style={{ color: "var(--color-text-primary)" }}
+              style={{ color: "var(--text)" }}
             >
               {t.diary?.topicTitle || "Topic Title"}
             </label>
@@ -110,11 +110,11 @@ export default function DiaryTopicModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t.diary?.topicTitlePlaceholder || "e.g. Personal Thoughts, Daily Reflections..."}
-              className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-blue-500 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[var(--secondary)] transition-colors"
               style={{
-                background: "var(--color-bg-base)",
-                borderColor: "var(--color-border-subtle)",
-                color: "var(--color-text-primary)",
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+                color: "var(--text)",
               }}
             />
           </div>
@@ -123,7 +123,7 @@ export default function DiaryTopicModal({
           <div>
             <label
               className="block text-xs font-semibold mb-2"
-              style={{ color: "var(--color-text-primary)" }}
+              style={{ color: "var(--text)" }}
             >
               Cover Theme
             </label>
@@ -132,12 +132,12 @@ export default function DiaryTopicModal({
                 type="button"
                 onClick={() => setTheme("auto")}
                 className={`flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all cursor-pointer ${
-                  theme === "auto" ? "border-blue-500 ring-2 ring-blue-500/30" : "border-border/60 hover:border-border"
+                  theme === "auto" ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)] hover:border-[var(--secondary)]"
                 }`}
                 title="Auto-assign theme"
               >
-                <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 via-purple-500 to-teal-400 mb-1" />
-                <span className="text-[10px] text-muted-foreground">Auto</span>
+                <div className="w-6 h-6 rounded-lg bg-[var(--primary)] border border-[var(--secondary)] mb-1" />
+                <span className="text-[10px] text-[var(--text-muted)]">Auto</span>
               </button>
 
               {Object.values(DIARY_THEMES).slice(0, 4).map((tDef) => (
@@ -146,7 +146,7 @@ export default function DiaryTopicModal({
                   type="button"
                   onClick={() => setTheme(tDef.id)}
                   className={`flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all cursor-pointer ${
-                    theme === tDef.id ? "border-blue-500 ring-2 ring-blue-500/30" : "border-border/60 hover:border-border"
+                    theme === tDef.id ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)] hover:border-[var(--secondary)]"
                   }`}
                   title={tDef.name}
                 >
@@ -154,7 +154,7 @@ export default function DiaryTopicModal({
                     className="w-6 h-6 rounded-lg mb-1 border"
                     style={{ background: tDef.coverBg, borderColor: tDef.coverBorder }}
                   />
-                  <span className="text-[10px] text-muted-foreground truncate max-w-[48px]">{tDef.name.split(" ")[0]}</span>
+                  <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[48px]">{tDef.name.split(" ")[0]}</span>
                 </button>
               ))}
             </div>
@@ -166,7 +166,7 @@ export default function DiaryTopicModal({
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(true)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 >
                   <Trash2 size={14} />
                   <span>{t.diary?.delete || "Delete"}</span>
@@ -178,10 +178,10 @@ export default function DiaryTopicModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold border hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 style={{
-                  borderColor: "var(--color-border-subtle)",
-                  color: "var(--color-text-secondary)",
+                  borderColor: "var(--border)",
+                  color: "var(--text)",
                 }}
               >
                 {t.diary?.cancel || "Cancel"}
@@ -189,8 +189,7 @@ export default function DiaryTopicModal({
               <button
                 type="submit"
                 disabled={!title.trim()}
-                className="btn-accent-solid px-5 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
-                style={{ color: "#FFFFFF" }}
+                className="btn-primary px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 {isEditing ? t.diary?.save || "Save" : t.diary?.createTopic || "Create Diary"}
               </button>

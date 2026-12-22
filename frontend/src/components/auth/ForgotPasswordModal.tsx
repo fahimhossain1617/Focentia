@@ -60,11 +60,11 @@ export default function ForgotPasswordModal({
             <div className="auth-mark overflow-hidden" style={{ width: 34, height: 34, borderRadius: 9999 }}>
               <img src="/logo.png" alt="Focentia" className="w-full h-full object-cover" />
             </div>
-            <h3 className="text-xl font-bold font-['Sora'] text-white">Reset Password</h3>
+            <h3 className="text-xl font-bold font-['Sora'] text-[var(--text)]">Reset Password</h3>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors"
             aria-label="Close"
           >
             <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -75,9 +75,9 @@ export default function ForgotPasswordModal({
 
         {success ? (
           <div className="text-center py-4">
-            <h4 className="font-semibold text-lg text-white mb-2">Check your email</h4>
-            <p className="text-sm text-slate-300 leading-relaxed mb-6">
-              We have sent a password reset link to <b className="text-white">{email}</b>. Please follow the instructions in the email to set a new password.
+            <h4 className="font-semibold text-lg text-[var(--text)] mb-2">Check your email</h4>
+            <p className="text-sm text-[var(--text-muted)] leading-relaxed mb-6">
+              We have sent a password reset link to <b className="text-[var(--text)]">{email}</b>. Please follow the instructions in the email to set a new password.
             </p>
             <button
               type="button"
@@ -120,7 +120,7 @@ export default function ForgotPasswordModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="text-center text-sm font-semibold text-slate-400 hover:text-white transition-colors py-2"
+                className="text-center text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)] transition-colors py-2"
               >
                 Cancel
               </button>

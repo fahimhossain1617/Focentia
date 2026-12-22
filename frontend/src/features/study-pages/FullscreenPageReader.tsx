@@ -447,7 +447,7 @@ export default function FullscreenPageReader({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10002] flex flex-col select-none bg-[var(--color-background)] text-foreground"
+      className="fixed inset-0 z-[10002] flex flex-col select-none bg-[var(--background)] text-[var(--text)]"
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "পৃষ্ঠা রিডার" : "Page reader"}
@@ -462,7 +462,7 @@ export default function FullscreenPageReader({
       {/* ── TOP BAR (hidden in immersive fullscreen mode) ───────────────────── */}
       {!isImmersiveFullscreen && (
         <div
-          className="relative z-40 flex items-center justify-between px-3 sm:px-4 pb-2.5 shrink-0 border-b border-[var(--color-border)]/70"
+          className="relative z-40 flex items-center justify-between px-3 sm:px-4 pb-2.5 shrink-0 border-b border-[var(--border)]"
           style={{ paddingTop: "var(--page-safe-top)" }}
         >
           <button
@@ -510,7 +510,7 @@ export default function FullscreenPageReader({
                     ? "টাইপড"
                     : "Typed"
                 }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
               >
                 {activeVersion === "typed" ? (
                   <Undo2 className="w-4 h-4" strokeWidth={2.1} />
@@ -536,10 +536,10 @@ export default function FullscreenPageReader({
             >
               {/* Original / Typed compact vertical toggle */}
               {hasTyped && (
-                <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--color-border)]/70">
+                <div className="px-0.5 pt-0.5 pb-1 border-b border-[var(--border)]">
                   <div
                     role="tablist"
-                    className="flex flex-col gap-1 rounded-xl p-1 bg-slate-200/85 dark:bg-white/[0.1]"
+                    className="flex flex-col gap-1 rounded-xl p-1 bg-[var(--primary-soft)]"
                   >
                     <button
                       type="button"
@@ -551,8 +551,8 @@ export default function FullscreenPageReader({
                       }}
                       className={`h-7 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                         activeVersion === "original"
-                          ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                          : "text-[var(--text)]"
                       }`}
                     >
                       {isBn ? "আসল" : "Original"}
@@ -567,8 +567,8 @@ export default function FullscreenPageReader({
                       }}
                       className={`h-7 rounded-[9px] text-[11px] font-semibold transition-colors cursor-pointer ${
                         activeVersion === "typed"
-                          ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                          : "text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                          : "text-[var(--text)]"
                       }`}
                     >
                       {isBn ? "টাইপড" : "Typed"}
@@ -591,8 +591,8 @@ export default function FullscreenPageReader({
                   }}
                   className={`w-full inline-flex items-center justify-center h-10 rounded-xl transition-colors cursor-pointer ${
                     isAnnotateOpen
-                      ? "bg-[#E7F0FF] text-[#1E3E7B] dark:bg-blue-500/15 dark:text-blue-400"
-                      : "text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/[0.08]"
+                      ? "bg-[var(--primary-soft)] text-[var(--secondary-ink)]"
+                      : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                   }`}
                 >
                   <Pencil className="w-[18px] h-[18px]" strokeWidth={2} />
@@ -607,7 +607,7 @@ export default function FullscreenPageReader({
                     setIsMenuOpen(false);
                     setIsImmersiveFullscreen(true);
                   }}
-                  className="w-full inline-flex items-center justify-center h-10 rounded-xl text-slate-800 dark:text-slate-100 hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                  className="w-full inline-flex items-center justify-center h-10 rounded-xl text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 >
                   <Maximize2 className="w-[18px] h-[18px]" strokeWidth={2} />
                 </button>
@@ -767,7 +767,7 @@ export default function FullscreenPageReader({
                 type="button"
                 onClick={goPrev}
                 aria-label={isBn ? "আগের পৃষ্ঠা" : "Previous page"}
-                className="hidden sm:inline-flex items-center justify-center absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--color-surface)]/90 border border-[var(--color-border)] text-foreground hover:bg-[var(--color-surface)] cursor-pointer shadow-xs"
+                className="hidden sm:inline-flex items-center justify-center absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer shadow-xs"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
@@ -777,7 +777,7 @@ export default function FullscreenPageReader({
                 type="button"
                 onClick={goNext}
                 aria-label={isBn ? "পরের পৃষ্ঠা" : "Next page"}
-                className="hidden sm:inline-flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--color-surface)]/90 border border-[var(--color-border)] text-foreground hover:bg-[var(--color-surface)] cursor-pointer shadow-xs"
+                className="hidden sm:inline-flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer shadow-xs"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>
@@ -789,7 +789,7 @@ export default function FullscreenPageReader({
         {shouldRenderToolbar && (
           <aside
             aria-label={isBn ? "অ্যানোটেশন টুলস" : "Annotation tools"}
-            className="absolute top-3 right-2.5 z-30 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur-md shadow-lg"
+            className="absolute top-3 right-2.5 z-30 flex flex-col items-center gap-1.5 py-2 px-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-lg"
             style={{
               opacity: toolbarVisible ? 1 : 0,
               transform: toolbarVisible ? "translateX(0)" : "translateX(20px)",
@@ -803,8 +803,8 @@ export default function FullscreenPageReader({
               title={isBn ? "হাইলাইটার" : "Highlighter"}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "highlighter"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               <Highlighter className="w-4 h-4" />
@@ -816,8 +816,8 @@ export default function FullscreenPageReader({
               title={isBn ? "কলম" : "Pen"}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "pen"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               <PenTool className="w-4 h-4" />
@@ -829,8 +829,8 @@ export default function FullscreenPageReader({
               title={isBn ? "আন্ডারলাইন / লাইন" : "Underline / Line"}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "underline"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               <Minus className="w-4 h-4" strokeWidth={2.5} />
@@ -842,8 +842,8 @@ export default function FullscreenPageReader({
               title={isBn ? "ইরেজার" : "Eraser"}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "eraser"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               <Eraser className="w-4 h-4" />
@@ -855,15 +855,15 @@ export default function FullscreenPageReader({
               title={isBn ? "টেক্সট নোট" : "Text note"}
               className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                 activeTool === "text"
-                  ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                  : "text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               <TypeIcon className="w-4 h-4" />
             </button>
 
             {activeTool !== "eraser" && (
-              <div className="flex flex-col items-center gap-1.5 py-1.5 my-0.5 border-y border-[var(--color-border)]">
+              <div className="flex flex-col items-center gap-1.5 py-1.5 my-0.5 border-y border-[var(--border)]">
                 {activePalette.map((swatch) => {
                   const isPicked = activeDrawColor === swatch;
                   return (
@@ -876,7 +876,7 @@ export default function FullscreenPageReader({
                       }}
                       aria-label={`Color ${swatch}`}
                       className={`w-5 h-5 rounded-full transition-transform cursor-pointer ${
-                        isPicked ? "scale-115 ring-2 ring-blue-500 ring-offset-1" : "opacity-80 hover:opacity-100"
+                        isPicked ? "scale-115 ring-2 ring-[var(--secondary)] ring-offset-1" : "opacity-80 hover:opacity-100"
                       }`}
                       style={{ backgroundColor: swatch }}
                     />
@@ -890,7 +890,7 @@ export default function FullscreenPageReader({
               disabled={!canUndo}
               onClick={handleUndo}
               title={isBn ? "আনডু" : "Undo"}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-30 cursor-pointer"
             >
               <Undo2 className="w-4 h-4" />
             </button>
@@ -900,7 +900,7 @@ export default function FullscreenPageReader({
               disabled={!canRedo}
               onClick={handleRedo}
               title={isBn ? "রিডু" : "Redo"}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-30 cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-30 cursor-pointer"
             >
               <Redo2 className="w-4 h-4" />
             </button>
@@ -909,7 +909,7 @@ export default function FullscreenPageReader({
               type="button"
               onClick={() => setIsAnnotateOpen(false)}
               title={isBn ? "বন্ধ করুন" : "Close"}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>

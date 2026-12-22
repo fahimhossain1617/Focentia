@@ -65,29 +65,29 @@ export default function SocialTimeConsentModal({
       <div
         className="relative flex w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[86dvh] flex-col rounded-t-3xl sm:rounded-3xl border shadow-2xl overflow-hidden"
         style={{
-          backgroundColor: "var(--color-bg-elevated)",
-          borderColor: "var(--color-border)",
-          color: "var(--color-foreground)",
+          backgroundColor: "var(--surface)",
+          borderColor: "var(--border)",
+          color: "var(--text)",
         }}
       >
         <div
           className="shrink-0 px-5 pt-4 pb-3.5 border-b"
-          style={{ borderColor: "var(--color-border)" }}
+          style={{ borderColor: "var(--border)" }}
         >
           <div
             className="mx-auto mb-3 h-1 w-10 rounded-full sm:hidden"
-            style={{ backgroundColor: "var(--color-border)" }}
+            style={{ backgroundColor: "var(--border)" }}
           />
           <p
             className="text-[11px] font-semibold uppercase tracking-wider"
-            style={{ color: "var(--color-accent)" }}
+            style={{ color: "var(--secondary-ink)" }}
           >
             {isBn ? "প্রাইভেসি ও অনুমতি" : "Privacy & Consent"}
           </p>
           <h2
             id="social-time-consent-title"
             className="mt-1 text-lg font-bold leading-snug"
-            style={{ color: "var(--color-foreground)" }}
+            style={{ color: "var(--text)" }}
           >
             {isBn
               ? "Usage Access পারমিশন ব্যবহারের বিবরণ"
@@ -99,20 +99,20 @@ export default function SocialTimeConsentModal({
           <div
             className="rounded-2xl border p-4 space-y-4"
             style={{
-              backgroundColor: "var(--color-surface)",
-              borderColor: "var(--color-border)",
+              backgroundColor: "var(--surface-muted)",
+              borderColor: "var(--border)",
             }}
           >
             <div className="space-y-1">
               <p
                 className="text-sm font-semibold"
-                style={{ color: "var(--color-foreground)" }}
+                style={{ color: "var(--text)" }}
               >
                 {isBn ? "১. কেন এই পারমিশন দরকার" : "1. Why this permission is needed"}
               </p>
               <p
                 className="text-xs leading-relaxed"
-                style={{ color: "var(--color-muted-foreground)" }}
+                style={{ color: "var(--text-muted)" }}
               >
                 {isBn
                   ? "Facebook, Instagram, YouTube, TikTok এবং অন্যান্য সোশ্যাল অ্যাপে তুমি প্রতিদিন কতক্ষণ কাটাচ্ছো ও কতবার খুলছো তা হিসাব করতে Focentia শুধু Android Usage Access ব্যবহার করে। এতে Distraction Blocker-এর কোনো সেটিং বদলায় না।"
@@ -122,17 +122,17 @@ export default function SocialTimeConsentModal({
 
             <div
               className="border-t pt-3.5 space-y-1"
-              style={{ borderColor: "var(--color-border)" }}
+              style={{ borderColor: "var(--border)" }}
             >
               <p
                 className="text-sm font-semibold"
-                style={{ color: "var(--color-foreground)" }}
+                style={{ color: "var(--text)" }}
               >
                 {isBn ? "২. কী কখনোই অ্যাক্সেস করা হয় না" : "2. What is NOT accessed"}
               </p>
               <p
                 className="text-xs leading-relaxed"
-                style={{ color: "var(--color-muted-foreground)" }}
+                style={{ color: "var(--text-muted)" }}
               >
                 {isBn
                   ? "স্ক্রিনের কোনো লেখা, মেসেজ, ক্যাপশন, পাসওয়ার্ড বা স্ক্রিনশট কখনোই পড়া হয় না। Focentia কোনো Accessibility সার্ভিস ব্যবহার করে না।"
@@ -142,17 +142,17 @@ export default function SocialTimeConsentModal({
 
             <div
               className="border-t pt-3.5 space-y-1"
-              style={{ borderColor: "var(--color-border)" }}
+              style={{ borderColor: "var(--border)" }}
             >
               <p
                 className="text-sm font-semibold"
-                style={{ color: "var(--color-foreground)" }}
+                style={{ color: "var(--text)" }}
               >
                 {isBn ? "৩. তোমার ডেটা কোথায় থাকে" : "3. Where your data is stored"}
               </p>
               <p
                 className="text-xs leading-relaxed"
-                style={{ color: "var(--color-muted-foreground)" }}
+                style={{ color: "var(--text-muted)" }}
               >
                 {isBn
                   ? "সব হিসাব তোমার ফোনেই থাকে। লগ-ইন করা থাকলে শুধু দৈনিক মোট সময় আর খোলার সংখ্যা আমাদের আগের E2EE সিস্টেম দিয়ে সিঙ্ক হয়। Guest হিসেবে থাকলে সবকিছু পুরোপুরি ফোনেই থাকে।"
@@ -166,7 +166,7 @@ export default function SocialTimeConsentModal({
               type="button"
               onClick={handlePrivacyClick}
               className="text-xs font-medium underline underline-offset-2 cursor-pointer"
-              style={{ color: "var(--color-accent)" }}
+              style={{ color: "var(--secondary-ink)" }}
             >
               {isBn ? "প্রাইভেসি পলিসি পড়ো" : "Privacy Policy"}
             </button>
@@ -176,8 +176,8 @@ export default function SocialTimeConsentModal({
         <div
           className="shrink-0 border-t px-5 pt-3.5 flex flex-col gap-2.5"
           style={{
-            borderColor: "var(--color-border)",
-            backgroundColor: "var(--color-bg-elevated)",
+            borderColor: "var(--border)",
+            backgroundColor: "var(--surface)",
             paddingBottom:
               "calc(1rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))",
           }}
@@ -185,8 +185,8 @@ export default function SocialTimeConsentModal({
           <button
             type="button"
             onClick={onAgree}
-            className="w-full rounded-xl px-5 py-3 text-sm font-semibold text-white transition cursor-pointer"
-            style={{ backgroundColor: "var(--color-accent)" }}
+            className="w-full rounded-xl px-5 py-3 text-sm font-semibold transition cursor-pointer"
+            style={{ backgroundColor: "var(--primary)", color: "var(--on-primary)" }}
           >
             {isBn ? "আমি রাজি, এগিয়ে যাই" : "I Agree & Continue"}
           </button>
@@ -195,9 +195,9 @@ export default function SocialTimeConsentModal({
             onClick={onCancel}
             className="w-full rounded-xl border px-5 py-3 text-sm font-medium transition cursor-pointer"
             style={{
-              backgroundColor: "var(--color-surface)",
-              borderColor: "var(--color-border)",
-              color: "var(--color-foreground)",
+              backgroundColor: "var(--surface)",
+              borderColor: "var(--border)",
+              color: "var(--text)",
             }}
           >
             {isBn ? "এখন না" : "Not now"}

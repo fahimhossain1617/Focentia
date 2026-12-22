@@ -134,8 +134,8 @@ export default function VoiceWaveform({
       }
 
       ctx.fillStyle = isDark
-        ? 'rgba(255, 255, 255, 0.94)'
-        : 'rgba(30, 41, 59, 0.90)';
+        ? 'rgba(245, 247, 250, 0.94)'
+        : 'rgba(17, 24, 39, 0.90)';
 
       for (let i = 0; i < totalBars; i++) {
         const x = startX + i * step;

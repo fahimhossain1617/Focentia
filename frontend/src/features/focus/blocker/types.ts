@@ -70,12 +70,12 @@ export const DEFAULT_DARK_BLOCK_THEME: BlockTheme = {
   background: "#0A0E1A",
   foreground: "#F5F7FA",
   muted: "#94A3B8",
-  primary: "#3B82F6",
+  primary: "#3A67B0",
   onPrimary: "#FFFFFF",
 };
 
 export const DEFAULT_LIGHT_BLOCK_THEME: BlockTheme = {
-  background: "#F3F7FC",
+  background: "#F3F6FB",
   foreground: "#111827",
   muted: "#52627A",
   primary: "#223A5E",

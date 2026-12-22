@@ -281,7 +281,7 @@ export default function PageAnnotationLayer({
             left: `${Math.min(62, pendingTextPos.x * 100)}%`,
             top: `${Math.min(82, pendingTextPos.y * 100)}%`,
           }}
-          className="absolute z-20 w-48 p-2 rounded-xl bg-white dark:bg-[#111827] border border-blue-500/50 shadow-lg space-y-1.5"
+          className="absolute z-20 w-48 p-2 rounded-xl bg-[var(--surface)] border border-[var(--secondary)] shadow-lg space-y-1.5"
         >
           <input
             type="text"
@@ -293,20 +293,20 @@ export default function PageAnnotationLayer({
             }}
             placeholder={isBn ? "নোট লিখুন..." : "Type a note..."}
             autoFocus
-            className="w-full text-xs px-2 py-1.5 rounded-lg bg-slate-100 dark:bg-white/10 text-foreground outline-none"
+            className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] outline-none focus:border-[var(--secondary)]"
           />
           <div className="flex items-center justify-end gap-1.5">
             <button
               type="button"
               onClick={() => setPendingTextPos(null)}
-              className="px-2 py-1 rounded-md text-[11px] text-muted-foreground hover:bg-black/5 cursor-pointer"
+              className="px-2 py-1 rounded-md text-[11px] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
             >
               {isBn ? "বাতিল" : "Cancel"}
             </button>
             <button
               type="button"
               onClick={commitTextNote}
-              className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-600 text-white cursor-pointer"
+              className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
             >
               {isBn ? "যোগ" : "Add"}
             </button>

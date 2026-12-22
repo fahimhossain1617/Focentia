@@ -106,7 +106,7 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
             type="button" 
             onClick={() => setShowDeleteModal(true)}
             title={t.myMind.deleteText || "Delete Thought"}
-            className="p-2 rounded-xl text-red-400 hover:text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-[var(--danger)] hover:bg-[var(--danger)]/10 border border-transparent hover:border-[var(--danger)]/20 transition-all cursor-pointer shrink-0"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -116,22 +116,18 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {sourceInfo.label && (
           <span 
-            className="px-2.5 py-0.5 text-xs font-semibold rounded-lg"
-            style={{ 
-              background: "rgba(99, 102, 241, 0.12)", 
-              color: "var(--color-purple-primary)" 
-            }}
+            className="px-2.5 py-0.5 text-xs font-semibold rounded-lg bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
           >
             {sourceInfo.label}
           </span>
         )}
-        <span className="text-xs font-medium" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-xs font-medium text-[var(--text-muted)]">
           {formatMindDate(thought.createdAt, lang)}
         </span>
       </div>
 
       <div
-        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] relative pb-16 flex flex-col shadow-none"
+        className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] relative pb-16 flex flex-col shadow-none"
       >
         <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl" />
         {isVoiceListening && (
@@ -173,7 +169,7 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
               ? (lang === 'bn' ? "বলুন, কথা শোনা হচ্ছে..." : "Listening, speak freely...")
               : t.myMind.writeFreely
           }
-          className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring leading-relaxed bg-transparent my-mind-textarea custom-mini-scrollbar text-slate-900 dark:text-slate-100"
+          className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring leading-relaxed bg-transparent my-mind-textarea custom-mini-scrollbar text-[var(--text)]"
           style={{ 
             background: "transparent", 
             backgroundColor: "transparent",
@@ -209,9 +205,9 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
                 setContent(thought.content);
                 setIsEditing(false);
               }}
-              className="px-4 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-[var(--surface-muted)] cursor-pointer"
               style={{ 
-                color: "var(--color-text-secondary)",
+                color: "var(--text-muted)",
                 opacity: (content !== thought.content) ? 1 : 0.5,
                 pointerEvents: (content !== thought.content) ? 'auto' : 'none'
               }}
@@ -223,8 +219,8 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
               disabled={content === thought.content}
               className="px-4 py-2 rounded-xl text-sm font-medium transition-colors"
               style={{ 
-                background: (content !== thought.content) ? "var(--color-purple-primary)" : "var(--color-bg-secondary)",
-                color: (content !== thought.content) ? "white" : "var(--color-text-muted)",
+                background: (content !== thought.content) ? "var(--primary)" : "var(--surface-muted)",
+                color: (content !== thought.content) ? "var(--on-primary)" : "var(--text-muted)",
                 cursor: (content !== thought.content) ? "pointer" : "not-allowed"
               }}
             >

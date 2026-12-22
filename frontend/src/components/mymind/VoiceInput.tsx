@@ -143,7 +143,7 @@ export default function VoiceInput({
                 adjustHeight();
               }}
               placeholder="Write whatever comes to mind..."
-              className="w-full bg-transparent text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 dark:placeholder-neutral-500 text-base leading-relaxed resize-none outline-none"
+              className="w-full bg-transparent text-[var(--text)] placeholder-neutral-400 dark:placeholder-neutral-500 text-base leading-relaxed resize-none outline-none"
               style={{ minHeight: '64px', maxHeight: '240px', height: 'auto', overflowY: 'hidden' }}
             />
           )}
@@ -158,8 +158,8 @@ export default function VoiceInput({
             onClick={toggleListening}
             className={`w-9 h-9 rounded-xl transition-all flex items-center justify-center cursor-pointer shadow-none ${
               isListening
-                ? 'bg-blue-600 dark:bg-blue-600 text-white shadow-sm shadow-blue-500/20'
-                : 'bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--secondary-soft)] hover:text-[var(--text)]'
             }`}
             title={isListening ? (isBn ? 'ভয়েস থামান' : 'Stop Listening') : (isBn ? 'ভয়েস ইনপুট' : 'Start Listening')}
             aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
@@ -172,11 +172,11 @@ export default function VoiceInput({
             <button
               type="button"
               onClick={toggleLanguage}
-              className="flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 transition cursor-pointer shadow-none select-none"
+              className="flex items-center gap-1.5 h-9 px-3 text-xs font-semibold rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--secondary-soft)] transition cursor-pointer shadow-none select-none"
               title={isBn ? 'Switch to English (ইংরেজি সিলেক্ট করুন)' : 'বাংলায় সুইচ করুন'}
               aria-label={isBn ? 'Switch voice recognition to English' : 'Switch voice recognition to Bangla'}
             >
-              <Languages size={13} className="text-blue-600 dark:text-blue-400 shrink-0" />
+              <Languages size={13} className="text-[var(--secondary-ink)] shrink-0" />
               <span>{isBn ? 'বাং' : 'EN'}</span>
             </button>
           )}
@@ -187,7 +187,7 @@ export default function VoiceInput({
           <button
             type="button"
             onClick={() => onSave(currentDisplayValue)}
-            className="px-4 py-1.5 text-sm font-medium rounded-xl bg-purple-600 hover:bg-purple-700 text-white transition cursor-pointer"
+            className="px-4 py-1.5 text-sm font-medium rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition cursor-pointer"
           >
             Save
           </button>

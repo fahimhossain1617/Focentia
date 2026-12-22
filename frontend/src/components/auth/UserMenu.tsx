@@ -54,42 +54,42 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => openAuth('login')}
-              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-blue-500/50 hover: group"
+              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)] group"
               title={state.lang === 'bn' ? "গেস্ট মোড - লগইন করতে ক্লিক করুন" : "Guest Mode - Click to Sign In"}
             >
-              <div className="w-8 h-8 rounded-full bg-blue-500/20 border border-blue-500/30 flex items-center justify-center text-xs font-bold text-blue-400 uppercase shadow-none shrink-0 group-hover:bg-blue-500/30 transition-colors">
+              <div className="w-8 h-8 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-xs font-bold text-[var(--secondary-ink)] uppercase shadow-none shrink-0 transition-colors">
                 <UserIcon size={14} />
               </div>
               <div className="flex-1 min-w-0">
                 <p 
                   className="text-xs font-semibold break-words leading-tight transition-colors"
-                  style={{ color: "var(--color-text-primary)" }}
+                  style={{ color: "var(--text)" }}
                 >
                   {state.lang === 'bn' ? "গেস্ট মোড" : "Guest Mode"}
                 </p>
                 <p 
-                  className="text-[10px] break-words mt-0.5 transition-colors flex items-center gap-1 text-blue-400 font-medium"
+                  className="text-[10px] break-words mt-0.5 transition-colors flex items-center gap-1 text-[var(--secondary-ink)] font-medium"
                 >
                   <span>{t.auth.logIn}</span>
                   <span className="text-[9px] opacity-70">→</span>
                 </p>
               </div>
-              <LogIn size={16} className="text-blue-400 group-hover:text-blue-300 transition-colors shrink-0" />
+              <LogIn size={16} className="text-[var(--secondary-ink)] transition-colors shrink-0" />
             </button>
           ) : (
             /* Header Pill */
             <button
               type="button"
               onClick={() => openAuth('login')}
-              className="user-menu-guest-btn flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover: hover:border-blue-500/50"
+              className="user-menu-guest-btn flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
             >
-              <div className="w-5 h-5 rounded-full bg-blue-500/15 flex items-center justify-center text-blue-500">
+              <div className="w-5 h-5 rounded-full bg-[var(--secondary-soft)] flex items-center justify-center text-[var(--secondary-ink)]">
                 <UserIcon size={12} />
               </div>
-              <span style={{ color: "var(--color-text-primary)" }}>
+              <span style={{ color: "var(--text)" }}>
                 {state.lang === 'bn' ? "গেস্ট মোড" : "Guest Mode"}
               </span>
-              <span className="text-[10px] text-blue-400 bg-blue-500/10 px-1.5 py-0.5 rounded-md border border-blue-500/20">
+              <span className="text-[10px] text-[var(--secondary-ink)] bg-[var(--secondary-soft)] px-1.5 py-0.5 rounded-md border border-[var(--border)]">
                 {t.auth.logIn}
               </span>
             </button>
@@ -101,18 +101,17 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-blue-500/40"
+              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
             >
               {user?.avatarUrl ? (
                 <img 
                   src={user.avatarUrl} 
                   alt={user.displayName} 
-                  className="w-8 h-8 rounded-full object-cover border border-blue-500/30 shrink-0" 
+                  className="w-8 h-8 rounded-full object-cover border border-[var(--border)] shrink-0" 
                 />
               ) : (
                 <div 
-                  className="badge-accent-solid w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold text-white uppercase shadow-none shrink-0"
-                  style={{ color: "#FFFFFF" }}
+                  className="badge-accent-solid w-8 h-8 rounded-full bg-[var(--primary)] flex items-center justify-center text-xs font-bold text-[var(--on-primary)] uppercase shadow-none shrink-0"
                 >
                   {user?.displayName ? user.displayName[0] : "U"}
                 </div>
@@ -120,14 +119,14 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
               <div className="flex-1 min-w-0">
                 <p 
                   className="text-xs font-semibold break-words leading-tight transition-colors"
-                  style={{ color: "var(--color-text-primary)" }}
+                  style={{ color: "var(--text)" }}
                   title={user?.displayName || "Focentia User"}
                 >
                   {user?.displayName || "Focentia User"}
                 </p>
                 <p 
                   className="text-[10px] break-all mt-0.5 transition-colors"
-                  style={{ color: "var(--color-text-secondary)" }}
+                  style={{ color: "var(--text-muted)" }}
                   title={user?.identifier}
                 >
                   {user?.identifier}
@@ -135,8 +134,8 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
               </div>
               <ChevronDown 
                 size={14} 
-                className={`transition-transform duration-200 shrink-0 ${dropdownOpen ? "rotate-180 text-blue-500" : ""}`} 
-                style={{ color: dropdownOpen ? undefined : "var(--color-text-secondary)" }}
+                className={`transition-transform duration-200 shrink-0 ${dropdownOpen ? "rotate-180 text-[var(--secondary-ink)]" : ""}`} 
+                style={{ color: dropdownOpen ? undefined : "var(--text-muted)" }}
               />
             </button>
           ) : (
@@ -144,29 +143,28 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="user-menu-sidebar-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover:border-blue-500/40"
+              className="user-menu-sidebar-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
             >
               {user?.avatarUrl ? (
                 <img 
                   src={user.avatarUrl} 
                   alt={user.displayName} 
-                  className="w-5 h-5 rounded-full object-cover border border-blue-500/30 shrink-0" 
+                  className="w-5 h-5 rounded-full object-cover border border-[var(--border)] shrink-0" 
                 />
               ) : (
                 <div 
-                  className="badge-accent-solid w-5 h-5 rounded-full bg-blue-600 flex items-center justify-center text-[10px] font-bold text-white uppercase shadow-none shrink-0"
-                  style={{ color: "#FFFFFF" }}
+                  className="badge-accent-solid w-5 h-5 rounded-full bg-[var(--primary)] flex items-center justify-center text-[10px] font-bold text-[var(--on-primary)] uppercase shadow-none shrink-0"
                 >
                   {user?.displayName ? user.displayName[0] : "U"}
                 </div>
               )}
-              <span className="font-medium whitespace-nowrap" style={{ color: "var(--color-text-primary)" }}>
+              <span className="font-medium whitespace-nowrap" style={{ color: "var(--text)" }}>
                 {user?.displayName || user?.identifier}
               </span>
               <ChevronDown 
                 size={13} 
-                className={`transition-transform duration-200 shrink-0 ${dropdownOpen ? "rotate-180 text-blue-500" : ""}`} 
-                style={{ color: dropdownOpen ? undefined : "var(--color-text-secondary)" }}
+                className={`transition-transform duration-200 shrink-0 ${dropdownOpen ? "rotate-180 text-[var(--secondary-ink)]" : ""}`} 
+                style={{ color: dropdownOpen ? undefined : "var(--text-muted)" }}
               />
             </button>
           )
@@ -184,11 +182,11 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             }`}
           >
             {/* User Info Header */}
-            <div className="p-3 border-b mb-1" style={{ borderBottomColor: "var(--color-border-subtle)" }}>
-              <p className="text-xs font-bold truncate" style={{ color: "var(--color-text-primary)" }}>
+            <div className="p-3 border-b mb-1" style={{ borderBottomColor: "var(--border)" }}>
+              <p className="text-xs font-bold truncate" style={{ color: "var(--text)" }}>
                 {user?.displayName || "FocusForge User"}
               </p>
-              <p className="text-[11px] truncate mt-0.5" style={{ color: "var(--color-text-secondary)" }}>
+              <p className="text-[11px] truncate mt-0.5" style={{ color: "var(--text-muted)" }}>
                 {user?.identifier}
               </p>
             </div>
@@ -201,10 +199,10 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
                   setDropdownOpen(false);
                   navigateTo("profile");
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-blue-500/10 transition-colors text-left cursor-pointer"
-                style={{ color: "var(--color-text-primary)" }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
+                style={{ color: "var(--text)" }}
               >
-                <UserIcon size={14} className="text-blue-500" />
+                <UserIcon size={14} className="text-[var(--secondary-ink)]" />
                 <span>{t.sidebar.myProfile || t.auth.profile}</span>
               </button>
 
@@ -214,15 +212,15 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
                   setDropdownOpen(false);
                   openAccountSwitcher();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-blue-500/10 transition-colors text-left cursor-pointer"
-                style={{ color: "var(--color-text-primary)" }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
+                style={{ color: "var(--text)" }}
               >
-                <Users size={14} className="text-blue-500" />
+                <Users size={14} className="text-[var(--secondary-ink)]" />
                 <span>Switch Account</span>
               </button>
             </div>
 
-            <div className="h-px my-1.5" style={{ background: "var(--color-border-subtle)" }} />
+            <div className="h-px my-1.5" style={{ background: "var(--border)" }} />
 
             {/* Log Out Action */}
             <button
@@ -231,9 +229,9 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
                 setDropdownOpen(false);
                 promptLogout();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-red-500 hover:text-red-600 hover:bg-red-500/10 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
             >
-              <LogOut size={14} className="text-red-500" />
+              <LogOut size={14} className="text-[var(--danger)]" />
               <span>{t.auth.logOut}</span>
             </button>
           </div>
@@ -246,14 +244,14 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
           <div 
             className={`user-menu-dropdown-box relative w-full max-w-sm rounded-3xl border p-6 text-center ${logoutAnim.isExiting ? "motion-exit-reveal" : "motion-scale-in"}`}
           >
-            <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/20 flex items-center justify-center mx-auto mb-4 text-red-500">
+            <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center mx-auto mb-4 text-[var(--danger)]">
               <ShieldAlert size={24} />
             </div>
 
-            <h3 className="text-lg font-bold mb-2" style={{ color: "var(--color-text-primary)" }}>
+            <h3 className="text-lg font-bold mb-2" style={{ color: "var(--text)" }}>
               {t.auth.logOutConfirmTitle}
             </h3>
-            <p className="text-xs leading-relaxed mb-6" style={{ color: "var(--color-text-secondary)" }}>
+            <p className="text-xs leading-relaxed mb-6" style={{ color: "var(--text-muted)" }}>
               {t.auth.logOutConfirmDesc}
             </p>
 
@@ -261,10 +259,10 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
               <button
                 type="button"
                 onClick={cancelLogout}
-                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/10 border transition-all cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold hover:bg-[var(--surface-muted)] border transition-all cursor-pointer"
                 style={{ 
-                  color: "var(--color-text-primary)", 
-                  borderColor: "var(--color-border-subtle)" 
+                  color: "var(--text)", 
+                  borderColor: "var(--border)" 
                 }}
               >
                 {t.auth.cancel}
@@ -272,8 +270,7 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="btn-accent-solid flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500  transition-all cursor-pointer"
-                style={{ color: "#FFFFFF" }}
+                className="btn-accent-solid flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold bg-[var(--danger)] text-[var(--on-primary)] transition-all cursor-pointer"
               >
                 {t.auth.logOut}
               </button>

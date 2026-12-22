@@ -4,7 +4,8 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useAppContext } from "../../context/AppContext";
 import type { Note, NoteBlock } from "../../types";
 import EmptyState from "../ui/EmptyState";
-import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import ActionSearchRow from "../ui/ActionSearchRow";
 import NoteCard from "../workspace/NoteCard";
 import NoteEditorView from "./NoteEditorView";
 import { Plus, FileText } from "lucide-react";
@@ -236,7 +237,7 @@ export default function WorkspacePage() {
     <div className="motion-page w-full flex flex-col relative pb-16">
       
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+      <div className="flex flex-col gap-3.5 mb-5">
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
@@ -253,28 +254,20 @@ export default function WorkspacePage() {
           </p>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={openNewNote}
-            className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 shadow-none transition-colors cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
-            <span>{isBn ? "নতুন নোট" : "New Note"}</span>
-          </button>
-          <GlassSearch
-            value={searchQuery}
-            onChange={setSearchQuery}
-            placeholder={isBn ? "নোট অথবা ফাইল খুঁজুন..." : "Search notes or files..."}
-            lang={isBn ? "bn" : "en"}
-            suggestions={noteSuggestions}
-            onSelect={(item) => openEditNote(item.data)}
-          />
-        </div>
+        <ActionSearchRow
+          actionLabel={isBn ? "নতুন নোট" : "New Note"}
+          onAction={openNewNote}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder={isBn ? "নোট অথবা ফাইল খুঁজুন..." : "Search notes or files..."}
+          lang={isBn ? "bn" : "en"}
+          suggestions={noteSuggestions}
+          onSelectSuggestion={(item) => openEditNote(item.data)}
+        />
       </div>
 
       {/* Category Pills Filter */}
-      <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-3 mb-6 -mx-1 px-1">
+      <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-3 mb-6">
         {categoriesList.map((cat) => {
           const isSelected = selectedCategory === cat;
           return (
@@ -284,8 +277,8 @@ export default function WorkspacePage() {
               onClick={() => setSelectedCategory(cat)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                 isSelected
-                  ? "bg-[#223A5E] text-white shadow-none"
-                  : "bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-zinc-400 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-[#223A5E] dark:hover:text-zinc-200 border border-slate-200 dark:border-white/5"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                  : "bg-[var(--surface-muted)] text-[var(--text-muted)] hover:bg-[var(--primary-soft)] hover:text-[var(--text)] border border-[var(--border)]"
               }`}
             >
               {cat === "All" ? (isBn ? "সবগুলো" : "All") : cat}

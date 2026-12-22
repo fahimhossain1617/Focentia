@@ -50,10 +50,10 @@ export function IssuesSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
           Bugs & Crash Reports
         </h1>
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
           Grouped runtime exceptions, React boundary errors, and chunk load failures.
         </p>
       </div>
@@ -66,7 +66,7 @@ export function IssuesSection() {
             setSeverityFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Severities</option>
           <option value="critical">Critical</option>
@@ -81,7 +81,7 @@ export function IssuesSection() {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Statuses</option>
           <option value="new">New</option>
@@ -105,11 +105,11 @@ export function IssuesSection() {
           {data.items.length === 0 ? (
             <AdminEmptyView title="No issues found" description="No crashes or bugs match active filters." />
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] text-[#52627A] dark:text-muted-foreground font-semibold">
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold">
                       <th className="py-3 px-4">Severity</th>
                       <th className="py-3 px-4">Issue / Error</th>
                       <th className="py-3 px-4">Route / Feature</th>
@@ -119,46 +119,46 @@ export function IssuesSection() {
                       <th className="py-3 px-4 text-right">View</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {data.items.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
+                      <tr key={item.id} className="hover:bg-[var(--surface-muted)]">
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] uppercase ${
                             item.severity === "critical"
-                              ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
+                              ? "bg-[var(--danger)]/10 text-[var(--danger)]"
                               : item.severity === "high"
                               ? "bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400"
-                              : "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                              : "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                           }`}>
                             {item.severity}
                           </span>
                         </td>
                         <td className="py-3 px-4 max-w-sm">
-                          <span className="font-bold text-[#111827] dark:text-slate-200 block truncate">
+                          <span className="font-bold text-[var(--text)] block truncate">
                             {item.title || item.errorName}
                           </span>
-                          <span className="text-[11px] text-slate-500 block truncate font-mono">
+                          <span className="text-[11px] text-[var(--text-muted)] block truncate font-mono">
                             {item.message}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                        <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-muted)]">
                           {item.route}
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-blue-600 dark:text-blue-400">
+                        <td className="py-3 px-4 font-mono font-bold text-[var(--secondary-ink)]">
                           {item.occurrencesCount}
                         </td>
-                        <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                        <td className="py-3 px-4 text-[var(--text-muted)] whitespace-nowrap">
                           {new Date(item.lastSeenAt).toLocaleString()}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                             item.status === "verified"
-                              ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
+                              ? "bg-[var(--success)]/10 text-[var(--success)]"
                               : item.status === "fixed"
-                              ? "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                              ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                               : item.status === "investigating"
-                              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
-                              : "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
+                              ? "bg-[var(--warning)]/10 text-[var(--warning)]"
+                              : "bg-[var(--danger)]/10 text-[var(--danger)]"
                           }`}>
                             {item.status}
                           </span>
@@ -166,7 +166,7 @@ export function IssuesSection() {
                         <td className="py-3 px-4 text-right">
                           <Link
                             href={`/admin/issues/${item.id}`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-white/[0.06] inline-flex items-center"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] inline-flex items-center"
                             title="Inspect issue"
                           >
                             <Eye size={15} />
@@ -179,7 +179,7 @@ export function IssuesSection() {
               </div>
 
               {/* Pagination */}
-              <div className="p-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs text-[#52627A] dark:text-muted-foreground">
+              <div className="p-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   Showing page {data.page} of {Math.ceil(data.total / data.pageSize) || 1} ({data.total} total)
                 </span>
@@ -188,7 +188,7 @@ export function IssuesSection() {
                     type="button"
                     disabled={data.page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -196,7 +196,7 @@ export function IssuesSection() {
                     type="button"
                     disabled={!data.hasMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronRight size={14} />
                   </button>

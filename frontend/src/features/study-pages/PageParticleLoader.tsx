@@ -107,17 +107,17 @@ export default function PageParticleLoader({
         root.getAttribute("data-theme") === "dark";
       const styles = getComputedStyle(root);
       const accentRgb = parseColorToRgb(
-        styles.getPropertyValue("--color-accent") ||
-          styles.getPropertyValue("--color-primary") ||
-          (isDark ? "#3B82F6" : "#223A5E"),
-        isDark ? [59, 130, 246] : [34, 58, 94]
+        styles.getPropertyValue("--secondary") ||
+          styles.getPropertyValue("--primary") ||
+          (isDark ? "#8AAEE0" : "#223A5E"),
+        isDark ? [138, 174, 224] : [34, 58, 94]
       );
       const bgRgb = parseColorToRgb(
-        styles.getPropertyValue("--color-surface") || (isDark ? "#0B1120" : "#F8FAFC"),
-        isDark ? [11, 17, 32] : [248, 250, 252]
+        styles.getPropertyValue("--surface") || (isDark ? "#111827" : "#FFFFFF"),
+        isDark ? [17, 24, 39] : [255, 255, 255]
       );
-      const primaryRgb: [number, number, number] = isDark ? [241, 245, 249] : [34, 58, 94];
-      const secondaryRgb: [number, number, number] = isDark ? [96, 165, 250] : [59, 130, 246];
+      const primaryRgb: [number, number, number] = isDark ? [245, 247, 250] : [34, 58, 94];
+      const secondaryRgb: [number, number, number] = isDark ? [138, 174, 224] : [74, 108, 155];
       return { isDark, accentRgb, bgRgb, primaryRgb, secondaryRgb };
     };
 
@@ -209,44 +209,27 @@ export default function PageParticleLoader({
     const drawFrame = (tSec: number) => {
       const { isDark, accentRgb, bgRgb, primaryRgb, secondaryRgb } = palette;
 
-      // Full-card theme-aware surface base
+      // Flat surface base + subtle drifting translucent discs (no gradients)
       ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
       ctx.fillRect(0, 0, width, height);
 
-      // Soft drifting galaxy nebula waves sweeping smoothly across the full card
       const w1x = width * (0.5 + 0.28 * Math.sin(tSec * 0.42));
       const w1y = height * (0.38 + 0.24 * Math.cos(tSec * 0.36));
-      const r1 = Math.max(width, height) * 0.72;
-      const neb1 = ctx.createRadialGradient(w1x, w1y, 0, w1x, w1y, r1);
-      neb1.addColorStop(
-        0,
-        isDark
-          ? `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.16)`
-          : `rgba(${secondaryRgb[0]}, ${secondaryRgb[1]}, ${secondaryRgb[2]}, 0.14)`
-      );
-      neb1.addColorStop(
-        0.5,
-        isDark
-          ? `rgba(${secondaryRgb[0]}, ${secondaryRgb[1]}, ${secondaryRgb[2]}, 0.06)`
-          : `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.06)`
-      );
-      neb1.addColorStop(1, `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0)`);
-      ctx.fillStyle = neb1;
-      ctx.fillRect(0, 0, width, height);
+      const r1 = Math.max(width, height) * 0.55;
+      ctx.fillStyle = isDark
+        ? `rgba(${accentRgb[0]}, ${accentRgb[1]}, ${accentRgb[2]}, 0.08)`
+        : `rgba(${secondaryRgb[0]}, ${secondaryRgb[1]}, ${secondaryRgb[2]}, 0.07)`;
+      ctx.beginPath();
+      ctx.arc(w1x, w1y, r1, 0, Math.PI * 2);
+      ctx.fill();
 
       const w2x = width * (0.5 - 0.26 * Math.cos(tSec * 0.33));
       const w2y = height * (0.64 + 0.22 * Math.sin(tSec * 0.48));
-      const r2 = Math.max(width, height) * 0.65;
-      const neb2 = ctx.createRadialGradient(w2x, w2y, 0, w2x, w2y, r2);
-      neb2.addColorStop(
-        0,
-        isDark
-          ? `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.09)`
-          : `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.09)`
-      );
-      neb2.addColorStop(1, `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0)`);
-      ctx.fillStyle = neb2;
-      ctx.fillRect(0, 0, width, height);
+      const r2 = Math.max(width, height) * 0.48;
+      ctx.fillStyle = `rgba(${primaryRgb[0]}, ${primaryRgb[1]}, ${primaryRgb[2]}, 0.05)`;
+      ctx.beginPath();
+      ctx.arc(w2x, w2y, r2, 0, Math.PI * 2);
+      ctx.fill();
 
       // Edge-to-edge multi-directional galaxy particle wave (wrap seamlessly across edges)
       const margin = 12;
@@ -367,7 +350,7 @@ export default function PageParticleLoader({
         opacity: visibleOpacity,
         transition: "opacity 250ms ease",
       }}
-      className="absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[inherit] bg-[var(--color-surface)]"
+      className="absolute inset-0 z-20 pointer-events-none overflow-hidden rounded-[inherit] bg-[var(--surface)]"
     >
       <canvas ref={canvasRef} className="w-full h-full block" />
     </div>

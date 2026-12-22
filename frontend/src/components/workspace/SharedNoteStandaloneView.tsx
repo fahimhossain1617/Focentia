@@ -142,22 +142,22 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
     : null;
 
   return (
-    <div className="min-h-screen min-h-dvh flex flex-col bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] transition-colors">
+    <div className="min-h-screen min-h-dvh flex flex-col bg-[var(--background)] text-[var(--text)] transition-colors">
       {/* ── Fixed Clean Navbar ── */}
       <header
-        className="sticky top-0 z-50 w-full border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]/90 backdrop-blur-md px-4 sm:px-6 md:px-8 pb-3.5 flex items-center justify-between"
+        className="sticky top-0 z-50 w-full border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md px-4 sm:px-6 md:px-8 pb-3.5 flex items-center justify-between"
         style={{ paddingTop: "var(--page-safe-top)" }}
       >
         {/* Brand */}
         <div className="flex items-center gap-2.5 select-none">
-          <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center bg-[#2563EB]/15 border border-[#2563EB]/30 shrink-0">
+          <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center bg-[var(--secondary-soft)] border border-[var(--border)] shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icons/icon-96x96.png" alt="Focentia" className="w-6 h-6 object-contain" />
           </div>
-          <span className="font-bold text-lg tracking-tight text-[var(--color-text-primary)]">
+          <span className="font-bold text-lg tracking-tight text-[var(--text)]">
             Focentia
           </span>
-          <span className="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">
+          <span className="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full font-medium bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
             {isBn ? "নোট ও ফাইলস" : "Notes & Files"}
           </span>
         </div>
@@ -168,10 +168,10 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
           <button
             type="button"
             onClick={handleCopyLink}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] hover:border-blue-500/40 text-[var(--color-text-primary)] transition-all cursor-pointer "
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--secondary)] text-[var(--text)] transition-all cursor-pointer "
             title={isBn ? "লিংক কপি করুন" : "Copy link"}
           >
-            {copiedLink ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+            {copiedLink ? <Check size={14} className="text-[var(--success)]" /> : <Copy size={14} />}
             <span className="hidden xs:inline">{copiedLink ? (isBn ? "কপি হয়েছে" : "Copied") : (isBn ? "কপি লিংক" : "Copy Link")}</span>
           </button>
 
@@ -180,7 +180,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
             <button
               type="button"
               onClick={handleGoToLogin}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer "
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-all cursor-pointer "
             >
               <LogIn size={14} />
               <span>{isBn ? "লগইন" : "Login"}</span>
@@ -189,7 +189,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
             <button
               type="button"
               onClick={handleGoToApp}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-none transition-all cursor-pointer "
+              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-all cursor-pointer "
             >
               <span>{isBn ? "অ্যাপে যান" : "Go to App"}</span>
               <ArrowRight size={14} />
@@ -202,30 +202,30 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-8 py-6 sm:py-10">
         {loading && (
           <div className="space-y-6 animate-pulse py-8">
-            <div className="h-6 w-24 bg-white/10 rounded-full" />
-            <div className="h-10 w-3/4 bg-white/10 rounded-xl" />
-            <div className="h-4 w-40 bg-white/10 rounded-lg" />
+            <div className="h-6 w-24 bg-[var(--surface-muted)] rounded-full" />
+            <div className="h-10 w-3/4 bg-[var(--surface-muted)] rounded-xl" />
+            <div className="h-4 w-40 bg-[var(--surface-muted)] rounded-lg" />
             <div className="space-y-3 pt-6">
-              <div className="h-4 w-full bg-white/5 rounded" />
-              <div className="h-4 w-5/6 bg-white/5 rounded" />
-              <div className="h-4 w-2/3 bg-white/5 rounded" />
+              <div className="h-4 w-full bg-[var(--surface-muted)] rounded" />
+              <div className="h-4 w-5/6 bg-[var(--surface-muted)] rounded" />
+              <div className="h-4 w-2/3 bg-[var(--surface-muted)] rounded" />
             </div>
           </div>
         )}
 
         {error && !loading && (
-          <div className="my-12 p-8 rounded-2xl border border-red-500/20 bg-red-500/5 text-center max-w-md mx-auto">
-            <AlertCircle size={36} className="mx-auto text-red-400 mb-3" />
-            <h3 className="text-base font-bold text-red-300 mb-1">
+          <div className="my-12 p-8 rounded-2xl border border-[var(--danger)] bg-[var(--surface)] text-center max-w-md mx-auto">
+            <AlertCircle size={36} className="mx-auto text-[var(--danger)] mb-3" />
+            <h3 className="text-base font-bold text-[var(--danger)] mb-1">
               {isBn ? "নোট লোড করা যায়নি" : "Note Unavailable"}
             </h3>
-            <p className="text-xs text-[var(--color-text-secondary)] mb-5">
+            <p className="text-xs text-[var(--text-muted)] mb-5">
               {error}
             </p>
             <button
               type="button"
               onClick={handleGoToApp}
-              className="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-all cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all cursor-pointer"
             >
               {isBn ? "Focentia হোমপেজে যান" : "Go to Focentia Home"}
             </button>
@@ -235,27 +235,27 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
         {!loading && !error && note && (
           <div className="space-y-6">
             {/* Top metadata pill row */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--color-border-subtle)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
                   {note.category}
                 </span>
                 {formattedDate && (
-                  <span className="text-xs text-[var(--color-text-secondary)]">
+                  <span className="text-xs text-[var(--text-muted)]">
                     {formattedDate}
                   </span>
                 )}
               </div>
 
               {/* Read Only Notice Badge */}
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/5 text-[var(--color-text-secondary)] border border-[var(--color-border-subtle)] select-none">
-                <Eye size={13} className="text-blue-400" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)] select-none">
+                <Eye size={13} className="text-[var(--secondary-ink)]" />
                 <span>{isBn ? "ভিউ মোড (শুধুমাত্র দর্শনীয়)" : "View Only Mode"}</span>
               </span>
             </div>
 
             {/* Note Title */}
-            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--color-text-primary)] leading-tight break-words">
+            <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-[var(--text)] leading-tight break-words">
               {note.title}
             </h1>
 
@@ -273,7 +273,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
       </main>
 
       {/* ── Footer ── */}
-      <footer className="w-full border-t border-[var(--color-border-subtle)] py-6 text-center text-xs text-[var(--color-text-secondary)] mt-auto px-4">
+      <footer className="w-full border-t border-[var(--border)] py-6 text-center text-xs text-[var(--text-muted)] mt-auto px-4">
         <p>
           {isBn
             ? "Focentia — একটি আধুনিক নোট ও প্রোডাক্টিভিটি অ্যাপ।"

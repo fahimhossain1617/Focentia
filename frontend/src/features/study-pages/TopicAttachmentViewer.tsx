@@ -78,7 +78,7 @@ export default function TopicAttachmentViewer({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10002] flex flex-col bg-[#F8FAFC] dark:bg-[#06080E] text-slate-900 dark:text-white select-none"
+      className="fixed inset-0 z-[10002] flex flex-col bg-[var(--background)] text-[var(--text)] select-none"
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "সংযুক্তি ভিউয়ার" : "Attachment viewer"}

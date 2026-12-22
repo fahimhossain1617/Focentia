@@ -1,14 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.37",
-  "versionCode": 10137,
-  "minNativeVersion": "1.1.37",
+  "versionName": "1.1.38",
+  "versionCode": 10138,
+  "minNativeVersion": "1.1.38",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "UI & UX polish (PDF 1–4): refined Home cards, calendar, search, study page viewer, and animations.",
-    "Distraction Blocker, Social Time, and Notch reliability improvements across native Android services.",
-    "Performance, sync, and layout fixes verified across screens."
+    "Applied the flat navy & blue Light/Dark color system across all app screens and native Android UI.",
+    "Preserved the original Glory orb face, launcher icon, and brand identity unchanged across Light and Dark modes.",
+    "Fixed Android Gradle wrapper compatibility (8.14.3) and cleaned legacy accent tokens."
   ]
 }

@@ -194,7 +194,7 @@ export default function Sidebar({
       {/* Mobile backdrop */}
       {backdrop.shouldRender && (
         <div
-          className={`fixed inset-0 bg-[#223A5E]/38 backdrop-blur-sm z-40 md:hidden transition-opacity duration-260 ${backdrop.isExiting ? "motion-exit-fade" : "motion-overlay"}`}
+          className={`fixed inset-0 bg-black/40 backdrop-blur-sm z-40 md:hidden transition-opacity duration-260 ${backdrop.isExiting ? "motion-exit-fade" : "motion-overlay"}`}
           onClick={onClose}
         />
       )}
@@ -202,7 +202,7 @@ export default function Sidebar({
       {/* Sidebar Drawer / Desktop Rail */}
       <aside
         onMouseLeave={handleSidebarLeave}
-        className={`sidebar fixed left-0 top-0 bottom-0 h-screen max-h-screen h-dvh max-h-dvh flex flex-col py-4 bg-white dark:bg-[#070a14] text-[#52627A] dark:text-muted-foreground border-r border-[#DCE5F0] dark:border-border transition-all duration-200 ease-in-out select-none shadow-none w-[78%] max-w-[300px] px-3.5 ${
+        className={`sidebar fixed left-0 top-0 bottom-0 h-screen max-h-screen h-dvh max-h-dvh flex flex-col py-4 bg-[var(--surface)] text-[var(--text-muted)] border-r border-[var(--border)] transition-all duration-200 ease-in-out select-none shadow-none w-[78%] max-w-[300px] px-3.5 ${
           isTourActive ? "z-[9999]" : "z-50"
         } ${
           isOpen ? "open translate-x-0 !translate-x-0 shadow-none" : "-translate-x-full md:translate-x-0"
@@ -224,7 +224,7 @@ export default function Sidebar({
                 handleNav("today");
               }
             }}
-            className={`flex items-center gap-2.5 cursor-pointer rounded-xl p-1 transition-colors hover:bg-slate-100 dark:hover:bg-white/[0.04] outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF] border-none text-left ${
+            className={`flex items-center gap-2.5 cursor-pointer rounded-xl p-1 transition-colors hover:bg-[var(--surface-muted)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] border-none text-left ${
               isCollapsed ? "md:w-full md:justify-center" : ""
             }`}
             title={isCollapsed ? "Expand sidebar (Focentia)" : "Collapse sidebar (Focentia)"}
@@ -244,7 +244,7 @@ export default function Sidebar({
             </div>
 
             {/* Brand Title (Hidden when collapsed on desktop) */}
-            <span data-ff-brand-title className={`font-bold text-[17px] tracking-tight text-[#0F172A] dark:text-foreground whitespace-nowrap transition-opacity duration-200 block ${
+            <span data-ff-brand-title className={`font-bold text-[17px] tracking-tight text-[var(--text)] whitespace-nowrap transition-opacity duration-200 block ${
               isCollapsed ? "md:hidden" : "md:block"
             }`}>
               Focentia
@@ -258,7 +258,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF] ${
+              className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
                 isCollapsed ? "mx-auto mt-1 mb-1" : ""
               }`}
               aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -272,7 +272,7 @@ export default function Sidebar({
           <button
             type="button"
             onClick={onClose}
-            className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors ml-auto cursor-pointer"
+            className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors ml-auto cursor-pointer"
             aria-label="Close sidebar"
           >
             <X size={18} />
@@ -318,14 +318,14 @@ export default function Sidebar({
                     data-tour={`tour-${item.id}`}
                     id={`nav-${item.id}`}
                     onClick={() => handleNav(item.id)}
-                    className={`sidebar-nav-btn relative flex items-center rounded-xl text-left transition-colors duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF] ${
+                    className={`sidebar-nav-btn relative flex items-center rounded-xl text-left transition-colors duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
                       isCollapsed 
                         ? "md:justify-center md:w-10 md:h-10 md:mx-auto md:px-0 md:min-h-0 md:gap-0" 
                         : "w-full md:w-full md:gap-3 md:px-3 md:min-h-[40px] px-3.5 min-h-[44px]"
                     } ${
                       isActive 
-                        ? "sidebar-nav-btn-active text-[#223A5E] dark:text-foreground font-bold" 
-                        : "text-[#52627A] dark:text-muted-foreground hover:bg-[#E8F1FC] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-foreground"
+                        ? "sidebar-nav-btn-active text-[var(--text)] font-bold" 
+                        : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)]"
                     }`}
                     aria-label={displayLabel}
                   >
@@ -336,13 +336,13 @@ export default function Sidebar({
                         className="sidebar-active-pill absolute inset-0 rounded-xl overflow-hidden pointer-events-none"
                         transition={{ type: "spring", stiffness: 350, damping: 30 }}
                       >
-                        <div className="sidebar-active-pill-bg absolute inset-0 rounded-xl bg-[#E7F0FF] dark:bg-blue-950/40" />
+                        <div className="sidebar-active-pill-bg absolute inset-0 rounded-xl bg-[var(--primary-soft)]" />
                       </motion.div>
                     )}
 
                     <span 
                       className={`sidebar-nav-icon relative z-10 flex items-center justify-center shrink-0 ${
-                        isActive ? "text-[#223A5E] dark:text-blue-300" : "text-[#52627A] dark:text-muted-foreground group-hover:text-[#223A5E] dark:group-hover:text-foreground"
+                        isActive ? "text-[var(--secondary-ink)]" : "text-[var(--text-muted)] group-hover:text-[var(--text)]"
                       }`}
                     >
                       <Icon className={isCollapsed ? "w-[17px] h-[17px]" : "w-[18px] h-[18px]"} strokeWidth={isActive ? 2 : 1.65} />
@@ -353,7 +353,7 @@ export default function Sidebar({
                       isCollapsed ? "md:hidden" : "md:block"
                     }`}>
                       <span className={`sidebar-nav-label text-[13.5px] leading-tight break-words ${
-                        isActive ? "text-[#223A5E] dark:text-foreground font-bold" : "font-medium"
+                        isActive ? "text-[var(--text)] font-bold" : "font-medium"
                       }`}>
                         {displayLabel}
                       </span>
@@ -375,7 +375,7 @@ export default function Sidebar({
                       }}
                       className="hidden md:flex items-center pointer-events-none absolute left-[calc(100%+8px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap select-none"
                     >
-                      <div className="px-3.5 py-1.5 rounded-[16px] bg-white dark:bg-[#1E2638] text-[#0F172A] dark:text-slate-100 text-[13px] font-medium tracking-tight border border-[#DCE5F0] dark:border-white/10 shadow-lg shadow-black/5 dark:shadow-black/40 backdrop-blur-md">
+                      <div className="px-3.5 py-1.5 rounded-[16px] bg-[var(--surface)] text-[var(--text)] text-[13px] font-medium tracking-tight border border-[var(--border)] shadow-lg shadow-black/10 backdrop-blur-md">
                         <motion.span
                           key={displayLabel}
                           initial={{ opacity: 0 }}
@@ -396,7 +396,7 @@ export default function Sidebar({
         {/* ============================================================ */}
         {/* 3. BOTTOM USER PROFILE & SETTINGS AREA                      */}
         {/* ============================================================ */}
-        <div className="mt-auto pt-3 border-t border-[#DCE5F0] dark:border-white/[0.06] relative shrink-0" ref={profileRef}>
+        <div className="mt-auto pt-3 border-t border-[var(--border)] relative shrink-0" ref={profileRef}>
           {/* Profile Dropdown Popover (Box Card Style) */}
           <AnimatePresence>
             {isProfileMenuOpen && (
@@ -405,38 +405,38 @@ export default function Sidebar({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.96 }}
                 transition={{ duration: 0.15 }}
-                className={`absolute z-50 rounded-2xl border border-[#DCE5F0] dark:border-white/10 bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-2xl shadow-none p-2 mb-2 flex flex-col gap-1.5 ${
+                className={`absolute z-50 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none p-2 mb-2 flex flex-col gap-1.5 ${
                   isCollapsed 
                     ? "left-full ml-3 bottom-0 w-64" 
                     : "bottom-full left-0 right-0 w-full"
                 }`}
               >
                 {/* User Info Box Card (Natural Rounded Box) */}
-                <div className="p-2.5 rounded-xl bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/50 dark:border-white/[0.06] flex items-center gap-2.5">
+                <div className="p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center gap-2.5">
                   <div className="relative flex items-center justify-center shrink-0">
                     {effectiveAvatar ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img 
                         src={effectiveAvatar} 
                         alt={userName} 
-                        className="w-8 h-8 rounded-full object-cover ring-1 ring-[#5B8DEF]/40" 
+                        className="w-8 h-8 rounded-full object-cover ring-1 ring-[var(--border)]" 
                       />
                     ) : userName && userName !== "Guest User" && userName !== "গেস্ট ইউজার" ? (
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#223A5E] text-white font-bold text-xs ring-1 ring-[#5B8DEF]/40 uppercase">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs uppercase">
                         {userName[0].toUpperCase()}
                       </div>
                     ) : (
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E8F1FC] dark:bg-blue-950/60 border border-[#D0E1FD] dark:border-blue-900/40 text-[#0F172A] dark:text-blue-300">
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--secondary-soft)] border border-[var(--border)] text-[var(--secondary-ink)]">
                         <ProfileIcon size={16} strokeWidth={2.2} />
                       </div>
                     )}
-                    <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#2E9B73] ring-1.5 ring-white dark:ring-[#070a14]" />
+                    <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[var(--success)] ring-1.5 ring-[var(--surface)]" />
                   </div>
                   <div className="flex flex-col min-w-0 flex-1">
-                    <p className="text-xs font-bold text-[#0F172A] dark:text-foreground truncate leading-tight">
+                    <p className="text-xs font-bold text-[var(--text)] truncate leading-tight">
                       {userName}
                     </p>
-                    <p className="text-[11px] text-[#52627A] dark:text-muted-foreground truncate leading-tight mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] truncate leading-tight mt-0.5">
                       {user?.identifier || (isGuestMode ? (state.lang === 'bn' ? 'গেস্ট অ্যাকাউন্ট' : 'Guest Account') : 'user@focentia.app')}
                     </p>
                   </div>
@@ -447,9 +447,9 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => handleNav("profile")}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#0F172A] dark:text-foreground hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors text-left cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
                   >
-                    <ProfileIcon size={14} className="text-[#5B8DEF]" />
+                    <ProfileIcon size={14} className="text-[var(--secondary-ink)]" />
                     <span>{t.sidebar.myProfile || "View Profile"}</span>
                   </button>
 
@@ -460,9 +460,9 @@ export default function Sidebar({
                         setIsProfileMenuOpen(false);
                         openAuth('login');
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#5B8DEF] hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors text-left cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] transition-colors text-left cursor-pointer"
                     >
-                      <LogIn size={14} className="text-[#5B8DEF]" />
+                      <LogIn size={14} className="text-[var(--secondary-ink)]" />
                       <span>{t.auth.logIn || "Log In"}</span>
                     </button>
                   ) : (
@@ -473,9 +473,9 @@ export default function Sidebar({
                           setIsProfileMenuOpen(false);
                           openAccountSwitcher();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[#0F172A] dark:text-foreground hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
                       >
-                        <Users size={14} className="text-[#5B8DEF]" />
+                        <Users size={14} className="text-[var(--secondary-ink)]" />
                         <span>Switch Account</span>
                       </button>
 
@@ -485,9 +485,9 @@ export default function Sidebar({
                           setIsProfileMenuOpen(false);
                           promptLogout();
                         }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors text-left cursor-pointer"
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
                       >
-                        <LogOut size={14} className="text-rose-500" />
+                        <LogOut size={14} className="text-[var(--danger)]" />
                         <span>{t.auth.logOut || "Log Out"}</span>
                       </button>
                     </>
@@ -504,7 +504,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-              className="flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF] group"
+              className="flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] group"
               aria-label="User Profile Menu"
               title={userName}
             >
@@ -515,27 +515,27 @@ export default function Sidebar({
                   <img 
                     src={effectiveAvatar} 
                     alt={userName} 
-                    className="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/10 group-hover:ring-[#5B8DEF]/60 transition-all shadow-none" 
+                    className="w-9 h-9 rounded-full object-cover ring-1 ring-[var(--border)] group-hover:ring-[var(--secondary)] transition-all shadow-none" 
                   />
                 ) : userName && userName !== "Guest User" && userName !== "গেস্ট ইউজার" ? (
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#223A5E] text-white font-bold text-sm shadow-none ring-1 ring-[#5B8DEF]/30 group-hover:ring-[#5B8DEF]/60 transition-all uppercase">
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-none transition-all uppercase">
                     {userName[0].toUpperCase()}
                   </div>
                 ) : (
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[#E8F1FC] dark:bg-white/[0.06] border border-[#D0E1FD] dark:border-white/[0.08] shadow-none text-[#0F172A] dark:text-blue-300 transition-colors">
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--secondary-soft)] border border-[var(--border)] shadow-none text-[var(--secondary-ink)] transition-colors">
                     <ProfileIcon size={18} strokeWidth={2.2} />
                   </div>
                 )}
                 {/* Active Status Indicator */}
-                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#2E9B73] ring-2 ring-white dark:ring-[#070a14]" />
+                <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[var(--success)] ring-2 ring-[var(--surface)]" />
               </div>
 
               {/* User Name & Subtitle */}
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-sm font-semibold text-[#0F172A] dark:text-foreground leading-tight truncate">
+                <span className="text-sm font-semibold text-[var(--text)] leading-tight truncate">
                   {userName}
                 </span>
-                <span className="text-[11px] text-[#52627A] dark:text-muted-foreground truncate leading-tight mt-0.5">
+                <span className="text-[11px] text-[var(--text-muted)] truncate leading-tight mt-0.5">
                   {userSubtitle}
                 </span>
               </div>
@@ -551,7 +551,7 @@ export default function Sidebar({
                 e.stopPropagation();
                 handleNav("settings");
               }}
-              className="p-2 rounded-xl text-[#52627A] dark:text-muted-foreground hover:text-[#0F172A] dark:hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/[0.04] transition-colors shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF]"
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
               aria-label={t.sidebar.settings || "Settings"}
               title={t.sidebar.settings || "Settings"}
             >
@@ -571,7 +571,7 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                    className="relative flex items-center justify-center w-10 h-10 rounded-xl hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF]"
+                    className="relative flex items-center justify-center w-10 h-10 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
                     aria-label="Profile Menu"
                   >
                     <div className="relative flex items-center justify-center">
@@ -580,18 +580,18 @@ export default function Sidebar({
                         <img 
                           src={effectiveAvatar} 
                           alt={userName} 
-                          className="w-8 h-8 rounded-full object-cover ring-2 ring-[#5B8DEF]/30" 
+                          className="w-8 h-8 rounded-full object-cover ring-2 ring-[var(--border)]" 
                         />
                       ) : userName && userName !== "Guest User" && userName !== "গেস্ট ইউজার" ? (
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#223A5E] text-white font-bold text-xs ring-2 ring-[#5B8DEF]/30 uppercase">
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs uppercase">
                           {userName[0].toUpperCase()}
                         </div>
                       ) : (
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E8F1FC] dark:bg-blue-950/60 border border-[#D0E1FD] dark:border-blue-900/40 text-[#0F172A] dark:text-blue-300">
+                        <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--secondary-soft)] border border-[var(--border)] text-[var(--secondary-ink)]">
                           <ProfileIcon size={16} strokeWidth={2.1} />
                         </div>
                       )}
-                      <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#2E9B73] ring-2 ring-white dark:ring-[#070a14]" />
+                      <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[var(--success)] ring-2 ring-[var(--surface)]" />
                     </div>
                   </button>
 
@@ -610,7 +610,7 @@ export default function Sidebar({
                       }}
                       className="hidden md:flex items-center pointer-events-none absolute left-[calc(100%+8px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap select-none"
                     >
-                      <div className="px-3.5 py-1.5 rounded-[16px] bg-white dark:bg-[#1E2638] text-[#0F172A] dark:text-slate-100 text-[13px] font-medium tracking-tight border border-[#DCE5F0] dark:border-white/10 shadow-lg shadow-black/5 dark:shadow-black/40 backdrop-blur-md">
+                      <div className="px-3.5 py-1.5 rounded-[16px] bg-[var(--surface)] text-[var(--text)] text-[13px] font-medium tracking-tight border border-[var(--border)] shadow-lg shadow-black/10 backdrop-blur-md">
                         <motion.span
                           key={userName}
                           initial={{ opacity: 0 }}
@@ -639,10 +639,10 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => handleNav("settings")}
-                    className={`flex items-center justify-center w-10 h-10 rounded-xl transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5B8DEF] ${
+                    className={`flex items-center justify-center w-10 h-10 rounded-xl transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
                       state.activePage === "settings"
-                        ? "text-[#223A5E] dark:text-blue-300 bg-[#E7F0FF] dark:bg-blue-950/40"
-                        : "text-[#52627A] dark:text-muted-foreground hover:text-[#0F172A] dark:hover:text-foreground hover:bg-slate-100 dark:hover:bg-white/[0.06]"
+                        ? "text-[var(--secondary-ink)] bg-[var(--primary-soft)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]"
                     }`}
                     aria-label={t.sidebar.settings || "Settings"}
                   >
@@ -664,7 +664,7 @@ export default function Sidebar({
                       }}
                       className="hidden md:flex items-center pointer-events-none absolute left-[calc(100%+8px)] top-1/2 -translate-y-1/2 z-50 whitespace-nowrap select-none"
                     >
-                      <div className="px-3.5 py-1.5 rounded-[16px] bg-white dark:bg-[#1E2638] text-[#0F172A] dark:text-slate-100 text-[13px] font-medium tracking-tight border border-[#DCE5F0] dark:border-white/10 shadow-lg shadow-black/5 dark:shadow-black/40 backdrop-blur-md">
+                      <div className="px-3.5 py-1.5 rounded-[16px] bg-[var(--surface)] text-[var(--text)] text-[13px] font-medium tracking-tight border border-[var(--border)] shadow-lg shadow-black/10 backdrop-blur-md">
                         <motion.span
                           key={t.sidebar.settings || "Settings"}
                           initial={{ opacity: 0 }}
@@ -685,16 +685,16 @@ export default function Sidebar({
 
       {/* Logout Confirmation Modal */}
       {logoutAnim.shouldRender && (
-        <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md ${logoutAnim.isExiting ? "motion-exit-fade" : "motion-overlay"}`}>
-          <div className={`relative w-full max-w-sm rounded-3xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#111216] p-6 text-center shadow-none ${logoutAnim.isExiting ? "motion-exit-reveal" : "motion-scale-in"}`}>
-            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 flex items-center justify-center mx-auto mb-4 text-red-500">
+        <div className={`fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-md ${logoutAnim.isExiting ? "motion-exit-fade" : "motion-overlay"}`}>
+          <div className={`relative w-full max-w-sm rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-none ${logoutAnim.isExiting ? "motion-exit-reveal" : "motion-scale-in"}`}>
+            <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center mx-auto mb-4 text-[var(--danger)]">
               <ShieldAlert size={24} />
             </div>
 
-            <h3 className="text-lg font-semibold text-[#111827] dark:text-foreground mb-2">
+            <h3 className="text-lg font-semibold text-[var(--text)] mb-2">
               {t.auth.logOutConfirmTitle || "Confirm Logout"}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-muted-foreground leading-relaxed mb-6">
+            <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-6">
               {t.auth.logOutConfirmDesc || "Are you sure you want to log out?"}
             </p>
 
@@ -702,14 +702,14 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={cancelLogout}
-                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-600 dark:text-muted-foreground hover:bg-slate-100 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-border transition-all cursor-pointer"
+                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer"
               >
                 {t.auth.cancel || "Cancel"}
               </button>
               <button
                 type="button"
                 onClick={confirmLogout}
-                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition-all cursor-pointer shadow-none shadow-red-600/30"
+                className="flex-1 py-2.5 px-4 rounded-xl text-xs font-semibold bg-[var(--danger)] text-white transition-all cursor-pointer shadow-none"
               >
                 {t.auth.logOut || "Log Out"}
               </button>

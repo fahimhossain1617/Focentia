@@ -339,12 +339,12 @@ export default function ProfilePage() {
       {/* ======================================================== */}
       <div className="space-y-2">
         {/* 1. TOP HEADER SECTION (Avatar + Title/Subtitle + Edit Button) */}
-        <div className="flex items-center justify-between flex-wrap gap-3 pb-5 border-b border-[var(--color-border-subtle)]">
+        <div className="flex items-center justify-between flex-wrap gap-3 pb-5 border-b border-[var(--border)]">
           <div className="flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
             {/* Circular Avatar */}
             <div className="relative group shrink-0">
               <div 
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border border-[var(--color-border-subtle)] flex items-center justify-center cursor-pointer transition-all hover:border-blue-500 bg-blue-500/10 text-blue-500"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border border-[var(--border)] flex items-center justify-center cursor-pointer transition-all hover:border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                 onClick={() => fileInputRef.current?.click()}
                 title={isBn ? "প্রোফাইল ছবি পরিবর্তন করুন" : "Change Profile Photo"}
               >
@@ -356,13 +356,13 @@ export default function ProfilePage() {
                     className="w-full h-full object-cover" 
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-blue-500/10">
+                  <div className="w-full h-full flex items-center justify-center bg-[var(--secondary-soft)]">
                     {formData.fullName && !isGuest && /^[A-Za-z\u0980-\u09FF]/.test(formData.fullName.trim()) ? (
-                      <span className="text-lg sm:text-xl font-bold text-[var(--color-text-primary)] uppercase">
+                      <span className="text-lg sm:text-xl font-bold text-[var(--text)] uppercase">
                         {formData.fullName.trim()[0]}
                       </span>
                     ) : (
-                      <UserIcon size={22} strokeWidth={2.2} className="text-[var(--color-text-secondary)]" />
+                      <UserIcon size={22} strokeWidth={2.2} className="text-[var(--text-muted)]" />
                     )}
                   </div>
                 )}
@@ -377,7 +377,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="absolute -bottom-0.5 -right-0.5 p-1 rounded-full bg-blue-600 text-white hover:bg-blue-700 ring-2 ring-[var(--color-background)] transition-all cursor-pointer"
+                className="absolute -bottom-0.5 -right-0.5 p-1 rounded-full bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] ring-2 ring-[var(--background)] transition-all cursor-pointer"
                 title={isBn ? "ছবি পরিবর্তন করুন" : "Change Photo"}
                 aria-label="Change Photo"
               >
@@ -392,7 +392,7 @@ export default function ProfilePage() {
                     e.stopPropagation();
                     setShowRemovePhotoModal(true);
                   }}
-                  className="absolute -top-0.5 -right-0.5 p-1 rounded-full bg-red-600 hover:bg-red-700 text-white ring-2 ring-[var(--color-background)] transition-all cursor-pointer"
+                  className="absolute -top-0.5 -right-0.5 p-1 rounded-full bg-[var(--danger)] hover:opacity-90 text-[var(--on-primary)] ring-2 ring-[var(--background)] transition-all cursor-pointer"
                   title={isBn ? "ছবি মুছুন" : "Remove Photo"}
                   aria-label="Remove Photo"
                 >
@@ -403,10 +403,10 @@ export default function ProfilePage() {
 
             {/* Header Titles */}
             <div className="min-w-0 flex-1">
-              <h3 className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] tracking-tight break-words">
+              <h3 className="text-sm sm:text-base font-semibold text-[var(--text)] tracking-tight break-words">
                 {isBn ? "ব্যক্তিগত তথ্য" : "Personal Information"}
               </h3>
-              <p className="text-xs text-[var(--color-text-secondary)] mt-0.5 line-clamp-1 sm:line-clamp-none">
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1 sm:line-clamp-none">
                 {isBn ? "আপনার ব্যক্তিগত বিবরণ পরিচালনা করুন।" : "Manage your personal details."}
               </p>
             </div>
@@ -419,7 +419,7 @@ export default function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface-hover)] transition-all cursor-pointer "
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer "
                 >
                   <X size={13} />
                   <span>{t.auth.cancel}</span>
@@ -428,7 +428,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={() => handleSaveProfile()}
                   disabled={isSaving}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50"
                 >
                   {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                   <span>{isSaving ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isBn ? "সংরক্ষণ করুন" : "Save")}</span>
@@ -438,7 +438,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-500 dark:text-blue-400 bg-transparent hover:bg-blue-500/10 border border-blue-500/30 hover:border-blue-500/60 transition-all cursor-pointer "
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] hover:border-[var(--secondary)] transition-all cursor-pointer "
               >
                 <Pencil size={12} />
                 <span>
@@ -452,21 +452,21 @@ export default function ProfilePage() {
         {/* ---------------------------------------------------- */}
         {/* 2. LIST ROWS SECTION (Line by Line with Chevron)     */}
         {/* ---------------------------------------------------- */}
-        <form onSubmit={handleSaveProfile} className="divide-y divide-[var(--color-border-subtle)]">
+        <form onSubmit={handleSaveProfile} className="divide-y divide-[var(--border)]">
           
           {/* Row 1: Full Name */}
           <div 
             onClick={() => !isEditing && handleRowClick("fullName")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <UserIcon size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "পূর্ণ নাম" : "Full Name"}
                 </p>
                 {isEditing ? (
@@ -477,17 +477,17 @@ export default function ProfilePage() {
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="e.g. Alex Morgan"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.fullName || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -495,15 +495,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("displayName")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Monitor size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "ইউজারনেম (ঐচ্ছিক)" : "Username (Optional)"}
                 </p>
                 {isEditing ? (
@@ -514,17 +514,17 @@ export default function ProfilePage() {
                     value={formData.displayName}
                     onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                     placeholder="e.g. alexmorgan"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.displayName || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -532,21 +532,21 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("email")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Mail size={18} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-0.5">
-                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">
                     {isBn ? "ইমেল ঠিকানা" : "Email Address"}
                   </p>
                   {isEditing && isEmailVerified && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <CheckCircle2 size={11} className="text-emerald-500" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/20">
+                      <CheckCircle2 size={11} className="text-[var(--success)]" />
                       <span>{isBn ? "যাচাইকৃত" : "Verified"}</span>
                     </span>
                   )}
@@ -558,10 +558,10 @@ export default function ProfilePage() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="you@example.com"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.email || user?.identifier || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                   </p>
                 )}
@@ -570,12 +570,12 @@ export default function ProfilePage() {
             {!isEditing && (
               <div className="flex items-center gap-2 shrink-0">
                 {isEmailVerified && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <CheckCircle2 size={12} className="text-emerald-500" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/20">
+                    <CheckCircle2 size={12} className="text-[var(--success)]" />
                     <span>{isBn ? "যাচাইকৃত" : "Verified"}</span>
                   </span>
                 )}
-                <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all" />
               </div>
             )}
           </div>
@@ -584,21 +584,21 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("phone")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Phone size={18} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-0.5">
-                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                  <p className="text-xs font-medium text-[var(--text-muted)]">
                     {isBn ? "ফোন নম্বর (ঐচ্ছিক)" : "Phone Number (Optional)"}
                   </p>
                   {isEditing && isPhoneVerified && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <CheckCircle2 size={11} className="text-emerald-500" />
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/20">
+                      <CheckCircle2 size={11} className="text-[var(--success)]" />
                       <span>{isBn ? "যাচাইকৃত" : "Verified"}</span>
                     </span>
                   )}
@@ -610,10 +610,10 @@ export default function ProfilePage() {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: sanitizePhone(e.target.value) })}
                     placeholder="+880 1712345678"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {sanitizePhone(formData.phone) || sanitizePhone(user?.phone) || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                   </p>
                 )}
@@ -622,12 +622,12 @@ export default function ProfilePage() {
             {!isEditing && (
               <div className="flex items-center gap-2 shrink-0">
                 {isPhoneVerified && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                    <CheckCircle2 size={12} className="text-emerald-500" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/20">
+                    <CheckCircle2 size={12} className="text-[var(--success)]" />
                     <span>{isBn ? "যাচাইকৃত" : "Verified"}</span>
                   </span>
                 )}
-                <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all" />
               </div>
             )}
           </div>
@@ -636,15 +636,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("dob")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <Calendar size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "জন্ম তারিখ (ঐচ্ছিক)" : "Date of Birth (Optional)"}
                 </p>
                 {isEditing ? (
@@ -658,14 +658,14 @@ export default function ProfilePage() {
                     />
                   </div>
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.dob ? formatDate(formData.dob) : (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -673,15 +673,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("gender")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <GenderIcon className="w-5 h-5" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "লিঙ্গ (ঐচ্ছিক)" : "Gender (Optional)"}
                 </p>
                 {isEditing ? (
@@ -701,14 +701,14 @@ export default function ProfilePage() {
                     />
                   </div>
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.gender || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -716,15 +716,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("country")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <MapPin size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "দেশ / অঞ্চল (ঐচ্ছিক)" : "Country / Region (Optional)"}
                 </p>
                 {isEditing ? (
@@ -734,17 +734,17 @@ export default function ProfilePage() {
                     value={formData.country}
                     onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                     placeholder="e.g. United States"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.country || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -752,15 +752,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("city")}
             className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                 <CityBarsIcon className="w-5 h-5 text-current" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "শহর (ঐচ্ছিক)" : "City (Optional)"}
                 </p>
                 {isEditing ? (
@@ -770,17 +770,17 @@ export default function ProfilePage() {
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     placeholder="e.g. New York"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                     {formData.city || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
             )}
           </div>
 
@@ -788,15 +788,15 @@ export default function ProfilePage() {
           <div 
             onClick={() => !isEditing && handleRowClick("bio")}
             className={`flex items-start justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-              !isEditing ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+              !isEditing ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
             }`}
           >
             <div className="flex items-start gap-3.5 sm:gap-4 flex-1 min-w-0">
-              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400 mt-0.5">
+              <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)] mt-0.5">
                 <UserPlus size={18} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                   {isBn ? "আমার সম্পর্কে / সংক্ষিপ্ত বায়ো (ঐচ্ছিক)" : "About Me / Short Bio (Optional)"}
                 </p>
                 {isEditing ? (
@@ -806,17 +806,17 @@ export default function ProfilePage() {
                     value={formData.bio}
                     onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                     placeholder={isBn ? "নিজের সম্পর্কে সংক্ষেপে কিছু লিখুন..." : "Tell us a little about yourself, your goals, or your focus interests..."}
-                    className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors resize-none"
+                    className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors resize-none"
                   />
                 ) : (
-                  <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] leading-relaxed break-words">
+                  <p className="text-sm sm:text-base font-semibold text-[var(--text)] leading-relaxed break-words">
                     {formData.bio || (isBn ? "এখনো কোনো বায়ো যোগ করা হয়নি। নিজের সম্পর্কে লিখতে এডিটে ক্লিক করুন।" : "No bio added yet. Click Edit to share a short summary about yourself.")}
                   </p>
                 )}
               </div>
             </div>
             {!isEditing && (
-              <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
+              <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
             )}
           </div>
 
@@ -826,14 +826,14 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer "
+                className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer "
               >
                 {t.auth.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isSaving}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
+                className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50"
               >
                 {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                 <span>{isSaving ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isBn ? "পরিবর্তন সংরক্ষণ করুন" : "Save Changes")}</span>
@@ -842,9 +842,9 @@ export default function ProfilePage() {
           )}
 
           {/* Member Since presentation */}
-          <div className="py-4 px-1 flex items-center justify-between text-xs text-[var(--color-text-secondary)] border-t border-[var(--color-border-subtle)] mt-2">
+          <div className="py-4 px-1 flex items-center justify-between text-xs text-[var(--text-muted)] border-t border-[var(--border)] mt-2">
             <span>{isBn ? "যুক্ত হয়েছেন:" : "Member since:"}</span>
-            <span className="font-semibold text-[var(--color-text-primary)]">
+            <span className="font-semibold text-[var(--text)]">
               {user?.createdAt ? formatDate(user.createdAt) : (isBn ? "১ অক্টোবর ২০২৬" : "1 October 2026")}
             </span>
           </div>

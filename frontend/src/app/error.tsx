@@ -88,30 +88,17 @@ export default function Error({
   };
 
   return (
-    <div className="min-h-screen bg-[#08090C] text-[#F8FAFC] flex flex-col items-center justify-center p-4 selection:bg-[#2563EB] selection:text-[#FFFFFF]">
-      <div 
-        className="pointer-events-none fixed top-0 left-0 right-0 h-[480px] bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(220,38,38,0.15)_0%,rgba(8,9,12,0)_75%)] z-0" 
-        aria-hidden="true" 
-      />
-      
-      <div className="relative z-10 max-w-md w-full p-8 rounded-3xl border shadow-none flex flex-col items-center text-center"
-        style={{
-          background: "rgba(13, 20, 38, 0.84)",
-          borderColor: "rgba(220, 38, 38, 0.22)",
-          boxShadow: "none",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)"
-        }}
-      >
-        <div className="w-14 h-14 bg-red-500/10 rounded-2xl flex items-center justify-center mb-6 border border-red-500/20 shadow-none">
-          <AlertTriangle className="w-7 h-7 text-red-400" />
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text)] flex flex-col items-center justify-center p-4 selection:bg-[var(--primary)] selection:text-[var(--on-primary)]">
+      <div className="relative z-10 max-w-md w-full p-8 rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-none flex flex-col items-center text-center">
+        <div className="w-14 h-14 bg-[var(--danger)]/10 rounded-2xl flex items-center justify-center mb-6 border border-[var(--danger)]/20 shadow-none">
+          <AlertTriangle className="w-7 h-7 text-[var(--danger)]" />
         </div>
         
-        <h1 className="text-2xl font-bold tracking-tight mb-2 text-white">
+        <h1 className="text-2xl font-bold tracking-tight mb-2 text-[var(--text)]">
           {isBn ? "একটি অপ্রত্যাশিত সমস্যা হয়েছে" : "Something went wrong"}
         </h1>
         
-        <p className="text-sm text-zinc-400 mb-8 leading-relaxed">
+        <p className="text-sm text-[var(--text-muted)] mb-8 leading-relaxed">
           {isBn
             ? "আমরা একটি অপ্রত্যাশিত ত্রুটির সম্মুখীন হয়েছি। চিন্তা করবেন না, আপনার ডেটা সুরক্ষিত আছে। পেজটি পুনরায় লোড করতে পারেন।"
             : "We encountered an unexpected error. Don't worry, your data is safe. You can try refreshing the page or returning home."}
@@ -120,11 +107,7 @@ export default function Error({
         <div className="flex flex-col sm:flex-row gap-3 w-full">
           <button
             onClick={handleTryAgain}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-white border transition-all cursor-pointer shadow-none hover:bg-white/5 "
-            style={{
-              background: "rgba(255, 255, 255, 0.04)",
-              borderColor: "rgba(255, 255, 255, 0.14)",
-            }}
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer shadow-none hover:border-[var(--secondary)]"
           >
             <RefreshCcw size={16} />
             <span>{isBn ? "পুনরায় চেষ্টা করুন" : "Try again"}</span>
@@ -132,8 +115,7 @@ export default function Error({
           
           <button
             onClick={handleReloadApp}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white transition-all hover:opacity-95 cursor-pointer"
-            style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer"
           >
             <Home size={16} />
             <span>{isBn ? "অ্যাপ রিলোড করুন" : "Reload App"}</span>

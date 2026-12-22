@@ -31,9 +31,9 @@ export default function PlannerSkeleton() {
       </div>
 
       {/* 3. Monthly Calendar Grid */}
-      <div className="planner-calendar overflow-hidden flex flex-col mb-8 rounded-2xl border" style={{ background: "var(--color-bg-card)", borderColor: "var(--color-border-subtle)" }}>
+      <div className="planner-calendar overflow-hidden flex flex-col mb-8 rounded-2xl border" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
         {/* Weekday Headers */}
-        <div className="planner-weekdays grid grid-cols-7 p-2 sm:p-4 gap-1 sm:gap-2 border-b" style={{ borderColor: "var(--color-border-subtle)" }}>
+        <div className="planner-weekdays grid grid-cols-7 p-2 sm:p-4 gap-1 sm:gap-2 border-b" style={{ borderColor: "var(--border)" }}>
           {["SAT", "SUN", "MON", "TUE", "WED", "THU", "FRI"].map((day, idx) => (
             <div key={idx} className="text-center flex justify-center">
               <Skeleton variant="rounded" className="h-6 w-12 sm:w-16 rounded-full" />
@@ -47,7 +47,7 @@ export default function PlannerSkeleton() {
             <div
               key={i}
               className="min-h-[56px] sm:min-h-[90px] md:min-h-[115px] p-1.5 sm:p-2.5 flex flex-col justify-between sm:justify-start gap-1"
-              style={{ background: "var(--color-bg-card)" }}
+              style={{ background: "var(--surface)" }}
             >
               <div className="flex items-center justify-between">
                 <Skeleton variant="circle" className="w-5 h-5 sm:w-6 sm:h-6" />

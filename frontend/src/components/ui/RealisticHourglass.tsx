@@ -43,7 +43,7 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
 
   // Initialize falling particles pool
   useEffect(() => {
-    const colors = ["#FEF3C7", "#FDE68A", "#F59E0B", "#FCD34D", "#D97706"];
+    const colors = ["#F59E0B", "#D99A32"];
     const particles: Particle[] = [];
     for (let i = 0; i < 35; i++) {
       particles.push({
@@ -122,15 +122,10 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
       };
 
       // ==========================================
-      // 3. GLASS INTERIOR AMBIENT BLUE/SAPPHIRE CAUSTICS
+      // 3. GLASS INTERIOR AMBIENT BLUE TINT (Flat solid)
       // ==========================================
       ctx.save();
-      const glassBgGrad = ctx.createRadialGradient(cx, neckY, 4, cx, neckY, 48);
-      glassBgGrad.addColorStop(0, "rgba(59, 130, 246, 0.14)");
-      glassBgGrad.addColorStop(0.6, "rgba(30, 58, 138, 0.06)");
-      glassBgGrad.addColorStop(1, "rgba(15, 23, 42, 0.02)");
-
-      ctx.fillStyle = glassBgGrad;
+      ctx.fillStyle = "rgba(74, 108, 155, 0.08)";
       ctx.fill(getTopChamberPath());
       ctx.fill(getBottomChamberPath());
       ctx.restore();
@@ -146,14 +141,8 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         ctx.save();
         ctx.clip(getTopChamberPath());
 
-        // Rich Golden Sand Body
-        const sandGrad = ctx.createLinearGradient(0, topSandY, 0, neckY);
-        sandGrad.addColorStop(0, "#FDE68A");
-        sandGrad.addColorStop(0.25, "#F59E0B");
-        sandGrad.addColorStop(0.7, "#D97706");
-        sandGrad.addColorStop(1, "#B45309");
-
-        ctx.fillStyle = sandGrad;
+        // Solid Sand Body
+        ctx.fillStyle = "#D99A32";
         ctx.beginPath();
         ctx.moveTo(cx - 34, topSandY);
 
@@ -169,13 +158,13 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         ctx.save();
         ctx.beginPath();
         ctx.ellipse(cx, topSandY, 22 * Math.max(0.2, 1 - topEmptyPercent * 0.7), 2.8, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 245, 210, 0.4)";
+        ctx.fillStyle = "rgba(245, 158, 11, 0.45)";
         ctx.fill();
 
         // Crater shadow in center of top funnel
         ctx.beginPath();
         ctx.ellipse(cx, topSandY + funnelDip * 0.6, 5.5, 2.2, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(146, 64, 14, 0.45)";
+        ctx.fillStyle = "rgba(17, 24, 39, 0.22)";
         ctx.fill();
         ctx.restore();
 
@@ -194,13 +183,7 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         ctx.save();
         ctx.clip(getBottomChamberPath());
 
-        const bSandGrad = ctx.createLinearGradient(0, moundPeakY, 0, 132);
-        bSandGrad.addColorStop(0, "#FEF3C7");
-        bSandGrad.addColorStop(0.2, "#FBBF24");
-        bSandGrad.addColorStop(0.65, "#D97706");
-        bSandGrad.addColorStop(1, "#92400E");
-
-        ctx.fillStyle = bSandGrad;
+        ctx.fillStyle = "#D99A32";
         ctx.beginPath();
         ctx.moveTo(cx - 34, 134);
 
@@ -216,26 +199,21 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         // Highlight crest on peak
         ctx.beginPath();
         ctx.ellipse(cx, moundPeakY + 1.2, 4.2, 1.6, 0, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 250, 220, 0.6)";
+        ctx.fillStyle = "rgba(245, 158, 11, 0.5)";
         ctx.fill();
 
         ctx.restore();
       }
 
       // ==========================================
-      // 6. REALISTIC FALLING SAND STREAM & PARTICLES
+      // 6. FALLING SAND STREAM & PARTICLES
       // ==========================================
       if (isRunning && p < 0.995) {
         ctx.save();
         const streamEnd = Math.max(neckY + 4, moundPeakY);
 
         // Central Falling Stream Core
-        const streamGrad = ctx.createLinearGradient(0, neckY, 0, streamEnd);
-        streamGrad.addColorStop(0, "#FEF3C7");
-        streamGrad.addColorStop(0.5, "#F59E0B");
-        streamGrad.addColorStop(1, "#FDE68A");
-
-        ctx.strokeStyle = streamGrad;
+        ctx.strokeStyle = "#F59E0B";
         ctx.lineWidth = 1.6;
         ctx.lineCap = "round";
         ctx.beginPath();
@@ -243,8 +221,8 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         ctx.lineTo(cx, streamEnd);
         ctx.stroke();
 
-        // Outer stream soft glow
-        ctx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+        // Outer stream soft highlight
+        ctx.strokeStyle = "rgba(217, 154, 50, 0.35)";
         ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(cx, neckY);
@@ -271,7 +249,7 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
                 size: 0.7 + Math.random() * 0.7,
                 life: 0,
                 maxLife: 10 + Math.random() * 8,
-                color: Math.random() > 0.5 ? "#FFFBEB" : "#FBBF24",
+                color: Math.random() > 0.5 ? "#F59E0B" : "#D99A32",
               });
             }
           }
@@ -317,15 +295,15 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         ctx.closePath();
       };
 
-      // Glass Edge Refraction / Caustic Border
+      // Glass Edge Border
       drawFullGlassOutline();
-      ctx.strokeStyle = "rgba(147, 197, 253, 0.4)";
+      ctx.strokeStyle = "rgba(138, 174, 224, 0.45)";
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
       // Subtle outer glass shadow
       drawFullGlassOutline();
-      ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
+      ctx.strokeStyle = "rgba(17, 24, 39, 0.35)";
       ctx.lineWidth = 0.8;
       ctx.stroke();
 
@@ -351,14 +329,14 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
       ctx.beginPath();
       ctx.moveTo(cx + 20, 28);
       ctx.bezierCurveTo(cx + 26, 40, cx + 24, 52, cx + 8, neckY - 10);
-      ctx.strokeStyle = "rgba(96, 165, 250, 0.45)";
+      ctx.strokeStyle = "rgba(74, 108, 155, 0.45)";
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
       ctx.beginPath();
       ctx.moveTo(cx + 8, neckY + 10);
       ctx.bezierCurveTo(cx + 24, 104, cx + 26, 116, cx + 20, 128);
-      ctx.strokeStyle = "rgba(96, 165, 250, 0.45)";
+      ctx.strokeStyle = "rgba(74, 108, 155, 0.45)";
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
@@ -370,8 +348,7 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
       ctx.restore();
 
       // ==========================================
-      // 8. PREMIUM OBSIDIAN/NAVY-SLATE END CAPS (Top & Bottom)
-      // Matches Focus Forge dark navy/blue glass theme!
+      // 8. NAVY END CAPS (Flat solid colors)
       // ==========================================
       const drawPlate = (py: number, isBottom: boolean) => {
         ctx.save();
@@ -379,28 +356,20 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         const pHeight = 9.5;
         const px = cx - pWidth / 2;
 
-        // Luxury Dark Obsidian/Sapphire Slate Gradient
-        const plateGrad = ctx.createLinearGradient(px, 0, px + pWidth, 0);
-        plateGrad.addColorStop(0, "#0B1322");
-        plateGrad.addColorStop(0.2, "#14223A");
-        plateGrad.addColorStop(0.5, "#223961");
-        plateGrad.addColorStop(0.8, "#14223A");
-        plateGrad.addColorStop(1, "#0B1322");
-
         // Main beveled rounded plate
-        ctx.fillStyle = plateGrad;
+        ctx.fillStyle = "#223A5E";
         ctx.beginPath();
         ctx.roundRect(px, py, pWidth, pHeight, 4.5);
         ctx.fill();
 
         // Border stroke matching theme
-        ctx.strokeStyle = "rgba(59, 130, 246, 0.35)";
+        ctx.strokeStyle = "rgba(138, 174, 224, 0.4)";
         ctx.lineWidth = 0.8;
         ctx.stroke();
 
         // Top highlight reflection line on plate
         const edgeY = isBottom ? py + 1.2 : py + 1.5;
-        ctx.strokeStyle = "rgba(147, 197, 253, 0.65)";
+        ctx.strokeStyle = "rgba(138, 174, 224, 0.65)";
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(px + 6, edgeY);
@@ -411,13 +380,13 @@ export const RealisticHourglass: React.FC<RealisticHourglassProps> = ({
         const innerW = 48;
         const innerH = 3.5;
         const innerY = isBottom ? py - innerH + 1 : py + pHeight - 1;
-        ctx.fillStyle = "#070C16";
+        ctx.fillStyle = "#0F1729";
         ctx.beginPath();
         ctx.roundRect(cx - innerW / 2, innerY, innerW, innerH, 1.5);
         ctx.fill();
 
         // Inner holding ring border
-        ctx.strokeStyle = "rgba(59, 130, 246, 0.25)";
+        ctx.strokeStyle = "rgba(138, 174, 224, 0.3)";
         ctx.lineWidth = 0.6;
         ctx.stroke();
 

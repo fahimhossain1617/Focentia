@@ -219,12 +219,12 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploadingImage}
-            className="flex items-center justify-center w-8 h-8 rounded-xl border border-[#D0E1FD] dark:border-blue-500/30 bg-[#EBF3FE] dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-300 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/30 hover:border-[#5B8DEF] transition-all cursor-pointer disabled:opacity-50 shadow-none shrink-0"
+            className="flex items-center justify-center w-8 h-8 rounded-xl border border-[var(--border)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer disabled:opacity-50 shadow-none shrink-0"
             title={t.diary?.addImage || "Add Image"}
             aria-label="Add Image"
           >
             {isUploadingImage ? (
-              <Loader2 size={15} className="animate-spin text-[#5B8DEF]" />
+              <Loader2 size={15} className="animate-spin text-[var(--secondary)]" />
             ) : (
               <ImagePlus size={15} />
             )}
@@ -237,15 +237,15 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             className="hidden"
           />
 
-          {/* Typography Style Pills - Fully visible on mobile, tablet & desktop */}
-          <div className="flex items-center gap-0.5 sm:gap-1 p-0.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/5 text-[11px] sm:text-xs">
+          {/* Typography Style Pills - Segmented switch */}
+          <div className="flex items-center gap-0.5 sm:gap-1 p-0.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--border)] text-[11px] sm:text-xs">
             <button
               type="button"
               onClick={() => setWritingStyle("clean")}
               className={`px-2 py-1 rounded-lg transition-all ${
                 writingStyle === "clean"
-                  ? "bg-white dark:bg-zinc-800 text-blue-500 font-semibold shadow-none"
-                  : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-none"
+                  : "text-[var(--text)] hover:text-[var(--secondary-ink)]"
               }`}
             >
               {t.diary?.styleClean || "Clean"}
@@ -255,8 +255,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
               onClick={() => setWritingStyle("classic")}
               className={`px-2 py-1 rounded-lg transition-all ${
                 writingStyle === "classic"
-                  ? "bg-white dark:bg-zinc-800 text-blue-500 font-semibold shadow-none font-serif"
-                  : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-none font-serif"
+                  : "text-[var(--text)] hover:text-[var(--secondary-ink)]"
               }`}
             >
               {t.diary?.styleClassic || "Classic"}
@@ -266,8 +266,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
               onClick={() => setWritingStyle("handwritten")}
               className={`px-2 py-1 rounded-lg transition-all ${
                 writingStyle === "handwritten"
-                  ? "bg-white dark:bg-zinc-800 text-blue-500 font-semibold shadow-none"
-                  : "text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] font-semibold shadow-none"
+                  : "text-[var(--text)] hover:text-[var(--secondary-ink)]"
               }`}
             >
               <span className="italic">{t.diary?.styleHandwritten || "Handwritten"}</span>
@@ -282,7 +282,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             <button
               type="button"
               onClick={handleTrimExcessiveLines}
-              className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 border border-amber-500/20 transition-all cursor-pointer shadow-none"
+              className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-[var(--surface-muted)] text-[var(--warning)] border border-[var(--border)] transition-all cursor-pointer shadow-none"
               title={t.diary?.trimExtraLines || "Trim empty lines"}
             >
               <Eraser size={12} />
@@ -292,7 +292,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
 
           {/* Status Indicator */}
           <div className="flex items-center gap-1 font-medium transition-colors select-none text-[11px] sm:text-xs">
-            <span className="flex items-center gap-1 text-emerald-500 dark:text-emerald-400">
+            <span className="flex items-center gap-1 text-[var(--success)]">
               <Check size={12} />
               <span>{t.diary?.saved || "Saved"}</span>
             </span>
@@ -329,7 +329,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
 
                   {/* Floating Size Selector & Remove Button Overlay */}
                   <div className="absolute top-2 right-2 flex flex-wrap justify-end items-center gap-1 p-1 bg-black/80 backdrop-blur-md rounded-lg shadow-none opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity z-10 border border-white/10 max-w-[calc(100%-16px)]">
-                    <span className="text-[10px] text-zinc-400 font-mono px-1 select-none hidden xs:inline shrink-0">
+                    <span className="text-[10px] text-[var(--text-muted)] font-mono px-1 select-none hidden xs:inline shrink-0">
                       {t.diary?.imageSize || "Size"}:
                     </span>
                     <button
@@ -337,8 +337,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
                       onClick={() => handleUpdateImageSize(img.id, "small")}
                       className={`px-1.5 xs:px-2 py-0.5 rounded text-[10px] xs:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                         img.size === "small"
-                          ? "bg-blue-600 text-white shadow-none"
-                          : "text-zinc-300 hover:text-white hover:bg-white/10"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                          : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                       }`}
                       title={t.diary?.small || "Small (25%)"}
                     >
@@ -349,8 +349,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
                       onClick={() => handleUpdateImageSize(img.id, "medium")}
                       className={`px-1.5 xs:px-2 py-0.5 rounded text-[10px] xs:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                         img.size === "medium" || !img.size
-                          ? "bg-blue-600 text-white shadow-none"
-                          : "text-zinc-300 hover:text-white hover:bg-white/10"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                          : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                       }`}
                       title={t.diary?.medium || "Medium (50%)"}
                     >
@@ -361,8 +361,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
                       onClick={() => handleUpdateImageSize(img.id, "large")}
                       className={`px-1.5 xs:px-2 py-0.5 rounded text-[10px] xs:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                         img.size === "large"
-                          ? "bg-blue-600 text-white shadow-none"
-                          : "text-zinc-300 hover:text-white hover:bg-white/10"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                          : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                       }`}
                       title={t.diary?.large || "Large (75%)"}
                     >
@@ -373,8 +373,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
                       onClick={() => handleUpdateImageSize(img.id, "full")}
                       className={`px-1.5 xs:px-2 py-0.5 rounded text-[10px] xs:text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
                         img.size === "full"
-                          ? "bg-blue-600 text-white shadow-none"
-                          : "text-zinc-300 hover:text-white hover:bg-white/10"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                          : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                       }`}
                       title={t.diary?.full || "Full (100%)"}
                     >
@@ -384,7 +384,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
                     <button
                       type="button"
                       onClick={() => handleDeleteImage(img.id)}
-                      className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/20 transition-colors cursor-pointer shrink-0"
+                      className="p-1 rounded text-[var(--danger)] hover:bg-[var(--danger)]/15 transition-colors cursor-pointer shrink-0"
                       title={t.diary?.removeImage || "Delete image"}
                     >
                       <Trash2 size={13} />

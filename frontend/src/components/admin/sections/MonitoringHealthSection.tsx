@@ -40,17 +40,17 @@ export function MonitoringHealthSection() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Monitoring Health & Ingestion Pipeline
           </h1>
-          <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             Client telemetry ingestion pipeline reliability, delivery success rates, and storage consumption.
           </p>
         </div>
         <button
           type="button"
           onClick={fetchMonitoringHealth}
-          className="p-2 rounded-xl border border-[#DCE5F0] dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+          className="p-2 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
           title="Refresh health data"
         >
           <RefreshCw size={15} />
@@ -68,47 +68,47 @@ export function MonitoringHealthSection() {
       {data && !loading && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10">
-              <span className="text-xs text-[#52627A] dark:text-muted-foreground">Pipeline Status</span>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-1.5 capitalize">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+              <span className="text-xs text-[var(--text-muted)]">Pipeline Status</span>
+              <p className="text-2xl font-bold text-[var(--success)] mt-0.5 flex items-center gap-1.5 capitalize">
                 <CheckCircle2 size={20} />
                 <span>{data.telemetryIngestStatus}</span>
               </p>
-              <span className="text-[11px] text-slate-400">Endpoint /api/telemetry/ingest</span>
+              <span className="text-[11px] text-[var(--text-muted)]">Endpoint /api/telemetry/ingest</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10">
-              <span className="text-xs text-[#52627A] dark:text-muted-foreground">Events (Last 24h)</span>
-              <p className="text-2xl font-bold text-[#111827] dark:text-foreground mt-0.5 font-mono">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+              <span className="text-xs text-[var(--text-muted)]">Events (Last 24h)</span>
+              <p className="text-2xl font-bold text-[var(--text)] mt-0.5 font-mono">
                 {data.ingestedLast24h.toLocaleString()}
               </p>
-              <span className="text-[11px] text-slate-400">{data.droppedLast24h} dropped / throttled</span>
+              <span className="text-[11px] text-[var(--text-muted)]">{data.droppedLast24h} dropped / throttled</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10">
-              <span className="text-xs text-[#52627A] dark:text-muted-foreground">Ingest Error Rate</span>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-0.5 font-mono">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+              <span className="text-xs text-[var(--text-muted)]">Ingest Error Rate</span>
+              <p className="text-2xl font-bold text-[var(--secondary-ink)] mt-0.5 font-mono">
                 {data.ingestErrorRatePercent}%
               </p>
-              <span className="text-[11px] text-slate-400">Target: &lt; 0.5%</span>
+              <span className="text-[11px] text-[var(--text-muted)]">Target: &lt; 0.5%</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10">
-              <span className="text-xs text-[#52627A] dark:text-muted-foreground">Storage Usage</span>
-              <p className="text-2xl font-bold text-[#111827] dark:text-foreground mt-0.5 font-mono">
+            <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+              <span className="text-xs text-[var(--text-muted)]">Storage Usage</span>
+              <p className="text-2xl font-bold text-[var(--text)] mt-0.5 font-mono">
                 {data.storageUsageMb} MB
               </p>
-              <span className="text-[11px] text-slate-400">Telemetry logs storage</span>
+              <span className="text-[11px] text-[var(--text-muted)]">Telemetry logs storage</span>
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10">
-            <h3 className="text-xs font-bold text-[#111827] dark:text-foreground uppercase tracking-wider mb-2">
+          <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)]">
+            <h3 className="text-xs font-bold text-[var(--text)] uppercase tracking-wider mb-2">
               Ingestion Timestamp Verification
             </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               Last successful payload ingested at:{" "}
-              <strong className="text-slate-900 dark:text-white">
+              <strong className="text-[var(--text)]">
                 {data.lastSuccessfulIngestionAt ? new Date(data.lastSuccessfulIngestionAt).toLocaleString() : "Never observed"}
               </strong>
             </p>

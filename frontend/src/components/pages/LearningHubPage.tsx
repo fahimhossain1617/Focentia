@@ -22,7 +22,9 @@ import {
   Image as ImageIcon,
   FileText
 } from "lucide-react";
-import GlassSearch, { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import { type GlassSearchSuggestion } from "../ui/GlassSearch";
+import ActionSearchRow from "../ui/ActionSearchRow";
+import MultiFileLoadingOverlay from "../ui/MultiFileLoadingOverlay";
 import { matchesSearchQuery } from "../../lib/search/searchMatch";
 import {
   topicAttachmentService,
@@ -143,6 +145,8 @@ export default function LearningHubPage() {
   const attachGalleryInputRef = useRef<HTMLInputElement>(null);
   const attachFileInputRef = useRef<HTMLInputElement>(null);
   const pendingAttachFieldRef = useRef<TopicAttachmentField>("weak");
+  const [attachProgress, setAttachProgress] = useState<{ current: number; total: number } | null>(null);
+  const isAttachingRef = useRef(false);
 
   const [isViewAllLogsOpen, setIsViewAllLogsOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'folder' | 'log'; id: string } | null>(null);
@@ -295,19 +299,45 @@ export default function LearningHubPage() {
   };
 
   const handleAttachGallery = async () => {
+    if (isAttachingRef.current) return;
     const field = attachSheetField || "weak";
     pendingAttachFieldRef.current = field;
-    setAttachSheetField(null);
     if (isNativePlatform()) {
-      const outcome = await pickGalleryPhotosNative();
-      if (outcome.status === "ok") {
-        appendDraftAttachments(
-          field,
-          outcome.blobs.map((b, i) => ({ blob: b, name: `image_${i + 1}.jpg`, type: "image/jpeg" }))
-        );
+      isAttachingRef.current = true;
+      try {
+        const outcome = await pickGalleryPhotosNative({
+          onFilesSelected: (total) => {
+            setAttachSheetField(null);
+            setAttachProgress({ current: 1, total });
+          },
+          onProgress: (current, total) => {
+            setAttachProgress({ current, total });
+          },
+        });
+        setAttachSheetField(null);
+        if (outcome.status === "ok") {
+          appendDraftAttachments(
+            field,
+            outcome.blobs.map((b, i) => ({ blob: b, name: `image_${i + 1}.jpg`, type: "image/jpeg" }))
+          );
+          if (outcome.failedCount && outcome.failedCount > 0) {
+            showToast(
+              state.lang === "bn"
+                ? `${outcome.failedCount}টি ছবি যোগ করা যায়নি।`
+                : `${outcome.failedCount} ${outcome.failedCount === 1 ? "image" : "images"} could not be added.`,
+              "error"
+            );
+          }
+        } else if (outcome.status === "error") {
+          showToast(outcome.message, "error");
+        }
+      } finally {
+        setAttachProgress(null);
+        isAttachingRef.current = false;
       }
       return;
     }
+    setAttachSheetField(null);
     attachGalleryInputRef.current?.click();
   };
 
@@ -359,7 +389,7 @@ export default function LearningHubPage() {
         angle: 60,
         spread: 60,
         origin: { x: 0, y: 0.65 },
-        colors: ["#3B82F6", "#60A5FA", "#38BDF8", "#FFD700", "#10B981", "#EC4899", "#8B5CF6"],
+        colors: ["#223A5E", "#3A67B0", "#4A6C9B", "#8AAEE0", "#D2E0F2"],
         zIndex: 10001,
       });
 
@@ -368,7 +398,7 @@ export default function LearningHubPage() {
         angle: 120,
         spread: 60,
         origin: { x: 1, y: 0.65 },
-        colors: ["#3B82F6", "#60A5FA", "#38BDF8", "#FFD700", "#10B981", "#EC4899", "#8B5CF6"],
+        colors: ["#223A5E", "#3A67B0", "#4A6C9B", "#8AAEE0", "#D2E0F2"],
         zIndex: 10001,
       });
 
@@ -377,7 +407,7 @@ export default function LearningHubPage() {
           particleCount: 70,
           spread: 100,
           origin: { x: 0.5, y: 0.5 },
-          colors: ["#3B82F6", "#60A5FA", "#FFD700", "#FFFFFF", "#38BDF8"],
+          colors: ["#223A5E", "#3A67B0", "#4A6C9B", "#8AAEE0", "#FFFFFF"],
           zIndex: 10001,
         });
       }, 180);
@@ -616,8 +646,8 @@ export default function LearningHubPage() {
       {/* ───────────────────────────────────────────────────────────── */}
       {!selectedFolderId && (
         <div className="flex flex-col gap-5">
-          {/* Header Row: Title + Search Bar + New Skill Button */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-1">
+          {/* Header Row: Title + Shared left-aligned ActionSearchRow */}
+          <div className="flex flex-col gap-3.5 mb-1">
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
                 <span>{t.learningHub.title}</span>
@@ -627,51 +657,40 @@ export default function LearningHubPage() {
               </p>
             </div>
 
-            {/* Actions: Roadmap, New Skill, and GlassSearch on right */}
-            <div className="flex items-center justify-end gap-2.5 shrink-0">
-              {/* AI Roadmaps Access Button */}
-              {roadmaps.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveRoadmapModal(roadmaps[0]);
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[#1E3E7B] dark:text-blue-400 bg-[#E7F0FF] hover:bg-[#D8E7FF] dark:bg-blue-500/10 dark:hover:bg-blue-500/20 border border-[#1E3E7B]/15 dark:border-blue-500/25 shadow-none transition-colors cursor-pointer shrink-0"
-                  title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmaps"}
-                >
-                  <Layers className="w-4 h-4 shrink-0" />
-                  <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[#1E3E7B]/10 dark:bg-blue-500/15">
-                    {roadmaps.length}
-                  </span>
-                </button>
-              )}
-
-              {/* New Skill Button */}
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 px-4 sm:px-4.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 shadow-none transition-colors cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
-                <span>{t.learningHub.newSkillBtn}</span>
-              </button>
-
-              <GlassSearch
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder={t.learningHub.searchPlaceholder}
-                lang={state.lang === "bn" ? "bn" : "en"}
-                suggestions={learningSuggestions}
-                onSelect={(item) => setSelectedFolderId(item.data)}
-              />
-            </div>
+            <ActionSearchRow
+              actionLabel={t.learningHub.newSkillBtn}
+              onAction={() => setIsCreateModalOpen(true)}
+              searchValue={searchQuery}
+              onSearchChange={setSearchQuery}
+              searchPlaceholder={t.learningHub.searchPlaceholder}
+              lang={state.lang === "bn" ? "bn" : "en"}
+              suggestions={learningSuggestions}
+              onSelectSuggestion={(item) => setSelectedFolderId(item.data)}
+              trailingSlot={
+                roadmaps.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveRoadmapModal(roadmaps[0]);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--border)] shadow-none transition-colors cursor-pointer shrink-0"
+                    title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmaps"}
+                  >
+                    <Layers className="w-4 h-4 shrink-0" />
+                    <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-[var(--surface)] text-[var(--secondary-ink)]">
+                      {roadmaps.length}
+                    </span>
+                  </button>
+                ) : undefined
+              }
+            />
           </div>
 
           {/* Cards Grid or Empty State */}
           {state.learningFolders.length === 0 ? (
             <div className="py-16 sm:py-20 px-4 min-h-[320px] flex flex-col items-center justify-center text-center">
-              <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-500 flex items-center justify-center mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] text-[var(--secondary-ink)] flex items-center justify-center mb-4">
                 <Clock className="w-8 h-8" />
               </div>
               <h2 className="text-base sm:text-lg font-semibold text-foreground mb-1">
@@ -696,7 +715,7 @@ export default function LearningHubPage() {
               </p>
               <button
                 onClick={() => setSearchQuery("")}
-                className="text-xs text-blue-500 hover:underline mt-2 cursor-pointer"
+                className="text-xs text-[var(--secondary-ink)] hover:underline mt-2 cursor-pointer"
               >
                 {state.lang === "bn" ? "সার্চ ফিল্টার মুছুন" : "Clear search"}
               </button>
@@ -719,7 +738,7 @@ export default function LearningHubPage() {
                   <div
                     key={folder.id}
                     onClick={() => setSelectedFolderId(folder.id)}
-                    className="relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-none bg-white dark:bg-[#111827] border-slate-200 dark:border-white/[0.08] hover:border-slate-300/80 dark:hover:border-white/15"
+                    className="relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-none bg-[var(--surface)] border-[var(--border)] hover:border-[var(--secondary)]"
                   >
                     {/* Top Row: Topic Name & Creation Date (Left) | Delete & Streak (Right) */}
                     <div>
@@ -734,7 +753,7 @@ export default function LearningHubPage() {
                               {folder.name}
                             </h3>
                             {folder.completed && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 shrink-0">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--success)] border border-[var(--success)] shrink-0">
                                 <CheckCircle2 className="w-3 h-3" />
                                 <span>{t.learningHub.completed}</span>
                               </span>
@@ -743,7 +762,7 @@ export default function LearningHubPage() {
                           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 flex-wrap">
                             <span>{new Date(folder.createdAt).toLocaleDateString()}</span>
                             {stats.gapDays >= 2 && (
-                              <span className="text-amber-500/90 dark:text-amber-400/90 font-normal text-[11px]">
+                              <span className="text-[var(--warning)] font-normal text-[11px]">
                                 • {stats.gapDays} {t.learningHub.days} {t.learningHub.inactivityGap}
                               </span>
                             )}
@@ -756,7 +775,7 @@ export default function LearningHubPage() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           {stats.streak > 0 && (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-500">
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--warning)]">
                               <Flame className="w-3.5 h-3.5" />
                               <span>
                                 {stats.streak} {t.learningHub.days}
@@ -771,7 +790,7 @@ export default function LearningHubPage() {
                               setDeleteTarget({ type: 'folder', id: folder.id });
                             }}
                             title={t.learningHub.deleteFolder}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -794,7 +813,7 @@ export default function LearningHubPage() {
                           <span className="text-muted-foreground text-[11px] block">
                             {state.lang === "bn" ? "সেলফ লার্নিং" : "Self Learning"}
                           </span>
-                          <span className="text-sm font-bold text-blue-400 mt-0.5 block">
+                          <span className="text-sm font-bold text-[var(--secondary-ink)] mt-0.5 block">
                             {formatHoursMins(stats.practiceMins)}
                           </span>
                         </div>
@@ -807,13 +826,13 @@ export default function LearningHubPage() {
                         const prog = calculateRoadmapProgress(folderRoadmap);
                         return (
                           <div
-                            className="mb-2.5 pt-2 flex items-center justify-between border-t border-slate-100 dark:border-white/[0.06]"
+                            className="mb-2.5 pt-2 flex items-center justify-between border-t border-[var(--border)]"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
                               type="button"
                               onClick={() => setActiveRoadmapModal(folderRoadmap)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/15 border border-blue-500/20 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--border)] transition-colors cursor-pointer"
                               title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmap"}
                             >
                               <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
@@ -842,14 +861,14 @@ export default function LearningHubPage() {
                               className="flex items-center gap-1.5 text-xs text-muted-foreground truncate"
                               title={topic}
                             >
-                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] shrink-0" />
                               <span className="truncate">{topic}</span>
                             </div>
                           ))}
                         </div>
                       ) : (
-                        <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 italic">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#223A5E]/50 dark:bg-blue-400/50 shrink-0" />
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] italic">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] opacity-50 shrink-0" />
                           <span>
                             {state.lang === "bn"
                               ? "লগ যুক্ত করলে টপিক দেখা যাবে"
@@ -902,8 +921,8 @@ export default function LearningHubPage() {
                 }}
                 className={`text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-none ${
                   activeFolder.completed
-                    ? "border-slate-300 dark:border-white/10 text-muted-foreground hover:bg-slate-100 dark:hover:bg-white/5"
-                    : "border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20"
+                    ? "border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                    : "border-[var(--success)] text-[var(--success)] bg-[var(--surface-muted)]"
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
@@ -915,7 +934,7 @@ export default function LearningHubPage() {
               </button>
 
               {/* 2. Current Streak (Clean inline text, no box) */}
-              <div className="inline-flex items-center gap-1.5 text-amber-500 text-xs sm:text-sm font-semibold">
+              <div className="inline-flex items-center gap-1.5 text-[var(--warning)] text-xs sm:text-sm font-semibold">
                 <Flame className="w-3.5 h-3.5" />
                 <span>
                   {activeStreak} {t.learningHub.days}
@@ -929,7 +948,7 @@ export default function LearningHubPage() {
                   setDeleteTarget({ type: 'folder', id: activeFolder.id });
                 }}
                 title={t.learningHub.deleteFolder}
-                className="p-1.5 rounded-xl text-muted-foreground hover:text-red-500 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 transition-all cursor-pointer shadow-none"
+                className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] border border-transparent transition-all cursor-pointer shadow-none"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -952,7 +971,7 @@ export default function LearningHubPage() {
                     <button
                       type="button"
                       onClick={() => setActiveRoadmapModal(folderRoadmap)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/25 transition-all cursor-pointer shadow-none shrink-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--border)] transition-all cursor-pointer shadow-none shrink-0"
                       title={state.lang === "bn" ? "AI রোডম্যাপ দেখুন" : "View AI Roadmap"}
                     >
                       <span>{state.lang === "bn" ? "রোডম্যাপ" : "Roadmap"}</span>
@@ -963,7 +982,7 @@ export default function LearningHubPage() {
                   );
                 })()}
                 {activeFolder.completed && (
-                  <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 font-medium shrink-0">
+                  <span className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--success)] border border-[var(--success)] font-medium shrink-0">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>{t.learningHub.completed}</span>
                   </span>
@@ -975,7 +994,7 @@ export default function LearningHubPage() {
             <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap">
               <span>{t.learningHub.created} {new Date(activeFolder.createdAt).toLocaleDateString()}</span>
               {activeGapDays >= 2 && (
-                <span className="text-amber-500/90 dark:text-amber-400/90 font-normal text-xs">
+                <span className="text-[var(--warning)] font-normal text-xs">
                   • {activeGapDays} {t.learningHub.days} {t.learningHub.inactivityGap}
                 </span>
               )}
@@ -993,21 +1012,21 @@ export default function LearningHubPage() {
                     {formatHoursMins(activeTotalMins)}
                   </span>
                 </div>
-                <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+                <div className="h-7 w-px bg-[var(--border)] hidden sm:block" />
                 <div>
                   <span className="text-[11px] font-medium text-muted-foreground block">
                     {t.learningHub.selfLearning}
                   </span>
-                  <span className="text-sm sm:text-base font-bold text-blue-500 dark:text-blue-400 block">
+                  <span className="text-sm sm:text-base font-bold text-[var(--secondary-ink)] block">
                     {formatHoursMins(activeTotalPracticeMins)}
                   </span>
                 </div>
-                <div className="h-7 w-px bg-slate-200 dark:bg-white/10 hidden sm:block" />
+                <div className="h-7 w-px bg-[var(--border)] hidden sm:block" />
                 <div>
                   <span className="text-[11px] font-medium text-muted-foreground block">
                     {t.learningHub.tuition}
                   </span>
-                  <span className="text-sm sm:text-base font-bold text-indigo-400 block">
+                  <span className="text-sm sm:text-base font-bold text-[var(--secondary-ink)] block">
                     {formatHoursMins(activeTotalWatchMins)}
                   </span>
                 </div>
@@ -1016,7 +1035,7 @@ export default function LearningHubPage() {
               {/* Side-by-Side: Add Daily Log (Left) & Log History (Right) */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
             {/* Left: Add Daily Log Form */}
-            <div className="rounded-2xl border border-slate-200 dark:border-white/10 p-4 sm:p-5 bg-white dark:bg-[#111827] shadow-none">
+            <div className="rounded-2xl border border-[var(--border)] p-4 sm:p-5 bg-[var(--surface)] shadow-none">
               <h2 className="text-xs sm:text-sm font-bold text-foreground mb-3.5 whitespace-nowrap">
                 {t.learningHub.addDailyLog}
               </h2>
@@ -1167,11 +1186,11 @@ export default function LearningHubPage() {
                               <img
                                 src={item.previewUrl}
                                 alt={item.fileName}
-                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-white/10"
+                                className="w-12 h-12 rounded-lg object-cover border border-[var(--border)]"
                               />
                             ) : (
-                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/[0.06] flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                                <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] flex items-center gap-1.5 text-[11px] font-medium text-[var(--text)]">
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
                                 <span className="truncate">{item.fileName}</span>
                               </div>
                             )}
@@ -1179,7 +1198,7 @@ export default function LearningHubPage() {
                               type="button"
                               onClick={() => removeDraftAttachment("weak", item.tempId)}
                               aria-label="Remove attachment"
-                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] flex items-center justify-center cursor-pointer"
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[11px] flex items-center justify-center cursor-pointer"
                             >
                               ×
                             </button>
@@ -1220,11 +1239,11 @@ export default function LearningHubPage() {
                               <img
                                 src={item.previewUrl}
                                 alt={item.fileName}
-                                className="w-12 h-12 rounded-lg object-cover border border-slate-200 dark:border-white/10"
+                                className="w-12 h-12 rounded-lg object-cover border border-[var(--border)]"
                               />
                             ) : (
-                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/[0.06] flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                                <FileText className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                              <div className="h-12 max-w-[140px] px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] flex items-center gap-1.5 text-[11px] font-medium text-[var(--text)]">
+                                <FileText className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
                                 <span className="truncate">{item.fileName}</span>
                               </div>
                             )}
@@ -1232,7 +1251,7 @@ export default function LearningHubPage() {
                               type="button"
                               onClick={() => removeDraftAttachment("important", item.tempId)}
                               aria-label="Remove attachment"
-                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[11px] flex items-center justify-center cursor-pointer"
+                              className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[11px] flex items-center justify-center cursor-pointer"
                             >
                               ×
                             </button>
@@ -1263,7 +1282,7 @@ export default function LearningHubPage() {
                     {t.learningHub.logHistory}
                   </h2>
                   {activeFolderLogs.length > 0 && (
-                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-muted-foreground shrink-0">
+                    <span className="text-[10.5px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)] shrink-0">
                       {activeFolderLogs.length}
                     </span>
                   )}
@@ -1273,7 +1292,7 @@ export default function LearningHubPage() {
                   <button
                     type="button"
                     onClick={() => setIsViewAllLogsOpen(true)}
-                    className="text-xs font-semibold text-[#1E3E7B] hover:text-[#28539E] dark:text-blue-400 dark:hover:text-blue-300 transition-colors cursor-pointer shrink-0"
+                    className="text-xs font-semibold text-[var(--secondary-ink)] transition-colors cursor-pointer shrink-0"
                   >
                     {state.lang === "bn" ? "সবগুলো দেখুন" : "View All"}
                   </button>
@@ -1281,7 +1300,7 @@ export default function LearningHubPage() {
               </div>
 
               {activeFolderLogs.length === 0 ? (
-                <div className="p-8 text-center text-muted-foreground text-xs sm:text-sm rounded-xl border border-dashed border-slate-200 dark:border-white/10 bg-white/50 dark:bg-[#111827]/40">
+                <div className="p-8 text-center text-[var(--text-muted)] text-xs sm:text-sm rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)]">
                   {t.learningHub.noLogs}
                 </div>
               ) : (
@@ -1290,12 +1309,12 @@ export default function LearningHubPage() {
                   {activeFolderLogs.slice(0, 5).map((log) => (
                     <div
                       key={log.id}
-                      className="p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] flex flex-col gap-2.5 shadow-none"
+                      className="p-3 sm:p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-col gap-2.5 shadow-none"
                     >
                       {/* Top Row: Clean single-line header with subtle divider line */}
-                      <div className="flex items-center justify-between gap-1 w-full pb-2 border-b border-slate-100 dark:border-white/5">
+                      <div className="flex items-center justify-between gap-1 w-full pb-2 border-b border-[var(--border)]">
                         <div className="flex items-center gap-2 flex-wrap min-w-0 text-xs">
-                          <span className="font-semibold text-foreground text-[11px] sm:text-xs">
+                          <span className="font-semibold text-[var(--text)] text-[11px] sm:text-xs">
                             {new Date(log.date).toLocaleDateString(undefined, {
                               weekday: "short",
                               year: "numeric",
@@ -1305,21 +1324,21 @@ export default function LearningHubPage() {
                           </span>
 
                           {(log.practiceMinutes > 0 || log.watchMinutes > 0) && (
-                            <span className="text-slate-300 dark:text-zinc-600 select-none">|</span>
+                            <span className="text-[var(--border)] select-none">|</span>
                           )}
 
                           {log.practiceMinutes > 0 && (
-                            <span className="text-[11px] sm:text-xs font-medium text-blue-600 dark:text-blue-400">
+                            <span className="text-[11px] sm:text-xs font-medium text-[var(--secondary-ink)]">
                               {t.learningHub.selfLearning}: {formatHoursMins(log.practiceMinutes)}
                             </span>
                           )}
 
                           {log.practiceMinutes > 0 && log.watchMinutes > 0 && (
-                            <span className="text-slate-300 dark:text-zinc-600 select-none">•</span>
+                            <span className="text-[var(--border)] select-none">•</span>
                           )}
 
                           {log.watchMinutes > 0 && (
-                            <span className="text-[11px] sm:text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                            <span className="text-[11px] sm:text-xs font-medium text-[var(--secondary-ink)]">
                               {t.learningHub.tuition}: {formatHoursMins(log.watchMinutes)}
                             </span>
                           )}
@@ -1330,7 +1349,7 @@ export default function LearningHubPage() {
                           onClick={() => handleDeleteLog(log.id)}
                           title={t.learningHub.deleteLog}
                           aria-label={t.learningHub.deleteLog}
-                          className="p-1 rounded-lg text-muted-foreground hover:text-red-400 transition-colors cursor-pointer shrink-0 ml-1"
+                          className="p-1 rounded-lg text-muted-foreground hover:text-[var(--danger)] transition-colors cursor-pointer shrink-0 ml-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1429,13 +1448,13 @@ export default function LearningHubPage() {
                         return (
                           <div className="flex flex-col sm:flex-row gap-2">
                             {showWeak && (
-                              <div className="flex-1 border-l-2 border-rose-500/70 pl-2.5 py-1 bg-rose-500/[0.08] dark:bg-rose-500/[0.12] rounded-r-lg">
-                                <p className="text-[10.5px] font-bold text-rose-600 dark:text-rose-300 mb-0.5 flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                              <div className="flex-1 border-l-2 border-[var(--danger)] pl-2.5 py-1 bg-[var(--surface-muted)] rounded-r-lg">
+                                <p className="text-[10.5px] font-bold text-[var(--danger)] mb-0.5 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" />
                                   {t.learningHub.weakTopicsLabel}
                                 </p>
                                 {log.blockers && (
-                                  <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                                  <ul className="text-xs text-[var(--text)] list-disc list-inside space-y-0.5 pl-0.5 font-normal">
                                     {log.blockers.split(/[,;\n]+/).map((b, i) => (
                                       <li key={i} className="leading-relaxed">{b.trim()}</li>
                                     ))}
@@ -1445,13 +1464,13 @@ export default function LearningHubPage() {
                               </div>
                             )}
                             {showImp && (
-                              <div className="flex-1 border-l-2 border-amber-500/70 pl-2.5 py-1 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] rounded-r-lg">
-                                <p className="text-[10.5px] font-bold text-amber-600 dark:text-amber-300 mb-0.5 flex items-center gap-1">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                              <div className="flex-1 border-l-2 border-[var(--warning)] pl-2.5 py-1 bg-[var(--surface-muted)] rounded-r-lg">
+                                <p className="text-[10.5px] font-bold text-[var(--warning)] mb-0.5 flex items-center gap-1">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" />
                                   {t.learningHub.importantTopicsLabel}
                                 </p>
                                 {log.importantTopics && (
-                                  <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                                  <ul className="text-xs text-[var(--text)] list-disc list-inside space-y-0.5 pl-0.5 font-normal">
                                     {log.importantTopics.split(/[,;\n]+/).map((it, i) => (
                                       <li key={i} className="leading-relaxed">{it.trim()}</li>
                                     ))}
@@ -1471,7 +1490,7 @@ export default function LearningHubPage() {
                     <button
                       type="button"
                       onClick={() => setIsViewAllLogsOpen(true)}
-                      className="w-full py-2.5 mt-1 rounded-xl text-xs font-semibold text-[#1E3E7B] dark:text-blue-400 bg-[#EBF3FE] dark:bg-blue-500/10 border border-[#D0E1FD] dark:border-blue-500/20 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/15 transition-all text-center cursor-pointer shadow-none"
+                      className="w-full py-2.5 mt-1 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] border border-[var(--border)] hover:bg-[var(--primary-soft)] transition-all text-center cursor-pointer shadow-none"
                     >
                       {state.lang === "bn"
                         ? `আরও ${activeFolderLogs.length - 5}টি লগ দেখুন (সবগুলো দেখুন)`
@@ -1553,35 +1572,35 @@ export default function LearningHubPage() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-2.5"
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-2.5"
             >
               <button
                 type="button"
                 onClick={handleAttachCamera}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+                className="w-full h-14 px-4 rounded-2xl bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] flex items-center gap-4 text-left cursor-pointer"
               >
-                <Camera className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
+                <Camera className="w-5 h-5 text-[var(--secondary-ink)] shrink-0" />
+                <span className="text-base font-semibold text-[var(--text)]">
                   {state.lang === "bn" ? "ক্যামেরা" : "Camera"}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={handleAttachGallery}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+                className="w-full h-14 px-4 rounded-2xl bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] flex items-center gap-4 text-left cursor-pointer"
               >
-                <ImageIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
+                <ImageIcon className="w-5 h-5 text-[var(--secondary-ink)] shrink-0" />
+                <span className="text-base font-semibold text-[var(--text)]">
                   {state.lang === "bn" ? "গ্যালারি" : "Gallery"}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={handleAttachFile}
-                className="w-full h-14 px-4 rounded-2xl bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.1] flex items-center gap-4 text-left cursor-pointer"
+                className="w-full h-14 px-4 rounded-2xl bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] flex items-center gap-4 text-left cursor-pointer"
               >
-                <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
-                <span className="text-base font-semibold text-foreground">
+                <FileText className="w-5 h-5 text-[var(--secondary-ink)] shrink-0" />
+                <span className="text-base font-semibold text-[var(--text)]">
                   {state.lang === "bn" ? "ফাইল" : "File"}
                 </span>
               </button>
@@ -1612,28 +1631,28 @@ export default function LearningHubPage() {
             />
 
             <div
-              className="relative w-full max-w-md rounded-3xl border p-6 shadow-none text-foreground motion-reveal"
+              className="relative w-full max-w-md rounded-3xl border p-6 shadow-none text-[var(--text)] motion-reveal"
               style={{
-                background: "var(--color-bg-elevated)",
-                borderColor: "var(--color-border-subtle)",
+                background: "var(--surface)",
+                borderColor: "var(--border)",
               }}
             >
               <button
                 onClick={() => setIsCreateModalOpen(false)}
-                className="absolute top-4 right-4 p-1.5 rounded-xl text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="absolute top-4 right-4 p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
 
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 flex items-center justify-center shrink-0 text-blue-500">
+                <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--secondary-ink)]">
                   <Plus className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--color-text-primary)" }}>
+                  <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--text)" }}>
                     {t.learningHub.createFolder}
                   </h3>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {state.lang === "bn"
                       ? "একটি নতুন বিষয় বা টপিক ফোল্ডার তৈরি করুন"
                       : "Create a new topic folder to organize your study hours"}
@@ -1645,7 +1664,7 @@ export default function LearningHubPage() {
                 <div>
                   <label
                     className="block text-xs font-semibold mb-1.5"
-                    style={{ color: "var(--color-text-primary)" }}
+                    style={{ color: "var(--text)" }}
                   >
                     {state.lang === "bn" ? "বিষয় বা টপিকের নাম" : "Topic or Subject Name"}
                   </label>
@@ -1655,11 +1674,11 @@ export default function LearningHubPage() {
                     value={newFolderName}
                     onChange={(e) => setNewFolderName(e.target.value)}
                     placeholder={t.learningHub.newFolderPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-blue-500 transition-colors"
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[var(--secondary)] transition-colors"
                     style={{
-                      background: "var(--color-bg-base)",
-                      borderColor: "var(--color-border-subtle)",
-                      color: "var(--color-text-primary)",
+                      background: "var(--surface)",
+                      borderColor: "var(--border)",
+                      color: "var(--text)",
                     }}
                     required
                   />
@@ -1669,7 +1688,7 @@ export default function LearningHubPage() {
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                   >
                     {state.lang === "bn" ? "বাতিল" : "Cancel"}
                   </button>
@@ -1705,53 +1724,53 @@ export default function LearningHubPage() {
             />
 
             <div
-              className={`completion-modal relative w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 p-5 shadow-lg dark:shadow-none overflow-hidden flex flex-col items-center text-center bg-white/95 dark:bg-[#111319]/95 backdrop-blur-md -translate-y-6 sm:-translate-y-8 ${
+              className={`completion-modal relative w-full max-w-sm rounded-2xl border border-[var(--border)] p-5 shadow-lg dark:shadow-none overflow-hidden flex flex-col items-center text-center bg-[var(--surface)] -translate-y-6 sm:-translate-y-8 ${
                 completionModalAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
               <button
                 onClick={() => setCompletedModalData(null)}
-                className="absolute top-3.5 right-3.5 p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute top-3.5 right-3.5 p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 aria-label="Close"
               >
                 <X size={16} />
               </button>
 
               <div className="relative mb-2.5">
-                <div className="w-12 h-12 rounded-2xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-none">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--secondary-ink)] shadow-none">
                   <Trophy className="w-6 h-6" />
                 </div>
-                <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 absolute -top-1 -right-1.5 animate-pulse" />
+                <Star className="w-4 h-4 text-[var(--warning)] absolute -top-1 -right-1.5 animate-pulse" />
               </div>
 
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-0.5">
+              <h2 className="text-lg font-bold text-[var(--text)] mb-0.5">
                 {t.learningHub.destinationReached}
               </h2>
-              <h3 className="text-xs font-semibold text-blue-600 dark:text-blue-400 mb-2">
+              <h3 className="text-xs font-semibold text-[var(--secondary-ink)] mb-2">
                 {t.learningHub.milestoneUnlocked}
               </h3>
 
-              <p className="text-xs text-slate-600 dark:text-zinc-300 mb-3.5 leading-relaxed max-w-xs">
+              <p className="text-xs text-[var(--text-muted)] mb-3.5 leading-relaxed max-w-xs">
                 {t.learningHub.congratsOnCompleting}{" "}
-                <strong className="text-slate-900 dark:text-white">{activeCompletedData.name}</strong>
+                <strong className="text-[var(--text)]">{activeCompletedData.name}</strong>
                 {t.learningHub.consistencyPayingOff}
               </p>
 
-              <div className="w-full bg-slate-100/90 dark:bg-black/30 border border-slate-200 dark:border-white/5 rounded-xl py-2 px-3 flex justify-around mb-4 shadow-none">
+              <div className="w-full bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl py-2 px-3 flex justify-around mb-4 shadow-none">
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-medium">
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-medium">
                     {t.learningHub.timeInvested}
                   </span>
-                  <span className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  <span className="text-sm font-bold text-[var(--text)] mt-0.5">
                     {formatHoursMins(activeCompletedData.totalMins)}
                   </span>
                 </div>
-                <div className="w-px bg-slate-200 dark:bg-white/10" />
+                <div className="w-px bg-[var(--border)]" />
                 <div className="flex flex-col items-center">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-zinc-400 font-medium">
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-medium">
                     {t.learningHub.activeStreak}
                   </span>
-                  <span className="text-sm font-bold text-blue-400 mt-0.5">
+                  <span className="text-sm font-bold text-[var(--secondary-ink)] mt-0.5">
                     {activeCompletedData.streak} {t.learningHub.days}
                   </span>
                 </div>
@@ -1764,14 +1783,14 @@ export default function LearningHubPage() {
                     setSelectedFolderId(null);
                     setIsCreateModalOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl font-semibold text-xs text-white bg-blue-600 hover:bg-blue-500 transition-all shadow-none shadow-blue-600/30 cursor-pointer"
+                  className="w-full py-2.5 rounded-xl font-semibold text-xs text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-none cursor-pointer"
                 >
                   {t.learningHub.startNewSkill}
                 </button>
 
                 <button
                   onClick={() => setCompletedModalData(null)}
-                  className="w-full py-1.5 rounded-xl text-xs font-medium text-zinc-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                  className="w-full py-1.5 rounded-xl text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 >
                   {t.learningHub.keepInArchive}
                 </button>
@@ -1798,25 +1817,25 @@ export default function LearningHubPage() {
             />
 
             <div
-              className="relative w-full max-w-2xl max-h-[85vh] rounded-3xl border p-5 sm:p-6 shadow-none text-foreground flex flex-col motion-reveal"
+              className="relative w-full max-w-2xl max-h-[85vh] rounded-3xl border p-5 sm:p-6 shadow-none text-[var(--text)] flex flex-col motion-reveal"
               style={{
-                background: "var(--color-bg-elevated)",
-                borderColor: "var(--color-border-subtle)",
+                background: "var(--surface)",
+                borderColor: "var(--border)",
               }}
             >
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-black/5 dark:border-white/5 shrink-0">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--border)] shrink-0">
                 <div>
-                  <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--color-text-primary)" }}>
+                  <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--text)" }}>
                     {t.learningHub.logHistory}
                   </h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {activeFolder.name} • {activeFolderLogs.length} {state.lang === "bn" ? "টি মোট লগ" : "total logs"}
                   </p>
                 </div>
                 <button
                   onClick={() => setIsViewAllLogsOpen(false)}
-                  className="p-1.5 rounded-xl text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                   aria-label="Close"
                 >
                   <X size={18} />
@@ -1828,12 +1847,12 @@ export default function LearningHubPage() {
                 {activeFolderLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="p-3 sm:p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] flex flex-col gap-2.5 shadow-none"
+                    className="p-3 sm:p-3.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] flex flex-col gap-2.5 shadow-none"
                   >
                     {/* Top Row: Clean single-line header with subtle divider line */}
-                    <div className="flex items-center justify-between gap-1 w-full pb-2 border-b border-slate-100 dark:border-white/5">
+                    <div className="flex items-center justify-between gap-1 w-full pb-2 border-b border-[var(--border)]">
                       <div className="flex items-center gap-2 flex-wrap min-w-0 text-xs">
-                        <span className="font-semibold text-foreground text-[11px] sm:text-xs">
+                        <span className="font-semibold text-[var(--text)] text-[11px] sm:text-xs">
                           {new Date(log.date).toLocaleDateString(undefined, {
                             weekday: "short",
                             year: "numeric",
@@ -1843,21 +1862,21 @@ export default function LearningHubPage() {
                         </span>
 
                         {(log.practiceMinutes > 0 || log.watchMinutes > 0) && (
-                          <span className="text-slate-300 dark:text-zinc-600 select-none">|</span>
+                          <span className="text-[var(--border)] select-none">|</span>
                         )}
 
                         {log.practiceMinutes > 0 && (
-                          <span className="text-[11px] sm:text-xs font-medium text-blue-600 dark:text-blue-400">
+                          <span className="text-[11px] sm:text-xs font-medium text-[var(--secondary-ink)]">
                             {t.learningHub.selfLearning}: {formatHoursMins(log.practiceMinutes)}
                           </span>
                         )}
 
                         {log.practiceMinutes > 0 && log.watchMinutes > 0 && (
-                          <span className="text-slate-300 dark:text-zinc-600 select-none">•</span>
+                          <span className="text-[var(--border)] select-none">•</span>
                         )}
 
                         {log.watchMinutes > 0 && (
-                          <span className="text-[11px] sm:text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                          <span className="text-[11px] sm:text-xs font-medium text-[var(--secondary-ink)]">
                             {t.learningHub.tuition}: {formatHoursMins(log.watchMinutes)}
                           </span>
                         )}
@@ -1868,7 +1887,7 @@ export default function LearningHubPage() {
                         onClick={() => handleDeleteLog(log.id)}
                         title={t.learningHub.deleteLog}
                         aria-label={t.learningHub.deleteLog}
-                        className="p-1 rounded-lg text-muted-foreground hover:text-red-400 transition-colors cursor-pointer shrink-0 ml-1"
+                        className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer shrink-0 ml-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1890,12 +1909,12 @@ export default function LearningHubPage() {
                     {(log.blockers || log.importantTopics) && (
                       <div className="flex flex-col sm:flex-row gap-2">
                         {log.blockers && (
-                          <div className="flex-1 border-l-2 border-rose-500/70 pl-2.5 py-1 bg-rose-500/[0.08] dark:bg-rose-500/[0.12] rounded-r-lg">
-                            <p className="text-[10.5px] font-bold text-rose-600 dark:text-rose-300 mb-0.5 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                          <div className="flex-1 border-l-2 border-[var(--danger)] pl-2.5 py-1 bg-[var(--surface-muted)] rounded-r-lg">
+                            <p className="text-[10.5px] font-bold text-[var(--danger)] mb-0.5 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0" />
                               {t.learningHub.weakTopicsLabel}
                             </p>
-                            <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                            <ul className="text-xs text-[var(--text)] list-disc list-inside space-y-0.5 pl-0.5 font-normal">
                               {log.blockers.split(/[,;\n]+/).map((b, i) => (
                                 <li key={i} className="leading-relaxed">{b.trim()}</li>
                               ))}
@@ -1903,12 +1922,12 @@ export default function LearningHubPage() {
                           </div>
                         )}
                         {log.importantTopics && (
-                          <div className="flex-1 border-l-2 border-amber-500/70 pl-2.5 py-1 bg-amber-500/[0.08] dark:bg-amber-500/[0.12] rounded-r-lg">
-                            <p className="text-[10.5px] font-bold text-amber-600 dark:text-amber-300 mb-0.5 flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                          <div className="flex-1 border-l-2 border-[var(--warning)] pl-2.5 py-1 bg-[var(--surface-muted)] rounded-r-lg">
+                            <p className="text-[10.5px] font-bold text-[var(--warning)] mb-0.5 flex items-center gap-1">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--warning)] shrink-0" />
                               {t.learningHub.importantTopicsLabel}
                             </p>
-                            <ul className="text-xs text-slate-800 dark:text-slate-100 list-disc list-inside space-y-0.5 pl-0.5 font-normal">
+                            <ul className="text-xs text-[var(--text)] list-disc list-inside space-y-0.5 pl-0.5 font-normal">
                               {log.importantTopics.split(/[,;\n]+/).map((it, i) => (
                                 <li key={i} className="leading-relaxed">{it.trim()}</li>
                               ))}
@@ -1922,11 +1941,11 @@ export default function LearningHubPage() {
               </div>
 
               {/* Footer */}
-              <div className="pt-2 flex justify-end shrink-0 border-t border-black/5 dark:border-white/5">
+              <div className="pt-2 flex justify-end shrink-0 border-t border-[var(--border)]">
                 <button
                   type="button"
                   onClick={() => setIsViewAllLogsOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs sm:text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                 >
                   {state.lang === "bn" ? "বন্ধ করুন" : "Close"}
                 </button>
@@ -1999,6 +2018,13 @@ export default function LearningHubPage() {
           </div>,
           document.body
         )}
+
+      <MultiFileLoadingOverlay
+        visible={Boolean(attachProgress)}
+        current={attachProgress?.current ?? 1}
+        total={attachProgress?.total ?? 1}
+        lang={state.lang === "bn" ? "bn" : "en"}
+      />
     </div>
   );
 }

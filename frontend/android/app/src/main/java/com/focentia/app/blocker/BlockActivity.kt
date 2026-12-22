@@ -92,7 +92,7 @@ class BlockActivity : AppCompatActivity() {
         // Sync Android status/navigation bar icon contrast with block screen background
         try {
             val bgColor = cfg.theme?.background?.let { Color.parseColor(it.trim()) }
-                ?: Color.parseColor("#F3F7FC")
+                ?: Color.parseColor("#F3F6FB")
             val isLightBg = ColorUtils.calculateLuminance(bgColor) > 0.5
             WindowInsetsControllerCompat(window, window.decorView).apply {
                 isAppearanceLightStatusBars = isLightBg

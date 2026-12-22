@@ -28,7 +28,7 @@ export default function AppShellSkeleton({ page = "today" }: AppShellSkeletonPro
       aria-label="Loading application structure"
       role="status"
       className={`flex min-h-screen ${isAIAgent ? "h-dvh max-h-dvh overflow-hidden" : ""} overflow-x-hidden`}
-      style={{ background: "var(--bg-section-grad)" }}
+      style={{ background: "var(--background)" }}
     >
       {/* ============================================================ */}
       {/* 1. PERSISTENT SIDEBAR SKELETON (Desktop)                    */}
@@ -37,8 +37,8 @@ export default function AppShellSkeleton({ page = "today" }: AppShellSkeletonPro
         aria-hidden="true"
         className="w-64 min-h-screen hidden md:flex flex-col py-6 px-3 fixed left-0 top-0 bottom-0 z-40 border-r"
         style={{
-          background: "var(--color-bg-secondary)",
-          borderColor: "var(--color-border-subtle)",
+          background: "var(--surface-muted)",
+          borderColor: "var(--border)",
         }}
       >
         {/* User Profile Header Placeholder */}
@@ -78,14 +78,14 @@ export default function AppShellSkeleton({ page = "today" }: AppShellSkeletonPro
                 key={item.id}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl border transition-all ${
                   isActive
-                    ? "bg-blue-500/10 border-blue-500/30 text-blue-400"
+                    ? "bg-[var(--secondary-soft)] border-[var(--secondary)] text-[var(--secondary-ink)]"
                     : "border-transparent opacity-75"
                 }`}
               >
-                <SkeletonCircle size={18} className={isActive ? "bg-blue-500/30" : ""} />
+                <SkeletonCircle size={18} className={isActive ? "bg-[var(--primary-soft)]" : ""} />
                 <Skeleton
                   variant="rounded"
-                  className={`h-4 ${item.w} ${isActive ? "bg-blue-500/30" : ""}`}
+                  className={`h-4 ${item.w} ${isActive ? "bg-[var(--primary-soft)]" : ""}`}
                 />
               </div>
             );
@@ -96,12 +96,12 @@ export default function AppShellSkeleton({ page = "today" }: AppShellSkeletonPro
         <div className="mt-auto px-2 space-y-2">
           <div className={`p-3 rounded-2xl border space-y-2 transition-all ${
             page === "profile" 
-              ? "bg-blue-500/10 border-blue-500/30" 
+              ? "bg-[var(--secondary-soft)] border-[var(--secondary)]" 
               : "border-black/5 dark:border-white/5 bg-black/[0.02] dark:bg-white/[0.02]"
           }`}>
             <div className="flex items-center gap-2">
-              <SkeletonCircle size={20} className={page === "profile" ? "bg-blue-500/30" : ""} />
-              <Skeleton variant="rounded" className={`h-3.5 w-24 ${page === "profile" ? "bg-blue-500/30" : ""}`} />
+              <SkeletonCircle size={20} className={page === "profile" ? "bg-[var(--primary-soft)]" : ""} />
+              <Skeleton variant="rounded" className={`h-3.5 w-24 ${page === "profile" ? "bg-[var(--primary-soft)]" : ""}`} />
             </div>
             <Skeleton variant="rounded" className="h-2 w-full" />
           </div>
@@ -121,9 +121,9 @@ export default function AppShellSkeleton({ page = "today" }: AppShellSkeletonPro
           aria-hidden="true"
           className="md:hidden flex items-center justify-between px-4 py-3 sticky top-0 z-30 border-b shrink-0"
           style={{
-            background: "var(--color-bg-card)",
+            background: "var(--surface)",
             backdropFilter: "blur(20px)",
-            borderColor: "var(--color-border-subtle)",
+            borderColor: "var(--border)",
           }}
         >
           <div className="flex items-center gap-3">

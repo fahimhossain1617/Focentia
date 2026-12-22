@@ -50,21 +50,21 @@ export default function Modal({ isOpen, onClose, children, title, maxWidth = "ma
         <div
           className="app-modal-panel rounded-2xl p-4 sm:p-6 border overflow-y-auto"
           style={{
-            background: "var(--color-bg-elevated)",
-            borderColor: "var(--color-border-subtle)",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           {title && (
             <div className="flex items-center justify-between mb-4 sm:mb-5 pb-1">
-              <h3 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight" style={{ color: "var(--color-text-primary)" }}>
+              <h3 id="modal-title" className="text-base sm:text-lg font-semibold tracking-tight" style={{ color: "var(--text)" }}>
                 {title}
               </h3>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                style={{ color: "var(--color-text-muted)" }}
+                className="w-9 h-9 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
+                style={{ color: "var(--text-muted)" }}
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />

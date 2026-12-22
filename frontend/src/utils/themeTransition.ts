@@ -20,7 +20,7 @@ export function toggleThemeWithCircularTransition(
   const nextIsLight = explicitTargetMode ? explicitTargetMode === "light" : !currentIsLight;
 
   const updateMetaTheme = () => {
-    const themeHex = nextIsLight ? "#F3F7FC" : "#090c19";
+    const themeHex = nextIsLight ? "#F3F6FB" : "#0A0E1A";
     const metaTags = document.querySelectorAll('meta[name="theme-color"]');
     metaTags.forEach((tag) => tag.setAttribute("content", themeHex));
     const ffTheme = document.getElementById("ff-theme-color");

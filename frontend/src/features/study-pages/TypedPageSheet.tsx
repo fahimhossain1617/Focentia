@@ -252,7 +252,7 @@ export default function TypedPageSheet({
     <div ref={hostRef} className="w-full flex flex-col items-center select-text">
       {measureBox}
       <div
-        className="relative w-full rounded-xl border border-slate-200/90 dark:border-white/15 bg-white shadow-sm"
+        className="relative w-full rounded-xl border border-[var(--border)] bg-white shadow-sm"
         style={{
           minHeight: `${Math.round(tokens.cardMinHeight)}px`,
           padding: `${Math.round(tokens.marginY)}px ${Math.round(tokens.marginX)}px`,

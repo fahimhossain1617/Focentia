@@ -265,7 +265,7 @@ export default function FocusPage() {
         particleCount: 160,
         spread: 90,
         origin: { y: 0.6 },
-        colors: ["#3B82F6", "#60A5FA", "#9333ea", "#ffffff", "#10b981", "#FFD700"],
+        colors: ["#223A5E", "#4A6C9B", "#3A67B0", "#8AAEE0", "#FFFFFF"],
       });
     } catch {}
 
@@ -301,7 +301,7 @@ export default function FocusPage() {
         particleCount: 100,
         spread: 70,
         origin: { y: 0.6 },
-        colors: ["#10b981", "#34d399", "#6ee7b7", "#ffffff", "#3B82F6"],
+        colors: ["#223A5E", "#4A6C9B", "#3A67B0", "#8AAEE0", "#FFFFFF"],
       });
     } catch {}
 
@@ -1071,9 +1071,9 @@ export default function FocusPage() {
     return (
       <div
         key={distraction.id}
-        className="text-xs px-3 py-2 rounded-lg flex items-center gap-2 border border-[#DCE5F0] dark:border-white/10 bg-[#F7FAFE] dark:bg-white/5 text-[#111827] dark:text-zinc-300"
+        className="text-xs px-3 py-2 rounded-lg flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]"
       >
-        <Icon className="w-3.5 h-3.5 text-[#5B8DEF] dark:text-blue-400" />
+        <Icon className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
         <span>{distraction.content}</span>
       </div>
     );
@@ -1086,15 +1086,11 @@ export default function FocusPage() {
     return (
       <div
         data-focus-session-active="true"
-        className="fixed inset-0 z-[120] w-full h-full flex flex-col items-center justify-between px-4 sm:px-6 md:px-8 pb-[calc(1.5rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] overflow-y-auto fade-in"
+        className="fixed inset-0 z-[120] w-full h-full flex flex-col items-center justify-between px-4 sm:px-6 md:px-8 pb-[calc(1.5rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] overflow-y-auto fade-in bg-[var(--background)]"
         style={{
           paddingTop: "var(--page-safe-top)",
-          background: "radial-gradient(ellipse at 50% 25%, #101b38 0%, #080d1a 60%, #050811 100%)",
         }}
       >
-        {/* Soft Ambient Radial Glow behind timer */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none" />
-
         {/* Deep Focus Top Navigation Bar */}
         <div className="w-full max-w-2xl flex items-center justify-between z-10">
           <button
@@ -1107,7 +1103,7 @@ export default function FocusPage() {
             <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
 
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/25 text-xs font-semibold text-blue-400">
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] text-xs font-semibold text-[var(--secondary-ink)]">
             <Lock className="w-3.5 h-3.5" />
             <span>{state.lang === "bn" ? "ডিপ ফোকাস মোড" : "Deep Focus Mode"}</span>
           </div>
@@ -1115,12 +1111,12 @@ export default function FocusPage() {
 
         {/* Center Timer & Task */}
         <div className="flex flex-col items-center justify-center my-auto text-center z-10 max-w-md w-full py-6">
-          <h2 className="text-base md:text-lg font-semibold text-foreground mb-2 leading-snug px-2">
+          <h2 className="text-base md:text-lg font-semibold text-[var(--text)] mb-2 leading-snug px-2">
             {selectedTask.name}
           </h2>
 
           {selectedTask.category && (
-            <span className="text-xs px-3 py-1 rounded-full mb-6 border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted-foreground)]">
+            <span className="text-xs px-3 py-1 rounded-full mb-6 border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]">
               {selectedTask.category}
             </span>
           )}
@@ -1131,8 +1127,8 @@ export default function FocusPage() {
             display={timer.display}
             isRunning={timer.isRunning}
             size={240}
-            color="#3B82F6"
-            trackColor="rgba(59, 130, 246, 0.18)"
+            color="var(--secondary)"
+            trackColor="var(--secondary-soft)"
           />
 
           {/* Controls Row (Play/Pause + Distraction Pill) */}
@@ -1140,7 +1136,7 @@ export default function FocusPage() {
             <div className="flex items-center justify-center gap-3">
               <button
                 onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
-                className="w-20 h-12 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none cursor-pointer"
+                className="w-20 h-12 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all flex items-center justify-center shadow-none cursor-pointer"
                 title={timer.isRunning ? t.focus.pause : t.focus.resume}
                 aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
               >
@@ -1156,15 +1152,15 @@ export default function FocusPage() {
                 onClick={() => setShowDistraction((prev) => !prev)}
                 className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
                   showDistraction
-                    ? "bg-[#223A5E] dark:bg-blue-600 text-white border-[#223A5E] dark:border-blue-500 shadow-none"
-                    : "bg-[#F7FAFE] dark:bg-white/5 hover:bg-[#F0F5FD] dark:hover:bg-white/10 text-[#52627A] dark:text-zinc-300 hover:text-[#111827] dark:hover:text-white border-[#DCE5F0] dark:border-white/10"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-none"
+                    : "bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
                 }`}
                 title={t.focus.distracted}
               >
-                <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-white" : "text-[#5B8DEF] dark:text-blue-400"}`} />
+                <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-[var(--on-primary)]" : "text-[var(--secondary-ink)]"}`} />
                 <span>{t.focus.distracted}</span>
                 {sessionDistractions.length > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#EAF1FB] dark:bg-blue-500/25 text-[#223A5E] dark:text-blue-300 text-[10px] font-bold">
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-[10px] font-bold">
                     {sessionDistractions.length}
                   </span>
                 )}
@@ -1173,14 +1169,14 @@ export default function FocusPage() {
 
             {/* Distraction capture inline popover in Deep Focus */}
             {showDistraction && (
-              <div className="mt-4 w-full p-4 rounded-2xl border border-[#DCE5F0] dark:border-blue-500/30 bg-white dark:bg-[#0c1222]/95 shadow-none text-left">
+              <div className="mt-4 w-full p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none text-left">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[#111827] dark:text-white flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-[#5B8DEF] dark:text-blue-400" />
+                  <span className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                     {t.focus.whatDistracted}
                   </span>
                   {sessionDistractions.length > 0 && (
-                    <span className="text-[11px] text-[#52627A] dark:text-zinc-400">
+                    <span className="text-[11px] text-[var(--text-muted)]">
                       {sessionDistractions.length} {t.focus.logged}
                     </span>
                   )}
@@ -1192,7 +1188,7 @@ export default function FocusPage() {
                   onChange={(e) => setDistractionText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
                   placeholder={t.focus.whatDistracted}
-                  className="w-full text-xs py-2.5 px-3 rounded-xl bg-[#F7FAFE] dark:bg-black/40 border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white placeholder:text-[#8290A5] dark:placeholder:text-zinc-500 focus:outline-none focus:border-[#5B8DEF] dark:focus:border-blue-500 mb-3 transition-colors"
+                  className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] mb-3 transition-colors"
                   autoFocus
                 />
 
@@ -1203,7 +1199,7 @@ export default function FocusPage() {
                       setShowDistraction(false);
                       setDistractionText("");
                     }}
-                    className="py-2 px-3.5 rounded-xl bg-[#F3F7FC] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white text-xs font-medium border border-[#DCE5F0] dark:border-white/10 transition-colors cursor-pointer"
+                    className="py-2 px-3.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-medium border border-[var(--border)] transition-colors cursor-pointer"
                   >
                     {t.focus.cancel}
                   </button>
@@ -1211,14 +1207,14 @@ export default function FocusPage() {
                     type="button"
                     onClick={handleLogDistraction}
                     disabled={!distractionText.trim()}
-                    className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none cursor-pointer"
+                    className="py-2 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--on-primary)] text-xs font-semibold transition-all shadow-none cursor-pointer"
                   >
                     {t.focus.saveReturn}
                   </button>
                 </div>
 
                 {sessionDistractions.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-[#DCE5F0] dark:border-white/10 flex flex-col gap-1.5">
+                  <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex flex-col gap-1.5">
                     {sessionDistractions.map(renderDistractionTag)}
                   </div>
                 )}
@@ -1243,24 +1239,24 @@ export default function FocusPage() {
               onClick={() => setShowPauseModal(false)}
             ></div>
             <div
-              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border rounded-2xl p-6 sm:p-8 shadow-2xl text-center ${
+              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border border-[var(--border)] bg-[var(--surface)] rounded-2xl p-6 sm:p-8 shadow-none text-center ${
                 pauseAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
               {pauseAttemptCount === 1 ? (
                 <>
-                  <h2 className="text-lg md:text-xl font-semibold text-foreground mb-3">{t.focus.holdOn}</h2>
-                  <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{t.focus.distractionEnemy}</p>
+                  <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.holdOn}</h2>
+                  <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">{t.focus.distractionEnemy}</p>
                   <div className="flex flex-col gap-3">
                     <button
                       onClick={() => setShowPauseModal(false)}
-                      className="w-full py-3 rounded-xl font-bold text-white btn-primary cursor-pointer"
+                      className="w-full py-3 rounded-xl font-bold btn-primary cursor-pointer"
                     >
                       {t.focus.resumeFocus}
                     </button>
                     <button
                       onClick={() => setShowPauseModal(false)}
-                      className="w-full py-3 rounded-xl font-medium text-slate-700 bg-black/[0.04] border border-slate-200 hover:bg-black/[0.08] hover:text-slate-900 dark:text-zinc-300 dark:bg-white/5 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
+                      className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                     >
                       {t.focus.stillPause}
                     </button>
@@ -1268,21 +1264,21 @@ export default function FocusPage() {
                 </>
               ) : (
                 <>
-                  <h2 className="text-lg md:text-xl font-semibold text-foreground mb-3">{t.focus.thinkGoals}</h2>
-                  <p className="text-sm text-muted-foreground mb-6 leading-relaxed">{t.focus.consistencyKey}</p>
+                  <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.thinkGoals}</h2>
+                  <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">{t.focus.consistencyKey}</p>
                   <div className="flex flex-col gap-3">
                     <button
                       onClick={() => {
                         setShowPauseModal(false);
                         setPauseAttemptCount(0);
                       }}
-                      className="w-full py-3 rounded-xl font-bold text-white btn-primary cursor-pointer"
+                      className="w-full py-3 rounded-xl font-bold btn-primary cursor-pointer"
                     >
                       {t.focus.resumeFocus}
                     </button>
                     <button
                       onClick={handleConfirmPause}
-                      className="w-full py-3 rounded-xl font-medium text-slate-700 bg-black/[0.04] border border-slate-200 hover:bg-black/[0.08] hover:text-slate-900 dark:text-zinc-300 dark:bg-white/5 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-white transition-colors cursor-pointer"
+                      className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                     >
                       {t.focus.pauseTimer}
                     </button>
@@ -1354,25 +1350,25 @@ export default function FocusPage() {
                     setShowBlockerSettings(true);
                   }}
                   aria-label={blockerS.pageTitle}
-                  className="inline-flex items-center gap-2 h-[38px] min-h-[38px] px-3.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer bg-[var(--color-surface-hover)] hover:bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-foreground)]"
+                  className="inline-flex items-center gap-2 h-[38px] min-h-[38px] px-3.5 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer bg-[var(--surface-muted)] hover:bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
                 >
                   {blocker.isBlockerHealthy ? (
-                    <ShieldCheck className="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                    <ShieldCheck className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
                   ) : (
-                    <Shield className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
+                    <Shield className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                   )}
                   <span className="whitespace-nowrap">{blockerS.pageTitle}</span>
                   {blocker.isBlockerHealthy && (
                     <span
                       aria-hidden="true"
-                      className="w-2 h-2 rounded-full bg-[var(--color-success)] shrink-0"
+                      className="w-2 h-2 rounded-full bg-[var(--success)] shrink-0"
                     />
                   )}
                 </button>
 
                 {/* Smooth Morphing Mode Toggle: [ Focus ] [ Timer ] */}
                 <div 
-                  className="relative inline-flex items-center p-1 rounded-xl bg-[#E5EDF7] dark:bg-[#070d1a] border border-[#DCE5F0] dark:border-white/[0.08] shrink-0 select-none transition-colors"
+                  className="relative inline-flex items-center p-1 rounded-xl bg-[var(--primary-soft)] border border-[var(--border)] shrink-0 select-none transition-colors"
                   role="tablist"
                   aria-label="Focus Mode"
                 >
@@ -1387,14 +1383,14 @@ export default function FocusPage() {
                       onClick={() => setFocusTab(tab)}
                       className={`relative z-10 min-w-[62px] sm:min-w-[68px] px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-colors duration-200 cursor-pointer flex items-center justify-center outline-none select-none ${
                         isActive
-                          ? "text-white font-bold"
-                          : "text-[#52627A] hover:text-[#111827] dark:text-slate-400 dark:hover:text-slate-200"
+                          ? "text-[var(--on-primary)] font-bold"
+                          : "text-[var(--text)] hover:opacity-80"
                       }`}
                     >
                       {isActive && (
                         <motion.div
                           layoutId="focusTabActivePill"
-                          className="absolute inset-0 rounded-lg bg-[#223A5E] dark:bg-blue-600 shadow-sm"
+                          className="absolute inset-0 rounded-lg bg-[var(--primary)] shadow-none"
                           transition={{
                             type: "spring",
                             stiffness: 420,
@@ -1437,11 +1433,11 @@ export default function FocusPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               {/* LEFT COLUMN: What will you focus on? */}
               <div className="lg:col-span-6 flex flex-col">
-              <div className="card rounded-2xl p-5 sm:p-6 border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] dark:bg-[var(--color-bg-card)] shadow-none flex flex-col h-full justify-between gap-5">
+              <div className="card rounded-2xl p-5 sm:p-6 border border-[var(--border)] bg-[var(--surface)] shadow-none flex flex-col h-full justify-between gap-5">
                 <div>
                   {/* Card Title (Clean, no icon, no subtitle) */}
                   <div className="mb-4">
-                    <h3 className="text-base font-semibold text-[#111827] dark:text-white">
+                    <h3 className="text-base font-semibold text-[var(--text)]">
                       {t.focus.whatToFocus}
                     </h3>
                   </div>
@@ -1460,13 +1456,13 @@ export default function FocusPage() {
                         }
                       }}
                       placeholder={t.focus.orCustomTask}
-                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[#F7FAFE] dark:bg-white/[0.04] border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white placeholder:text-[#52627A] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#1E3E7B] dark:focus:border-blue-400 shadow-none font-medium"
+                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] shadow-none font-medium"
                     />
                     {selectedTask.name && (
                       <button
                         type="button"
                         onClick={() => setSelectedTask({ name: "", category: "" })}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded-md cursor-pointer transition-colors"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] p-1 rounded-md cursor-pointer transition-colors"
                         title="Clear input"
                       >
                         <X className="w-4 h-4" />
@@ -1478,19 +1474,19 @@ export default function FocusPage() {
                   {taskHistory.length > 0 && (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[#111827] dark:text-slate-200">
+                        <span className="text-xs font-semibold text-[var(--text)]">
                           {t.focus.recentTasks ||
                             (state.lang === "bn" ? "সাম্প্রতিক টাস্কসমূহ" : "Recent Tasks")}
                         </span>
                         <button
                           type="button"
                           onClick={() => setShowHistoryModal(true)}
-                          className="text-xs text-[#1E3E7B] dark:text-blue-400 hover:underline cursor-pointer font-semibold"
+                          className="text-xs text-[var(--secondary-ink)] hover:underline cursor-pointer font-semibold"
                         >
                           {state.lang === "bn" ? "ভিউ অল" : "View all"}
                         </button>
                       </div>
-                      <div className="flex flex-col divide-y divide-slate-100 dark:divide-white/[0.06] pt-0.5">
+                      <div className="flex flex-col divide-y divide-[var(--border)] pt-0.5">
                         {taskHistory.slice(0, 3).map((item, idx) => {
                           const isSelected = selectedTask.name === item.name;
                           return (
@@ -1500,16 +1496,16 @@ export default function FocusPage() {
                               onClick={() => handleSelectTask({ name: item.name, category: "" })}
                               className={`w-full text-left py-2 px-1 text-xs sm:text-sm transition-colors flex items-center justify-between cursor-pointer rounded-lg ${
                                 isSelected
-                                  ? "text-[#1E3E7B] dark:text-blue-400 font-semibold"
-                                  : "text-[#111827] dark:text-foreground hover:text-[#1E3E7B] dark:hover:text-blue-400"
+                                  ? "text-[var(--secondary-ink)] font-semibold"
+                                  : "text-[var(--text)] hover:text-[var(--secondary-ink)]"
                               }`}
                             >
                               <span className="truncate mr-2 font-medium">{item.name}</span>
                               <span
                                 className={`text-xs shrink-0 whitespace-nowrap ${
                                   isSelected
-                                    ? "text-[#1E3E7B] dark:text-blue-300 font-semibold"
-                                    : "text-[#52627A] dark:text-muted-foreground font-mono"
+                                    ? "text-[var(--secondary-ink)] font-semibold"
+                                    : "text-[var(--text-muted)] font-mono"
                                 }`}
                               >
                                 {item.totalMinutes}m
@@ -1524,7 +1520,7 @@ export default function FocusPage() {
                   {/* Starter Suggestions if no history */}
                   {taskHistory.length === 0 && (
                     <div className="space-y-2.5">
-                      <span className="text-xs font-semibold text-[#111827] dark:text-slate-200">
+                      <span className="text-xs font-semibold text-[var(--text)]">
                         {t.focus.popularTopics ||
                           (state.lang === "bn" ? "জনপ্রিয় টপিকসমূহ" : "Popular Topics")}
                       </span>
@@ -1544,7 +1540,7 @@ export default function FocusPage() {
                                 category: "",
                               })
                             }
-                            className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer font-medium"
+                            className="px-3.5 py-2 rounded-xl text-xs bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] transition-all cursor-pointer font-medium"
                           >
                             {state.lang === "bn" ? topic.bn : topic.en}
                           </button>
@@ -1557,7 +1553,7 @@ export default function FocusPage() {
                 {/* Selected Task feedback pill */}
                 <div>
                   {selectedTask.name && (
-                    <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between text-xs text-blue-400">
+                    <div className="p-3 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-between text-xs text-[var(--secondary-ink)]">
                       <div className="flex items-center gap-2 truncate">
                         <Check className="w-3.5 h-3.5 shrink-0" />
                         <span className="truncate">
@@ -1580,18 +1576,18 @@ export default function FocusPage() {
 
             {/* RIGHT COLUMN: Session Duration & Start Focus */}
             <div className="lg:col-span-6 flex flex-col">
-              <div className="card rounded-2xl p-5 sm:p-6 border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] dark:bg-[var(--color-bg-card)] shadow-none flex flex-col h-full justify-between gap-5">
+              <div className="card rounded-2xl p-5 sm:p-6 border border-[var(--border)] bg-[var(--surface)] shadow-none flex flex-col h-full justify-between gap-5">
                 <div>
                   {/* Card Title (Clean, no icon, no subtitle, no badge) */}
                   <div className="mb-4">
-                    <h3 className="text-base font-semibold text-[#111827] dark:text-white">
+                    <h3 className="text-base font-semibold text-[var(--text)]">
                       {t.focus.sessionDuration}
                     </h3>
                   </div>
 
                   {/* Preset Pills: 25m, 50m, 90m */}
                   <div className="mb-5">
-                    <div className="text-xs font-semibold text-[#111827] dark:text-slate-200 mb-2">
+                    <div className="text-xs font-semibold text-[var(--text)] mb-2">
                       {t.focus.quickPresets ||
                         (state.lang === "bn" ? "জনপ্রিয় সময়কাল" : "Quick Presets")}
                     </div>
@@ -1614,14 +1610,14 @@ export default function FocusPage() {
                             onClick={() => handleDurationPreset(preset.mins)}
                             className={`py-2.5 px-2 sm:px-3 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
                               isSelected
-                                ? "bg-[#EBF3FE] dark:bg-blue-500/20 border-2 border-[#1E3E7B] dark:border-blue-400 text-[#111827] dark:text-white shadow-none font-semibold"
-                                : "bg-[#F7FAFE] dark:bg-white/[0.02] hover:bg-slate-100 dark:hover:bg-white/[0.05] border-[#DCE5F0] dark:border-white/[0.06] text-[#111827] dark:text-foreground"
+                                ? "bg-[var(--secondary-soft)] border-2 border-[var(--secondary)] text-[var(--text)] shadow-none font-semibold"
+                                : "bg-[var(--surface-muted)] hover:bg-[var(--primary-soft)] border-[var(--border)] text-[var(--text)]"
                             }`}
                           >
-                            <span className="text-sm font-bold text-[#111827] dark:text-white">{preset.label}</span>
+                            <span className="text-sm font-bold text-[var(--text)]">{preset.label}</span>
                             <span
                               className={`text-[10px] mt-0.5 truncate max-w-full font-medium ${
-                                isSelected ? "text-[#1E3E7B] dark:text-blue-300 font-semibold" : "text-[#52627A] dark:text-slate-400"
+                                isSelected ? "text-[var(--secondary-ink)] font-semibold" : "text-[var(--text-muted)]"
                               }`}
                             >
                               {state.lang === "bn" ? preset.subBn : preset.subEn}
@@ -1634,7 +1630,7 @@ export default function FocusPage() {
 
                   {/* Custom Hours & Minutes Controls (Clean, Sleek Steppers) */}
                   <div className="space-y-3">
-                    <div className="text-xs font-semibold text-[#111827] dark:text-slate-200">
+                    <div className="text-xs font-semibold text-[var(--text)]">
                       {t.focus.customDuration ||
                         (state.lang === "bn"
                           ? "কাস্টম সময় (ঘণ্টা ও মিনিট)"
@@ -1644,15 +1640,15 @@ export default function FocusPage() {
                     <div className="grid grid-cols-2 gap-3">
                       {/* Hours Stepper */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-[11px] text-[#52627A] dark:text-slate-300 font-medium">
+                        <label className="text-[11px] text-[var(--text-muted)] font-medium">
                           {t.focus.hours || (state.lang === "bn" ? "ঘণ্টা (Hours)" : "Hours")}
                         </label>
-                        <div className="flex items-center rounded-xl bg-[#F7FAFE] dark:bg-white/[0.04] border border-[#DCE5F0] dark:border-white/10 p-1 shadow-none transition-all">
+                        <div className="flex items-center rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-1 shadow-none transition-all">
                           <button
                             type="button"
                             onClick={() => handleCustomHoursChange(customHours - 1)}
                             disabled={customHours <= 0}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Decrease hours"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -1688,13 +1684,13 @@ export default function FocusPage() {
                                 setShowDurationError(false);
                               }
                             }}
-                            className="w-full text-center text-sm font-bold bg-transparent text-[#111827] dark:text-white outline-none border-0 shadow-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-full text-center text-sm font-bold bg-transparent text-[var(--text)] outline-none border-0 shadow-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
                             onClick={() => handleCustomHoursChange(customHours + 1)}
                             disabled={customHours >= 12}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Increase hours"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1704,15 +1700,15 @@ export default function FocusPage() {
 
                       {/* Minutes Stepper */}
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-[11px] text-[#52627A] dark:text-slate-300 font-medium">
+                        <label className="text-[11px] text-[var(--text-muted)] font-medium">
                           {t.focus.minutes || (state.lang === "bn" ? "মিনিট (Minutes)" : "Minutes")}
                         </label>
-                        <div className="flex items-center rounded-xl bg-[#F7FAFE] dark:bg-white/[0.04] border border-[#DCE5F0] dark:border-white/10 p-1 shadow-none transition-all">
+                        <div className="flex items-center rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-1 shadow-none transition-all">
                           <button
                             type="button"
                             onClick={() => handleCustomMinutesChange(Math.max(0, customMinutes - 5))}
                             disabled={customMinutes <= 0}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Decrease minutes"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -1748,12 +1744,12 @@ export default function FocusPage() {
                                 setShowDurationError(false);
                               }
                             }}
-                            className="w-full text-center text-sm font-bold bg-transparent text-[#111827] dark:text-white outline-none border-0 shadow-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            className="w-full text-center text-sm font-bold bg-transparent text-[var(--text)] outline-none border-0 shadow-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                           />
                           <button
                             type="button"
                             onClick={() => handleCustomMinutesChange(customMinutes + 5)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/60 dark:hover:bg-white/10 text-[#52627A] dark:text-slate-300 hover:text-[#111827] dark:hover:text-white disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
+                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 disabled:hover:bg-transparent transition-all cursor-pointer "
                             aria-label="Increase minutes"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -1776,7 +1772,7 @@ export default function FocusPage() {
                   </button>
 
                   {showDurationError && (
-                    <p className="text-red-400 text-xs mt-2 text-center flex items-center justify-center gap-1.5 font-medium animate-shake">
+                    <p className="text-[var(--danger)] text-xs mt-2 text-center flex items-center justify-center gap-1.5 font-medium animate-shake">
                       <span>•</span> {t.focus.errSelectDuration}
                     </p>
                   )}
@@ -1784,7 +1780,7 @@ export default function FocusPage() {
                   {blocker.isAndroidSupported && (
                     <div className="mt-3 flex justify-center">
                       {blocker.isFocusBlockingReady ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted-foreground)]">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
                           {formatFocusChipBlocked(blocker.config.focusApps.length, bLang)}
                         </span>
                       ) : (
@@ -1796,7 +1792,7 @@ export default function FocusPage() {
                             );
                             setShowBlockerSettings(true);
                           }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--secondary-ink)] transition-colors cursor-pointer"
                         >
                           <span>{blockerS.focusChipEnableBlocker}</span>
                         </button>
@@ -1830,8 +1826,8 @@ export default function FocusPage() {
             </button>
 
             <div className="flex items-center">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#223A5E] dark:text-blue-400">
-                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-[#223A5E] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"}`} />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--secondary-ink)]">
+                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-[var(--secondary)] animate-pulse" : "bg-[var(--text-muted)]"}`} />
                 <span>
                   {timer.isRunning
                     ? (state.lang === "bn" ? "চলমান" : "Active")
@@ -1844,16 +1840,13 @@ export default function FocusPage() {
           {/* Centered Timer Content */}
           <div className="max-w-2xl mx-auto my-auto w-full">
             <div className="pt-1 pb-4 mb-5 text-center relative flex flex-col items-center">
-              {/* Soft Ambient Background Glow - subtle and diffuse with no box shape */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-blue-600/[0.08] rounded-full blur-3xl pointer-events-none" />
-
               {/* Task Info */}
               <div className="mb-3.5 relative z-10">
-                <h2 className="text-base md:text-lg font-semibold tracking-tight text-foreground mb-1 px-2">
+                <h2 className="text-base md:text-lg font-semibold tracking-tight text-[var(--text)] mb-1 px-2">
                   {selectedTask.name}
                 </h2>
                 {selectedTask.category && (
-                  <span className="inline-block text-xs px-3 py-0.5 rounded-full bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted-foreground)]">
+                  <span className="inline-block text-xs px-3 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
                     {selectedTask.category}
                   </span>
                 )}
@@ -1866,8 +1859,8 @@ export default function FocusPage() {
                   display={timer.display}
                   isRunning={timer.isRunning}
                   size={220}
-                  color="#3B82F6"
-                  trackColor="rgba(59, 130, 246, 0.18)"
+                  color="var(--secondary)"
+                  trackColor="var(--secondary-soft)"
                 />
               </div>
 
@@ -1876,19 +1869,14 @@ export default function FocusPage() {
                 <div className="flex items-center justify-center gap-3">
                   <button
                     onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
-                    style={{
-                      backgroundColor: "#1E3E7B",
-                      borderColor: "#1E3E7B",
-                      color: "#FFFFFF",
-                    }}
-                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
+                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer shadow-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--primary)]"
                     title={timer.isRunning ? t.focus.pause : t.focus.resume}
                     aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
                   >
                     {timer.isRunning ? (
-                      <Pause className="w-5 h-5 fill-white text-white" />
+                      <Pause className="w-5 h-5 fill-current" />
                     ) : (
-                      <Play className="w-5 h-5 fill-white text-white ml-0.5" />
+                      <Play className="w-5 h-5 fill-current ml-0.5" />
                     )}
                   </button>
 
@@ -1897,15 +1885,15 @@ export default function FocusPage() {
                     onClick={() => setShowDistraction((prev) => !prev)}
                     className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
                       showDistraction
-                        ? "bg-[#223A5E] dark:bg-blue-600 text-white border-[#223A5E] dark:border-blue-500 shadow-none"
-                        : "bg-[#F7FAFE] dark:bg-white/5 hover:bg-[#F0F5FD] dark:hover:bg-white/10 text-[#52627A] dark:text-zinc-300 hover:text-[#111827] dark:hover:text-white border-[#DCE5F0] dark:border-white/10"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-none"
+                        : "bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
                     }`}
                     title={t.focus.distracted}
                   >
-                    <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-white" : "text-[#5B8DEF] dark:text-blue-400"}`} />
+                    <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-[var(--on-primary)]" : "text-[var(--secondary-ink)]"}`} />
                     <span>{t.focus.distracted}</span>
                     {sessionDistractions.length > 0 && (
-                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#EAF1FB] dark:bg-blue-500/25 text-[#223A5E] dark:text-blue-300 text-[10px] font-bold">
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-[10px] font-bold">
                         {sessionDistractions.length}
                       </span>
                     )}
@@ -1914,14 +1902,14 @@ export default function FocusPage() {
 
                 {/* Inline Distraction Input Box (Expands inline below controls) */}
                 {showDistraction && (
-                  <div className="mt-4 w-full p-4 rounded-2xl border border-[#DCE5F0] dark:border-blue-500/30 bg-white dark:bg-[#0c1222]/95 shadow-none text-left">
+                  <div className="mt-4 w-full p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none text-left">
                     <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-[#111827] dark:text-white flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-[#5B8DEF] dark:text-blue-400" />
+                      <span className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                         {t.focus.whatDistracted}
                       </span>
                       {sessionDistractions.length > 0 && (
-                        <span className="text-[11px] text-[#52627A] dark:text-zinc-400">
+                        <span className="text-[11px] text-[var(--text-muted)]">
                           {sessionDistractions.length} {t.focus.logged}
                         </span>
                       )}
@@ -1933,7 +1921,7 @@ export default function FocusPage() {
                       onChange={(e) => setDistractionText(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
                       placeholder={t.focus.whatDistracted}
-                      className="w-full text-xs py-2.5 px-3 rounded-xl bg-[#F7FAFE] dark:bg-black/40 border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white placeholder:text-[#8290A5] dark:placeholder:text-zinc-500 focus:outline-none focus:border-[#5B8DEF] dark:focus:border-blue-500 mb-3 transition-colors"
+                      className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] mb-3 transition-colors"
                       autoFocus
                     />
 
@@ -1944,7 +1932,7 @@ export default function FocusPage() {
                           setShowDistraction(false);
                           setDistractionText("");
                         }}
-                        className="py-2 px-3.5 rounded-xl bg-[#F3F7FC] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white text-xs font-medium border border-[#DCE5F0] dark:border-white/10 transition-colors cursor-pointer"
+                        className="py-2 px-3.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-medium border border-[var(--border)] transition-colors cursor-pointer"
                       >
                         {t.focus.cancel}
                       </button>
@@ -1952,14 +1940,14 @@ export default function FocusPage() {
                         type="button"
                         onClick={handleLogDistraction}
                         disabled={!distractionText.trim()}
-                        className="py-2 px-4 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 disabled:opacity-40 text-white text-xs font-semibold transition-all shadow-none cursor-pointer"
+                        className="py-2 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--on-primary)] text-xs font-semibold transition-all shadow-none cursor-pointer"
                       >
                         {t.focus.saveReturn}
                       </button>
                     </div>
 
                     {sessionDistractions.length > 0 && (
-                      <div className="mt-3 pt-2.5 border-t border-[#DCE5F0] dark:border-white/10 flex flex-col gap-1.5">
+                      <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex flex-col gap-1.5">
                         {sessionDistractions.map(renderDistractionTag)}
                       </div>
                     )}
@@ -1967,7 +1955,7 @@ export default function FocusPage() {
                 )}
 
                 {armedStatusText ? (
-                  <p className="mt-4 text-xs font-semibold text-[var(--color-muted-foreground)] text-center">
+                  <p className="mt-4 text-xs font-semibold text-[var(--text-muted)] text-center">
                     {armedStatusText}
                   </p>
                 ) : blocker.isAndroidSupported ? (
@@ -1981,7 +1969,7 @@ export default function FocusPage() {
                           setInlinePickerOpen(true);
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-[var(--color-accent)] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--secondary-ink)] transition-colors cursor-pointer"
                     >
                       <span>{blockerS.focusChipEnableBlocker}</span>
                     </button>
@@ -1998,35 +1986,35 @@ export default function FocusPage() {
       {/* ============================================================ */}
       {sessionPhase === "break_selection" && (
         <div className="max-w-2xl mx-auto">
-          <div className="card p-8 text-center relative overflow-hidden border border-[#DCE5F0] dark:border-purple-500/30 bg-white dark:bg-[#0c1424] shadow-none motion-reveal">
-            <h2 className="text-base md:text-lg font-semibold text-[#111827] dark:text-white mb-2">
+          <div className="card p-8 text-center relative overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-none motion-reveal">
+            <h2 className="text-base md:text-lg font-semibold text-[var(--text)] mb-2">
               {t.focus.breakSelectionTitle}
             </h2>
 
-            <p className="text-sm text-[#52627A] dark:text-zinc-400 mb-5 max-w-md mx-auto leading-relaxed">
+            <p className="text-sm text-[var(--text-muted)] mb-5 max-w-md mx-auto leading-relaxed">
               {t.focus.breakSelectionSubtitle}
             </p>
 
             {/* Session Summary Tag */}
             {completedSessionData && (
-              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[#F0F5FD] dark:bg-white/5 border border-[#DCE5F0] dark:border-white/10 text-xs shadow-none mb-7">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
-                <span className="font-semibold text-[#111827] dark:text-white">{completedSessionData.name}</span>
-                <span className="text-[#8290A5] dark:text-zinc-500">•</span>
-                <span className="font-medium text-[#223A5E] dark:text-blue-300">
+              <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] text-xs shadow-none mb-7">
+                <CheckCircle2 className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
+                <span className="font-semibold text-[var(--text)]">{completedSessionData.name}</span>
+                <span className="text-[var(--text-muted)]">•</span>
+                <span className="font-medium text-[var(--secondary-ink)]">
                   {completedSessionData.minutes}m focused
                 </span>
               </div>
             )}
 
             {/* Break Options Card */}
-            <div className="p-6 rounded-2xl bg-[#F7FAFE] dark:bg-white/[0.03] border border-[#DCE5F0] dark:border-white/10 mb-6 text-left">
+            <div className="p-6 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] mb-6 text-left">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#223A5E] dark:text-purple-400 flex items-center gap-1.5">
-                  <Coffee className="w-4 h-4 text-[#5B8DEF] dark:text-purple-400" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary-ink)] flex items-center gap-1.5">
+                  <Coffee className="w-4 h-4 text-[var(--secondary-ink)]" />
                   {t.focus.takeShortBreak}
                 </span>
-                <span className="text-xs text-[#52627A] dark:text-zinc-400">
+                <span className="text-xs text-[var(--text-muted)]">
                   {state.lang === "bn" ? "পরবর্তী কাজের জন্য রিচার্জ করুন" : "Recharge your mind"}
                 </span>
               </div>
@@ -2037,13 +2025,13 @@ export default function FocusPage() {
                   <button
                     key={mins}
                     onClick={() => handleSelectBreak(mins)}
-                    className="group relative p-3 rounded-xl border border-[#DCE5F0] dark:border-white/10 hover:border-[#5B8DEF] dark:hover:border-purple-500/50 bg-white dark:bg-black/30 hover:bg-[#F0F5FD] dark:hover:bg-purple-950/20 text-center transition-all hover:scale-[1.03] focus:outline-none cursor-pointer shadow-none"
+                    className="group relative p-3 rounded-xl border border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] hover:bg-[var(--secondary-soft)] text-center transition-all hover:scale-[1.03] focus:outline-none cursor-pointer shadow-none"
                   >
-                    <div className="text-lg font-bold text-[#111827] dark:text-foreground group-hover:text-[#223A5E] dark:group-hover:text-purple-300 transition-colors">
+                    <div className="text-lg font-bold text-[var(--text)] group-hover:text-[var(--secondary-ink)] transition-colors">
                       {mins}
-                      <span className="text-xs font-normal text-[#52627A] dark:text-muted-foreground ml-0.5">m</span>
+                      <span className="text-xs font-normal text-[var(--text-muted)] ml-0.5">m</span>
                     </div>
-                    <div className="text-[10px] text-[#52627A] dark:text-zinc-400 group-hover:text-[#111827] dark:group-hover:text-zinc-300 mt-0.5">
+                    <div className="text-[10px] text-[var(--text-muted)] group-hover:text-[var(--text)] mt-0.5">
                       {mins <= 3
                         ? state.lang === "bn" ? "খুব দ্রুত" : "Micro"
                         : mins <= 5
@@ -2061,9 +2049,9 @@ export default function FocusPage() {
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
               <button
                 onClick={handleSkipBreak}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white bg-[#F3F7FC] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-none"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl font-semibold text-sm text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-none"
               >
-                <FastForward className="w-4 h-4 text-[#5B8DEF] dark:text-current" />
+                <FastForward className="w-4 h-4 text-[var(--secondary-ink)]" />
                 {t.focus.skipBreak}
               </button>
             </div>
@@ -2089,8 +2077,8 @@ export default function FocusPage() {
             </button>
 
             <div className="flex items-center">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-emerald-500 animate-pulse" : "bg-zinc-500"}`} />
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--secondary-ink)]">
+                <span className={`w-2 h-2 rounded-full ${timer.isRunning ? "bg-[var(--secondary)] animate-pulse" : "bg-[var(--text-muted)]"}`} />
                 <span>{state.lang === "bn" ? "বিরতি" : "Break"}</span>
               </div>
             </div>
@@ -2098,27 +2086,24 @@ export default function FocusPage() {
 
           <div className="max-w-2xl mx-auto my-auto w-full">
             <div className="py-6 sm:py-8 mb-6 text-center relative flex flex-col items-center motion-reveal">
-              {/* Emerald Ambient Background Glow */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-emerald-500/[0.08] rounded-full blur-3xl pointer-events-none" />
-
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-300 font-semibold mb-6 relative z-10">
-                <Coffee className="w-3.5 h-3.5 text-emerald-400" />
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] text-xs text-[var(--secondary-ink)] font-semibold mb-6 relative z-10">
+                <Coffee className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                 <span>{t.focus.breakMode} — {t.focus.restingRecharging}</span>
               </div>
 
-              {/* Break Timer with Emerald Hourglass */}
+              {/* Break Timer */}
               <div className="relative z-10">
                 <HourglassTimer
                   progress={timer.progress}
                   display={timer.display}
                   isRunning={timer.isRunning}
                   size={220}
-                  color="#10b981"
-                  trackColor="rgba(16, 185, 129, 0.18)"
+                  color="var(--secondary)"
+                  trackColor="var(--secondary-soft)"
                 />
               </div>
 
-              <p className="text-sm text-zinc-300 max-w-sm mx-auto my-6 leading-relaxed relative z-10">
+              <p className="text-sm text-[var(--text-muted)] max-w-sm mx-auto my-6 leading-relaxed relative z-10">
                 {state.lang === "bn"
                   ? "চোখ বন্ধ করুন, একটু পানি পান করুন এবং শরীরকে বিশ্রাম দিন।"
                   : "Step away from the screen, stretch, hydrate, and breathe."}
@@ -2128,7 +2113,7 @@ export default function FocusPage() {
               <div className="flex items-center justify-center gap-4 relative z-10">
                 <button
                   onClick={timer.isRunning ? handlePauseBreak : handleResumeBreak}
-                  className="w-16 h-11 rounded-full bg-white text-zinc-950 hover:bg-zinc-200 transition-all flex items-center justify-center shadow-none cursor-pointer"
+                  className="w-16 h-11 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all flex items-center justify-center shadow-none cursor-pointer"
                   title={timer.isRunning ? t.focus.pause : t.focus.resume}
                   aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
                 >
@@ -2141,7 +2126,7 @@ export default function FocusPage() {
 
                 <button
                   onClick={handleSkipBreak}
-                  className="px-5 py-2.5 rounded-xl font-medium text-sm text-zinc-400 hover:text-white bg-transparent hover:bg-white/5 border border-white/10 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl font-medium text-sm text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <FastForward className="w-4 h-4" /> {t.focus.skipBreak}
                 </button>
@@ -2157,13 +2142,13 @@ export default function FocusPage() {
       {sessionPhase === "break_completed" && (
         <div className="min-h-[50vh] sm:min-h-[55vh] flex items-center justify-center p-4 w-full">
           <div
-            className="w-full max-w-sm sm:max-w-md p-6 sm:p-8 rounded-2xl sm:rounded-3xl text-center relative overflow-hidden border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] shadow-none motion-reveal"
+            className="w-full max-w-sm sm:max-w-md p-6 sm:p-8 rounded-2xl sm:rounded-3xl text-center relative overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-none motion-reveal"
           >
-            <h2 className="text-lg sm:text-xl font-bold text-foreground mb-2">
+            <h2 className="text-lg sm:text-xl font-bold text-[var(--text)] mb-2">
               {t.focus.breakComplete}
             </h2>
 
-            <p className="text-xs sm:text-sm text-muted-foreground mb-6 max-w-xs mx-auto leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mb-6 max-w-xs mx-auto leading-relaxed">
               {t.focus.breakCompleteSubtitle}
             </p>
 
@@ -2180,7 +2165,7 @@ export default function FocusPage() {
                   setSessionPhase("setup");
                   navigateTo("dashboard");
                 }}
-                className="btn-ghost w-full py-2.5 px-5 text-xs sm:text-sm font-medium rounded-xl text-muted-foreground hover:text-foreground cursor-pointer shadow-none"
+                className="btn-ghost w-full py-2.5 px-5 text-xs sm:text-sm font-medium rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer shadow-none"
               >
                 {t.focus.backToDashboard}
               </button>
@@ -2200,27 +2185,26 @@ export default function FocusPage() {
             onClick={() => setShowPauseModal(false)}
           ></div>
           <div
-            className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border rounded-2xl p-6 sm:p-8 shadow-2xl text-center ${
+            className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border border-[var(--border)] bg-[var(--surface)] rounded-2xl p-6 sm:p-8 shadow-none text-center ${
               pauseAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
             }`}
           >
             {pauseAttemptCount === 1 ? (
               <>
-                <h2 className="text-lg md:text-xl font-semibold text-foreground mb-3">{t.focus.holdOn}</h2>
-                <p className="text-sm text-zinc-300 mb-6 leading-relaxed">
+                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.holdOn}</h2>
+                <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
                   {t.focus.distractionEnemy}
                 </p>
                 <div className="flex flex-col gap-3">
                   <button
                     onClick={() => setShowPauseModal(false)}
-                    className="w-full py-3 rounded-xl font-bold text-white transition-all hover:scale-[1.01] relative overflow-hidden group btn-primary cursor-pointer"
+                    className="w-full py-3 rounded-xl font-bold transition-all btn-primary cursor-pointer"
                   >
-                    <span className="relative z-10">{t.focus.resumeFocus}</span>
-                    <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out"></div>
+                    <span>{t.focus.resumeFocus}</span>
                   </button>
                   <button
                     onClick={() => setShowPauseModal(false)}
-                    className="w-full py-3 rounded-xl font-medium text-zinc-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-colors backdrop-blur-sm cursor-pointer"
+                    className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                   >
                     {t.focus.stillPause}
                   </button>
@@ -2228,8 +2212,8 @@ export default function FocusPage() {
               </>
             ) : (
               <>
-                <h2 className="text-lg md:text-xl font-semibold text-foreground mb-3">{t.focus.thinkGoals}</h2>
-                <p className="text-sm text-zinc-300 mb-6 leading-relaxed">
+                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.thinkGoals}</h2>
+                <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
                   {t.focus.consistencyKey}
                 </p>
                 <div className="flex flex-col gap-3">
@@ -2238,14 +2222,13 @@ export default function FocusPage() {
                       setShowPauseModal(false);
                       setPauseAttemptCount(0);
                     }}
-                    className="w-full py-3 rounded-xl font-bold text-white transition-all hover:scale-[1.01] relative overflow-hidden group btn-primary cursor-pointer"
+                    className="w-full py-3 rounded-xl font-bold transition-all btn-primary cursor-pointer"
                   >
-                    <span className="relative z-10">{t.focus.resumeFocus}</span>
-                    <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out"></div>
+                    <span>{t.focus.resumeFocus}</span>
                   </button>
                   <button
                     onClick={handleConfirmPause}
-                    className="w-full py-3 rounded-xl font-medium text-zinc-400 bg-white/5 border border-white/10 hover:bg-white/10 hover:text-white transition-colors backdrop-blur-sm cursor-pointer"
+                    className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                   >
                     {t.focus.pauseTimer}
                   </button>
@@ -2264,18 +2247,18 @@ export default function FocusPage() {
           <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 overflow-y-auto" style={{ minHeight: "100dvh" }}>
             <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={handleKeepFocusing}></div>
             <div
-              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto rounded-2xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] p-6 text-center shadow-2xl ${
+              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-none ${
                 earlyExitAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
               style={{ boxShadow: "none" }}
             >
               {/* Title */}
-              <h2 className="text-base sm:text-lg font-bold text-[#111827] dark:text-white mb-2 leading-tight">
+              <h2 className="text-base sm:text-lg font-bold text-[var(--text)] mb-2 leading-tight">
                 {state.lang === "bn" ? "ফোকাস সেশন বন্ধ করবেন?" : "Exit Focus Session?"}
               </h2>
 
               {/* Message */}
-              <p className="text-xs sm:text-sm text-[#52627A] dark:text-zinc-400 mb-6 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
                 {state.lang === "bn"
                   ? "আপনি কি বর্তমান সেশনের সময়টুকু সংরক্ষণ করতে চান, বাতিল করে বের হতে চান, নাকি ফোকাস চালিয়ে যাবেন?"
                   : "Would you like to save your elapsed focus time, discard and exit, or keep focusing?"}
@@ -2287,7 +2270,7 @@ export default function FocusPage() {
                 <button
                   type="button"
                   onClick={handleSaveAndExitFocus}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer shadow-none"
+                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer shadow-none"
                 >
                   {state.lang === "bn" ? "সেশন সেভ করে বের হোন" : "Save & Exit"}
                 </button>
@@ -2297,7 +2280,7 @@ export default function FocusPage() {
                   <button
                     type="button"
                     onClick={handleDiscardAndExitFocus}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 bg-[#F7FAFE] dark:bg-white/5 border border-red-200 dark:border-red-500/20 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] bg-[var(--surface)] border border-[var(--danger)] transition-colors cursor-pointer"
                   >
                     {state.lang === "bn" ? "টাইমার অফ করুন" : "Discard & Exit"}
                   </button>
@@ -2306,7 +2289,7 @@ export default function FocusPage() {
                   <button
                     type="button"
                     onClick={handleKeepFocusing}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-[#111827] dark:text-white bg-[#F0F5FD] dark:bg-white/10 border border-[#DCE5F0] dark:border-white/10 hover:bg-blue-50 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                   >
                     {state.lang === "bn" ? "চালিয়ে যান" : "Continue"}
                   </button>
@@ -2331,20 +2314,20 @@ export default function FocusPage() {
           style={{ minHeight: "100dvh" }}
         >
           <div
-            className={`w-full max-w-sm sm:max-w-md my-auto p-0 rounded-2xl bg-white dark:bg-[#0D1426] border border-[#DCE5F0] dark:border-white/10 shadow-xl overflow-hidden flex flex-col max-h-[80vh] ${
+            className={`w-full max-w-sm sm:max-w-md my-auto p-0 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-none overflow-hidden flex flex-col max-h-[80vh] ${
               historyModalAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
             }`}
           >
             {/* Modal Header */}
-            <div className="p-3.5 sm:p-4 border-b border-[#E2E8F0] dark:border-white/10 flex items-center justify-between bg-[#F8FAFC] dark:bg-white/[0.02]">
-              <h2 className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white flex items-center gap-2">
-                <History className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+            <div className="p-3.5 sm:p-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-muted)]">
+              <h2 className="text-xs sm:text-sm font-semibold text-[var(--text)] flex items-center gap-2">
+                <History className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                 <span>{t.focus.taskHistory || (state.lang === "bn" ? "টাস্ক হিস্ট্রি" : "Task History")}</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setShowHistoryModal(false)}
-                className="text-[#64748B] hover:text-[#0F172A] dark:text-zinc-400 dark:hover:text-white p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="text-[var(--text-muted)] hover:text-[var(--text)] p-1 rounded-lg hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
               >
@@ -2353,11 +2336,11 @@ export default function FocusPage() {
             </div>
 
             {/* Modal Content - Clean line separated list without boxed shapes */}
-            <div className="p-3.5 sm:p-4 overflow-y-auto custom-scrollbar flex-1 bg-white dark:bg-[#0D1426]">
+            <div className="p-3.5 sm:p-4 overflow-y-auto custom-scrollbar flex-1 bg-[var(--surface)]">
               {taskHistory.length === 0 ? (
-                <p className="text-center text-[#64748B] dark:text-muted-foreground text-xs py-8">{t.focus.noHistory}</p>
+                <p className="text-center text-[var(--text-muted)] text-xs py-8">{t.focus.noHistory}</p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                <div className="divide-y divide-[var(--border)]">
                   {taskHistory.map((taskItem, idx) => (
                     <div
                       key={idx}
@@ -2365,11 +2348,11 @@ export default function FocusPage() {
                         handleSelectTask({ name: taskItem.name, category: "" });
                         setShowHistoryModal(false);
                       }}
-                      className="group w-full py-2.5 px-1 text-xs sm:text-sm transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.03] text-[#0F172A] dark:text-white flex items-center justify-between cursor-pointer"
+                      className="group w-full py-2.5 px-1 text-xs sm:text-sm transition-colors hover:bg-[var(--surface-muted)] text-[var(--text)] flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2 truncate mr-3">
-                        <span className="font-medium text-[#0F172A] dark:text-white truncate group-hover:text-blue-500 transition-colors">{taskItem.name}</span>
-                        <span className="text-[11px] text-[#64748B] dark:text-zinc-400 whitespace-nowrap font-mono">
+                        <span className="font-medium text-[var(--text)] truncate group-hover:text-[var(--secondary-ink)] transition-colors">{taskItem.name}</span>
+                        <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap font-mono">
                           ({taskItem.totalMinutes}m {state.lang === "bn" ? "ফোকাস" : "focused"})
                         </span>
                       </div>
@@ -2379,7 +2362,7 @@ export default function FocusPage() {
                           e.stopPropagation();
                           deleteHistoryItem(taskItem.name);
                         }}
-                        className="p-1 rounded-lg text-[#94A3B8] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+                        className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
                         title={state.lang === "bn" ? "মুছুন" : "Delete"}
                         aria-label="Delete task"
                       >

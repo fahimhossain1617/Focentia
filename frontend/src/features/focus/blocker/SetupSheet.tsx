@@ -96,23 +96,23 @@ export function SetupSheet({
     >
       {justCompleted ? (
         <div className="py-8 flex flex-col items-center justify-center text-center gap-3">
-          <div className="w-16 h-16 rounded-full bg-[var(--color-success)]/15 border border-[var(--color-success)]/40 flex items-center justify-center text-[var(--color-success)]">
+          <div className="w-16 h-16 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--success)]">
             <Check className="w-8 h-8" strokeWidth={2.5} />
           </div>
-          <p className="text-base font-bold text-[var(--color-foreground)]">
+          <p className="text-base font-bold text-[var(--text)]">
             {S.setupDoneTitle}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
           {/* 1. Usage Access (Required) */}
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   permissions.usageAccess
-                    ? "bg-[var(--color-success)]/15 text-[var(--color-success)]"
-                    : "bg-[var(--color-accent)]/12 text-[var(--color-accent)]"
+                    ? "bg-[var(--secondary-soft)] text-[var(--success)]"
+                    : "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                 }`}
               >
                 {permissions.usageAccess ? (
@@ -123,21 +123,21 @@ export function SetupSheet({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
+                  <span className="text-[15px] font-semibold text-[var(--text)]">
                     {S.setupStep1Title}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                     {S.setupStep1BadgeRequired}
                   </span>
                 </div>
-                <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
+                <p className={`text-xs text-[var(--text-muted)] mt-0.5 ${styles.banglaBody}`}>
                   {S.setupStep1Desc}
                 </p>
               </div>
             </div>
 
             {permissions.usageAccess ? (
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--color-success)] text-white shrink-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--secondary)] text-[var(--on-secondary)] shrink-0">
                 <Check className="w-4 h-4" strokeWidth={2.5} />
               </span>
             ) : (
@@ -155,13 +155,13 @@ export function SetupSheet({
           </div>
 
           {/* 2. Display over other apps (Required) */}
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   permissions.overlay
-                    ? "bg-[var(--color-success)]/15 text-[var(--color-success)]"
-                    : "bg-[var(--color-accent)]/12 text-[var(--color-accent)]"
+                    ? "bg-[var(--secondary-soft)] text-[var(--success)]"
+                    : "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                 }`}
               >
                 {permissions.overlay ? (
@@ -172,21 +172,21 @@ export function SetupSheet({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
+                  <span className="text-[15px] font-semibold text-[var(--text)]">
                     {S.setupStep1bTitle}
                   </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--color-accent)]/15 text-[var(--color-accent)]">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                     {S.setupStep1BadgeRequired}
                   </span>
                 </div>
-                <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
+                <p className={`text-xs text-[var(--text-muted)] mt-0.5 ${styles.banglaBody}`}>
                   {S.setupStep1bDesc}
                 </p>
               </div>
             </div>
 
             {permissions.overlay ? (
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--color-success)] text-white shrink-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--secondary)] text-[var(--on-secondary)] shrink-0">
                 <Check className="w-4 h-4" strokeWidth={2.5} />
               </span>
             ) : (
@@ -204,13 +204,13 @@ export function SetupSheet({
           </div>
 
           {/* 3. Ignore Battery Optimization (Recommended) */}
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   permissions.batteryOptimizationIgnored
-                    ? "bg-[var(--color-success)]/15 text-[var(--color-success)]"
-                    : "bg-black/5 dark:bg-white/5 text-[var(--color-muted-foreground)]"
+                    ? "bg-[var(--secondary-soft)] text-[var(--success)]"
+                    : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                 }`}
               >
                 {permissions.batteryOptimizationIgnored ? (
@@ -221,28 +221,28 @@ export function SetupSheet({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
+                  <span className="text-[15px] font-semibold text-[var(--text)]">
                     {S.setupStep2Title}
                   </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--color-muted-foreground)]">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]">
                     {S.setupStep2BadgeRec}
                   </span>
                 </div>
-                <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
+                <p className={`text-xs text-[var(--text-muted)] mt-0.5 ${styles.banglaBody}`}>
                   {S.setupStep2Desc}
                 </p>
               </div>
             </div>
 
             {permissions.batteryOptimizationIgnored ? (
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--color-success)] text-white shrink-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--secondary)] text-[var(--on-secondary)] shrink-0">
                 <Check className="w-4 h-4" strokeWidth={2.5} />
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => void appBlocker.requestIgnoreBatteryOptimizations()}
-                className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] shrink-0 cursor-pointer`}
+                className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] shrink-0 cursor-pointer`}
               >
                 {S.setupStep2Button}
               </button>
@@ -250,13 +250,13 @@ export function SetupSheet({
           </div>
 
           {/* 4. Notifications (Optional, Android 13+) */}
-          <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 flex items-center justify-between gap-3">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
             <div className="flex items-start gap-3 min-w-0">
               <div
                 className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   permissions.notifications
-                    ? "bg-[var(--color-success)]/15 text-[var(--color-success)]"
-                    : "bg-black/5 dark:bg-white/5 text-[var(--color-muted-foreground)]"
+                    ? "bg-[var(--secondary-soft)] text-[var(--success)]"
+                    : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                 }`}
               >
                 {permissions.notifications ? (
@@ -267,28 +267,28 @@ export function SetupSheet({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-semibold text-[var(--color-foreground)]">
+                  <span className="text-[15px] font-semibold text-[var(--text)]">
                     {S.setupStep3Title}
                   </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[var(--color-muted-foreground)]">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)]">
                     {S.setupStep3BadgeOpt}
                   </span>
                 </div>
-                <p className={`text-xs text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
+                <p className={`text-xs text-[var(--text-muted)] mt-0.5 ${styles.banglaBody}`}>
                   {S.setupStep3Desc}
                 </p>
               </div>
             </div>
 
             {permissions.notifications ? (
-              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--color-success)] text-white shrink-0">
+              <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[var(--secondary)] text-[var(--on-secondary)] shrink-0">
                 <Check className="w-4 h-4" strokeWidth={2.5} />
               </span>
             ) : (
               <button
                 type="button"
                 onClick={() => void appBlocker.requestNotificationPermission()}
-                className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] shrink-0 cursor-pointer`}
+                className={`${styles.focusRing} min-h-[48px] px-3.5 rounded-xl text-xs sm:text-sm font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] shrink-0 cursor-pointer`}
               >
                 {S.setupStep3Button}
               </button>
@@ -298,17 +298,17 @@ export function SetupSheet({
           <button
             type="button"
             onClick={onClose}
-            className={`${styles.focusRing} w-full min-h-[48px] rounded-xl text-sm font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer`}
+            className={`${styles.focusRing} w-full min-h-[48px] rounded-xl text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer`}
           >
             {S.setupLater}
           </button>
 
           {!allRequiredGranted && (
-            <div className="pt-4 mt-2 border-t border-[var(--color-border)]">
-              <p className={`text-sm font-semibold text-[var(--color-foreground)] mb-2 ${styles.banglaBody}`}>
+            <div className="pt-4 mt-2 border-t border-[var(--border)]">
+              <p className={`text-sm font-semibold text-[var(--text)] mb-2 ${styles.banglaBody}`}>
                 {isBn ? "এনাবেল করতে পারছেন না?" : "Can't enable it?"}
               </p>
-              <div className={`divide-y divide-[var(--color-border)]/60 text-xs text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
+              <div className={`divide-y divide-[var(--border)] text-xs text-[var(--text-muted)] ${styles.banglaBody}`}>
                 <p className="py-2">
                   {isBn
                     ? "১. উপরের \"Allow\" চেপে অন করার চেষ্টা করুন। \"App was denied access\" দেখালে \"Close\" চেপে ফিরে আসুন।"
@@ -322,7 +322,7 @@ export function SetupSheet({
                       void hapticImpact("light");
                       void appBlocker.openAppInfo();
                     }}
-                    className={`${styles.focusRing} mt-1 py-1 text-xs font-semibold text-[var(--color-accent)] hover:underline cursor-pointer`}
+                    className={`${styles.focusRing} mt-1 py-1 text-xs font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer`}
                   >
                     {isBn ? "App info খুলুন" : "Open App info"}
                   </button>

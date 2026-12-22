@@ -41,15 +41,15 @@ export function PerformanceSection() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Performance Monitoring
           </h1>
-          <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             Real client Web Vitals (LCP, CLS, INP) and API / IndexedDB latencies vs monitoring thresholds.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-white/[0.06] rounded-xl self-start sm:self-auto">
+        <div className="flex items-center gap-1 p-1 bg-[var(--primary-soft)] rounded-xl self-start sm:self-auto">
           {(["24h", "7d", "30d"] as TimeRangeFilter[]).map((r) => (
             <button
               key={r}
@@ -57,8 +57,8 @@ export function PerformanceSection() {
               onClick={() => setRange(r)}
               className={`px-3 py-1 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 range === r
-                  ? "bg-white dark:bg-[#1E2638] text-blue-600 dark:text-blue-400 shadow-sm"
-                  : "text-[#52627A] dark:text-muted-foreground hover:text-[#111827] dark:hover:text-foreground"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-sm"
+                  : "bg-transparent text-[var(--text)]"
               }`}
             >
               {r.toUpperCase()}
@@ -80,11 +80,11 @@ export function PerformanceSection() {
           {data.length === 0 ? (
             <AdminEmptyView title="No performance anomalies recorded" description="All tracked Web Vitals and API latencies are within optimal thresholds." />
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] text-[#52627A] dark:text-muted-foreground font-semibold">
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold">
                       <th className="py-3 px-4">Metric</th>
                       <th className="py-3 px-4">Observed Value</th>
                       <th className="py-3 px-4">Monitoring Threshold</th>
@@ -94,24 +94,24 @@ export function PerformanceSection() {
                       <th className="py-3 px-4">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {data.map((rec) => (
-                      <tr key={rec.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 font-bold text-[#111827] dark:text-slate-200">
+                      <tr key={rec.id} className="hover:bg-[var(--surface-muted)]">
+                        <td className="py-3 px-4 font-bold text-[var(--text)]">
                           {rec.metric}
                         </td>
                         <td className="py-3 px-4 font-mono font-bold">
-                          <span className={rec.severity === "critical" ? "text-rose-600 dark:text-rose-400" : rec.severity === "warning" ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400"}>
+                          <span className={rec.severity === "critical" ? "text-[var(--danger)]" : rec.severity === "warning" ? "text-[var(--warning)]" : "text-[var(--success)]"}>
                             {rec.observedValue} {rec.unit}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-500">
+                        <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
                           {rec.monitoringThreshold} {rec.unit}
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
+                        <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
                           {rec.route}
                         </td>
-                        <td className="py-3 px-4 capitalize text-slate-500">
+                        <td className="py-3 px-4 capitalize text-[var(--text-muted)]">
                           {rec.platform}
                         </td>
                         <td className="py-3 px-4 font-mono font-bold">
@@ -120,8 +120,8 @@ export function PerformanceSection() {
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                             rec.status === "active"
-                              ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
-                              : "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
+                              ? "bg-[var(--danger)]/10 text-[var(--danger)]"
+                              : "bg-[var(--success)]/10 text-[var(--success)]"
                           }`}>
                             {rec.status}
                           </span>

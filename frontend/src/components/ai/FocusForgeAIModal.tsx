@@ -16,14 +16,14 @@ export default function FocentiaAIModal() {
       {/* Floating AI Action Button (Bottom Right) */}
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white  border border-violet-400/30 transition-all hover:scale-105 group cursor-pointer"
+        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--border)] transition-all hover:scale-105 group cursor-pointer"
         title="Focentia AI Intelligence (Ctrl+J)"
       >
         <Bot className="w-4 h-4 animate-pulse group-hover:rotate-12 transition-transform" />
         <span className="text-xs font-semibold tracking-wide hidden sm:inline">
           Focentia AI
         </span>
-        <kbd className="hidden md:inline-block text-[10px] px-1.5 py-0.5 rounded bg-black/30 text-violet-200 border border-white/10 font-mono">
+        <kbd className="hidden md:inline-block text-[10px] px-1.5 py-0.5 rounded bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--border)] font-mono">
           ^J
         </kbd>
       </button>

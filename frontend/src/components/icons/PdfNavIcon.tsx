@@ -65,7 +65,7 @@ export const PdfNavIcon: React.FC<PdfNavIconProps> = ({
         fontWeight="800"
         letterSpacing="0.45"
         fontFamily="system-ui, -apple-system, 'Segoe UI', sans-serif"
-        fill="var(--color-surface, #ffffff)"
+        fill="var(--surface)"
       >
         PDF
       </text>

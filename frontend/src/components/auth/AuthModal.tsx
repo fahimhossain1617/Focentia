@@ -97,9 +97,9 @@ export default function AuthModal() {
     if (/\d/.test(pass)) score += 1;
     if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-    if (score <= 1) return { score: 1, label: t.auth.weak, color: "bg-red-500", text: "text-red-400" };
-    if (score === 2 || score === 3) return { score: 2, label: t.auth.medium, color: "bg-amber-500", text: "text-amber-400" };
-    return { score: 3, label: t.auth.strong, color: "bg-emerald-500", text: "text-emerald-400" };
+    if (score <= 1) return { score: 1, label: t.auth.weak, color: "bg-[var(--danger)]", text: "text-[var(--danger)]" };
+    if (score === 2 || score === 3) return { score: 2, label: t.auth.medium, color: "bg-[var(--warning)]", text: "text-[var(--warning)]" };
+    return { score: 3, label: t.auth.strong, color: "bg-[var(--success)]", text: "text-[var(--success)]" };
   };
 
   // Helper to mask email
@@ -501,25 +501,20 @@ export default function AuthModal() {
 
   return (
     <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md overflow-y-auto ${isExiting ? "motion-exit-fade" : "motion-overlay"}`}>
-      {/* Outer Glow Background Accent */}
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Main Glass Card */}
+      {/* Main Card */}
       <div 
         className={`app-modal-panel relative w-full max-w-[420px] my-auto rounded-3xl border shadow-none p-6 sm:p-8 overflow-hidden ${isExiting ? "motion-exit-reveal" : "motion-scale-in"}`}
         style={{
-          background: "var(--ff-modal-bg, rgba(13, 20, 38, 0.84))",
-          borderColor: "var(--ff-modal-border, rgba(59, 130, 246, 0.22))",
-          boxShadow: "none",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)"
+          background: "var(--surface)",
+          borderColor: "var(--border)",
+          boxShadow: "none"
         }}
       >
         {/* Close Button */}
         <button
           type="button"
           onClick={closeAuth}
-          className="absolute top-5 right-5 p-2 rounded-full text-zinc-400 hover:text-white hover:bg-white/5 transition-colors z-10"
+          className="absolute top-5 right-5 p-2 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors z-10"
           aria-label="Close modal"
         >
           <X size={18} />
@@ -532,13 +527,13 @@ export default function AuthModal() {
             alt="Focentia" 
             className="w-8 h-8 rounded-full object-cover"
           />
-          <span className="font-bold tracking-tight text-white text-base">Focentia</span>
+          <span className="font-bold tracking-tight text-[var(--text)] text-base">Focentia</span>
         </div>
 
         {/* Error Alert Box */}
         {errorMessage && (
-          <div className="mb-5 p-3 rounded-xl bg-red-500/10 border border-red-500/20 flex items-start gap-2.5 text-xs text-red-400 animate-fade-in">
-            <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-400" />
+          <div className="mb-5 p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--danger)] flex items-start gap-2.5 text-xs text-[var(--danger)] animate-fade-in">
+            <AlertCircle size={15} className="shrink-0 mt-0.5 text-[var(--danger)]" />
             <span>{errorMessage}</span>
           </div>
         )}
@@ -549,10 +544,10 @@ export default function AuthModal() {
         {authModal.view === 'initial' && (
           <div className="space-y-6 animate-fade-in">
             <div>
-              <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight mb-2">
+              <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight mb-2">
                 {t.auth.welcomeTitle}
               </h2>
-              <p className="text-xs text-zinc-400 leading-relaxed">
+              <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                 Log in or create an account with Google or your Email.
               </p>
             </div>
@@ -561,11 +556,7 @@ export default function AuthModal() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-white border transition-all cursor-pointer shadow-none hover:scale-[1.01] "
-              style={{
-                background: "rgba(255, 255, 255, 0.04)",
-                borderColor: "rgba(255, 255, 255, 0.14)",
-              }}
+              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] transition-all cursor-pointer shadow-none hover:bg-[var(--surface-muted)]"
             >
               <GoogleIcon />
               <span>{t.auth.continueWithGoogle}</span>
@@ -573,11 +564,11 @@ export default function AuthModal() {
 
             {/* OR Divider */}
             <div className="flex items-center gap-3 my-2">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-[11px] font-semibold tracking-wider text-zinc-500 uppercase">
+              <div className="flex-1 h-px bg-[var(--border)]" />
+              <span className="text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">
                 {t.auth.orDivider}
               </span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px bg-[var(--border)]" />
             </div>
 
             {/* Log In / Sign Up with Email */}
@@ -588,8 +579,7 @@ export default function AuthModal() {
                   setErrorMessage(null);
                   setAuthView('login');
                 }}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95"
-                style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all"
               >
                 <Mail size={16} />
                 <span>{t.auth.logIn} with Email</span>
@@ -601,7 +591,7 @@ export default function AuthModal() {
                   setErrorMessage(null);
                   setAuthView('signup');
                 }}
-                className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-zinc-300 hover:text-white hover:bg-white/5 border border-white/10 transition-all"
+                className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all"
               >
                 {t.auth.signUp}
               </button>
@@ -618,16 +608,16 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => setAuthView('initial')}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white transition-colors"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
                 aria-label="Back"
               >
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight">
+                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight">
                   {t.auth.welcomeBackTitle}
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   {t.auth.welcomeBackSubtitle}
                 </p>
               </div>
@@ -637,7 +627,7 @@ export default function AuthModal() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl font-medium text-xs text-zinc-300 hover:text-white border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl font-medium text-xs text-[var(--text)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer"
             >
               <GoogleIcon className="w-4 h-4" />
               <span>{t.auth.continueWithGoogle}</span>
@@ -645,18 +635,18 @@ export default function AuthModal() {
 
             {/* OR Divider */}
             <div className="flex items-center gap-3 my-1">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">or log in with email</span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px bg-[var(--border)]" />
+              <span className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">or log in with email</span>
+              <div className="flex-1 h-px bg-[var(--border)]" />
             </div>
 
             {/* Email Address Input */}
             <div>
-              <label htmlFor="loginEmail" className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label htmlFor="loginEmail" className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.emailAddress}
               </label>
               <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   id="loginEmail"
                   type="email"
@@ -664,7 +654,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -673,19 +663,19 @@ export default function AuthModal() {
             {/* Password Input */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="loginPassword" className="text-xs font-semibold text-zinc-300">
+                <label htmlFor="loginPassword" className="text-xs font-semibold text-[var(--text)]">
                   {t.auth.password}
                 </label>
                 <button
                   type="button"
                   onClick={() => { setErrorMessage(null); setAuthView('forgot_request'); }}
-                  className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+                  className="text-xs text-[var(--secondary-ink)] hover:underline font-medium"
                 >
                   {t.auth.forgotPassword}
                 </button>
               </div>
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   id="loginPassword"
                   type={showPassword ? "text" : "password"}
@@ -693,13 +683,13 @@ export default function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white z-10 p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] z-10 p-1"
                   aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -714,10 +704,10 @@ export default function AuthModal() {
                 id="loginRememberMe"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="auth-checkbox rounded text-blue-600 bg-white/5 border-white/10 focus:ring-blue-500"
+                className="auth-checkbox rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)] focus:ring-[var(--secondary)]"
                 style={{ width: "16px", height: "16px", minWidth: "16px", flexShrink: 0, margin: 0 }}
               />
-              <label htmlFor="loginRememberMe" className="text-xs text-zinc-300 font-medium cursor-pointer select-none">
+              <label htmlFor="loginRememberMe" className="text-xs text-[var(--text)] font-medium cursor-pointer select-none">
                 {t.auth.rememberMe}
               </label>
             </div>
@@ -726,8 +716,7 @@ export default function AuthModal() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <Loader2 size={16} className="animate-spin" />}
               <span>{t.auth.logIn}</span>
@@ -738,7 +727,7 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => { setErrorMessage(null); setAuthView('signup'); }}
-                className="text-xs text-zinc-400 hover:text-blue-400 font-medium transition-colors"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--secondary-ink)] font-medium transition-colors"
               >
                 {t.auth.dontHaveAccount}
               </button>
@@ -755,16 +744,16 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => setAuthView('login')}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white transition-colors"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
                 aria-label="Back"
               >
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h2 className="text-xl font-bold text-white tracking-tight">
+                <h2 className="text-xl font-bold text-[var(--text)] tracking-tight">
                   {t.auth.createAccountTitle}
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   Enter your email address to get started.
                 </p>
               </div>
@@ -774,7 +763,7 @@ export default function AuthModal() {
             <button
               type="button"
               onClick={handleGoogleLogin}
-              className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl font-medium text-xs text-zinc-300 hover:text-white border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] transition-all cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-xl font-medium text-xs text-[var(--text)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer"
             >
               <GoogleIcon className="w-4 h-4" />
               <span>Sign up with Google</span>
@@ -782,18 +771,18 @@ export default function AuthModal() {
 
             {/* OR Divider */}
             <div className="flex items-center gap-3 my-1">
-              <div className="flex-1 h-px bg-white/10" />
-              <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">or use email</span>
-              <div className="flex-1 h-px bg-white/10" />
+              <div className="flex-1 h-px bg-[var(--border)]" />
+              <span className="text-[10px] font-semibold tracking-wider text-[var(--text-muted)] uppercase">or use email</span>
+              <div className="flex-1 h-px bg-[var(--border)]" />
             </div>
 
             {/* Email Address Input */}
             <div>
-              <label htmlFor="signupEmail" className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label htmlFor="signupEmail" className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.emailAddress}
               </label>
               <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   id="signupEmail"
                   type="email"
@@ -801,7 +790,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -810,8 +799,7 @@ export default function AuthModal() {
             {/* Continue Button */}
             <button
               type="submit"
-              className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all cursor-pointer"
             >
               {t.auth.continue}
             </button>
@@ -821,7 +809,7 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => { setErrorMessage(null); setAuthView('login'); }}
-                className="text-xs text-zinc-400 hover:text-blue-400 font-medium transition-colors"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--secondary-ink)] font-medium transition-colors"
               >
                 {t.auth.alreadyHaveAccount}
               </button>
@@ -838,33 +826,33 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => setAuthView('signup')}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white transition-colors"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
                 aria-label="Back"
               >
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight">
+                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight">
                   {t.auth.createPasswordTitle}
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   {t.auth.createPasswordSubtitle}
                 </p>
               </div>
             </div>
 
             {/* Important Notice */}
-            <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-300/90 leading-relaxed">
-              Your account for <strong className="text-white">{email}</strong> will be registered securely.
+            <div className="p-3 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] text-xs text-[var(--text)] leading-relaxed">
+              Your account for <strong className="text-[var(--text)]">{email}</strong> will be registered securely.
             </div>
 
             {/* Password Input */}
             <div>
-              <label htmlFor="signupPassword" className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label htmlFor="signupPassword" className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.password}
               </label>
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   id="signupPassword"
                   type={showPassword ? "text" : "password"}
@@ -872,13 +860,13 @@ export default function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white z-10 p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] z-10 p-1"
                   aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -889,10 +877,10 @@ export default function AuthModal() {
               {password.length > 0 && (
                 <div className="mt-2.5 space-y-1.5 animate-fade-in">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-400">Strength:</span>
+                    <span className="text-[var(--text-muted)]">Strength:</span>
                     <span className={`font-semibold ${strength.text}`}>{strength.label}</span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden flex gap-1">
+                  <div className="h-1.5 w-full bg-[var(--secondary-soft)] rounded-full overflow-hidden flex gap-1">
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 1 ? strength.color : "bg-transparent"}`} />
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 2 ? strength.color : "bg-transparent"}`} />
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 3 ? strength.color : "bg-transparent"}`} />
@@ -902,17 +890,17 @@ export default function AuthModal() {
             </div>
 
             {/* Password Requirements Checklist */}
-            <div className="space-y-1.5 text-[11px] text-zinc-400">
-              <div className={`flex items-center gap-2 ${password.length >= 8 ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={password.length >= 8 ? "text-emerald-400" : "text-zinc-600"} />
+            <div className="space-y-1.5 text-[11px] text-[var(--text-muted)]">
+              <div className={`flex items-center gap-2 ${password.length >= 8 ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={password.length >= 8 ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqMinChars}</span>
               </div>
-              <div className={`flex items-center gap-2 ${/[A-Z]/.test(password) && /\d/.test(password) ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={/[A-Z]/.test(password) && /\d/.test(password) ? "text-emerald-400" : "text-zinc-600"} />
+              <div className={`flex items-center gap-2 ${/[A-Z]/.test(password) && /\d/.test(password) ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={/[A-Z]/.test(password) && /\d/.test(password) ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqLetterNumber}</span>
               </div>
-              <div className={`flex items-center gap-2 ${/[^A-Za-z0-9]/.test(password) ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={/[^A-Za-z0-9]/.test(password) ? "text-emerald-400" : "text-zinc-600"} />
+              <div className={`flex items-center gap-2 ${/[^A-Za-z0-9]/.test(password) ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={/[^A-Za-z0-9]/.test(password) ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqSpecialChar}</span>
               </div>
             </div>
@@ -924,10 +912,10 @@ export default function AuthModal() {
                 id="signupRememberMe"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="auth-checkbox mt-0.5 rounded text-blue-600 bg-white/5 border-white/10 focus:ring-blue-500"
+                className="auth-checkbox mt-0.5 rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)] focus:ring-[var(--secondary)]"
                 style={{ width: "16px", height: "16px", minWidth: "16px", flexShrink: 0, margin: 0 }}
               />
-              <label htmlFor="signupRememberMe" className="text-xs text-zinc-300 font-medium cursor-pointer select-none">
+              <label htmlFor="signupRememberMe" className="text-xs text-[var(--text)] font-medium cursor-pointer select-none">
                 {t.auth.rememberMe}
               </label>
             </div>
@@ -936,8 +924,7 @@ export default function AuthModal() {
             <button
               type="submit"
               disabled={isLoading || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password)}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <Loader2 size={16} className="animate-spin" />}
               <span>{t.auth.continue}</span>
@@ -951,25 +938,25 @@ export default function AuthModal() {
         {(authModal.view === 'otp' || authModal.view === 'forgot_otp') && (
           <form onSubmit={handleVerifyOtp} className="space-y-6 animate-fade-in text-center">
             <div>
-              <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight mb-1.5">
+              <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight mb-1.5">
                 {otpPurpose === 'login' ? t.auth.verifyItsYou : t.auth.verifyAccountTitle}
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--text-muted)]">
                 {t.auth.verifyAccountSubtitleEmail}
               </p>
-              <p className="text-xs font-semibold text-blue-400 mt-1">
+              <p className="text-xs font-semibold text-[var(--secondary-ink)] mt-1">
                 {getMaskedEmail()}
               </p>
             </div>
 
             {/* Expired Alert Box */}
             {isOtpExpired && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-center justify-between text-left">
+              <div className="p-3 rounded-xl bg-[var(--secondary-soft)] border border-[var(--warning)] text-xs text-[var(--warning)] flex items-center justify-between text-left">
                 <span>{t.auth.otpExpired}</span>
                 <button
                   type="button"
                   onClick={handleResendOtp}
-                  className="font-semibold text-blue-400 hover:text-blue-300 underline text-xs cursor-pointer shrink-0 ml-2"
+                  className="font-semibold text-[var(--secondary-ink)] underline text-xs cursor-pointer shrink-0 ml-2"
                 >
                   {t.auth.sendNewCode}
                 </button>
@@ -988,20 +975,20 @@ export default function AuthModal() {
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                  className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl bg-white/[0.05] border border-white/10 text-white focus:border-blue-500 focus:bg-blue-500/10 focus:outline-none transition-colors"
+                  className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                 />
               ))}
             </div>
 
             {/* Resend Code & Change Email */}
             <div className="space-y-2 text-xs">
-              <div className="text-zinc-400">
+              <div className="text-[var(--text-muted)]">
                 <span className="mr-1.5">{t.auth.didntReceiveCode}</span>
                 {canResend ? (
                   <button
                     type="button"
                     onClick={handleResendOtp}
-                    className="font-semibold text-blue-400 hover:text-blue-300 transition-colors cursor-pointer"
+                    className="font-semibold text-[var(--secondary-ink)] transition-colors cursor-pointer"
                   >
                     {t.auth.resendCode}
                   </button>
@@ -1022,7 +1009,7 @@ export default function AuthModal() {
                     else if (otpPurpose === 'signup') setAuthView('signup');
                     else setAuthView('forgot_request');
                   }}
-                  className="text-zinc-400 hover:text-white underline text-[11px] cursor-pointer"
+                  className="text-[var(--text-muted)] hover:text-[var(--text)] underline text-[11px] cursor-pointer"
                 >
                   Change Email
                 </button>
@@ -1033,8 +1020,7 @@ export default function AuthModal() {
             <button
               type="submit"
               disabled={isLoading || otpDigits.some(d => !d)}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <Loader2 size={16} className="animate-spin" />}
               <span>{t.auth.verifyBtn}</span>
@@ -1046,7 +1032,7 @@ export default function AuthModal() {
                 type="button"
                 disabled={isLoading}
                 onClick={handleCheckConfirmedAndLogin}
-                className="w-full py-2.5 px-4 rounded-xl font-medium text-xs text-blue-300 hover:text-white border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 rounded-xl font-medium text-xs text-[var(--secondary-ink)] border border-[var(--border)] bg-[var(--secondary-soft)] transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>I clicked the link in my email — Log In</span>
               </button>
@@ -1063,16 +1049,16 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => setAuthView('login')}
-                className="p-1 rounded-lg text-zinc-400 hover:text-white transition-colors"
+                className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
                 aria-label="Back"
               >
                 <ArrowLeft size={16} />
               </button>
               <div>
-                <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight">
+                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight">
                   {t.auth.forgotPasswordTitle}
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   Enter your email address to receive password recovery instructions.
                 </p>
               </div>
@@ -1080,11 +1066,11 @@ export default function AuthModal() {
 
             {/* Email input */}
             <div>
-              <label htmlFor="forgotEmail" className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label htmlFor="forgotEmail" className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.emailAddress}
               </label>
               <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   id="forgotEmail"
                   type="email"
@@ -1092,7 +1078,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white placeholder:text-zinc-500 focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -1101,8 +1087,7 @@ export default function AuthModal() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <Loader2 size={16} className="animate-spin" />}
               <span>{t.auth.sendResetCode}</span>
@@ -1112,7 +1097,7 @@ export default function AuthModal() {
               <button
                 type="button"
                 onClick={() => setAuthView('login')}
-                className="text-xs text-zinc-400 hover:text-white"
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
               >
                 {t.auth.backToLogin}
               </button>
@@ -1126,33 +1111,33 @@ export default function AuthModal() {
         {authModal.view === 'forgot_new_password' && (
           <form onSubmit={handleResetPasswordSubmit} className="space-y-5 animate-fade-in">
             <div>
-              <h2 className="text-lg md:text-xl font-semibold text-foreground tracking-tight mb-1">
+              <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] tracking-tight mb-1">
                 {t.auth.newPasswordTitle}
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-[var(--text-muted)]">
                 {t.auth.newPasswordSubtitle}
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.newPassword}
               </label>
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none z-10" />
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none z-10" />
                 <input
                   type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter at least 8 characters"
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white focus:border-blue-500 focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white z-10 p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] z-10 p-1"
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -1162,10 +1147,10 @@ export default function AuthModal() {
               {password.length > 0 && (
                 <div className="mt-2.5 space-y-1.5 animate-fade-in">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-400">Strength:</span>
+                    <span className="text-[var(--text-muted)]">Strength:</span>
                     <span className={`font-semibold ${strength.text}`}>{strength.label}</span>
                   </div>
-                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden flex gap-1">
+                  <div className="h-1.5 w-full bg-[var(--secondary-soft)] rounded-full overflow-hidden flex gap-1">
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 1 ? strength.color : "bg-transparent"}`} />
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 2 ? strength.color : "bg-transparent"}`} />
                     <div className={`h-full flex-1 rounded-full transition-all duration-300 ${strength.score >= 3 ? strength.color : "bg-transparent"}`} />
@@ -1175,23 +1160,23 @@ export default function AuthModal() {
             </div>
 
             {/* Password Requirements Checklist */}
-            <div className="space-y-1.5 text-[11px] text-zinc-400">
-              <div className={`flex items-center gap-2 ${password.length >= 8 ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={password.length >= 8 ? "text-emerald-400" : "text-zinc-600"} />
+            <div className="space-y-1.5 text-[11px] text-[var(--text-muted)]">
+              <div className={`flex items-center gap-2 ${password.length >= 8 ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={password.length >= 8 ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqMinChars}</span>
               </div>
-              <div className={`flex items-center gap-2 ${/[A-Z]/.test(password) && /\d/.test(password) ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={/[A-Z]/.test(password) && /\d/.test(password) ? "text-emerald-400" : "text-zinc-600"} />
+              <div className={`flex items-center gap-2 ${/[A-Z]/.test(password) && /\d/.test(password) ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={/[A-Z]/.test(password) && /\d/.test(password) ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqLetterNumber}</span>
               </div>
-              <div className={`flex items-center gap-2 ${/[^A-Za-z0-9]/.test(password) ? "text-emerald-400 font-medium" : ""}`}>
-                <Check size={13} className={/[^A-Za-z0-9]/.test(password) ? "text-emerald-400" : "text-zinc-600"} />
+              <div className={`flex items-center gap-2 ${/[^A-Za-z0-9]/.test(password) ? "text-[var(--success)] font-medium" : ""}`}>
+                <Check size={13} className={/[^A-Za-z0-9]/.test(password) ? "text-[var(--success)]" : "text-[var(--text-muted)]"} />
                 <span>{t.auth.reqSpecialChar}</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                 {t.auth.confirmNewPassword}
               </label>
               <input
@@ -1200,15 +1185,14 @@ export default function AuthModal() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/[0.04] border border-white/10 text-white focus:border-blue-500 focus:outline-none transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading || password.length < 8 || password !== confirmPassword || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password)}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm text-white  transition-all hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
               {isLoading && <Loader2 size={16} className="animate-spin" />}
               <span>Update Password</span>

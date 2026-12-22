@@ -40,10 +40,10 @@ export function AuditLogSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
           Admin Activity & Audit Log
         </h1>
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
           Immutable log of all administrative actions, feature flag alterations, and user suspensions.
         </p>
       </div>
@@ -61,11 +61,11 @@ export function AuditLogSection() {
           {data.items.length === 0 ? (
             <AdminEmptyView title="Audit log is empty" description="No administrative changes recorded yet." />
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] text-[#52627A] dark:text-muted-foreground font-semibold">
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold">
                       <th className="py-3 px-4">Timestamp</th>
                       <th className="py-3 px-4">Admin Email</th>
                       <th className="py-3 px-4">Action</th>
@@ -73,24 +73,24 @@ export function AuditLogSection() {
                       <th className="py-3 px-4">Details</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {data.items.map((entry) => (
-                      <tr key={entry.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
-                        <td className="py-3 px-4 text-slate-500 whitespace-nowrap font-mono">
+                      <tr key={entry.id} className="hover:bg-[var(--surface-muted)]">
+                        <td className="py-3 px-4 text-[var(--text-muted)] whitespace-nowrap font-mono">
                           {new Date(entry.timestamp).toLocaleString()}
                         </td>
-                        <td className="py-3 px-4 font-semibold text-[#111827] dark:text-slate-200">
+                        <td className="py-3 px-4 font-semibold text-[var(--text)]">
                           {entry.adminEmail}
                         </td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold text-[10px] uppercase">
                             {entry.action}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-300">
+                        <td className="py-3 px-4 font-mono text-[var(--text-muted)]">
                           {entry.targetResource} {entry.targetId ? `(#${entry.targetId.slice(0, 8)})` : ""}
                         </td>
-                        <td className="py-3 px-4 text-slate-500 max-w-xs truncate font-mono text-[11px]">
+                        <td className="py-3 px-4 text-[var(--text-muted)] max-w-xs truncate font-mono text-[11px]">
                           {entry.details ? JSON.stringify(entry.details) : "—"}
                         </td>
                       </tr>
@@ -100,7 +100,7 @@ export function AuditLogSection() {
               </div>
 
               {/* Pagination */}
-              <div className="p-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs text-[#52627A] dark:text-muted-foreground">
+              <div className="p-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   Showing page {data.page} of {Math.ceil(data.total / data.pageSize) || 1}
                 </span>
@@ -109,7 +109,7 @@ export function AuditLogSection() {
                     type="button"
                     disabled={data.page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -117,7 +117,7 @@ export function AuditLogSection() {
                     type="button"
                     disabled={!data.hasMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronRight size={14} />
                   </button>

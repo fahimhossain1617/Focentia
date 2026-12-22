@@ -49,15 +49,15 @@ function NotchSwitch({
         void hapticSelection();
         onChange(!checked);
       }}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] cursor-pointer ${
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] cursor-pointer ${
         checked
-          ? "bg-[#223A5E] border-[#223A5E] dark:bg-blue-600 dark:border-blue-600"
-          : "bg-slate-300 border-slate-300 dark:bg-slate-700 dark:border-slate-600"
+          ? "bg-[var(--primary)] border-[var(--primary)]"
+          : "bg-[var(--border)] border-[var(--border)]"
       }`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
+        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[var(--on-primary)] shadow-sm transition-transform duration-200 ${
           checked ? "translate-x-5" : "translate-x-0.5"
         }`}
       />
@@ -243,21 +243,21 @@ export default function NotchSettingsPage() {
     <div className="space-y-5 pb-10">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+        <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
           {S.pageTitle}
         </h1>
-        <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+        <p className="text-sm text-[var(--text-muted)] mt-1">
           {isAndroid ? S.pageDesc : S.pcPageDesc}
         </p>
       </div>
 
       {/* 1. Enable Notch (the ONLY toggle on the page) */}
-      <div className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] flex items-center justify-between gap-4">
+      <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-base font-semibold text-[var(--color-text-primary)]">
+          <p className="text-base font-semibold text-[var(--text)]">
             {S.enableTitle}
           </p>
-          <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {isAndroid ? S.enableDesc : S.pcEnableDesc}
           </p>
         </div>
@@ -270,31 +270,31 @@ export default function NotchSettingsPage() {
 
       {/* 2. Permissions (Android only, directly under Enable Notch) */}
       {isAndroid && (
-        <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+        <section className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {S.permissionsTitle}
           </h2>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <Layers className="w-5 h-5 mt-0.5 text-[var(--color-text-secondary)] shrink-0" />
+                <Layers className="w-5 h-5 mt-0.5 text-[var(--text-muted)] shrink-0" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    <span className="text-sm font-semibold text-[var(--text)]">
                       {S.permOverlayTitle}
                     </span>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-600 dark:text-blue-400">
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                       {S.requiredBadge}
                     </span>
                   </div>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {S.permOverlayDesc}
                   </p>
                 </div>
               </div>
               {perms.overlay ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--success)]/15 text-[var(--success)] shrink-0">
                   <Check size={14} />
                   {S.grantedBadge}
                 </span>
@@ -311,18 +311,18 @@ export default function NotchSettingsPage() {
 
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
-                <Bell className="w-5 h-5 mt-0.5 text-[var(--color-text-secondary)] shrink-0" />
+                <Bell className="w-5 h-5 mt-0.5 text-[var(--text-muted)] shrink-0" />
                 <div className="min-w-0">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {S.permNotifTitle}
                   </span>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {S.permNotifDesc}
                   </p>
                 </div>
               </div>
               {perms.notifications ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--success)]/15 text-[var(--success)] shrink-0">
                   <Check size={14} />
                   {S.grantedBadge}
                 </span>
@@ -330,7 +330,7 @@ export default function NotchSettingsPage() {
                 <button
                   type="button"
                   onClick={() => void notchBridge.requestNotificationPermission()}
-                  className="min-h-[44px] px-4 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] shrink-0 cursor-pointer"
+                  className="min-h-[44px] px-4 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] shrink-0 cursor-pointer"
                 >
                   {S.allowBtn}
                 </button>
@@ -339,11 +339,11 @@ export default function NotchSettingsPage() {
           </div>
 
           {isLoaded && !perms.overlay && (
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)]">
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
               <div className="flex items-start gap-2">
-                <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0 text-[var(--color-text-muted)]" />
+                <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0 text-[var(--text-muted)]" />
                 <div>
-                  <p className="font-medium text-[var(--color-text-primary)]">
+                  <p className="font-medium text-[var(--text)]">
                     {S.restrictedTitle}
                   </p>
                   <p className="mt-0.5">{S.restrictedSteps}</p>
@@ -352,7 +352,7 @@ export default function NotchSettingsPage() {
               <button
                 type="button"
                 onClick={() => void notchBridge.openAppInfo()}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold text-[var(--color-accent)] hover:underline cursor-pointer shrink-0 self-start sm:self-center"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 text-xs font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer shrink-0 self-start sm:self-center"
               >
                 <span>{S.openAppInfoBtn}</span>
                 <ExternalLink size={13} />
@@ -364,14 +364,14 @@ export default function NotchSettingsPage() {
 
       {/* 3. Placement (Desktop/Web only — Android phones & tablets automatically use Side Notch) */}
       {!isAndroid && (
-        <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+        <section className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2.5">
+          <p className="text-sm font-semibold text-[var(--text)]">
             {S.placementTitle}
           </p>
           <div
             role="radiogroup"
             aria-label={S.placementTitle}
-            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)]"
+            className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--primary-soft)]"
           >
             {(
               [
@@ -392,8 +392,8 @@ export default function NotchSettingsPage() {
                   }}
                   className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white shadow-sm"
-                      : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                      ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-sm"
+                      : "bg-transparent text-[var(--text)]"
                   }`}
                 >
                   {label}
@@ -405,20 +405,20 @@ export default function NotchSettingsPage() {
       )}
 
       {/* 4. Size (ONE continuous slider) + 5. Live Preview & Preview on screen */}
-      <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-4">
+      <section className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+            <p className="text-sm font-semibold text-[var(--text)]">
               {S.sizeTitle}
             </p>
-            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               {S.sizeDesc}
             </p>
           </div>
           <button
             type="button"
             onClick={() => void handlePreview()}
-            className="min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)]/60 hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] cursor-pointer transition-colors"
+            className="min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] cursor-pointer transition-colors"
           >
             {previewing ? S.previewActive : S.previewBtn}
           </button>
@@ -437,7 +437,7 @@ export default function NotchSettingsPage() {
             void commitConfig({ ...config, sizeScale: val }, { debounceMs: 55 });
           }}
           onPointerUp={() => void commitConfig(latestConfigRef.current)}
-          className="w-full accent-[var(--color-accent)] cursor-pointer min-h-[36px]"
+          className="w-full accent-[var(--secondary)] cursor-pointer min-h-[36px]"
         />
 
         <NotchPreviewCard
@@ -451,19 +451,19 @@ export default function NotchSettingsPage() {
       </section>
 
       {/* 6. Notch appearance */}
-      <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-2.5">
+      <section className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-2.5">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+          <p className="text-sm font-semibold text-[var(--text)]">
             {S.appearanceTitle}
           </p>
-          <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             {S.appearanceDesc}
           </p>
         </div>
         <div
           role="radiogroup"
           aria-label={S.appearanceTitle}
-          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)]"
+          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--primary-soft)]"
         >
           {(
             [
@@ -485,8 +485,8 @@ export default function NotchSettingsPage() {
                 }}
                 className={`min-h-[38px] px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white shadow-sm"
-                    : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-sm"
+                    : "bg-transparent text-[var(--text)]"
                 }`}
               >
                 {label}
@@ -497,14 +497,14 @@ export default function NotchSettingsPage() {
       </section>
 
       {/* 7. Weather city (ANY typed city with Open-Meteo geocoding, Save -> Change flow) */}
-      <section className="p-4 rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] space-y-3">
+      <section className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
         <div className="flex items-start gap-2.5">
-          <CloudSun className="w-5 h-5 mt-0.5 text-[var(--color-accent)] shrink-0" />
+          <CloudSun className="w-5 h-5 mt-0.5 text-[var(--secondary-ink)] shrink-0" />
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+            <p className="text-sm font-semibold text-[var(--text)]">
               {S.weatherTitle}
             </p>
-            <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               {S.weatherDesc}
             </p>
           </div>
@@ -525,7 +525,7 @@ export default function NotchSettingsPage() {
               }
             }}
             placeholder={S.weatherPlaceholder}
-            className={`flex-1 min-h-[42px] px-3 rounded-xl text-sm bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-accent)] ${
+            className={`flex-1 min-h-[42px] px-3 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] ${
               cityLocked ? "opacity-70 cursor-not-allowed" : ""
             }`}
           />
@@ -536,7 +536,7 @@ export default function NotchSettingsPage() {
                 setCityLocked(false);
                 setCityStatus("idle");
               }}
-              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold border border-[var(--color-border-subtle)] bg-[var(--color-bg-primary)]/60 hover:bg-[var(--color-surface-hover)] text-[var(--color-text-primary)] cursor-pointer shrink-0"
+              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] cursor-pointer shrink-0"
             >
               {S.weatherChangeBtn}
             </button>
@@ -545,7 +545,7 @@ export default function NotchSettingsPage() {
               type="button"
               disabled={citySaving}
               onClick={() => void handleSaveCity(cityInput)}
-              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-[var(--color-accent)] text-white cursor-pointer shrink-0 disabled:opacity-60"
+              className="min-h-[42px] px-4 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer shrink-0 disabled:opacity-60"
             >
               {citySaving ? S.weatherSavingBtn : S.weatherSaveBtn}
             </button>
@@ -553,12 +553,12 @@ export default function NotchSettingsPage() {
         </div>
 
         {cityStatus === "saved" && (
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <p className="text-xs font-medium text-[var(--success)]">
             {S.weatherSavedInline}
           </p>
         )}
         {cityStatus === "error" && (
-          <p className="text-xs font-medium text-rose-500">
+          <p className="text-xs font-medium text-[var(--danger)]">
             {S.weatherNotFoundInline}
           </p>
         )}
@@ -577,8 +577,8 @@ export default function NotchSettingsPage() {
                 }}
                 className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   active
-                    ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white"
-                    : "bg-[var(--color-bg-primary)]/60 border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)]"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                    : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
                 }`}
               >
                 {isBn ? city.bn : city.name}
@@ -587,7 +587,7 @@ export default function NotchSettingsPage() {
           })}
         </div>
 
-        <p className="text-[11px] text-[var(--color-text-muted)]">
+        <p className="text-[11px] text-[var(--text-muted)]">
           {S.weatherCreditNote}
         </p>
       </section>

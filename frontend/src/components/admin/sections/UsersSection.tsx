@@ -118,10 +118,10 @@ export function UsersSection() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
           Users & Login Activity
         </h1>
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
           Registered accounts, activity history, suspension controls, and user reports.
         </p>
       </div>
@@ -146,7 +146,7 @@ export function UsersSection() {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Statuses</option>
           <option value="active">Active Only</option>
@@ -167,11 +167,11 @@ export function UsersSection() {
           {usersData.items.length === 0 ? (
             <AdminEmptyView title="No users found" description="No accounts match your search or filter." />
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] text-[#52627A] dark:text-muted-foreground font-semibold">
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold">
                       <th className="py-3 px-4">User & Email</th>
                       <th className="py-3 px-4">Contact / Phone</th>
                       <th className="py-3 px-4">Provider</th>
@@ -182,12 +182,12 @@ export function UsersSection() {
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {usersData.items.map((u) => {
                       const isPrimaryAdmin = u.email === ADMIN_EMAIL;
 
                       return (
-                        <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02] transition-colors">
+                        <tr key={u.id} className="hover:bg-[var(--surface-muted)] transition-colors">
                           <td className="py-3 px-4">
                             <Link href={`/admin/users/${u.id}`} className="flex items-center gap-2.5 group cursor-pointer" title="View user details">
                               {u.avatarUrl ? (
@@ -198,44 +198,44 @@ export function UsersSection() {
                                   className="w-7 h-7 rounded-full object-cover"
                                 />
                               ) : (
-                                <div className="w-7 h-7 rounded-full bg-slate-200 dark:bg-white/10 flex items-center justify-center font-bold text-[11px] text-slate-700 dark:text-slate-200">
+                                <div className="w-7 h-7 rounded-full bg-[var(--secondary-soft)] flex items-center justify-center font-bold text-[11px] text-[var(--text)]">
                                   {(u.displayName || u.email || "U")[0].toUpperCase()}
                                 </div>
                               )}
                               <div className="min-w-0">
-                                <span className="font-semibold text-[#111827] dark:text-foreground block truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                <span className="font-semibold text-[var(--text)] block truncate group-hover:text-[var(--secondary-ink)] transition-colors">
                                   {u.displayName || u.fullName || "User"}
                                 </span>
-                                <span className="text-[11px] text-[#52627A] dark:text-muted-foreground block truncate">
+                                <span className="text-[11px] text-[var(--text-muted)] block truncate">
                                   {u.email || "No email on record"}
                                 </span>
                               </div>
                             </Link>
                           </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                            {u.phone || <span className="text-slate-400 italic">None</span>}
+                          <td className="py-3 px-4 text-[var(--text-muted)]">
+                            {u.phone || <span className="text-[var(--text-muted)] italic">None</span>}
                           </td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 font-mono text-[10px] uppercase">
+                            <span className="px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text)] font-mono text-[10px] uppercase">
                               {u.authMethod || "Email"}
                             </span>
                           </td>
-                          <td className="py-3 px-4 font-mono text-[11px] text-slate-500" title={u.id}>
+                          <td className="py-3 px-4 font-mono text-[11px] text-[var(--text-muted)]" title={u.id}>
                             {u.id.slice(0, 10)}...
                           </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                          <td className="py-3 px-4 text-[var(--text-muted)]">
                             {new Date(u.createdAt).toLocaleDateString()}
                           </td>
-                          <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                          <td className="py-3 px-4 text-[var(--text-muted)]">
                             {u.lastObservedLogin ? new Date(u.lastObservedLogin).toLocaleString() : "Never observed"}
                           </td>
                           <td className="py-3 px-4">
                             {u.isSuspended ? (
-                              <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--danger)]/10 text-[var(--danger)] font-semibold text-[11px]">
                                 Suspended
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">
+                              <span className="px-2 py-0.5 rounded-full bg-[var(--success)]/10 text-[var(--success)] font-semibold text-[11px]">
                                 Active
                               </span>
                             )}
@@ -244,7 +244,7 @@ export function UsersSection() {
                             <div className="flex items-center justify-end gap-1.5">
                               <Link
                                 href={`/admin/users/${u.id}`}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+                                className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] transition-colors"
                                 title="View details"
                               >
                                 <Eye size={15} />
@@ -256,7 +256,7 @@ export function UsersSection() {
                                     <button
                                       type="button"
                                       onClick={() => handleRestoreUser(u)}
-                                      className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                                      className="p-1.5 rounded-lg text-[var(--success)] hover:bg-[var(--success)]/10 transition-colors cursor-pointer"
                                       title="Restore user"
                                     >
                                       <UserCheck size={15} />
@@ -265,7 +265,7 @@ export function UsersSection() {
                                     <button
                                       type="button"
                                       onClick={() => setSuspendTarget(u)}
-                                      className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                      className="p-1.5 rounded-lg text-[var(--danger)] hover:bg-[var(--danger)]/10 transition-colors cursor-pointer"
                                       title="Suspend user"
                                     >
                                       <UserX size={15} />
@@ -283,7 +283,7 @@ export function UsersSection() {
               </div>
 
               {/* Pagination Bar */}
-              <div className="p-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs text-[#52627A] dark:text-muted-foreground">
+              <div className="p-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   Showing page {usersData.page} of {Math.ceil(usersData.total / usersData.pageSize) || 1} ({usersData.total} total)
                 </span>
@@ -292,7 +292,7 @@ export function UsersSection() {
                     type="button"
                     disabled={usersData.page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -300,7 +300,7 @@ export function UsersSection() {
                     type="button"
                     disabled={!usersData.hasMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronRight size={14} />
                   </button>
@@ -314,23 +314,23 @@ export function UsersSection() {
       {/* Explicit Suspension Confirm Dialog (Only Allowed Modal) */}
       {suspendTarget && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#0c101d] rounded-2xl border border-rose-200 dark:border-rose-500/30 p-5 shadow-2xl space-y-4">
+          <div className="w-full max-w-md bg-[var(--surface)] rounded-2xl border border-[var(--danger)]/30 p-5 shadow-2xl space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--danger)]/15 text-[var(--danger)] flex items-center justify-center shrink-0">
                 <AlertCircle size={20} />
               </div>
               <div>
-                <h3 className="text-base font-bold text-[#111827] dark:text-foreground">
+                <h3 className="text-base font-bold text-[var(--text)]">
                   Confirm Account Suspension
                 </h3>
-                <p className="text-xs text-[#52627A] dark:text-muted-foreground mt-0.5">
-                  Target: <strong className="text-slate-900 dark:text-white">{suspendTarget.displayName || suspendTarget.email || suspendTarget.id}</strong>
+                <p className="text-xs text-[var(--text-muted)] mt-0.5">
+                  Target: <strong className="text-[var(--text)]">{suspendTarget.displayName || suspendTarget.email || suspendTarget.id}</strong>
                 </p>
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-[#111827] dark:text-foreground block mb-1">
+              <label className="text-xs font-semibold text-[var(--text)] block mb-1">
                 Reason for suspension (Required for audit log)
               </label>
               <textarea
@@ -338,7 +338,7 @@ export function UsersSection() {
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
                 placeholder="e.g., Abuse of API rate limits, malicious behavior..."
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none focus:border-rose-500"
+                className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-[var(--danger)]"
               />
             </div>
 
@@ -350,7 +350,7 @@ export function UsersSection() {
                   setSuspendTarget(null);
                   setSuspendReason("");
                 }}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] transition-colors"
               >
                 Cancel
               </button>
@@ -358,7 +358,7 @@ export function UsersSection() {
                 type="button"
                 disabled={!suspendReason.trim() || isSubmittingSuspension}
                 onClick={handleConfirmSuspend}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition-colors disabled:opacity-50"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--danger)] hover:opacity-90 text-[var(--on-primary)] transition-colors disabled:opacity-50"
               >
                 {isSubmittingSuspension ? "Suspending..." : "Confirm Suspension"}
               </button>

@@ -359,14 +359,14 @@ export default function FocusForgeDatePicker({
         aria-label={ariaLabel || placeholder}
         aria-required={required}
         aria-expanded={isOpen}
-        className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 outline-none cursor-pointer border bg-[#F7FAFE] dark:bg-[#0f172a]/90 border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-[#F8FAFC] ${
-          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-blue-500/50"
-        } ${isOpen ? "ring-2 ring-blue-500/20 border-blue-500" : ""}`}
+        className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 outline-none cursor-pointer border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] ${
+          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-[var(--secondary)]"
+        } ${isOpen ? "ring-2 ring-[#8AAEE0]/20 border-[#8AAEE0]" : ""}`}
       >
         <div className="flex items-center gap-2.5 truncate">
           <CalendarIcon
             size={16}
-            className="shrink-0 text-blue-500 dark:text-blue-400"
+            className="shrink-0 text-[var(--secondary-ink)]"
           />
           <span className="truncate font-medium">
             {value ? formatDisplayDate(value, isBn) : resolvedPlaceholder}
@@ -376,7 +376,7 @@ export default function FocusForgeDatePicker({
         <ChevronDown
           size={15}
           className={`shrink-0 ml-2 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-blue-500 dark:text-blue-400" : "text-[#52627A] dark:text-zinc-400"
+            isOpen ? "rotate-180 text-[var(--secondary-ink)]" : "text-[var(--text-muted)]"
           }`}
         />
       </button>
@@ -388,7 +388,7 @@ export default function FocusForgeDatePicker({
           role="dialog"
           aria-modal="false"
           aria-label="Select date"
-          className="fixed z-[99999] overflow-hidden rounded-2xl shadow-none animate-fade-in bg-white dark:bg-[#0C1222] border border-[#DCE5F0] dark:border-white/10"
+          className="fixed z-[99999] overflow-hidden rounded-2xl shadow-none animate-fade-in bg-[var(--surface)] border border-[var(--border)]"
           style={{
             top: `${panelPos.top}px`,
             left: `${panelPos.left}px`,
@@ -398,28 +398,28 @@ export default function FocusForgeDatePicker({
         >
           {/* Header: Selected Date Preview */}
           <div 
-            className="p-3.5 border-b border-[#DCE5F0] dark:border-white/10 flex flex-col gap-0.5 bg-[#F7FAFE] dark:bg-blue-600/10"
+            className="p-3.5 border-b border-[var(--border)] flex flex-col gap-0.5 bg-[var(--surface-muted)]"
           >
-            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
               Select Date
             </span>
             <span 
-              className="text-base font-bold tracking-tight text-[#111827] dark:text-white"
+              className="text-base font-bold tracking-tight text-[var(--text)]"
             >
               {formatHeaderDate(tempDate, isBn)}
             </span>
           </div>
 
           {/* Navigation & Month/Year selector toggle */}
-          <div className="flex items-center justify-between px-3 py-2 border-b border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-transparent">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border)] bg-[var(--surface)]">
             <button
               type="button"
               onClick={() => setViewMode((m) => (m === "year" ? "calendar" : "year"))}
-              className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-bold text-[#111827] dark:text-white hover:bg-[#E8F1FC] dark:hover:bg-white/5 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-bold text-[var(--text)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
               title="Click to jump to a year"
             >
               <span>{monthNames[activeMonth]} {activeYear}</span>
-              <ChevronDown size={14} className={`text-blue-500 dark:text-blue-400 transition-transform ${viewMode === "year" ? "rotate-180" : ""}`} />
+              <ChevronDown size={14} className={`text-[var(--secondary-ink)] transition-transform ${viewMode === "year" ? "rotate-180" : ""}`} />
             </button>
 
             {viewMode === "calendar" && (
@@ -428,7 +428,7 @@ export default function FocusForgeDatePicker({
                   type="button"
                   onClick={prevMonth}
                   aria-label="Previous month"
-                  className="p-1 rounded-lg hover:bg-[#E8F1FC] dark:hover:bg-white/5 transition-colors text-[#52627A] hover:text-[#111827] dark:text-zinc-400 dark:hover:text-white cursor-pointer"
+                  className="p-1 rounded-lg hover:bg-[var(--secondary-soft)] transition-colors text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                 >
                   <ChevronLeft size={16} />
                 </button>
@@ -436,7 +436,7 @@ export default function FocusForgeDatePicker({
                   type="button"
                   onClick={nextMonth}
                   aria-label="Next month"
-                  className="p-1 rounded-lg hover:bg-white/10 dark:hover:bg-white/5 transition-colors text-zinc-400 hover:text-white cursor-pointer"
+                  className="p-1 rounded-lg hover:bg-[#FFFFFF]/10 dark:hover:bg-[#FFFFFF]/5 transition-colors text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                 >
                   <ChevronRight size={16} />
                 </button>
@@ -452,7 +452,7 @@ export default function FocusForgeDatePicker({
                 {weekdayNames.map((d, i) => (
                   <span
                     key={i}
-                    className="text-[11px] font-bold py-1 text-[#52627A] dark:text-zinc-400"
+                    className="text-[11px] font-bold py-1 text-[var(--text-muted)]"
                   >
                     {d}
                   </span>
@@ -479,14 +479,14 @@ export default function FocusForgeDatePicker({
                       }}
                       className={`h-8 w-8 mx-auto flex items-center justify-center rounded-xl text-xs font-bold transition-all duration-100 cursor-pointer ${
                         item.isDisabled
-                          ? "opacity-20 cursor-not-allowed text-slate-400 dark:text-zinc-600"
+                          ? "opacity-20 cursor-not-allowed text-[var(--text-muted)]"
                           : isSelected
-                          ? "bg-blue-600 text-white font-bold shadow-none scale-105"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-none scale-105"
                           : isToday
-                          ? "border border-blue-500 text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-500/10 font-bold hover:bg-blue-100/60 dark:hover:bg-blue-500/20"
+                          ? "border border-[var(--secondary)] text-[var(--secondary-ink)] bg-[var(--secondary-soft)] font-bold hover:bg-[var(--primary-soft)]"
                           : item.isCurrentMonth
-                          ? "text-[#111827] dark:text-[#F8FAFC] hover:bg-[#E8F1FC] dark:hover:bg-white/10"
-                          : "text-[#8290A5] dark:text-zinc-500 opacity-60 hover:opacity-100 hover:bg-[#E8F1FC]/50 dark:hover:bg-white/5"
+                          ? "text-[var(--text)] hover:bg-[var(--secondary-soft)] dark:hover:bg-[#FFFFFF]/10"
+                          : "text-[var(--text-muted)] opacity-60 hover:opacity-100 hover:bg-[var(--surface-muted)]"
                       }`}
                     >
                       {item.date.getDate()}
@@ -516,8 +516,8 @@ export default function FocusForgeDatePicker({
                     }}
                     className={`py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-blue-600 text-white shadow-none"
-                        : "text-[#111827] dark:text-zinc-300 hover:bg-[#E8F1FC] dark:hover:bg-white/10"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                        : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                     }`}
                   >
                     {y}
@@ -542,8 +542,8 @@ export default function FocusForgeDatePicker({
                     }}
                     className={`py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       isSelected
-                        ? "bg-blue-600 text-white shadow-none"
-                        : "text-[#111827] dark:text-zinc-300 hover:bg-[#E8F1FC] dark:hover:bg-white/10"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                        : "text-[var(--text)] hover:bg-[var(--secondary-soft)]"
                     }`}
                   >
                     {m}
@@ -555,14 +555,14 @@ export default function FocusForgeDatePicker({
 
           {/* Bottom Actions Bar */}
           <div 
-            className="flex items-center justify-between px-3 py-2.5 border-t border-[#DCE5F0] dark:border-white/10 bg-[#F7FAFE] dark:bg-transparent gap-2"
+            className="flex items-center justify-between px-3 py-2.5 border-t border-[var(--border)] bg-[var(--surface-muted)] gap-2"
           >
             <div>
               {clearable && (
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="px-2 py-1 rounded-lg text-xs font-semibold text-[#52627A] dark:text-zinc-400 hover:text-[#111827] dark:hover:text-zinc-200 cursor-pointer"
+                  className="px-2 py-1 rounded-lg text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                 >
                   Clear
                 </button>
@@ -573,14 +573,14 @@ export default function FocusForgeDatePicker({
               <button
                 type="button"
                 onClick={handleClose}
-                className="px-2.5 py-1 rounded-xl text-xs font-semibold text-[#52627A] dark:text-zinc-400 hover:text-[#111827] dark:hover:text-zinc-200 hover:bg-[#E8F1FC] dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirm}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-500 shadow-none transition-all cursor-pointer flex items-center gap-1"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] shadow-none transition-all cursor-pointer flex items-center gap-1"
               >
                 <Check size={13} />
                 <span>OK</span>

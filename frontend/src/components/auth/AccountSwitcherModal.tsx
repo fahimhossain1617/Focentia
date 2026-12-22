@@ -50,21 +50,21 @@ export default function AccountSwitcherModal({
       aria-labelledby="account-switcher-title"
     >
       <div
-        className={`user-menu-dropdown-box relative w-full max-w-md rounded-3xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#111216] p-6 text-left shadow-none ${
+        className={`user-menu-dropdown-box relative w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 text-left shadow-none ${
           modalAnim.isExiting ? "motion-exit-reveal" : "motion-scale-in"
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#E2E8F0] dark:border-white/10">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
               <Users size={18} />
             </div>
             <div>
-              <h3 id="account-switcher-title" className="text-base font-bold text-[#0F172A] dark:text-foreground">
+              <h3 id="account-switcher-title" className="text-base font-bold text-[var(--text)]">
                 Switch Account
               </h3>
-              <p className="text-[11px] text-[#52627A] dark:text-muted-foreground">
+              <p className="text-[11px] text-[var(--text-muted)]">
                 Select an account or add another workspace
               </p>
             </div>
@@ -72,7 +72,7 @@ export default function AccountSwitcherModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#52627A] dark:text-muted-foreground hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)] transition-colors"
             aria-label="Close"
           >
             <X size={18} />
@@ -88,8 +88,8 @@ export default function AccountSwitcherModal({
                 key={account.id}
                 className={`group flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all ${
                   isActive
-                    ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-300 dark:border-blue-800/50"
-                    : "bg-slate-50/70 dark:bg-white/[0.02] border-slate-200/70 dark:border-white/[0.06] hover:border-blue-400/50 hover:bg-blue-50/30 dark:hover:bg-blue-950/20"
+                    ? "bg-[var(--primary-soft)] border-[var(--secondary)]"
+                    : "bg-[var(--surface-muted)] border-[var(--border)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <button
@@ -103,10 +103,10 @@ export default function AccountSwitcherModal({
                     <img
                       src={account.avatarUrl}
                       alt={account.displayName}
-                      className="w-10 h-10 rounded-full object-cover ring-2 ring-blue-500/30 shrink-0"
+                      className="w-10 h-10 rounded-full object-cover ring-2 ring-[var(--border)] shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-full bg-[#223A5E] text-white flex items-center justify-center text-sm font-bold uppercase ring-2 ring-blue-500/30 shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center text-sm font-bold uppercase ring-2 ring-[var(--border)] shrink-0">
                       {account.displayName ? account.displayName[0] : <User size={16} />}
                     </div>
                   )}
@@ -114,16 +114,16 @@ export default function AccountSwitcherModal({
                   {/* Info */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <p className="text-xs font-bold text-[#0F172A] dark:text-foreground truncate">
+                      <p className="text-xs font-bold text-[var(--text)] truncate">
                         {account.displayName}
                       </p>
                       {isActive && (
-                        <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/50 px-1.5 py-0.2 rounded-md">
+                        <span className="text-[10px] font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] px-1.5 py-0.2 rounded-md">
                           Active
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-[#52627A] dark:text-muted-foreground truncate">
+                    <p className="text-[11px] text-[var(--text-muted)] truncate">
                       {account.email}
                     </p>
                   </div>
@@ -132,14 +132,14 @@ export default function AccountSwitcherModal({
                 {/* Actions */}
                 <div className="flex items-center gap-1 shrink-0">
                   {isActive ? (
-                    <div className="w-7 h-7 rounded-full bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-full bg-[var(--secondary)] text-[var(--on-secondary)] flex items-center justify-center">
                       <Check size={14} />
                     </div>
                   ) : (
                     <button
                       type="button"
                       onClick={() => onSelectAccount(account)}
-                      className="p-1.5 rounded-lg text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] transition-colors"
                       title="Switch to this account"
                       aria-label="Switch to this account"
                     >
@@ -150,7 +150,7 @@ export default function AccountSwitcherModal({
                   <button
                     type="button"
                     onClick={() => setAccountToRemove(account.id)}
-                    className="p-1.5 rounded-lg text-[#52627A] dark:text-muted-foreground hover:text-red-500 hover:bg-red-500/10 transition-colors opacity-60 hover:opacity-100 cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--secondary-soft)] transition-colors opacity-60 hover:opacity-100 cursor-pointer"
                     title="Remove from device switcher"
                     aria-label="Remove from device switcher"
                   >
@@ -163,11 +163,11 @@ export default function AccountSwitcherModal({
         </div>
 
         {/* Add Another Account Button */}
-        <div className="mt-4 pt-4 border-t border-[#E2E8F0] dark:border-white/10">
+        <div className="mt-4 pt-4 border-t border-[var(--border)]">
           <button
             type="button"
             onClick={onAddNewAccount}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer"
           >
             <Plus size={15} />
             <span>Add Another Account</span>

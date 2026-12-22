@@ -128,11 +128,7 @@ export function NotificationBanner() {
           className="fixed top-3 left-0 right-0 z-[9999] flex justify-center px-3 pointer-events-none select-none"
         >
           <div
-            className={`pointer-events-auto relative w-full max-w-[680px] rounded-[18px] p-4 flex flex-col gap-3 transition-all shadow-[0_12px_36px_rgba(0,0,0,0.28)] cursor-pointer ${
-              isLight
-                ? "bg-white text-[#0F172A] border border-[#DCE5F0]"
-                : "bg-[#0c1120] text-[#F1F5F9] border border-white/[0.12]"
-            }`}
+            className="pointer-events-auto relative w-full max-w-[680px] rounded-[18px] p-4 flex flex-col gap-3 transition-all shadow-[0_12px_36px_rgba(0,0,0,0.28)] cursor-pointer bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]"
           >
             {/* Top Right Close Button */}
             <button
@@ -141,7 +137,7 @@ export function NotificationBanner() {
                 e.stopPropagation();
                 handleDismiss();
               }}
-              className="absolute top-3 right-3 p-1 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer z-10"
+              className="absolute top-3 right-3 p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer z-10"
               aria-label="Dismiss"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -154,11 +150,7 @@ export function NotificationBanner() {
             <div className="flex items-center gap-3.5 w-full pr-6">
               {/* 1. App Logo Tile (44 x 44, corner radius 12) */}
               <div
-                className={`w-[44px] h-[44px] rounded-[12px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors ${
-                  isLight
-                    ? "bg-[#EEF3FB] border-[#DCE5F0]"
-                    : "bg-[#0A0E1A] border-white/[0.08]"
-                }`}
+                className="w-[44px] h-[44px] rounded-[12px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors bg-[var(--secondary-soft)] border-[var(--border)]"
               >
                 <img
                   src="/icons/icon-192x192.png"
@@ -172,25 +164,13 @@ export function NotificationBanner() {
 
               {/* 2. Text Content (App Tag + Title + Message) */}
               <div className="flex-1 min-w-0 pr-1">
-                <div
-                  className={`text-[9.5px] font-bold uppercase tracking-wider mb-0.5 truncate ${
-                    isLight ? "text-blue-600" : "text-blue-400"
-                  }`}
-                >
+                <div className="text-[9.5px] font-bold uppercase tracking-wider mb-0.5 truncate text-[var(--secondary-ink)]">
                   {currentNotif.appTag}
                 </div>
-                <h4
-                  className={`text-[14px] font-bold leading-tight truncate ${
-                    isLight ? "text-[#0F172A]" : "text-[#F1F5F9]"
-                  }`}
-                >
+                <h4 className="text-[14px] font-bold leading-tight truncate text-[var(--text)]">
                   {currentNotif.title}
                 </h4>
-                <p
-                  className={`text-[11.5px] leading-snug line-clamp-1 mt-0.5 ${
-                    isLight ? "text-[#52627A]" : "text-[#94A3B8]"
-                  }`}
-                >
+                <p className="text-[11.5px] leading-snug line-clamp-1 mt-0.5 text-[var(--text-muted)]">
                   {currentNotif.message}
                 </p>
               </div>
@@ -206,7 +186,7 @@ export function NotificationBanner() {
             </div>
 
             {/* 4. Action Buttons (Optional, max 2 buttons per spec) */}
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60 dark:border-white/[0.08]">
+            <div className="flex items-center gap-2 pt-2 border-t border-[var(--border)]">
               {currentNotif.actions && currentNotif.actions.length > 0 ? (
                 currentNotif.actions.slice(0, 2).map((action, idx) => (
                   <button
@@ -219,10 +199,8 @@ export function NotificationBanner() {
                     }}
                     className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
                       action.variant === "primary"
-                        ? "bg-blue-600 hover:bg-blue-700 text-white"
-                        : isLight
-                        ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
-                        : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08]"
+                        ? "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]"
+                        : "bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] border border-[var(--border)]"
                     }`}
                   >
                     {action.label}
@@ -233,18 +211,14 @@ export function NotificationBanner() {
                   <button
                     type="button"
                     onClick={handleTapNotification}
-                    className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-blue-600 hover:bg-blue-700 text-white"
+                    className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]"
                   >
                     {isBn ? "টাস্ক খুলুন" : "Open task"}
                   </button>
                   <button
                     type="button"
                     onClick={handleTaskDone}
-                    className={`h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all ${
-                      isLight
-                        ? "bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200"
-                        : "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/[0.08]"
-                    }`}
+                    className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] border border-[var(--border)]"
                   >
                     {isBn ? "সম্পন্ন" : "Done"}
                   </button>
@@ -253,7 +227,7 @@ export function NotificationBanner() {
                 <button
                   type="button"
                   onClick={handleTapNotification}
-                  className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-blue-600 hover:bg-blue-700 text-white"
+                  className="h-[30px] px-4 rounded-full text-[11px] font-bold cursor-pointer transition-all bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]"
                 >
                   {isBn ? "দেখুন" : "View"}
                 </button>

@@ -43,8 +43,8 @@ export default function ThoughtPaperCard({
       onClick={onOpenDetail}
       className={`relative flex flex-col justify-start rounded-2xl border cursor-pointer select-none text-left overflow-hidden h-[200px] sm:h-[240px] ${
         isAltPaper
-          ? "bg-[#F8FAFE] dark:bg-[#0D1522] border-[#DCE5F0] dark:border-slate-800/80"
-          : "bg-white dark:bg-[#121A2B] border-[#DCE5F0] dark:border-slate-800/80"
+          ? "bg-[var(--surface-muted)] border-[var(--border)]"
+          : "bg-[var(--surface)] border-[var(--border)]"
       }`}
       style={{
         boxShadow: "none",
@@ -62,7 +62,7 @@ export default function ThoughtPaperCard({
           </filter>
         </defs>
         {/* Notch cutout that blends into page background */}
-        <polygon points="0,0 32,0 32,32" fill="var(--color-background, #0A0E1A)" />
+        <polygon points="0,0 32,0 32,32" fill="var(--background)" />
         {/* Folded paper flap */}
         <polygon
           points="0,0 0,32 32,32"
@@ -105,12 +105,12 @@ export default function ThoughtPaperCard({
         </div>
 
         {/* Single Clean Thought Text (no duplicate title, preserving second-line font color) */}
-        <p className="text-xs sm:text-[13.5px] text-slate-600 dark:text-slate-300/90 leading-relaxed line-clamp-5 sm:line-clamp-6 font-normal mt-2 sm:mt-2.5 whitespace-pre-line break-words">
+        <p className="text-xs sm:text-[13.5px] text-[var(--text-muted)] leading-relaxed line-clamp-5 sm:line-clamp-6 font-normal mt-2 sm:mt-2.5 whitespace-pre-line break-words">
           {displayData.preview || displayData.title}
         </p>
 
         {/* Creation Date at Bottom Left */}
-        <div className="mt-auto pt-2 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium text-slate-500 dark:text-slate-400 opacity-75 select-none">
+        <div className="mt-auto pt-2 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium text-[var(--text-muted)] opacity-75 select-none">
           <Calendar size={11} className="shrink-0 opacity-80" />
           <span className="truncate">{displayData.formattedDate}</span>
         </div>

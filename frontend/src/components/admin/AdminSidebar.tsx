@@ -71,30 +71,30 @@ export function AdminSidebar({
 
   return (
     <aside
-      className={`hidden md:flex flex-col fixed left-0 top-0 bottom-0 h-screen h-dvh bg-white dark:bg-[#070a14] text-[#52627A] dark:text-muted-foreground border-r border-[#DCE5F0] dark:border-border transition-all duration-200 z-40 select-none ${
+      className={`hidden md:flex flex-col fixed left-0 top-0 bottom-0 h-screen h-dvh bg-[var(--surface)] text-[var(--text-muted)] border-r border-[var(--border)] transition-all duration-200 z-40 select-none ${
         isCollapsed ? "w-[76px] px-2" : "w-[260px] px-3.5"
       }`}
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between py-4 px-1 min-h-[56px] border-b border-[#DCE5F0] dark:border-white/[0.06] shrink-0">
+      <div className="flex items-center justify-between py-4 px-1 min-h-[56px] border-b border-[var(--border)] shrink-0">
         <Link
           href="/admin/overview"
           prefetch={true}
           onClick={() => {
             if (pathname !== "/admin/overview") setPendingHref("/admin/overview");
           }}
-          className="flex items-center gap-2.5 rounded-xl p-1 text-left group outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="flex items-center gap-2.5 rounded-xl p-1 text-left group outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
           title="Focentia Admin Control Center"
         >
-          <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-none">
+          <div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0 shadow-none">
             <ShieldCheck size={18} strokeWidth={2.2} />
           </div>
           {!isCollapsed && (
             <div className="flex flex-col min-w-0">
-              <span className="font-bold text-[15px] tracking-tight text-[#0F172A] dark:text-foreground leading-none truncate">
+              <span className="font-bold text-[15px] tracking-tight text-[var(--text)] leading-none truncate">
                 Admin Center
               </span>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold tracking-wider uppercase mt-1">
+              <span className="text-[10px] text-[var(--secondary-ink)] font-semibold tracking-wider uppercase mt-1">
                 Focentia
               </span>
             </div>
@@ -104,7 +104,7 @@ export function AdminSidebar({
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] flex items-center justify-center transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
           aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -131,24 +131,24 @@ export function AdminSidebar({
                 }
                 setPendingHref(item.href);
               }}
-              className={`flex items-center rounded-xl text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`flex items-center rounded-xl text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
                 isCollapsed
                   ? "w-10 h-10 mx-auto justify-center"
                   : "w-full px-3 py-2 gap-2.5"
               } ${
                 isActive
-                  ? "bg-[#E7F0FF] dark:bg-blue-950/50 text-[#1E3A8A] dark:text-blue-300 font-bold"
-                  : "text-[#52627A] dark:text-muted-foreground hover:bg-[#E8F1FC] dark:hover:bg-white/[0.06] hover:text-[#111827] dark:hover:text-foreground font-medium"
+                  ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-bold"
+                  : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--text)] font-medium"
               }`}
               title={isCollapsed ? item.label : undefined}
             >
               {isPending ? (
-                <Loader2 size={18} className="shrink-0 animate-spin text-blue-600 dark:text-blue-400" />
+                <Loader2 size={18} className="shrink-0 animate-spin text-[var(--secondary-ink)]" />
               ) : (
                 <Icon
                   size={18}
                   strokeWidth={isActive ? 2.2 : 1.75}
-                  className={`shrink-0 ${isActive ? "text-blue-600 dark:text-blue-400" : ""}`}
+                  className={`shrink-0 ${isActive ? "text-[var(--secondary-ink)]" : ""}`}
                 />
               )}
               {!isCollapsed && (
@@ -160,19 +160,19 @@ export function AdminSidebar({
       </nav>
 
       {/* Bottom Back Button */}
-      <div className="pt-3 pb-4 border-t border-[#DCE5F0] dark:border-white/[0.06] shrink-0">
+      <div className="pt-3 pb-4 border-t border-[var(--border)] shrink-0">
         <Link
           href="/"
           prefetch={true}
           onClick={() => setPendingHref("/")}
-          className={`flex items-center rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+          className={`flex items-center rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
             isCollapsed
               ? "w-10 h-10 mx-auto justify-center"
               : "w-full px-3 py-2.5 gap-2.5"
           }`}
           title="Return to Focentia App"
         >
-          <ArrowLeft size={16} strokeWidth={2} className="shrink-0 text-slate-500" />
+          <ArrowLeft size={16} strokeWidth={2} className="shrink-0 text-[var(--text-muted)]" />
           {!isCollapsed && <span>Return to App</span>}
         </Link>
       </div>

@@ -41,7 +41,7 @@ export default function SignupPage() {
   const isAllValid = hasMinLength && hasCapital && hasNumber && hasSpecial;
   const criteriaMetCount = [hasMinLength, hasCapital, hasNumber, hasSpecial].filter(Boolean).length;
   const strengthLabel = criteriaMetCount === 4 ? "Strong" : criteriaMetCount >= 2 ? "Moderate" : criteriaMetCount > 0 ? "Weak" : "Required";
-  const strengthColor = criteriaMetCount === 4 ? "text-emerald-400" : criteriaMetCount >= 2 ? "text-amber-400" : "text-slate-400";
+  const strengthColor = criteriaMetCount === 4 ? "text-[var(--success)]" : criteriaMetCount >= 2 ? "text-[var(--warning)]" : "text-[var(--text-muted)]";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,7 +150,7 @@ export default function SignupPage() {
             autoComplete="email"
           />
         </div>
-        <div className="text-[11px] text-slate-400 mb-3 ml-1">
+        <div className="text-[11px] text-[var(--text-muted)] mb-3 ml-1">
           We’ll send a 6-digit verification code to this address.
         </div>
 
@@ -236,14 +236,14 @@ export default function SignupPage() {
           <span className={`box ${agreedToTerms ? "" : "unchecked"}`}>
             {agreedToTerms && AuthIcons.check}
           </span>
-          <span className="text-xs text-slate-300">
+          <span className="text-xs text-[var(--text-muted)]">
             I agree to the{" "}
             <Link
               href="/terms"
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+              className="font-bold text-[var(--secondary-ink)] hover:underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
             >
               Terms of Service
             </Link>{" "}
@@ -253,7 +253,7 @@ export default function SignupPage() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+              className="font-bold text-[var(--secondary-ink)] hover:underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
             >
               Privacy Policy
             </Link>
@@ -268,7 +268,7 @@ export default function SignupPage() {
         </button>
 
         <div className="auth-alt mt-3">
-          Already have an account? <Link href="/login" className="text-blue-400 hover:underline">Log in</Link>
+          Already have an account? <Link href="/login" className="text-[var(--secondary-ink)] hover:underline">Log in</Link>
         </div>
 
         <div className="auth-or my-3">or continue with</div>

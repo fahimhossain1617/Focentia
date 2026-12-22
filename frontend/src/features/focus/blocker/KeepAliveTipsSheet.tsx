@@ -27,18 +27,18 @@ export function KeepAliveTipsSheet({ isOpen, onClose }: KeepAliveTipsSheetProps)
         <button
           type="button"
           onClick={onClose}
-          className={`${styles.focusRing} w-full min-h-[48px] rounded-xl font-semibold text-sm border border-[var(--color-border)] text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer`}
+          className={`${styles.focusRing} w-full min-h-[48px] rounded-xl font-semibold text-sm border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer`}
         >
           {S.keepAliveClose}
         </button>
       }
     >
       <div className="space-y-4">
-        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 space-y-2.5">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 space-y-2.5">
           {S.keepAliveSteps.map((step) => (
             <p
               key={step}
-              className={`text-sm text-[var(--color-foreground)] ${styles.banglaBody}`}
+              className={`text-sm text-[var(--text)] ${styles.banglaBody}`}
             >
               {step}
             </p>
@@ -58,7 +58,7 @@ export function KeepAliveTipsSheet({ isOpen, onClose }: KeepAliveTipsSheetProps)
           <button
             type="button"
             onClick={() => void appBlocker.openOemBatterySettings()}
-            className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] flex items-center justify-center gap-2 transition-colors cursor-pointer`}
+            className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] flex items-center justify-center gap-2 transition-colors cursor-pointer`}
           >
             <ExternalLink className="w-4 h-4 shrink-0" />
             <span>{S.keepAliveOemBtn}</span>

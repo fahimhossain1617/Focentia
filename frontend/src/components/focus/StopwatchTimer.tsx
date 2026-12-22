@@ -551,7 +551,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       particleCount: 140,
       spread: 80,
       origin: { y: 0.6 },
-      colors: ["#3B82F6", "#60A5FA", "#10b981", "#38BDF8", "#F59E0B"],
+      colors: ["#223A5E", "#4A6C9B", "#3A67B0", "#8AAEE0", "#FFFFFF"],
     });
 
     setShowExitConfirm(false);
@@ -608,10 +608,10 @@ export const StopwatchTimer = memo(function StopwatchTimer({
             <ArrowLeft className="w-5 h-5" strokeWidth={2} />
           </button>
 
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#223A5E] dark:text-blue-400">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--secondary-ink)]">
             <span
               className={`w-2 h-2 rounded-full ${
-                isRunning ? "bg-[#223A5E] dark:bg-blue-400 animate-pulse" : "bg-zinc-500"
+                isRunning ? "bg-[var(--secondary)] animate-pulse" : "bg-[var(--text-muted)]"
               }`}
             />
             <span>
@@ -630,8 +630,8 @@ export const StopwatchTimer = memo(function StopwatchTimer({
         <div className="max-w-2xl mx-auto w-full flex flex-col items-center justify-start text-center pt-8 sm:pt-14 pb-8">
           {/* Topic / Task Pill if provided */}
           {topicName && (
-            <div className="mb-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F0F5FD] dark:bg-white/5 border border-[#DCE5F0] dark:border-white/10 text-xs sm:text-sm font-semibold text-[#111827] dark:text-zinc-200">
-              <Tag className="w-3.5 h-3.5 text-[#5B8DEF] dark:text-blue-400" />
+            <div className="mb-5 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] text-xs sm:text-sm font-semibold text-[var(--text)]">
+              <Tag className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
               <span>{topicName}</span>
             </div>
           )}
@@ -644,14 +644,14 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 <RollingDigit value={h1} size="lg" />
                 <RollingDigit value={h2} size="lg" />
               </div>
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#52627A] dark:text-zinc-400">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {state.lang === "bn" ? "ঘণ্টা" : "Hours"}
               </span>
             </div>
 
             {/* Steady Colon Separator */}
             <div className="flex flex-col items-center justify-center pb-5">
-              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[#8290A5] dark:text-zinc-500 select-none">
+              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
                 :
               </span>
             </div>
@@ -662,14 +662,14 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 <RollingDigit value={m1} size="lg" />
                 <RollingDigit value={m2} size="lg" />
               </div>
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#52627A] dark:text-zinc-400">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {state.lang === "bn" ? "মিনিট" : "Minutes"}
               </span>
             </div>
 
             {/* Steady Colon Separator */}
             <div className="flex flex-col items-center justify-center pb-5">
-              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[#8290A5] dark:text-zinc-500 select-none">
+              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
                 :
               </span>
             </div>
@@ -680,39 +680,34 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 <RollingDigit value={s1} size="lg" />
                 <RollingDigit value={s2} size="lg" />
               </div>
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[#5B8DEF] dark:text-blue-400">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--secondary-ink)]">
                 {state.lang === "bn" ? "সেকেন্ড" : "Seconds"}
               </span>
             </div>
           </div>
 
-          {/* Controls Row: Play/Pause, Save Session (solid blue, NO icon), Instant Reset */}
+          {/* Controls Row: Play/Pause, Save Session (solid primary), Instant Reset */}
           <div className="flex flex-wrap items-center justify-center gap-3.5 mt-8 w-full">
             {/* Play/Pause/Resume Button */}
             <button
               type="button"
               onClick={isRunning ? handlePause : handleStart}
-              style={{
-                backgroundColor: "#1E3E7B",
-                borderColor: "#1E3E7B",
-                color: "#FFFFFF",
-              }}
-              className="w-24 h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-none hover:opacity-90 dark:!bg-white/15 dark:!border-white/15 dark:!text-white text-white border"
+              className="w-24 h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--primary)]"
               title={isRunning ? (state.lang === "bn" ? "থামান" : "Pause") : (state.lang === "bn" ? "চালিয়ে যান" : "Resume")}
             >
               {isRunning ? (
-                <Pause className="w-5 h-5 fill-white text-white" />
+                <Pause className="w-5 h-5 fill-current" />
               ) : (
-                <Play className="w-5 h-5 fill-white text-white ml-0.5" />
+                <Play className="w-5 h-5 fill-current ml-0.5" />
               )}
             </button>
 
-            {/* Save Session Button - Solid Blue (btn-primary), NO checkmark icon */}
+            {/* Save Session Button */}
             {elapsedSeconds > 0 && (
               <button
                 type="button"
                 onClick={handleSaveAndStop}
-                className="btn-primary h-12 px-7 rounded-full text-white font-bold text-xs sm:text-sm transition-all flex items-center justify-center cursor-pointer shadow-none"
+                className="btn-primary h-12 px-7 rounded-full font-bold text-xs sm:text-sm transition-all flex items-center justify-center cursor-pointer shadow-none"
               >
                 <span>{state.lang === "bn" ? "সেশন সেভ করুন" : "Save Session"}</span>
               </button>
@@ -723,7 +718,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               <button
                 type="button"
                 onClick={handleReset}
-                className="w-12 h-12 rounded-full bg-[#F7FAFE] hover:bg-[#EAF1FB] dark:bg-white/5 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white transition-all flex items-center justify-center cursor-pointer shadow-none"
+                className="w-12 h-12 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-all flex items-center justify-center cursor-pointer shadow-none"
                 title={state.lang === "bn" ? "রিসেট করুন" : "Reset Timer"}
               >
                 <RotateCcw className="w-4 h-4" />
@@ -735,7 +730,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           {/* Optical spacing balance on bottom */}
         <div className="h-6 shrink-0 pointer-events-none" />
         {armedStatusText && (
-          <p className="text-center text-xs text-[var(--color-muted-foreground)] pb-4">
+          <p className="text-center text-xs text-[var(--text-muted)] pb-4">
             {armedStatusText}
           </p>
         )}
@@ -757,14 +752,14 @@ export const StopwatchTimer = memo(function StopwatchTimer({
             }`}
           >
             <div
-              className={`relative w-full max-w-sm rounded-2xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] p-6 text-center shadow-2xl ${
+              className={`relative w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-none ${
                 exitConfirmAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
-              <h4 className="text-base font-bold text-[#111827] dark:text-white mb-2">
+              <h4 className="text-base font-bold text-[var(--text)] mb-2">
                 {state.lang === "bn" ? "টাইমার সেশন বন্ধ করবেন?" : "Exit Timer Session?"}
               </h4>
-              <p className="text-xs text-[#52627A] dark:text-zinc-400 mb-5 leading-relaxed">
+              <p className="text-xs text-[var(--text-muted)] mb-5 leading-relaxed">
                 {state.lang === "bn"
                   ? "আপনি কি এই সেশনটি সংরক্ষণ করতে চান, মুছে বের হতে চান, নাকি টাইমার চালিয়ে যেতে চান?"
                   : "Would you like to save this session, discard and stop the timer, or keep timing?"}
@@ -775,7 +770,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                   <button
                     type="button"
                     onClick={handleSaveAndStop}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer shadow-none"
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer shadow-none"
                   >
                     {state.lang === "bn" ? "সেশন সেভ করে বের হোন" : "Save & Exit"}
                   </button>
@@ -785,7 +780,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                   <button
                     type="button"
                     onClick={handleDiscardAndExit}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 bg-[#F7FAFE] dark:bg-white/5 border border-red-200 dark:border-red-500/20 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] bg-[var(--surface)] border border-[var(--danger)] transition-colors cursor-pointer"
                   >
                     {state.lang === "bn" ? "টাইমার অফ করুন" : "Stop Timer"}
                   </button>
@@ -797,7 +792,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                       setIsRunning(true);
                       onStopwatchStart?.();
                     }}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[#111827] dark:text-white bg-[#F0F5FD] dark:bg-white/10 border border-[#DCE5F0] dark:border-white/10 hover:bg-blue-50 dark:hover:bg-white/15 transition-colors cursor-pointer"
+                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                   >
                     {state.lang === "bn" ? "চালিয়ে যান" : "Continue"}
                   </button>
@@ -819,25 +814,25 @@ export const StopwatchTimer = memo(function StopwatchTimer({
             }`}
           >
             <div
-              className={`relative w-full max-w-md rounded-2xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] p-6 sm:p-7 text-center shadow-2xl ${
+              className={`relative w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 text-center shadow-none ${
                 completionModalAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
-              <div className="w-12 h-12 mx-auto mb-3.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
+              <div className="w-12 h-12 mx-auto mb-3.5 rounded-full bg-[var(--secondary-soft)] border border-[var(--success)] flex items-center justify-center text-[var(--success)]">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
 
-              <h3 className="text-lg font-bold text-[#111827] dark:text-white mb-1.5">
+              <h3 className="text-lg font-bold text-[var(--text)] mb-1.5">
                 {state.lang === "bn" ? "অভিনন্দন!" : "Congratulations!"}
               </h3>
 
-              <p className="text-sm font-semibold text-[#5B8DEF] dark:text-blue-400 mb-2">
+              <p className="text-sm font-semibold text-[var(--secondary-ink)] mb-2">
                 {state.lang === "bn"
                   ? `আপনি সফলভাবে ${lastSavedDurationStr} সময় সম্পন্ন করেছেন`
                   : `You completed ${lastSavedDurationStr} of focus time`}
               </p>
 
-              <p className="text-xs text-[#52627A] dark:text-zinc-400 mb-6 leading-relaxed">
+              <p className="text-xs text-[var(--text-muted)] mb-6 leading-relaxed">
                 {state.lang === "bn"
                   ? "আপনার ধারাবাহিকতাই সফলতার মূল চাবিকাঠি। এই দারুণ গতি ধরে রাখুন!"
                   : "Your consistency is the foundation of progress. Keep this incredible momentum going!"}
@@ -847,7 +842,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 <button
                   type="button"
                   onClick={handleStartAgain}
-                  className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>{state.lang === "bn" ? "পুনরায় শুরু করুন" : "Start Again"}</span>
@@ -856,7 +851,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                 <button
                   type="button"
                   onClick={handleReturnToDashboard}
-                  className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-[#52627A] hover:text-[#111827] dark:text-zinc-300 dark:hover:text-white bg-[#F7FAFE] dark:bg-white/5 border border-[#DCE5F0] dark:border-white/10 hover:bg-[#F0F5FD] dark:hover:bg-white/10 transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
                   <LayoutDashboard className="w-4 h-4" />
                   <span>{state.lang === "bn" ? "ড্যাশবোর্ডে ফিরে যান" : "Back to Dashboard"}</span>
@@ -878,11 +873,11 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* LEFT COLUMN: Topic or Task Name Card */}
         <div className="lg:col-span-6 flex flex-col">
-          <div className="card rounded-2xl p-5 sm:p-6 border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] dark:bg-[var(--color-bg-card)] shadow-none flex flex-col h-full justify-between gap-5">
+          <div className="card rounded-2xl p-5 sm:p-6 border border-[var(--border)] bg-[var(--surface)] shadow-none flex flex-col h-full justify-between gap-5">
             <div>
               {/* Card Title */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-[#111827] dark:text-white">
+                <h3 className="text-base font-semibold text-[var(--text)]">
                   {state.lang === "bn" ? "টপিক বা কাজের নাম" : "Topic or Task Name"}
                 </h3>
               </div>
@@ -903,13 +898,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                       ? "টাস্ক বা পড়ার বিষয়ের নাম লিখুন..."
                       : "Enter your task or topic..."
                   }
-                  className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[#F7FAFE] dark:bg-white/[0.04] border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white placeholder:text-[#52627A] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#1E3E7B] dark:focus:border-blue-400 shadow-none font-medium"
+                  className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] shadow-none font-medium"
                 />
                 {topicName && (
                   <button
                     type="button"
                     onClick={() => setTopicName("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded-md cursor-pointer transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] p-1 rounded-md cursor-pointer transition-colors"
                     title="Clear input"
                   >
                     <X className="w-4 h-4" />
@@ -921,18 +916,18 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               {timerHistory.length > 0 && (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#111827] dark:text-slate-200">
+                    <span className="text-xs font-semibold text-[var(--text)]">
                       {state.lang === "bn" ? "সাম্প্রতিক টাস্কসমূহ" : "Recent Tasks"}
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowHistoryModal(true)}
-                      className="text-xs text-[#1E3E7B] dark:text-blue-400 hover:underline cursor-pointer font-semibold"
+                      className="text-xs text-[var(--secondary-ink)] hover:underline cursor-pointer font-semibold"
                     >
                       {state.lang === "bn" ? "ভিউ অল" : "View all"}
                     </button>
                   </div>
-                  <div className="flex flex-col divide-y divide-slate-100 dark:divide-white/[0.06] pt-0.5">
+                  <div className="flex flex-col divide-y divide-[var(--border)] pt-0.5">
                     {timerHistory.slice(0, 3).map((item, idx) => {
                       const isSelected = topicName === item.name;
                       return (
@@ -942,16 +937,16 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                           onClick={() => setTopicName(item.name)}
                           className={`w-full text-left py-2 px-1 text-xs sm:text-sm transition-colors flex items-center justify-between cursor-pointer rounded-lg ${
                             isSelected
-                              ? "text-[#1E3E7B] dark:text-blue-400 font-semibold"
-                              : "text-[#111827] dark:text-foreground hover:text-[#1E3E7B] dark:hover:text-blue-400"
+                              ? "text-[var(--secondary-ink)] font-semibold"
+                              : "text-[var(--text)] hover:text-[var(--secondary-ink)]"
                           }`}
                         >
                           <span className="truncate mr-2 font-medium">{item.name}</span>
                           <span
                             className={`text-xs shrink-0 whitespace-nowrap ${
                               isSelected
-                                ? "text-[#1E3E7B] dark:text-blue-300 font-semibold"
-                                : "text-[#52627A] dark:text-muted-foreground font-mono"
+                                ? "text-[var(--secondary-ink)] font-semibold"
+                                : "text-[var(--text-muted)] font-mono"
                             }`}
                           >
                             {formatDurationDisplay(item.totalSeconds, state.lang)}
@@ -966,7 +961,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
               {/* Quick Select Popular Topics (if no history) */}
               {timerHistory.length === 0 && (
                 <div className="space-y-2.5">
-                  <span className="text-xs font-semibold text-[#111827] dark:text-slate-200">
+                  <span className="text-xs font-semibold text-[var(--text)]">
                     {t.focus.popularTopics ||
                       (state.lang === "bn" ? "জনপ্রিয় টপিকসমূহ" : "Popular Topics")}
                   </span>
@@ -978,7 +973,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                         onClick={() =>
                           setTopicName(state.lang === "bn" ? topic.bn : topic.en)
                         }
-                        className="px-3.5 py-2 rounded-xl text-xs bg-[#F7FAFE] dark:bg-white/[0.04] hover:bg-slate-100 dark:hover:bg-white/[0.08] border border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white transition-all cursor-pointer font-medium"
+                        className="px-3.5 py-2 rounded-xl text-xs bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] transition-all cursor-pointer font-medium"
                       >
                         {state.lang === "bn" ? topic.bn : topic.en}
                       </button>
@@ -991,7 +986,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
             {/* Selected Task feedback pill */}
             <div>
               {topicName && (
-                <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-between text-xs text-blue-400">
+                <div className="p-3 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-between text-xs text-[var(--secondary-ink)]">
                   <div className="flex items-center gap-2 truncate">
                     <Check className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">
@@ -1014,11 +1009,11 @@ export const StopwatchTimer = memo(function StopwatchTimer({
 
         {/* RIGHT COLUMN: Stopwatch Timer Card */}
         <div className="lg:col-span-6 flex flex-col">
-          <div className="card rounded-2xl p-5 sm:p-6 border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#0c1222] dark:bg-[var(--color-bg-card)] shadow-none flex flex-col h-full justify-between gap-5">
+          <div className="card rounded-2xl p-5 sm:p-6 border border-[var(--border)] bg-[var(--surface)] shadow-none flex flex-col h-full justify-between gap-5">
             <div>
               {/* Card Title */}
               <div className="mb-4">
-                <h3 className="text-base font-semibold text-[#111827] dark:text-white">
+                <h3 className="text-base font-semibold text-[var(--text)]">
                   {state.lang === "bn" ? "স্টপওয়াচ টাইমার" : "Stopwatch Timer"}
                 </h3>
               </div>
@@ -1032,14 +1027,14 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                       <RollingDigit value="0" size="md" />
                       <RollingDigit value="0" size="md" />
                     </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52627A] dark:text-zinc-400">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       {state.lang === "bn" ? "ঘণ্টা" : "Hours"}
                     </span>
                   </div>
 
                   {/* Steady Colon Separator */}
                   <div className="flex flex-col items-center justify-center pb-4">
-                    <span className="text-xl sm:text-2xl font-bold font-mono text-[#8290A5] dark:text-zinc-500 select-none">
+                    <span className="text-xl sm:text-2xl font-bold font-mono text-[var(--text-muted)] select-none">
                       :
                     </span>
                   </div>
@@ -1050,14 +1045,14 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                       <RollingDigit value="0" size="md" />
                       <RollingDigit value="0" size="md" />
                     </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#52627A] dark:text-zinc-400">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                       {state.lang === "bn" ? "মিনিট" : "Minutes"}
                     </span>
                   </div>
 
                   {/* Steady Colon Separator */}
                   <div className="flex flex-col items-center justify-center pb-4">
-                    <span className="text-xl sm:text-2xl font-bold font-mono text-[#8290A5] dark:text-zinc-500 select-none">
+                    <span className="text-xl sm:text-2xl font-bold font-mono text-[var(--text-muted)] select-none">
                       :
                     </span>
                   </div>
@@ -1068,7 +1063,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                       <RollingDigit value="0" size="md" />
                       <RollingDigit value="0" size="md" />
                     </div>
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#5B8DEF] dark:text-blue-400">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--secondary-ink)]">
                       {state.lang === "bn" ? "সেকেন্ড" : "Seconds"}
                     </span>
                   </div>
@@ -1103,20 +1098,20 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           style={{ minHeight: "100dvh" }}
         >
           <div
-            className={`w-full max-w-sm sm:max-w-md my-auto p-0 rounded-2xl bg-white dark:bg-[#0D1426] border border-[#DCE5F0] dark:border-white/10 shadow-xl overflow-hidden flex flex-col max-h-[80vh] ${
+            className={`w-full max-w-sm sm:max-w-md my-auto p-0 rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-none overflow-hidden flex flex-col max-h-[80vh] ${
               historyModalAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
             }`}
           >
             {/* Modal Header */}
-            <div className="p-3.5 sm:p-4 border-b border-[#E2E8F0] dark:border-white/10 flex items-center justify-between bg-[#F8FAFC] dark:bg-white/[0.02]">
-              <h2 className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white flex items-center gap-2">
-                <History className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+            <div className="p-3.5 sm:p-4 border-b border-[var(--border)] flex items-center justify-between bg-[var(--surface-muted)]">
+              <h2 className="text-xs sm:text-sm font-semibold text-[var(--text)] flex items-center gap-2">
+                <History className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                 <span>{state.lang === "bn" ? "সকল টাইমার রেকর্ড" : "Timer Task History"}</span>
               </h2>
               <button
                 type="button"
                 onClick={() => setShowHistoryModal(false)}
-                className="text-[#64748B] hover:text-[#0F172A] dark:text-zinc-400 dark:hover:text-white p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+                className="text-[var(--text-muted)] hover:text-[var(--text)] p-1 rounded-lg hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
                 title="Close"
                 aria-label="Close"
               >
@@ -1125,13 +1120,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
             </div>
 
             {/* Modal Content - Clean line separated list without boxed shapes */}
-            <div className="p-3.5 sm:p-4 overflow-y-auto custom-scrollbar flex-1 bg-white dark:bg-[#0D1426]">
+            <div className="p-3.5 sm:p-4 overflow-y-auto custom-scrollbar flex-1 bg-[var(--surface)]">
               {timerHistory.length === 0 ? (
-                <p className="text-center text-[#64748B] dark:text-muted-foreground text-xs py-8">
+                <p className="text-center text-[var(--text-muted)] text-xs py-8">
                   {state.lang === "bn" ? "কোনো হিস্ট্রি পাওয়া যায়নি" : "No history recorded yet"}
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-white/[0.06]">
+                <div className="divide-y divide-[var(--border)]">
                   {timerHistory.map((item, idx) => (
                     <div
                       key={idx}
@@ -1139,13 +1134,13 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                         setTopicName(item.name);
                         setShowHistoryModal(false);
                       }}
-                      className="group w-full py-2.5 px-1 text-xs sm:text-sm transition-colors hover:bg-slate-50/60 dark:hover:bg-white/[0.03] text-[#0F172A] dark:text-white flex items-center justify-between cursor-pointer"
+                      className="group w-full py-2.5 px-1 text-xs sm:text-sm transition-colors hover:bg-[var(--surface-muted)] text-[var(--text)] flex items-center justify-between cursor-pointer"
                     >
                       <div className="flex items-center gap-2 truncate mr-3">
-                        <span className="font-medium text-[#0F172A] dark:text-white truncate group-hover:text-blue-500 transition-colors">
+                        <span className="font-medium text-[var(--text)] truncate group-hover:text-[var(--secondary-ink)] transition-colors">
                           {item.name}
                         </span>
-                        <span className="text-[11px] text-[#64748B] dark:text-zinc-400 whitespace-nowrap font-mono">
+                        <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap font-mono">
                           ({formatDurationDisplay(item.totalSeconds, state.lang)}{item.lastDate ? ` • ${item.lastDate}` : ""})
                         </span>
                       </div>
@@ -1155,7 +1150,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                           e.stopPropagation();
                           deleteHistoryItem(item.name);
                         }}
-                        className="p-1 rounded-lg text-[#94A3B8] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer shrink-0"
+                        className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
                         title={state.lang === "bn" ? "মুছুন" : "Delete"}
                         aria-label="Delete task"
                       >

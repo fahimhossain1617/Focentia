@@ -19,7 +19,7 @@
 
 /* Restore accessible keyboard focus indicator cleanly using existing focus token */
 .focusRing:focus-visible {
-  outline: 2px solid var(--color-accent) !important;
+  outline: 2px solid var(--secondary) !important;
   outline-offset: 2px !important;
 }
 
@@ -50,13 +50,13 @@
 
 .sectionDivider {
   border: none;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
   opacity: 0.7;
   margin: 24px 0;
 }
 
 .insetHairline {
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
   opacity: 0.45;
   margin-left: 4px;
 }
@@ -67,7 +67,7 @@
 }
 
 .flatRow:active {
-  background: var(--color-surface-hover);
+  background: var(--surface-muted);
 }
 
 /* Disable press scale/translate/bounce/ripple animations inside Distraction Blocker only */

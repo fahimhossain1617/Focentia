@@ -44,13 +44,13 @@ export default function NoteAttachmentsSection({
       <div 
         className="mt-12 pt-6 border-t border-dashed rounded-2xl p-6 transition-all"
         style={{
-          borderColor: "var(--color-border-subtle)",
-          background: "var(--color-bg-elevated)"
+          borderColor: "var(--border)",
+          background: "var(--surface)"
         }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-500 dark:text-blue-400 border border-blue-500/20 shrink-0">
+            <div className="p-2.5 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] shrink-0">
               <Paperclip size={18} />
             </div>
             <div>
@@ -65,9 +65,9 @@ export default function NoteAttachmentsSection({
               <button
                 type="button"
                 onClick={onTriggerFileUpload}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors cursor-pointer"
               >
-                <FileText size={14} className="text-rose-500 dark:text-rose-400" />
+                <FileText size={14} className="text-[var(--secondary-ink)]" />
                 <span>Attach File</span>
               </button>
             )}
@@ -75,9 +75,9 @@ export default function NoteAttachmentsSection({
               <button
                 type="button"
                 onClick={onTriggerImageUpload}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors cursor-pointer"
               >
-                <ImageIcon size={14} className="text-blue-500 dark:text-blue-400" />
+                <ImageIcon size={14} className="text-[var(--secondary-ink)]" />
                 <span>Add Image</span>
               </button>
             )}
@@ -85,9 +85,9 @@ export default function NoteAttachmentsSection({
               <button
                 type="button"
                 onClick={onTriggerLinkModal}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-zinc-200 bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/10 transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors cursor-pointer"
               >
-                <Link2 size={14} className="text-emerald-500 dark:text-emerald-400" />
+                <Link2 size={14} className="text-[var(--secondary-ink)]" />
                 <span>Add Link</span>
               </button>
             )}
@@ -101,19 +101,19 @@ export default function NoteAttachmentsSection({
     <div 
       className="mt-12 pt-6 border-t rounded-2xl p-5 backdrop-blur-sm transition-all"
       style={{
-        borderColor: "var(--color-border-subtle)",
-        background: "var(--color-bg-elevated)"
+        borderColor: "var(--border)",
+        background: "var(--surface)"
       }}
     >
       <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-2 text-sm font-bold text-foreground hover:text-blue-500 transition-colors cursor-pointer"
+          className="flex items-center gap-2 text-sm font-bold text-foreground hover:text-[var(--secondary-ink)] transition-colors cursor-pointer"
         >
-          <Paperclip size={18} className="text-blue-500 dark:text-blue-400 shrink-0" />
+          <Paperclip size={18} className="text-[var(--secondary-ink)] shrink-0" />
           <span>Attachments & Resources</span>
-          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-black/5 dark:bg-white/10 text-slate-600 dark:text-zinc-300">
+          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--surface-muted)] text-[var(--text-muted)]">
             {mediaBlocks.length}
           </span>
           {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -124,7 +124,7 @@ export default function NoteAttachmentsSection({
             <button
               type="button"
               onClick={onTriggerFileUpload}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EBF3FE] dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-300 border border-[#D0E1FD] dark:border-blue-500/30 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/30 transition-all cursor-pointer shadow-none"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shadow-none"
               title="Attach File"
             >
               <Plus size={12} strokeWidth={2.5} />
@@ -135,7 +135,7 @@ export default function NoteAttachmentsSection({
             <button
               type="button"
               onClick={onTriggerImageUpload}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EBF3FE] dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-300 border border-[#D0E1FD] dark:border-blue-500/30 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/30 transition-all cursor-pointer shadow-none"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shadow-none"
               title="Add Image"
             >
               <Plus size={12} strokeWidth={2.5} />
@@ -146,7 +146,7 @@ export default function NoteAttachmentsSection({
             <button
               type="button"
               onClick={onTriggerLinkModal}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#EBF3FE] dark:bg-blue-500/20 text-[#1D4ED8] dark:text-blue-300 border border-[#D0E1FD] dark:border-blue-500/30 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/30 transition-all cursor-pointer shadow-none"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shadow-none"
               title="Add Link"
             >
               <Plus size={12} strokeWidth={2.5} />
@@ -163,9 +163,9 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-black/20 hover:border-white/20 transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
                 >
-                  <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-black/40 border border-white/5 relative">
+                  <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[var(--surface)] border border-[var(--border)] relative">
                     {block.url ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img 
@@ -175,16 +175,16 @@ export default function NoteAttachmentsSection({
                         onClick={() => onPreviewImage?.(block.url!)}
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-zinc-500">
+                      <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
                         <ImageIcon size={18} />
                       </div>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white truncate" title={block.caption || block.fileName || "Attached Image"}>
+                    <p className="text-xs font-semibold text-[var(--text)] truncate" title={block.caption || block.fileName || "Attached Image"}>
                       {block.caption || block.fileName || "Attached Image"}
                     </p>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-[var(--text-muted)]">
                       {block.fileSize ? formatBytes(block.fileSize) : "Image file"}
                     </p>
                   </div>
@@ -193,7 +193,7 @@ export default function NoteAttachmentsSection({
                       <button
                         type="button"
                         onClick={() => onPreviewImage?.(block.url!)}
-                        className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                         title="View image"
                       >
                         <Eye size={14} />
@@ -202,7 +202,7 @@ export default function NoteAttachmentsSection({
                     <button
                       type="button"
                       onClick={() => onRemoveBlock(block.id)}
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
                       <Trash2 size={14} />
@@ -217,16 +217,16 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-black/20 hover:border-white/20 transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
                 >
-                  <div className={`p-2.5 rounded-xl shrink-0 ${isPdf ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'}`}>
+                  <div className={`p-2.5 rounded-xl shrink-0 border border-[var(--border)] bg-[var(--secondary-soft)] ${isPdf ? 'text-[var(--danger)]' : 'text-[var(--secondary-ink)]'}`}>
                     <FileText size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white truncate" title={block.fileName}>
+                    <p className="text-xs font-semibold text-[var(--text)] truncate" title={block.fileName}>
                       {block.fileName || "Attached Document"}
                     </p>
-                    <p className="text-[10px] text-zinc-400">
+                    <p className="text-[10px] text-[var(--text-muted)]">
                       {formatBytes(block.fileSize)}
                     </p>
                   </div>
@@ -237,7 +237,7 @@ export default function NoteAttachmentsSection({
                         target="_blank"
                         rel="noopener noreferrer"
                         download={block.fileName || "attachment"}
-                        className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                         title="Download / Open file"
                       >
                         <Download size={14} />
@@ -246,7 +246,7 @@ export default function NoteAttachmentsSection({
                     <button
                       type="button"
                       onClick={() => onRemoveBlock(block.id)}
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
                       <Trash2 size={14} />
@@ -260,16 +260,16 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-black/20 hover:border-white/20 transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
                 >
-                  <div className="p-2.5 rounded-xl shrink-0 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <div className="p-2.5 rounded-xl shrink-0 bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
                     <Link2 size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-white truncate" title={block.linkTitle}>
+                    <p className="text-xs font-semibold text-[var(--text)] truncate" title={block.linkTitle}>
                       {block.linkTitle || block.linkDomain || "External Link"}
                     </p>
-                    <p className="text-[10px] text-zinc-400 truncate">
+                    <p className="text-[10px] text-[var(--text-muted)] truncate">
                       {block.linkDomain || block.url}
                     </p>
                   </div>
@@ -279,7 +279,7 @@ export default function NoteAttachmentsSection({
                         href={block.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-emerald-400 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg hover:bg-[var(--secondary-soft)] text-[var(--text-muted)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer"
                         title="Open link"
                       >
                         <ExternalLink size={14} />
@@ -288,7 +288,7 @@ export default function NoteAttachmentsSection({
                     <button
                       type="button"
                       onClick={() => onRemoveBlock(block.id)}
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-colors cursor-pointer"
+                      className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
                       <Trash2 size={14} />

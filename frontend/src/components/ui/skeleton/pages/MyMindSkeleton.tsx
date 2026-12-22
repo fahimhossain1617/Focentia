@@ -25,8 +25,8 @@ export default function MyMindSkeleton() {
         <div
           className="rounded-2xl border transition-all relative pb-16 overflow-hidden"
           style={{
-            background: "var(--color-bg-card)",
-            borderColor: "var(--color-border-subtle)",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           {/* Text input area */}
@@ -39,8 +39,8 @@ export default function MyMindSkeleton() {
           <div
             className="absolute bottom-0 left-0 right-0 p-3 flex items-center justify-between border-t"
             style={{
-              background: "var(--color-bg-secondary, var(--color-bg-card))",
-              borderColor: "var(--color-border-subtle)",
+              background: "var(--surface-muted)",
+              borderColor: "var(--border)",
             }}
           >
             <div className="flex items-center gap-2">

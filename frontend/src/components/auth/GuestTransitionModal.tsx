@@ -29,22 +29,22 @@ export default function GuestTransitionModal({
       aria-labelledby="guest-transition-title"
     >
       <div
-        className={`user-menu-dropdown-box relative w-full max-w-md rounded-3xl border border-[#DCE5F0] dark:border-white/10 bg-white dark:bg-[#111216] p-6 sm:p-7 text-center shadow-none ${
+        className={`user-menu-dropdown-box relative w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 text-center shadow-none ${
           modalAnim.isExiting ? "motion-exit-reveal" : "motion-scale-in"
         }`}
       >
-        <div className="w-13 h-13 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mx-auto mb-4 text-amber-500 shadow-none">
+        <div className="w-13 h-13 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center mx-auto mb-4 text-[var(--warning)] shadow-none">
           <ShieldAlert size={26} />
         </div>
 
         <h3
           id="guest-transition-title"
-          className="text-lg sm:text-xl font-bold mb-2 text-[#0F172A] dark:text-foreground"
+          className="text-lg sm:text-xl font-bold mb-2 text-[var(--text)]"
         >
           Your Guest Mode Will End
         </h3>
 
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground leading-relaxed mb-6">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed mb-6">
           Once you log in or create an account, Guest Mode will be permanently disabled for this browser profile. Your current guest data will be permanently deleted and will not be transferred to your account. This action cannot be undone.
         </p>
 
@@ -52,14 +52,14 @@ export default function GuestTransitionModal({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-[#52627A] dark:text-muted-foreground hover:bg-slate-100 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 transition-all cursor-pointer"
+            className="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer"
           >
             Stay in Guest Mode
           </button>
           <button
             type="button"
             onClick={onContinue}
-            className="btn-accent-solid flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-none shadow-blue-600/30 transition-all cursor-pointer"
+            className="btn-accent-solid flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-all cursor-pointer"
           >
             Continue to Login
           </button>

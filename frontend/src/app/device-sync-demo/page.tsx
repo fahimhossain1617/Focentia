@@ -63,21 +63,21 @@ export default function DeviceSyncDemoPage() {
   };
 
   return (
-    <main className="min-h-screen w-full bg-[#F3F7FC] dark:bg-[#0A0E1A] text-[#111827] dark:text-white flex flex-col items-center p-4 sm:p-8 font-['Manrope'] relative transition-colors duration-150">
+    <main className="min-h-screen w-full bg-[var(--background)] text-[var(--text)] flex flex-col items-center p-4 sm:p-8 font-['Manrope'] relative transition-colors duration-150">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-6 z-50 px-5 py-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-medium shadow-none animate-fade-in">
+        <div className="fixed top-6 z-50 px-5 py-3 rounded-xl bg-[var(--success)]/15 border border-[var(--success)]/30 text-[var(--success)] text-xs sm:text-sm font-medium shadow-none animate-fade-in">
           {toastMessage}
         </div>
       )}
 
       {/* Header bar */}
-      <div className="w-full max-w-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 mb-6 border-b border-slate-200 dark:border-blue-500/20">
+      <div className="w-full max-w-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 py-4 mb-6 border-b border-[var(--border)]">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold font-['Sora'] tracking-tight text-[#111827] dark:text-white">
+          <h1 className="text-xl sm:text-2xl font-bold font-['Sora'] tracking-tight text-[var(--text)]">
             {isBn ? "ডিভাইস সিঙ্ক ও ফরগেট পিন ডেমো" : "Device Sync & Forgot PIN Demo"}
           </h1>
-          <p className="text-xs text-[#52627A] dark:text-slate-400 mt-1">
+          <p className="text-xs text-[var(--text-muted)] mt-1">
             {isBn
               ? "৬ ডিজিটের বক্স পিন, ব্লারহীন ব্যাকড্রপ, ফরগেট পিন এবং সম্পূর্ণ নতুন ইন্টারফেসের লাইভ প্রিভিউ।"
               : "Live preview of 6-box numeric PIN, blurless backdrop, Forgot PIN flow & dedicated auth layout."}
@@ -90,7 +90,7 @@ export default function DeviceSyncDemoPage() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border border-[#DCE5F0] dark:border-blue-500/25 bg-white dark:bg-[#090e1f] text-[#111827] dark:text-white hover:bg-slate-50 dark:hover:bg-blue-500/10 transition-colors shadow-none"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors shadow-none"
             style={{ boxShadow: "none" }}
           >
             {isDark ? (
@@ -107,12 +107,12 @@ export default function DeviceSyncDemoPage() {
           </button>
 
           {/* Language switch */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white dark:bg-[#090e1f] border border-[#DCE5F0] dark:border-blue-500/25">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
             <button
               type="button"
               onClick={() => setLang("bn")}
               className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                isBn ? "bg-[#1a6cff] text-white" : "text-[#52627A] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white"
+                isBn ? "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"
               }`}
             >
               বাংলা
@@ -121,7 +121,7 @@ export default function DeviceSyncDemoPage() {
               type="button"
               onClick={() => setLang("en")}
               className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                !isBn ? "bg-[#1a6cff] text-white" : "text-[#52627A] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white"
+                !isBn ? "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"
               }`}
             >
               English
@@ -131,20 +131,20 @@ export default function DeviceSyncDemoPage() {
       </div>
 
       {/* Interactive Controls & Current State Dashboard Card */}
-      <div className="w-full max-w-2xl rounded-2xl border border-[#DCE5F0] dark:border-blue-500/20 bg-[#FFFFFF] dark:bg-[#0F1729] p-6 space-y-5 mb-8 shadow-none">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-blue-500/15">
+      <div className="w-full max-w-2xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5 mb-8 shadow-none">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border)]">
           <div>
-            <span className="text-xs text-[#52627A] dark:text-slate-400 uppercase tracking-wider font-semibold block">
+            <span className="text-xs text-[var(--text-muted)] uppercase tracking-wider font-semibold block">
               {isBn ? "বর্তমান সক্রিয় সিঙ্ক পিন (টেস্টিংয়ের জন্য)" : "Active Sync PIN (For Testing)"}
             </span>
-            <span className="text-2xl font-bold font-mono tracking-widest text-blue-600 dark:text-blue-400 mt-1 block">
+            <span className="text-2xl font-bold font-mono tracking-widest text-[var(--secondary-ink)] mt-1 block">
               {currentSyncCode}
             </span>
           </div>
 
-          <div className="text-xs text-[#52627A] dark:text-slate-400 sm:text-right">
+          <div className="text-xs text-[var(--text-muted)] sm:text-right">
             <span>{isBn ? "ফরমেট: আলাদা ৬টি ছোট বক্স" : "Format: 6 Distinct Input Boxes"}</span>
-            <span className="block text-emerald-600 dark:text-emerald-400 font-medium mt-0.5">
+            <span className="block text-[var(--success)] font-medium mt-0.5">
               {isBn ? "জিরো-নলেজ এন্ড-টু-এন্ড এনক্রিপশন সক্রিয়" : "Zero-Knowledge E2EE Active"}
             </span>
           </div>
@@ -152,7 +152,7 @@ export default function DeviceSyncDemoPage() {
 
         {/* Action Triggers */}
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold font-['Sora'] text-[#111827] dark:text-white">
+          <h3 className="text-sm font-semibold font-['Sora'] text-[var(--text)]">
             {isBn ? "ইন্টারঅ্যাক্টিভ ডেমো টেস্ট বাটনসমূহ:" : "Interactive Demo Test Buttons:"}
           </h3>
 
@@ -163,12 +163,12 @@ export default function DeviceSyncDemoPage() {
                 setShowResetModal(false);
                 setShowUnlockModal(true);
               }}
-              className="p-3.5 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50 dark:bg-blue-500/10 text-left transition-colors cursor-pointer"
+              className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--secondary-soft)] text-left transition-colors cursor-pointer"
             >
-              <div className="font-semibold text-xs text-[#111827] dark:text-white">
+              <div className="font-semibold text-xs text-[var(--text)]">
                 1. {isBn ? "ডিভাইস সিঙ্ক আনলক পপ-আপ" : "Device Sync Unlock Pop-up"}
               </div>
-              <div className="text-[11px] text-[#52627A] dark:text-slate-400 mt-1">
+              <div className="text-[11px] text-[var(--text-muted)] mt-1">
                 {isBn
                   ? "৬টি ছোট বক্স, ব্লারহীন ব্যাকগ্রাউন্ড ও 'ফরগেট পিন?' লিঙ্ক টেস্ট করুন।"
                   : "Test 6 separate boxes, blurless backdrop & 'Forgot PIN?' link."}
@@ -177,12 +177,12 @@ export default function DeviceSyncDemoPage() {
 
             <Link
               href="/reset-pin"
-              className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-500/30 bg-purple-50 dark:bg-purple-500/10 text-left transition-colors cursor-pointer block no-underline"
+              className="p-3.5 rounded-xl border border-[var(--border)] bg-[var(--secondary-soft)] text-left transition-colors cursor-pointer block no-underline"
             >
-              <div className="font-semibold text-xs text-[#111827] dark:text-white">
+              <div className="font-semibold text-xs text-[var(--text)]">
                 2. {isBn ? "ফরগেট পিন ডেডিকেটেড পেজ (/reset-pin)" : "Dedicated Reset PIN Page (/reset-pin)"}
               </div>
-              <div className="text-[11px] text-[#52627A] dark:text-slate-400 mt-1">
+              <div className="text-[11px] text-[var(--text-muted)] mt-1">
                 {isBn
                   ? "পাসওয়ার্ড যাচাই, নতুন পিন বক্স ও কনফার্মেশনের ২টি আলাদা ইন্টারফেস।"
                   : "2 separate dedicated screens: password check & new PIN boxes."}
@@ -192,8 +192,8 @@ export default function DeviceSyncDemoPage() {
         </div>
 
         {/* Feature Checkpoints */}
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#030816] border border-slate-200 dark:border-blue-500/15 text-xs space-y-2 text-[#52627A] dark:text-slate-300">
-          <strong className="text-[#111827] dark:text-white block font-semibold">
+        <div className="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs space-y-2 text-[var(--text-muted)]">
+          <strong className="text-[var(--text)] block font-semibold">
             {isBn ? "যাচাইকৃত বৈশিষ্ট্যসমূহ:" : "Verified Feature Improvements:"}
           </strong>
           <ul className="list-disc list-inside space-y-1">

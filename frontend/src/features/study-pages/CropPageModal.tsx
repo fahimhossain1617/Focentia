@@ -107,7 +107,7 @@ export default function CropPageModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10004] flex flex-col bg-[#0B101D] text-white select-none"
+      className="fixed inset-0 z-[10004] flex flex-col bg-[#0A0E1A] text-[#F5F7FA] select-none"
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "পৃষ্ঠা ক্রপ করুন" : "Crop page"}
@@ -120,7 +120,7 @@ export default function CropPageModal({
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-300 hover:bg-white/10 cursor-pointer"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[#94A3B8] hover:bg-white/10 cursor-pointer"
           aria-label={isBn ? "বাতিল" : "Cancel"}
         >
           <X className="w-5 h-5" />
@@ -133,7 +133,7 @@ export default function CropPageModal({
         <button
           type="button"
           onClick={() => setBox(FULL_CROP_RECT)}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-300 hover:bg-white/10 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[#94A3B8] hover:bg-white/10 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>{isBn ? "রিসেট" : "Reset"}</span>
@@ -217,25 +217,25 @@ export default function CropPageModal({
               onPointerDown={(e) => beginDrag(e, "nw")}
               className="absolute -top-3.5 -left-3.5 w-8 h-8 flex items-center justify-center cursor-nwse-resize touch-none"
             >
-              <span className="w-4 h-4 border-t-[3px] border-l-[3px] border-blue-400 rounded-tl-[2px]" />
+              <span className="w-4 h-4 border-t-[3px] border-l-[3px] border-[#8AAEE0] rounded-tl-[2px]" />
             </div>
             <div
               onPointerDown={(e) => beginDrag(e, "ne")}
               className="absolute -top-3.5 -right-3.5 w-8 h-8 flex items-center justify-center cursor-nesw-resize touch-none"
             >
-              <span className="w-4 h-4 border-t-[3px] border-r-[3px] border-blue-400 rounded-tr-[2px]" />
+              <span className="w-4 h-4 border-t-[3px] border-r-[3px] border-[#8AAEE0] rounded-tr-[2px]" />
             </div>
             <div
               onPointerDown={(e) => beginDrag(e, "sw")}
               className="absolute -bottom-3.5 -left-3.5 w-8 h-8 flex items-center justify-center cursor-nesw-resize touch-none"
             >
-              <span className="w-4 h-4 border-b-[3px] border-l-[3px] border-blue-400 rounded-bl-[2px]" />
+              <span className="w-4 h-4 border-b-[3px] border-l-[3px] border-[#8AAEE0] rounded-bl-[2px]" />
             </div>
             <div
               onPointerDown={(e) => beginDrag(e, "se")}
               className="absolute -bottom-3.5 -right-3.5 w-8 h-8 flex items-center justify-center cursor-nwse-resize touch-none"
             >
-              <span className="w-4 h-4 border-b-[3px] border-r-[3px] border-blue-400 rounded-br-[2px]" />
+              <span className="w-4 h-4 border-b-[3px] border-r-[3px] border-[#8AAEE0] rounded-br-[2px]" />
             </div>
 
             {/* 4 Edge Handles */}
@@ -268,12 +268,12 @@ export default function CropPageModal({
       </div>
 
       {/* Bottom Action Bar: Reset / Cancel / Apply */}
-      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] border-t border-white/10 shrink-0">
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] border-t border-[#1F2937] shrink-0">
         <button
           type="button"
           disabled={isBusy}
           onClick={onReset}
-          className="h-11 px-4 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+          className="h-11 px-4 rounded-xl text-xs font-semibold text-[#94A3B8] hover:bg-white/10 disabled:opacity-40 cursor-pointer"
         >
           {isBn ? "আসল মাপ" : "Reset"}
         </button>
@@ -283,7 +283,7 @@ export default function CropPageModal({
             type="button"
             disabled={isBusy}
             onClick={onCancel}
-            className="h-11 px-4 rounded-xl text-xs font-semibold border border-white/15 text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+            className="h-11 px-4 rounded-xl text-xs font-semibold border border-[#1F2937] text-[#F5F7FA] hover:bg-white/10 disabled:opacity-40 cursor-pointer"
           >
             {isBn ? "বাতিল" : "Cancel"}
           </button>
@@ -291,7 +291,7 @@ export default function CropPageModal({
             type="button"
             disabled={isBusy}
             onClick={() => onApply(clampCropRect(box))}
-            className="h-11 px-6 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50 cursor-pointer"
+            className="h-11 px-6 rounded-xl text-xs font-bold bg-[#3A67B0] hover:bg-[#335C9E] text-white disabled:opacity-50 cursor-pointer"
           >
             {isBn ? "প্রয়োগ করুন" : "Apply"}
           </button>

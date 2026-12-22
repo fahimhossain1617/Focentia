@@ -59,7 +59,7 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
           particleCount: 80,
           spread: 70,
           origin: { y: 0.6 },
-          colors: ["#3B82F6", "#60A5FA", "#10B981", "#F59E0B", "#8B5CF6"]
+          colors: ["#223A5E", "#3A67B0", "#4A6C9B", "#8AAEE0", "#D2E0F2"]
         });
       } catch {}
     } else if (!progress.isFullyCompleted) {
@@ -118,20 +118,20 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
     switch (priority) {
       case "high":
         return (
-          <span className="px-2 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30">
+          <span className="px-2 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase rounded-full bg-[var(--danger)]/15 text-[var(--danger)] border border-[var(--danger)]/30">
             {isBn ? "উচ্চ অগ্রাধিকার" : "High Priority"}
           </span>
         );
       case "medium":
         return (
-          <span className="px-2 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">
+          <span className="px-2 py-0.5 text-[10.5px] font-semibold tracking-wide uppercase rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
             {isBn ? "মাঝারি" : "Medium"}
           </span>
         );
       case "low":
       default:
         return (
-          <span className="px-2 py-0.5 text-[10.5px] font-medium tracking-wide uppercase rounded-full bg-zinc-500/15 text-zinc-400 border border-zinc-500/30">
+          <span className="px-2 py-0.5 text-[10.5px] font-medium tracking-wide uppercase rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)]">
             {isBn ? "সাধারণ" : "Low"}
           </span>
         );
@@ -144,7 +144,7 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
       <div className="p-3.5 sm:p-4 border-b border-border bg-muted/20">
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-            <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] whitespace-nowrap shrink-0">
               {roadmap.subject || (isBn ? "লার্নিং রোডম্যাপ" : "Learning Roadmap")}
             </span>
             {roadmap.targetLevel && (
@@ -159,8 +159,8 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
             onClick={handleSaveRoadmap}
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
               isSaved
-                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                : "bg-blue-600 hover:bg-blue-500 text-white"
+                ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]"
+                : "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]"
             }`}
           >
             {isSaved ? <BookmarkCheck size={13} /> : <Bookmark size={13} />}
@@ -184,13 +184,13 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
             <span className="text-muted-foreground">
               {isBn ? "অর্জিত অগ্রগতি" : "Overall Progress"}
             </span>
-            <span className="text-indigo-600 dark:text-indigo-400 font-bold">
+            <span className="text-[var(--secondary-ink)] font-bold">
               {progress.percentage}% • {progress.completedTopics}/{progress.totalTopics} {isBn ? "টপিক" : "Topics"}
             </span>
           </div>
-          <div className="w-full h-2 rounded-full bg-muted overflow-hidden">
+          <div className="w-full h-2 rounded-full bg-[var(--secondary-soft)] overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 transition-all duration-500 ease-out"
+              className="h-full bg-[var(--secondary)] transition-all duration-500 ease-out"
               style={{ width: `${progress.percentage}%` }}
             />
           </div>
@@ -215,7 +215,7 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
                 className="w-full p-3 flex items-center justify-between gap-3 text-left hover:bg-muted/40 transition-colors"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-bold">
+                  <span className="flex items-center justify-center w-6 h-6 rounded-lg bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-xs font-bold">
                     {stage.stageNumber || sIdx + 1}
                   </span>
                   <div>
@@ -249,7 +249,7 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
                         key={topic.id || tIdx}
                         className={`p-3 rounded-lg border transition-all ${
                           isCompleted
-                            ? "bg-emerald-500/[0.04] dark:bg-emerald-500/[0.06] border-emerald-500/30"
+                            ? "bg-[var(--secondary-soft)] border-[var(--border)]"
                             : "bg-card border-border"
                         }`}
                       >
@@ -259,9 +259,9 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
                             onClick={() => handleToggleItem(topic.id)}
                             className="flex items-start gap-2.5 text-left group flex-1"
                           >
-                            <span className="mt-0.5 text-zinc-400 group-hover:text-indigo-500 transition-colors">
+                            <span className="mt-0.5 text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] transition-colors">
                               {isCompleted ? (
-                                <CheckCircle2 size={16} className="text-emerald-500" />
+                                <CheckCircle2 size={16} className="text-[var(--secondary)]" />
                               ) : (
                                 <Circle size={16} />
                               )}
@@ -314,9 +314,9 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
                                 onClick={() => handleToggleItem(topic.id, sub.id)}
                                 className="w-full flex items-center gap-2 text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
                               >
-                                <span className="text-muted-foreground">
+                                <span className="text-[var(--text-muted)]">
                                   {sub.completed ? (
-                                    <CheckCircle2 size={13} className="text-emerald-500" />
+                                    <CheckCircle2 size={13} className="text-[var(--secondary)]" />
                                   ) : (
                                     <Circle size={13} />
                                   )}
@@ -340,8 +340,8 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
 
       {/* WARM COMPLETION BANNER - Clean inline celebration without heavy box */}
       {progress.isFullyCompleted && (
-        <div className="mx-3.5 sm:mx-4 my-2 px-1 text-emerald-600 dark:text-emerald-400 flex items-center gap-2.5 animate-in fade-in duration-300">
-          <Award className="w-4 h-4 text-emerald-500 shrink-0" />
+        <div className="mx-3.5 sm:mx-4 my-2 px-1 text-[var(--secondary-ink)] flex items-center gap-2.5 animate-in fade-in duration-300">
+          <Award className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
           <div className="text-xs sm:text-sm font-semibold leading-relaxed">
             {isBn
               ? "অভিনন্দন! তুমি তোমার সম্পূর্ণ রোডম্যাপ সফলভাবে সম্পন্ন করেছো! তোমার শেখার এই দারুণ ধারাবাহিকতা অব্যাহত রাখো!"
@@ -352,8 +352,8 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
 
       {/* SAVE WARNING BANNER */}
       {saveWarning && (
-        <div className="mx-3.5 sm:mx-4 my-2 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
-          <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
+        <div className="mx-3.5 sm:mx-4 my-2 p-3 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)] text-xs flex items-center gap-2.5 animate-in fade-in duration-200">
+          <AlertCircle className="w-4 h-4 text-[var(--warning)] shrink-0" />
           <span className="font-medium leading-relaxed">{saveWarning}</span>
         </div>
       )}
@@ -362,7 +362,7 @@ export const AIRoadmapCard = React.memo(function AIRoadmapCard({
       <div className="p-3 sm:p-4 border-t border-border bg-muted/20 flex items-center justify-between gap-3 flex-wrap">
         <div className="text-xs text-muted-foreground flex items-center gap-1.5">
           {progress.isFullyCompleted ? (
-            <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold">
+            <span className="inline-flex items-center gap-1 text-[var(--secondary-ink)] font-semibold">
               <Award size={14} />
               {isBn ? "রোডম্যাপ সম্পূর্ণ সম্পন্ন হয়েছে!" : "Roadmap Completed!"}
             </span>

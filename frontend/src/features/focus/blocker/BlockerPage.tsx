@@ -69,7 +69,7 @@ function SmallAppIcon({
         src={`data:image/png;base64,${icon}`}
         alt=""
         aria-hidden="true"
-        className={`${sizeClass} rounded-lg object-cover shrink-0 bg-[var(--color-bg-elevated)]`}
+        className={`${sizeClass} rounded-lg object-cover shrink-0 bg-[var(--surface)]`}
       />
     );
   }
@@ -77,7 +77,7 @@ function SmallAppIcon({
   return (
     <span
       aria-hidden="true"
-      className={`${sizeClass} rounded-lg shrink-0 flex items-center justify-center text-xs font-bold bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)]`}
+      className={`${sizeClass} rounded-lg shrink-0 flex items-center justify-center text-xs font-bold bg-[var(--surface-muted)] text-[var(--text-muted)]`}
     >
       {initial}
     </span>
@@ -190,7 +190,7 @@ export function BlockerPage({
   return (
     <div className={`${styles.fadeIn} ${styles.noPressEffect} w-full max-w-2xl mx-auto pb-16`}>
       {/* Header */}
-      <div className="flex items-center gap-3 pb-4 border-b border-[var(--color-border-subtle)]">
+      <div className="flex items-center gap-3 pb-4 border-b border-[var(--border)]">
         <button
           type="button"
           onClick={onBack}
@@ -201,10 +201,10 @@ export function BlockerPage({
         </button>
 
         <div className="min-w-0">
-          <h1 className={`${styles.headerTitle} text-[var(--color-foreground)] truncate`}>
+          <h1 className={`${styles.headerTitle} text-[var(--text)] truncate`}>
             {S.pageTitle}
           </h1>
-          <p className={`text-xs sm:text-sm text-[var(--color-muted-foreground)] mt-0.5 ${styles.banglaBody}`}>
+          <p className={`text-xs sm:text-sm text-[var(--text-muted)] mt-0.5 ${styles.banglaBody}`}>
             {S.pageSubtitle}
           </p>
         </div>
@@ -218,10 +218,10 @@ export function BlockerPage({
             alt="Glory"
             className="w-20 h-20 object-contain"
           />
-          <h2 className="text-base font-bold text-[var(--color-foreground)]">
+          <h2 className="text-base font-bold text-[var(--text)]">
             {S.webOnlyTitle}
           </h2>
-          <p className={`text-sm text-[var(--color-muted-foreground)] max-w-sm ${styles.banglaBody}`}>
+          <p className={`text-sm text-[var(--text-muted)] max-w-sm ${styles.banglaBody}`}>
             {S.webOnlyDesc}
           </p>
         </div>
@@ -229,9 +229,9 @@ export function BlockerPage({
         <div className="flex flex-col pt-5">
           {/* Conditional dismissible battery / background restriction hint (hidden when fine) */}
           {needsBatteryHint && (
-            <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-[var(--color-warning)]/10 flex items-center gap-2.5">
-              <BatteryWarning className="w-4 h-4 text-[var(--color-warning)] shrink-0" />
-              <span className="text-xs text-[var(--color-foreground)] flex-1 min-w-0">
+            <div className="mb-5 px-3.5 py-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center gap-2.5">
+              <BatteryWarning className="w-4 h-4 text-[var(--warning)] shrink-0" />
+              <span className="text-xs text-[var(--text)] flex-1 min-w-0">
                 {bLang === "bn"
                   ? "ব্যাটারি অপটিমাইজেশন ব্লকার বন্ধ করতে পারে।"
                   : "Battery optimization may stop blocking in the background."}
@@ -239,7 +239,7 @@ export function BlockerPage({
               <button
                 type="button"
                 onClick={() => setKeepAliveOpen(true)}
-                className={`${styles.focusRing} text-xs font-semibold text-[var(--color-accent)] min-h-[44px] px-2 shrink-0 cursor-pointer`}
+                className={`${styles.focusRing} text-xs font-semibold text-[var(--secondary-ink)] min-h-[44px] px-2 shrink-0 cursor-pointer`}
               >
                 {bLang === "bn" ? "সেটিংস" : "Fix"}
               </button>
@@ -247,7 +247,7 @@ export function BlockerPage({
                 type="button"
                 onClick={() => setBatteryHintDismissed(true)}
                 aria-label={bLang === "bn" ? "বন্ধ করুন" : "Dismiss"}
-                className={`${styles.focusRing} w-8 h-8 inline-flex items-center justify-center rounded-full text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] shrink-0 cursor-pointer`}
+                className={`${styles.focusRing} w-8 h-8 inline-flex items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 cursor-pointer`}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -259,28 +259,28 @@ export function BlockerPage({
             aria-label={S.masterTitle}
             className={`px-4 py-4 rounded-2xl transition-colors ${
               missingPermissions
-                ? "bg-[var(--color-warning)]/10"
-                : "bg-[var(--color-surface-hover)]"
+                ? "bg-[var(--surface-muted)] border border-[var(--warning)]"
+                : "bg-[var(--surface-muted)]"
             }`}
           >
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="text-[16px] sm:text-[17px] font-bold text-[var(--color-foreground)]">
+                <div className="text-[16px] sm:text-[17px] font-bold text-[var(--text)]">
                   {S.masterTitle}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
                   {config.enabled ? (
-                    <span className="font-medium text-[var(--color-foreground)]">
+                    <span className="font-medium text-[var(--text)]">
                       {formatHeroActiveSummary(totalSelectedApps, bLang)}
                     </span>
                   ) : (
-                    <span className="text-[var(--color-muted-foreground)]">
+                    <span className="text-[var(--text-muted)]">
                       {S.statusOff}
                     </span>
                   )}
 
                   {!missingPermissions && (
-                    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--color-success)]">
+                    <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--success)]">
                       <Check className="w-3 h-3" strokeWidth={2.5} />
                       {S.statusHealthy}
                     </span>
@@ -299,25 +299,25 @@ export function BlockerPage({
                 }}
                 className={`${styles.focusRing} relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors duration-150 cursor-pointer ${
                   config.enabled
-                    ? "bg-[var(--color-accent)]"
-                    : "bg-black/15 dark:bg-white/15"
+                    ? "bg-[var(--primary)]"
+                    : "bg-[var(--border)]"
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`inline-block h-6 w-6 rounded-full transition-transform duration-150 ${
                     config.enabled
-                      ? "translate-x-7 bg-white"
-                      : "translate-x-1 bg-[var(--color-muted-foreground)]"
+                      ? "translate-x-7 bg-[var(--on-primary)]"
+                      : "translate-x-1 bg-[var(--surface)]"
                   }`}
                 />
               </button>
             </div>
 
             {missingPermissions && (
-              <div className="mt-3 pt-3 border-t border-[var(--color-warning)]/20 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--color-foreground)]">
-                  <AlertTriangle className="w-4 h-4 text-[var(--color-warning)] shrink-0" />
+              <div className="mt-3 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text)]">
+                  <AlertTriangle className="w-4 h-4 text-[var(--warning)] shrink-0" />
                   <span>{S.statusNeedPermission}</span>
                 </div>
                 <button
@@ -341,11 +341,11 @@ export function BlockerPage({
             className={`${styles.focusRing} ${styles.flatRow} mt-3 w-full py-3 px-1 flex items-center justify-between gap-3 text-left min-h-[56px] cursor-pointer rounded-xl`}
           >
             <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-semibold text-[var(--color-foreground)]">
+              <div className="text-[15px] font-semibold text-[var(--text)]">
                 {S.whichAppsTitle}
               </div>
               {uniqueSelectedList.length === 0 ? (
-                <p className="mt-0.5 text-xs sm:text-sm text-[var(--color-muted-foreground)] m-0">
+                <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-muted)] m-0">
                   {S.whichAppsEmpty}
                 </p>
               ) : (
@@ -360,20 +360,20 @@ export function BlockerPage({
                       />
                     ))}
                   </div>
-                  <span className="text-xs sm:text-sm text-[var(--color-muted-foreground)]">
+                  <span className="text-xs sm:text-sm text-[var(--text-muted)]">
                     {formatSelectedAppsCount(uniqueSelectedList.length, bLang)}
                   </span>
                 </div>
               )}
             </div>
-            <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
+            <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
           </button>
 
           <hr className={styles.sectionDivider} />
 
           {/* 3A. During Focus — flat section, always open */}
           <section className="flex flex-col">
-            <h2 className={`${styles.sectionHeading} text-[var(--color-foreground)] m-0 mb-1`}>
+            <h2 className={`${styles.sectionHeading} text-[var(--text)] m-0 mb-1`}>
               {S.modeFocusTitle}
             </h2>
 
@@ -392,10 +392,10 @@ export function BlockerPage({
             <button
               type="button"
               onClick={() => openCombinedPicker("focus")}
-              className={`${styles.focusRing} ${styles.flatRow} w-full min-h-[48px] px-1 flex items-center justify-between text-[14px] font-medium text-[var(--color-foreground)] cursor-pointer rounded-lg`}
+              className={`${styles.focusRing} ${styles.flatRow} w-full min-h-[48px] px-1 flex items-center justify-between text-[14px] font-medium text-[var(--text)] cursor-pointer rounded-lg`}
             >
               <span>{S.modeFocusPickApps}</span>
-              <span className="inline-flex items-center gap-1 text-xs text-[var(--color-muted-foreground)]">
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                 <span>{formatAppsCountShort(config.focusApps.length, bLang)}</span>
                 <ChevronRight className="w-4 h-4" />
               </span>
@@ -407,18 +407,18 @@ export function BlockerPage({
           {/* 3B. Schedules — flat section, always open */}
           <section className="flex flex-col">
             <div className="flex items-baseline justify-between gap-2 mb-1">
-              <h2 className={`${styles.sectionHeading} text-[var(--color-foreground)] m-0`}>
+              <h2 className={`${styles.sectionHeading} text-[var(--text)] m-0`}>
                 {S.modeScheduleTitle}
               </h2>
               {config.schedules.length > 0 && (
-                <span className="text-xs text-[var(--color-muted-foreground)] tabular-nums">
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
                   {formatItemCountShort(config.schedules.length, bLang)}
                 </span>
               )}
             </div>
 
             {config.schedules.length === 0 ? (
-              <p className={`text-xs sm:text-sm text-[var(--color-muted-foreground)] py-2 m-0 ${styles.banglaBody}`}>
+              <p className={`text-xs sm:text-sm text-[var(--text-muted)] py-2 m-0 ${styles.banglaBody}`}>
                 {S.modeScheduleEmpty}
               </p>
             ) : (
@@ -435,10 +435,10 @@ export function BlockerPage({
                         }}
                         className={`${styles.focusRing} ${styles.flatRow} flex-1 min-w-0 min-h-[48px] px-1 rounded-lg text-left cursor-pointer`}
                       >
-                        <div className="text-[14.5px] font-semibold text-[var(--color-foreground)] truncate">
+                        <div className="text-[14.5px] font-semibold text-[var(--text)] truncate">
                           {sched.name || formatSchedulePreview(sched.days, sched.startMin, sched.endMin, bLang)}
                         </div>
-                        <div className="mt-0.5 text-xs text-[var(--color-muted-foreground)] truncate">
+                        <div className="mt-0.5 text-xs text-[var(--text-muted)] truncate">
                           {sched.name
                             ? `${formatSchedulePreview(sched.days, sched.startMin, sched.endMin, bLang)} · `
                             : `${formatDaysByLang(sched.days, bLang)} · `}
@@ -466,7 +466,7 @@ export function BlockerPage({
                 setEditingSchedule(null);
                 setScheduleSheetOpen(true);
               }}
-              className={`${styles.focusRing} ${styles.flatRow} mt-1 self-start min-h-[44px] px-1 text-[14px] font-semibold text-[var(--color-accent)] inline-flex items-center gap-1.5 cursor-pointer rounded-lg`}
+              className={`${styles.focusRing} ${styles.flatRow} mt-1 self-start min-h-[44px] px-1 text-[14px] font-semibold text-[var(--secondary-ink)] inline-flex items-center gap-1.5 cursor-pointer rounded-lg`}
             >
               <Plus className="w-4 h-4" />
               <span>{S.modeScheduleAdd.replace(/^\+\s*/, "")}</span>
@@ -478,22 +478,22 @@ export function BlockerPage({
           {/* 3C. Always Block — flat section, always open */}
           <section className="flex flex-col">
             <div className="flex items-baseline justify-between gap-2 mb-0.5">
-              <h2 className={`${styles.sectionHeading} text-[var(--color-foreground)] m-0`}>
+              <h2 className={`${styles.sectionHeading} text-[var(--text)] m-0`}>
                 {S.modeAlwaysTitle}
               </h2>
               {config.alwaysApps.length > 0 && (
-                <span className="text-xs text-[var(--color-muted-foreground)] tabular-nums">
+                <span className="text-xs text-[var(--text-muted)] tabular-nums">
                   {formatItemCountShort(config.alwaysApps.length, bLang)}
                 </span>
               )}
             </div>
 
-            <p className={`text-xs sm:text-sm text-[var(--color-muted-foreground)] m-0 mb-2 ${styles.banglaBody}`}>
+            <p className={`text-xs sm:text-sm text-[var(--text-muted)] m-0 mb-2 ${styles.banglaBody}`}>
               {S.modeAlwaysDesc}
             </p>
 
             {config.alwaysApps.length === 0 ? (
-              <p className="text-xs sm:text-sm text-[var(--color-muted-foreground)] py-1.5 m-0">
+              <p className="text-xs sm:text-sm text-[var(--text-muted)] py-1.5 m-0">
                 {S.modeAlwaysEmpty}
               </p>
             ) : (
@@ -506,7 +506,7 @@ export function BlockerPage({
                       <div className="min-h-[48px] px-1 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <SmallAppIcon packageName={pkg} label={label} sizeClass="w-7 h-7" />
-                          <span className="text-[14px] font-medium text-[var(--color-foreground)] truncate">
+                          <span className="text-[14px] font-medium text-[var(--text)] truncate">
                             {label}
                           </span>
                         </div>
@@ -517,7 +517,7 @@ export function BlockerPage({
                             removeAlwaysApp(pkg);
                           }}
                           aria-label={`${label} ${S.modeAlwaysRemoveAria}`}
-                          className={`${styles.focusRing} w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--color-muted-foreground)] hover:text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 cursor-pointer shrink-0`}
+                          className={`${styles.focusRing} w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0`}
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -531,7 +531,7 @@ export function BlockerPage({
             <button
               type="button"
               onClick={openAlwaysPicker}
-              className={`${styles.focusRing} ${styles.flatRow} mt-1 self-start min-h-[44px] px-1 text-[14px] font-semibold text-[var(--color-accent)] inline-flex items-center gap-1.5 cursor-pointer rounded-lg`}
+              className={`${styles.focusRing} ${styles.flatRow} mt-1 self-start min-h-[44px] px-1 text-[14px] font-semibold text-[var(--secondary-ink)] inline-flex items-center gap-1.5 cursor-pointer rounded-lg`}
             >
               <Plus className="w-4 h-4" />
               <span>{S.modeAlwaysAdd.replace(/^\+\s*/, "")}</span>

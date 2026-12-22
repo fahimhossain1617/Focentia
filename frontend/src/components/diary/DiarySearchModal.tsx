@@ -56,28 +56,28 @@ export default function DiarySearchModal({
         }`}
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: "var(--color-bg-elevated)",
-          borderColor: "var(--color-border-subtle)",
+          background: "var(--surface)",
+          borderColor: "var(--border)",
           boxShadow: "none",
         }}
       >
         {/* Search Header */}
-        <div className="flex items-center gap-3 p-4 border-b border-black/5 dark:border-white/5">
-          <Search size={18} className="text-blue-500 shrink-0" />
+        <div className="flex items-center gap-3 p-4 border-b border-[var(--border)]">
+          <Search size={18} className="text-[var(--secondary-ink)] shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.diary?.searchPlaceholder || "Search memories, thoughts, and moments..."}
-            className="flex-1 bg-transparent border-0 text-sm focus:outline-none placeholder:text-muted-foreground"
-            style={{ color: "var(--color-text-primary)" }}
+            className="flex-1 bg-transparent border-0 text-sm focus:outline-none placeholder:text-[var(--text-muted)]"
+            style={{ color: "var(--text)" }}
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="text-xs font-semibold px-2 py-1 rounded-md text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 cursor-pointer"
+              className="text-xs font-semibold px-2 py-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
             >
               Clear
             </button>
@@ -85,7 +85,7 @@ export default function DiarySearchModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-xl text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="p-1 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -94,11 +94,11 @@ export default function DiarySearchModal({
         {/* Results Body */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5 motion-stagger-fast">
           {query.trim() === "" ? (
-            <div className="text-center py-10 text-xs text-zinc-400 dark:text-zinc-500">
+            <div className="text-center py-10 text-xs text-[var(--text-muted)]">
               {t.diary?.searchPlaceholder || "Type a word or phrase to search across your diary..."}
             </div>
           ) : results.length === 0 ? (
-            <div className="text-center py-10 text-xs text-zinc-400 dark:text-zinc-500">
+            <div className="text-center py-10 text-xs text-[var(--text-muted)]">
               {t.diary?.noResults || "No memories found matching your search."}
             </div>
           ) : (
@@ -107,35 +107,35 @@ export default function DiarySearchModal({
                 key={idx}
                 type="button"
                 onClick={() => handleSelect(res)}
-                className="w-full flex items-start gap-3 p-3 rounded-2xl border text-left transition-all hover:bg-blue-500/5 hover:border-blue-500/30 cursor-pointer group"
+                className="w-full flex items-start gap-3 p-3 rounded-2xl border text-left transition-all hover:bg-[var(--secondary-soft)] hover:border-[var(--secondary)] cursor-pointer group"
                 style={{
-                  borderColor: "var(--color-border-subtle)",
+                  borderColor: "var(--border)",
                 }}
               >
-                <span className="text-blue-500 shrink-0 mt-0.5 flex items-center justify-center">
+                <span className="text-[var(--secondary-ink)] shrink-0 mt-0.5 flex items-center justify-center">
                   {res.entry ? <FileText size={18} /> : <BookOpen size={18} />}
                 </span>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="diary-number-badge text-[11px] text-blue-500">
+                    <span className="diary-number-badge text-[11px] text-[var(--secondary-ink)]">
                       {formatTopicNumber(res.topic.order)}.
                     </span>
                     <h4
                       className="text-xs font-bold truncate"
-                      style={{ color: "var(--color-text-primary)" }}
+                      style={{ color: "var(--text)" }}
                     >
                       {res.topic.title}
                     </h4>
                     {res.pageIndex !== undefined && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/5 text-zinc-500">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text-muted)]">
                         Page {res.pageIndex + 1}
                       </span>
                     )}
                   </div>
 
                   <p
-                    className="text-[11px] text-zinc-400 dark:text-zinc-400 line-clamp-2 mt-1 leading-relaxed"
+                    className="text-[11px] text-[var(--text-muted)] line-clamp-2 mt-1 leading-relaxed"
                   >
                     {res.snippet}
                   </p>
@@ -143,7 +143,7 @@ export default function DiarySearchModal({
 
                 <ChevronRight
                   size={14}
-                  className="text-zinc-400 group-hover:text-blue-500 group-hover:translate-x-0.5 transition-all shrink-0 mt-2"
+                  className="text-[var(--text-muted)] group-hover:text-[var(--secondary-ink)] group-hover:translate-x-0.5 transition-all shrink-0 mt-2"
                 />
               </button>
             ))

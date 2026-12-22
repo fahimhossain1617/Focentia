@@ -14,19 +14,19 @@ export const metadata: Metadata = buildPublicMetadata({
 export default function TermsPage() {
   return (
     <div className="auth-frame min-h-screen py-10 px-4 sm:px-6 flex flex-col items-center justify-center">
-      <div className="w-full max-w-3xl rounded-3xl border border-white/15 bg-[#03081e]/90 p-6 sm:p-10 backdrop-blur-2xl shadow-none">
-        <div className="flex items-center justify-between mb-8 pb-4 border-b border-white/10">
-          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-blue-400 hover:text-blue-300 transition-colors">
+      <div className="w-full max-w-3xl rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-10 backdrop-blur-2xl shadow-none">
+        <div className="flex items-center justify-between mb-8 pb-4 border-b border-[var(--border)]">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--secondary-ink)] hover:opacity-80 transition-colors">
             {AuthIcons.back}
             <span>Back to Home</span>
           </Link>
-          <span className="text-xs text-slate-400">September 2026</span>
+          <span className="text-xs text-[var(--text-muted)]">September 2026</span>
         </div>
 
         <h1 className="text-2xl sm:text-3xl font-bold font-['Sora'] text-white mb-2">Focentia Terms of Service</h1>
-        <p className="text-sm text-slate-400 mb-6">Please read these terms carefully before using Focentia.</p>
+        <p className="text-sm text-[var(--text-muted)] mb-6">Please read these terms carefully before using Focentia.</p>
 
-        <div className="space-y-5 text-sm text-slate-300 leading-relaxed">
+        <div className="space-y-5 text-sm text-[var(--text)] leading-relaxed">
           <section className="space-y-1.5">
             <h2 className="text-base font-semibold text-white">1. Acceptance of Terms</h2>
             <p>By creating an account, accessing, or using Focentia, you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use the Service.</p>
@@ -53,9 +53,9 @@ export default function TermsPage() {
           </section>
         </div>
 
-        <div className="mt-8 pt-6 border-t border-white/10 flex justify-between items-center text-xs text-slate-400">
+        <div className="mt-8 pt-6 border-t border-[var(--border)] flex justify-between items-center text-xs text-[var(--text-muted)]">
           <span>© 2026 Focentia</span>
-          <Link href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</Link>
+          <Link href="/privacy" className="text-[var(--secondary-ink)] hover:underline">Privacy Policy</Link>
         </div>
       </div>
     </div>

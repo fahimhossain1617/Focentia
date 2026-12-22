@@ -34,18 +34,16 @@ export default function AuthGuardModal() {
       <div 
         className={`relative w-full max-w-md rounded-3xl border shadow-none p-6 sm:p-8 overflow-hidden text-center ${isExiting ? "motion-exit-reveal" : "motion-scale-in"}`}
         style={{
-          background: "rgba(13, 20, 38, 0.88)",
-          borderColor: "rgba(59, 130, 246, 0.25)",
-          boxShadow: "none",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)"
+          background: "var(--surface)",
+          borderColor: "var(--border)",
+          boxShadow: "none"
         }}
       >
         {/* Close Button */}
         <button
           type="button"
           onClick={closeAuthGuard}
-          className="absolute top-5 right-5 p-2 rounded-full text-slate-500 hover:text-slate-900 hover:bg-black/5 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5 transition-colors cursor-pointer"
+          className="absolute top-5 right-5 p-2 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
           aria-label="Close"
         >
           <X size={18} />
@@ -53,17 +51,16 @@ export default function AuthGuardModal() {
 
         {/* Shield Icon Badge */}
         <div 
-          className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-blue-500/30"
-          style={{ background: "linear-gradient(135deg, rgba(37, 99, 235, 0.2), rgba(59, 130, 246, 0.08))" }}
+          className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[var(--border)] bg-[var(--secondary-soft)]"
         >
-          <ShieldCheck size={28} className="text-blue-600 dark:text-blue-400" />
+          <ShieldCheck size={28} className="text-[var(--secondary-ink)]" />
         </div>
 
         {/* Headings */}
-        <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mb-2">
+        <h3 className="text-xl font-bold text-[var(--text)] tracking-tight mb-2">
           {t.auth.authGuardTitle}
         </h3>
-        <p className="text-xs text-slate-600 dark:text-zinc-300/80 leading-relaxed mb-6 max-w-sm mx-auto">
+        <p className="text-xs text-[var(--text-muted)] leading-relaxed mb-6 max-w-sm mx-auto">
           {t.auth.authGuardDesc}
         </p>
 
@@ -73,7 +70,7 @@ export default function AuthGuardModal() {
           <button
             type="button"
             onClick={() => { void loginWithGoogle(); }}
-            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 bg-slate-50 hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.08] transition-all cursor-pointer shadow-none"
+            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer shadow-none"
           >
             <GoogleIcon />
             <span>{t.auth.continueWithGoogle}</span>
@@ -88,8 +85,7 @@ export default function AuthGuardModal() {
                 onAuthenticated: authGuardModal.onAuthenticated
               });
             }}
-            className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-white transition-all hover:opacity-95 cursor-pointer"
-            style={{ background: "linear-gradient(135deg, #2563EB, #3B82F6)" }}
+            className="w-full py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all cursor-pointer"
           >
             {t.auth.logIn}
           </button>
@@ -103,7 +99,7 @@ export default function AuthGuardModal() {
                 onAuthenticated: authGuardModal.onAuthenticated
               });
             }}
-            className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-slate-700 hover:text-slate-900 hover:bg-black/5 border border-slate-200 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-white/5 dark:border-white/10 transition-all cursor-pointer"
+            className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer"
           >
             {t.auth.signUp}
           </button>
@@ -112,7 +108,7 @@ export default function AuthGuardModal() {
           <button
             type="button"
             onClick={closeAuthGuard}
-            className="pt-2 text-xs text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white transition-colors cursor-pointer"
+            className="pt-2 text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
           >
             {t.auth.maybeLater}
           </button>

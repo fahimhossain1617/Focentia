@@ -70,14 +70,14 @@ export function NotchPreviewCard({
   const topGloryPx = Math.round(16 + sizeT * 8);        // 16px..24px
   const topFontPx = +(10 + sizeT * 2).toFixed(1);
 
-  const ballGlassBg = isDarkNotch ? "rgba(13,20,36,0.92)" : "rgba(224,235,248,0.92)";
-  const solidNotchFill = isDarkNotch ? "#101828" : "#E4EEF9";
-  const ballBorder = isDarkNotch ? "rgba(255,255,255,0.18)" : "rgba(148,175,210,0.62)";
+  const ballGlassBg = isDarkNotch ? "rgba(17,24,39,0.92)" : "rgba(255,255,255,0.92)";
+  const solidNotchFill = isDarkNotch ? "#111827" : "#FFFFFF";
+  const ballBorder = isDarkNotch ? "#1F2937" : "#DCE5F0";
   const ballTextColor = isDarkNotch ? "#F5F7FA" : "#111827";
-  const statusTextColor = isDarkNotch ? "rgba(241,245,249,0.72)" : "#475569";
+  const statusTextColor = isDarkNotch ? "#94A3B8" : "#52627A";
 
-  const cameraPillBg = "rgba(10,14,24,0.96)";
-  const cameraPillBorder = "rgba(255,255,255,0.14)";
+  const cameraPillBg = "#0A0E1A";
+  const cameraPillBorder = "#1F2937";
   const topNotchPath = `M 0 0 L ${topSvgW} 0 Q ${topSvgW - topEar} 0 ${topSvgW - topEar} ${topEar} L ${topSvgW - topEar} ${topPillH - topR} Q ${topSvgW - topEar} ${topPillH} ${topSvgW - topEar - topR} ${topPillH} L ${topEar + topR} ${topPillH} Q ${topEar} ${topPillH} ${topEar} ${topPillH - topR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
 
   return (
@@ -85,10 +85,10 @@ export function NotchPreviewCard({
       {/* Live preview box — constant brightness, zero flicker, no idle-fade text */}
       <div
         aria-hidden="true"
-        className={`relative w-full rounded-2xl border border-[var(--color-border-subtle)] overflow-hidden select-none ${
+        className={`relative w-full rounded-2xl border border-[var(--border)] overflow-hidden select-none ${
           isDarkNotch
-            ? "bg-gradient-to-b from-slate-900 to-slate-950"
-            : "bg-gradient-to-b from-sky-100/90 to-slate-100"
+            ? "bg-[#0A0E1A]"
+            : "bg-[#D2E0F2]"
         }`}
         style={{ height: "126px" }}
       >
@@ -125,7 +125,7 @@ export function NotchPreviewCard({
             )}
             <GloryFaceSvg
               sizePx={ballGloryPx}
-              accentHex={accentHex}
+              accentHex="#5B8DEF"
               isDarkSurface={isDarkNotch}
               movementEnabled={true}
               mood={mood}
@@ -156,7 +156,7 @@ export function NotchPreviewCard({
             <div className="relative z-10 flex items-center justify-center gap-2 px-4">
               <GloryFaceSvg
                 sizePx={topGloryPx}
-                accentHex={accentHex}
+                accentHex="#5B8DEF"
                 isDarkSurface={isDarkNotch}
                 movementEnabled={true}
                 mood={mood}
@@ -187,7 +187,7 @@ export function NotchPreviewCard({
           >
             <GloryFaceSvg
               sizePx={topGloryPx}
-              accentHex={accentHex}
+              accentHex="#5B8DEF"
               isDarkSurface={true}
               movementEnabled={true}
               mood={mood}
@@ -225,8 +225,8 @@ export function NotchPreviewCard({
               onClick={() => setDemoState(key)}
               className={`min-h-[32px] px-2 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                 active
-                  ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)] border border-[var(--color-accent)]/40"
-                  : "bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] border border-[var(--primary)]"
+                  : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
               }`}
             >
               {label}

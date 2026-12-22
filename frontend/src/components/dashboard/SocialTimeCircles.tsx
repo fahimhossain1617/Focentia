@@ -28,10 +28,10 @@ function habitLevelLabel(level: SocialHabitScoreResult["level"], lang: "en" | "b
 }
 
 function habitColorToken(level: SocialHabitScoreResult["level"]): string {
-  if (level === "low") return "var(--color-success)";
-  if (level === "moderate") return "var(--color-warning)";
-  if (level === "high") return "#F97316";
-  return "var(--color-danger)";
+  if (level === "low") return "var(--success)";
+  if (level === "moderate") return "var(--warning)";
+  if (level === "high") return "var(--warning)";
+  return "var(--danger)";
 }
 
 export default function SocialTimeCircles({
@@ -60,10 +60,10 @@ export default function SocialTimeCircles({
       <div className={styles.socialCirclesRow5}>
         {platforms.map((p) => {
           const timeText = formatDurationMinutes(p.totalMinutes, lang);
-          const ratio = revealed ? Math.max(0, Math.min(1, p.fillRatio)) : 0;
+          const hasFill = p.totalTimeMs > 0 && Math.round(p.totalMinutes) > 0;
+          const ratio = revealed && hasFill ? Math.max(0, Math.min(1, p.fillRatio)) : 0;
           const translatePct = (1 - ratio) * 100;
-          const isFull = p.fillRatio >= 0.999 && p.totalTimeMs > 0;
-          const useLightText = p.fillRatio >= 0.52;
+          const isFull = p.fillRatio >= 0.999 && hasFill;
 
           return (
             <div key={p.key} className={styles.socialCircleCol5}>
@@ -75,7 +75,7 @@ export default function SocialTimeCircles({
                 role="img"
                 aria-label={`${lang === "bn" ? p.labelBn : p.labelEn}: ${timeText}`}
               >
-                {p.totalTimeMs > 0 && Math.round(p.totalMinutes) > 0 && (
+                {hasFill && (
                   <div
                     aria-hidden="true"
                     className={styles.socialCircleFill}
@@ -84,15 +84,24 @@ export default function SocialTimeCircles({
                     }}
                   />
                 )}
-                <span
-                  className={`${styles.socialCircleValue5} ${
-                    useLightText && Math.round(p.totalMinutes) > 0
-                      ? styles.socialCircleValueOnFill
-                      : styles.socialCircleValueOnEmpty
-                  }`}
-                >
+                {/* Base copy: dark text in Light / light text in Dark for the unfilled area */}
+                <span className={`${styles.socialCircleValue5} ${styles.socialCircleValueEmpty}`}>
                   {timeText}
                 </span>
+                {/* Clipped copy: crisp on-secondary white text clipped strictly to the filled area */}
+                {hasFill && (
+                  <span
+                    aria-hidden="true"
+                    data-on-fill="true"
+                    className={`${styles.socialCircleValue5} ${styles.socialCircleValueFilled}`}
+                    style={{
+                      clipPath: `inset(${translatePct.toFixed(1)}% 0 0 0)`,
+                      WebkitClipPath: `inset(${translatePct.toFixed(1)}% 0 0 0)`,
+                    }}
+                  >
+                    {timeText}
+                  </span>
+                )}
               </div>
             </div>
           );
@@ -102,7 +111,7 @@ export default function SocialTimeCircles({
       {/* Compact Social Habit row */}
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex items-center justify-between gap-2 text-[13px]">
-          <span className="font-medium text-[var(--color-muted-foreground)]">
+          <span className="font-medium text-[var(--text-muted)]">
             {lang === "bn" ? "সোশ্যাল অভ্যাস" : "Social habit"}
           </span>
           <span className="font-semibold tabular-nums" style={{ color: habitColor }}>
@@ -114,7 +123,7 @@ export default function SocialTimeCircles({
         </div>
         <div
           className="w-full h-1.5 rounded-full overflow-hidden"
-          style={{ background: "var(--color-border-subtle)" }}
+          style={{ background: "var(--secondary-soft)" }}
         >
           <div
             className="h-full rounded-full transition-[width] duration-500 ease-out"

@@ -257,11 +257,11 @@ export default function NotificationsPage() {
             </button>
 
             <div className="flex items-baseline gap-2.5">
-              <h1 className="compact-page-heading text-xl sm:text-2xl font-semibold tracking-tight text-foreground leading-[1.2]">
+              <h1 className="compact-page-heading text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text)] leading-[1.2]">
                 {isBn ? "নোটিফিকেশন" : "Notifications"}
               </h1>
               {unreadCount > 0 && (
-                <span className="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-xs sm:text-sm font-medium text-[var(--text-muted)]">
                   {unreadCount} {isBn ? "নতুন" : "new"}
                 </span>
               )}
@@ -272,7 +272,7 @@ export default function NotificationsPage() {
           <button
             type="button"
             onClick={handleOpenSettings}
-            className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
             title={isBn ? "নোটিফিকেশন সেটিংস" : "Notification Settings"}
             aria-label={isBn ? "নোটিফিকেশন সেটিংস" : "Notification Settings"}
           >
@@ -290,10 +290,8 @@ export default function NotificationsPage() {
             onClick={() => setFilterMode("all")}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               filterMode === "all"
-                ? isLight
-                  ? "bg-slate-200 text-slate-900"
-                  : "bg-slate-800 text-white"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
             }`}
           >
             <span>{isBn ? "সকল" : "All"} ({notifications.length})</span>
@@ -304,10 +302,8 @@ export default function NotificationsPage() {
             onClick={() => setFilterMode("unread")}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               filterMode === "unread"
-                ? isLight
-                  ? "bg-slate-200 text-slate-900"
-                  : "bg-slate-800 text-white"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
             }`}
           >
             <span>{isBn ? "অপঠিত" : "Unread"} ({unreadCount})</span>
@@ -322,7 +318,7 @@ export default function NotificationsPage() {
               <button
                 type="button"
                 onClick={markAllAsRead}
-                className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+                className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-[var(--secondary-ink)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 title={isBn ? "সব পড়া হয়েছে মার্ক করুন" : "Mark all as read"}
                 aria-label={isBn ? "সব পড়া হয়েছে মার্ক করুন" : "Mark all as read"}
               >
@@ -337,21 +333,21 @@ export default function NotificationsPage() {
             <button
               type="button"
               onClick={handleToggleSelectAll}
-              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
               title={isBn ? "সবগুলো নির্বাচন করুন" : "Select all"}
             >
               <div
                 className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors ${
                   isAllSelected
-                    ? "bg-blue-600 border-blue-600 text-white"
+                    ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
                     : selectedIds.size > 0
-                    ? "bg-blue-600/20 border-blue-500 text-blue-500"
-                    : "border-slate-400 dark:border-slate-500"
+                    ? "bg-[var(--secondary-soft)] border-[var(--secondary)] text-[var(--secondary-ink)]"
+                    : "border-[var(--border)] bg-[var(--surface)]"
                 }`}
               >
                 {isAllSelected && <Check size={11} strokeWidth={3} />}
                 {!isAllSelected && selectedIds.size > 0 && (
-                  <span className="w-1.5 h-1.5 rounded-sm bg-blue-500" />
+                  <span className="w-1.5 h-1.5 rounded-sm bg-[var(--secondary)]" />
                 )}
               </div>
               <span>
@@ -367,8 +363,8 @@ export default function NotificationsPage() {
               disabled={selectedIds.size === 0}
               className={`px-2.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 transition-colors ${
                 selectedIds.size > 0
-                  ? "text-red-500 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
-                  : "opacity-35 cursor-not-allowed text-slate-400 dark:text-slate-600"
+                  ? "text-[var(--danger)] hover:opacity-80 cursor-pointer"
+                  : "opacity-35 cursor-not-allowed text-[var(--text-muted)]"
               }`}
               title={
                 selectedIds.size > 0
@@ -393,9 +389,9 @@ export default function NotificationsPage() {
 
       {/* 3. Browser / Native Permission Notice */}
       {browserPermission === "default" && (
-        <div className="py-2 flex items-center justify-between gap-3 text-slate-600 dark:text-slate-300">
+        <div className="py-2 flex items-center justify-between gap-3 text-[var(--text-muted)]">
           <div className="flex items-center gap-2 min-w-0">
-            <Info size={16} className="text-slate-500 dark:text-slate-400 shrink-0" />
+            <Info size={16} className="text-[var(--secondary-ink)] shrink-0" />
             <p className="text-xs sm:text-sm">
               {isNative
                 ? isBn
@@ -414,7 +410,7 @@ export default function NotificationsPage() {
               }
               await requestBrowserPermission();
             }}
-            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shrink-0 cursor-pointer transition-colors"
+            className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shrink-0 cursor-pointer transition-colors"
           >
             {isBn ? "অনুমতি দিন" : "Enable"}
           </button>
@@ -426,14 +422,10 @@ export default function NotificationsPage() {
         {filteredNotifications.length === 0 ? (
           /* Empty State */
           <div className="py-20 px-4 flex flex-col items-center justify-center text-center">
-            <div
-              className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 transition-colors ${
-                isLight ? "bg-slate-100 text-slate-600" : "bg-[#141B2D] text-slate-300"
-              }`}
-            >
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 transition-colors bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
               <Bell size={26} strokeWidth={1.8} />
             </div>
-            <h3 className="text-base sm:text-lg font-bold mb-1.5 text-foreground">
+            <h3 className="text-base sm:text-lg font-bold mb-1.5 text-[var(--text)]">
               {filterMode === "unread"
                 ? isBn
                   ? "কোনো নতুন নোটিফিকেশন নেই"
@@ -442,7 +434,7 @@ export default function NotificationsPage() {
                 ? "কোনো নোটিফিকেশন নেই"
                 : "No notifications yet"}
             </h3>
-            <p className="text-xs sm:text-sm text-muted-foreground max-w-[360px] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-[360px] leading-relaxed">
               {isBn
                 ? "আপনার আজকের প্ল্যান, টাস্ক ও ফোকাস সেশনের সকল রিমাইন্ডার এখানে নিয়মিত দেখতে পাবেন।"
                 : "Your daily plans, task reminders, and focus updates will safely appear right here."}
@@ -454,10 +446,10 @@ export default function NotificationsPage() {
             {todayList.length > 0 && (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     {isBn ? "আজকের নোটিফিকেশন" : "TODAY"}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-400">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">
                     ({todayList.length})
                   </span>
                 </div>
@@ -492,10 +484,10 @@ export default function NotificationsPage() {
             {earlierList.length > 0 && (
               <div className="space-y-2.5 pt-2">
                 <div className="flex items-center gap-2 px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                     {isBn ? "পূর্ববর্তী" : "Previous"}
                   </span>
-                  <span className="text-[11px] font-semibold text-slate-400">
+                  <span className="text-[11px] font-semibold text-[var(--text-muted)]">
                     ({earlierList.length})
                   </span>
                 </div>
@@ -571,34 +563,24 @@ function NotificationCard({
       onMouseUp={onMouseUp}
       className={`group relative flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-[18px] border cursor-pointer select-none ${
         isSelected
-          ? isLight
-            ? "bg-slate-100/90 border-slate-400 ring-2 ring-slate-400/30"
-            : "bg-white/10 border-white/30 ring-2 ring-white/20"
+          ? "bg-[var(--secondary-soft)] border-[var(--secondary)] ring-1 ring-[var(--secondary)]"
           : isUnread
-          ? isLight
-            ? "bg-white border-[#DCE5F0] shadow-sm hover:border-slate-300"
-            : "bg-[#141B2D] border-white/[0.08] shadow-sm hover:border-white/[0.14]"
-          : isLight
-          ? "bg-slate-50/60 border-[#DCE5F0] opacity-80 hover:opacity-100 hover:bg-white hover:border-slate-300"
-          : "bg-[#0D1426]/60 border-white/[0.05] opacity-80 hover:opacity-100 hover:bg-[#141B2D]/60 hover:border-white/[0.12]"
+          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm hover:border-[var(--secondary)]"
+          : "bg-[var(--surface-muted)] border-[var(--border)] opacity-85 hover:opacity-100"
       }`}
     >
       {/* 1. Selection Checkbox */}
       <button
         type="button"
         onClick={onToggleSelect}
-        className="shrink-0 p-1 -m-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer bg-transparent border-none"
+        className="shrink-0 p-1 -m-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer bg-transparent border-none"
         aria-label="Select notification"
       >
         <div
           className={`w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-[6px] border flex items-center justify-center transition-all ${
             isSelected
-              ? isLight
-                ? "bg-slate-800 border-slate-800 text-white"
-                : "bg-slate-200 border-slate-200 text-slate-900"
-              : isLight
-              ? "border-slate-300 bg-white hover:border-slate-500"
-              : "border-slate-600 bg-[#0A0E1A] hover:border-slate-400"
+              ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
           }`}
         >
           {isSelected && <Check size={12} strokeWidth={3} />}
@@ -606,13 +588,7 @@ function NotificationCard({
       </button>
 
       {/* 2. App Logo Tile */}
-      <div
-        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-[13px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors ${
-          isLight
-            ? "bg-[#EEF3FB] border-[#DCE5F0]"
-            : "bg-[#0A0E1A] border-white/[0.08]"
-        }`}
-      >
+      <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[13px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors bg-[var(--secondary-soft)] border-[var(--border)]">
         <img
           src="/icons/icon-192x192.png"
           alt="Focentia"
@@ -626,35 +602,35 @@ function NotificationCard({
       {/* 3. Text & Details */}
       <div className="flex-1 min-w-0 pr-1">
         <div className="flex items-center gap-2 mb-0.5">
-          <span className="text-[10px] font-bold uppercase tracking-wider truncate text-slate-500 dark:text-slate-400">
+          <span className="text-[10px] font-bold uppercase tracking-wider truncate text-[var(--secondary-ink)]">
             {appTag}
           </span>
           {isUnread && (
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-500 dark:bg-slate-300 shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] shrink-0" />
           )}
         </div>
 
         <h4
           className={`text-sm sm:text-[15px] leading-snug truncate ${
             isUnread
-              ? "font-bold text-slate-900 dark:text-slate-100"
-              : "font-medium text-slate-700 dark:text-slate-300"
+              ? "font-bold text-[var(--text)]"
+              : "font-medium text-[var(--text-muted)]"
           }`}
         >
           {notif.title}
         </h4>
 
-        <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 sm:line-clamp-1 mt-0.5">
+        <p className="text-xs sm:text-[13px] text-[var(--text-muted)] leading-relaxed line-clamp-2 sm:line-clamp-1 mt-0.5">
           {notif.message}
         </p>
 
-        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-[var(--text-muted)]">
           <span className="flex items-center gap-1">
             <Clock size={11} />
             {timeAgo}
           </span>
           {notif.actionRoute && (
-            <span className="flex items-center gap-1 text-slate-600 dark:text-slate-300 font-semibold hover:underline">
+            <span className="flex items-center gap-1 text-[var(--secondary-ink)] font-semibold hover:underline">
               <ExternalLink size={10} />
               {isBn ? "দেখুন" : "Open"}
             </span>
@@ -674,7 +650,7 @@ function NotificationCard({
       <button
         type="button"
         onClick={onDismiss}
-        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0 opacity-80 group-hover:opacity-100"
+        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0 opacity-80 group-hover:opacity-100"
         aria-label="Dismiss notification"
         title={isBn ? "মুছুন" : "Dismiss"}
       >

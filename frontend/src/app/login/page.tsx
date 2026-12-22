@@ -203,11 +203,11 @@ function LoginContent() {
           >
             <h2 className="auth-title">Check your email</h2>
             <p className="auth-lead">
-              We’ve sent a password reset link to <strong className="text-white">{email}</strong>.
+              We’ve sent a password reset link to <strong className="text-[var(--text)]">{email}</strong>.
             </p>
 
-            <div className="my-5 p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-left text-xs leading-relaxed text-blue-200">
-              <strong className="block text-white font-semibold mb-1">Check your Gmail Spam folder:</strong>
+            <div className="my-5 p-3.5 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] text-left text-xs leading-relaxed text-[var(--text)]">
+              <strong className="block text-[var(--text)] font-semibold mb-1">Check your Gmail Spam folder:</strong>
               If you don’t see the email in your inbox within a few minutes, please check your <strong>Spam</strong> or <strong>Junk</strong> folder, as password reset links often land there.
             </div>
 
@@ -219,13 +219,13 @@ function LoginContent() {
               Back to log in
             </button>
 
-            <div className="text-center text-xs text-slate-400">
+            <div className="text-center text-xs text-[var(--text-muted)]">
               Didn’t receive it?{" "}
               <button
                 type="button"
                 onClick={handleForgotPasswordSubmit}
                 disabled={loading}
-                className="text-blue-400 font-semibold hover:underline bg-transparent border-0 p-0 cursor-pointer"
+                className="text-[var(--secondary-ink)] font-semibold hover:underline bg-transparent border-0 p-0 cursor-pointer"
               >
                 Resend reset link
               </button>
@@ -274,7 +274,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => { setViewMode("login"); setError(null); }}
-                  className="text-blue-400 hover:underline cursor-pointer"
+                  className="text-[var(--secondary-ink)] hover:underline cursor-pointer"
                 >
                   Back to log in
                 </button>
@@ -295,10 +295,10 @@ function LoginContent() {
             </div>
 
             {resetSuccessNotice && (
-              <div className="mb-4 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-left text-xs leading-relaxed text-emerald-200 flex items-start gap-2.5">
-                <span className="text-emerald-400 font-bold mt-0.5">✓</span>
+              <div className="mb-4 p-3.5 rounded-xl bg-[var(--secondary-soft)] border border-[var(--success)] text-left text-xs leading-relaxed text-[var(--text)] flex items-start gap-2.5">
+                <span className="text-[var(--success)] font-bold mt-0.5">✓</span>
                 <div>
-                  <strong className="block text-emerald-300 font-semibold mb-0.5">পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!</strong>
+                  <strong className="block text-[var(--success)] font-semibold mb-0.5">পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে!</strong>
                   আপনার একাউন্টে প্রবেশ করতে নতুন পাসওয়ার্ড দিয়ে লগইন করুন। (Password reset successful! Please log in with your new password.)
                 </div>
               </div>
@@ -314,10 +314,10 @@ function LoginContent() {
                   <button
                     type="button"
                     onClick={() => setShowSavedSheet(true)}
-                    className="text-[11px] text-blue-400 hover:text-blue-300 font-medium flex items-center gap-1 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 px-2 py-0.5 rounded-full transition-all cursor-pointer"
+                    className="text-[11px] text-[var(--secondary-ink)] font-medium flex items-center gap-1 bg-[var(--secondary-soft)] border border-[var(--border)] px-2 py-0.5 rounded-full transition-all cursor-pointer"
                     title={`${rememberedAccounts.length} saved account${rememberedAccounts.length > 1 ? "s" : ""}`}
                   >
-                    <Users size={12} className="text-blue-400" />
+                    <Users size={12} className="text-[var(--secondary-ink)]" />
                     <span>Saved ({rememberedAccounts.length})</span>
                   </button>
                 )}
@@ -342,7 +342,7 @@ function LoginContent() {
                 <button
                   type="button"
                   onClick={() => { setViewMode("forgot"); setError(null); }}
-                  className="text-xs text-blue-400 hover:underline cursor-pointer"
+                  className="text-xs text-[var(--secondary-ink)] hover:underline cursor-pointer"
                 >
                   Forgot password?
                 </button>
@@ -395,7 +395,7 @@ function LoginContent() {
               </button>
 
               <div className="auth-alt mt-3">
-                Don’t have an account? <Link href="/signup" className="text-blue-400 hover:underline">Create account</Link>
+                Don’t have an account? <Link href="/signup" className="text-[var(--secondary-ink)] hover:underline">Create account</Link>
               </div>
 
               <div className="auth-or my-3">or continue with</div>
@@ -437,25 +437,25 @@ function LoginContent() {
           >
             <div className="mb-3.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
+                <h3 className="text-sm font-bold text-[var(--text)] tracking-tight">
                   Continue with a Saved Account
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowSavedSheet(false)}
-                  className="text-xs text-slate-600 hover:text-slate-900 px-2 py-0.5 rounded-lg bg-black/5 hover:bg-black/10 dark:text-slate-400 dark:hover:text-white dark:bg-white/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-0.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
                 >
                   Close
                 </button>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Select an account to log in instantly</p>
+              <p className="text-[11px] text-[var(--text-muted)] mt-1">Select an account to log in instantly</p>
             </div>
 
-            <div className="divide-y divide-slate-200 dark:divide-white/[0.08] max-h-64 overflow-y-auto pr-1">
+            <div className="divide-y divide-[var(--border)] max-h-64 overflow-y-auto pr-1">
               {rememberedAccounts.map((account) => (
                 <div
                   key={account.id}
-                  className="flex items-center justify-between gap-2 py-3 px-1.5 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-all cursor-pointer rounded-lg group"
+                  className="flex items-center justify-between gap-2 py-3 px-1.5 hover:bg-[var(--surface-muted)] transition-all cursor-pointer rounded-lg group"
                   onClick={() => handleSelectRememberedAccount(account)}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -466,29 +466,29 @@ function LoginContent() {
                         className="w-8 h-8 rounded-full object-cover shrink-0"
                       />
                     ) : (
-                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs font-bold uppercase shrink-0">
+                      <div className="w-8 h-8 rounded-full bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center text-xs font-bold uppercase shrink-0">
                         {account.displayName ? account.displayName[0] : <User size={14} />}
                       </div>
                     )}
                     <div className="min-w-0 flex-1 text-left">
-                      <p className="text-xs font-semibold text-white truncate">
+                      <p className="text-xs font-semibold text-[var(--text)] truncate">
                         {account.displayName}
                       </p>
-                      <p className="text-[11px] text-slate-400 truncate">
+                      <p className="text-[11px] text-[var(--text-muted)] truncate">
                         {account.email}
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <ArrowRight size={14} className="text-blue-400" />
+                    <ArrowRight size={14} className="text-[var(--secondary-ink)]" />
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         removeRememberedAccount(account.id);
                       }}
-                      className="p-1 rounded text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-colors ml-1"
+                      className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors ml-1"
                       title="Remove from saved accounts"
                       aria-label="Remove account"
                     >
@@ -502,7 +502,7 @@ function LoginContent() {
             <button
               type="button"
               onClick={() => setShowSavedSheet(false)}
-              className="w-full mt-3 py-2 text-xs text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 rounded-xl transition-colors font-medium cursor-pointer"
+              className="w-full mt-3 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface-muted)] rounded-xl transition-colors font-medium cursor-pointer"
             >
               Use a different account
             </button>
@@ -515,7 +515,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="auth-frame flex items-center justify-center min-h-screen text-white">Loading...</div>}>
+    <Suspense fallback={<div className="auth-frame flex items-center justify-center min-h-screen text-[var(--text)]">Loading...</div>}>
       <LoginContent />
     </Suspense>
   );

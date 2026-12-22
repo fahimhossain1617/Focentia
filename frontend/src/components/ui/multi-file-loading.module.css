@@ -1,0 +1,54 @@
+/* MultiFileLoadingOverlay — soft dimmed backdrop + theme-token ring spinner */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10025;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  pointer-events: auto;
+  user-select: none;
+  background: rgba(226, 234, 245, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+:global([data-theme="dark"]) .backdrop,
+:global(.dark) .backdrop {
+  background: rgba(5, 8, 18, 0.76);
+}
+
+.ring {
+  width: 42px;
+  height: 42px;
+  border-radius: 9999px;
+  border: 3px solid var(--secondary-soft);
+  border-top-color: var(--secondary);
+  animation: ffSpinRing 0.78s linear infinite;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@keyframes ffSpinRing {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation-duration: 1.5s;
+  }
+}

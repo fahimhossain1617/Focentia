@@ -11,8 +11,8 @@
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: auto;
-  background-color: var(--color-background);
-  color: var(--color-foreground);
+  background-color: var(--background);
+  color: var(--text);
   font-family: var(--font-geist-sans), var(--font-bengali), system-ui, -apple-system, sans-serif;
   font-size: clamp(16px, 1.1vw, 17px);
   line-height: 1.6;
@@ -50,14 +50,14 @@
 
 .dl-nav[data-scrolled="true"] {
   background-color: rgba(10, 14, 26, 0.78);
-  border-bottom-color: var(--color-border-subtle);
+  border-bottom-color: var(--border);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 html.light .dl-nav[data-scrolled="true"],
 :root[data-theme="light"] .dl-nav[data-scrolled="true"] {
-  background-color: rgba(243, 247, 252, 0.84);
+  background-color: rgba(243, 246, 251, 0.84);
 }
 
 .dl-nav-inner {
@@ -87,25 +87,20 @@ html.light .dl-nav[data-scrolled="true"],
   padding: 0 4px;
   font-size: 14px;
   font-weight: 500;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   text-decoration: none;
   transition: color 180ms ease;
   white-space: nowrap;
 }
 
 .dl-back-link:hover {
-  color: var(--color-accent);
-}
-
-html.light .dl-back-link:hover,
-:root[data-theme="light"] .dl-back-link:hover {
-  color: var(--color-accent-hover);
+  color: var(--secondary-ink);
 }
 
 .dl-nav-divider {
   width: 1px;
   height: 16px;
-  background-color: var(--color-border-subtle);
+  background-color: var(--border);
   flex-shrink: 0;
 }
 
@@ -114,7 +109,7 @@ html.light .dl-back-link:hover,
   font-size: 22px;
   font-weight: 400;
   letter-spacing: -0.02em;
-  color: var(--color-foreground);
+  color: var(--text);
   line-height: 1;
   white-space: nowrap;
 }
@@ -144,7 +139,7 @@ html.light .dl-back-link:hover,
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   background: transparent;
   border: 0;
   cursor: pointer;
@@ -152,17 +147,17 @@ html.light .dl-back-link:hover,
 }
 
 .dl-lang-btn:hover {
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-lang-btn[aria-pressed="true"] {
-  color: var(--color-foreground);
+  color: var(--text);
   font-weight: 600;
 }
 
 .dl-lang-sep {
   font-size: 12px;
-  color: var(--color-border-subtle);
+  color: var(--border);
   user-select: none;
 }
 
@@ -173,9 +168,9 @@ html.light .dl-back-link:hover,
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  border: 1px solid var(--color-border-subtle);
+  border: 1px solid var(--border);
   background: transparent;
-  color: var(--color-foreground);
+  color: var(--text);
   cursor: pointer;
   transition:
     border-color 180ms ease,
@@ -184,8 +179,8 @@ html.light .dl-back-link:hover,
 }
 
 .dl-theme-btn:hover {
-  background-color: var(--color-surface-hover);
-  border-color: var(--color-accent);
+  background-color: var(--surface-muted);
+  border-color: var(--secondary-ink);
 }
 
 .dl-theme-icon {
@@ -207,7 +202,7 @@ html.light .dl-back-link:hover,
 .dl-scroll a:focus-visible,
 .dl-scroll button:focus-visible,
 .dl-scroll summary:focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--secondary-ink);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -238,7 +233,7 @@ html.light .dl-back-link:hover,
 .dl-section {
   padding-top: clamp(64px, 9vw, 120px);
   padding-bottom: clamp(64px, 9vw, 120px);
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 /* ── Language switch subtle fade ── */
@@ -266,7 +261,7 @@ html.light .dl-back-link:hover,
   font-weight: 400;
   line-height: 0.98;
   letter-spacing: -0.025em;
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-hero-tagline {
@@ -275,7 +270,7 @@ html.light .dl-back-link:hover,
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: -0.01em;
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-scroll[data-lang="bn"] .dl-hero-tagline {
@@ -287,7 +282,7 @@ html.light .dl-back-link:hover,
   margin: 12px auto 0;
   max-width: 560px;
   font-size: clamp(15px, 1.5vw, 17px);
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 .dl-hero-actions {
@@ -298,7 +293,7 @@ html.light .dl-back-link:hover,
   gap: 16px;
 }
 
-/* Pill Download Button — only strongly accented element */
+/* Pill Download Button — uses semantic Primary token */
 .dl-cta {
   display: inline-flex;
   align-items: center;
@@ -307,8 +302,8 @@ html.light .dl-back-link:hover,
   min-height: 52px;
   padding: 0 32px;
   border-radius: 9999px;
-  background-color: var(--color-accent);
-  color: #ffffff;
+  background-color: var(--primary);
+  color: var(--on-primary);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.005em;
@@ -320,14 +315,14 @@ html.light .dl-back-link:hover,
 }
 
 .dl-cta:hover {
-  background-color: var(--color-accent-hover);
+  background-color: var(--primary-hover);
 }
 
 .dl-meta-line {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 /* ── Section Headings ── */
@@ -338,7 +333,7 @@ html.light .dl-back-link:hover,
   font-weight: 400;
   line-height: 1.2;
   letter-spacing: -0.015em;
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-scroll[data-lang="bn"] .dl-section-heading {
@@ -352,7 +347,7 @@ html.light .dl-back-link:hover,
 .dl-features-grid {
   display: grid;
   grid-template-columns: 1fr;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 @media (min-width: 768px) {
@@ -367,12 +362,12 @@ html.light .dl-back-link:hover,
   align-items: center;
   gap: 14px;
   padding: 20px 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-foreground);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
 }
 
 .dl-feature-icon {
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -392,7 +387,7 @@ html.light .dl-back-link:hover,
 
 .dl-step-item {
   padding-top: 16px;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -401,13 +396,13 @@ html.light .dl-back-link:hover,
 .dl-step-num {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .dl-step-text {
   margin: 0;
-  color: var(--color-foreground);
+  color: var(--text);
   font-weight: 500;
 }
 
@@ -416,28 +411,28 @@ html.light .dl-back-link:hover,
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 .dl-perm-item {
   padding: 16px 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  color: var(--color-foreground);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
 }
 
 .dl-perm-title {
   font-weight: 600;
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-perm-reason {
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 .dl-perm-closing {
   margin: 20px 0 0;
   font-size: 14px;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 /* ── Install: 4 clean numbered lines + quiet notes ── */
@@ -445,7 +440,7 @@ html.light .dl-back-link:hover,
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 .dl-install-item {
@@ -453,13 +448,13 @@ html.light .dl-back-link:hover,
   align-items: baseline;
   gap: 16px;
   padding: 16px 0;
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--border);
 }
 
 .dl-install-num {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   min-width: 22px;
@@ -475,11 +470,11 @@ html.light .dl-back-link:hover,
 .dl-quiet-note {
   margin: 0;
   font-size: 14px;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 .dl-quiet-note strong {
-  color: var(--color-foreground);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -487,7 +482,7 @@ html.light .dl-back-link:hover,
 .dl-verify-section {
   padding-top: 40px;
   padding-bottom: clamp(48px, 8vw, 88px);
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 .dl-disclosure-btn {
@@ -498,7 +493,7 @@ html.light .dl-back-link:hover,
   padding: 0 4px;
   background: transparent;
   border: 0;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -506,7 +501,7 @@ html.light .dl-back-link:hover,
 }
 
 .dl-disclosure-btn:hover {
-  color: var(--color-foreground);
+  color: var(--text);
 }
 
 .dl-disclosure-chevron {
@@ -520,7 +515,7 @@ html.light .dl-back-link:hover,
 .dl-verify-panel {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -542,7 +537,7 @@ html.light .dl-back-link:hover,
 .dl-hash-label {
   font-size: 13px;
   font-weight: 500;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 .dl-hash-code {
@@ -550,7 +545,7 @@ html.light .dl-back-link:hover,
   font-family: var(--font-mono-hash), ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
   line-height: 1.6;
-  color: var(--color-foreground);
+  color: var(--text);
   word-break: break-all;
   user-select: all;
 }
@@ -563,7 +558,7 @@ html.light .dl-back-link:hover,
   padding: 0 10px;
   background: transparent;
   border: 0;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
@@ -572,17 +567,12 @@ html.light .dl-back-link:hover,
 }
 
 .dl-copy-btn:hover {
-  color: var(--color-accent);
-}
-
-html.light .dl-copy-btn:hover,
-:root[data-theme="light"] .dl-copy-btn:hover {
-  color: var(--color-accent-hover);
+  color: var(--secondary-ink);
 }
 
 /* ── Footer ── */
 .dl-footer {
-  border-top: 1px solid var(--color-border-subtle);
+  border-top: 1px solid var(--border);
   padding: 32px 0 24px;
 }
 
@@ -593,7 +583,7 @@ html.light .dl-copy-btn:hover,
   justify-content: space-between;
   gap: 16px;
   font-size: 14px;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
 }
 
 .dl-footer-links {
@@ -607,18 +597,13 @@ html.light .dl-copy-btn:hover,
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--color-muted-foreground);
+  color: var(--text-muted);
   text-decoration: none;
   transition: color 180ms ease;
 }
 
 .dl-footer-link:hover {
-  color: var(--color-accent);
-}
-
-html.light .dl-footer-link:hover,
-:root[data-theme="light"] .dl-footer-link:hover {
-  color: var(--color-accent-hover);
+  color: var(--secondary-ink);
 }
 
 /* ── Motion: Hero staggered fade-up & scroll reveal ── */

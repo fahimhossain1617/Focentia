@@ -528,18 +528,7 @@ class NotchOverlayManager(
             setColor(surfaceColor)
             setStroke(dp(1), borderColor)
         }
-        val topHighlight = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(
-                if (isDark) Color.argb(26, 255, 255, 255) else Color.argb(120, 255, 255, 255),
-                Color.TRANSPARENT,
-                glowColor and 0x22FFFFFF
-            )
-        ).apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = cornerRadiusPx
-        }
-        return LayerDrawable(arrayOf(base, topHighlight))
+        return LayerDrawable(arrayOf(base))
     }
 
     private fun createAndAttachWindow(cfg: NotchConfig) {
@@ -633,7 +622,7 @@ class NotchOverlayManager(
         }
 
         val glory = NotchGloryView(context).apply {
-            setAccentColor(palette.accent)
+            setAccentColor(GLORY_FACE_ACCENT)
             setDarkSurface(palette.isDark)
             setMovementEnabled(cfg.gloryMovement)
             setScreenInteractive(isScreenInteractive)
@@ -1021,7 +1010,7 @@ class NotchOverlayManager(
                     isDark = palette.isDark,
                 )
 
-                glory.setAccentColor(palette.accent)
+                glory.setAccentColor(GLORY_FACE_ACCENT)
                 glory.setDarkSurface(palette.isDark)
 
                 if (hasText) {
@@ -1116,7 +1105,7 @@ class NotchOverlayManager(
                 )
 
                 glory.setRestingMode(false)
-                glory.setAccentColor(palette.accent)
+                glory.setAccentColor(GLORY_FACE_ACCENT)
                 glory.setDarkSurface(topPlace.usesCutout || palette.isDark)
                 glory.layoutParams = LinearLayout.LayoutParams(topPlace.glorySizePx, topPlace.glorySizePx).apply {
                     // Resting Glory is 7dp further left; roaming animation remains unchanged.
@@ -1748,7 +1737,7 @@ class NotchOverlayManager(
                     }
                 }
                 val emptyGlory = NotchGloryView(context).apply {
-                    setAccentColor(palette.accent)
+                    setAccentColor(GLORY_FACE_ACCENT)
                     setDarkSurface(palette.isDark)
                     setMovementEnabled(cfg.gloryMovement)
                     setScreenInteractive(isScreenInteractive)
@@ -1910,13 +1899,13 @@ class NotchOverlayManager(
         // Expressive Glory Check Icon matching GloryCheckIcon.tsx (sad when unchecked, happy + badge when checked)
         val gloryCheck = NotchGloryCheckView(context).apply {
             val boxSize = dp(24)
-            setState(task.completed, palette.accent, animate = false)
+            setState(task.completed, GLORY_CHECK_ACCENT, animate = false)
             layoutParams = LinearLayout.LayoutParams(boxSize, boxSize).apply {
                 marginEnd = dp(8)
             }
         }
         row.setOnClickListener {
-            gloryCheck.setState(!task.completed, palette.accent, animate = true)
+            gloryCheck.setState(!task.completed, GLORY_CHECK_ACCENT, animate = true)
             toggleTaskFromNotch(task)
         }
 
@@ -3231,7 +3220,7 @@ class NotchOverlayManager(
         val isBn = cfg.language == "bn"
         val palette = NotchTheme.resolveForConfig(cfg)
 
-        glory.setAccentColor(palette.accent)
+        glory.setAccentColor(GLORY_FACE_ACCENT)
         glory.setDarkSurface(palette.isDark)
         glory.setMovementEnabled(cfg.gloryMovement)
 
@@ -3896,4 +3885,10 @@ class NotchOverlayManager(
             value.toFloat(),
             context.resources.displayMetrics
         ).roundToInt()
+
+    companion object {
+        // Fixed original Glory character accents so Light/Dark UI theme changes never alter Glory's ring, badge, or props.
+        private val GLORY_FACE_ACCENT = Color.parseColor("#5B8DEF")
+        private val GLORY_CHECK_ACCENT = Color.parseColor("#3B82F6")
+    }
 }

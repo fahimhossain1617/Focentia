@@ -51,7 +51,7 @@ export default function CalendarWidget({
   const fmtNum = (n: number) => (lang === "bn" ? toBanglaDigits(n) : String(n));
 
   // Single source of truth: compute task counts directly from local repository state (state.tasks).
-  const { taskCountsByDate, taskCountsByMonth, maxMonthCount } = useMemo(() => {
+  const { taskCountsByDate, taskCountsByMonth } = useMemo(() => {
     const byDate = new Map<string, number>();
     const byMonth = new Map<string, number>();
 
@@ -64,15 +64,9 @@ export default function CalendarWidget({
       byMonth.set(monthKey, (byMonth.get(monthKey) || 0) + 1);
     }
 
-    let maxM = 0;
-    for (const count of byMonth.values()) {
-      if (count > maxM) maxM = count;
-    }
-
     return {
       taskCountsByDate: byDate,
       taskCountsByMonth: byMonth,
-      maxMonthCount: maxM,
     };
   }, [state.tasks]);
 
@@ -182,7 +176,6 @@ export default function CalendarWidget({
         const monthKey = `${year}-${String(i + 1).padStart(2, "0")}`;
         const count = taskCountsByMonth.get(monthKey) || 0;
         const isCurrentMonth = i === month;
-        const intensity = count > 0 && maxMonthCount > 0 ? Math.min(1, count / maxMonthCount) : 0;
 
         return (
           <button
@@ -195,26 +188,18 @@ export default function CalendarWidget({
             }}
             className={`relative py-2.5 px-2 rounded-xl text-xs font-semibold transition-all duration-150 cursor-pointer flex flex-col items-center justify-center gap-0.5 border ${
               isCurrentMonth
-                ? "bg-[var(--color-accent)] text-white border-transparent"
-                : "text-[var(--color-foreground)] border-[var(--color-border-subtle)] hover:border-[var(--color-accent)]"
+                ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
+                : count > 0
+                ? "bg-[var(--primary-soft)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+                : "bg-transparent text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
             }`}
-            style={
-              !isCurrentMonth && intensity > 0
-                ? {
-                    backgroundColor: `color-mix(in srgb, var(--color-accent) ${Math.round(
-                      8 + intensity * 18
-                    )}%, transparent)`,
-                  }
-                : !isCurrentMonth
-                ? { backgroundColor: "transparent" }
-                : undefined
-            }
+            data-active={isCurrentMonth ? "true" : "false"}
           >
             <span>{m}</span>
             {count > 0 && (
               <span
                 className={`text-[10px] leading-none font-medium tabular-nums ${
-                  isCurrentMonth ? "text-white/85" : "text-[var(--color-muted-foreground)]"
+                  isCurrentMonth ? "text-[var(--on-primary)] opacity-85" : "text-[var(--text-muted)]"
                 }`}
               >
                 {fmtNum(count)}
@@ -240,10 +225,11 @@ export default function CalendarWidget({
                 setViewDate(new Date(y, month, 1));
                 setSubView("Calendar");
               }}
+              data-active={y === year ? "true" : "false"}
               className={`py-2.5 px-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 y === year
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "text-[var(--text)]"
               }`}
             >
               {fmtNum(y)}
@@ -258,7 +244,7 @@ export default function CalendarWidget({
     const days: React.ReactNode[] = [];
     const todayStr = formatLocalKey(new Date());
 
-        // Empty spacer for previous month's trailing days
+    // Empty spacer for previous month's trailing days
     for (let i = 0; i < firstDay; i++) {
       days.push(<div key={`empty-${i}`} className="h-8 my-0.5" />);
     }
@@ -276,19 +262,22 @@ export default function CalendarWidget({
           type="button"
           onClick={() => handleDaySelect(i)}
           aria-label={`${dateStr}${taskCount > 0 ? `, ${taskCount} tasks` : ""}`}
+          data-active={isSelected ? "true" : "false"}
           className={`w-8 h-8 my-0.5 mx-auto flex flex-col items-center justify-center rounded-full transition-colors duration-150 cursor-pointer ${
             isSelected
-              ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white font-bold"
+              ? "bg-[var(--primary)] text-[var(--on-primary)] font-bold"
+              : taskCount > 0
+              ? "bg-[var(--primary-soft)] text-[var(--text)] font-semibold"
               : isToday
-              ? "border border-[#223A5E]/35 dark:border-blue-400/50 text-[#1E3E7B] dark:text-blue-400 bg-[#E7F0FF] dark:bg-blue-500/15 font-bold"
-              : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+              ? "border border-[var(--secondary)] text-[var(--secondary-ink)] font-bold"
+              : "text-[var(--text)]"
           }`}
         >
           <span className="text-[12px] leading-none tabular-nums">{fmtNum(i)}</span>
           {taskCount > 0 && (
             <span
               className={`text-[8.5px] leading-none mt-[2px] font-medium tabular-nums ${
-                isSelected ? "text-white/90" : "text-[var(--color-muted-foreground)]"
+                isSelected ? "text-[var(--on-primary)] opacity-90" : "text-[var(--text-muted)]"
               }`}
             >
               {fmtNum(taskCount)}
@@ -304,7 +293,7 @@ export default function CalendarWidget({
           {daysOfWeek.map((d, i) => (
             <div
               key={i}
-              className="text-center text-[10px] font-semibold text-[var(--color-muted-foreground)]"
+              className="text-center text-[10px] font-semibold text-[var(--text-muted)]"
             >
               {d}
             </div>
@@ -338,14 +327,14 @@ export default function CalendarWidget({
         <div
           className={`calendar-popover absolute right-0 ${
             anchorToParent ? "top-full max-w-full" : "top-[110%]"
-          } mt-2 w-[304px] z-50 overflow-hidden origin-top-right rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-lg transition-all duration-[220ms] ease-out motion-reduce:transition-none ${
+          } mt-2 w-[304px] z-50 overflow-hidden origin-top-right rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-lg transition-all duration-[220ms] ease-out motion-reduce:transition-none ${
             isVisible
               ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
               : "opacity-0 scale-95 -translate-y-1 pointer-events-none"
           }`}
         >
           {/* Segmented Tabs: Monthly (default) & Yearly evenly filling width */}
-          <div className="flex items-center gap-1 p-1 m-2.5 rounded-xl bg-[var(--color-bg-secondary)] border border-[var(--color-border-subtle)]">
+          <div className="flex items-center gap-1 p-1 m-2.5 rounded-xl bg-[var(--primary-soft)] border border-[var(--border)]">
             {(["Monthly", "Yearly"] as ViewMode[]).map((tab) => {
               const active = viewMode === tab;
               const label =
@@ -354,15 +343,14 @@ export default function CalendarWidget({
                 <button
                   key={tab}
                   type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-active={active ? "true" : "false"}
                   onClick={() => {
                     setViewMode(tab);
-                    setSubView(tab === "Yearly" ? "Calendar" : "Calendar");
+                    setSubView("Calendar");
                   }}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 cursor-pointer ${
-                    active
-                      ? "bg-[var(--color-accent)] text-white"
-                      : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
-                  }`}
+                  className="calendar-tab-btn flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors duration-150 cursor-pointer"
                 >
                   {label}
                 </button>
@@ -372,11 +360,11 @@ export default function CalendarWidget({
 
           {/* Header Controls */}
           {subView === "Calendar" && (
-            <div className="flex items-center justify-between px-3.5 pb-2 border-b border-[var(--color-border-subtle)]">
+            <div className="flex items-center justify-between px-3.5 pb-2 border-b border-[var(--border)]">
               <button
                 type="button"
                 onClick={() => (viewMode === "Yearly" ? changeYear(-1) : changeMonth(-1))}
-                className="w-7 h-7 flex items-center justify-center hover:bg-[var(--color-surface-hover)] rounded-lg text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center hover:bg-[var(--surface-muted)] rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 aria-label={viewMode === "Yearly" ? "Previous year" : "Previous month"}
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -387,7 +375,7 @@ export default function CalendarWidget({
                   <button
                     type="button"
                     onClick={() => setSubView("MonthPicker")}
-                    className="text-sm font-semibold text-[var(--color-foreground)] hover:text-[var(--color-accent)] transition-colors cursor-pointer px-2 py-0.5 rounded-lg hover:bg-[var(--color-surface-hover)]"
+                    className="text-sm font-semibold text-[var(--text)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer px-2 py-0.5 rounded-lg hover:bg-[var(--surface-muted)]"
                   >
                     {monthNames[month]}
                   </button>
@@ -395,7 +383,7 @@ export default function CalendarWidget({
                 <button
                   type="button"
                   onClick={() => setSubView("YearPicker")}
-                  className="text-sm font-semibold text-[var(--color-foreground)] hover:text-[var(--color-accent)] transition-colors cursor-pointer px-2 py-0.5 rounded-lg hover:bg-[var(--color-surface-hover)] tabular-nums"
+                  className="text-sm font-semibold text-[var(--text)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer px-2 py-0.5 rounded-lg hover:bg-[var(--surface-muted)] tabular-nums"
                 >
                   {fmtNum(year)}
                 </button>
@@ -404,7 +392,7 @@ export default function CalendarWidget({
               <button
                 type="button"
                 onClick={() => (viewMode === "Yearly" ? changeYear(1) : changeMonth(1))}
-                className="w-7 h-7 flex items-center justify-center hover:bg-[var(--color-surface-hover)] rounded-lg text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center hover:bg-[var(--surface-muted)] rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                 aria-label={viewMode === "Yearly" ? "Next year" : "Next month"}
               >
                 <ChevronRight className="w-4 h-4" />
@@ -424,14 +412,15 @@ export default function CalendarWidget({
           </div>
 
           {/* Action Bar: compact primary button */}
-          <div className="p-2.5 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)]">
+          <div className="p-2.5 border-t border-[var(--border)] bg-[var(--surface-muted)]">
             <button
               type="button"
+              data-role="primary"
               onClick={() => {
                 closePopover();
                 onAddEvent();
               }}
-              className="w-full h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-white bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-[var(--color-accent)] transition-colors cursor-pointer"
+              className="w-full h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>{lang === "bn" ? "নতুন ইভেন্ট" : "New Event"}</span>

@@ -22,21 +22,21 @@ export default function DiarySkeleton() {
       </div>
 
       {/* Index Book / Topic View Skeleton Surface */}
-      <div className="rounded-2xl border p-5 sm:p-8" style={{ background: "var(--color-bg-card)", borderColor: "var(--color-border-subtle)" }}>
+      <div className="rounded-2xl border p-5 sm:p-8" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
         {/* Diary Topic Banner */}
         <div className="mb-6 space-y-3">
           <div className="flex items-center gap-2">
-            <Skeleton variant="rounded" className="h-6 w-10 text-blue-500" />
+            <Skeleton variant="rounded" className="h-6 w-10 text-[var(--secondary-ink)]" />
             <Skeleton variant="rounded" className="h-8 w-60 sm:w-80" />
           </div>
           <Skeleton variant="rounded" className="h-4 w-40" />
         </div>
 
         {/* Realistic Ruled Notebook Writing Surface Simulation */}
-        <div className="relative rounded-2xl border p-6 sm:p-10 space-y-7 overflow-hidden" style={{ background: "var(--color-bg-secondary)", borderColor: "var(--color-border-subtle)" }}>
+        <div className="relative rounded-2xl border p-6 sm:p-10 space-y-7 overflow-hidden" style={{ background: "var(--surface-muted)", borderColor: "var(--border)" }}>
           {/* Lined notebook rows simulation */}
           {[1, 2, 3, 4, 5, 6, 7].map((line) => (
-            <div key={line} className="w-full pb-2 border-b border-blue-500/10 dark:border-white/5">
+            <div key={line} className="w-full pb-2 border-b border-[var(--secondary)]/10 dark:border-white/5">
               <Skeleton
                 variant="rounded"
                 className="h-4"

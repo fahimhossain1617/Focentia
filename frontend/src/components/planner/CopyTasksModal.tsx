@@ -296,24 +296,24 @@ export default function CopyTasksModal({
   const renderCalendarPopover = () => (
     <div
       ref={popoverRef}
-      className="absolute right-0 bottom-full mb-2 z-50 w-[264px] rounded-2xl bg-[var(--color-surface)] border border-[var(--color-border)] shadow-xl p-2.5"
+      className="absolute right-0 bottom-full mb-2 z-50 w-[264px] rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-xl p-2.5"
     >
       <div className="flex items-center justify-between mb-2 px-1">
         <button
           type="button"
           onClick={() => setPopoverViewDate(new Date(popYear, popMonth - 1, 1))}
-          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] cursor-pointer"
+          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--surface-muted)] text-[var(--text-muted)] cursor-pointer"
           aria-label="Previous month"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <span className="text-xs font-semibold text-[var(--color-foreground)]">
+        <span className="text-xs font-semibold text-[var(--text)]">
           {popoverViewDate.toLocaleDateString("en-US", { month: "short", year: "numeric" })}
         </span>
         <button
           type="button"
           onClick={() => setPopoverViewDate(new Date(popYear, popMonth + 1, 1))}
-          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] cursor-pointer"
+          className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[var(--surface-muted)] text-[var(--text-muted)] cursor-pointer"
           aria-label="Next month"
         >
           <ChevronRight className="w-4 h-4" />
@@ -321,7 +321,7 @@ export default function CopyTasksModal({
       </div>
       <div className="grid grid-cols-7 gap-0.5 text-center mb-1">
         {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
-          <span key={i} className="text-[10px] font-semibold text-[var(--color-muted-foreground)]">
+          <span key={i} className="text-[10px] font-semibold text-[var(--text-muted)]">
             {d}
           </span>
         ))}
@@ -346,15 +346,15 @@ export default function CopyTasksModal({
               }}
               className={`relative h-7 w-7 mx-auto rounded-full text-[11px] font-medium flex items-center justify-center transition-colors cursor-pointer ${
                 isSelected
-                  ? "bg-[var(--color-accent)] text-white font-bold"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] font-bold"
                   : isToday
-                  ? "border border-[var(--color-accent)]/60 text-[var(--color-accent)] font-bold"
-                  : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+                  ? "border border-[var(--secondary)] text-[var(--secondary-ink)] font-bold"
+                  : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
               }`}
             >
               {day}
               {hasTasks && !isSelected && (
-                <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[var(--color-accent)]" />
+                <span className="absolute bottom-0.5 w-1 h-1 rounded-full bg-[var(--primary)]" />
               )}
             </button>
           );
@@ -453,7 +453,7 @@ export default function CopyTasksModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/45 dark:bg-black/75 backdrop-blur-sm pointer-events-auto ${
+      className={`fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm pointer-events-auto ${
         isExiting ? "motion-exit-fade" : "fade-in duration-200"
       }`}
       onClick={(e) => {
@@ -465,19 +465,19 @@ export default function CopyTasksModal({
         role="dialog"
         aria-modal="true"
         aria-label="Copy Tasks"
-        className={`app-modal-panel relative w-full max-w-[420px] rounded-2xl border flex flex-col overflow-hidden bg-[var(--color-surface)] border-[var(--color-border)] max-h-[85dvh] my-auto ${
+        className={`app-modal-panel relative w-full max-w-[420px] rounded-2xl border flex flex-col overflow-hidden bg-[var(--surface)] border-[var(--border)] max-h-[85dvh] my-auto ${
           isExiting ? "motion-exit-reveal" : "motion-reveal"
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-[var(--color-border-subtle)]">
-          <h2 className="text-[15px] font-bold text-[var(--color-foreground)] tracking-tight leading-none">
+        <div className="flex items-center justify-between px-4 pt-3.5 pb-3 border-b border-[var(--border)]">
+          <h2 className="text-[15px] font-bold text-[var(--text)] tracking-tight leading-none">
             {t.planner.copyTasksModalTitle || "Copy Tasks"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -486,7 +486,7 @@ export default function CopyTasksModal({
 
         {/* Direction segmented switch */}
         <div className="px-4 pt-3 pb-2">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--color-bg-secondary)] border border-[var(--color-border-subtle)]">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)]">
             {(
               [
                 { key: "from", label: lang === "bn" ? "অন্য দিন থেকে" : "From another day" },
@@ -501,8 +501,8 @@ export default function CopyTasksModal({
                   onClick={() => handleDirectionChange(opt.key)}
                   className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all duration-150 cursor-pointer ${
                     active
-                      ? "bg-[var(--color-accent)] text-white"
-                      : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+                      ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text)]"
                   }`}
                 >
                   {opt.label}
@@ -514,9 +514,9 @@ export default function CopyTasksModal({
 
         {/* Compact horizontal date strip (shown for "From another day" mode) */}
         {direction === "from" && (
-          <div className="px-4 pb-2.5 border-b border-[var(--color-border-subtle)]">
+          <div className="px-4 pb-2.5 border-b border-[var(--border)]">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[var(--color-foreground)]">
+              <span className="text-xs font-semibold text-[var(--text)]">
                 {parseLocalDate(fromDate).toLocaleDateString("en-US", {
                   month: "long",
                   year: "numeric",
@@ -525,7 +525,7 @@ export default function CopyTasksModal({
               <button
                 type="button"
                 onClick={() => selectPickerDate(realToday)}
-                className="text-xs font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer"
               >
                 {t.planner.today || "Today"}
               </button>
@@ -534,7 +534,7 @@ export default function CopyTasksModal({
               <button
                 type="button"
                 onClick={() => shiftFromDay(-1)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-hover)] cursor-pointer shrink-0"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0"
                 aria-label="Previous Day"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -547,15 +547,15 @@ export default function CopyTasksModal({
                     onClick={() => selectPickerDate(day.dateStr)}
                     className={`py-1.5 rounded-xl flex flex-col items-center justify-center transition-colors cursor-pointer ${
                       day.isSelected
-                        ? "bg-[var(--color-accent)] text-white font-bold"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)] font-bold"
                         : day.isToday
-                        ? "border border-[var(--color-accent)]/50 text-[var(--color-accent)] font-semibold"
-                        : "text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+                        ? "border border-[var(--secondary)] text-[var(--secondary-ink)] font-semibold"
+                        : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                     }`}
                   >
                     <span
                       className={`text-[10px] leading-none font-medium ${
-                        day.isSelected ? "text-white/85" : "text-[var(--color-muted-foreground)]"
+                        day.isSelected ? "text-white/85" : "text-[var(--text-muted)]"
                       }`}
                     >
                       {day.weekdayShort}
@@ -567,7 +567,7 @@ export default function CopyTasksModal({
                       {day.hasTasks && (
                         <span
                           className={`w-1 h-1 rounded-full ${
-                            day.isSelected ? "bg-white" : "bg-[var(--color-accent)]"
+                            day.isSelected ? "bg-white" : "bg-[var(--primary)]"
                           }`}
                         />
                       )}
@@ -578,7 +578,7 @@ export default function CopyTasksModal({
               <button
                 type="button"
                 onClick={() => shiftFromDay(1)}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--color-muted-foreground)] hover:bg-[var(--color-surface-hover)] cursor-pointer shrink-0"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer shrink-0"
                 aria-label="Next Day"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -590,7 +590,7 @@ export default function CopyTasksModal({
         {/* Task selection list */}
         <div className="px-4 py-3 overflow-y-auto flex-1 min-h-[120px] max-h-[260px]">
           <div className="flex items-center justify-between gap-2 mb-2.5">
-            <span className="text-xs font-semibold text-[var(--color-foreground)]">
+            <span className="text-xs font-semibold text-[var(--text)]">
               {direction === "to"
                 ? lang === "bn"
                   ? `${srcShort}-এর কাজগুলো`
@@ -604,7 +604,7 @@ export default function CopyTasksModal({
               <button
                 type="button"
                 onClick={handleSelectAllToggle}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
               >
                 {allSelected
                   ? lang === "bn"
@@ -630,26 +630,26 @@ export default function CopyTasksModal({
                     onClick={() => handleToggleTask(task.id)}
                     className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-2.5 ${
                       isSelected
-                        ? "bg-[var(--color-accent)]/10 border-[var(--color-accent)]/50"
-                        : "bg-[var(--color-bg-secondary)] border-[var(--color-border-subtle)] hover:border-[var(--color-border)]"
+                        ? "bg-[var(--secondary-soft)] border-[var(--secondary)]"
+                        : "bg-[var(--surface-muted)] border-[var(--border)] hover:border-[var(--border)]"
                     }`}
                   >
                     <div
                       className={`w-4 h-4 rounded flex items-center justify-center shrink-0 transition-colors ${
                         isSelected
-                          ? "bg-[var(--color-accent)] text-white"
-                          : "border border-[var(--color-border)] bg-[var(--color-surface)]"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                          : "border border-[var(--border)] bg-[var(--surface)]"
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3" strokeWidth={3} />}
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-medium text-[var(--color-foreground)] truncate">
+                      <div className="text-[13px] font-medium text-[var(--text)] truncate">
                         {task.title}
                       </div>
                       {task.startTime && (
-                        <div className="flex items-center gap-1 text-[11px] text-[var(--color-muted-foreground)] font-mono mt-0.5">
+                        <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] font-mono mt-0.5">
                           <Clock className="w-3 h-3 shrink-0" />
                           <span>
                             {formatTime12hr(task.startTime)}
@@ -660,7 +660,7 @@ export default function CopyTasksModal({
                     </div>
 
                     {isDup && (
-                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] shrink-0">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-muted)] shrink-0">
                         {lang === "bn" ? "আছে" : "Exists"}
                       </span>
                     )}
@@ -669,7 +669,7 @@ export default function CopyTasksModal({
               })}
             </div>
           ) : (
-            <div className="py-8 text-center text-xs text-[var(--color-muted-foreground)]">
+            <div className="py-8 text-center text-xs text-[var(--text-muted)]">
               {lang === "bn" ? "এই দিনে কোনো কাজ নেই" : "No tasks on this day"}
             </div>
           )}
@@ -677,7 +677,7 @@ export default function CopyTasksModal({
 
         {/* Quick target chips for "To another day" */}
         {direction === "to" && (
-          <div className="relative px-4 pt-2 pb-2.5 border-t border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)]">
+          <div className="relative px-4 pt-2 pb-2.5 border-t border-[var(--border)] bg-[var(--surface-muted)]">
             <div className="flex items-center gap-1.5 flex-wrap">
               {quickTargetChips.map((chip) => {
                 const active = toDate === chip.dateStr;
@@ -688,8 +688,8 @@ export default function CopyTasksModal({
                     onClick={() => selectPickerDate(chip.dateStr)}
                     className={`h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                       active
-                        ? "bg-[var(--color-accent)] text-white border-transparent"
-                        : "bg-[var(--color-surface)] text-[var(--color-foreground)] border-[var(--color-border)] hover:border-[var(--color-accent)]"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
+                        : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
                     }`}
                   >
                     {chip.label}
@@ -702,8 +702,8 @@ export default function CopyTasksModal({
                 onClick={() => setShowCalendarPopover((prev) => !prev)}
                 className={`h-8 px-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer border flex items-center gap-1 ${
                   !quickTargetChips.some((c) => c.dateStr === toDate)
-                    ? "bg-[var(--color-accent)] text-white border-transparent"
-                    : "bg-[var(--color-surface)] text-[var(--color-foreground)] border-[var(--color-border)] hover:border-[var(--color-accent)]"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
+                    : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
                 }`}
                 aria-label="Pick a date"
               >
@@ -719,11 +719,11 @@ export default function CopyTasksModal({
         )}
 
         {/* Footer primary button */}
-        <div className="px-4 py-3 border-t border-[var(--color-border-subtle)] bg-[var(--color-surface)] flex items-center gap-2">
+        <div className="px-4 py-3 border-t border-[var(--border)] bg-[var(--surface)] flex items-center gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-xl text-xs font-semibold text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+            className="h-10 px-4 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
           >
             {lang === "bn" ? "বাতিল" : "Cancel"}
           </button>
@@ -733,8 +733,8 @@ export default function CopyTasksModal({
             onClick={handleCopyTasks}
             className={`flex-1 h-10 px-4 rounded-xl text-xs font-semibold text-white transition-all cursor-pointer truncate ${
               selectedCount === 0 || isCopying
-                ? "bg-[var(--color-accent)]/40 cursor-not-allowed"
-                : "bg-[var(--color-accent)] hover:opacity-95 "
+                ? "bg-[var(--primary)]/40 cursor-not-allowed"
+                : "bg-[var(--primary)] hover:opacity-95 "
             }`}
           >
             {primaryButtonLabel}

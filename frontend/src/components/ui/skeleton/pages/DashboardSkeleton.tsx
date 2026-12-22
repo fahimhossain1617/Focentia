@@ -22,8 +22,8 @@ export default function DashboardSkeleton() {
         <div
           className="dashboard-card card rounded-2xl p-5 flex flex-col justify-between border"
           style={{
-            background: "var(--dashboard-card-bg, var(--color-bg-card))",
-            borderColor: "var(--dashboard-card-border, var(--color-border-subtle))",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           <div>
@@ -58,8 +58,8 @@ export default function DashboardSkeleton() {
         <div
           className="dashboard-card card rounded-2xl p-5 flex flex-col justify-between border"
           style={{
-            background: "var(--dashboard-card-bg, var(--color-bg-card))",
-            borderColor: "var(--dashboard-card-border, var(--color-border-subtle))",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           <div>
@@ -73,7 +73,7 @@ export default function DashboardSkeleton() {
             <div className="mt-4 flex items-center justify-between gap-5">
               {/* Radial Donut Ring Placeholder */}
               <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
-                <div className="w-24 h-24 rounded-full border-8 border-blue-500/10 dark:border-white/5 flex items-center justify-center">
+                <div className="w-24 h-24 rounded-full border-8 border-[var(--secondary)]/10 dark:border-white/5 flex items-center justify-center">
                   <Skeleton variant="rounded" className="h-5 w-14" />
                 </div>
               </div>
@@ -82,14 +82,14 @@ export default function DashboardSkeleton() {
               <div className="flex-1 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Skeleton variant="circle" className="w-2.5 h-2.5 bg-blue-500/40" />
+                    <Skeleton variant="circle" className="w-2.5 h-2.5 bg-[var(--secondary-soft)]" />
                     <Skeleton variant="rounded" className="h-3.5 w-18" />
                   </div>
                   <Skeleton variant="rounded" className="h-3.5 w-12" />
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Skeleton variant="circle" className="w-2.5 h-2.5 bg-amber-500/40" />
+                    <Skeleton variant="circle" className="w-2.5 h-2.5 bg-[var(--warning)]/40" />
                     <Skeleton variant="rounded" className="h-3.5 w-18" />
                   </div>
                   <Skeleton variant="rounded" className="h-3.5 w-12" />
@@ -112,8 +112,8 @@ export default function DashboardSkeleton() {
         <div
           className="dashboard-card card rounded-2xl p-5 flex flex-col justify-between border"
           style={{
-            background: "var(--dashboard-card-bg, var(--color-bg-card))",
-            borderColor: "var(--dashboard-card-border, var(--color-border-subtle))",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           <div>
@@ -145,8 +145,8 @@ export default function DashboardSkeleton() {
       <div
         className="dashboard-card card rounded-2xl p-5 sm:p-7 border space-y-6"
         style={{
-          background: "var(--dashboard-card-bg, var(--color-bg-card))",
-          borderColor: "var(--dashboard-card-border, var(--color-border-subtle))",
+          background: "var(--surface)",
+          borderColor: "var(--border)",
         }}
       >
         {/* Header Bar: Icon + Title + Toggle */}
@@ -234,8 +234,8 @@ export default function DashboardSkeleton() {
               key={card}
               className="p-4 rounded-xl border space-y-1.5"
               style={{
-                background: "var(--color-bg-secondary, var(--color-bg-card))",
-                borderColor: "var(--color-border-subtle)",
+                background: "var(--surface-muted)",
+                borderColor: "var(--border)",
               }}
             >
               <Skeleton variant="rounded" className="h-3 w-28" />

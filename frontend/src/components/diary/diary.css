@@ -14,27 +14,27 @@
 
 /* Dark Theme Paper (Default) */
 .diary-notebook-paper {
-  background-color: #0E1628;
+  background-color: var(--surface-muted);
   background-image: 
     /* Subtle vertical left margin line */
-    linear-gradient(to right, transparent 48px, rgba(59, 130, 246, 0.18) 48px, rgba(59, 130, 246, 0.18) 49px, transparent 49px),
+    linear-gradient(to right, transparent 48px, rgba(138, 174, 224, 0.2) 48px, rgba(138, 174, 224, 0.2) 49px, transparent 49px),
     /* Horizontal notebook ruled lines */
-    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(59, 130, 246, 0.08) 31px, rgba(59, 130, 246, 0.08) 32px);
+    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(138, 174, 224, 0.1) 31px, rgba(138, 174, 224, 0.1) 32px);
   background-attachment: local;
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  box-shadow: none !important; /* Left spine shadow */
+  border: 1px solid var(--border);
+  box-shadow: none !important;
 }
 
 /* Light Theme Paper */
 :root[data-theme="light"] .diary-notebook-paper {
-  background-color: #FAF9F5 !important;
+  background-color: var(--surface) !important;
   background-image: 
-    /* Subtle red/coral vertical left margin line */
-    linear-gradient(to right, transparent 48px, rgba(239, 68, 68, 0.22) 48px, rgba(239, 68, 68, 0.22) 49px, transparent 49px),
-    /* Subtle gray-blue horizontal notebook ruled lines */
-    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(71, 85, 105, 0.1) 31px, rgba(71, 85, 105, 0.1) 32px) !important;
+    /* Subtle vertical left margin line */
+    linear-gradient(to right, transparent 48px, rgba(217, 92, 104, 0.24) 48px, rgba(217, 92, 104, 0.24) 49px, transparent 49px),
+    /* Subtle horizontal notebook ruled lines */
+    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(82, 98, 122, 0.12) 31px, rgba(82, 98, 122, 0.12) 32px) !important;
   background-attachment: local;
-  border-color: rgba(15, 23, 42, 0.12) !important;
+  border-color: var(--border) !important;
   box-shadow: none !important;
 }
 
@@ -54,7 +54,7 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   border-radius: 0 !important;
   resize: none;
   width: 100%;
-  color: var(--color-text-primary);
+  color: var(--text);
   padding: 10px 0 24px 0 !important;
   box-sizing: border-box;
 }
@@ -83,18 +83,18 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 /* Table of Contents Index Row */
 .diary-toc-row {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  border-bottom: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--border);
 }
 
 .diary-toc-row:hover {
-  background: rgba(59, 130, 246, 0.06);
-  border-bottom-color: rgba(59, 130, 246, 0.35);
+  background: var(--secondary-soft);
+  border-bottom-color: var(--secondary);
   transform: translateX(4px);
 }
 
 :root[data-theme="light"] .diary-toc-row:hover {
-  background: rgba(59, 130, 246, 0.06);
-  border-bottom-color: rgba(59, 130, 246, 0.4);
+  background: var(--secondary-soft);
+  border-bottom-color: var(--secondary);
 }
 
 /* Diary Index Number Badge */
@@ -111,28 +111,28 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   bottom: 0;
   left: 0;
   width: 14px;
-  background: linear-gradient(to right, rgba(0, 0, 0, 0.3), transparent);
+  background: var(--surface-muted);
   pointer-events: none;
-  border-right: 1px dashed rgba(59, 130, 246, 0.18);
+  border-right: 1px dashed var(--border);
 }
 
 :root[data-theme="light"] .diary-spine-binding {
-  background: linear-gradient(to right, rgba(15, 23, 42, 0.07), transparent);
-  border-right-color: rgba(15, 23, 42, 0.12);
+  background: var(--surface-muted);
+  border-right-color: var(--border);
 }
 
 /* Responsive adjustment for small devices */
 @media (max-width: 640px) {
   .diary-notebook-paper {
     background-image: 
-      /* No red margin line on tight mobile screens for more writing area */
-      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(59, 130, 246, 0.08) 31px, rgba(59, 130, 246, 0.08) 32px);
+      /* No vertical margin line on tight mobile screens for more writing area */
+      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(138, 174, 224, 0.1) 31px, rgba(138, 174, 224, 0.1) 32px);
     border-radius: 14px;
   }
   
   :root[data-theme="light"] .diary-notebook-paper {
     background-image: 
-      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(71, 85, 105, 0.1) 31px, rgba(71, 85, 105, 0.1) 32px) !important;
+      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(82, 98, 122, 0.12) 31px, rgba(82, 98, 122, 0.12) 32px) !important;
   }
   
   .diary-spine-binding {
@@ -157,8 +157,8 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   position: relative;
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
   box-shadow: none !important;
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   flex-shrink: 0;
@@ -166,8 +166,8 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 }
 
 :root[data-theme="light"] .diary-image-wrapper {
-  border-color: rgba(15, 23, 42, 0.12);
-  background: rgba(15, 23, 42, 0.04);
+  border-color: var(--border);
+  background: var(--surface-muted);
   box-shadow: none !important;
 }
 
@@ -368,9 +368,8 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   min-height: 235px;
   max-height: 300px;
   border-radius: 12px;
-  border: 1.5px dashed rgba(59, 130, 246, 0.3);
-  background: rgba(15, 23, 42, 0.3);
-  backdrop-filter: blur(2px);
+  border: 1.5px dashed var(--border);
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -382,17 +381,17 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 }
 
 :root[data-theme="light"] .diary-create-card {
-  background: rgba(255, 255, 255, 0.6);
-  border-color: rgba(59, 130, 246, 0.3);
+  background: var(--surface);
+  border-color: var(--border);
 }
 
 .diary-create-card:hover {
-  border-color: rgba(59, 130, 246, 0.6);
-  background: rgba(20, 30, 55, 0.45);
+  border-color: var(--secondary);
+  background: var(--surface-muted);
 }
 
 :root[data-theme="light"] .diary-create-card:hover {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--surface-muted);
 }
 
 /* Circular + icon inside create card */
@@ -400,9 +399,9 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: rgba(59, 130, 246, 0.12);
-  border: 1px solid rgba(59, 130, 246, 0.3);
-  color: #60A5FA;
+  background: var(--secondary-soft);
+  border: 1px solid var(--border);
+  color: var(--secondary-ink);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -411,9 +410,9 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 }
 
 .diary-create-card:hover .diary-create-plus-icon {
-  background: #2563EB;
-  border-color: #3B82F6;
-  color: #FFFFFF;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 

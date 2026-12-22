@@ -212,15 +212,15 @@ export default function FocusForgeSelect({
         aria-controls={`${selectId}-menu`}
         aria-label={ariaLabel || placeholder}
         aria-required={required}
-        className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 outline-none cursor-pointer border bg-[#F7FAFE] dark:bg-[#0f172a]/90 border-[#DCE5F0] dark:border-white/10 ${
+        className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 outline-none cursor-pointer border bg-[var(--surface)] border-[var(--border)] ${
           selectedOption
-            ? "text-[#111827] dark:text-[#F8FAFC]"
-            : "text-[#52627A] dark:text-zinc-400"
+            ? "text-[var(--text)]"
+            : "text-[var(--text-muted)]"
         } ${
-          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-blue-500/50"
+          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-[var(--secondary)]"
         } ${
           isOpen
-            ? "border-blue-500 ring-2 ring-blue-500/20"
+            ? "border-[var(--secondary)] ring-2 ring-[var(--secondary)]/20"
             : ""
         }`}
       >
@@ -231,7 +231,7 @@ export default function FocusForgeSelect({
         <ChevronDown
           size={16}
           className={`shrink-0 ml-2 transition-transform duration-200 ${
-            isOpen ? "rotate-180 text-blue-500 dark:text-blue-400" : "text-[#52627A] dark:text-zinc-400 group-hover:text-[#111827] dark:group-hover:text-zinc-200"
+            isOpen ? "rotate-180 text-[var(--secondary-ink)]" : "text-[var(--text-muted)] group-hover:text-[var(--text)]"
           }`}
         />
       </button>
@@ -243,7 +243,7 @@ export default function FocusForgeSelect({
           id={`${selectId}-menu`}
           role="listbox"
           aria-label={ariaLabel || placeholder}
-          className="fixed z-[99999] overflow-hidden rounded-2xl shadow-none animate-fade-in bg-white dark:bg-[#0C1222] border border-[#DCE5F0] dark:border-white/10"
+          className="fixed z-[99999] overflow-hidden rounded-2xl shadow-none animate-fade-in bg-[var(--surface)] border border-[var(--border)]"
           style={{
             top: `${dropdownPos.top}px`,
             left: `${dropdownPos.left}px`,
@@ -269,17 +269,17 @@ export default function FocusForgeSelect({
                     option.disabled ? "opacity-40 cursor-not-allowed" : ""
                   } ${
                     isSelected
-                      ? "bg-blue-50 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 font-bold"
+                      ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-bold"
                       : isHighlighted
-                      ? "bg-[#F3F7FC] dark:bg-white/10 text-[#111827] dark:text-white"
-                      : "text-[#334155] dark:text-zinc-300 hover:text-[#111827] dark:hover:text-white hover:bg-[#F3F7FC] dark:hover:bg-white/5"
+                      ? "bg-[var(--surface-muted)] dark:bg-[#FFFFFF]/10 text-[var(--text)]"
+                      : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                   }`}
                 >
                   <span className="truncate pr-2">{option.label}</span>
                   {isSelected && (
                     <Check
                       size={15}
-                      className="shrink-0 text-blue-600 dark:text-blue-400 stroke-[2.5]"
+                      className="shrink-0 text-[var(--secondary-ink)] stroke-[2.5]"
                     />
                   )}
                 </button>

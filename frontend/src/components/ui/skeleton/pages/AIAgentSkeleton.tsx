@@ -46,8 +46,8 @@ export default function AIAgentSkeleton() {
         <div
           className="p-3 sm:p-4 rounded-2xl border space-y-3"
           style={{
-            background: "var(--color-bg-card)",
-            borderColor: "var(--color-border-subtle)",
+            background: "var(--surface)",
+            borderColor: "var(--border)",
           }}
         >
           {/* Textarea Input area */}

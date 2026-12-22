@@ -14,7 +14,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   // Default = DENY: While checking, show loading with 3D Morphing Orb
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-[#F3F7FC] dark:bg-[#0A0E1A] flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
         <AdminLoadingView fullScreen message="Verifying admin credentials..." />
       </div>
     );
@@ -23,14 +23,14 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   // If not admin, show neutral access denied (never leak that admin exists)
   if (!isAdmin && status !== "unconnected") {
     return (
-      <div className="min-h-screen bg-[#F3F7FC] dark:bg-[#0A0E1A] flex items-center justify-center">
+      <div className="min-h-screen bg-[var(--background)] flex items-center justify-center">
         <AdminDeniedView />
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen h-dvh max-h-screen max-h-dvh w-full overflow-hidden bg-[#F3F7FC] dark:bg-[#0A0E1A] text-foreground select-none">
+    <div className="flex h-screen h-dvh max-h-screen max-h-dvh w-full overflow-hidden bg-[var(--background)] text-[var(--text)] select-none">
       {/* Desktop Sidebar */}
       <AdminSidebar
         isCollapsed={isSidebarCollapsed}

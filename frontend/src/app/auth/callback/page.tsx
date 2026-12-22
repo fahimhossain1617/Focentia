@@ -109,8 +109,8 @@ function AuthCallbackContent() {
         </div>
       ) : (
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
-          <p className="font-['Sora'] text-lg font-semibold text-white">
+          <div className="w-10 h-10 border-3 border-[var(--secondary-soft)] border-t-[var(--secondary)] rounded-full animate-spin" />
+          <p className="font-['Sora'] text-lg font-semibold text-[var(--text)]">
             Completing sign in...
           </p>
         </div>
@@ -121,7 +121,7 @@ function AuthCallbackContent() {
 
 export default function AuthCallbackPage() {
   return (
-    <Suspense fallback={<div className="auth-frame flex items-center justify-center text-white">Loading...</div>}>
+    <Suspense fallback={<div className="auth-frame flex items-center justify-center text-[var(--text)]">Loading...</div>}>
       <AuthCallbackContent />
     </Suspense>
   );
