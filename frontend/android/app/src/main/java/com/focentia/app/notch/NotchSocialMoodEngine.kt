@@ -720,4 +720,55 @@ object NotchSocialMoodEngine {
         val updated = (state.recentMessageKeys + key).takeLast(RECENT_MESSAGE_MEMORY)
         return state.copy(recentMessageKeys = updated)
     }
+
+    /**
+     * Resolves the single collapsed overlay text line with strict priority:
+     * critical alert -> active queued message / usage chip / warning -> running timer -> empty.
+     * When a temporary message or usage warning finishes, the overlay returns to the running timer.
+     */
+    fun resolveCollapsedOverlayText(
+        isDraggingSide: Boolean,
+        isCriticalAlert: Boolean,
+        activeMessageText: String?,
+        showTimer: Boolean,
+        timerText: String,
+    ): String {
+        if (isDraggingSide) return ""
+        if (isCriticalAlert && !activeMessageText.isNullOrBlank()) return activeMessageText
+        if (!activeMessageText.isNullOrBlank()) return activeMessageText
+        if (showTimer && timerText.isNotBlank()) return timerText
+        return ""
+    }
+
+    /**
+     * Single centralized message/state-to-face reaction mapper for Glory.
+     * Temporary reactions hold while text is visible, then ease smoothly back to idle/focus/sleepy.
+     */
+    fun resolveDisplayMood(
+        isCriticalAlert: Boolean,
+        isRecentComplete: Boolean,
+        activeCategory: NotchMessageQueue.Category?,
+        activeMessageMood: NotchGloryMood?,
+        showTimer: Boolean,
+        isFocusMode: Boolean,
+        isLateNight: Boolean,
+        hasOverdue: Boolean,
+    ): NotchGloryMood {
+        if (isCriticalAlert || isRecentComplete) return NotchGloryMood.TASK_COMPLETED
+        if (activeCategory != null) {
+            return when (activeCategory) {
+                NotchMessageQueue.Category.ALERT -> NotchGloryMood.TASK_COMPLETED
+                NotchMessageQueue.Category.WATER -> NotchGloryMood.DRINKING
+                NotchMessageQueue.Category.USAGE_CHIP,
+                NotchMessageQueue.Category.WARNING,
+                NotchMessageQueue.Category.LONG_USE -> activeMessageMood ?: NotchGloryMood.CARING
+                NotchMessageQueue.Category.GREETING -> activeMessageMood ?: NotchGloryMood.HAPPY
+                NotchMessageQueue.Category.TIP -> activeMessageMood ?: NotchGloryMood.ENCOURAGING
+            }
+        }
+        if (showTimer && isFocusMode) return NotchGloryMood.FOCUS
+        if (isLateNight) return NotchGloryMood.SLEEPY
+        if (hasOverdue) return NotchGloryMood.OVERDUE
+        return NotchGloryMood.IDLE
+    }
 }

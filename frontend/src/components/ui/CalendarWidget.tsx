@@ -256,14 +256,21 @@ export default function CalendarWidget({
       const isToday = dateStr === todayStr;
       const taskCount = taskCountsByDate.get(dateStr) || 0;
 
+      const taskCountLabel =
+        taskCount > 0
+          ? state.lang === "bn"
+            ? `${fmtNum(taskCount)}টি কাজ`
+            : `${fmtNum(taskCount)} ${taskCount === 1 ? "task" : "tasks"}`
+          : "";
+
       days.push(
         <button
           key={`day-${i}`}
           type="button"
           onClick={() => handleDaySelect(i)}
-          aria-label={`${dateStr}${taskCount > 0 ? `, ${taskCount} tasks` : ""}`}
+          aria-label={`${dateStr}${taskCount > 0 ? `, ${taskCountLabel}` : ""}`}
           data-active={isSelected ? "true" : "false"}
-          className={`w-8 h-8 my-0.5 mx-auto flex flex-col items-center justify-center rounded-full transition-colors duration-150 cursor-pointer ${
+          className={`w-full h-[38px] my-0.5 mx-auto px-0.5 flex flex-col items-center justify-center rounded-[12px] transition-colors duration-150 cursor-pointer overflow-hidden ${
             isSelected
               ? "bg-[var(--primary)] text-[var(--on-primary)] font-bold"
               : taskCount > 0
@@ -276,11 +283,11 @@ export default function CalendarWidget({
           <span className="text-[12px] leading-none tabular-nums">{fmtNum(i)}</span>
           {taskCount > 0 && (
             <span
-              className={`text-[8.5px] leading-none mt-[2px] font-medium tabular-nums ${
+              className={`text-[8px] leading-none mt-[2px] font-medium tabular-nums whitespace-nowrap max-w-full truncate ${
                 isSelected ? "text-[var(--on-primary)] opacity-90" : "text-[var(--text-muted)]"
               }`}
             >
-              {fmtNum(taskCount)}
+              {taskCountLabel}
             </span>
           )}
         </button>
@@ -327,7 +334,7 @@ export default function CalendarWidget({
         <div
           className={`calendar-popover absolute right-0 ${
             anchorToParent ? "top-full max-w-full" : "top-[110%]"
-          } mt-2 w-[304px] z-50 overflow-hidden origin-top-right rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-lg transition-all duration-[220ms] ease-out motion-reduce:transition-none ${
+          } mt-2 w-[min(328px,calc(100vw-32px))] z-50 overflow-hidden origin-top-right rounded-2xl bg-[var(--surface)] border border-[var(--border)] shadow-lg transition-all duration-[220ms] ease-out motion-reduce:transition-none ${
             isVisible
               ? "opacity-100 scale-100 translate-y-0 pointer-events-auto"
               : "opacity-0 scale-95 -translate-y-1 pointer-events-none"

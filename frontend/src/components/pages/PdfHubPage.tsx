@@ -6,7 +6,6 @@ import {
   ArrowDownAZ,
   Clock,
   FileText,
-  Loader2,
   Plus,
   Search,
   SlidersHorizontal,
@@ -14,6 +13,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
@@ -48,10 +48,18 @@ export default function PdfHubPage() {
   const isBn = lang === "bn";
   const userId = user?.id ?? null;
 
-  const [notes, setNotes] = useState<StudyNoteRecord[]>([]);
-  const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
-  const [firstPages, setFirstPages] = useState<Record<string, StudyPageRecord>>({});
-  const [loading, setLoading] = useState(true);
+  const [notes, setNotes] = useState<StudyNoteRecord[]>(
+    () => studyPagesService.getCachedAllNotes(userId) ?? []
+  );
+  const [pageCounts, setPageCounts] = useState<Record<string, number>>(
+    () => studyPagesService.getCachedAllNoteSummaries(userId)?.counts ?? {}
+  );
+  const [firstPages, setFirstPages] = useState<Record<string, StudyPageRecord>>(
+    () => studyPagesService.getCachedAllNoteSummaries(userId)?.firstPages ?? {}
+  );
+  const [hasLoadedOnce, setHasLoadedOnce] = useState<boolean>(
+    () => studyPagesService.getCachedAllNotes(userId) !== null
+  );
   const [activeNote, setActiveNote] = useState<StudyNoteRecord | null>(null);
   const [sortBy, setSortBy] = useState<"recent" | "title">("recent");
   const [searchQuery, setSearchQuery] = useState("");
@@ -75,18 +83,24 @@ export default function PdfHubPage() {
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadDocuments = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [list, summaries] = await Promise.all([
-        studyPagesService.listAllNotes(userId),
-        studyPagesService.listAllNoteSummaries(userId),
-      ]);
-      setNotes(list);
-      setPageCounts(summaries.counts);
-      setFirstPages(summaries.firstPages);
-    } finally {
-      setLoading(false);
+    const cachedNotes = studyPagesService.getCachedAllNotes(userId);
+    const cachedSummaries = studyPagesService.getCachedAllNoteSummaries(userId);
+    if (cachedNotes) {
+      setNotes(cachedNotes);
+      if (cachedSummaries) {
+        setPageCounts(cachedSummaries.counts);
+        setFirstPages(cachedSummaries.firstPages);
+      }
+      setHasLoadedOnce(true);
     }
+    const [list, summaries] = await Promise.all([
+      studyPagesService.listAllNotes(userId),
+      studyPagesService.listAllNoteSummaries(userId),
+    ]);
+    setNotes(list);
+    setPageCounts(summaries.counts);
+    setFirstPages(summaries.firstPages);
+    setHasLoadedOnce(true);
   }, [userId]);
 
   useEffect(() => {
@@ -143,13 +157,6 @@ export default function PdfHubPage() {
     subViewName: "pdf-create-doc",
     page: "pdf",
     onBack: () => setIsCreateOpen(false),
-  });
-
-  useSubViewBack({
-    active: Boolean(deleteConfirmNote),
-    subViewName: "pdf-delete-confirm",
-    page: "pdf",
-    onBack: () => setDeleteConfirmNote(null),
   });
 
   // Object URLs for page-1 thumbnails (cached per firstPages snapshot)
@@ -364,12 +371,8 @@ export default function PdfHubPage() {
 
       <div className="flex flex-col gap-5">
 
-      {/* ── DOCUMENT LIST (FOLDER-STYLE CARDS, NO HORIZONTAL DIVIDERS) ─────── */}
-      {loading ? (
-        <div className="py-20 flex items-center justify-center text-[var(--text-muted)]">
-          <Loader2 className="w-5 h-5 animate-spin text-[var(--secondary)]" />
-        </div>
-      ) : notes.length === 0 ? (
+      {/* ── DOCUMENT LIST (NO SPINNER ON PDF LIST SCREEN) ───────────────────── */}
+      {!hasLoadedOnce && notes.length === 0 ? null : notes.length === 0 ? (
         <div className="py-20 flex flex-col items-center justify-center text-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--secondary-ink)]">
             <PdfNavIcon size={28} active />
@@ -559,49 +562,22 @@ export default function PdfHubPage() {
           document.body
         )}
 
-      {/* ── DELETE CONFIRMATION DIALOG ─────────────────────────────────────── */}
-      {deleteConfirmNote &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
-            style={{ paddingTop: "var(--page-safe-top)" }}
-            onClick={() => setDeleteConfirmNote(null)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
-            >
-              <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-foreground">
-                  {isBn ? "ডকুমেন্ট মুছবেন?" : "Delete document?"}
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {isBn
-                    ? `"${deleteConfirmNote.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
-                    : `"${deleteConfirmNote.title}" and all its pages will be removed.`}
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setDeleteConfirmNote(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
-                >
-                  {isBn ? "বাতিল" : "Cancel"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDelete}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--danger)] text-white cursor-pointer"
-                >
-                  {isBn ? "মুছুন" : "Delete"}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* ── DELETE CONFIRMATION MODAL (Shared centered popup) ────────────────── */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteConfirmNote)}
+        onClose={() => setDeleteConfirmNote(null)}
+        onConfirm={handleConfirmDelete}
+        title={isBn ? "ডকুমেন্ট মুছবেন?" : "Delete document?"}
+        message={
+          deleteConfirmNote
+            ? isBn
+              ? `"${deleteConfirmNote.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
+              : `"${deleteConfirmNote.title}" and all its pages will be removed.`
+            : ""
+        }
+        confirmLabel={isBn ? "মুছুন" : "Delete"}
+        cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
 
       {/* ── UNDO DELETE TOAST ──────────────────────────────────────────────── */}
       {undoSnapshot &&

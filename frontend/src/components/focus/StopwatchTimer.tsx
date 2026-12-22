@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   X,
   ArrowLeft,
-  LayoutDashboard,
   Check,
   Trash2,
   Clock,
@@ -32,6 +31,7 @@ interface StopwatchTimerProps {
   onActiveChange?: (isActive: boolean) => void;
   onStopwatchStart?: () => void;
   onStopwatchStop?: () => void;
+  onReturnToFocus?: () => void;
   armedStatusText?: string | null;
   reconcileStartedAtEpochMs?: number | null;
 }
@@ -70,17 +70,34 @@ export const StopwatchTimer = memo(function StopwatchTimer({
   onActiveChange,
   onStopwatchStart,
   onStopwatchStop,
+  onReturnToFocus,
   armedStatusText,
   reconcileStartedAtEpochMs,
 }: StopwatchTimerProps) {
-  const { state, updateState, showToast, navigateTo } = useAppContext();
+  const { state, updateState, showToast, navigateTo, activeStopwatchSession, setActiveStopwatchSession } = useAppContext();
   const { user } = useAuth();
   const { t } = useTranslation();
 
-  const [viewMode, setViewMode] = useState<TimerViewMode>("setup");
-  const [isRunning, setIsRunning] = useState(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [topicName, setTopicName] = useState("");
+  const [viewMode, setViewMode] = useState<TimerViewMode>(() =>
+    activeStopwatchSession ? "active" : "setup"
+  );
+  const [isRunning, setIsRunning] = useState<boolean>(() =>
+    Boolean(activeStopwatchSession?.running)
+  );
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() => {
+    if (!activeStopwatchSession) return 0;
+    const endRef = activeStopwatchSession.running
+      ? Date.now()
+      : (activeStopwatchSession.pausedAtMs ?? Date.now());
+    const elapsedMs = Math.max(
+      0,
+      endRef - activeStopwatchSession.startedAtMs - activeStopwatchSession.pausedTotalMs
+    );
+    return Math.floor(elapsedMs / 1000);
+  });
+  const [topicName, setTopicName] = useState<string>(() =>
+    activeStopwatchSession?.taskName ?? ""
+  );
 
   // Timer topic history state
   const [timerHistory, setTimerHistory] = useState<TimerHistoryItem[]>(() => {
@@ -176,18 +193,40 @@ export const StopwatchTimer = memo(function StopwatchTimer({
   // Modals
   const [showCompletionModal, setShowCompletionModal] = useState(false);
   const [lastSavedDurationStr, setLastSavedDurationStr] = useState("00:00:00");
-  const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   // Modal smooth entrance & exit animations
   const historyModalAnim = useAnimateExit({ isOpen: showHistoryModal, durationMs: 200 });
-  const exitConfirmAnim = useAnimateExit({ isOpen: showExitConfirm, durationMs: 200 });
   const completionModalAnim = useAnimateExit({ isOpen: showCompletionModal, durationMs: 200 });
 
   // High-precision timing refs to prevent browser background tab drift
   const startTimeRef = useRef<number | null>(null);
-  const accumulatedMsRef = useRef<number>(0);
+  const accumulatedMsRef = useRef<number>(
+    activeStopwatchSession
+      ? Math.max(
+          0,
+          (activeStopwatchSession.running
+            ? Date.now()
+            : (activeStopwatchSession.pausedAtMs ?? Date.now())) -
+            activeStopwatchSession.startedAtMs -
+            activeStopwatchSession.pausedTotalMs
+        )
+      : 0
+  );
   const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const reconciledEpochRef = useRef<number | null>(null);
+  const sessionIdRef = useRef<string>(
+    activeStopwatchSession?.sessionId ||
+      ("timer_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7))
+  );
+  const wallStartedAtRef = useRef<number>(
+    activeStopwatchSession?.startedAtMs || Date.now()
+  );
+  const pausedTotalMsRef = useRef<number>(
+    activeStopwatchSession?.pausedTotalMs || 0
+  );
+  const pausedAtWallRef = useRef<number | null>(
+    activeStopwatchSession?.pausedAtMs ?? null
+  );
 
   useEffect(() => {
     if (
@@ -346,8 +385,25 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       pausedAtWallMs: 0,
       endsAtWallMs: 0,
       taskTitle: topicName.trim(),
-      sessionId: "",
+      sessionId: sessionIdRef.current,
       updatedAtWallMs: nowMs,
+    });
+    if (pausedAtWallRef.current) {
+      pausedTotalMsRef.current += Math.max(0, nowMs - pausedAtWallRef.current);
+      pausedAtWallRef.current = null;
+    } else if (elapsedMs === 0) {
+      wallStartedAtRef.current = nowMs;
+      pausedTotalMsRef.current = 0;
+      sessionIdRef.current =
+        "timer_" + nowMs + "_" + Math.random().toString(36).substring(2, 7);
+    }
+    setActiveStopwatchSession({
+      sessionId: sessionIdRef.current,
+      taskName: topicName.trim(),
+      startedAtMs: wallStartedAtRef.current,
+      pausedAtMs: null,
+      pausedTotalMs: pausedTotalMsRef.current,
+      running: true,
     });
   };
 
@@ -357,6 +413,15 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     const nowMs = Date.now();
     const currentElapsedMs =
       accumulatedMsRef.current + (startTimeRef.current ? performance.now() - startTimeRef.current : 0);
+    pausedAtWallRef.current = nowMs;
+    setActiveStopwatchSession({
+      sessionId: sessionIdRef.current,
+      taskName: topicName.trim(),
+      startedAtMs: wallStartedAtRef.current,
+      pausedAtMs: nowMs,
+      pausedTotalMs: pausedTotalMsRef.current,
+      running: false,
+    });
     void notchBridge.setFocusState({
       mode: "timer_stopwatch",
       running: false,
@@ -366,7 +431,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       pausedAtWallMs: nowMs,
       endsAtWallMs: 0,
       taskTitle: topicName.trim(),
-      sessionId: "",
+      sessionId: sessionIdRef.current,
       updatedAtWallMs: nowMs,
     });
   };
@@ -377,6 +442,10 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     setElapsedSeconds(0);
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
+    pausedAtWallRef.current = null;
+    pausedTotalMsRef.current = 0;
+    wallStartedAtRef.current = Date.now();
+    setActiveStopwatchSession(null);
     onStopwatchStop?.();
     void notchBridge.setFocusState({
       mode: "idle",
@@ -394,40 +463,32 @@ export const StopwatchTimer = memo(function StopwatchTimer({
 
   const handleBackAttempt = useCallback(() => {
     if (elapsedSeconds > 0 || isRunning) {
-      setIsRunning(false);
-      onStopwatchStop?.();
-      setShowExitConfirm(true);
+      navigateTo("today");
     } else {
       setIsRunning(false);
       setElapsedSeconds(0);
       accumulatedMsRef.current = 0;
       startTimeRef.current = null;
+      setActiveStopwatchSession(null);
       setViewMode("setup");
     }
-  }, [elapsedSeconds, isRunning, onStopwatchStop]);
+  }, [elapsedSeconds, isRunning, navigateTo, setActiveStopwatchSession]);
 
-  // Synchronize active stopwatch timer screen with phone back gestures
+  // Synchronize active stopwatch timer screen with phone back gestures — leaving never stops or pauses
   const { triggerBack: handleTimerActiveBack } = useSubViewBack({
     active: viewMode === "active",
     subViewName: "timer-active",
     page: "focus",
     hash: "#focus/timer-active",
     onBack: () => {
-      if (showExitConfirm) {
-        setShowExitConfirm(false);
-        if (elapsedSeconds > 0) {
-          setIsRunning(true);
-          onStopwatchStart?.();
-        }
-      } else if (elapsedSeconds > 0 || isRunning) {
-        setIsRunning(false);
-        onStopwatchStop?.();
-        setShowExitConfirm(true);
+      if (elapsedSeconds > 0 || isRunning) {
+        navigateTo("today", true);
       } else {
         setIsRunning(false);
         setElapsedSeconds(0);
         accumulatedMsRef.current = 0;
         startTimeRef.current = null;
+        setActiveStopwatchSession(null);
         setViewMode("setup");
       }
     },
@@ -441,28 +502,6 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     onBack: () => setShowHistoryModal(false),
   });
 
-  const handleDiscardAndExit = () => {
-    setIsRunning(false);
-    setElapsedSeconds(0);
-    accumulatedMsRef.current = 0;
-    startTimeRef.current = null;
-    setShowExitConfirm(false);
-    setViewMode("setup");
-    onStopwatchStop?.();
-    void notchBridge.setFocusState({
-      mode: "idle",
-      running: false,
-      durationMs: 0,
-      startedAtWallMs: 0,
-      accumulatedPausedMs: 0,
-      pausedAtWallMs: 0,
-      endsAtWallMs: 0,
-      taskTitle: "",
-      sessionId: "",
-      updatedAtWallMs: Date.now(),
-    });
-  };
-
   const handleSaveAndStop = async () => {
     if (elapsedSeconds < 1) {
       showToast(
@@ -475,6 +514,9 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     }
 
     setIsRunning(false);
+    setActiveStopwatchSession(null);
+    pausedAtWallRef.current = null;
+    pausedTotalMsRef.current = 0;
     onStopwatchStop?.();
     void notchBridge.setFocusState({
       mode: "idle",
@@ -554,7 +596,6 @@ export const StopwatchTimer = memo(function StopwatchTimer({
       colors: ["#223A5E", "#4A6C9B", "#3A67B0", "#8AAEE0", "#FFFFFF"],
     });
 
-    setShowExitConfirm(false);
     setShowCompletionModal(true);
 
     if (onSessionSaved) {
@@ -567,6 +608,19 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     setElapsedSeconds(0);
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
+    pausedAtWallRef.current = null;
+    pausedTotalMsRef.current = 0;
+    wallStartedAtRef.current = Date.now();
+    sessionIdRef.current =
+      "timer_" + wallStartedAtRef.current + "_" + Math.random().toString(36).substring(2, 7);
+    setActiveStopwatchSession({
+      sessionId: sessionIdRef.current,
+      taskName: topicName.trim(),
+      startedAtMs: wallStartedAtRef.current,
+      pausedAtMs: null,
+      pausedTotalMs: 0,
+      running: true,
+    });
     setViewMode("active");
     onStopwatchStart?.();
     setTimeout(() => {
@@ -574,13 +628,28 @@ export const StopwatchTimer = memo(function StopwatchTimer({
     }, 100);
   };
 
-  const handleReturnToDashboard = () => {
+  const handleReturnToFocus = () => {
     setShowCompletionModal(false);
     setElapsedSeconds(0);
     accumulatedMsRef.current = 0;
     startTimeRef.current = null;
+    pausedAtWallRef.current = null;
+    pausedTotalMsRef.current = 0;
+    setActiveStopwatchSession(null);
     setViewMode("setup");
-    navigateTo("today");
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
+    onReturnToFocus?.();
   };
 
   const starterTopics = [
@@ -637,48 +706,48 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           )}
 
           {/* MAIN ROLLING DIGIT TICKER */}
-          <div className="w-full flex items-center justify-center gap-2 sm:gap-4 md:gap-6 my-4 select-none">
+          <div className="w-full flex flex-col md:flex-row items-center justify-center gap-2.5 sm:gap-4 md:gap-6 my-2 md:my-4 select-none">
             {/* Hours Pair */}
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-1 sm:gap-2">
-                <RollingDigit value={h1} size="lg" />
-                <RollingDigit value={h2} size="lg" />
+            <div className="flex flex-col items-center gap-1 md:gap-2">
+              <div className="flex items-center gap-2 sm:gap-2.5 md:gap-2">
+                <RollingDigit value={h1} size="stopwatch" />
+                <RollingDigit value={h2} size="stopwatch" />
               </div>
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {state.lang === "bn" ? "ঘণ্টা" : "Hours"}
               </span>
             </div>
 
-            {/* Steady Colon Separator */}
-            <div className="flex flex-col items-center justify-center pb-5">
-              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
+            {/* Steady Colon Separator (desktop only) */}
+            <div className="hidden md:flex flex-col items-center justify-center pb-5">
+              <span className="text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
                 :
               </span>
             </div>
 
             {/* Minutes Pair */}
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-1 sm:gap-2">
-                <RollingDigit value={m1} size="lg" />
-                <RollingDigit value={m2} size="lg" />
+            <div className="flex flex-col items-center gap-1 md:gap-2">
+              <div className="flex items-center gap-2 sm:gap-2.5 md:gap-2">
+                <RollingDigit value={m1} size="stopwatch" />
+                <RollingDigit value={m2} size="stopwatch" />
               </div>
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {state.lang === "bn" ? "মিনিট" : "Minutes"}
               </span>
             </div>
 
-            {/* Steady Colon Separator */}
-            <div className="flex flex-col items-center justify-center pb-5">
-              <span className="text-2xl sm:text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
+            {/* Steady Colon Separator (desktop only) */}
+            <div className="hidden md:flex flex-col items-center justify-center pb-5">
+              <span className="text-4xl md:text-5xl font-bold font-mono text-[var(--text-muted)] select-none">
                 :
               </span>
             </div>
 
             {/* Seconds Pair */}
-            <div className="flex flex-col items-center gap-2">
-              <div className="flex items-center gap-1 sm:gap-2">
-                <RollingDigit value={s1} size="lg" />
-                <RollingDigit value={s2} size="lg" />
+            <div className="flex flex-col items-center gap-1 md:gap-2">
+              <div className="flex items-center gap-2 sm:gap-2.5 md:gap-2">
+                <RollingDigit value={s1} size="stopwatch" />
+                <RollingDigit value={s2} size="stopwatch" />
               </div>
               <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-[var(--secondary-ink)]">
                 {state.lang === "bn" ? "সেকেন্ড" : "Seconds"}
@@ -687,7 +756,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           </div>
 
           {/* Controls Row: Play/Pause, Save Session (solid primary), Instant Reset */}
-          <div className="flex flex-wrap items-center justify-center gap-3.5 mt-8 w-full">
+          <div className="flex flex-wrap items-center justify-center gap-3.5 mt-4 md:mt-8 w-full">
             {/* Play/Pause/Resume Button */}
             <button
               type="button"
@@ -733,74 +802,6 @@ export const StopwatchTimer = memo(function StopwatchTimer({
           <p className="text-center text-xs text-[var(--text-muted)] pb-4">
             {armedStatusText}
           </p>
-        )}
-
-        {/* Exit / Save Prompt Modal */}
-        {exitConfirmAnim.shouldRender && typeof document !== "undefined" && createPortal(
-          <div
-            onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setShowExitConfirm(false);
-                if (elapsedSeconds > 0) {
-                  setIsRunning(true);
-                  onStopwatchStart?.();
-                }
-              }
-            }}
-            className={`fixed inset-0 z-[150] flex items-center justify-center p-4 bg-transparent ${
-              exitConfirmAnim.isExiting ? "motion-exit-fade" : "fade-in duration-200"
-            }`}
-          >
-            <div
-              className={`relative w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-none ${
-                exitConfirmAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
-              }`}
-            >
-              <h4 className="text-base font-bold text-[var(--text)] mb-2">
-                {state.lang === "bn" ? "টাইমার সেশন বন্ধ করবেন?" : "Exit Timer Session?"}
-              </h4>
-              <p className="text-xs text-[var(--text-muted)] mb-5 leading-relaxed">
-                {state.lang === "bn"
-                  ? "আপনি কি এই সেশনটি সংরক্ষণ করতে চান, মুছে বের হতে চান, নাকি টাইমার চালিয়ে যেতে চান?"
-                  : "Would you like to save this session, discard and stop the timer, or keep timing?"}
-              </p>
-              <div className="flex flex-col gap-2.5">
-                {/* 1. Save and Exit */}
-                {elapsedSeconds > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSaveAndStop}
-                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer shadow-none"
-                  >
-                    {state.lang === "bn" ? "সেশন সেভ করে বের হোন" : "Save & Exit"}
-                  </button>
-                )}
-                <div className="flex items-center gap-2">
-                  {/* 2. Stop and Discard */}
-                  <button
-                    type="button"
-                    onClick={handleDiscardAndExit}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] bg-[var(--surface)] border border-[var(--danger)] transition-colors cursor-pointer"
-                  >
-                    {state.lang === "bn" ? "টাইমার অফ করুন" : "Stop Timer"}
-                  </button>
-                  {/* 3. Continue */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExitConfirm(false);
-                      setIsRunning(true);
-                      onStopwatchStart?.();
-                    }}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                  >
-                    {state.lang === "bn" ? "চালিয়ে যান" : "Continue"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
         )}
 
         {/* Celebratory Completion Modal */}
@@ -850,11 +851,11 @@ export const StopwatchTimer = memo(function StopwatchTimer({
 
                 <button
                   type="button"
-                  onClick={handleReturnToDashboard}
+                  onClick={handleReturnToFocus}
                   className="w-full sm:w-auto flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer flex items-center justify-center gap-2"
                 >
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>{state.lang === "bn" ? "ড্যাশবোর্ডে ফিরে যান" : "Back to Dashboard"}</span>
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>{state.lang === "bn" ? "ফোকাসে ফিরে যান" : "Back to Focus"}</span>
                 </button>
               </div>
             </div>

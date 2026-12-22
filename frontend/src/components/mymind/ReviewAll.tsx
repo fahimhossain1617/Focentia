@@ -302,6 +302,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
                 item={item}
                 index={index}
                 onOpenDetail={() => openDetail(item.id)}
+                onDelete={(id) => setDeleteTarget(id)}
               />
             ))}
           </div>

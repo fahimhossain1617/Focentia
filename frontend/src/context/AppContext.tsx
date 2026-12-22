@@ -97,6 +97,53 @@ const defaultState: AppState = {
 };
 
 const STORAGE_KEY = 'focusforge_data';
+const ACTIVE_FOCUS_KEY_PREFIX = 'focentia_active_focus_v1::';
+const ACTIVE_STOPWATCH_KEY_PREFIX = 'focentia_active_stopwatch_v1::';
+
+export interface ActiveFocusSessionState {
+  sessionId: string;
+  taskId?: number;
+  taskName: string;
+  category: string;
+  targetMinutes: number;
+  durationMs: number;
+  startedAtMs: number;
+  pausedAtMs: number | null;
+  pausedTotalMs: number;
+  endsAtMs: number;
+  running: boolean;
+  phase: 'focus_active' | 'break_active';
+}
+
+export interface ActiveStopwatchSessionState {
+  sessionId: string;
+  taskName: string;
+  startedAtMs: number;
+  pausedAtMs: number | null;
+  pausedTotalMs: number;
+  running: boolean;
+}
+
+function readStoredActiveSession<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredActiveSession<T>(key: string, val: T | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (val) {
+      localStorage.setItem(key, JSON.stringify(val));
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {}
+}
 
 // ==================== Helpers ====================
 
@@ -160,8 +207,13 @@ interface AppContextType {
   // Focus Sessions
   startFocusSession: (taskName: string, category: string, taskId?: number, targetMinutes?: number) => string;
   endFocusSession: (sessionId: string, durationMinutes: number, completed?: boolean, elapsedSeconds?: number) => void;
+  discardFocusSession: (sessionId: string) => void;
   addBreakTime: (breakMinutes: number, sessionId?: string) => void;
   addDistraction: (sessionId: string, content: string) => void;
+  activeFocusSession: ActiveFocusSessionState | null;
+  setActiveFocusSession: (session: ActiveFocusSessionState | null) => void;
+  activeStopwatchSession: ActiveStopwatchSessionState | null;
+  setActiveStopwatchSession: (session: ActiveStopwatchSessionState | null) => void;
 
   // Activities
   logActivity: (category: string, hours: number, minutes: number, date: string, notes: string) => void;
@@ -308,6 +360,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const activeUserIdRef = useRef<string | null>(null);
   const requestGenRef = useRef<number>(0);
   const cloudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const completedSessionIdsRef = useRef<Set<string>>(new Set());
+
+  const [activeFocusSession, setActiveFocusSessionState] = useState<ActiveFocusSessionState | null>(() =>
+    readStoredActiveSession<ActiveFocusSessionState>(ACTIVE_FOCUS_KEY_PREFIX + 'guest')
+  );
+  const activeFocusSessionRef = useRef<ActiveFocusSessionState | null>(activeFocusSession);
+  activeFocusSessionRef.current = activeFocusSession;
+
+  const [activeStopwatchSession, setActiveStopwatchSessionState] = useState<ActiveStopwatchSessionState | null>(() =>
+    readStoredActiveSession<ActiveStopwatchSessionState>(ACTIVE_STOPWATCH_KEY_PREFIX + 'guest')
+  );
+  const activeStopwatchSessionRef = useRef<ActiveStopwatchSessionState | null>(activeStopwatchSession);
+  activeStopwatchSessionRef.current = activeStopwatchSession;
+
+  const setActiveFocusSession = useCallback((session: ActiveFocusSessionState | null) => {
+    activeFocusSessionRef.current = session;
+    setActiveFocusSessionState(session);
+    const uid = activeUserIdRef.current || 'guest';
+    writeStoredActiveSession(ACTIVE_FOCUS_KEY_PREFIX + uid, session);
+  }, []);
+
+  const setActiveStopwatchSession = useCallback((session: ActiveStopwatchSessionState | null) => {
+    activeStopwatchSessionRef.current = session;
+    setActiveStopwatchSessionState(session);
+    const uid = activeUserIdRef.current || 'guest';
+    writeStoredActiveSession(ACTIVE_STOPWATCH_KEY_PREFIX + uid, session);
+  }, []);
 
   // Scoped user data loader
   // Scoped user data loader - atomic single-pass local Dexie load for instant sub-0.3s startup
@@ -432,6 +511,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       if (requestGenRef.current === generation && (activeUserIdRef.current === userId || (!activeUserIdRef.current && !userId))) {
         setState(assembledState);
+        const restoredFocus = readStoredActiveSession<ActiveFocusSessionState>(ACTIVE_FOCUS_KEY_PREFIX + cleanUserId);
+        const restoredStopwatch = readStoredActiveSession<ActiveStopwatchSessionState>(ACTIVE_STOPWATCH_KEY_PREFIX + cleanUserId);
+        activeFocusSessionRef.current = restoredFocus;
+        setActiveFocusSessionState(restoredFocus);
+        activeStopwatchSessionRef.current = restoredStopwatch;
+        setActiveStopwatchSessionState(restoredStopwatch);
         try {
           if (typeof window !== "undefined") {
             const cacheKey = FAST_CACHE_KEY_PREFIX + cleanUserId;
@@ -649,8 +734,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } else if (event === "SIGNED_OUT") {
         if (cloudTimerRef.current) clearTimeout(cloudTimerRef.current);
+        completedSessionIdsRef.current.clear();
         activeUserIdRef.current = null;
         requestGenRef.current += 1;
+        setActiveFocusSessionState(null);
+        setActiveStopwatchSessionState(null);
         setState({ ...defaultState });
         loadUserData(null, requestGenRef.current);
       }
@@ -707,6 +795,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resetState = useCallback(() => {
+    const uid = activeUserIdRef.current || 'guest';
+    writeStoredActiveSession(ACTIVE_FOCUS_KEY_PREFIX + uid, null);
+    writeStoredActiveSession(ACTIVE_STOPWATCH_KEY_PREFIX + uid, null);
+    completedSessionIdsRef.current.clear();
+    activeFocusSessionRef.current = null;
+    setActiveFocusSessionState(null);
+    activeStopwatchSessionRef.current = null;
+    setActiveStopwatchSessionState(null);
     localStorage.removeItem(STORAGE_KEY);
     if (typeof window !== 'undefined') {
       try {
@@ -1672,10 +1768,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const endFocusSession = useCallback((sessionId: string, durationMinutes: number, completed: boolean = true, elapsedSeconds?: number) => {
+    if (completed && completedSessionIdsRef.current.has(sessionId)) {
+      return;
+    }
+    if (completed) {
+      completedSessionIdsRef.current.add(sessionId);
+    }
+
+    if (activeFocusSessionRef.current?.sessionId === sessionId) {
+      setActiveFocusSession(null);
+    }
+
+    let didUpdate = false;
     setState((prev) => {
       const session = (prev.focusSessions || []).find((s) => s.id === sessionId);
-      if (!session) return prev;
+      if (!session || (session.completed && completed)) return prev;
 
+      didUpdate = true;
       const endedAt = new Date().toISOString();
       const actualElapsedSecs = elapsedSeconds !== undefined
         ? elapsedSeconds
@@ -1693,6 +1802,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
     });
 
+    if (!didUpdate && completed) {
+      // Check if state already marked it completed in ref even before React state flush
+      const existing = (stateRef.current.focusSessions || []).find((s) => s.id === sessionId);
+      if (!existing || existing.completed) {
+        return;
+      }
+    }
+
     trackMeaningfulAction('focus_session');
 
     const currentUserId = activeUserIdRef.current || 'guest';
@@ -1700,7 +1817,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     focusDbService.endFocusSession(sessionId, durationMinutes, completed, currentUserId, elapsedSeconds).catch((err) => {
       console.warn("[AppContext] Error concluding focus session in DB:", err);
     });
-  }, [trackMeaningfulAction]);
+  }, [trackMeaningfulAction, setActiveFocusSession]);
+
+  const discardFocusSession = useCallback((sessionId: string) => {
+    if (activeFocusSessionRef.current?.sessionId === sessionId) {
+      setActiveFocusSession(null);
+    }
+    setState((prev) => ({
+      ...prev,
+      focusSessions: (prev.focusSessions || []).filter((s) => !(s.id === sessionId && !s.completed)),
+    }));
+    const currentUserId = activeUserIdRef.current || 'guest';
+    localDb.softDelete('focus_sessions', sessionId, currentUserId).catch(() => {});
+  }, [setActiveFocusSession]);
 
   const addBreakTime = useCallback((breakMinutes: number, sessionId?: string) => {
     if (breakMinutes <= 0) return;
@@ -1776,6 +1905,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       console.warn("[AppContext] Error syncing distraction to DB:", err);
     });
   }, []);
+
+  // Background Focus & Break expiration watcher (finalizes session once when FocusPage is unmounted)
+  useEffect(() => {
+    const checkExpiredFocus = () => {
+      const active = activeFocusSessionRef.current;
+      if (!active || !active.running || active.endsAtMs <= 0) return;
+      if (stateRef.current.activePage === 'focus') return;
+      if (Date.now() < active.endsAtMs) return;
+
+      setActiveFocusSession(null);
+      if (active.phase === 'focus_active') {
+        const completedMins = Math.max(1, active.targetMinutes || Math.round(active.durationMs / 60000));
+        const elapsedSecs = Math.round(active.durationMs / 1000);
+        endFocusSession(active.sessionId, completedMins, true, elapsedSecs);
+        showToast(
+          stateRef.current.lang === 'bn'
+            ? 'ফোকাস সেশন সফলভাবে সম্পন্ন হয়েছে!'
+            : 'Focus session completed!',
+          'success'
+        );
+      } else if (active.phase === 'break_active') {
+        const breakMins = Math.max(1, active.targetMinutes || Math.round(active.durationMs / 60000));
+        addBreakTime(breakMins, active.sessionId);
+        showToast(
+          stateRef.current.lang === 'bn'
+            ? 'বিরতি শেষ হয়েছে!'
+            : 'Break finished!',
+          'info'
+        );
+      }
+      import('../features/notch/notchBridge')
+        .then(({ notchBridge }) =>
+          notchBridge.setFocusState({
+            mode: 'idle',
+            running: false,
+            durationMs: 0,
+            startedAtWallMs: 0,
+            accumulatedPausedMs: 0,
+            pausedAtWallMs: 0,
+            endsAtWallMs: 0,
+            taskTitle: '',
+            sessionId: '',
+            updatedAtWallMs: Date.now(),
+          })
+        )
+        .catch(() => {});
+    };
+
+    checkExpiredFocus();
+    const interval = activeFocusSession?.running && state.activePage !== 'focus'
+      ? setInterval(checkExpiredFocus, 1000)
+      : null;
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        checkExpiredFocus();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
+    };
+  }, [activeFocusSession, state.activePage, endFocusSession, addBreakTime, showToast, setActiveFocusSession]);
 
   // ==================== Activities ====================
 
@@ -2000,8 +2196,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     deleteTimeBlock,
     startFocusSession,
     endFocusSession,
+    discardFocusSession,
     addBreakTime,
     addDistraction,
+    activeFocusSession,
+    setActiveFocusSession,
+    activeStopwatchSession,
+    setActiveStopwatchSession,
     logActivity,
     deleteActivity,
     showToast,
@@ -2058,8 +2259,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     deleteTimeBlock,
     startFocusSession,
     endFocusSession,
+    discardFocusSession,
     addBreakTime,
     addDistraction,
+    activeFocusSession,
+    setActiveFocusSession,
+    activeStopwatchSession,
+    setActiveStopwatchSession,
     logActivity,
     deleteActivity,
     showToast,

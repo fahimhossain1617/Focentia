@@ -10,7 +10,6 @@ import {
   MessageSquare,
   AlertCircle,
   Check,
-  Loader2,
   Clock,
   CheckCircle2,
   Play,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 import { useFocusForgeAI } from "@/hooks/useFocusForgeAI";
 import { useAppContext } from "@/context/AppContext";
+import Spinner from "@/components/ui/Spinner";
 
 interface FocusForgeAIAssistantProps {
   onClose?: () => void;
@@ -447,7 +447,7 @@ export default function FocusForgeAIAssistant({
                   className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs transition disabled:opacity-50 shrink-0 cursor-pointer"
                 >
                   {isLoading && activeAction === "executeAgenticTask" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner size={16} tone="current" />
                   ) : (
                     <Send className="w-4 h-4" />
                   )}
@@ -566,7 +566,7 @@ export default function FocusForgeAIAssistant({
                   className="mt-4 sm:mt-0 flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs transition disabled:opacity-50 cursor-pointer"
                 >
                   {isLoading && activeAction === "whatShouldIDo" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner size={16} tone="current" />
                   ) : (
                     <Bot className="w-4 h-4" />
                   )}
@@ -666,7 +666,7 @@ export default function FocusForgeAIAssistant({
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs transition disabled:opacity-50 shrink-0 cursor-pointer"
                 >
                   {isLoading && activeAction === "taskBreakdown" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner size={16} tone="current" />
                   ) : (
                     <ListPlus className="w-4 h-4" />
                   )}
@@ -776,7 +776,7 @@ export default function FocusForgeAIAssistant({
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs transition disabled:opacity-50 shrink-0 cursor-pointer"
                 >
                   {isLoading && activeAction === "parseTask" ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Spinner size={16} tone="current" />
                   ) : (
                     <Zap className="w-4 h-4" />
                   )}
@@ -888,7 +888,7 @@ export default function FocusForgeAIAssistant({
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium text-xs transition disabled:opacity-50 shrink-0 cursor-pointer"
               >
                 {isLoading && activeAction === "dailyPlanner" ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner size={16} tone="current" />
                 ) : (
                   <RotateCw className="w-4 h-4" />
                 )}

@@ -15,7 +15,6 @@ import {
   Globe,
   Image as ImageIcon,
   Link2,
-  Loader2,
   Lock,
   MoreVertical,
   Pencil,
@@ -30,6 +29,8 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import ConfirmDeleteModal from "../../components/ui/ConfirmDeleteModal";
+import Spinner from "../../components/ui/Spinner";
 import { isNativePlatform, resolveApiUrl } from "../../lib/backendUrl";
 import { shareLink } from "../../lib/shareLink";
 import { supabase } from "../../lib/supabaseClient";
@@ -62,7 +63,7 @@ import AnimatedOverflowMenu from "./AnimatedOverflowMenu";
 import CaptureReviewModal from "./CaptureReviewModal";
 import CropPageModal from "./CropPageModal";
 import FullscreenPageReader from "./FullscreenPageReader";
-import PageParticleLoader from "./PageParticleLoader";
+import AiTypingLoader from "./AiTypingLoader";
 import MultiFileLoadingOverlay from "../../components/ui/MultiFileLoadingOverlay";
 import PrintNoteSheet from "./PrintNoteSheet";
 import TypedPageSheet from "./TypedPageSheet";
@@ -101,8 +102,9 @@ export default function StudyPageViewer({
   const isNative = isNativePlatform();
   const { user, openAuth } = useAuth();
 
-  const [pages, setPages] = useState<StudyPageRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedPages = studyPagesService.getCachedPagesForNote(note.id, userId);
+  const [pages, setPages] = useState<StudyPageRecord[]>(() => cachedPages ?? []);
+  const [loading, setLoading] = useState<boolean>(() => cachedPages === null);
 
   // Fullscreen Reader — stores page index + whether annotation/edit mode opens immediately
   const [readerState, setReaderState] = useState<{
@@ -151,6 +153,7 @@ export default function StudyPageViewer({
   const [pageOcrErrors, setPageOcrErrors] = useState<Record<string, string>>({});
   const [editingTypedPage, setEditingTypedPage] = useState<StudyPageRecord | null>(null);
   const [editingOptionsPageId, setEditingOptionsPageId] = useState<string | null>(null);
+  const [deleteConfirmPageId, setDeleteConfirmPageId] = useState<string | null>(null);
   const [croppingPageId, setCroppingPageId] = useState<string | null>(null);
   const [isCropBusy, setIsCropBusy] = useState(false);
   const [undoDeletedPage, setUndoDeletedPage] = useState<StudyPageRecord | null>(null);
@@ -172,7 +175,13 @@ export default function StudyPageViewer({
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const loadPages = useCallback(async () => {
-    setLoading(true);
+    const cached = studyPagesService.getCachedPagesForNote(note.id, userId);
+    if (cached !== null) {
+      setPages(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     try {
       const list = await studyPagesService.listPagesForNote(note.id, userId);
       setPages(list);
@@ -255,13 +264,6 @@ export default function StudyPageViewer({
     subViewName: "study-pages-rename-inline",
     page: "pdf",
     onBack: () => setIsRenameSheetOpen(false),
-  });
-
-  useSubViewBack({
-    active: isDeleteNoteConfirmOpen,
-    subViewName: "study-pages-delete-note-confirm",
-    page: "pdf",
-    onBack: () => setIsDeleteNoteConfirmOpen(false),
   });
 
   useSubViewBack({
@@ -1305,19 +1307,21 @@ export default function StudyPageViewer({
         </div>
       </div>
 
-      {/* ── PAGE COUNT SUB-ROW (Always in Read mode; Read|Edit toggle removed) ── */}
-      <div className="flex items-center justify-end">
-        <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
-          {isBn
-            ? `${pages.length} পৃষ্ঠা`
-            : `${pages.length} ${pages.length === 1 ? "page" : "pages"}`}
-        </span>
-      </div>
+      {/* ── PAGE COUNT SUB-ROW (Never show "0 pages" before data has loaded) ── */}
+      {!loading && (
+        <div className="flex items-center justify-end">
+          <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
+            {isBn
+              ? `${pages.length} পৃষ্ঠা`
+              : `${pages.length} ${pages.length === 1 ? "page" : "pages"}`}
+          </span>
+        </div>
+      )}
 
-      {/* ── PAGE GRID: 2 per row, A4 ratio, per-page particle loader & top-right pencil icon ── */}
-      {loading ? (
-        <div className="py-16 flex items-center justify-center text-[var(--text-muted)]">
-          <Loader2 className="w-5 h-5 animate-spin text-[var(--secondary)]" />
+      {/* ── PAGE GRID: 2 per row, A4 ratio, per-page loader & top-right edit icon ── */}
+      {loading && pages.length === 0 ? (
+        <div className="py-16 flex items-center justify-center">
+          <Spinner size={48} label={isBn ? "পৃষ্ঠা লোড হচ্ছে" : "Loading pages"} />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 pt-0.5">
@@ -1357,10 +1361,10 @@ export default function StudyPageViewer({
                     setReaderState({ index: idx, openEdit: false });
                   }
                 }}
-                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-none transition-colors duration-150 cursor-pointer text-left"
+                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-none transition-colors duration-150 cursor-pointer text-left pt-7 pb-6 px-1.5"
               >
                 <div
-                  className={`w-full h-full transition-opacity duration-250 ${
+                  className={`w-full h-full rounded-[10px] overflow-hidden transition-opacity duration-250 ${
                     isPageConverting ? "opacity-0" : "opacity-100"
                   }`}
                 >
@@ -1387,8 +1391,8 @@ export default function StudyPageViewer({
                   )}
                 </div>
 
-                {/* Per-page Crisp Dot-Grid Loader during AI Typed conversion (Problem 1) */}
-                <PageParticleLoader active={isPageConverting} pageSeed={page.id} />
+                {/* Per-page Ordered Dot-Matrix Loader during AI Typed conversion (Task 1) */}
+                <AiTypingLoader active={isPageConverting} pageSeed={page.id} />
 
                 {/* Per-page OCR error overlay with Retry button */}
                 {pageError && !isPageConverting && (
@@ -1414,12 +1418,12 @@ export default function StudyPageViewer({
                   </div>
                 )}
 
-                {/* Round, neat, theme-aware page number badge */}
-                <span data-on-fill="true" className="absolute bottom-2 left-2 z-10 w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] border border-white/25 dark:border-white/15 text-[11px] font-semibold leading-none tabular-nums flex items-center justify-center shadow-xs">
+                {/* Plain muted page number (no circle, fill, border or shadow) */}
+                <span className="absolute bottom-1.5 left-2.5 z-10 text-[12px] font-semibold text-[var(--text-muted)] leading-none tabular-nums pointer-events-none select-none">
                   {idx + 1}
                 </span>
 
-                {/* Card Edit icon (opens page management options: crop, reorder, rotate, display mode, typed, delete) */}
+                {/* Plain Edit icon (no circle, fill or border; >=40x40 invisible tap area) */}
                 {!isPageConverting && !pageError && (
                   <button
                     type="button"
@@ -1428,9 +1432,9 @@ export default function StudyPageViewer({
                       e.stopPropagation();
                       setEditingOptionsPageId(page.id);
                     }}
-                    className="absolute top-2 right-2 z-10 w-7 h-7 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                    className="absolute top-0 right-0 z-10 w-10 h-10 flex items-start justify-end pt-2 pr-2.5 bg-transparent border-0 shadow-none text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
                   >
-                    <SquarePen className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    <SquarePen className="w-[18px] h-[18px]" strokeWidth={2} />
                   </button>
                 )}
               </motion.div>
@@ -1730,7 +1734,10 @@ export default function StudyPageViewer({
 
                   <button
                     type="button"
-                    onClick={() => void handleDeleteOptionPage(optPage.id)}
+                    onClick={() => {
+                      setEditingOptionsPageId(null);
+                      setDeleteConfirmPageId(optPage.id);
+                    }}
                     className="w-full flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-semibold text-[var(--danger)] bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -1908,49 +1915,39 @@ export default function StudyPageViewer({
           document.body
         )}
 
-      {/* ── DELETE NOTE CONFIRMATION DIALOG ────────────────────────────────── */}
-      {isDeleteNoteConfirmOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10001] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs"
-            style={{ paddingTop: "var(--page-safe-top)" }}
-            onClick={() => setIsDeleteNoteConfirmOpen(false)}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
-            >
-              <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-[var(--text)]">
-                  {isBn ? "নোট মুছবেন?" : "Delete note?"}
-                </h3>
-                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                  {isBn
-                    ? `"${note.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
-                    : `"${note.title}" and all its pages will be removed.`}
-                </p>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsDeleteNoteConfirmOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
-                >
-                  {isBn ? "বাতিল" : "Cancel"}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmDeleteNote}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--danger)] text-white cursor-pointer"
-                >
-                  {isBn ? "মুছুন" : "Delete"}
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* ── DELETE NOTE CONFIRMATION MODAL ─────────────────────────────────── */}
+      <ConfirmDeleteModal
+        isOpen={isDeleteNoteConfirmOpen}
+        onClose={() => setIsDeleteNoteConfirmOpen(false)}
+        onConfirm={handleConfirmDeleteNote}
+        title={isBn ? "নোট মুছবেন?" : "Delete note?"}
+        message={
+          isBn
+            ? `"${note.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
+            : `"${note.title}" and all its pages will be removed.`
+        }
+        confirmLabel={isBn ? "মুছুন" : "Delete"}
+        cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
+
+      {/* ── DELETE PAGE CONFIRMATION MODAL ─────────────────────────────────── */}
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteConfirmPageId)}
+        onClose={() => setDeleteConfirmPageId(null)}
+        onConfirm={() => {
+          const targetId = deleteConfirmPageId;
+          setDeleteConfirmPageId(null);
+          if (targetId) void handleDeleteOptionPage(targetId);
+        }}
+        title={isBn ? "পৃষ্ঠা মুছবেন?" : "Delete page?"}
+        message={
+          isBn
+            ? "এই পৃষ্ঠাটি ডকুমেন্ট থেকে সরিয়ে ফেলা হবে।"
+            : "This page will be removed from the document."
+        }
+        confirmLabel={isBn ? "মুছুন" : "Delete"}
+        cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
 
       {/* ── PART 8 ONE-TIME AI CONSENT SHEET ──────────────────────────────── */}
       {isConsentModalOpen &&
@@ -2013,8 +2010,8 @@ export default function StudyPageViewer({
             >
               {pdfModalState === "creating" ? (
                 <>
-                  <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] flex items-center justify-center">
-                    <Loader2 className="w-6 h-6 animate-spin text-[var(--secondary)]" />
+                  <div className="w-14 h-14 flex items-center justify-center">
+                    <Spinner size={48} label={isBn ? "PDF তৈরি হচ্ছে…" : "Creating PDF…"} />
                   </div>
                   <p className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "PDF তৈরি হচ্ছে…" : "Creating PDF…"}
@@ -2082,7 +2079,7 @@ export default function StudyPageViewer({
 
               {shareModalBusy ? (
                 <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-[var(--secondary)]" />
+                  <Spinner size={48} label={isBn ? "লিংক তৈরি হচ্ছে" : "Creating link"} />
                   <p className="text-xs font-medium text-[var(--text-muted)]">
                     {shareModalBusy === "public"
                       ? isBn

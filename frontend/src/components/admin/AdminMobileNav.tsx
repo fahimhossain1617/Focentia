@@ -8,8 +8,8 @@ import {
   Menu,
   X,
   ArrowLeft,
-  Loader2,
 } from "lucide-react";
+import Spinner from "@/components/ui/Spinner";
 import { ADMIN_NAV_ITEMS } from "./AdminSidebar";
 
 export function AdminMobileNav() {
@@ -103,7 +103,7 @@ export function AdminMobileNav() {
                     }`}
                   >
                     {isPending ? (
-                      <Loader2 size={17} className="animate-spin text-[var(--secondary-ink)] shrink-0" />
+                      <Spinner size={18} className="shrink-0" />
                     ) : (
                       <Icon size={17} className={isActive ? "text-[var(--secondary-ink)]" : "text-[var(--text-muted)]"} />
                     )}

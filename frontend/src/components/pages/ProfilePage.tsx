@@ -6,8 +6,9 @@ import { useAppContext } from "../../context/AppContext";
 import { useTranslation } from "../../hooks/useTranslation";
 import { 
   User as UserIcon, Mail, Phone, MapPin, Calendar, Camera, Trash2, 
-  CheckCircle2, Save, X, ArrowLeft, Pencil, ChevronRight, Monitor, UserPlus, Loader2
+  CheckCircle2, Save, X, ArrowLeft, Pencil, ChevronRight, Monitor, UserPlus
 } from "lucide-react";
+import Spinner from "../ui/Spinner";
 import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
 import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
@@ -430,7 +431,7 @@ export default function ProfilePage() {
                   disabled={isSaving}
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                  {isSaving ? <Spinner size={14} tone="current" /> : <Save size={13} />}
                   <span>{isSaving ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isBn ? "সংরক্ষণ করুন" : "Save")}</span>
                 </button>
               </div>
@@ -835,7 +836,7 @@ export default function ProfilePage() {
                 disabled={isSaving}
                 className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50"
               >
-                {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                {isSaving ? <Spinner size={14} tone="current" /> : <Save size={14} />}
                 <span>{isSaving ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isBn ? "পরিবর্তন সংরক্ষণ করুন" : "Save Changes")}</span>
               </button>
             </div>

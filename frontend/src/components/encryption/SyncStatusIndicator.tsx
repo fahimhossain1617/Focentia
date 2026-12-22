@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Cloud, CloudCheck, CloudOff, RefreshCw, Lock, AlertCircle, HardDrive } from "lucide-react";
+import { Cloud, CloudCheck, CloudOff, Lock, AlertCircle, HardDrive } from "lucide-react";
+import Spinner from "../ui/Spinner";
 import { type SyncStatus } from "../../lib/sync";
 
 interface SyncStatusIndicatorProps {
@@ -25,7 +26,7 @@ export default function SyncStatusIndicator({
     switch (status) {
       case "syncing":
         return {
-          icon: <RefreshCw size={12} className="animate-spin text-[var(--secondary-ink)]" />,
+          icon: <Spinner size={14} />,
           label: isBn ? "সিঙ্ক হচ্ছে..." : "Syncing...",
           color: "text-[var(--secondary-ink)] bg-[var(--secondary-soft)] border-[var(--border)]",
         };

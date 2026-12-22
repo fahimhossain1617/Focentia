@@ -24,11 +24,57 @@ export const formatBytes = (bytes?: number) => {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 };
 
+export function serializeNoteBlocksToPlainText(blocks: NoteBlock[]): string {
+  if (!Array.isArray(blocks) || blocks.length === 0) return "";
+  const lines: string[] = [];
+  let listCounter = 0;
+
+  for (const block of blocks) {
+    if (!block || block.type === "image") continue;
+    const raw = typeof block.content === "string" ? block.content.replace(/\u200B/g, "") : "";
+    const trimmed = raw.trim();
+
+    if (block.type === "numbered") {
+      listCounter += 1;
+      if (trimmed) lines.push(`${listCounter}. ${trimmed}`);
+      continue;
+    } else {
+      listCounter = 0;
+    }
+
+    if (block.type === "file") {
+      if (block.fileName?.trim()) lines.push(block.fileName.trim());
+      continue;
+    }
+
+    if (block.type === "link") {
+      const linkLine = [trimmed, block.url?.trim()].filter(Boolean).join(" — ");
+      if (linkLine) lines.push(linkLine);
+      continue;
+    }
+
+    if (!trimmed) continue;
+
+    if (block.type === "bullet") {
+      lines.push(`• ${trimmed}`);
+    } else if (block.type === "todo") {
+      lines.push(`${block.isCompleted ? "[x]" : "[ ]"} ${trimmed}`);
+    } else if (block.type === "code") {
+      lines.push(raw.replace(/\u200B/g, ""));
+    } else {
+      lines.push(trimmed);
+    }
+  }
+
+  return lines.join("\n");
+}
+
 interface BlockEditorProps {
   blocks: NoteBlock[];
   onChange: (blocks: NoteBlock[]) => void;
   onDirty: () => void;
   readOnly?: boolean;
+  selectAllSignal?: number;
   onTriggerImageUpload?: (targetBlockId?: string) => void;
   onTriggerFileUpload?: (targetBlockId?: string) => void;
   onTriggerLinkModal?: (targetBlockId?: string) => void;
@@ -87,6 +133,7 @@ export default function BlockEditor({
   onChange,
   onDirty,
   readOnly = false,
+  selectAllSignal = 0,
   onTriggerImageUpload,
   onTriggerFileUpload,
   onTriggerLinkModal,
@@ -97,6 +144,68 @@ export default function BlockEditor({
   const [activeBlockIndex, setActiveBlockIndex] = useState<number | null>(null);
   const [menu, setMenu] = useState({ visible: false, index: -1, query: "", selected: 0 });
   const [colorToolbar, setColorToolbar] = useState<{ visible: boolean; index: number }>({ visible: false, index: -1 });
+  const [selectedRange, setSelectedRange] = useState<{ start: number; end: number } | null>(null);
+  const dragAnchorIndexRef = useRef<number | null>(null);
+  const isDraggingBlocksRef = useRef(false);
+
+  const selectedPlainText = useMemo(() => {
+    if (!selectedRange || blocks.length === 0) return "";
+    const s = Math.max(0, Math.min(selectedRange.start, selectedRange.end));
+    const e = Math.min(blocks.length - 1, Math.max(selectedRange.start, selectedRange.end));
+    return serializeNoteBlocksToPlainText(blocks.slice(s, e + 1));
+  }, [selectedRange, blocks]);
+
+  useEffect(() => {
+    if (selectAllSignal > 0 && blocks.length > 0) {
+      setSelectedRange({ start: 0, end: blocks.length - 1 });
+      if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }
+  }, [selectAllSignal, blocks.length]);
+
+  useEffect(() => {
+    if (!selectedRange) return;
+    const handleDocCopy = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inTitle = target?.classList?.contains("note-editor-title");
+      if (inTitle) return;
+      if (!selectedPlainText) return;
+      e.preventDefault();
+      e.clipboardData?.setData("text/plain", selectedPlainText);
+    };
+    const handleDocKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedRange(null);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        const target = e.target as HTMLElement | null;
+        if (target?.classList?.contains("note-editor-title")) return;
+        e.preventDefault();
+        if (blocks.length > 0) {
+          setSelectedRange({ start: 0, end: blocks.length - 1 });
+        }
+      }
+    };
+    document.addEventListener("copy", handleDocCopy);
+    document.addEventListener("keydown", handleDocKey);
+    return () => {
+      document.removeEventListener("copy", handleDocCopy);
+      document.removeEventListener("keydown", handleDocKey);
+    };
+  }, [selectedRange, selectedPlainText, blocks.length]);
+
+  useEffect(() => {
+    const clearDrag = () => {
+      dragAnchorIndexRef.current = null;
+      isDraggingBlocksRef.current = false;
+    };
+    window.addEventListener("pointerup", clearDrag);
+    window.addEventListener("pointercancel", clearDrag);
+    return () => {
+      window.removeEventListener("pointerup", clearDrag);
+      window.removeEventListener("pointercancel", clearDrag);
+    };
+  }, []);
 
   const isChoosingRef = useRef(false);
 
@@ -522,6 +631,24 @@ export default function BlockEditor({
       (event.nativeEvent as any)?.key === "Delete";
 
     const target = event.currentTarget as HTMLTextAreaElement | HTMLInputElement;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+      const cleanVal = (target?.value || "").replace(/\u200B/g, "");
+      const hasStartOffset = target?.value?.startsWith("\u200B") ? 1 : 0;
+      const isSingleBlockAllSelected =
+        target &&
+        typeof target.selectionStart === "number" &&
+        typeof target.selectionEnd === "number" &&
+        target.selectionStart <= hasStartOffset &&
+        target.selectionEnd >= target.value.length;
+      if (cleanVal.length === 0 || isSingleBlockAllSelected) {
+        event.preventDefault();
+        if (blocks.length > 0) {
+          setSelectedRange({ start: 0, end: blocks.length - 1 });
+        }
+        return;
+      }
+    }
+
     const trimmed = (block.content || "").replace(/\u200B/g, "").trim();
     const isHashOnly = trimmed === "#";
     const isEmpty = !trimmed;
@@ -631,46 +758,80 @@ export default function BlockEditor({
     }
   };
 
-  return <div className="note-page-editor">
-    {blocks.map((block, index) => (
-      <EditorBlock
-        key={block.id}
-        index={index}
-        blocksCount={blocks.length}
-        isActive={activeBlockIndex === index}
-        readOnly={readOnly}
-        onActivate={() => setActiveBlockIndex(index)}
-        listNumber={listNumbers[index]}
-        block={block}
-        onInput={(e) => handleInput(e, index)}
-        onKeyDown={(e) => handleKeyDown(e, index)}
-        onBeforeInput={(e) => handleBeforeInput(e, index)}
-        onPaste={(e) => handlePaste(e, index)}
-        onToggle={() => !readOnly && update(index, { isCompleted: !block.isCompleted })}
-        onDelete={() => !readOnly && remove(index)}
-        onClearHash={() => {
-          setMenu((c) => ({ ...c, visible: false }));
-          update(index, { content: "" });
-        }}
-        onMergePrev={() => !readOnly && mergeWithPrev(index)}
-        onDuplicate={() => !readOnly && duplicate(index)}
-        onLanguage={(lang) => !readOnly && update(index, { language: lang })}
-        onColorToolbar={() => !readOnly && setColorToolbar({ visible: true, index })}
-        colorToolbarOpen={!readOnly && colorToolbar.visible && colorToolbar.index === index}
-        onCloseColorToolbar={() => setColorToolbar({ visible: false, index: -1 })}
-        onUpdateColor={(patch) => { if (!readOnly) { update(index, patch); onDirty(); } }}
-        onReplaceImage={!readOnly ? onReplaceImage : undefined}
-        onPreviewImage={onPreviewImage}
-        commandMenu={!readOnly && menu.visible && menu.index === index && visibleOptions.length > 0 ? (
-          <CommandMenu 
-            options={visibleOptions} 
-            selected={menu.selected} 
-            onChoose={choose} 
-            isOnline={isOnline}
+  return <div className="note-page-editor relative">
+    {blocks.map((block, index) => {
+      const isSelectedBlock =
+        selectedRange !== null &&
+        index >= Math.min(selectedRange.start, selectedRange.end) &&
+        index <= Math.max(selectedRange.start, selectedRange.end);
+      return (
+        <div
+          key={block.id}
+          data-block-index={index}
+          onPointerDown={() => {
+            dragAnchorIndexRef.current = index;
+            isDraggingBlocksRef.current = false;
+            if (selectedRange) {
+              setSelectedRange(null);
+            }
+          }}
+          onPointerEnter={(e) => {
+            if (
+              e.buttons === 1 &&
+              dragAnchorIndexRef.current !== null &&
+              dragAnchorIndexRef.current !== index
+            ) {
+              isDraggingBlocksRef.current = true;
+              if (typeof window !== "undefined") {
+                window.getSelection()?.removeAllRanges();
+              }
+              setSelectedRange({
+                start: Math.min(dragAnchorIndexRef.current, index),
+                end: Math.max(dragAnchorIndexRef.current, index),
+              });
+            }
+          }}
+          className={isSelectedBlock ? "rounded-xl bg-[var(--primary-soft)] ring-1 ring-[var(--secondary)]/35 transition-colors" : undefined}
+        >
+          <EditorBlock
+            index={index}
+            blocksCount={blocks.length}
+            isActive={activeBlockIndex === index}
+            readOnly={readOnly}
+            onActivate={() => setActiveBlockIndex(index)}
+            listNumber={listNumbers[index]}
+            block={block}
+            onInput={(e) => handleInput(e, index)}
+            onKeyDown={(e) => handleKeyDown(e, index)}
+            onBeforeInput={(e) => handleBeforeInput(e, index)}
+            onPaste={(e) => handlePaste(e, index)}
+            onToggle={() => !readOnly && update(index, { isCompleted: !block.isCompleted })}
+            onDelete={() => !readOnly && remove(index)}
+            onClearHash={() => {
+              setMenu((c) => ({ ...c, visible: false }));
+              update(index, { content: "" });
+            }}
+            onMergePrev={() => !readOnly && mergeWithPrev(index)}
+            onDuplicate={() => !readOnly && duplicate(index)}
+            onLanguage={(lang) => !readOnly && update(index, { language: lang })}
+            onColorToolbar={() => !readOnly && setColorToolbar({ visible: true, index })}
+            colorToolbarOpen={!readOnly && colorToolbar.visible && colorToolbar.index === index}
+            onCloseColorToolbar={() => setColorToolbar({ visible: false, index: -1 })}
+            onUpdateColor={(patch) => { if (!readOnly) { update(index, patch); onDirty(); } }}
+            onReplaceImage={!readOnly ? onReplaceImage : undefined}
+            onPreviewImage={onPreviewImage}
+            commandMenu={!readOnly && menu.visible && menu.index === index && visibleOptions.length > 0 ? (
+              <CommandMenu 
+                options={visibleOptions} 
+                selected={menu.selected} 
+                onChoose={choose} 
+                isOnline={isOnline}
+              />
+            ) : null}
           />
-        ) : null}
-      />
-    ))}
+        </div>
+      );
+    })}
     {!readOnly && (
       <div
         className="note-editor-bottom-spacer mt-4 pb-32 cursor-text min-h-[150px]"

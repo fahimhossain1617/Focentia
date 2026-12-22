@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import { Mic, Square, Languages } from 'lucide-react';
 import { useVoiceInput, type VoiceState } from '@/hooks/useVoiceInput';
+import Spinner from '@/components/ui/Spinner';
 import { getVoiceLangLabel } from '@/services/voice/voiceLang';
 import VoiceWaveform from '@/components/voice/VoiceWaveform';
 import VoiceStatusStrip from '@/components/voice/VoiceStatusStrip';
@@ -201,26 +202,7 @@ export default function VoiceInput({
             aria-label={isTranscribing ? 'Transcribing' : isListening ? 'Stop voice input' : 'Start voice input'}
           >
             {isTranscribing ? (
-              <svg
-                className="w-[18px] h-[18px] animate-spin"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="12"
-                  cy="12"
-                  r="9"
-                  stroke="rgba(255, 255, 255, 0.28)"
-                  strokeWidth="2.8"
-                />
-                <path
-                  d="M12 3a9 9 0 0 1 9 9"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Spinner size={20} tone="current" label="Transcribing" />
             ) : isListening ? (
               <Square size={13} fill="currentColor" />
             ) : (

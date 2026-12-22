@@ -15,11 +15,9 @@
 /* Dark Theme Paper (Default) */
 .diary-notebook-paper {
   background-color: var(--surface-muted);
-  background-image: 
+  background-image:
     /* Subtle vertical left margin line */
-    linear-gradient(to right, transparent 48px, rgba(138, 174, 224, 0.2) 48px, rgba(138, 174, 224, 0.2) 49px, transparent 49px),
-    /* Horizontal notebook ruled lines */
-    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(138, 174, 224, 0.1) 31px, rgba(138, 174, 224, 0.1) 32px);
+    linear-gradient(to right, transparent 48px, rgba(138, 174, 224, 0.2) 48px, rgba(138, 174, 224, 0.2) 49px, transparent 49px);
   background-attachment: local;
   border: 1px solid var(--border);
   box-shadow: none !important;
@@ -28,14 +26,33 @@
 /* Light Theme Paper */
 :root[data-theme="light"] .diary-notebook-paper {
   background-color: var(--surface) !important;
-  background-image: 
+  background-image:
     /* Subtle vertical left margin line */
-    linear-gradient(to right, transparent 48px, rgba(217, 92, 104, 0.24) 48px, rgba(217, 92, 104, 0.24) 49px, transparent 49px),
-    /* Subtle horizontal notebook ruled lines */
-    repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(82, 98, 122, 0.12) 31px, rgba(82, 98, 122, 0.12) 32px) !important;
+    linear-gradient(to right, transparent 48px, rgba(217, 92, 104, 0.24) 48px, rgba(217, 92, 104, 0.24) 49px, transparent 49px) !important;
   background-attachment: local;
   border-color: var(--border) !important;
   box-shadow: none !important;
+}
+
+/* Ruled Text Surface (applied directly to text container so every row aligns pixel-for-pixel) */
+.diary-ruled-surface {
+  --diary-row: 30px;
+  --diary-rule-color: rgba(138, 174, 224, 0.14);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--diary-row) - 1px),
+    var(--diary-rule-color) calc(var(--diary-row) - 1px),
+    var(--diary-rule-color) var(--diary-row)
+  );
+  background-origin: content-box;
+  background-attachment: local;
+  line-height: var(--diary-row) !important;
+}
+
+:root[data-theme="light"] .diary-ruled-surface,
+.light .diary-ruled-surface {
+  --diary-rule-color: rgba(82, 98, 122, 0.14);
 }
 
 /* Ruled Writing Textarea */
@@ -44,7 +61,8 @@ textarea.diary-lined-textarea,
 html:not([data-theme="light"]):not(.light) textarea.diary-lined-textarea,
 html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 :root[data-theme="light"] textarea.diary-lined-textarea {
-  line-height: 32px !important;
+  --diary-row: 30px;
+  line-height: var(--diary-row) !important;
   font-size: 16px;
   background: transparent !important;
   background-color: transparent !important;
@@ -55,29 +73,30 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   resize: none;
   width: 100%;
   color: var(--text);
-  padding: 10px 0 24px 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
   box-sizing: border-box;
 }
 
-/* Typography styles - True English & Bengali multi-script typography */
+/* Typography styles - True English & Bengali multi-script typography (strict integer px) */
 .diary-font-clean {
   font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif !important;
   font-size: 16px !important;
-  line-height: 32px !important;
+  line-height: 30px !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-classic {
   font-family: 'Lora', 'Noto Serif Bengali', Georgia, Cambria, 'Times New Roman', serif !important;
-  font-size: 16.5px !important;
-  line-height: 32px !important;
+  font-size: 16px !important;
+  line-height: 30px !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-handwritten {
   font-family: 'Caveat', 'Atma', cursive !important;
-  font-size: 19px !important;
-  line-height: 32px !important;
+  font-size: 18px !important;
+  line-height: 30px !important;
   letter-spacing: 0 !important;
 }
 
@@ -125,15 +144,12 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 /* Responsive adjustment for small devices */
 @media (max-width: 640px) {
   .diary-notebook-paper {
-    background-image: 
-      /* No vertical margin line on tight mobile screens for more writing area */
-      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(138, 174, 224, 0.1) 31px, rgba(138, 174, 224, 0.1) 32px);
+    background-image: none;
     border-radius: 14px;
   }
   
   :root[data-theme="light"] .diary-notebook-paper {
-    background-image: 
-      repeating-linear-gradient(to bottom, transparent, transparent 31px, rgba(82, 98, 122, 0.12) 31px, rgba(82, 98, 122, 0.12) 32px) !important;
+    background-image: none !important;
   }
   
   .diary-spine-binding {

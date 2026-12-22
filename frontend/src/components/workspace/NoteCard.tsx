@@ -4,7 +4,7 @@ import React from "react";
 import type { Note } from "../../types";
 import { useAppContext } from "../../context/AppContext";
 import "./notecard.css";
-import { CalendarDays, CheckCircle2, Circle } from "lucide-react";
+import { CalendarDays, CheckCircle2, Circle, Trash2 } from "lucide-react";
 
 interface NoteCardProps { 
   note: Note; 
@@ -13,7 +13,7 @@ interface NoteCardProps {
   onToggleDashboard?: (note: Note) => void;
 }
 
-export default function NoteCard({ note, onEdit, onToggleDashboard }: NoteCardProps) {
+export default function NoteCard({ note, onEdit, onDelete, onToggleDashboard }: NoteCardProps) {
   const { state } = useAppContext();
   const isBn = state?.lang === 'bn';
   const isPinnedToDashboard = Boolean(note.showOnDashboard);
@@ -126,12 +126,24 @@ export default function NoteCard({ note, onEdit, onToggleDashboard }: NoteCardPr
               )}
             </div>
 
-            {/* Bottom Row: Pure Clean Date */}
-            <div className="folder-card__bottom-row">
+            {/* Bottom Row: Date + Subtle Delete */}
+            <div className="folder-card__bottom-row flex items-center justify-between gap-2">
               <div className="folder-card__date">
                 <CalendarDays size={11} className="shrink-0 opacity-70" />
                 <span>{formattedDate}</span>
               </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(note.id);
+                }}
+                aria-label={isBn ? "নোট মুছুন" : "Delete note"}
+                title={isBn ? "নোট মুছুন" : "Delete note"}
+                className="w-10 h-10 -mr-2.5 -my-2.5 flex items-center justify-center rounded-full text-[var(--text-muted)] opacity-60 hover:opacity-100 hover:text-[var(--danger)] transition-colors cursor-pointer shrink-0"
+              >
+                <Trash2 size={16} strokeWidth={1.9} />
+              </button>
             </div>
           </div>
         </div>

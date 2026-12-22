@@ -156,7 +156,7 @@
   right: 0;
   bottom: 0;
   border-radius: 26px;
-  padding: 14px 12px;
+  padding: 16px 14px;
   background: var(--nav-surface);
   border: 1px solid var(--nav-border);
   box-shadow: var(--nav-panel-shadow);
@@ -210,17 +210,25 @@
   align-items: center;
   justify-content: center;
   background: var(--nav-tile-well-bg);
+  border: 1.5px solid rgba(138, 174, 224, 0.32);
+  border: 1.5px solid color-mix(in srgb, var(--secondary) 32%, transparent);
   color: var(--nav-tile-icon);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
-.tileButton:hover .tileIconWell,
+@media (hover: hover) and (pointer: fine) {
+  .tileButton:hover .tileIconWell {
+    background: var(--nav-tile-well-hover);
+  }
+}
+
 .tileButton:active .tileIconWell {
   background: var(--nav-tile-well-hover);
 }
 
 .tileIconWellActive {
   background: var(--nav-tile-well-active) !important;
+  border-color: var(--nav-tile-well-active) !important;
   color: var(--nav-tile-icon-active) !important;
 }
 

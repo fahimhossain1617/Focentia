@@ -8,6 +8,7 @@ import { useTranslation } from "../../hooks/useTranslation";
 import VoiceInput, { type VoiceFeedbackSnapshot } from "./VoiceInput";
 import ThoughtPaperCard from "./ThoughtPaperCard";
 import VoiceWaveform from "../voice/VoiceWaveform";
+import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 
 interface MindHomeProps {
   navigate: (view: string) => void;
@@ -15,9 +16,10 @@ interface MindHomeProps {
 }
 
 export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps) {
-  const { state, addMindItem, showToast } = useAppContext();
+  const { state, addMindItem, deleteMindItem, showToast } = useAppContext();
   const { requireAuth } = useAuth();
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
@@ -281,6 +283,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                 item={item}
                 index={index}
                 onOpenDetail={() => openDetail(item.id)}
+                onDelete={(id) => setDeleteTargetId(id)}
               />
             ))}
           </div>
@@ -303,6 +306,26 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
           </button>
         )}
       </section>
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={() => {
+          if (deleteTargetId) {
+            deleteMindItem(deleteTargetId);
+            showToast(t.myMind.toastThoughtDeleted || (lang === "bn" ? "চিন্তা মুছে ফেলা হয়েছে" : "Thought deleted"), "success");
+          }
+          setDeleteTargetId(null);
+        }}
+        title={lang === "bn" ? "চিন্তাটি মুছে ফেলতে চান?" : "Delete this thought?"}
+        message={
+          lang === "bn"
+            ? "আপনি কি নিশ্চিত যে এই চিন্তাটি মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।"
+            : "Are you sure you want to delete this thought? This action cannot be undone."
+        }
+        confirmLabel={lang === "bn" ? "মুছুন" : "Delete"}
+        cancelLabel={lang === "bn" ? "বাতিল" : "Cancel"}
+      />
     </div>
   );
 }

@@ -6,12 +6,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
-  Loader2,
   Plus,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
+import Spinner from "../../components/ui/Spinner";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { requestDiagramRedraw } from "./studyPagesOcrClient";
 import type { StudyTypedBlock, StudyTypedBlockType } from "./types";
@@ -165,7 +165,7 @@ export default function TypedBlocksEditorModal({
           onClick={handleSave}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-50 cursor-pointer"
         >
-          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+          {saving ? <Spinner size={20} tone="current" /> : <Check className="w-3.5 h-3.5" />}
           <span>{isBn ? "সেভ করুন" : "Save"}</span>
         </button>
       </div>
@@ -241,7 +241,7 @@ export default function TypedBlocksEditorModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] hover:bg-[var(--primary-soft)] disabled:opacity-50 cursor-pointer"
                     >
                       {redrawBusyId === block.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Spinner size={20} />
                       ) : (
                         <Sparkles className="w-3.5 h-3.5" />
                       )}

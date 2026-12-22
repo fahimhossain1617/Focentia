@@ -11,8 +11,9 @@ import {
   Camera, Trash2, Eye, EyeOff, Upload,
   Mail, Phone, Calendar, Globe, MapPin, Edit3, X, AlertTriangle, Sparkles,
   Key, RefreshCw, Copy, CheckCircle2, Cloud,
-  Monitor, UserPlus, Loader2, Pencil, Save
+  Monitor, UserPlus, Pencil, Save
 } from "lucide-react";
+import Spinner from "../ui/Spinner";
 
 // Custom SVG matching the Gender symbol (⚧ / Venus-Mars combination) from user mockup
 function GenderIcon({ className }: { className?: string }) {
@@ -1119,7 +1120,7 @@ export default function SettingsPage() {
             />
 
             {/* Profile Header */}
-            <div className="pb-8 border-b border-[var(--border)]">
+            <div className="pb-8 border-b-[1.5px] border-[var(--border)]">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
                 {/* Circular Avatar with Camera Button */}
                 <div className="relative shrink-0">
@@ -1193,7 +1194,7 @@ export default function SettingsPage() {
 
             {/* Personal Information */}
             <div className="pt-2">
-              <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-[var(--border)]">
+              <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b-[1.5px] border-[var(--border)]">
                 <div className="min-w-0 flex-1">
                   <h3 className="text-sm sm:text-base font-semibold text-[var(--text)] tracking-tight break-words">
                     {isBn ? "ব্যক্তিগত তথ্য" : "Personal Information"}
@@ -1218,7 +1219,7 @@ export default function SettingsPage() {
                       disabled={isSavingProfile}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
-                      {isSavingProfile ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
+                      {isSavingProfile ? <Spinner size={14} tone="current" /> : <Save size={13} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
                     </button>
                   </div>
@@ -1610,7 +1611,7 @@ export default function SettingsPage() {
                       disabled={isSavingProfile}
                       className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
-                      {isSavingProfile ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                      {isSavingProfile ? <Spinner size={14} tone="current" /> : <Save size={14} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
                     </button>
                   </div>
@@ -1931,7 +1932,7 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             {/* Header with Central Master Toggle Switch */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b-[1.5px] border-[var(--border)]">
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)] tracking-tight">
                   {t.settings.notifications.title}
@@ -2445,7 +2446,7 @@ export default function SettingsPage() {
                     onClick={() => void checkForUpdate(true)}
                     className="btn-secondary min-h-[40px] px-4 text-xs font-semibold flex items-center gap-2 disabled:opacity-60"
                   >
-                    <RefreshCw size={14} className={isCheckingUpdate ? "animate-spin" : ""} />
+                    {isCheckingUpdate ? <Spinner size={14} /> : <RefreshCw size={14} />}
                     <span>
                       {isCheckingUpdate
                         ? (isBn ? "আপডেট যাচাই হচ্ছে..." : "Checking for updates...")
@@ -2928,7 +2929,7 @@ export default function SettingsPage() {
             </div>
 
             {/* Cloud Sync Status & Information */}
-            <div className="space-y-4 pb-6 border-b border-[var(--border)]">
+            <div className="space-y-4 pb-6 border-b-[1.5px] border-[var(--border)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="p-2 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
@@ -2982,7 +2983,7 @@ export default function SettingsPage() {
                   disabled={isSyncingNow}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw size={13} className={isSyncingNow ? "animate-spin" : ""} />
+                  {isSyncingNow ? <Spinner size={14} tone="current" /> : <RefreshCw size={13} />}
                   <span>{isSyncingNow ? (isBn ? "সিঙ্ক হচ্ছে..." : "Syncing...") : (isBn ? "এখনই সিঙ্ক করুন" : "Sync Now")}</span>
                 </button>
               </div>
@@ -3021,7 +3022,7 @@ export default function SettingsPage() {
 
             <div className="space-y-6 max-w-2xl pt-2">
               {/* Allow AI Improvement Toggle */}
-              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--border)]">
+              <div className="flex items-start justify-between gap-4 pb-6 border-b-[1.5px] border-[var(--border)]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[var(--secondary-ink)]" />
@@ -3053,7 +3054,7 @@ export default function SettingsPage() {
               </div>
 
               {/* Study Pages AI Typed Version Consent (Revokable per Part 8) */}
-              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--border)]">
+              <div className="flex items-start justify-between gap-4 pb-6 border-b-[1.5px] border-[var(--border)]">
                 <div className="space-y-1">
                   <h3 className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "PDF টাইপড ভার্সন (AI) অনুমতি" : "PDF Typed Version (AI) Permission"}
@@ -3391,7 +3392,7 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-6 pt-2 max-w-2xl">
-              <div className="space-y-2.5 pb-5 border-b border-[var(--border)]">
+              <div className="space-y-2.5 pb-5 border-b-[1.5px] border-[var(--border)]">
                 <h3 className="text-sm font-semibold text-[var(--danger)]">
                   {t.settings.privacy.deleteAccount.modalWarning}
                 </h3>
@@ -3466,7 +3467,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="border-t border-[var(--border)] pt-5 space-y-4">
+              <div className="border-t-[1.5px] border-[var(--border)] pt-5 space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                     {t.settings.privacy.deleteAccount.typePrompt}
@@ -3628,7 +3629,7 @@ export default function SettingsPage() {
           }`}
         >
           {/* Top Profile Area in Left Panel */}
-          <div className="flex items-center justify-between gap-3 pb-5 mb-2 border-b border-[var(--border)]">
+          <div className="flex items-center justify-between gap-3 pb-5 mb-2 border-b-[1.5px] border-[var(--border)]">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[var(--border)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center font-bold text-sm">
                 {avatarUrl ? (
@@ -3666,7 +3667,7 @@ export default function SettingsPage() {
               return (
                 <div key={group.id} className="space-y-2">
                   {groupIdx > 0 && (
-                    <div className="border-t border-[var(--border)] pb-2" />
+                    <div className="border-t-[1.5px] border-[var(--border)] pb-2" />
                   )}
 
                   {/* Fixed Group Header (Prominent, fixed title, no accordion chevron icon) */}

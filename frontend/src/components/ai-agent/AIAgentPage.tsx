@@ -27,6 +27,8 @@ import {
   Languages
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
+import Spinner from "@/components/ui/Spinner";
+import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import { useAuth } from "@/context/AuthContext";
 import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
 import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
@@ -88,6 +90,7 @@ export function AIAgentPage() {
   const [language, setLanguage] = useState<AIAgentLanguage>(() => (state?.lang === "bn" ? "bn" : "en"));
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ type: "single"; id: string; title: string } | { type: "all" } | null>(null);
   const [moodMenuOpen, setMoodMenuOpen] = useState(false);
 
   // Keep chat language in sync whenever global Settings language changes
@@ -1487,7 +1490,7 @@ export function AIAgentPage() {
           {/* 3-Dot Button */}
           <button
             type="button"
-            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "!bg-[var(--primary-soft)] !text-[var(--secondary-ink)]" : ""}`}
+            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "bg-[var(--surface-muted)]" : ""}`}
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Chat history"
             aria-haspopup="true"
@@ -1510,8 +1513,8 @@ export function AIAgentPage() {
                       type="button"
                       className={styles.clearAllBtn}
                       onClick={() => {
-                        clearAllSessions();
-                        showToast(isSystemBn ? "সকল হিস্ট্রি মুছে ফেলা হয়েছে" : "All chat history cleared", "info");
+                        setMenuOpen(false);
+                        setDeleteConfirm({ type: "all" });
                       }}
                     >
                       <Trash2 size={11} />
@@ -1563,8 +1566,12 @@ export function AIAgentPage() {
                         className={styles.sessionItemDelete}
                         onClick={(e) => {
                           e.stopPropagation();
-                          removeSession(s.id);
-                          showToast(isSystemBn ? "চ্যাট মুছে ফেলা হয়েছে" : "Chat deleted", "info");
+                          setMenuOpen(false);
+                          setDeleteConfirm({
+                            type: "single",
+                            id: s.id,
+                            title: s.title || (isSystemBn ? "নতুন আলাপ" : "New Chat"),
+                          });
                         }}
                         title="Delete chat"
                         aria-label="Delete chat"
@@ -1979,26 +1986,7 @@ export function AIAgentPage() {
                     }
                   >
                     {isVoiceTranscribing ? (
-                      <svg
-                        className="w-[18px] h-[18px] animate-spin"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <circle
-                          cx="12"
-                          cy="12"
-                          r="9"
-                          stroke="rgba(255, 255, 255, 0.28)"
-                          strokeWidth="2.8"
-                        />
-                        <path
-                          d="M12 3a9 9 0 0 1 9 9"
-                          stroke="#FFFFFF"
-                          strokeWidth="2.8"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <Spinner size={20} tone="current" label="Transcribing" />
                     ) : isVoiceListening ? (
                       <Square size={13} fill="currentColor" />
                     ) : (
@@ -2047,6 +2035,37 @@ export function AIAgentPage() {
           userId={user?.id}
           lang={isSystemBn ? "bn" : "en"}
           onClose={() => setIsConsentOpen(false)}
+        />
+
+        <ConfirmDeleteModal
+          isOpen={Boolean(deleteConfirm)}
+          onClose={() => setDeleteConfirm(null)}
+          onConfirm={() => {
+            if (deleteConfirm?.type === "all") {
+              clearAllSessions();
+              showToast(isSystemBn ? "সকল হিস্ট্রি মুছে ফেলা হয়েছে" : "All chat history cleared", "info");
+            } else if (deleteConfirm?.type === "single") {
+              removeSession(deleteConfirm.id);
+              showToast(isSystemBn ? "চ্যাট মুছে ফেলা হয়েছে" : "Chat deleted", "info");
+            }
+            setDeleteConfirm(null);
+          }}
+          title={
+            deleteConfirm?.type === "all"
+              ? (isSystemBn ? "সব চ্যাট মুছে ফেলবেন?" : "Clear All Chats?")
+              : (isSystemBn ? "চ্যাটটি মুছে ফেলবেন?" : "Delete Chat?")
+          }
+          message={
+            deleteConfirm?.type === "all"
+              ? (isSystemBn
+                  ? "আপনার সমস্ত সংরক্ষিত চ্যাট হিস্ট্রি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?"
+                  : "All saved chat history will be permanently deleted. Are you sure?")
+              : (isSystemBn
+                  ? `"${deleteConfirm?.title || "নতুন আলাপ"}" চ্যাটটি স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`
+                  : `This will permanently delete "${deleteConfirm?.title || "New Chat"}".`)
+          }
+          confirmLabel={isSystemBn ? "মুছুন" : "Delete"}
+          cancelLabel={isSystemBn ? "বাতিল" : "Cancel"}
         />
       </div>
     </section>

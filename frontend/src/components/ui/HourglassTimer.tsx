@@ -1,12 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { RealisticHourglass } from "./RealisticHourglass";
+import type { FocusTimingMeta } from "../../hooks/useFocusTimer";
 
 interface HourglassTimerProps {
   progress: number; // 0 to 1
   display: string; // e.g. "14:56"
   isRunning: boolean;
+  timingMeta?: FocusTimingMeta | null;
   size?: number; // default 210
   color?: string; // default var(--secondary)
   trackColor?: string; // default var(--secondary-soft)
@@ -16,6 +18,7 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
   progress,
   display,
   isRunning,
+  timingMeta,
   size = 210,
   color = "var(--secondary)",
   trackColor = "var(--secondary-soft)",
@@ -24,8 +27,52 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   // Clamped progress between 0 and 1
-  const safeProgress = Math.min(1, Math.max(0, progress));
+  const safeProgress = Math.min(
+    1,
+    Math.max(
+      0,
+      !isRunning && timingMeta && timingMeta.pausedProgress > 0
+        ? timingMeta.pausedProgress
+        : progress
+    )
+  );
   const dashOffset = circumference * (1 - safeProgress);
+  const progressCircleRef = useRef<SVGCircleElement | null>(null);
+
+  useEffect(() => {
+    const circle = progressCircleRef.current;
+    if (!circle) return;
+
+    if (
+      !isRunning ||
+      !timingMeta ||
+      timingMeta.endAtMs <= 0 ||
+      timingMeta.durationMs <= 0
+    ) {
+      circle.style.strokeDashoffset = String(circumference * (1 - safeProgress));
+      return;
+    }
+
+    let rafId = 0;
+    const updateFrame = () => {
+      const remainingMs = Math.max(0, timingMeta.endAtMs - Date.now());
+      const frameProgress = Math.min(
+        1,
+        Math.max(0, 1 - remainingMs / timingMeta.durationMs)
+      );
+      circle.style.strokeDashoffset = String(circumference * (1 - frameProgress));
+      if (remainingMs > 0) {
+        rafId = window.requestAnimationFrame(updateFrame);
+      }
+    };
+
+    updateFrame();
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [isRunning, timingMeta, circumference, safeProgress]);
 
   const innerDiscSize = size - strokeWidth * 2 - 12;
 
@@ -55,6 +102,7 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
 
           {/* Active Progress Ring */}
           <circle
+            ref={progressCircleRef}
             cx={size / 2}
             cy={size / 2}
             r={radius}
@@ -65,7 +113,7 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
             style={{
-              transition: isRunning ? "stroke-dashoffset 0.8s linear" : "none",
+              transition: "none",
             }}
           />
         </svg>

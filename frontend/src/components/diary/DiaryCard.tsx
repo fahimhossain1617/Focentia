@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Calendar, Bookmark } from "lucide-react";
+import { Calendar, Bookmark, Trash2 } from "lucide-react";
 import { DiaryTopic } from "../../types";
 import { 
   getDiaryTheme, 
@@ -22,7 +22,9 @@ export default function DiaryCard({
   topic,
   index,
   onOpen,
+  onDelete,
   onToggleBookmark,
+  lang = "en",
 }: DiaryCardProps) {
   const theme = getDiaryTheme(topic, index);
   const dateStr = formatCardDateChip(topic.createdAt || topic.updatedAt);
@@ -187,8 +189,8 @@ export default function DiaryCard({
             )}
           </div>
 
-          {/* Bottom Row: Compact Date at Bottom Left */}
-          <div className="relative z-10 flex items-center justify-start w-full pl-2 sm:pl-2.5 pt-2 select-none">
+          {/* Bottom Row: Compact Date at Bottom Left + Subtle Delete at Bottom Right */}
+          <div className="relative z-10 flex items-center justify-between w-full pl-2 sm:pl-2.5 pt-2 select-none">
             <div 
               className="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium tracking-tight opacity-75"
               style={{
@@ -198,6 +200,21 @@ export default function DiaryCard({
               <Calendar size={11} className="opacity-80 shrink-0" />
               <span>{dateStr}</span>
             </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(topic.id);
+              }}
+              aria-label={lang === "bn" ? "ডায়েরি মুছুন" : "Delete diary"}
+              title={lang === "bn" ? "ডায়েরি মুছুন" : "Delete diary"}
+              className="w-10 h-10 -mr-2.5 -my-2 flex items-center justify-center rounded-full transition-colors opacity-65 hover:opacity-100 hover:text-[var(--danger)] cursor-pointer shrink-0"
+              style={{
+                color: theme.isLightCover ? "#475569" : "rgba(255, 255, 255, 0.85)",
+              }}
+            >
+              <Trash2 size={16} strokeWidth={1.9} />
+            </button>
           </div>
         </div>
       </div>

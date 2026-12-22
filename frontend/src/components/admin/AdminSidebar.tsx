@@ -25,8 +25,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Loader2,
 } from "lucide-react";
+import Spinner from "@/components/ui/Spinner";
 
 export interface AdminNavItem {
   id: string;
@@ -143,7 +143,7 @@ export function AdminSidebar({
               title={isCollapsed ? item.label : undefined}
             >
               {isPending ? (
-                <Loader2 size={18} className="shrink-0 animate-spin text-[var(--secondary-ink)]" />
+                <Spinner size={18} className="shrink-0" />
               ) : (
                 <Icon
                   size={18}

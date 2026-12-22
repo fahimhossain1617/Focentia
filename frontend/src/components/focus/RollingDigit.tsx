@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 
 interface RollingDigitProps {
   value: string | number;
-  size?: "sm" | "md" | "lg" | "xl" | "fullscreen";
+  size?: "sm" | "md" | "lg" | "xl" | "fullscreen" | "stopwatch";
 }
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -22,6 +22,10 @@ const SIZE_CONFIGS = {
   lg: {
     box: "w-11 h-16 sm:w-14 sm:h-20 md:w-18 md:h-26 lg:w-20 lg:h-28 rounded-xl sm:rounded-2xl text-3xl sm:text-5xl md:text-6xl lg:text-7xl",
     digitH: "h-16 sm:h-20 md:h-26 lg:h-28",
+  },
+  stopwatch: {
+    box: "w-[clamp(66px,min(21vw,13dvh),92px)] h-[clamp(72px,min(23vw,15dvh),96px)] rounded-2xl text-[clamp(2.15rem,min(10vw,6.2dvh),3.1rem)] md:w-18 md:h-26 lg:w-20 lg:h-28 md:rounded-2xl md:text-6xl lg:text-7xl",
+    digitH: "h-[clamp(72px,min(23vw,15dvh),96px)] md:h-26 lg:h-28",
   },
   xl: {
     box: "w-12 h-18 sm:w-16 sm:h-24 md:w-20 md:h-30 lg:w-24 lg:h-36 rounded-2xl text-4xl sm:text-6xl md:text-7xl lg:text-8xl",

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Loader2, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
+import Spinner from "../../components/ui/Spinner";
 import { decryptShareBundle, ShareLinkError, type SharedStudyBundle } from "./studyShareCrypto";
 import TypedPageSheet from "./TypedPageSheet";
 
@@ -336,7 +337,7 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
               </span>
             </div>
             <div className="flex items-center justify-center gap-2 text-xs text-[var(--text-muted)]">
-              <Loader2 className="w-4 h-4 animate-spin text-[var(--secondary)] shrink-0" />
+              <Spinner size={20} />
               <span>Opening encrypted note safely in your browser…</span>
             </div>
             <p className="text-[11px] text-[var(--text-muted)]">

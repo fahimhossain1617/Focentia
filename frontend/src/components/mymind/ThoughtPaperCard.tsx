@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Brain, Lightbulb, PenLine, Calendar } from "lucide-react";
+import { Brain, Lightbulb, PenLine, Calendar, Trash2 } from "lucide-react";
 import { MindItem } from "../../types";
 import { useTranslation } from "../../hooks/useTranslation";
 import { getThoughtDisplayData } from "../../utils/mindUtils";
@@ -17,6 +17,7 @@ export default function ThoughtPaperCard({
   item,
   index,
   onOpenDetail,
+  onDelete,
 }: ThoughtPaperCardProps) {
   const { t, lang } = useTranslation();
   const rawId = useId();
@@ -109,10 +110,26 @@ export default function ThoughtPaperCard({
           {displayData.preview || displayData.title}
         </p>
 
-        {/* Creation Date at Bottom Left */}
-        <div className="mt-auto pt-2 flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium text-[var(--text-muted)] opacity-75 select-none">
-          <Calendar size={11} className="shrink-0 opacity-80" />
-          <span className="truncate">{displayData.formattedDate}</span>
+        {/* Creation Date at Bottom Left + Subtle Delete at Bottom Right */}
+        <div className="mt-auto pt-1 flex items-center justify-between gap-2 select-none">
+          <div className="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium text-[var(--text-muted)] opacity-75 min-w-0">
+            <Calendar size={11} className="shrink-0 opacity-80" />
+            <span className="truncate">{displayData.formattedDate}</span>
+          </div>
+          {onDelete && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(item.id);
+              }}
+              aria-label={lang === "bn" ? "চিন্তা মুছুন" : "Delete thought"}
+              title={lang === "bn" ? "চিন্তা মুছুন" : "Delete thought"}
+              className="w-10 h-10 -mr-2.5 -my-2 flex items-center justify-center rounded-full text-[var(--text-muted)] opacity-60 hover:opacity-100 hover:text-[var(--danger)] transition-colors cursor-pointer shrink-0"
+            >
+              <Trash2 size={16} strokeWidth={1.9} />
+            </button>
+          )}
         </div>
       </div>
     </article>
