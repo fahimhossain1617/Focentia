@@ -6,11 +6,9 @@ export interface AudioAnalyzerState {
   isInitialized: boolean;
   hasPermission: boolean;
   error: string | null;
-  /** Smoothed volume/amplitude between 0.0 and 1.0 */
   amplitude: number;
 }
 
-// Global AudioContext singleton to strictly stay within Chrome's 6 hardware contexts limit
 let sharedAudioContext: AudioContext | null = null;
 
 function getOrCreateAudioContext(): AudioContext | null {
@@ -25,15 +23,14 @@ function getOrCreateAudioContext(): AudioContext | null {
       sharedAudioContext = new AudioCtx();
     }
     return sharedAudioContext;
-  } catch (e) {
-    console.warn("[useAudioAnalyzer] Error creating AudioContext:", e);
+  } catch {
     return null;
   }
 }
 
 export function useAudioAnalyzer(
   isActive: boolean = false,
-  isSpeakingActive: boolean = false,
+  _isSpeakingActive: boolean = false,
   externalStream?: MediaStream | null
 ) {
   const [state, setState] = useState<AudioAnalyzerState>({
@@ -47,10 +44,9 @@ export function useAudioAnalyzer(
   const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const isSelfCreatedStreamRef = useRef<boolean>(false);
-  const dataArrayRef = useRef<Uint8Array | null>(null);
+  const dataArrayRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
   const rafIdRef = useRef<number | null>(null);
 
-  // Smoothed amplitude reference (available synchronously for 60fps canvas loop)
   const smoothedAmplitudeRef = useRef<number>(0);
   const rawAmplitudeRef = useRef<number>(0);
 
@@ -63,14 +59,14 @@ export function useAudioAnalyzer(
     if (sourceNodeRef.current) {
       try {
         sourceNodeRef.current.disconnect();
-      } catch (e) {}
+      } catch {}
       sourceNodeRef.current = null;
     }
 
     if (analyserRef.current) {
       try {
         analyserRef.current.disconnect();
-      } catch (e) {}
+      } catch {}
       analyserRef.current = null;
     }
 
@@ -78,7 +74,7 @@ export function useAudioAnalyzer(
       mediaStreamRef.current.getTracks().forEach((track) => {
         try {
           track.stop();
-        } catch (e) {}
+        } catch {}
       });
     }
     mediaStreamRef.current = null;
@@ -96,61 +92,18 @@ export function useAudioAnalyzer(
   const startAnalyzer = useCallback(async () => {
     cleanup();
 
-    // Check if on mobile or tablet:
-    const isMobileDevice =
-      typeof window !== "undefined" &&
-      (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
-        (navigator.maxTouchPoints && navigator.maxTouchPoints > 1 && window.innerWidth < 1024));
-
-    if (isMobileDevice) {
-      setState({
-        isInitialized: true,
-        hasPermission: true,
-        error: null,
-        amplitude: 0.25,
-      });
-
-      let lastTime = performance.now();
-      const tickMobile = (time: number) => {
-        const delta = Math.min((time - lastTime) / 1000, 0.1);
-        lastTime = time;
-
-        const wave1 = Math.sin(time * 0.004) * 0.18;
-        const wave2 = Math.cos(time * 0.007) * 0.12;
-        const base = Math.max(0.12, 0.32 + wave1 + wave2);
-        const boost = isSpeakingActive ? 0.38 : 0.0;
-        const target = Math.min(1.0, base + boost);
-
-        smoothedAmplitudeRef.current +=
-          (target - smoothedAmplitudeRef.current) * Math.min(12.0 * delta, 1.0);
-
-        rafIdRef.current = requestAnimationFrame(tickMobile);
-      };
-
-      rafIdRef.current = requestAnimationFrame(tickMobile);
-      return;
-    }
-
     try {
-      let stream = externalStream || null;
-
+      const stream = externalStream || null;
       if (!stream) {
-        if (typeof window === "undefined" || !navigator?.mediaDevices?.getUserMedia) {
-          throw new Error("MediaDevices API is not available.");
-        }
-
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
+        setState({
+          isInitialized: false,
+          hasPermission: false,
+          error: null,
+          amplitude: 0,
         });
-        isSelfCreatedStreamRef.current = true;
-      } else {
-        isSelfCreatedStreamRef.current = false;
+        return;
       }
-
+      isSelfCreatedStreamRef.current = false;
       mediaStreamRef.current = stream;
 
       const audioContext = getOrCreateAudioContext();
@@ -164,15 +117,14 @@ export function useAudioAnalyzer(
 
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.8;
+      analyser.smoothingTimeConstant = 0.25;
       analyserRef.current = analyser;
 
       const source = audioContext.createMediaStreamSource(stream);
       source.connect(analyser);
       sourceNodeRef.current = source;
 
-      const bufferLength = analyser.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
+      const dataArray = new Uint8Array(new ArrayBuffer(analyser.fftSize));
       dataArrayRef.current = dataArray;
 
       setState({
@@ -182,42 +134,32 @@ export function useAudioAnalyzer(
         amplitude: 0,
       });
 
-      // Continuous 60fps analysis loop with smooth attack/decay damping
       let lastTime = performance.now();
+      let noiseFloor = 0.008;
 
       const tick = (time: number) => {
-        const delta = Math.min((time - lastTime) / 1000, 0.1);
+        const dt = Math.min((time - lastTime) / 1000, 0.1);
         lastTime = time;
 
         if (analyserRef.current && dataArrayRef.current) {
-          analyserRef.current.getByteFrequencyData(dataArrayRef.current as any);
-
-          let sum = 0;
-          // Focus primarily on voice frequency ranges (approx 80Hz - 2000Hz)
-          const rangeCount = Math.floor(dataArrayRef.current.length * 0.7);
-          for (let i = 0; i < rangeCount; i++) {
-            sum += dataArrayRef.current[i];
+          analyserRef.current.getByteTimeDomainData(dataArrayRef.current);
+          let sumSq = 0;
+          const len = dataArrayRef.current.length;
+          for (let i = 0; i < len; i++) {
+            const s = (dataArrayRef.current[i] - 128) / 128;
+            sumSq += s * s;
           }
-          const rawAvg = sum / rangeCount;
-          // Normalize to 0 - 1 with non-linear boost for normal speaking volume
-          const normalized = Math.min(Math.pow(rawAvg / 120, 1.4), 1.0);
-          rawAmplitudeRef.current = normalized;
+          const rms = Math.sqrt(sumSq / len);
+          if (rms < noiseFloor * 1.35) {
+            noiseFloor += (rms - noiseFloor) * 0.03;
+            noiseFloor = Math.max(0.003, Math.min(noiseFloor, 0.025));
+          }
+          const mapped = Math.sqrt(Math.min(1, Math.max(0, rms - noiseFloor) * 8.5));
+          rawAmplitudeRef.current = mapped;
 
-          // Attack (quick response when user speaks) vs Decay (gentle fade when user stops)
-          const attackRate = 18.0;
-          const decayRate = 5.0;
-          const rate = normalized > smoothedAmplitudeRef.current ? attackRate : decayRate;
-
+          const tau = mapped > smoothedAmplitudeRef.current ? 0.04 : 0.20;
           smoothedAmplitudeRef.current +=
-            (normalized - smoothedAmplitudeRef.current) * Math.min(rate * delta, 1.0);
-
-          // Periodically update state (clamped to avoid high frequency React renders)
-          if (Math.random() < 0.15) {
-            setState((prev) => ({
-              ...prev,
-              amplitude: smoothedAmplitudeRef.current,
-            }));
-          }
+            (mapped - smoothedAmplitudeRef.current) * (1 - Math.exp(-dt / tau));
         }
 
         rafIdRef.current = requestAnimationFrame(tick);
@@ -225,33 +167,18 @@ export function useAudioAnalyzer(
 
       rafIdRef.current = requestAnimationFrame(tick);
     } catch (err: unknown) {
-      // Graceful fallback to procedural wave rather than blocking user experience
       setState({
-        isInitialized: true,
-        hasPermission: true,
-        error: null,
-        amplitude: 0.2,
+        isInitialized: false,
+        hasPermission: false,
+        error: err instanceof Error ? err.message : "Audio analyzer unavailable.",
+        amplitude: 0,
       });
-
-      let lastTime = performance.now();
-      const tickFallback = (time: number) => {
-        const delta = Math.min((time - lastTime) / 1000, 0.1);
-        lastTime = time;
-        const wave = Math.sin(time * 0.005) * 0.2;
-        const base = Math.max(0.12, 0.3 + wave);
-        const boost = isSpeakingActive ? 0.35 : 0;
-        const target = Math.min(1.0, base + boost);
-        smoothedAmplitudeRef.current +=
-          (target - smoothedAmplitudeRef.current) * Math.min(10.0 * delta, 1.0);
-        rafIdRef.current = requestAnimationFrame(tickFallback);
-      };
-      rafIdRef.current = requestAnimationFrame(tickFallback);
     }
-  }, [cleanup, isSpeakingActive, externalStream]);
+  }, [cleanup, externalStream]);
 
   useEffect(() => {
     if (isActive) {
-      startAnalyzer();
+      void startAnalyzer();
     } else {
       cleanup();
       setState((prev) => ({ ...prev, amplitude: 0 }));

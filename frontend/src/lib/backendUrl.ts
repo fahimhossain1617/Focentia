@@ -16,20 +16,28 @@ export function isNativePlatform(): boolean {
   }
 }
 
+function normalizeAbsoluteHttpUrl(candidate: string | undefined): string {
+  const trimmed = (candidate || "").trim().replace(/\/$/, "");
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return "";
+}
+
 /**
  * Resolves the external API base URL for both web and native Capacitor APK builds.
- * - Uses `NEXT_PUBLIC_API_BASE_URL` when configured.
- * - Inside a native Capacitor APK (no local Next.js server), falls back to
- *   `NEXT_PUBLIC_BACKEND_URL` or `DEFAULT_NATIVE_API_BASE_URL`.
+ * - Uses `NEXT_PUBLIC_API_BASE_URL` when configured as an absolute URL.
+ * - Inside a native Capacitor APK (no local Next.js server), ALWAYS resolves to
+ *   an absolute production URL (never relative).
  * - In standard browser sessions, preserves local IP / relative `/api` routing.
  */
 export function getApiBaseUrl(): string {
-  const configuredApiBase = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/$/, "");
+  const configuredApiBase = normalizeAbsoluteHttpUrl(process.env.NEXT_PUBLIC_API_BASE_URL);
   if (configuredApiBase) {
     return configuredApiBase;
   }
 
-  const configuredBackend = process.env.NEXT_PUBLIC_BACKEND_URL?.trim().replace(/\/$/, "");
+  const configuredBackend = normalizeAbsoluteHttpUrl(process.env.NEXT_PUBLIC_BACKEND_URL);
 
   if (typeof window !== "undefined") {
     if (isNativePlatform()) {
@@ -37,7 +45,6 @@ export function getApiBaseUrl(): string {
     }
 
     const hostname = window.location.hostname;
-    // If it's an IP address like 192.168.x.x, and not localhost
     if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname) && hostname !== "127.0.0.1") {
       return `http://${hostname}:3000`;
     }
@@ -52,7 +59,7 @@ export function getApiBaseUrl(): string {
 }
 
 /**
- * Resolves an endpoint path (e.g. `/api/ai/ask`) to a full URL when an external
+ * Resolves an endpoint path (e.g. `/api/transcribe`) to a full URL when an external
  * API base URL is required (such as inside the Capacitor Android APK).
  */
 export function resolveApiUrl(endpoint: string): string {
@@ -61,6 +68,9 @@ export function resolveApiUrl(endpoint: string): string {
   }
   const normalizedPath = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const baseUrl = getApiBaseUrl();
+  if (isNativePlatform() && !baseUrl) {
+    return `${DEFAULT_NATIVE_API_BASE_URL}${normalizedPath}`;
+  }
   return baseUrl ? `${baseUrl}${normalizedPath}` : normalizedPath;
 }
 

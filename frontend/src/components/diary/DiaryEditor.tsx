@@ -410,6 +410,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
           <textarea
             ref={textareaRef}
             value={content}
+            lang={/[\u0980-\u09FF]/.test(content) ? "bn" : lang}
             onChange={handleContentChange}
             onClick={updateCursorPosition}
             onKeyUp={updateCursorPosition}

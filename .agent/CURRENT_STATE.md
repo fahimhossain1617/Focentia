@@ -1,14 +1,20 @@
 # CURRENT_STATE.md — Current Verified State of Focentia
 
-**Document Version:** 2.1.1  
+**Document Version:** 2.1.2  
 **Last Updated:** December 22, 2026  
-**Status:** Active development on branch `fix/brief-15-items` (15-item Focentia Fix Brief pass completed; compiled & unit-tested locally; physical phone runtime & live production pending verification).
+**Status:** Active development on branch `feat/voice-typing-overhaul` (v1.1.39 voice-to-text, recording waveform & Bangla typography overhaul built & verified locally; physical phone runtime & live production pending verification).
 
 ---
 
 ## 1. Overall Status
 
 Focentia is an active, functional productivity suite built with Next.js 16 App Router, PostgreSQL (Supabase), a companion Express backend engine, Google Gemini AI, and a Capacitor 8 native Android shell (`frontend/android/`). The application implements a pure **Local-First + Privacy-First + Auth-Only Supabase + Zero-Knowledge E2EE Cross-Device Sync** architecture.
+
+- **Voice Typing Overhaul (`feat/voice-typing-overhaul`, `v1.1.39`, `versionCode: 10139`, December 22, 2026 — awaiting physical phone test before push/deploy):**
+  - **Unified Speech Endpoint (`POST /api/transcribe` on Next.js & Express):** Shared `voiceTranscriptionService.ts` routes `auto` (default) & `bn` to Gemini (`gemini-transcribe-1`, fallback `gemini-3.5-transcribe`, default verbatim mode with `bn-BD` & app custom vocabulary) -> Groq `whisper-large-v3` on error/timeout/quota; routes `en` to Groq `whisper-large-v3` (`temperature=0`, `verbose_json`, `no_speech_prob`/`avg_logprob` checks) -> Gemini fallback once on failure/non-English/low-confidence/empty-with-speech. Enforces auth/guest identity, configurable daily minute limits (`VOICE_DAILY_LIMIT_USER_MINUTES` / `VOICE_DAILY_LIMIT_GUEST_MINUTES`), 4 MB max size, NFC + word-verified punctuation pass, and metadata-only logging (zero audio/text logged).
+  - **Single Shared Client Hook (`useVoiceInput.ts`) & All Mic Entry Points:** Unified Glory AI, My Mind (`MindHome`, `IdeaCapture`, `ProblemSolver`, `ThoughtDetail`), Quick Capture, My Diary (`DiaryVoiceInput`), and `VoiceAssistantModal` onto `useVoiceInput()`. Capture uses `getUserMedia` (`channelCount: 1`, `echoCancellation: true`, `noiseSuppression: true`, `autoGainControl: true`) + `MediaRecorder` (`audio/webm;codecs=opus` @ 56 kbps), starts recorder before showing Listening, captures 300ms stop tail, keeps natural pauses (5+ min), retains recorded audio in memory on error for `Retry` without re-speaking, handles WebView permission/interruption, and inserts at cursor with native Undo (`cursorInsert.ts`). Added 3-option `Auto` / `বাংলা` / `EN` selector persisted in `localStorage`.
+  - **Bangla & Input Typography + Center-Outward RMS Wave:** Self-hosted `Noto Sans Bengali` (`NotoSansBengali-Variable.woff2`, weights 400–600 via `next/font/local`, `107,720` bytes) with stack `GeistSans -> Noto Sans Bengali -> system-ui`, `16px` (`1rem`) / `line-height: 1.6`, `letter-spacing: 0` for Bangla, 6-line auto-grow composer with scroll padding, and real `AnalyserNode` RMS center-outward waveform (`~0.7s` mirrored travel, noise-floor subtraction + `sqrt()`, 40ms attack / 200ms release, 3px silence dots -> 32px max, Transcribing spinner, Error + Retry).
+  - **Verification:** `tsc --noEmit` (Exit 0), `backend tsc` (Exit 0), `eslint` (0 errors), `test_voice_overhaul.ts` (30/30 passed including live Gemini Auto & Groq EN WAV calls), `test_voice_system.ts` (12/12 passed), `next build` (50/50 routes), signed `Focentia-1.1.39.apk` (`15,633,850` bytes / `14.91 MB`, `-39,968` bytes vs `v1.1.38`, SHA-256 `d4dce3d50d946243fb9408466848dee8948dc76778100b79066e53a55d823571`, Signer SHA-256 `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, 15 owner-approved permissions). **Not Verified:** Physical Android phone mic clips & UI visual check (`adb devices` = 0; `PRODUCTION NOT VERIFIED`).
 
 - **15-Item UI, Study Pages, Usage/Blocker & Notch Polish (`fix/brief-15-items`, December 22, 2026 — awaiting physical phone check before release/deploy):**
   - **Item 1 (OTA Dialog):** Simplified `UpdatePopup.tsx` (`New Version Available` title, removed release-notes card & bullets) and switched Glory orb immediately to happy mode during `downloading`/`ready` smooth motion.

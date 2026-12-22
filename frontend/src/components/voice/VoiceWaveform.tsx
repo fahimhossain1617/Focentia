@@ -1,29 +1,38 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { useVoiceAmplitude } from '@/hooks/useVoiceAmplitude';
+import { broadcastSpeechActivity } from '@/hooks/useVoiceAmplitude';
 
 export interface VoiceWaveformProps {
-  /** Whether voice dictation/recognition is active */
+  /** Whether microphone capture is actively listening */
   active: boolean;
-  /** Optional language indicator for status text */
-  isBengali?: boolean;
-  /** Custom status label */
-  statusLabel?: string;
+  /** Real Web Audio AnalyserNode connected to the active mic MediaStream */
+  analyserNode?: AnalyserNode | null;
   /** Optional container class */
   className?: string;
 }
 
+// Center-outward propagation duration: 0.70s (within 0.6 to 0.8s brief spec)
+const TRAVEL_DURATION_SEC = 0.70;
+const HISTORY_SLOTS = 48; // Smooth time-advected spatial ring samples
+const ATTACK_TAU_SEC = 0.040; // ~40 ms fast attack
+const RELEASE_TAU_SEC = 0.200; // ~200 ms slower release
+const SILENCE_DOT_PX = 3.0; // ~3px dot on silence
+const MAX_BAR_PX = 32.0; // ~32px peak
+
 export default function VoiceWaveform({
   active,
+  analyserNode = null,
   className = '',
 }: VoiceWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { getAmplitude, getFrequencyData } = useVoiceAmplitude(active);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      broadcastSpeechActivity(false, 0);
+      return;
+    }
 
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -32,55 +41,101 @@ export default function VoiceWaveform({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number | null = null;
-    let time = 0;
-    let lastStamp = performance.now();
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Per-bar smoothed height array
-    const barHeights: number[] = [];
-    // Half-array storing outward propagating wave ripple amplitudes
-    const rippleHistory: number[] = [];
-    const rawFreqArray = new Uint8Array(128);
+    let animId: number | null = null;
+    let lastStamp = performance.now();
+    let sampleAccumulator = 0;
+    const slotDuration = TRAVEL_DURATION_SEC / (HISTORY_SLOTS - 1);
+
+    // Time-domain buffer for real RMS calculation from AnalyserNode
+    const bufferLen = analyserNode ? analyserNode.fftSize : 1024;
+    const timeData = new Uint8Array(new ArrayBuffer(bufferLen));
+
+    // Adaptive noise floor & attack/release envelope
+    let noiseFloor = 0.008;
+    let measuredFloorFrames = 0;
+    let envelope = 0;
+
+    // Spatial history: index 0 is center (newest), HISTORY_SLOTS - 1 is outer edge (oldest)
+    const history = new Float32Array(HISTORY_SLOTS);
 
     const handleResize = () => {
       if (!canvas || !container) return;
       const rect = container.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(Math.floor(rect.width * dpr), 10);
-      canvas.height = Math.max(Math.floor(rect.height * dpr), 10);
+      canvas.height = Math.max(Math.floor(rect.height * dpr), 32);
     };
 
     handleResize();
-
-    const resizeObserver = new ResizeObserver(() => {
-      handleResize();
-    });
+    const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
     const render = (now: number) => {
-      const dt = Math.min((now - lastStamp) / 1000, 0.08);
+      const dt = Math.min(Math.max((now - lastStamp) / 1000, 0.001), 0.08);
       lastStamp = now;
 
-      // Real microphone overall amplitude (0.0 to 1.0)
-      const amp = getAmplitude();
-
-      // Real audio spectrum bins from Web Audio API AnalyserNode
-      const freqData = getFrequencyData(rawFreqArray);
-
-      // Core voice fundamental frequency energy (~120Hz to 600Hz, bins 1 to 4)
-      let vocalCoreEnergy = 0;
-      if (freqData && freqData.length > 0) {
-        const bin1 = (freqData[1] || 0) / 255;
-        const bin2 = (freqData[2] || 0) / 255;
-        const bin3 = (freqData[3] || 0) / 255;
-        vocalCoreEnergy = Math.pow(Math.max(bin1, bin2, bin3), 1.15);
+      // 1. Compute real microphone RMS from AnalyserNode
+      let rms = 0;
+      if (analyserNode) {
+        analyserNode.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const sample = (timeData[i] - 128) / 128;
+          sumSq += sample * sample;
+        }
+        rms = Math.sqrt(sumSq / timeData.length);
       }
 
-      const isSpeaking = amp > 0.035;
+      // 2. Measure and adapt noise floor
+      if (measuredFloorFrames < 8) {
+        // Initial calibration on opening frames
+        noiseFloor = measuredFloorFrames === 0 ? Math.min(rms, 0.022) : Math.min(noiseFloor, rms);
+        noiseFloor = Math.max(0.003, Math.min(noiseFloor, 0.025));
+        measuredFloorFrames += 1;
+      } else if (rms < noiseFloor * 1.35) {
+        noiseFloor += (rms - noiseFloor) * 0.03;
+        noiseFloor = Math.max(0.003, Math.min(noiseFloor, 0.025));
+      }
 
-      // Propagation time advance (speeds up dynamically with speech energy)
-      time += dt * (2.2 + amp * 2.8);
+      // 3. Subtract noise floor, apply gain, then sqrt() so soft speech is clearly visible
+      const aboveFloor = Math.max(0, rms - noiseFloor);
+      const gained = Math.min(1.0, aboveFloor * 8.5);
+      const mappedLevel = Math.sqrt(gained);
 
+      // 4. Fast attack (~40 ms) and slower release (~200 ms)
+      const tau = mappedLevel > envelope ? ATTACK_TAU_SEC : RELEASE_TAU_SEC;
+      const alpha = 1 - Math.exp(-dt / tau);
+      envelope += (mappedLevel - envelope) * alpha;
+
+      // Clean silence floor snap so silence renders crisp ~3px dots
+      const centerLevel = envelope < 0.035 ? 0 : envelope;
+      broadcastSpeechActivity(centerLevel > 0.08, centerLevel);
+
+      // 5. Propagate outward from center to both edges over ~0.70s
+      if (prefersReducedMotion) {
+        history.fill(centerLevel);
+      } else {
+        sampleAccumulator += dt;
+        const steps = Math.min(Math.floor(sampleAccumulator / slotDuration), 6);
+        if (steps > 0) {
+          sampleAccumulator -= steps * slotDuration;
+          for (let s = 0; s < steps; s++) {
+            for (let i = HISTORY_SLOTS - 1; i >= 1; i--) {
+              history[i] = history[i - 1];
+            }
+            history[0] = centerLevel;
+          }
+        } else {
+          // Keep slot 0 continuously responsive
+          history[0] = centerLevel;
+        }
+      }
+
+      // 6. Draw mirrored dotted/bar waveform (same design & colors)
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = canvas.width / dpr;
       const height = canvas.height / dpr;
@@ -89,109 +144,52 @@ export default function VoiceWaveform({
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, width, height);
 
-      // Dark/light mode detection
       const isDark =
         document.documentElement.classList.contains('dark') ||
-        document.documentElement.getAttribute('data-theme') !== 'light';
+        document.documentElement.getAttribute('data-theme') === 'dark';
 
+      const baseRgb = isDark ? '245, 247, 250' : '17, 24, 39';
       const barWidth = 2.4;
       const gap = 3.2;
       const step = barWidth + gap;
 
-      const totalBars = Math.max(Math.floor((width - 16) / step), 14);
-      const startX = (width - totalBars * step) / 2 + barWidth / 2;
+      // Odd number of bars ensures a true center bar at (totalBars - 1) / 2
+      let totalBars = Math.max(Math.floor((width - 12) / step), 15);
+      if (totalBars % 2 === 0) totalBars -= 1;
+
+      const startX = (width - totalBars * step + gap) / 2 + barWidth / 2;
       const centerY = height / 2;
       const centerIdx = (totalBars - 1) / 2;
-      const halfCount = Math.ceil(totalBars / 2) + 2;
-
-      // Maintain arrays size
-      while (barHeights.length < totalBars) {
-        barHeights.push(3.0);
-      }
-      if (barHeights.length > totalBars) {
-        barHeights.length = totalBars;
-      }
-
-      while (rippleHistory.length < halfCount) {
-        rippleHistory.push(0);
-      }
-      if (rippleHistory.length > halfCount) {
-        rippleHistory.length = halfCount;
-      }
-
-      // ── OUTWARD WAVE PROPAGATION ENGINE ──
-      // Instant new impulse born at the center (r = 0)
-      const inputCenterImpulse = isSpeaking ? (vocalCoreEnergy * 0.65 + amp * 0.35) : 0;
-      
-      // Interpolate the center ring
-      rippleHistory[0] += (inputCenterImpulse - rippleHistory[0]) * Math.min(dt * 24, 1.0);
-
-      // Ripple propagation from center outward: travels all the way to outer edges
-      const propagationSpeed = 14.0; // speed of wave traveling outward
-      for (let r = halfCount - 1; r >= 1; r--) {
-        const sourceVal = rippleHistory[r - 1] * 0.985; // minimal dissipation so wave travels full length
-        rippleHistory[r] += (sourceVal - rippleHistory[r]) * Math.min(dt * propagationSpeed, 1.0);
-      }
-
-      ctx.fillStyle = isDark
-        ? 'rgba(245, 247, 250, 0.94)'
-        : 'rgba(17, 24, 39, 0.90)';
+      const maxUsableHeight = Math.min(MAX_BAR_PX, height - 2);
 
       for (let i = 0; i < totalBars; i++) {
         const x = startX + i * step;
+        // Mirrored normalized distance from center: 0.0 (center) -> 1.0 (edges)
+        const distNorm = Math.abs(i - centerIdx) / Math.max(centerIdx, 1);
 
-        // Normalized distance from center (0.0 = center, 1.0 = outer edges)
-        const distFromCenter = Math.abs(i - centerIdx) / Math.max(centerIdx, 1);
+        // Interpolate spatial history slot
+        const exactSlot = distNorm * (HISTORY_SLOTS - 1);
+        const lowIdx = Math.floor(exactSlot);
+        const highIdx = Math.min(lowIdx + 1, HISTORY_SLOTS - 1);
+        const frac = exactSlot - lowIdx;
+        const rawSlotLevel = history[lowIdx] * (1 - frac) + history[highIdx] * frac;
 
-        // Smooth gradual decay from big in the center to smaller at the outer edges
-        // (Center = 1.0, Outer Edge = ~0.30 so the full wave is visible across all bars)
-        const envelope = 1.0 - Math.pow(distFromCenter, 1.1) * 0.70;
+        // Fade height and alpha gracefully toward outer edges
+        const edgeHeightEnvelope = 1.0 - Math.pow(distNorm, 1.15) * 0.72;
+        const edgeAlpha = 0.92 - Math.pow(distNorm, 1.2) * 0.56;
 
-        // Distance in terms of ripple rings
-        const ringIdx = Math.min(
-          Math.floor(distFromCenter * (halfCount - 1)),
-          halfCount - 1
-        );
-        const ringAmp = rippleHistory[ringIdx] || 0;
-
-        let targetHeight = 3.0;
-
-        if (!isSpeaking && ringAmp < 0.02) {
-          // ── SILENCE STATE ──
-          // Subtle breathing wave radiating outward across full width
-          const idleWave = Math.cos(time * 1.8 - distFromCenter * Math.PI * 1.8) * 0.45;
-          targetHeight = 3.0 + Math.max(idleWave, 0) * (1.0 - distFromCenter * 0.35);
-        } else {
-          // ── ACTIVE SPEECH WITH FULL-WIDTH TRAVELING UNDULATION (ঢেউ) ──
-          // Wave phase rolling outward from center to left & right simultaneously
-          const wavePhase = time * 3.6 - distFromCenter * 6.5;
-          const undulation = Math.sin(wavePhase);
-          
-          // Organic crests and troughs
-          const crestTrough = undulation > 0 
-            ? Math.pow(undulation, 1.2) 
-            : -Math.pow(-undulation, 1.2) * 0.35;
-
-          const maxAvailableHeight = height * 0.82;
-          
-          // Wave traveling outward across full width, big at center and smoothly smaller towards edges
-          const waveExpansion = ringAmp * maxAvailableHeight * envelope * (0.65 + 0.35 * crestTrough);
-
-          targetHeight = 3.0 + waveExpansion;
+        let barHeight = SILENCE_DOT_PX;
+        if (rawSlotLevel > 0.01) {
+          barHeight =
+            SILENCE_DOT_PX +
+            rawSlotLevel * (maxUsableHeight - SILENCE_DOT_PX) * edgeHeightEnvelope;
         }
-
-        // Smooth per-bar interpolation
-        const currentH = barHeights[i] || 3.0;
-        const smoothSpeed = isSpeaking ? 20 : 10;
-        const newH = currentH + (targetHeight - currentH) * Math.min(dt * smoothSpeed, 1.0);
-        barHeights[i] = newH;
-
-        let barHeight = Math.max(newH, 2.4);
-        barHeight = Math.min(barHeight, height - 2);
+        barHeight = Math.max(SILENCE_DOT_PX, Math.min(barHeight, maxUsableHeight));
 
         const y = centerY - barHeight / 2;
         const radius = barWidth / 2;
 
+        ctx.fillStyle = `rgba(${baseRgb}, ${edgeAlpha.toFixed(3)})`;
         ctx.beginPath();
         if (typeof ctx.roundRect === 'function') {
           ctx.roundRect(x - radius, y, barWidth, barHeight, radius);
@@ -202,35 +200,29 @@ export default function VoiceWaveform({
       }
 
       ctx.restore();
-
-      if (active) {
-        animId = requestAnimationFrame(render);
-      }
+      animId = requestAnimationFrame(render);
     };
 
     animId = requestAnimationFrame(render);
 
     return () => {
-      if (animId) cancelAnimationFrame(animId);
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+      }
       resizeObserver.disconnect();
+      broadcastSpeechActivity(false, 0);
     };
-  }, [active, getAmplitude, getFrequencyData]);
+  }, [active, analyserNode]);
 
   if (!active) return null;
 
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full flex items-center justify-center pointer-events-none select-none overflow-hidden ${className}`}
-      style={{ minHeight: '22px', maxHeight: '32px' }}
+      className={`relative w-full h-[34px] flex items-center justify-center pointer-events-none select-none overflow-hidden ${className}`}
       aria-hidden="true"
     >
-      <canvas
-        ref={canvasRef}
-        className="w-full h-full block"
-      />
+      <canvas ref={canvasRef} className="w-full h-full block" />
     </div>
   );
 }
-
-

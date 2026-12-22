@@ -1,14 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.38",
-  "versionCode": 10138,
-  "minNativeVersion": "1.1.38",
+  "versionName": "1.1.39",
+  "versionCode": 10139,
+  "minNativeVersion": "1.1.39",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Applied the flat navy & blue Light/Dark color system across all app screens and native Android UI.",
-    "Preserved the original Glory orb face, launcher icon, and brand identity unchanged across Light and Dark modes.",
-    "Fixed Android Gradle wrapper compatibility (8.14.3) and cleaned legacy accent tokens."
+    "Overhauled voice-to-text with Gemini Transcribe + Groq Whisper Auto language routing",
+    "Self-hosted Noto Sans Bengali and 16px composer/bubble typography",
+    "Real mic RMS center-outward recording wave with Retry support"
   ]
 }

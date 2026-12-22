@@ -4,8 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { ArrowLeft } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
 import { useTranslation } from "../../hooks/useTranslation";
-import VoiceInput from "./VoiceInput";
-import VoiceReactiveGlow from "../voice/VoiceReactiveGlow";
+import VoiceInput, { type VoiceFeedbackSnapshot } from "./VoiceInput";
 import VoiceWaveform from "../voice/VoiceWaveform";
 
 
@@ -25,6 +24,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
   
   const [isFocused, setIsFocused] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -79,25 +79,24 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
           <div
             className="rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-[var(--secondary)]"
           >
-            <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl sm:rounded-3xl" />
-
             <div className="w-full min-h-[90px] flex flex-col justify-center">
               {isVoiceListening ? (
                 <div className="w-full min-h-[90px] flex items-center justify-center pointer-events-none py-3">
-                  <VoiceWaveform active={isVoiceListening} isBengali={lang === 'bn'} />
+                  <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyser} />
                 </div>
               ) : (
                 <textarea
                   ref={textareaRef}
                   value={currentVal}
+                  lang={/[\u0980-\u09FF]/.test(currentVal) ? "bn" : lang === "bn" ? "bn" : "en"}
                   onChange={(e) => {
                     setCurrentVal(e.target.value);
                     const el = textareaRef.current;
                     if (el) {
                       el.style.height = "auto";
                       const scrollH = el.scrollHeight;
-                      if (scrollH > 240) {
-                        el.style.height = "240px";
+                      if (scrollH > 160) {
+                        el.style.height = "160px";
                         el.style.overflowY = "auto";
                       } else {
                         el.style.height = `${Math.max(scrollH, 90)}px`;
@@ -109,31 +108,35 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={t.myMind.problemSolverPlaceholder || "What problem are you trying to break down?"}
-                  className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-relaxed"
+                  className="w-full text-[16px] border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-[1.6]"
                   style={{ 
                     background: "transparent", 
                     backgroundColor: "transparent",
                     border: "none", 
                     outline: "none", 
                     minHeight: "90px",
-                    maxHeight: "240px",
+                    maxHeight: "160px",
                     overflowY: "hidden",
                     boxShadow: "none",
                     borderRadius: 0,
-                    padding: 0,
-                    margin: 0
+                    padding: "4px 0",
+                    margin: 0,
+                    letterSpacing: 0,
                   }}
                 />
               )}
             </div>
             
             <div className="flex items-center justify-between w-full pt-1">
-              <div className="flex items-center gap-2 max-w-[calc(100%-40px)]">
+              <div className="flex items-center gap-2 w-full">
                 <VoiceInput 
                   editorRef={textareaRef}
                   currentValue={currentVal}
                   onValueChange={(val) => setCurrentVal(val)}
-                  onListeningChange={setIsVoiceListening}
+                  onVoiceFeedback={(snap: VoiceFeedbackSnapshot) => {
+                    setIsVoiceListening(snap.isListening);
+                    setVoiceAnalyser(snap.analyserNode);
+                  }}
                 />
               </div>
             </div>

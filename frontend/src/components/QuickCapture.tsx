@@ -8,8 +8,7 @@ import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useAnimateExit } from "../hooks/useAnimateExit";
 import { useSubViewBack } from "../hooks/useSubViewBack";
 import { Brain } from "lucide-react";
-import VoiceInput from "./mymind/VoiceInput";
-import VoiceReactiveGlow from "./voice/VoiceReactiveGlow";
+import VoiceInput, { type VoiceFeedbackSnapshot } from "./mymind/VoiceInput";
 import VoiceWaveform from "./voice/VoiceWaveform";
 
 
@@ -17,6 +16,7 @@ export default function QuickCapture() {
   const [isOpen, setIsOpen] = useState(false);
   const [value, setValue] = useState("");
   const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { addMindItem, showToast, state } = useAppContext();
   const { requireAuth } = useAuth();
@@ -44,8 +44,8 @@ export default function QuickCapture() {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
       const scrollH = textareaRef.current.scrollHeight;
-      if (scrollH > 240) {
-        textareaRef.current.style.height = "240px";
+      if (scrollH > 160) {
+        textareaRef.current.style.height = "160px";
         textareaRef.current.style.overflowY = "auto";
       } else {
         textareaRef.current.style.height = `${Math.max(scrollH, 44)}px`;
@@ -106,46 +106,50 @@ export default function QuickCapture() {
         <div
           className="app-capture-modal rounded-[18px] p-1 bg-[var(--surface)] border border-[var(--secondary)] shadow-none relative"
         >
-          <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-[18px]" />
           <div className="flex items-start gap-3 p-4">
             <Brain className="w-5 h-5 text-[var(--secondary-ink)] shrink-0 mt-1" />
             <div className="flex-1 flex flex-col justify-center min-w-0 min-h-[44px]">
               {isVoiceListening ? (
                 <div className="w-full min-h-[44px] flex items-center justify-center pointer-events-none py-1">
-                  <VoiceWaveform active={isVoiceListening} isBengali={state.lang === 'bn'} />
+                  <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyser} />
                 </div>
               ) : (
                 <textarea
                   ref={textareaRef}
                   value={value}
+                  lang={/[\u0980-\u09FF]/.test(value) ? "bn" : state.lang === "bn" ? "bn" : "en"}
                   onChange={handleChange}
                   onKeyDown={handleKeyDown}
                   placeholder={
                     state.lang === 'bn' ? "আপনার মনে কী চলছে? (বাংলা বা ইংরেজিতে বলুন...)" : "What's on your mind? (Speak in বাংলা or English...)"
                   }
-                  className="w-full py-1 text-base font-medium bg-transparent !border-none !shadow-none focus:!shadow-none resize-none text-[var(--text)] placeholder:text-[var(--text-muted)]"
+                  className="w-full py-1 text-[16px] leading-[1.6] font-normal bg-transparent !border-none !shadow-none focus:!shadow-none resize-none text-[var(--text)] placeholder:text-[var(--text-muted)]"
                   style={{
                     background: "transparent",
                     border: "none",
                     boxShadow: "none",
                     minHeight: "44px",
-                    maxHeight: "240px",
+                    maxHeight: "160px",
                     height: "auto",
                     overflowY: "hidden",
+                    letterSpacing: 0,
                   }}
                 />
               )}
             </div>
           </div>
-          <div className="px-4 pb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2 max-w-[calc(100%-90px)]">
+          <div className="px-4 pb-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
               <VoiceInput
                 editorRef={textareaRef}
                 currentValue={value} 
                 onValueChange={(val) => {
                   setValue(val);
                 }}
-                onListeningChange={setIsVoiceListening}
+                onVoiceFeedback={(snap: VoiceFeedbackSnapshot) => {
+                  setIsVoiceListening(snap.isListening);
+                  setVoiceAnalyser(snap.analyserNode);
+                }}
               />
             </div>
             <button

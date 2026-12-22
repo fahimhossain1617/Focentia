@@ -158,8 +158,10 @@ Content-Type: application/json
 - `POST /api/ai/agent/chat` -> Stateless Gemini proxy: receives `{ message, history, context, preferredLanguage, privacyMode }`, prompts Google Gemini, extracts tool action intents, and returns `{ message, action, actionPayload }`. Zero database storage on server; sessions persist strictly in client IndexedDB (`ai_sessions`, `ai_messages`, `ai_memory`) when not in Private Chat mode.
 
 ### Speech-to-Text (STT) Endpoints
-- `POST /api/ai/transcribe` -> Accepts `{ audio: base64, mimeType: string, language: string }` and returns transcribed text via Gemini multimodal audio.
-- `WS /api/ai/transcribe-stream?language=...` -> Real-time streaming WebSocket endpoint hosted by Express backend (`backend/src/services/webSocketService.ts`).
+- `POST /api/transcribe` -> Unified voice transcription endpoint on BOTH Next.js (`frontend/src/app/api/transcribe/route.ts`) and Express (`backend/src/routes/transcribeRoutes.ts`), backed by shared routing in `voiceTranscriptionService.ts`. Accepts `multipart/form-data` (`file`, `mode: 'auto' | 'bn' | 'en'`, optional `prompt`, `durationSec`, `hasSpeech`).
+  - **Routing:** `auto` (default) & `bn` -> Primary Google Gemini (`gemini-transcribe-1`, fallback `gemini-3.5-transcribe`), Fallback Groq `whisper-large-v3`. `en` -> Primary Groq `whisper-large-v3` (`temperature=0`, `response_format=verbose_json`, `no_speech_prob`/`avg_logprob` hallucination & confidence check), Fallback once to Gemini on error/timeout/quota/non-English/low-confidence/empty-with-speech.
+  - **Guards & Output:** Auth JWT / guest ID, per-user/guest burst rate limit (`VOICE_RATE_LIMIT_MAX`, default 30/min), configurable daily minutes limit (`VOICE_DAILY_LIMIT_USER_MINUTES` default 30, `VOICE_DAILY_LIMIT_GUEST_MINUTES` default 10), 4 MB upload limit (`413`), 25s upstream timeout + 1 retry, NFC normalization + word-preserving Gemini punctuation guard, privacy-safe metadata logging only (no audio, no text), returns `{ text, detectedLanguage, provider }`.
+- `POST /api/ai/transcribe` & `WS /api/ai/transcribe-stream` -> Legacy endpoints retained in repo, unused by UI clients.
 
 ### Study Pages OCR & Diagram Redraw (`OCR_API_KEY` Isolated — Dual-Backend Parity)
 - `POST /api/study-pages/ocr` -> Available on BOTH Next.js (`frontend/src/app/api/study-pages/ocr/route.ts`) and Express (`backend/src/routes/studyPagesRoutes.ts`). Both validate `OCR_API_KEY` at startup.

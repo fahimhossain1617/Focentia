@@ -61,23 +61,24 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 
 /* Typography styles - True English & Bengali multi-script typography */
 .diary-font-clean {
-  font-family: var(--font-inter), 'Hind Siliguri', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif !important;
   font-size: 16px !important;
   line-height: 32px !important;
+  letter-spacing: 0 !important;
 }
 
 .diary-font-classic {
   font-family: 'Lora', 'Noto Serif Bengali', Georgia, Cambria, 'Times New Roman', serif !important;
   font-size: 16.5px !important;
   line-height: 32px !important;
-  letter-spacing: 0.01em !important;
+  letter-spacing: 0 !important;
 }
 
 .diary-font-handwritten {
   font-family: 'Caveat', 'Atma', cursive !important;
   font-size: 19px !important;
   line-height: 32px !important;
-  letter-spacing: 0.025em !important;
+  letter-spacing: 0 !important;
 }
 
 /* Table of Contents Index Row */
