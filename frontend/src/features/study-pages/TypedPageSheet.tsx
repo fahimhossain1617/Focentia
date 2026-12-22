@@ -191,9 +191,13 @@ export default function TypedPageSheet({
     });
   }, [hasStructured, structuredPage, fitResult, tokens.innerWidth]);
 
+  const docLang =
+    structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+
   const docCssVars = {
     "--sp-base": `${fitResult.fontSizePx}px`,
     "--sp-lh": String(fitResult.lineHeight),
+    "--sp-lh-bn": String(Number((fitResult.lineHeight + 0.15).toFixed(3))),
     "--sp-gap-scale": String(fitResult.gapScale),
     "--sp-page-h": `${tokens.cardMinHeight}px`,
   } as React.CSSProperties;
@@ -214,6 +218,7 @@ export default function TypedPageSheet({
     >
       <div
         ref={measureRef}
+        data-lang={docLang}
         className={hasStructured ? "sp-doc" : "tp-a4-content"}
         dangerouslySetInnerHTML={{ __html: htmlToRender }}
       />
@@ -239,6 +244,7 @@ export default function TypedPageSheet({
           }}
         >
           <div
+            data-lang={docLang}
             className={hasStructured ? "sp-doc" : "tp-a4-content"}
             style={docCssVars}
             dangerouslySetInnerHTML={{ __html: htmlToRender }}
@@ -262,6 +268,7 @@ export default function TypedPageSheet({
       >
         <div
           ref={contentRef}
+          data-lang={docLang}
           className={hasStructured ? "sp-doc" : "tp-a4-content"}
           style={docCssVars}
           dangerouslySetInnerHTML={{ __html: htmlToRender }}

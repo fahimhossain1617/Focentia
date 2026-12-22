@@ -8,9 +8,7 @@ import {
   type VoiceTranscriptionMeta,
 } from "@/services/voice/voiceSessionManager";
 import {
-  getNextVoiceLangMode,
   loadSavedVoiceLangMode,
-  normalizeVoiceLangMode,
   type SupportedSpeechLang,
   type VoiceLangMode,
 } from "@/services/voice/voiceLang";
@@ -158,18 +156,14 @@ export function useVoiceInput({
     }
   }, []);
 
-  const setLanguageMode = useCallback((mode: SupportedSpeechLang) => {
-    const normalized = normalizeVoiceLangMode(mode);
-    setLanguageModeState(normalized);
-    managerRef.current?.setLanguageMode(normalized);
+  const setLanguageMode = useCallback((_mode: SupportedSpeechLang) => {
+    setLanguageModeState("auto");
+    managerRef.current?.setLanguageMode("auto");
   }, []);
 
   const cycleLanguageMode = useCallback(() => {
-    setLanguageModeState((prev) => {
-      const next = getNextVoiceLangMode(prev);
-      managerRef.current?.setLanguageMode(next);
-      return next;
-    });
+    setLanguageModeState("auto");
+    managerRef.current?.setLanguageMode("auto");
   }, []);
 
   const startListening = useCallback(

@@ -30,6 +30,27 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [ruleHeightPx, setRuleHeightPx] = useState<number>(36);
+
+  // Sync whole-pixel --rule-height to actual computed font size (resilient to Android system font scaling)
+  useEffect(() => {
+    const syncRuleHeight = () => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const cs = getComputedStyle(el);
+      const fs = parseFloat(cs.fontSize) || (writingStyle === "handwritten" ? 18 : 16);
+      const ratio = writingStyle === "handwritten" ? 2.12 : 2.25;
+      const next = Math.max(writingStyle === "handwritten" ? 38 : 36, Math.round(fs * ratio));
+      setRuleHeightPx(next);
+    };
+    syncRuleHeight();
+    const ro =
+      typeof ResizeObserver !== "undefined" && textareaRef.current
+        ? new ResizeObserver(syncRuleHeight)
+        : null;
+    if (ro && textareaRef.current) ro.observe(textareaRef.current);
+    return () => ro?.disconnect();
+  }, [writingStyle]);
 
   // Sync state when entry changes
   useEffect(() => {
@@ -397,17 +418,18 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
           </div>
         )}
 
-        {/* CSS Grid Auto-Sizing Notebook Surface (Zero jumping, instantaneous smooth grow/shrink) */}
-        <div className="grid w-full relative diary-ruled-surface mb-6">
-          {/* Invisible shadow element matching exact font and line-breaks to control grid height */}
+        {/* CSS Grid Auto-Sizing Notebook Surface (ruled lines directly on text element so lines & text stay 1:1) */}
+        <div className="grid w-full relative mb-6">
+          {/* Invisible shadow element matching exact font, padding and line-breaks to control grid height */}
           <div
-            className={`invisible col-start-1 row-start-1 w-full min-h-[270px] whitespace-pre-wrap break-words pointer-events-none select-none diary-lined-textarea ${fontClass}`}
+            style={{ "--rule-height": `${ruleHeightPx}px` } as React.CSSProperties}
+            className={`invisible col-start-1 row-start-1 w-full min-h-[360px] whitespace-pre-wrap break-words pointer-events-none select-none diary-lined-textarea ${fontClass}`}
             aria-hidden="true"
           >
             {content + "\n"}
           </div>
 
-          {/* Real Textarea fitting grid row with 100% stability */}
+          {/* Real Textarea with ruled background drawn on itself (scrolls together with text) */}
           <textarea
             ref={textareaRef}
             value={content}
@@ -418,7 +440,8 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             onSelect={updateCursorPosition}
             onFocus={updateCursorPosition}
             placeholder={t.diary?.writeDiaryPlaceholder || "Dear Diary, today I was thinking about..."}
-            className={`col-start-1 row-start-1 w-full h-full resize-none overflow-hidden bg-transparent diary-lined-textarea ${fontClass}`}
+            style={{ "--rule-height": `${ruleHeightPx}px` } as React.CSSProperties}
+            className={`col-start-1 row-start-1 w-full h-full min-h-[360px] resize-none overflow-hidden diary-ruled-surface diary-lined-textarea ${fontClass}`}
             spellCheck={false}
           />
         </div>

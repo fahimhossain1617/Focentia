@@ -420,6 +420,9 @@ export default function PdfHubPage() {
               ? `${count} পৃষ্ঠা`
               : `${count} ${count === 1 ? "page" : "pages"}`;
 
+            const hasStructuredPreview = Boolean(
+              firstPage?.structuredPage && firstPage.structuredPage.blocks.length > 0
+            );
             const firstBlocks = firstPage
               ? firstPage.typedBlocks && firstPage.typedBlocks.length > 0
                 ? firstPage.typedBlocks
@@ -429,7 +432,7 @@ export default function PdfHubPage() {
               : [];
             const showTypedPreview =
               Boolean(firstPage) &&
-              firstBlocks.length > 0 &&
+              (hasStructuredPreview || firstBlocks.length > 0) &&
               (firstPage?.activeVersion || "typed") === "typed";
 
             return (

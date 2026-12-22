@@ -704,7 +704,9 @@ export default function FullscreenPageReader({
                   >
                     {media && (
                       <div
-                        className="relative inline-flex max-w-full max-h-full items-center justify-center rounded-lg overflow-hidden transition-transform duration-150 ease-out"
+                        className={`relative inline-flex max-w-full max-h-full items-center justify-center rounded-lg overflow-hidden transition-transform duration-150 ease-out ${
+                          isPageConverting ? "min-w-[260px] min-h-[367px]" : ""
+                        }`}
                         style={
                           isCurrent
                             ? {

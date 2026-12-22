@@ -23,8 +23,7 @@ import {
   Clock,
   Smile,
   ChevronDown,
-  Check,
-  Languages
+  Check
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
@@ -33,7 +32,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
 import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-import { getVoiceLangLabel } from "@/services/voice/voiceLang";
 import { AIOrbFace } from "./AIOrbFace";
 import { useOrbMood, getOrbStatusLabel, type OrbMood } from "./useOrbMood";
 import { AIActionCard } from "./AIActionCard";
@@ -110,11 +108,9 @@ export function AIAgentPage() {
     error: voiceError,
     errorKind: voiceErrorKind,
     canRetry: canRetryVoice,
-    languageMode: voiceLangMode,
     analyserNode: voiceAnalyserNode,
     startListening: startVoiceListening,
     stopListening: stopVoiceListening,
-    cycleLanguageMode: cycleVoiceLanguageMode,
     retryTranscription: retryVoiceTranscription,
     dismissError: dismissVoiceError,
     abortListening: abortVoiceListening,
@@ -132,10 +128,6 @@ export function AIAgentPage() {
   const resetVoiceTranscript = useCallback(() => {
     abortVoiceListening();
   }, [abortVoiceListening]);
-
-  const handleToggleVoiceLanguage = useCallback(() => {
-    cycleVoiceLanguageMode();
-  }, [cycleVoiceLanguageMode]);
 
   const chatAreaRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -1697,7 +1689,7 @@ export function AIAgentPage() {
                       error={voiceError}
                       errorKind={voiceErrorKind}
                       canRetry={canRetryVoice}
-                      isBn={isSystemBn || voiceLangMode === "bn"}
+                      isBn={isSystemBn}
                       onRetry={() => void retryVoiceTranscription()}
                       onDismissError={dismissVoiceError}
                       onOpenSettings={() => void openMicPermissionSettings()}
@@ -1712,7 +1704,7 @@ export function AIAgentPage() {
                   <AIChatAnimatedTypingInput
                     ref={textareaRef}
                     value={input}
-                    lang={/[\u0980-\u09FF]/.test(input) ? "bn" : voiceLangMode === "bn" ? "bn" : isSystemBn ? "bn" : "en"}
+                    lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
                     disabled={isThinking || isLimitExhausted}
                     onChange={(e) => {
                       if (isLimitExhausted) return;
@@ -1932,28 +1924,8 @@ export function AIAgentPage() {
                   </div>
                 </div>
 
-                {/* Right Side Controls: Language + Mic + Send/Stop */}
+                {/* Right Side Controls: Mic + Send/Stop */}
                 <div className={styles.composerActionsRight}>
-                  {/* Voice Language Selector (Auto / বাংলা / EN) */}
-                  <button
-                    type="button"
-                    className={styles.pillLangBtn}
-                    onClick={handleToggleVoiceLanguage}
-                    title={
-                      voiceLangMode === "auto"
-                        ? isSystemBn
-                          ? "ভাষা: Auto (পরিবর্তন করতে ট্যাপ করুন)"
-                          : "Voice language: Auto (tap to switch)"
-                        : voiceLangMode === "bn"
-                        ? "Voice language: বাংলা (tap for English)"
-                        : "Voice language: English (tap for Auto)"
-                    }
-                    aria-label={`Voice language ${getVoiceLangLabel(voiceLangMode)}`}
-                  >
-                    <Languages size={12} className="shrink-0 text-[var(--secondary-ink)]" />
-                    <span>{getVoiceLangLabel(voiceLangMode)}</span>
-                  </button>
-
                   {/* Mic / Stop / Transcribing Spinner Button */}
                   <button
                     type="button"

@@ -6,12 +6,12 @@ export interface OcrClientError {
 }
 
 const CLIENT_MAX_AUTO_RETRIES = 2; // 1 initial attempt + 2 silent retries = 3 total
-const CLIENT_TIMEOUT_MS = 55_000;
+const CLIENT_TIMEOUT_MS = 70_000;
 
 export function isClientRetryableError(status: number, code: string): boolean {
   if (status === 400 || status === 401 || status === 403 || status === 413) return false;
   if (code === "INVALID_IMAGE" || code === "IMAGE_TOO_LARGE") return false;
-  if (code === "OCR_NOT_CONFIGURED") return false;
+  if (code === "OCR_NOT_CONFIGURED" || code === "OCR_DENSE_TRUNCATED") return false;
   return status === 0 || status === 408 || status === 429 || (status >= 500 && status < 600);
 }
 

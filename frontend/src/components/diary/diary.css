@@ -34,38 +34,46 @@
   box-shadow: none !important;
 }
 
-/* Ruled Text Surface (applied directly to text container so every row aligns pixel-for-pixel) */
-.diary-ruled-surface {
-  --diary-row: 30px;
-  --diary-rule-color: rgba(138, 174, 224, 0.14);
+/* Ruled Text Surface (applied directly to the text element itself so lines scroll 1:1 with text) */
+.diary-ruled-surface,
+textarea.diary-lined-textarea.diary-ruled-surface,
+div.diary-lined-textarea.diary-ruled-surface {
+  --rule-height: 36px;
+  --rule-pad-top: 4px;
+  --rule-bg-offset: 2px;
+  --diary-rule-color: var(--border, #1F2937);
+  background-color: transparent !important;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent calc(var(--diary-row) - 1px),
-    var(--diary-rule-color) calc(var(--diary-row) - 1px),
-    var(--diary-rule-color) var(--diary-row)
-  );
-  background-origin: content-box;
-  background-attachment: local;
-  line-height: var(--diary-row) !important;
+    transparent calc(var(--rule-height) - 1px),
+    var(--diary-rule-color) calc(var(--rule-height) - 1px),
+    var(--diary-rule-color) var(--rule-height)
+  ) !important;
+  background-size: 100% var(--rule-height) !important;
+  background-position: 0 var(--rule-bg-offset) !important;
+  background-origin: padding-box !important;
+  background-repeat: repeat !important;
+  background-attachment: local !important;
+  line-height: var(--rule-height) !important;
 }
 
 :root[data-theme="light"] .diary-ruled-surface,
 .light .diary-ruled-surface {
-  --diary-rule-color: rgba(82, 98, 122, 0.14);
+  --diary-rule-color: var(--border, #DCE5F0);
 }
 
-/* Ruled Writing Textarea */
+/* Ruled Writing Textarea & Read Surface */
 .diary-lined-textarea,
 textarea.diary-lined-textarea,
 html:not([data-theme="light"]):not(.light) textarea.diary-lined-textarea,
 html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 :root[data-theme="light"] textarea.diary-lined-textarea {
-  --diary-row: 30px;
-  line-height: var(--diary-row) !important;
+  --rule-height: 36px;
+  --rule-pad-top: 4px;
+  --rule-bg-offset: 2px;
+  line-height: var(--rule-height) !important;
   font-size: 16px;
-  background: transparent !important;
-  background-color: transparent !important;
   border: none !important;
   outline: none !important;
   box-shadow: none !important;
@@ -73,30 +81,46 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   resize: none;
   width: 100%;
   color: var(--text);
-  padding: 0 !important;
+  padding: var(--rule-pad-top) 2px calc(var(--rule-height) * 0.5) 2px !important;
   margin: 0 !important;
   box-sizing: border-box;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.diary-lined-textarea p {
+  margin: 0 !important;
+  line-height: var(--rule-height) !important;
 }
 
 /* Typography styles - True English & Bengali multi-script typography (strict integer px) */
 .diary-font-clean {
+  --rule-height: 36px;
+  --rule-pad-top: 4px;
+  --rule-bg-offset: 2px;
   font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif !important;
   font-size: 16px !important;
-  line-height: 30px !important;
+  line-height: var(--rule-height) !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-classic {
+  --rule-height: 36px;
+  --rule-pad-top: 4px;
+  --rule-bg-offset: 2px;
   font-family: 'Lora', 'Noto Serif Bengali', Georgia, Cambria, 'Times New Roman', serif !important;
   font-size: 16px !important;
-  line-height: 30px !important;
+  line-height: var(--rule-height) !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-handwritten {
+  --rule-height: 38px;
+  --rule-pad-top: 4px;
+  --rule-bg-offset: 3px;
   font-family: 'Caveat', 'Atma', cursive !important;
   font-size: 18px !important;
-  line-height: 30px !important;
+  line-height: var(--rule-height) !important;
   letter-spacing: 0 !important;
 }
 

@@ -1,10 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useCallback } from 'react';
-import { Mic, Square, Languages } from 'lucide-react';
+import { Mic, Square } from 'lucide-react';
 import { useVoiceInput, type VoiceState } from '@/hooks/useVoiceInput';
 import Spinner from '@/components/ui/Spinner';
-import { getVoiceLangLabel } from '@/services/voice/voiceLang';
 import VoiceWaveform from '@/components/voice/VoiceWaveform';
 import VoiceStatusStrip from '@/components/voice/VoiceStatusStrip';
 import { useAppContext } from '@/context/AppContext';
@@ -38,7 +37,6 @@ export default function VoiceInput({
   onError,
   onListeningChange,
   onVoiceFeedback,
-  showLangToggle = true,
 }: VoiceInputProps) {
   const incomingValue =
     externalValue !== undefined
@@ -81,11 +79,9 @@ export default function VoiceInput({
     errorKind,
     canRetry,
     isSupported,
-    languageMode,
     analyserNode,
     startListening,
     stopListening,
-    cycleLanguageMode,
     retryTranscription,
     dismissError,
     openMicPermissionSettings,
@@ -119,10 +115,9 @@ export default function VoiceInput({
     if (isStarting || isTranscribing) return;
 
     if (!isOnline) {
-      const msg =
-        isSystemBn || languageMode === 'bn'
-          ? 'আপনি বর্তমানে অফলাইনে আছেন। ভয়েস ইনপুটের জন্য ইন্টারনেট প্রয়োজন।'
-          : 'You are currently offline. Voice input needs internet.';
+      const msg = isSystemBn
+        ? 'আপনি বর্তমানে অফলাইনে আছেন। ভয়েস ইনপুটের জন্য ইন্টারনেট প্রয়োজন।'
+        : 'You are currently offline. Voice input needs internet.';
       showToast(msg, 'error');
       onError?.(msg);
       return;
@@ -131,8 +126,7 @@ export default function VoiceInput({
     void startListening();
   };
 
-  const isBn = isSystemBn || languageMode === 'bn';
-  const langLabel = getVoiceLangLabel(languageMode);
+  const isBn = isSystemBn;
 
   if (!isSupported) return null;
 
@@ -209,24 +203,6 @@ export default function VoiceInput({
               <Mic size={16} strokeWidth={1.8} />
             )}
           </button>
-
-          {/* Language Selector (Auto / বাংলা / EN) */}
-          {showLangToggle && (
-            <button
-              type="button"
-              onClick={cycleLanguageMode}
-              className="flex items-center gap-1.5 h-9 px-3 text-[13px] font-semibold rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:bg-[var(--secondary-soft)] transition cursor-pointer shadow-none select-none"
-              title={
-                isBn
-                  ? `ভয়েস ভাষা: ${langLabel} (পরিবর্তন করতে ট্যাপ করুন)`
-                  : `Voice language: ${langLabel} (tap to change)`
-              }
-              aria-label={`Voice language ${langLabel}`}
-            >
-              <Languages size={13} className="text-[var(--secondary-ink)] shrink-0" />
-              <span>{langLabel}</span>
-            </button>
-          )}
         </div>
 
         {onSave && (

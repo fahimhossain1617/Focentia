@@ -66,6 +66,10 @@ function extractLocalKatexCss(): string {
   if (typeof document === "undefined") return "";
   try {
     const katexRules: string[] = [];
+    const bengaliFontVar = getComputedStyle(document.body).getPropertyValue("--font-bengali").trim();
+    if (bengaliFontVar) {
+      katexRules.push(`:root { --font-bengali: ${bengaliFontVar}; }`);
+    }
     for (let i = 0; i < document.styleSheets.length; i++) {
       const sheet = document.styleSheets[i];
       let rules: CSSRuleList | null = null;
@@ -77,7 +81,11 @@ function extractLocalKatexCss(): string {
       if (!rules) continue;
       for (let j = 0; j < rules.length; j++) {
         const text = rules[j].cssText;
-        if (text.includes(".katex") || text.includes("KaTeX")) {
+        if (
+          text.includes(".katex") ||
+          text.includes("KaTeX") ||
+          (text.includes("@font-face") && (text.includes("woff2") || text.includes("Noto") || text.includes("Bengali")))
+        ) {
           katexRules.push(text);
         }
       }
@@ -230,9 +238,10 @@ export function buildTypedTextHtml(
             ? renderStructuredPageToHtml(page.structuredPage).html
             : renderTypedBlocksToHtmlFragment(blocks, lang);
         const cls = hasStructured ? "sp-doc" : "tp-a4-content";
+        const pageLang = page.structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
         return `
           <section class="a4-sheet${pageBreakClass}">
-            <div class="${cls}">${bodyHtml}</div>
+            <div class="${cls}" data-lang="${pageLang}">${bodyHtml}</div>
             ${annOverlay}
           </section>
         `;
@@ -278,10 +287,17 @@ export function buildTypedTextHtml(
     position: relative;
     width: 794px;
     min-height: 1123px;
-    padding: 42px 48px;
+    padding: 52px 53px;
     background: #ffffff;
     margin: 0 auto;
     overflow: hidden;
+  }
+  .a4-sheet .sp-doc {
+    --sp-base: 29.8px;
+    --sp-lh: 1.6;
+    --sp-lh-bn: 1.75;
+    --sp-gap-scale: 1;
+    --sp-page-h: 1019px;
   }
   .a4-image-sheet {
     padding: 24px;
@@ -353,7 +369,9 @@ export async function generateStudyPdf(params: {
     await Promise.all(
       pages.map(async (p) => {
         const hasTyped =
-          (p.typedBlocks && p.typedBlocks.length > 0) || Boolean(p.typedText?.trim());
+          Boolean(p.structuredPage && p.structuredPage.blocks.length > 0) ||
+          (p.typedBlocks && p.typedBlocks.length > 0) ||
+          Boolean(p.typedText?.trim());
         if (!hasTyped || p.activeVersion === "original") {
           imageMap[p.id] = await renderPageDisplayToJpegDataUrl(p, 1300, 0.78);
         }

@@ -12,23 +12,23 @@ export function normalizeVoiceLangMode(raw: unknown): VoiceLangMode {
   return "auto";
 }
 
-export function loadSavedVoiceLangMode(fallback: VoiceLangMode = "auto"): VoiceLangMode {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (saved) {
-      return normalizeVoiceLangMode(saved);
+export function loadSavedVoiceLangMode(_fallback: VoiceLangMode = "auto"): VoiceLangMode {
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      /* ignore */
     }
-  } catch {
-    /* ignore */
   }
-  return fallback;
+  return "auto";
 }
 
-export function saveVoiceLangMode(mode: VoiceLangMode): void {
+export function saveVoiceLangMode(_mode: VoiceLangMode): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, mode);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(LEGACY_STORAGE_KEY);
   } catch {
     /* ignore */
   }

@@ -10,6 +10,8 @@ import {
 // Validate required OCR environment variables at module startup
 validateOcrEnvOnStartup("NextRoute");
 
+export const maxDuration = 60;
+
 const MAX_IMAGE_BASE64_BYTES = 16 * 1024 * 1024; // Supports 2400px JPEG @ 85% quality
 
 const ALLOWED_MIME_TYPES = new Set([

@@ -4603,22 +4603,31 @@ html[data-mobile-pwa="true"] #app-shell {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Seamless Textarea Integration (Glory AI Pill, Mind Space, Diary) — Zero double-box or inner border artifacts */
+/* Seamless Textarea Integration (Glory AI Pill, Mind Space) — Zero double-box or inner border artifacts */
 html textarea.composer-pill-textarea,
 html textarea[class*="pillTextarea"],
 html .composer-pill-box textarea,
 html [class*="composerPillBox"] textarea,
 html textarea.my-mind-textarea,
-html textarea.diary-lined-textarea,
 html:not([data-theme="light"]):not(.light) textarea.composer-pill-textarea,
 html.dark:not([data-theme="light"]) textarea.composer-pill-textarea,
 :root[data-theme="light"] textarea.composer-pill-textarea,
 :root[data-theme="light"] textarea.my-mind-textarea,
-:root[data-theme="light"] textarea.diary-lined-textarea,
 .light textarea.composer-pill-textarea,
-.light textarea.my-mind-textarea,
-.light textarea.diary-lined-textarea {
+.light textarea.my-mind-textarea {
   background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: none !important;
+}
+
+html textarea.diary-lined-textarea,
+:root[data-theme="light"] textarea.diary-lined-textarea,
+.light textarea.diary-lined-textarea {
   background-color: transparent !important;
   border: none !important;
   border-width: 0 !important;
@@ -4642,11 +4651,20 @@ html [class*="composerPillBox"] textarea:focus-visible,
 html [class*="composerPillBox"] textarea:active,
 html textarea.my-mind-textarea:focus,
 html textarea.my-mind-textarea:focus-visible,
-html textarea.my-mind-textarea:active,
+html textarea.my-mind-textarea:active {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-width: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: none !important;
+}
+
 html textarea.diary-lined-textarea:focus,
 html textarea.diary-lined-textarea:focus-visible,
 html textarea.diary-lined-textarea:active {
-  background: transparent !important;
   background-color: transparent !important;
   border: none !important;
   border-width: 0 !important;

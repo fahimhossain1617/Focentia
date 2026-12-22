@@ -150,8 +150,8 @@ async function runAll() {
   // 5. Fit-logic unit tests (short, normal, very long, wide equations, side notes)
   await test("Fit-logic: short page keeps base size, medium shrinks in 3% steps, long grows card", () => {
     const tokens = computeLayoutTokens(360);
-    assert.ok(Math.abs(tokens.baseFontPx - 15.84) < 0.05);
-    assert.ok(Math.abs(tokens.minFontPx - 11.88) < 0.05);
+    assert.ok(Math.abs(tokens.baseFontPx - 13.5) < 0.05);
+    assert.ok(Math.abs(tokens.minFontPx - 12.0) < 0.05);
 
     // Short page (3 lines -> height 120px) stays at 100% base size (NEVER enlarged)
     const shortRes = solveTypedPageFit(360, () => 120);
@@ -160,14 +160,14 @@ async function runAll() {
     assert.equal(shortRes.shouldGrowCard, false);
 
     // Slightly overflowing page -> shrinks smoothly in 3% steps
-    const medRes = solveTypedPageFit(360, (step) => 510 * step.fontScale);
-    assert.ok(medRes.fontScale < 1 && medRes.fontScale >= 0.75);
+    const medRes = solveTypedPageFit(360, (step) => 480 * step.fontScale);
+    assert.ok(medRes.fontScale < 1 && medRes.fontScale >= 0.88);
     assert.equal(medRes.fitsInCard, true);
     assert.equal(medRes.shouldGrowCard, false);
 
     // Very long page -> hits minimum floor and sets shouldGrowCard = true (NEVER clips)
     const longRes = solveTypedPageFit(360, (step) => 950 * step.fontScale);
-    assert.equal(longRes.fontScale, 0.75);
+    assert.ok(Math.abs(longRes.fontSizePx - 12.0) < 0.05);
     assert.equal(longRes.fitsInCard, false);
     assert.equal(longRes.shouldGrowCard, true);
 
@@ -279,8 +279,8 @@ async function runAll() {
     assert.equal(doc.originalCount, 1);
     assert.equal(doc.totalSheets, 2);
     assert.ok(doc.html.includes("size: A4 portrait"));
-    assert.ok(doc.html.includes("11.5pt"));
-    assert.ok(doc.html.includes("padding: 18mm"));
+    assert.ok(doc.html.includes("10.8pt"));
+    assert.ok(doc.html.includes("padding: 14mm"));
     assert.ok(doc.html.includes("padding: 8mm"));
     assert.ok(doc.html.includes("page_1.jpg"));
     assert.ok(!doc.html.includes("<script>alert(1)</script>"), "HTML must be escaped");

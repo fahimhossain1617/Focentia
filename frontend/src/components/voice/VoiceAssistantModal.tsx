@@ -2,12 +2,11 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, Mic, Square, Languages } from "lucide-react";
+import { X, Mic, Square } from "lucide-react";
 import { VoiceOrbCanvas } from "./VoiceOrbCanvas";
 import { VoiceBottomArc } from "./VoiceBottomArc";
 import { useAudioAnalyzer } from "./useAudioAnalyzer";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
-import { getVoiceLangLabel } from "@/services/voice/voiceLang";
 import VoiceStatusStrip from "./VoiceStatusStrip";
 import { useAppContext } from "@/context/AppContext";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -52,10 +51,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
     error: speechError,
     errorKind,
     canRetry,
-    languageMode,
     mediaStream,
-    setLanguageMode,
-    cycleLanguageMode,
     startListening,
     stopListening,
     retryTranscription,
@@ -109,9 +105,6 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         return;
       }
       setCapturedText("");
-      if (language) {
-        setLanguageMode(language);
-      }
       void startRef.current();
     } else {
       abortRef.current();
@@ -119,7 +112,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
     return () => {
       abortRef.current();
     };
-  }, [isOpen, isOnline, onClose, showToast, lang, language, setLanguageMode]);
+  }, [isOpen, isOnline, onClose, showToast, lang]);
 
   const handleStopAndInsert = useCallback(async () => {
     if (isListening) {
@@ -143,7 +136,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
 
   if (!isOpen || !mounted) return null;
 
-  const isBn = lang === "bn" || languageMode === "bn";
+  const isBn = lang === "bn";
 
   const modalContent = (
     <div
@@ -220,19 +213,6 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         )}
 
         <div className={styles.voiceControlBox} role="toolbar" aria-label="Voice controls">
-          <button
-            type="button"
-            className={styles.voiceActionButton}
-            onClick={cycleLanguageMode}
-            disabled={isTranscribing}
-            aria-label={`Voice language ${getVoiceLangLabel(languageMode)}`}
-          >
-            <Languages size={13} />
-            <span>{getVoiceLangLabel(languageMode)}</span>
-          </button>
-
-          <span className={styles.boxDivider} aria-hidden="true" />
-
           <button
             type="button"
             className={styles.stopVoiceButton}

@@ -1,10 +1,9 @@
 "use client";
 
 import React, { type RefObject } from "react";
-import { Mic, Square, Languages } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import Spinner from "@/components/ui/Spinner";
-import { getVoiceLangLabel } from "@/services/voice/voiceLang";
 import VoiceWaveform from "@/components/voice/VoiceWaveform";
 import VoiceStatusStrip from "@/components/voice/VoiceStatusStrip";
 import { useAppContext } from "../../context/AppContext";
@@ -37,11 +36,9 @@ export default function DiaryVoiceInput({
     errorKind,
     canRetry,
     isSupported,
-    languageMode,
     analyserNode,
     startListening,
     stopListening,
-    cycleLanguageMode,
     retryTranscription,
     dismissError,
     openMicPermissionSettings,
@@ -78,8 +75,7 @@ export default function DiaryVoiceInput({
     void startListening();
   };
 
-  const isBn = isSystemBn || languageMode === "bn";
-  const langLabel = getVoiceLangLabel(languageMode);
+  const isBn = isSystemBn;
 
   if (!isSupported) return null;
 
@@ -117,18 +113,6 @@ export default function DiaryVoiceInput({
         ) : (
           <Mic size={16} strokeWidth={1.8} />
         )}
-      </button>
-
-      {/* Language Selector (Auto / বাংলা / EN) */}
-      <button
-        type="button"
-        onClick={cycleLanguageMode}
-        className="h-8 sm:h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] flex items-center gap-1.5 text-[13px] font-semibold transition-all cursor-pointer shadow-xs select-none"
-        title={isBn ? `ভয়েস ভাষা: ${langLabel}` : `Voice language: ${langLabel}`}
-        aria-label={`Voice language ${langLabel}`}
-      >
-        <Languages size={12} className="text-[var(--secondary-ink)] shrink-0" />
-        <span>{langLabel}</span>
       </button>
 
       {isListening && (

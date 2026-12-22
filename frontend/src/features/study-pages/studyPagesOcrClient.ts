@@ -21,6 +21,7 @@ export async function requestStudyPageOcr(params: {
   imageDataUrl: string;
   lang: "en" | "bn";
   userId?: string | null;
+  langHint?: "auto" | "bn" | "en";
 }): Promise<StudyPagesOcrResponse> {
   const url = resolveApiUrl("/api/study-pages/ocr");
   const payload = await fetchJsonWithSilentRetry<Partial<StudyPagesOcrResponse>>(
@@ -29,7 +30,7 @@ export async function requestStudyPageOcr(params: {
       mode: "ocr",
       imageBase64: params.imageDataUrl,
       mimeType: "image/jpeg",
-      langHint: params.lang,
+      langHint: params.langHint ?? "auto",
     },
     params.lang
   );

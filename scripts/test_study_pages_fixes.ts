@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  computeBackoffDelayMs,
-  isRetryableOcrStatus,
-  resolveOcrCandidates,
+  getGeminiModelCandidates,
+  isRetryableStatus,
 } from "../frontend/src/lib/server/studyPagesOcrAdapter.ts";
+import {
+  computeDensePageSlices,
+  mergeSectionedOcrResults,
+} from "../frontend/src/features/study-pages/densePageSlicer.ts";
 import {
   buildFriendlyOcrError,
   computeClientRetryDelayMs,
@@ -78,65 +81,121 @@ function drawProseTextLine(img: GrayscaleImage, y: number, xStart: number, xEnd:
   }
 }
 
-// ── TASK 2: OCR provider resolution, fallback, retry & friendly error tests ──
-test("Task 2: resolveOcrCandidates orders OCR_API_KEY primary + GEMINI_API_KEY fallback", () => {
-  const both = resolveOcrCandidates({
-    OCR_API_KEY: "AIzaPrimaryKey",
-    OCR_MODEL: "gemini-2.5-flash",
-    GEMINI_API_KEY: "AIzaFallbackKey",
-    GEMINI_MODEL: "gemini-2.5-flash",
-  });
-  assert.equal(both.length, 2);
-  assert.equal(both[0].source, "primary_ocr");
-  assert.equal(both[0].apiKey, "AIzaPrimaryKey");
-  assert.equal(both[1].source, "gemini_fallback");
-  assert.equal(both[1].apiKey, "AIzaFallbackKey");
+// ── TASK 2: OCR model fallback, retry classification & dense sectioning tests ──
+test("Task 2: getGeminiModelCandidates orders primary + fallback models and filters deprecated models", () => {
+  const withPrimary = getGeminiModelCandidates("gemini-3.5-flash-lite");
+  assert.equal(withPrimary[0], "gemini-3.5-flash-lite");
+  assert.ok(withPrimary.includes("gemini-3.1-flash-lite"));
+  assert.ok(withPrimary.includes("gemini-3.6-flash"));
+  assert.ok(withPrimary.includes("gemini-3.5-flash"));
+  assert.equal(new Set(withPrimary).size, withPrimary.length, "Models must be deduplicated");
 
-  // Missing OCR_API_KEY automatically falls back to GEMINI_API_KEY
-  const fallbackOnly = resolveOcrCandidates({
-    GEMINI_API_KEY: "AIzaOnlyGemini",
-  });
-  assert.equal(fallbackOnly.length, 1);
-  assert.equal(fallbackOnly[0].source, "gemini_fallback");
-  assert.equal(fallbackOnly[0].provider, "gemini");
-
-  // Deduplicates when OCR_API_KEY and GEMINI_API_KEY are identical
-  const dedup = resolveOcrCandidates({
-    OCR_API_KEY: "AIzaSame",
-    GEMINI_API_KEY: "AIzaSame",
-  });
-  assert.equal(dedup.length, 1);
-
-  // Neither key present returns empty list
-  assert.equal(resolveOcrCandidates({}).length, 0);
+  // Deprecated models (404) are excluded from fallback list
+  const filtered = getGeminiModelCandidates("gemini-2.5-flash");
+  assert.ok(!filtered.includes("gemini-2.5-flash"));
+  assert.ok(!filtered.includes("gemini-2.5-flash-lite"));
+  assert.ok(filtered.length >= 3);
 });
 
-test("Task 2: retry classification & exponential backoff with jitter", () => {
-  assert.equal(isRetryableOcrStatus(429), true);
-  assert.equal(isRetryableOcrStatus(500), true);
-  assert.equal(isRetryableOcrStatus(502), true);
-  assert.equal(isRetryableOcrStatus(503), true);
-  assert.equal(isRetryableOcrStatus(504), true);
-  assert.equal(isRetryableOcrStatus(0), true);
+test("Task 2: retry classification for server & client OCR errors", () => {
+  assert.equal(isRetryableStatus(429, ""), true);
+  assert.equal(isRetryableStatus(500, ""), true);
+  assert.equal(isRetryableStatus(502, ""), true);
+  assert.equal(isRetryableStatus(503, ""), true);
+  assert.equal(isRetryableStatus(504, ""), true);
+  assert.equal(isRetryableStatus(0, "network timeout"), true);
 
-  assert.equal(isRetryableOcrStatus(400), false);
-  assert.equal(isRetryableOcrStatus(401), false);
-  assert.equal(isRetryableOcrStatus(403), false);
-  assert.equal(isRetryableOcrStatus(413), false);
-
-  const d1 = computeBackoffDelayMs(1, 600, 4000, () => 0.5);
-  const d2 = computeBackoffDelayMs(2, 600, 4000, () => 0.5);
-  const d3 = computeBackoffDelayMs(3, 600, 4000, () => 0.5);
-  assert.equal(d1, 600);
-  assert.equal(d2, 1200);
-  assert.equal(d3, 2400);
+  assert.equal(isRetryableStatus(400, "INVALID_ARGUMENT"), false);
+  assert.equal(isRetryableStatus(401, "unauthorized"), false);
+  assert.equal(isRetryableStatus(403, "forbidden"), false);
+  assert.equal(isRetryableStatus(413, "too large"), false);
 
   assert.equal(isClientRetryableError(503, "HIGH_DEMAND"), true);
   assert.equal(isClientRetryableError(429, "RATE_LIMITED"), true);
   assert.equal(isClientRetryableError(400, "INVALID_IMAGE"), false);
   assert.equal(isClientRetryableError(413, "IMAGE_TOO_LARGE"), false);
   assert.equal(isClientRetryableError(503, "OCR_NOT_CONFIGURED"), false);
+  assert.equal(isClientRetryableError(502, "OCR_DENSE_TRUNCATED"), false);
   assert.ok(computeClientRetryDelayMs(1, () => 0.5) >= 600);
+});
+
+test("Task 2: densePageSlicer detects 2-column + header layout and single-column whitespace gap without cutting lines", () => {
+  // 1. Two-column page with full-width header/table at top (y=10..55), gap at y=60..80, left col (x=20..120), right col (x=175..280)
+  const W = 300;
+  const H = 400;
+  const rgba2Col = new Uint8ClampedArray(W * H * 4).fill(255);
+  const paintDark = (arr: Uint8ClampedArray, x0: number, y0: number, x1: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = (y * W + x) * 4;
+        arr[idx] = 25;
+        arr[idx + 1] = 25;
+        arr[idx + 2] = 25;
+      }
+    }
+  };
+  paintDark(rgba2Col, 20, 15, 280, 50); // Full-width header/table
+  paintDark(rgba2Col, 20, 90, 125, 370); // Left column
+  paintDark(rgba2Col, 175, 90, 280, 370); // Right column
+
+  const colSlices = computeDensePageSlices({ rgba: rgba2Col, width: W, height: H });
+  assert.deepEqual(
+    colSlices.map((s) => s.label),
+    ["header", "left_column", "right_column"]
+  );
+  assert.ok(colSlices[1].x + colSlices[1].width >= 130 && colSlices[1].x + colSlices[1].width <= 170);
+
+  // 2. Single-column dense page with text blocks and a clean horizontal gap at y=190..215
+  const rgba1Col = new Uint8ClampedArray(W * H * 4).fill(255);
+  paintDark(rgba1Col, 25, 20, 275, 185);
+  paintDark(rgba1Col, 25, 220, 275, 380);
+  const rowSlices = computeDensePageSlices({ rgba: rgba1Col, width: W, height: H });
+  assert.deepEqual(
+    rowSlices.map((s) => s.label),
+    ["top", "bottom"]
+  );
+  assert.ok(rowSlices[0].height >= 188 && rowSlices[0].height <= 218, "Split must land inside whitespace gap");
+
+  // 3. Merge preserves reading order and deduplicates boundary duplicates
+  const merged = mergeSectionedOcrResults([
+    {
+      slice: colSlices[0],
+      fullWidth: W,
+      fullHeight: H,
+      response: {
+        page: { pageLanguage: "bn", blocks: [{ type: "title", runs: [{ kind: "text", value: "অধ্যায় ১: ভেক্টর" }] }] },
+        text: "অধ্যায় ১: ভেক্টর",
+      },
+    },
+    {
+      slice: colSlices[1],
+      fullWidth: W,
+      fullHeight: H,
+      response: {
+        page: { pageLanguage: "bn", blocks: [{ type: "listItem", listMarker: "১.", runs: [{ kind: "text", value: "বাম কলামের প্রশ্ন" }] }] },
+        text: "১. বাম কলামের প্রশ্ন",
+      },
+    },
+    {
+      slice: colSlices[2],
+      fullWidth: W,
+      fullHeight: H,
+      response: {
+        page: {
+          pageLanguage: "bn",
+          blocks: [
+            { type: "listItem", listMarker: "১.", runs: [{ kind: "text", value: "বাম কলামের প্রশ্ন" }] },
+            { type: "listItem", listMarker: "২.", runs: [{ kind: "text", value: "ডান কলামের প্রশ্ন" }] },
+          ],
+        },
+        text: "২. ডান কলামের প্রশ্ন",
+      },
+    },
+  ]);
+  assert.equal(merged.page?.blocks.length, 3);
+  assert.equal(merged.page?.blocks[0].runs?.[0].value, "অধ্যায় ১: ভেক্টর");
+  assert.equal(merged.page?.blocks[1].runs?.[0].value, "বাম কলামের প্রশ্ন");
+  assert.equal(merged.page?.blocks[2].runs?.[0].value, "ডান কলামের প্রশ্ন");
 });
 
 test("Task 2: client silent retry recovers from transient 503/429 and never leaks env var names", async () => {

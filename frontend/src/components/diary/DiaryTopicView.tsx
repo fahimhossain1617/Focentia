@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { ArrowLeft, Edit3, Trash2, Calendar, BookOpen, ClipboardPenLine } from "lucide-react";
 import { useTranslation } from "../../hooks/useTranslation";
 import { DiaryTopic, DiaryEntry, DiaryImage } from "../../types";
@@ -41,6 +41,21 @@ export default function DiaryTopicView({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
+  const readSurfaceRef = useRef<HTMLDivElement>(null);
+  const [readRuleHeightPx, setReadRuleHeightPx] = useState<number>(36);
+
+  useEffect(() => {
+    const el = readSurfaceRef.current;
+    if (!el || mode !== "read") return;
+    const sync = () => {
+      const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
+      setReadRuleHeightPx(Math.max(36, Math.round(fs * 2.25)));
+    };
+    sync();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [mode, topic.id]);
 
   // Sync mode whenever topic or initialMode changes
   useEffect(() => {
@@ -221,8 +236,10 @@ export default function DiaryTopicView({
             {/* Text Content in Read Mode */}
             {continuousEntry.content && continuousEntry.content.trim() ? (
               <div
+                ref={readSurfaceRef}
+                lang={/[\u0980-\u09FF]/.test(continuousEntry.content) ? "bn" : lang}
                 className="w-full whitespace-pre-wrap break-words diary-ruled-surface diary-lined-textarea diary-font-clean select-text"
-                style={{ minHeight: "270px", color: "var(--text)" }}
+                style={{ minHeight: "360px", color: "var(--text)", "--rule-height": `${readRuleHeightPx}px` } as React.CSSProperties}
               >
                 {continuousEntry.content}
               </div>

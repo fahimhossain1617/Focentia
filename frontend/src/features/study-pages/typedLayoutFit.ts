@@ -7,13 +7,13 @@
  */
 
 export const A4_ASPECT_RATIO = 1.4142; // 1 : sqrt(2)
-export const MARGIN_X_RATIO = 0.065; // 6.5% of W
-export const MARGIN_Y_RATIO = 0.06; // 6% of W
-export const BASE_FONT_RATIO = 0.044; // 4.4% of W (~16px at 360px) — STANDARD and MAXIMUM
-export const MIN_FONT_RATIO = 0.033; // 3.3% of W (~12px at 360px)
+export const MARGIN_X_RATIO = 0.0667; // ~24px at 360px (22-26px spec)
+export const MARGIN_Y_RATIO = 0.0667; // ~24px at 360px
+export const BASE_FONT_RATIO = 0.0375; // 13.5px at 360px (13-14px body spec)
+export const MIN_FONT_RATIO = 0.03333; // 12px at 360px (lowest dense-content floor)
 export const SHRINK_STEP = 0.03; // 3% per step
-export const BASE_LINE_HEIGHT = 1.5;
-export const MIN_LINE_HEIGHT = 1.4;
+export const BASE_LINE_HEIGHT = 1.6; // 1.6 EN (1.75 BN handled via CSS var)
+export const MIN_LINE_HEIGHT = 1.45;
 export const MIN_GAP_SCALE = 0.85;
 
 export interface TypedLayoutTokens {

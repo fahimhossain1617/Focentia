@@ -58,6 +58,7 @@ import {
   renderCroppedRotatedCanvas,
 } from "./scanEnhancer";
 import { cropFigureFromCleanCanvas, type NormalizedBbox } from "./figureCropper";
+import { computeDensePageSlices, mergeSectionedOcrResults } from "./densePageSlicer";
 import { debugLogOcrStage } from "./latexValidation";
 import AnimatedOverflowMenu from "./AnimatedOverflowMenu";
 import CaptureReviewModal from "./CaptureReviewModal";
@@ -623,11 +624,83 @@ export default function StudyPageViewer({
       const cleanCanvas = await renderCroppedRotatedCanvas(cleanBlob, cleanRotation, null, 2400);
       const dataUrl = cleanCanvas.toDataURL("image/jpeg", 0.85);
 
-      const result = await requestStudyPageOcr({
-        imageDataUrl: dataUrl,
-        lang,
-        userId,
-      });
+      let result: Awaited<ReturnType<typeof requestStudyPageOcr>>;
+      try {
+        result = await requestStudyPageOcr({
+          imageDataUrl: dataUrl,
+          lang,
+          userId,
+          langHint: "auto",
+        });
+      } catch (primaryErr: unknown) {
+        const errCode = (primaryErr as { code?: string })?.code;
+        if (
+          errCode !== "OCR_DENSE_TRUNCATED" &&
+          errCode !== "OCR_TIMEOUT" &&
+          errCode !== "OCR_PARSE_ERROR" &&
+          errCode !== "OCR_UPSTREAM_ERROR"
+        ) {
+          throw primaryErr;
+        }
+        // Very dense page: detect 2-column / header / clean whitespace sections in reading order
+        const cctx = cleanCanvas.getContext("2d", { willReadFrequently: true });
+        const imgData = cctx?.getImageData(0, 0, cleanCanvas.width, cleanCanvas.height);
+        const slices = imgData
+          ? computeDensePageSlices({
+              rgba: imgData.data,
+              width: cleanCanvas.width,
+              height: cleanCanvas.height,
+            })
+          : [
+              {
+                label: "top" as const,
+                x: 0,
+                y: 0,
+                width: cleanCanvas.width,
+                height: Math.floor(cleanCanvas.height / 2),
+              },
+              {
+                label: "bottom" as const,
+                x: 0,
+                y: Math.floor(cleanCanvas.height / 2),
+                width: cleanCanvas.width,
+                height: cleanCanvas.height - Math.floor(cleanCanvas.height / 2),
+              },
+            ];
+
+        const sliceToDataUrl = (s: (typeof slices)[number]) => {
+          const partCanvas = document.createElement("canvas");
+          partCanvas.width = s.width;
+          partCanvas.height = s.height;
+          const pctx = partCanvas.getContext("2d");
+          if (pctx) {
+            pctx.fillStyle = "#FFFFFF";
+            pctx.fillRect(0, 0, partCanvas.width, partCanvas.height);
+            pctx.drawImage(cleanCanvas, s.x, s.y, s.width, s.height, 0, 0, s.width, s.height);
+          }
+          return partCanvas.toDataURL("image/jpeg", 0.85);
+        };
+
+        const sectionResponses = await Promise.all(
+          slices.map((s) =>
+            requestStudyPageOcr({
+              imageDataUrl: sliceToDataUrl(s),
+              lang,
+              userId,
+              langHint: "auto",
+            })
+          )
+        );
+
+        result = mergeSectionedOcrResults(
+          slices.map((s, idx) => ({
+            slice: s,
+            fullWidth: cleanCanvas.width,
+            fullHeight: cleanCanvas.height,
+            response: sectionResponses[idx],
+          }))
+        );
+      }
 
       debugLogOcrStage("client_received_response", result);
 
@@ -828,7 +901,7 @@ export default function StudyPageViewer({
       .join("\n\n");
     await studyPagesService.saveTypedTextAndDiagrams(
       editingTypedPage.id,
-      { typedBlocks: updatedBlocks, typedText: plain, activeVersion: "typed" },
+      { structuredPage: null, typedBlocks: updatedBlocks, typedText: plain, activeVersion: "typed" },
       userId
     );
     await loadPages();
@@ -1361,10 +1434,10 @@ export default function StudyPageViewer({
                     setReaderState({ index: idx, openEdit: false });
                   }
                 }}
-                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-none transition-colors duration-150 cursor-pointer text-left pt-7 pb-6 px-1.5"
+                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-white border border-[var(--border)] shadow-none transition-colors duration-150 cursor-pointer text-left"
               >
                 <div
-                  className={`w-full h-full rounded-[10px] overflow-hidden transition-opacity duration-250 ${
+                  className={`w-full h-full overflow-hidden bg-white transition-opacity duration-250 ${
                     isPageConverting ? "opacity-0" : "opacity-100"
                   }`}
                 >
@@ -1382,7 +1455,7 @@ export default function StudyPageViewer({
                         src={media.url}
                         alt={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
                         loading="lazy"
-                        className="w-full h-full object-cover transition-transform duration-150"
+                        className="w-full h-full object-contain bg-white transition-transform duration-150"
                         style={{
                           transform: media.rotation ? `rotate(${media.rotation}deg)` : undefined,
                         }}
@@ -1391,7 +1464,7 @@ export default function StudyPageViewer({
                   )}
                 </div>
 
-                {/* Per-page Ordered Dot-Matrix Loader during AI Typed conversion (Task 1) */}
+                {/* Per-page Ordered Dot-Matrix Loader during AI Typed conversion (Task 5) */}
                 <AiTypingLoader active={isPageConverting} pageSeed={page.id} />
 
                 {/* Per-page OCR error overlay with Retry button */}
@@ -1418,12 +1491,18 @@ export default function StudyPageViewer({
                   </div>
                 )}
 
-                {/* Plain muted page number (no circle, fill, border or shadow) */}
-                <span className="absolute bottom-1.5 left-2.5 z-10 text-[12px] font-semibold text-[var(--text-muted)] leading-none tabular-nums pointer-events-none select-none">
+                {/* Overlaid page number on bottom-left (theme navy, no circle, subtle readability shadow) */}
+                <span
+                  className="absolute bottom-1.5 left-2 z-10 text-[12px] font-bold leading-none tabular-nums pointer-events-none select-none"
+                  style={{
+                    color: "#223A5E",
+                    textShadow: "0 0 4px rgba(255,255,255,0.9), 0 1px 2px rgba(17,24,39,0.22)",
+                  }}
+                >
                   {idx + 1}
                 </span>
 
-                {/* Plain Edit icon (no circle, fill or border; >=40x40 invisible tap area) */}
+                {/* Overlaid edit pencil on top-right (>=40x40px touch area, no circle, theme navy) */}
                 {!isPageConverting && !pageError && (
                   <button
                     type="button"
@@ -1432,9 +1511,13 @@ export default function StudyPageViewer({
                       e.stopPropagation();
                       setEditingOptionsPageId(page.id);
                     }}
-                    className="absolute top-0 right-0 z-10 w-10 h-10 flex items-start justify-end pt-2 pr-2.5 bg-transparent border-0 shadow-none text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
+                    className="absolute top-0 right-0 z-10 w-10 h-10 flex items-start justify-end pt-2 pr-2 bg-transparent border-0 shadow-none transition-opacity hover:opacity-80 cursor-pointer"
+                    style={{
+                      color: "#223A5E",
+                      filter: "drop-shadow(0 0 2px rgba(255,255,255,0.9)) drop-shadow(0 1px 1px rgba(17,24,39,0.2))",
+                    }}
                   >
-                    <SquarePen className="w-[18px] h-[18px]" strokeWidth={2} />
+                    <Pencil className="w-4 h-4" strokeWidth={2.2} />
                   </button>
                 )}
               </motion.div>

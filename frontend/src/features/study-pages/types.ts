@@ -37,10 +37,13 @@ export interface StudyNoteRecord {
 export type StructuredBlockType =
   | "title"
   | "heading"
+  | "subheading"
   | "paragraph"
   | "listItem"
   | "numbered"
   | "bullet"
+  | "definition"
+  | "keyPoint"
   | "math"
   | "equation"
   | "answerLine"
@@ -70,10 +73,16 @@ export type BlockHighlightColor =
   | "orange"
   | "purple";
 
+export type InlineHighlightColor = "none" | "blue" | "amber";
+
 export interface StructuredRun {
   kind: "text" | "math";
   /** For kind="math": bare LaTeX with NO delimiters. Never run regex over this field except trim(). */
   value: string;
+  /** Optional inline bold emphasis for key terms, names, and dates. */
+  bold?: boolean;
+  /** Optional inline highlight marker ("blue" = #D2E0F2, "amber" = #FCEBB6 for top point). */
+  highlight?: InlineHighlightColor;
 }
 
 export interface StructuredBlock {
@@ -81,6 +90,8 @@ export interface StructuredBlock {
   type: StructuredBlockType;
   /** Heading level 1..3 (heading only). */
   level?: 1 | 2 | 3;
+  /** Optional term or box title for definition / keyPoint boxes. */
+  term?: string;
   /** Horizontal alignment decided by Gemini from original ink position on the page. */
   alignment?: StructuredAlignment;
   /** Nesting / indent level (0 = margin, 1..4 = nested steps). */

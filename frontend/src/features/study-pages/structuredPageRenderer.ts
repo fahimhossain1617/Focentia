@@ -38,27 +38,68 @@ export function renderBareLatexToHtml(latex: string, displayMode: boolean): stri
   });
 }
 
+function stripLeakedMarkdownInPlainText(text: string): string {
+  return text
+    .replace(/^\s{0,3}#{1,4}\s+/gm, "")
+    .replace(/\*\*([^*\n]+?)\*\*/g, "$1")
+    .replace(/__([^_\n]+?)__/g, "$1")
+    .replace(/`([^`\n]+?)`/g, "$1");
+}
+
+function renderInlinePlainText(text: string): string {
+  // Safely convert accidental **bold** into <strong> instead of displaying raw Markdown symbols
+  const boldParts = text.split(/(\*\*[^*\n]+?\*\*)/g);
+  return boldParts
+    .map((part) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        const inner = escapeHtml(part.slice(2, -2)).replace(/\n/g, "<br/>");
+        return `<strong class="sp-bold">${inner}</strong>`;
+      }
+      const cleaned = stripLeakedMarkdownInPlainText(part);
+      return escapeHtml(cleaned).replace(/\n/g, "<br/>");
+    })
+    .join("");
+}
+
 /**
- * Renders inline runs (text + math) in exact reading order.
+ * Renders inline runs (text + math) in exact reading order, with bold & highlight marks.
  * Applies lang="bn" on Bengali spans so HarfBuzz/browser shaping handles conjuncts cleanly.
  */
 export function renderStructuredRunsToHtml(runs?: StructuredRun[]): string {
   if (!Array.isArray(runs) || runs.length === 0) return "";
-  return runs
-    .map((run) => {
-      if (run.kind === "math") {
-        const html = renderBareLatexToHtml(run.value, false);
-        return `<span class="sp-inline-math">${html}</span>`;
-      }
+  let out = "";
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    let chunk = "";
+    let rawForSpacing = "";
+    if (run.kind === "math") {
+      const html = renderBareLatexToHtml(run.value, false);
+      chunk = `<span class="sp-inline-math">${html}</span>`;
+      rawForSpacing = run.value || "";
+    } else {
       const text = run.value || "";
-      if (!text) return "";
-      const escaped = escapeHtml(text).replace(/\n/g, "<br/>");
-      if (BENGALI_CHAR_REGEX.test(text)) {
-        return `<span lang="bn" class="sp-bn">${escaped}</span>`;
+      if (!text) continue;
+      rawForSpacing = text;
+      const body = renderInlinePlainText(text);
+      const isBn = BENGALI_CHAR_REGEX.test(text);
+      let inner = isBn ? `<span lang="bn" class="sp-bn">${body}</span>` : `<span class="sp-text">${body}</span>`;
+      if (run.bold) {
+        inner = `<strong class="sp-bold">${inner}</strong>`;
       }
-      return `<span class="sp-text">${escaped}</span>`;
-    })
-    .join(" ");
+      if (run.highlight === "amber") {
+        inner = `<mark class="sp-mark-amber">${inner}</mark>`;
+      } else if (run.highlight === "blue") {
+        inner = `<mark class="sp-mark-blue">${inner}</mark>`;
+      }
+      chunk = inner;
+    }
+
+    if (out && rawForSpacing && !/^[\s.,;:!?)\]।,-]/u.test(rawForSpacing) && !/\s$/.test(runs[i - 1]?.value || "")) {
+      out += " ";
+    }
+    out += chunk;
+  }
+  return out;
 }
 
 function getRunsPlainLength(runs?: StructuredRun[]): number {
@@ -128,10 +169,13 @@ export function renderSingleStructuredBlockHtml(
 
   switch (block.type) {
     case "title":
-    case "heading": {
+    case "heading":
+    case "subheading": {
       const level =
         block.type === "title"
           ? 1
+          : block.type === "subheading"
+          ? 3
           : block.level === 1 || block.level === 2 || block.level === 3
           ? block.level
           : 2;
@@ -140,12 +184,23 @@ export function renderSingleStructuredBlockHtml(
         : "";
       const body = renderStructuredRunsToHtml(block.runs);
       if (level === 1) {
-        return `<header class="sp-block sp-h1-wrap ${extraCls}"${styleAttr}><h1 class="sp-h1">${labelHtml}${body}</h1></header>`;
+        return `<header class="sp-block sp-title-wrap ${extraCls}"${styleAttr}><h1 class="sp-title">${labelHtml}${body}</h1><div class="sp-title-rule" aria-hidden="true"></div></header>`;
       }
       if (level === 2) {
         return `<h2 class="sp-block sp-h2 ${extraCls}"${styleAttr}>${labelHtml}${body}</h2>`;
       }
       return `<h3 class="sp-block sp-h3 ${extraCls}"${styleAttr}>${labelHtml}${body}</h3>`;
+    }
+
+    case "definition":
+    case "keyPoint": {
+      const termHtml = block.term
+        ? `<strong class="sp-keypoint-term">${escapeHtml(block.term)}:</strong> `
+        : block.label
+        ? `<strong class="sp-keypoint-term">${escapeHtml(block.label)}</strong> `
+        : "";
+      const body = renderStructuredRunsToHtml(block.runs);
+      return `<div class="sp-block sp-keypoint-box ${extraCls}"${styleAttr}>${termHtml}${body}</div>`;
     }
 
     case "math":
@@ -206,20 +261,20 @@ export function renderSingleStructuredBlockHtml(
 
     case "note": {
       const labelHtml = block.label
-        ? `<span class="sp-label">${escapeHtml(block.label)}</span> `
+        ? `<strong class="sp-keypoint-term">${escapeHtml(block.label)}</strong> `
         : "";
       const body = renderStructuredRunsToHtml(block.runs);
-      const noteHl = hlClass || "sp-callout sp-hl-neutral";
-      return `<div class="sp-block sp-note ${noteHl} ${extraCls}"${styleAttr}>${labelHtml}${body}</div>`;
+      return `<div class="sp-block sp-keypoint-box sp-note ${extraCls}"${styleAttr}>${labelHtml}${body}</div>`;
     }
 
     case "callout": {
       const labelHtml = block.label
-        ? `<span class="sp-label">${escapeHtml(block.label)}</span> `
+        ? `<strong class="sp-keypoint-term">${escapeHtml(block.label)}</strong> `
+        : block.term
+        ? `<strong class="sp-keypoint-term">${escapeHtml(block.term)}:</strong> `
         : "";
       const body = renderStructuredRunsToHtml(block.runs);
-      const calloutCls = hlClass || (block.boxed ? "sp-callout sp-hl-neutral sp-callout-boxed" : "sp-callout sp-hl-yellow");
-      return `<div class="sp-block ${calloutCls} ${extraCls}"${styleAttr}>${labelHtml}${body}</div>`;
+      return `<div class="sp-block sp-keypoint-box ${extraCls}"${styleAttr}>${labelHtml}${body}</div>`;
     }
 
     case "table": {
@@ -271,10 +326,54 @@ export function renderSingleStructuredBlockHtml(
   }
 }
 
+function tryRenderAlignedMathGroup(group: StructuredBlock[]): string | null {
+  if (group.length < 2) return null;
+  const rows: string[] = [];
+  for (const b of group) {
+    const clean = sanitizeRecoveredLatex(b.latex || "");
+    if (!clean) return null;
+    const eqIdx = clean.indexOf("=");
+    if (eqIdx === -1) {
+      rows.push(`& ${clean}`);
+    } else {
+      rows.push(`${clean.slice(0, eqIdx)}&=${clean.slice(eqIdx + 1)}`);
+    }
+  }
+  const alignedTex = `\\begin{aligned}${rows.join(" \\\\ ")}\\end{aligned}`;
+  try {
+    const katexHtml = katex.renderToString(alignedTex, {
+      displayMode: true,
+      throwOnError: true,
+      strict: "ignore",
+      trust: false,
+      output: "htmlAndMathml",
+    });
+    const lastLabel = group[group.length - 1]?.label;
+    const anyBoxed = group.some((g) => g.boxed);
+    const labelHtml = lastLabel ? `<span class="sp-eq-label">${escapeHtml(lastLabel)}</span>` : "";
+    const cls = ["sp-block", "sp-math-block", anyBoxed ? "sp-math-boxed" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}" data-latex-eq="1"><div class="sp-math-inner">${katexHtml}</div>${labelHtml}</div>`;
+  } catch {
+    return null;
+  }
+}
+
+function isContinuationMathBlock(cur: StructuredBlock, next: StructuredBlock): boolean {
+  const isMath = (b: StructuredBlock) => b.type === "math" || b.type === "equation";
+  if (!isMath(cur) || !isMath(next)) return false;
+  const curTex = (cur.latex || "").trim();
+  const nextTex = (next.latex || "").trim();
+  return (
+    curTex.includes("=") &&
+    (/^(=|\\implies|\\Rightarrow|\\therefore|\\approx|\\equiv)/.test(nextTex) ||
+      (nextTex.includes("=") && !next.label))
+  );
+}
+
 /**
  * Renders an entire StructuredPage to HTML.
  * Guarantees 1-to-1 duplicate protection: every block in `page.blocks` is rendered ONCE.
- * Supports side-by-side placement for short margin notes (< 40 chars) beside short preceding lines.
+ * Supports multi-line math alignment on '=' and side-by-side placement for short margin notes.
  */
 export function renderStructuredPageToHtml(page: StructuredPage): {
   html: string;
@@ -291,6 +390,23 @@ export function renderStructuredPageToHtml(page: StructuredPage): {
     const block = page.blocks[i];
     const prevBlock = i > 0 ? page.blocks[i - 1] : undefined;
     const nextBlock = i + 1 < page.blocks.length ? page.blocks[i + 1] : undefined;
+
+    // Group consecutive multi-step math blocks and align on '='
+    if ((block.type === "math" || block.type === "equation") && nextBlock && isContinuationMathBlock(block, nextBlock)) {
+      const group: StructuredBlock[] = [block];
+      let j = i + 1;
+      while (j < page.blocks.length && isContinuationMathBlock(group[group.length - 1], page.blocks[j])) {
+        group.push(page.blocks[j]);
+        j++;
+      }
+      const alignedHtml = tryRenderAlignedMathGroup(group);
+      if (alignedHtml) {
+        parts.push(alignedHtml);
+        renderedCount += group.length;
+        i = j - 1;
+        continue;
+      }
+    }
 
     // Check side placement: if nextBlock is a short margin note (<40 chars) and current block is a short line
     if (
@@ -324,21 +440,34 @@ export function renderStructuredPageToHtml(page: StructuredPage): {
 }
 
 /**
- * Shared CSS for StructuredPage (used on screen with card-relative CSS vars AND in print with physical pt/mm units).
+ * Shared CSS for StructuredPage (used on screen with card-relative CSS vars AND in print/PDF export).
+ * Exact visual tokens from the study-PDF specification:
+ * - Paper always #FFFFFF, body text #111827 (13.5px @ 360px, 1.6 EN / 1.75 BN line-height)
+ * - Title 19-20px bold #223A5E with short accent rule below
+ * - Heading 16-17px bold #223A5E with small left accent bar (break-after: avoid)
+ * - Subheading 14-15px semibold #4A6C9B (break-after: avoid)
+ * - Highlight: blue #D2E0F2, amber #FCEBB6
+ * - Key point box: #E5EDF8, left bar #4A6C9B, rounded
+ * - Table: 12-13px, header #D2E0F2, thin #DCE5F0 borders
  */
 export const STRUCTURED_PAGE_CSS = `
   .sp-doc {
-    --sp-base: 16px;
-    --sp-lh: 1.5;
+    --sp-base: 13.5px;
+    --sp-lh: 1.6;
+    --sp-lh-bn: 1.75;
     --sp-gap-scale: 1;
     --sp-page-h: 509px;
     color: #111827;
-    font-family: "Noto Sans", var(--font-bengali, "Noto Sans Bengali"), "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #FFFFFF;
+    font-family: var(--font-geist-sans, "Inter"), var(--font-bengali, "Noto Sans Bengali"), "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: var(--sp-base);
     line-height: var(--sp-lh);
     text-align: left;
     overflow-wrap: break-word;
     word-break: normal;
+  }
+  .sp-doc[data-lang="bn"] {
+    line-height: var(--sp-lh-bn);
   }
   .sp-bn {
     font-family: var(--font-bengali, "Noto Sans Bengali"), "Noto Sans Bengali", "Hind Siliguri", sans-serif;
@@ -346,54 +475,108 @@ export const STRUCTURED_PAGE_CSS = `
     text-transform: none !important;
     font-feature-settings: "liga" 1, "clig" 1;
     font-variant-ligatures: common-ligatures contextual;
+    line-height: 1.75;
     word-break: normal;
     overflow-wrap: break-word;
   }
   .sp-text {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+  .sp-bold {
+    font-weight: 700;
+    color: #111827;
+  }
+  .sp-mark-blue {
+    background: #D2E0F2;
+    color: #111827;
+    padding: 0.04em 0.22em;
+    border-radius: 3px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .sp-mark-amber {
+    background: #FCEBB6;
+    color: #111827;
+    padding: 0.04em 0.22em;
+    border-radius: 3px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
   }
   .sp-doc > * + * {
-    margin-top: calc(0.55em * var(--sp-gap-scale));
+    margin-top: calc(0.42em * var(--sp-gap-scale));
   }
   .sp-block {
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .sp-h1-wrap {
-    border-left: 3.5px solid #223A5E;
-    background: #F1F5FB;
-    padding: 0.45em 0.75em;
-    border-radius: 0 6px 6px 0;
-    margin-bottom: calc(0.6em * var(--sp-gap-scale));
+  .sp-title-wrap {
+    margin-bottom: calc(1.04em * var(--sp-gap-scale));
+    break-after: avoid;
+    page-break-after: avoid;
   }
-  .sp-h1 {
+  .sp-title {
     margin: 0;
-    font-size: 1.5em;
+    font-size: 1.44em;
     font-weight: 700;
-    color: #111827;
+    color: #223A5E;
     line-height: 1.28;
+    letter-spacing: -0.015em;
+  }
+  .sp-title-rule {
+    width: 2.8em;
+    height: 2.5px;
+    border-radius: 2px;
+    background: #223A5E;
+    margin-top: 0.35em;
+  }
+  .sp-title-wrap.sp-align-center .sp-title-rule {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .sp-title-wrap.sp-align-right .sp-title-rule {
+    margin-left: auto;
   }
   .sp-h2 {
-    margin: calc(0.75em * var(--sp-gap-scale)) 0 calc(0.25em * var(--sp-gap-scale)) 0;
-    font-size: 1.25em;
+    margin: calc(1.04em * var(--sp-gap-scale)) 0 calc(0.35em * var(--sp-gap-scale)) 0;
+    font-size: 1.22em;
     font-weight: 700;
-    color: #111827;
+    color: #223A5E;
+    border-left: 3px solid #223A5E;
+    padding-left: 0.55em;
     line-height: 1.32;
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .sp-h3 {
-    margin: calc(0.6em * var(--sp-gap-scale)) 0 calc(0.2em * var(--sp-gap-scale)) 0;
-    font-size: 1.1em;
-    font-weight: 700;
-    color: #111827;
+    margin: calc(0.75em * var(--sp-gap-scale)) 0 calc(0.28em * var(--sp-gap-scale)) 0;
+    font-size: 1.07em;
+    font-weight: 600;
+    color: #4A6C9B;
     line-height: 1.35;
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .sp-label {
     font-weight: 700;
-    color: #111827;
+    color: #223A5E;
   }
   .sp-para {
     margin: 0;
     color: #111827;
+  }
+  .sp-keypoint-box {
+    margin: calc(0.82em * var(--sp-gap-scale)) 0;
+    padding: 0.58em 0.8em;
+    background: #E5EDF8;
+    border-left: 3px solid #4A6C9B;
+    border-radius: 6px;
+    color: #111827;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .sp-keypoint-term {
+    font-weight: 700;
+    color: #223A5E;
   }
   .sp-align-left {
     text-align: left;
@@ -412,32 +595,22 @@ export const STRUCTURED_PAGE_CSS = `
     text-underline-offset: 0.16em;
   }
   .sp-mt-small {
-    margin-top: calc(0.3em * var(--sp-gap-scale)) !important;
+    margin-top: calc(0.32em * var(--sp-gap-scale)) !important;
   }
   .sp-mt-medium {
-    margin-top: calc(0.65em * var(--sp-gap-scale)) !important;
+    margin-top: calc(0.68em * var(--sp-gap-scale)) !important;
   }
   .sp-mt-large {
-    margin-top: calc(1.1em * var(--sp-gap-scale)) !important;
+    margin-top: calc(1.04em * var(--sp-gap-scale)) !important;
   }
   .sp-mb-small {
-    margin-bottom: calc(0.3em * var(--sp-gap-scale)) !important;
+    margin-bottom: calc(0.32em * var(--sp-gap-scale)) !important;
   }
   .sp-mb-medium {
-    margin-bottom: calc(0.65em * var(--sp-gap-scale)) !important;
+    margin-bottom: calc(0.68em * var(--sp-gap-scale)) !important;
   }
   .sp-mb-large {
-    margin-bottom: calc(1.1em * var(--sp-gap-scale)) !important;
-  }
-  .sp-h1-wrap.sp-align-center {
-    border-left: none;
-    background: transparent;
-    padding: 0.35em 0.5em;
-  }
-  .sp-h1-wrap.sp-align-right {
-    border-left: none;
-    border-right: 3.5px solid #223A5E;
-    border-radius: 6px 0 0 6px;
+    margin-bottom: calc(1.04em * var(--sp-gap-scale)) !important;
   }
   .sp-answer-line,
   .sp-label-line {
@@ -447,27 +620,26 @@ export const STRUCTURED_PAGE_CSS = `
   .sp-list-item {
     display: flex;
     align-items: flex-start;
-    gap: 0.4em;
-    margin-left: calc(var(--sp-indent, 0) * 1.35em);
+    gap: 0.45em;
+    margin-left: calc(var(--sp-indent, 0) * 1.25em);
     max-width: 100%;
     box-sizing: border-box;
     text-align: left;
   }
   .sp-list-item.sp-list-first {
-    margin-top: calc(0.7em * var(--sp-gap-scale));
+    margin-top: calc(0.62em * var(--sp-gap-scale));
   }
   .sp-list-item.sp-list-cont {
-    margin-top: calc(0.38em * var(--sp-gap-scale));
+    margin-top: calc(0.34em * var(--sp-gap-scale));
   }
   .sp-list-item.sp-list-last {
-    margin-bottom: calc(0.7em * var(--sp-gap-scale));
+    margin-bottom: calc(0.62em * var(--sp-gap-scale));
   }
   .sp-list-marker {
-    flex: 0 0 1.85em;
-    width: 1.85em;
-    min-width: 1.85em;
+    flex: 0 0 auto;
+    min-width: 1.45em;
     font-weight: 700;
-    color: #111827;
+    color: #223A5E;
     text-align: left;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -483,9 +655,9 @@ export const STRUCTURED_PAGE_CSS = `
     align-items: center;
     justify-content: center;
     gap: 0.6em;
-    margin-top: calc(0.8em * var(--sp-gap-scale));
-    margin-bottom: calc(0.8em * var(--sp-gap-scale));
-    font-size: 1.08em;
+    margin-top: calc(0.75em * var(--sp-gap-scale));
+    margin-bottom: calc(0.75em * var(--sp-gap-scale));
+    font-size: 1.04em;
     max-width: 100%;
     overflow: visible;
   }
@@ -517,74 +689,27 @@ export const STRUCTURED_PAGE_CSS = `
     margin-left: auto;
     margin-right: auto;
     padding: 0.35em 0.7em;
-    border: 1.5px solid #334155;
+    border: 1.5px solid #223A5E;
     border-radius: 6px;
-    background: rgba(241, 245, 249, 0.7);
+    background: #E5EDF8;
   }
   .sp-eq-label {
     flex-shrink: 0;
     font-size: 0.88em;
     font-weight: 600;
-    color: #374151;
+    color: #4A6C9B;
   }
   .sp-note {
-    font-size: 0.88em;
+    font-size: 0.94em;
   }
   .sp-callout {
     border-radius: 6px;
-    padding: 0.5em 0.7em;
+    padding: 0.55em 0.78em;
     color: #111827;
+    background: #E5EDF8;
+    border-left: 3px solid #4A6C9B;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-  .sp-hl-neutral {
-    background: rgba(148, 163, 184, 0.12);
-    border-left: 3px solid rgba(100, 116, 139, 0.45);
-  }
-  .sp-hl-neutral.sp-callout-boxed {
-    border: 1px solid rgba(100, 116, 139, 0.45);
-  }
-  .sp-hl-yellow {
-    background: rgba(250, 204, 21, 0.14);
-    border-left: 3px solid rgba(202, 138, 4, 0.45);
-  }
-  .sp-hl-yellow.sp-callout-boxed {
-    border: 1px solid rgba(202, 138, 4, 0.45);
-  }
-  .sp-hl-pink {
-    background: rgba(244, 114, 182, 0.12);
-    border-left: 3px solid rgba(219, 39, 119, 0.4);
-  }
-  .sp-hl-pink.sp-callout-boxed {
-    border: 1px solid rgba(219, 39, 119, 0.4);
-  }
-  .sp-hl-blue {
-    background: rgba(59, 130, 246, 0.12);
-    border-left: 3px solid rgba(37, 99, 235, 0.4);
-  }
-  .sp-hl-blue.sp-callout-boxed {
-    border: 1px solid rgba(37, 99, 235, 0.4);
-  }
-  .sp-hl-green {
-    background: rgba(34, 197, 94, 0.12);
-    border-left: 3px solid rgba(22, 163, 74, 0.4);
-  }
-  .sp-hl-green.sp-callout-boxed {
-    border: 1px solid rgba(22, 163, 74, 0.4);
-  }
-  .sp-hl-orange {
-    background: rgba(249, 115, 22, 0.12);
-    border-left: 3px solid rgba(234, 88, 12, 0.4);
-  }
-  .sp-hl-orange.sp-callout-boxed {
-    border: 1px solid rgba(234, 88, 12, 0.4);
-  }
-  .sp-hl-purple {
-    background: rgba(168, 85, 247, 0.12);
-    border-left: 3px solid rgba(147, 51, 234, 0.4);
-  }
-  .sp-hl-purple.sp-callout-boxed {
-    border: 1px solid rgba(147, 51, 234, 0.4);
   }
   .sp-side-row {
     display: flex;
@@ -608,24 +733,28 @@ export const STRUCTURED_PAGE_CSS = `
   .sp-table-wrap {
     max-width: 100%;
     overflow-x: auto;
+    margin: calc(0.75em * var(--sp-gap-scale)) 0;
   }
   .sp-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.92em;
+    font-size: 0.91em;
   }
   .sp-table th, .sp-table td {
-    border: 1px solid #CBD5E1;
-    padding: 0.35em 0.55em;
+    border: 1px solid #DCE5F0;
+    padding: 0.38em 0.58em;
     text-align: left;
     color: #111827;
   }
   .sp-table th {
-    background: #F8FAFC;
+    background: #D2E0F2;
+    color: #223A5E;
     font-weight: 700;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .sp-figure {
-    margin: calc(0.65em * var(--sp-gap-scale)) auto;
+    margin: calc(0.75em * var(--sp-gap-scale)) auto;
     text-align: center;
     padding: 0;
     background: #FFFFFF;
@@ -638,12 +767,12 @@ export const STRUCTURED_PAGE_CSS = `
     width: auto;
     height: auto;
     object-fit: contain;
-    border: 1px solid #E5E7EB;
-    border-radius: 4px;
+    border: 1px solid #DCE5F0;
+    border-radius: 6px;
   }
   .sp-caption {
     margin-top: 0.35em;
-    font-size: 0.82em;
-    color: #4B5563;
+    font-size: 0.84em;
+    color: #52627A;
   }
 `;

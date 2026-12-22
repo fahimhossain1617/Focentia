@@ -83,6 +83,10 @@ export function extractBundledPrintCss(): string {
   if (typeof document === "undefined") return "";
   try {
     const rulesOut: string[] = [];
+    const bengaliFontVar = getComputedStyle(document.body).getPropertyValue("--font-bengali").trim();
+    if (bengaliFontVar) {
+      rulesOut.push(`:root { --font-bengali: ${bengaliFontVar}; }`);
+    }
     for (let i = 0; i < document.styleSheets.length; i++) {
       const sheet = document.styleSheets[i];
       let cssRules: CSSRuleList | null = null;
@@ -98,7 +102,7 @@ export function extractBundledPrintCss(): string {
           text.includes(".katex") ||
           text.includes("KaTeX") ||
           (text.includes("@font-face") &&
-            (text.includes("Noto") || text.includes("KaTeX") || text.includes("Bengali")))
+            (text.includes("woff2") || text.includes("Noto") || text.includes("KaTeX") || text.includes("Bengali")))
         ) {
           rulesOut.push(text);
         }
@@ -153,7 +157,8 @@ export function buildPrintDocumentHtml(params: {
         bodyHtml = renderTypedBlocksToHtmlFragment(legacyBlocks, lang);
       }
 
-      return `<section class="sheet sheet-typed" data-page-index="${idx}"><div class="${contentClass}">${bodyHtml}</div></section>`;
+      const pageLang = page.structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+      return `<section class="sheet sheet-typed" data-page-index="${idx}"><div class="${contentClass}" data-lang="${pageLang}">${bodyHtml}</div></section>`;
     }
 
     originalCount++;
@@ -223,7 +228,7 @@ export function buildPrintDocumentHtml(params: {
     display: block;
   }
   .sheet-typed {
-    padding: 18mm;
+    padding: 14mm;
   }
   .sheet-empty {
     color: #6B7280;
@@ -233,20 +238,21 @@ export function buildPrintDocumentHtml(params: {
   ${extraFontAndKatexCss}
   ${TYPED_PAGE_DOCUMENT_CSS}
   ${STRUCTURED_PAGE_CSS}
-  /* Physical A4 typography overrides for print (NEVER scale phone layout up to A4) */
+  /* Physical A4 typography overrides for print — identical proportions to TypedPageSheet */
   .sp-print-doc {
-    --sp-base: 11.5pt;
-    --sp-lh: 1.5;
+    --sp-base: 10.8pt;
+    --sp-lh: 1.6;
+    --sp-lh-bn: 1.75;
     --sp-gap-scale: 1;
     --sp-page-h: 297mm;
-    font-size: 11.5pt !important;
-    line-height: 1.5 !important;
+    font-size: 10.8pt !important;
+    line-height: 1.6 !important;
     color: #111827 !important;
   }
-  .sp-print-doc .sp-h1 { font-size: 17pt !important; }
-  .sp-print-doc .sp-h2 { font-size: 14pt !important; }
-  .sp-print-doc .sp-h3 { font-size: 12.5pt !important; }
-  .sp-print-doc .sp-math-block { font-size: 1.05em !important; }
+  .sp-print-doc[data-lang="bn"] {
+    line-height: 1.75 !important;
+  }
+  .sp-print-doc .sp-math-block { font-size: 1.04em !important; }
   .sp-print-doc .sp-figure img {
     max-width: 100%;
     max-height: 118mm; /* 40% of 297mm A4 sheet height */

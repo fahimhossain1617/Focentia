@@ -1,12 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.40",
-  "versionCode": 10140,
-  "minNativeVersion": "1.1.40",
+  "versionName": "1.1.41",
+  "versionCode": 10141,
+  "minNativeVersion": "1.1.41",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Side Notch automatic text, usage chip & timer fixes;16 UI & Focus continuity fixes;Unified spinner & delete confirmation modals"
+    "Voice auto-language, Diary ruled lines & PDF-grade typed pages",
+    "Bangla handwriting OCR fix with typo correction & dense-page slicing",
+    "Full-bleed document grid & particle typing animation"
   ]
 }

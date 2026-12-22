@@ -239,13 +239,11 @@ export class VoiceSessionManager {
   private lifecycleCleanup: (() => void) | null = null;
   private callbacks: VoiceSessionCallbacks = {};
 
-  constructor(callbacks?: VoiceSessionCallbacks, initialMode?: SupportedSpeechLang) {
+  constructor(callbacks?: VoiceSessionCallbacks, _initialMode?: SupportedSpeechLang) {
     if (callbacks) {
       this.callbacks = callbacks;
     }
-    this.languageMode = initialMode
-      ? normalizeVoiceLangMode(initialMode)
-      : loadSavedVoiceLangMode("auto");
+    this.languageMode = loadSavedVoiceLangMode("auto");
   }
 
   public setCallbacks(callbacks: VoiceSessionCallbacks) {
@@ -261,13 +259,12 @@ export class VoiceSessionManager {
   }
 
   public getLanguageMode(): VoiceLangMode {
-    return this.languageMode;
+    return "auto";
   }
 
-  public setLanguageMode(mode: SupportedSpeechLang): void {
-    const normalized = normalizeVoiceLangMode(mode);
-    this.languageMode = normalized;
-    saveVoiceLangMode(normalized);
+  public setLanguageMode(_mode: SupportedSpeechLang): void {
+    this.languageMode = "auto";
+    saveVoiceLangMode("auto");
   }
 
   public getAnalyserNode(): AnalyserNode | null {
@@ -338,9 +335,7 @@ export class VoiceSessionManager {
       return;
     }
 
-    if (options?.language) {
-      this.setLanguageMode(options.language);
-    }
+    this.languageMode = "auto";
 
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       this.emitError("offline");

@@ -15,6 +15,7 @@ import {
 } from "../../features/study-pages/latexValidation";
 import type {
   BlockHighlightColor,
+  InlineHighlightColor,
   StructuredAlignment,
   StructuredBlock,
   StructuredBlockType,
@@ -67,9 +68,19 @@ interface ResolvedOcrConfig {
   baseUrl?: string;
 }
 
-const REQUEST_TIMEOUT_MS = 75_000;
-const MAX_RETRY_ATTEMPTS = 3;
-const MAX_BLOCK_REPAIR_RETRIES = 2;
+const REQUEST_TIMEOUT_MS = 24_000;
+const MAX_RETRY_ATTEMPTS = 1;
+const MAX_BLOCK_REPAIR_RETRIES = 1;
+const MAX_TOTAL_REPAIRS_PER_PAGE = 2;
+const OCR_MAX_OUTPUT_TOKENS = 24_576;
+const DEPRECATED_MODELS = new Set(["gemini-2.5-flash", "gemini-2.5-flash-lite"]);
+const GEMINI_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
+];
 
 let envValidatedOnce = false;
 
@@ -146,10 +157,22 @@ function resolveOcrConfig(): ResolvedOcrConfig {
     ? detectProviderFromKey(apiKey)
     : "gemini";
 
-  const model = (process.env.OCR_MODEL || "").trim() || defaultModelForProvider(provider);
+  const rawModel = (process.env.OCR_MODEL || "").trim();
+  const model =
+    rawModel && !DEPRECATED_MODELS.has(rawModel)
+      ? rawModel
+      : defaultModelForProvider(provider);
   const baseUrl = (process.env.OCR_BASE_URL || "").trim() || undefined;
 
   return { apiKey, provider, model, baseUrl };
+}
+
+export function getGeminiModelCandidates(primaryModel: string): string[] {
+  const ordered = [primaryModel, ...GEMINI_FALLBACK_MODELS];
+  const candidates = ordered.filter(
+    (m) => Boolean(m) && !DEPRECATED_MODELS.has(m)
+  );
+  return Array.from(new Set(candidates));
 }
 
 // ── Appendix B Gemini Structured Output Schema ────────────────────────────────
@@ -159,6 +182,8 @@ const RUN_SCHEMA: Schema = {
   properties: {
     kind: { type: Type.STRING, enum: ["text", "math"] },
     value: { type: Type.STRING },
+    bold: { type: Type.BOOLEAN },
+    highlight: { type: Type.STRING, enum: ["none", "blue", "amber"] },
   },
   required: ["kind", "value"],
 };
@@ -171,10 +196,13 @@ const BLOCK_SCHEMA: Schema = {
       enum: [
         "title",
         "heading",
+        "subheading",
         "paragraph",
         "listItem",
         "numbered",
         "bullet",
+        "definition",
+        "keyPoint",
         "math",
         "equation",
         "answerLine",
@@ -189,6 +217,7 @@ const BLOCK_SCHEMA: Schema = {
       ],
     },
     level: { type: Type.INTEGER },
+    term: { type: Type.STRING },
     alignment: { type: Type.STRING, enum: ["left", "center", "right"] },
     indentLevel: { type: Type.INTEGER },
     listMarker: { type: Type.STRING },
@@ -257,10 +286,13 @@ const REPAIR_LATEX_SCHEMA: Schema = {
 const VALID_TYPES = new Set<StructuredBlockType>([
   "title",
   "heading",
+  "subheading",
   "paragraph",
   "listItem",
   "numbered",
   "bullet",
+  "definition",
+  "keyPoint",
   "math",
   "equation",
   "answerLine",
@@ -304,15 +336,28 @@ function normalizeRuns(raw: unknown): StructuredRun[] {
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
     const o = item as Record<string, unknown>;
-    const kind = o.kind === "math" ? "math" : "text";
+    let kind: "text" | "math" = o.kind === "math" ? "math" : "text";
     if (typeof o.value !== "string") continue;
+    // If model tagged plain Bengali text/digits (with no LaTeX commands/braces/caret) as math, keep it as text
+    if (kind === "math" && /[\u0980-\u09FF]/.test(o.value) && !/[\\^_{}]/.test(o.value)) {
+      kind = "text";
+    }
     // STRICT RULE: Preserve Unicode Bengali NFC in prose; recover any JSON-unescaped TeX control chars in math runs.
     const value =
       kind === "math"
         ? sanitizeRecoveredLatex(o.value)
         : o.value.normalize("NFC");
     if (!value.trim()) continue;
-    out.push({ kind, value });
+    const bold = o.bold === true ? true : undefined;
+    const rawHl = typeof o.highlight === "string" ? o.highlight.toLowerCase() : "";
+    const highlight: InlineHighlightColor | undefined =
+      rawHl === "blue" || rawHl === "amber" ? rawHl : undefined;
+    out.push({
+      kind,
+      value,
+      ...(bold ? { bold } : {}),
+      ...(highlight ? { highlight } : {}),
+    });
   }
   return out;
 }
@@ -328,7 +373,7 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
       : "mixed";
 
   const blocks: StructuredBlock[] = [];
-  obj.blocks.slice(0, 160).forEach((item, idx) => {
+  obj.blocks.slice(0, 220).forEach((item, idx) => {
     if (!item || typeof item !== "object") return;
     const b = item as Record<string, unknown>;
     const rawType = typeof b.type === "string" ? (b.type as StructuredBlockType) : "paragraph";
@@ -336,8 +381,9 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     let type: StructuredBlockType = VALID_TYPES.has(rawType) ? rawType : "paragraph";
     let inferredLevel: 1 | 2 | 3 | undefined;
     if (type === "title") {
-      type = "heading";
       inferredLevel = 1;
+    } else if (type === "subheading") {
+      inferredLevel = 3;
     } else if (type === "equation") {
       type = "math";
     } else if (type === "diagram") {
@@ -345,6 +391,10 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     } else if (type === "numbered" || type === "bullet") {
       type = "listItem";
     }
+    const term =
+      typeof b.term === "string" && b.term.trim()
+        ? b.term.trim().normalize("NFC")
+        : undefined;
 
     const highlight: BlockHighlightColor =
       typeof b.highlight === "string" && VALID_HIGHLIGHTS.has(b.highlight as BlockHighlightColor)
@@ -479,6 +529,7 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
       id,
       type,
       level,
+      term,
       label: label ?? listMarker,
       listMarker: listMarker ?? (type === "listItem" ? label : undefined),
       listNumber,
@@ -503,7 +554,7 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function isRetryableStatus(status: number, msg: string): boolean {
+export function isRetryableStatus(status: number, msg: string): boolean {
   if (status === 429 || (status >= 500 && status < 600)) return true;
   return /429|500|502|503|504|rate.?limit|quota|resource.?exhausted|high demand|unavailable|timeout|abort/i.test(
     msg
@@ -539,10 +590,12 @@ async function callGeminiWithRetry(params: {
   systemInstruction?: string;
   userText: string;
   responseSchema?: Schema;
+  responseMimeType?: string;
   maxOutputTokens: number;
   thinkingBudget?: number;
   passLabel: string;
-}): Promise<string> {
+  modelOverride?: string;
+}): Promise<{ text: string; finishReason: string; modelUsed: string }> {
   const {
     cfg,
     imageBase64,
@@ -550,113 +603,143 @@ async function callGeminiWithRetry(params: {
     systemInstruction,
     userText,
     responseSchema,
+    responseMimeType,
     maxOutputTokens,
     thinkingBudget,
     passLabel,
+    modelOverride,
   } = params;
 
   const ai = new GoogleGenAI({ apiKey: cfg.apiKey });
+  const modelsToTry = modelOverride
+    ? [modelOverride]
+    : getGeminiModelCandidates(cfg.model);
   let lastError: unknown = null;
 
-  for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
-    const startedAt = Date.now();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  for (const activeModel of modelsToTry) {
+    for (let attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+      const startedAt = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-    try {
-      const response = await ai.models.generateContent({
-        model: cfg.model,
-        contents: [
-          {
-            role: "user",
-            parts: [
-              // Image ALWAYS placed BEFORE the text instruction
-              { inlineData: { mimeType, data: imageBase64 } },
-              { text: userText },
-            ],
+      try {
+        // Only pass thinkingConfig on models that support it; lite models reject thinkingBudget: 0 with 400
+        const useThinking =
+          typeof thinkingBudget === "number" &&
+          thinkingBudget > 0 &&
+          !activeModel.includes("lite");
+        const response = await ai.models.generateContent({
+          model: activeModel,
+          contents: [
+            {
+              role: "user",
+              parts: [
+                // Image ALWAYS placed BEFORE the text instruction
+                { inlineData: { mimeType, data: imageBase64 } },
+                { text: userText },
+              ],
+            },
+          ],
+          config: {
+            abortSignal: controller.signal,
+            temperature: 0,
+            maxOutputTokens,
+            mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
+            ...(systemInstruction ? { systemInstruction } : {}),
+            ...(useThinking
+              ? { thinkingConfig: { thinkingBudget } }
+              : {}),
+            ...(responseSchema
+              ? {
+                  responseMimeType: responseMimeType || "application/json",
+                  responseSchema,
+                }
+              : responseMimeType
+              ? { responseMimeType }
+              : {}),
           },
-        ],
-        config: {
-          abortSignal: controller.signal,
-          temperature: 0,
-          maxOutputTokens,
-          mediaResolution: MediaResolution.MEDIA_RESOLUTION_HIGH,
-          ...(systemInstruction ? { systemInstruction } : {}),
-          ...(typeof thinkingBudget === "number"
-            ? { thinkingConfig: { thinkingBudget } }
-            : {}),
-          ...(responseSchema
-            ? {
-                responseMimeType: "application/json",
-                responseSchema,
-              }
-            : {}),
-        },
-      });
+        });
 
-      clearTimeout(timer);
+        clearTimeout(timer);
 
-      const candidate = response.candidates?.[0];
-      const finishReason = candidate?.finishReason || "UNKNOWN";
-      const usage = response.usageMetadata;
-      const text = (response.text || "").trim();
+        const candidate = response.candidates?.[0];
+        const finishReason = candidate?.finishReason || "UNKNOWN";
+        const usage = response.usageMetadata;
+        const text = (response.text || "").trim();
 
-      console.info("[StudyPagesOCR]", {
-        pass: passLabel,
-        attempt,
-        status: 200,
-        model: cfg.model,
-        promptVersion: PAGE_TRANSCRIPTION_PROMPT_VERSION,
-        finishReason,
-        promptTokens: usage?.promptTokenCount ?? null,
-        outputTokens: usage?.candidatesTokenCount ?? null,
-        totalTokens: usage?.totalTokenCount ?? null,
-        responseChars: text.length,
-        durationMs: Date.now() - startedAt,
-      });
+        console.info("[StudyPagesOCR]", {
+          pass: passLabel,
+          attempt,
+          status: 200,
+          model: activeModel,
+          promptVersion: PAGE_TRANSCRIPTION_PROMPT_VERSION,
+          finishReason,
+          promptTokens: usage?.promptTokenCount ?? null,
+          outputTokens: usage?.candidatesTokenCount ?? null,
+          totalTokens: usage?.totalTokenCount ?? null,
+          responseChars: text.length,
+          durationMs: Date.now() - startedAt,
+        });
 
-      return text;
-    } catch (err: unknown) {
-      clearTimeout(timer);
-      lastError = err;
-      const status = Number((err as { status?: number })?.status || 0);
-      const msg = (err as { message?: string })?.message || "OCR provider request failed";
+        if (!text) {
+          throw new OcrAdapterError("Empty response from OCR model.", 502, "OCR_EMPTY_RESPONSE");
+        }
 
-      console.error("[StudyPagesOCR]", {
-        pass: passLabel,
-        attempt,
-        status: status || 502,
-        model: cfg.model,
-        error: msg.slice(0, 300),
-        durationMs: Date.now() - startedAt,
-      });
+        return { text, finishReason, modelUsed: activeModel };
+      } catch (err: unknown) {
+        clearTimeout(timer);
+        lastError = err;
+        const status = Number((err as { status?: number })?.status || 0);
+        const isAbort =
+          (err as { name?: string })?.name === "AbortError" ||
+          /abort|timeout/i.test((err as { message?: string })?.message || "");
+        const msg = (err as { message?: string })?.message || "OCR provider request failed";
 
-      if (status === 401 || status === 403 || /api.?key|permission|unauthenticated/i.test(msg)) {
-        throw normalizeHttpError(401, msg);
+        console.error("[StudyPagesOCR]", {
+          pass: passLabel,
+          attempt,
+          status: isAbort ? 504 : status || 502,
+          model: activeModel,
+          error: msg.slice(0, 300),
+          durationMs: Date.now() - startedAt,
+        });
+
+        if (isAbort) {
+          lastError = new OcrAdapterError("Conversion timed out. Please try again.", 504, "OCR_TIMEOUT");
+        }
+
+        if (status === 401 || status === 403 || /api.?key|permission|unauthenticated/i.test(msg)) {
+          throw normalizeHttpError(401, msg);
+        }
+
+        // Deprecated/missing/invalid-arg model (404/400): switch immediately to next fallback model
+        if (status === 404 || status === 400 || /no longer available|not found/i.test(msg)) {
+          break;
+        }
+
+        if (attempt < MAX_RETRY_ATTEMPTS && (isRetryableStatus(status, msg) || err instanceof OcrAdapterError)) {
+          const baseDelay = 700 * Math.pow(2, attempt - 1);
+          const jitter = Math.round(Math.random() * 350);
+          await sleep(baseDelay + jitter);
+          continue;
+        }
+
+        // Retries exhausted for this model: try next fallback model if available
+        if (activeModel !== modelsToTry[modelsToTry.length - 1] && isRetryableStatus(status, msg)) {
+          break;
+        }
+
+        if (status === 429 || /429|rate.?limit|quota|resource.?exhausted/i.test(msg)) {
+          throw normalizeHttpError(429, msg);
+        }
+        if (status === 503 || /503|high demand|unavailable/i.test(msg)) {
+          throw new OcrAdapterError(
+            "Too many requests. Try again in a minute.",
+            503,
+            "HIGH_DEMAND"
+          );
+        }
       }
-
-      if (attempt < MAX_RETRY_ATTEMPTS && isRetryableStatus(status, msg)) {
-        const baseDelay = 900 * Math.pow(2, attempt - 1);
-        const jitter = Math.round(Math.random() * 450);
-        await sleep(baseDelay + jitter);
-        continue;
-      }
-
-      if (status === 429 || /429|rate.?limit|quota|resource.?exhausted/i.test(msg)) {
-        throw normalizeHttpError(429, msg);
-      }
-      if (status === 503 || /503|high demand|unavailable/i.test(msg)) {
-        throw new OcrAdapterError(
-          "Too many requests. Try again in a minute.",
-          503,
-          "HIGH_DEMAND"
-        );
-      }
-      throw new OcrAdapterError(
-        "Could not process page image right now. Please try again.",
-        502,
-        "OCR_UPSTREAM_ERROR"
-      );
     }
   }
 
@@ -701,8 +784,10 @@ async function selfHealStructuredPage(params: {
 
   // Track failed blocks to avoid repairing the same block more than once per pass
   const processedBlockIndices = new Set<number>();
+  let repairAttemptsMade = 0;
 
   for (const issue of issues) {
+    if (repairAttemptsMade >= MAX_TOTAL_REPAIRS_PER_PAGE) break;
     const block = blocks[issue.blockIndex];
     if (!block) continue;
 
@@ -713,8 +798,9 @@ async function selfHealStructuredPage(params: {
       let healed = false;
 
       for (let retry = 1; retry <= MAX_BLOCK_REPAIR_RETRIES; retry++) {
+        repairAttemptsMade += 1;
         try {
-          const repairRaw = await callGeminiWithRetry({
+          const repairRes = await callGeminiWithRetry({
             cfg,
             imageBase64,
             mimeType,
@@ -725,10 +811,11 @@ async function selfHealStructuredPage(params: {
             }),
             responseSchema: REPAIR_LATEX_SCHEMA,
             maxOutputTokens: 1024,
-            thinkingBudget: 512,
+            thinkingBudget: 0,
             passLabel: `repair_blk${issue.blockIndex}_try${retry}`,
+            modelOverride: cfg.model,
           });
-          const parsed = parseJsonStrict(repairRaw);
+          const parsed = parseJsonStrict(repairRes.text);
           const candidate = typeof parsed?.latex === "string" ? parsed.latex.trim() : "";
           const check = validateLatexWithKatex(candidate, displayMode);
           if (check.ok) {
@@ -765,8 +852,9 @@ async function selfHealStructuredPage(params: {
       // Plain text run contains raw LaTeX leak -> try repairing as math or fall back to crop
       let healed = false;
       for (let retry = 1; retry <= MAX_BLOCK_REPAIR_RETRIES; retry++) {
+        repairAttemptsMade += 1;
         try {
-          const repairRaw = await callGeminiWithRetry({
+          const repairRes = await callGeminiWithRetry({
             cfg,
             imageBase64,
             mimeType,
@@ -777,10 +865,11 @@ async function selfHealStructuredPage(params: {
             }),
             responseSchema: REPAIR_LATEX_SCHEMA,
             maxOutputTokens: 1024,
-            thinkingBudget: 512,
+            thinkingBudget: 0,
             passLabel: `repair_leak_blk${issue.blockIndex}_try${retry}`,
+            modelOverride: cfg.model,
           });
-          const parsed = parseJsonStrict(repairRaw);
+          const parsed = parseJsonStrict(repairRes.text);
           const candidate = typeof parsed?.latex === "string" ? parsed.latex.trim() : "";
           const check = validateLatexWithKatex(candidate, false);
           if (check.ok && typeof issue.runIndex === "number" && block.runs?.[issue.runIndex]) {
@@ -816,32 +905,109 @@ async function selfHealStructuredPage(params: {
   };
 }
 
+function plainTextToFallbackStructuredPage(rawText: string): StructuredPage | null {
+  const cleaned = (rawText || "")
+    .replace(/^```(?:json|text|markdown)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .replace(/\*\*([^*\n]+?)\*\*/g, "$1")
+    .normalize("NFC")
+    .trim();
+  if (!cleaned) return null;
+
+  const paragraphs = cleaned
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
+    .filter(Boolean);
+
+  if (paragraphs.length === 0) return null;
+
+  const isBn = /[\u0980-\u09FF]/.test(cleaned);
+  const isEn = /[A-Za-z]/.test(cleaned);
+  const pageLanguage: "bn" | "en" | "mixed" = isBn && isEn ? "mixed" : isBn ? "bn" : "en";
+
+  const blocks: StructuredBlock[] = paragraphs.slice(0, 120).map((para, idx) => ({
+    id: `fallback_${idx}`,
+    type: idx === 0 && para.length < 70 ? "title" : "paragraph",
+    alignment: "left",
+    runs: [{ kind: "text", value: para }],
+  }));
+
+  return { pageLanguage, blocks };
+}
+
 export async function extractStudyPageText(params: {
   imageBase64: string;
   mimeType: string;
   langHint?: "bn" | "en" | "auto";
 }): Promise<OcrExtractResult> {
   const cfg = resolveOcrConfig();
+  const modelCandidates = getGeminiModelCandidates(cfg.model);
 
-  // Normal path: ONE call per page with structured JSON output
-  const rawResponse = await callGeminiWithRetry({
-    cfg,
-    imageBase64: params.imageBase64,
-    mimeType: params.mimeType,
-    systemInstruction: PAGE_TRANSCRIPTION_SYSTEM_INSTRUCTION,
-    userText: PAGE_TRANSCRIPTION_USER_TEXT,
-    responseSchema: PAGE_RESPONSE_SCHEMA,
-    maxOutputTokens: 8192,
-    thinkingBudget: 1536,
-    passLabel: "transcribe_v3",
-  });
+  let normalized: StructuredPage | null = null;
+  let usedModel = cfg.model;
 
-  debugLogOcrStage("raw_http_response", rawResponse);
+  // Attempt structured JSON extraction, retrying once on invalid/empty JSON across fallback models
+  for (let attempt = 0; attempt < Math.min(2, modelCandidates.length + 1); attempt++) {
+    const modelForAttempt =
+      attempt === 0
+        ? undefined
+        : modelCandidates[Math.min(attempt, modelCandidates.length - 1)];
+    const callRes = await callGeminiWithRetry({
+      cfg,
+      imageBase64: params.imageBase64,
+      mimeType: params.mimeType,
+      systemInstruction: PAGE_TRANSCRIPTION_SYSTEM_INSTRUCTION,
+      userText: PAGE_TRANSCRIPTION_USER_TEXT,
+      responseSchema: PAGE_RESPONSE_SCHEMA,
+      maxOutputTokens: OCR_MAX_OUTPUT_TOKENS,
+      thinkingBudget: attempt === 0 ? 256 : 0,
+      passLabel: attempt === 0 ? "transcribe_v5" : "transcribe_v5_json_retry",
+      modelOverride: modelForAttempt,
+    });
 
-  const parsed = parseJsonStrict(rawResponse);
-  debugLogOcrStage("after_json_parse", parsed);
+    usedModel = callRes.modelUsed;
+    debugLogOcrStage("raw_http_response", callRes.text);
 
-  const normalized = normalizeStructuredPage(parsed);
+    const parsed = parseJsonStrict(callRes.text);
+    debugLogOcrStage("after_json_parse", parsed);
+
+    const candidate = normalizeStructuredPage(parsed);
+    if (candidate && candidate.blocks.length > 0 && callRes.finishReason !== "MAX_TOKENS") {
+      normalized = candidate;
+      break;
+    }
+
+    // If truncated by MAX_TOKENS on a very dense page, notify caller so client can split into sections
+    if (callRes.finishReason === "MAX_TOKENS" && attempt === 1) {
+      throw new OcrAdapterError(
+        "Page is very dense and needs sectioned conversion.",
+        502,
+        "OCR_DENSE_TRUNCATED"
+      );
+    }
+  }
+
+  // Fallback to clean plain paragraphs if structured JSON failed both attempts (never expose raw JSON)
+  if (!normalized || normalized.blocks.length === 0) {
+    try {
+      const plainRes = await callGeminiWithRetry({
+        cfg,
+        imageBase64: params.imageBase64,
+        mimeType: params.mimeType,
+        userText:
+          "Transcribe all text on this page faithfully in reading order as clean plain paragraphs (no JSON, no Markdown symbols, keep exact Bangla Unicode and English). Fix ONLY clear, unmistakable spelling mistakes from sentence context (e.g. 'westeren' -> 'western', 'untiled' -> 'until', obvious Bangla vowel-sign/conjunct typos); keep correct words, variants, names, numbers, and grammar unchanged.",
+        responseMimeType: "text/plain",
+        maxOutputTokens: OCR_MAX_OUTPUT_TOKENS,
+        thinkingBudget: 0,
+        passLabel: "transcribe_plain_fallback",
+      });
+      usedModel = plainRes.modelUsed;
+      normalized = plainTextToFallbackStructuredPage(plainRes.text);
+    } catch {
+      // ignore and throw OCR_PARSE_ERROR below
+    }
+  }
+
   if (!normalized || normalized.blocks.length === 0) {
     throw new OcrAdapterError(
       "Could not extract structured content from this page. Please try again.",
@@ -869,7 +1035,7 @@ export async function extractStudyPageText(params: {
     page,
     text: structuredPageToPlainText(page),
     provider: cfg.provider,
-    model: cfg.model,
+    model: usedModel,
     promptVersion: PAGE_TRANSCRIPTION_PROMPT_VERSION,
     repairedCount,
     fallbackCropCount,
@@ -909,7 +1075,7 @@ export async function redrawStudyDiagram(params: {
   mimeType: string;
 }): Promise<DiagramRedrawResult> {
   const cfg = resolveOcrConfig();
-  const raw = await callGeminiWithRetry({
+  const res = await callGeminiWithRetry({
     cfg,
     imageBase64: params.imageBase64,
     mimeType: params.mimeType,
@@ -919,8 +1085,8 @@ export async function redrawStudyDiagram(params: {
   });
 
   return {
-    svg: sanitizeSvg(raw),
+    svg: sanitizeSvg(res.text),
     provider: cfg.provider,
-    model: cfg.model,
+    model: res.modelUsed,
   };
 }

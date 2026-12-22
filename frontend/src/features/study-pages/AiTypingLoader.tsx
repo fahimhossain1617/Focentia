@@ -49,34 +49,43 @@ function lerpRgb(a: Rgb, b: Rgb, t: number): Rgb {
 
 const CYCLE_SEC = 16;
 const OMEGA = (Math.PI * 2) / CYCLE_SEC;
-const GRID_COLS = 10;
-const GRID_ROWS = 10;
+const DOT_STEP = 16;
+const BASE_DOT_RADIUS = 2.2;
+
+const DARK_BG: Rgb = [17, 24, 39]; // #111827
+const DARK_DIM: Rgb = [27, 42, 68]; // #1B2A44
+const DARK_MID: Rgb = [58, 103, 176]; // #3A67B0
+const DARK_BRIGHT: Rgb = [138, 174, 224]; // #8AAEE0
+
+const LIGHT_BG: Rgb = [255, 255, 255]; // #FFFFFF
+const LIGHT_DIM: Rgb = [210, 224, 242]; // #D2E0F2
+const LIGHT_MID: Rgb = [74, 108, 155]; // #4A6C9B
+const LIGHT_BRIGHT: Rgb = [34, 58, 94]; // #223A5E
 
 /**
- * Smooth, seamless 16-second wandering light-spot path in normalized [0..1] grid coordinates.
- * Matches the reference video sequence:
- * 0.2s bottom-right -> 3.2s lower-center -> 4.2s center -> 5.5s top-left ->
- * ~8.5s leaves grid (dots fade nearly invisible) -> 11.5s top-right -> 14.0s left/down -> 16.0s wrap.
+ * Smooth, seamless 16-second wandering light-spot path in normalized [0..1] full-tile coordinates.
+ * Covers the entire tile width and height (top, middle, bottom, left, right) without clipping
+ * to a small sub-box.
  */
 function getSpotGridNormalized(tSec: number): [number, number] {
   const u =
-    0.771 +
-    0.407 * Math.sin(OMEGA * tSec + 4.158) +
-    0.479 * Math.sin(2 * OMEGA * tSec + 0.463) +
-    0.229 * Math.sin(3 * OMEGA * tSec + 2.523);
+    0.5 +
+    0.46 * Math.sin(OMEGA * tSec + 4.158) +
+    0.26 * Math.sin(2 * OMEGA * tSec + 0.463) +
+    0.14 * Math.sin(3 * OMEGA * tSec + 2.523);
   const v =
-    0.507 +
-    0.683 * Math.sin(OMEGA * tSec + 1.33) +
-    0.121 * Math.sin(2 * OMEGA * tSec + 5.551) +
-    0.126 * Math.sin(3 * OMEGA * tSec + 0.259);
+    0.5 +
+    0.46 * Math.sin(OMEGA * tSec + 1.33) +
+    0.24 * Math.sin(2 * OMEGA * tSec + 5.551) +
+    0.12 * Math.sin(3 * OMEGA * tSec + 0.259);
   return [u, v];
 }
 
 /**
- * Ordered 10x10 dot-matrix AI typing animation using a single canvas per card.
- * Dots remain fixed in their grid; an invisible soft light spot wanders smoothly
- * across and slightly beyond the grid, modulating dot radius, opacity, and soft glow
- * in live theme tokens.
+ * Ordered full-tile dot-matrix AI typing animation using a single canvas per card.
+ * Rows and columns scale dynamically from real container width/height via ResizeObserver
+ * while keeping dot spacing and base size constant.
+ * Stops animation automatically when hidden, off-screen, or inactive.
  */
 export default function AiTypingLoader({ active }: AiTypingLoaderProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -121,25 +130,15 @@ export default function AiTypingLoader({ active }: AiTypingLoaderProps) {
       const styles = getComputedStyle(root);
       const surface = parseCssColor(
         styles.getPropertyValue("--surface"),
-        isDark ? [17, 24, 39] : [255, 255, 255]
+        isDark ? DARK_BG : LIGHT_BG
       );
-      const primary = parseCssColor(
-        styles.getPropertyValue("--primary"),
-        isDark ? [58, 103, 176] : [34, 58, 94]
-      );
-      const secondary = parseCssColor(
-        styles.getPropertyValue("--secondary"),
-        isDark ? [138, 174, 224] : [74, 108, 155]
-      );
-      const primarySoft = parseCssColor(
-        styles.getPropertyValue("--primary-soft"),
-        isDark ? [27, 42, 68] : [210, 224, 242]
-      );
-      const text = parseCssColor(
-        styles.getPropertyValue("--text"),
-        isDark ? [245, 247, 250] : [17, 24, 39]
-      );
-      return { isDark, surface, primary, secondary, primarySoft, text };
+      return {
+        isDark,
+        surface,
+        dim: isDark ? DARK_DIM : LIGHT_DIM,
+        mid: isDark ? DARK_MID : LIGHT_MID,
+        bright: isDark ? DARK_BRIGHT : LIGHT_BRIGHT,
+      };
     };
 
     let palette = resolvePalette();
@@ -162,59 +161,50 @@ export default function AiTypingLoader({ active }: AiTypingLoaderProps) {
     ro?.observe(container);
 
     const drawFrame = (tSec: number) => {
-      const { isDark, surface, primary, secondary, primarySoft, text } = palette;
+      const { isDark, surface, dim, mid, bright } = palette;
 
       ctx.fillStyle = `rgb(${surface[0]}, ${surface[1]}, ${surface[2]})`;
       ctx.fillRect(0, 0, width, height);
 
-      const gridSize = Math.min(width * 0.45, height * 0.68);
-      const step = gridSize / (GRID_COLS - 1);
-      const originX = (width - gridSize) * 0.5;
-      const originY = (height - gridSize) * 0.5;
-      const baseRadius = Math.max(1.4, step * 0.21);
-      const r = gridSize * 0.3;
+      const cols = Math.max(4, Math.floor((width - 12) / DOT_STEP) + 1);
+      const rows = Math.max(4, Math.floor((height - 12) / DOT_STEP) + 1);
+      const originX = (width - (cols - 1) * DOT_STEP) * 0.5;
+      const originY = (height - (rows - 1) * DOT_STEP) * 0.5;
+
+      const r = Math.min(width, height) * 0.34;
       const twoR2 = 2 * r * r;
 
       const [uSpot, vSpot] = getSpotGridNormalized(tSec);
-      const spotX = originX + uSpot * gridSize;
-      const spotY = originY + vSpot * gridSize;
+      const spotX = uSpot * width;
+      const spotY = vSpot * height;
 
-      for (let row = 0; row < GRID_ROWS; row++) {
-        const py = originY + row * step;
-        const rowFactor = row / (GRID_ROWS - 1);
-        for (let col = 0; col < GRID_COLS; col++) {
-          const px = originX + col * step;
-          const colFactor = col / (GRID_COLS - 1);
+      for (let row = 0; row < rows; row++) {
+        const py = originY + row * DOT_STEP;
+        const dy = py - spotY;
+        const dy2 = dy * dy;
+        for (let col = 0; col < cols; col++) {
+          const px = originX + col * DOT_STEP;
           const dx = px - spotX;
-          const dy = py - spotY;
-          const d2 = dx * dx + dy * dy;
+          const d2 = dx * dx + dy2;
           const intensity = Math.exp(-d2 / twoR2);
 
-          const radius = baseRadius * (0.35 + 1.25 * intensity);
-          const opacity = 0.08 + 0.92 * intensity;
+          const radius = BASE_DOT_RADIUS * (0.55 + 1.15 * intensity);
+          const opacity = isDark
+            ? 0.28 + 0.72 * intensity
+            : 0.38 + 0.62 * intensity;
 
-          // Position blend (diagonal across grid) + intensity highlight
-          const posMix = (colFactor * 0.55 + rowFactor * 0.45);
-          let rgb: Rgb;
-          if (isDark) {
-            const baseBlend = lerpRgb(primary, secondary, posMix);
-            rgb = intensity > 0.55
-              ? lerpRgb(baseBlend, text, (intensity - 0.55) / 0.45)
-              : baseBlend;
-          } else {
-            const baseBlend = lerpRgb(secondary, primary, posMix);
-            rgb = intensity > 0.6
-              ? lerpRgb(baseBlend, primary, (intensity - 0.6) / 0.4)
-              : baseBlend;
-          }
+          const rgb: Rgb =
+            intensity <= 0.55
+              ? lerpRgb(dim, mid, intensity / 0.55)
+              : lerpRgb(mid, bright, (intensity - 0.55) / 0.45);
 
-          // Small soft glow around near dots
+          // Soft theme-matched halo near bright centre
           if (intensity > 0.32) {
-            const glowRgb = isDark ? secondary : primarySoft;
-            const glowAlpha = (intensity - 0.32) * (isDark ? 0.28 : 0.65);
-            ctx.fillStyle = `rgba(${glowRgb[0]}, ${glowRgb[1]}, ${glowRgb[2]}, ${glowAlpha.toFixed(3)})`;
+            const haloRgb = isDark ? mid : dim;
+            const haloAlpha = (intensity - 0.32) * (isDark ? 0.26 : 0.55);
+            ctx.fillStyle = `rgba(${haloRgb[0]}, ${haloRgb[1]}, ${haloRgb[2]}, ${haloAlpha.toFixed(3)})`;
             ctx.beginPath();
-            ctx.arc(px, py, radius * 2.15, 0, Math.PI * 2);
+            ctx.arc(px, py, radius * 2.1, 0, Math.PI * 2);
             ctx.fill();
           }
 

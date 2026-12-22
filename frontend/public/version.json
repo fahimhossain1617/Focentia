@@ -1,20 +1,20 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.40",
-  "latestVersionCode": 10140,
-  "latestVersion": "1.1.40",
-  "version": "1.1.40",
-  "versionName": "1.1.40",
-  "versionCode": 10140,
-  "buildNumber": 10140,
-  "minSupportedVersionCode": 10140,
-  "minNativeVersion": "1.1.40",
-  "apkFileName": "Focentia-1.1.40.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.40.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.40.apk",
+  "latestVersionName": "1.1.41",
+  "latestVersionCode": 10141,
+  "latestVersion": "1.1.41",
+  "version": "1.1.41",
+  "versionName": "1.1.41",
+  "versionCode": 10141,
+  "buildNumber": 10141,
+  "minSupportedVersionCode": 10141,
+  "minNativeVersion": "1.1.41",
+  "apkFileName": "Focentia-1.1.41.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.41.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.41.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.40.apk",
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.41.apk",
   "sha256": "cf24f88249ed1d38ab9ad9ba5088961e07bd9d1ca833008599a1818c08fa7144",
   "sizeBytes": 15641101,
   "sizeMB": 14.92,
@@ -22,9 +22,13 @@
   "mandatory": false,
   "releaseDate": "2026-12-22",
   "changelog": [
-    "Side Notch automatic text, usage chip & timer fixes;16 UI & Focus continuity fixes;Unified spinner & delete confirmation modals"
+    "Voice auto-language, Diary ruled lines & PDF-grade typed pages",
+    "Bangla handwriting OCR fix with typo correction & dense-page slicing",
+    "Full-bleed document grid & particle typing animation"
   ],
   "releaseNotes": [
-    "Side Notch automatic text, usage chip & timer fixes;16 UI & Focus continuity fixes;Unified spinner & delete confirmation modals"
+    "Voice auto-language, Diary ruled lines & PDF-grade typed pages",
+    "Bangla handwriting OCR fix with typo correction & dense-page slicing",
+    "Full-bleed document grid & particle typing animation"
   ]
 }

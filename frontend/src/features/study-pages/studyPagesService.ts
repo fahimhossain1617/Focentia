@@ -937,7 +937,7 @@ export const studyPagesService = {
   async saveTypedTextAndDiagrams(
     pageId: string,
     updates: {
-      structuredPage?: StructuredPage;
+      structuredPage?: StructuredPage | null;
       typedBlocks?: StudyTypedBlock[];
       typedText?: string;
       diagrams?: StudyDiagramItem[];
@@ -952,7 +952,11 @@ export const studyPagesService = {
     const updated: StudyPageRecord = {
       ...existing,
       structuredPage:
-        updates.structuredPage !== undefined ? updates.structuredPage : existing.structuredPage,
+        updates.structuredPage === null
+          ? undefined
+          : updates.structuredPage !== undefined
+          ? updates.structuredPage
+          : existing.structuredPage,
       typedBlocks: updates.typedBlocks !== undefined ? updates.typedBlocks : existing.typedBlocks,
       typedText: updates.typedText !== undefined ? updates.typedText : existing.typedText,
       typedUpdatedAt:
