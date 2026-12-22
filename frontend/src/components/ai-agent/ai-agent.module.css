@@ -8,7 +8,6 @@
   --surface-2: var(--surface-muted);
   --muted: var(--text-muted);
   --accent: var(--secondary);
-  --accent-ink: var(--secondary-ink);
   --user-bubble: var(--primary);
   --user-bubble-text: var(--on-primary);
   --card-shadow: none;
