@@ -59,9 +59,10 @@ export const AIChatAnimatedTypingInput = React.memo(
         placeholder={placeholder}
         className={`w-full bg-transparent outline-none resize-none border-0 p-0 m-0 ${className}`}
         style={{
-          fontFamily: "var(--ff-font, 'Onest', 'Hind Siliguri', var(--font-bengali), var(--font-geist-sans), system-ui, sans-serif)",
-          fontSize: "15px",
-          lineHeight: "1.55",
+          fontFamily: "var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif",
+          fontSize: "1rem",
+          lineHeight: "1.6",
+          letterSpacing: "0",
           color: "var(--text)",
           caretColor: "var(--secondary)",
           boxSizing: "border-box",

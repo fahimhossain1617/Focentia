@@ -2,7 +2,7 @@
 
 /* Base Shell (tokens inherited from globals.css) */
 .agentShell {
-  --ff-font: 'Onest', 'Hind Siliguri', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --ff-font: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif;
   --line: var(--border);
   --line-strong: var(--secondary);
   --surface-2: var(--surface-muted);
@@ -22,8 +22,8 @@
   background: var(--background);
   color: var(--text);
   font-family: var(--ff-font);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -747,8 +747,9 @@
   border-radius: 18px;
   border-bottom-right-radius: 5px;
   padding: 12px 16px;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: 0;
   white-space: pre-wrap;
   word-break: break-word;
   box-sizing: border-box;
@@ -775,8 +776,9 @@
   border-radius: 18px;
   border-bottom-left-radius: 5px;
   padding: 12px 16px;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: 0;
   white-space: pre-wrap;
   word-break: break-word;
   box-shadow: var(--card-shadow);
@@ -1026,9 +1028,9 @@
 :global(.composer-pill-textarea) {
   width: 100%;
   min-width: 0;
-  height: 24px;
-  min-height: 24px;
-  max-height: 220px;
+  height: 28px;
+  min-height: 28px;
+  max-height: 164px;
   background: transparent !important;
   background-color: transparent !important;
   border: 0 !important;
@@ -1042,10 +1044,12 @@
   appearance: none !important;
   color: var(--text) !important;
   font-family: var(--ff-font);
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
+  letter-spacing: 0;
   resize: none;
-  padding: 2px 8px !important;
+  padding: 4px 8px !important;
+  scroll-padding-block: 6px;
   margin: 0 !important;
   box-sizing: border-box;
   scrollbar-width: thin;
@@ -1086,9 +1090,9 @@
 
 .pillTextarea::placeholder {
   color: var(--muted);
-  opacity: 0.8;
-  font-size: 15px;
-  line-height: 1.55;
+  opacity: 0.85;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
 .pillControlsRight {
@@ -1310,21 +1314,22 @@
 .pillIconBtnActive {
   color: var(--on-primary);
   background: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-  animation: micPulseRecord 1.6s infinite ease-in-out;
+  box-shadow: none;
+  animation: none;
+  transform: none;
 }
 
 .pillLangBtn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 28px;
-  padding: 0 7px;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
   border-radius: 9999px;
   background: transparent;
   border: 1px solid var(--line);
   color: var(--text);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -1335,21 +1340,6 @@
 .pillLangBtn:hover {
   background: var(--surface);
   border-color: var(--line-strong);
-}
-
-@keyframes micPulseRecord {
-  0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 var(--primary-soft);
-  }
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 0 0 6px transparent;
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 transparent;
-  }
 }
 
 
@@ -1521,10 +1511,10 @@
 /* Centered muted footnote */
 .disclaimerText {
   text-align: center;
-  font-size: 11.5px;
+  font-size: 13px;
   color: var(--muted);
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.35;
 }
 
 /* Token limit banner */

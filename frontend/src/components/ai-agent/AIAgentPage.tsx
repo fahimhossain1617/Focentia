@@ -30,7 +30,8 @@ import { useAppContext } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
 import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
-import { useContinuousSpeech } from "@/hooks/useContinuousSpeech";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { getVoiceLangLabel } from "@/services/voice/voiceLang";
 import { AIOrbFace } from "./AIOrbFace";
 import { useOrbMood, getOrbStatusLabel, type OrbMood } from "./useOrbMood";
 import { AIActionCard } from "./AIActionCard";
@@ -40,8 +41,8 @@ import styles from "./ai-agent.module.css";
 import { AIChatAnimatedTypingInput } from "./AIChatAnimatedTypingInput";
 import AIConsentModal from "../ai/AIConsentModal";
 import BorderBeam from "../ui/BorderBeam";
-import VoiceReactiveGlow from "../voice/VoiceReactiveGlow";
 import VoiceWaveform from "../voice/VoiceWaveform";
+import VoiceStatusStrip from "../voice/VoiceStatusStrip";
 
 const moodList: { id: OrbMood; labelBn: string; labelEn: string }[] = [
   { id: "happy", labelBn: "হ্যাপি", labelEn: "Happy" },
@@ -94,33 +95,45 @@ export function AIAgentPage() {
     setLanguage(state?.lang === "bn" ? "bn" : "en");
   }, [state?.lang]);
 
-  const {
-    text: voiceLiveText,
-    isListening: isVoiceListening,
-    lang: voiceLang,
-    startListening: startVoiceListening,
-    stopListening: stopVoiceListening,
-    toggleLanguage: toggleVoiceLanguage,
-    setManualText: setVoiceManualText,
-  } = useContinuousSpeech({
-    initialLang: state?.lang === "bn" ? "bn-BD" : "en-US",
-    onTranscriptChange: (newText) => {
-      setInput(newText);
-      requestAnimationFrame(adjustTextareaHeight);
-    },
-    onError: (err) => {
-      showToast(err, "error");
-    },
-  });
-  const resetVoiceTranscript = () => setVoiceManualText("");
-
-  const handleToggleVoiceLanguage = useCallback(() => {
-    toggleVoiceLanguage();
-    setLanguage((prev) => (prev === "bn" ? "en" : "bn"));
-  }, [toggleVoiceLanguage]);
-
   const baseInputRef = useRef<string>("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const {
+    voiceState,
+    isListening: isVoiceListening,
+    isStarting: isVoiceStarting,
+    isTranscribing: isVoiceTranscribing,
+    hasError: hasVoiceError,
+    error: voiceError,
+    errorKind: voiceErrorKind,
+    canRetry: canRetryVoice,
+    languageMode: voiceLangMode,
+    analyserNode: voiceAnalyserNode,
+    startListening: startVoiceListening,
+    stopListening: stopVoiceListening,
+    cycleLanguageMode: cycleVoiceLanguageMode,
+    retryTranscription: retryVoiceTranscription,
+    dismissError: dismissVoiceError,
+    abortListening: abortVoiceListening,
+    openMicPermissionSettings,
+  } = useVoiceInput({
+    uiLang: isSystemBn ? "bn" : "en",
+    editorRef: textareaRef,
+    currentValue: input,
+    onValueChange: (newText) => {
+      setInput(newText);
+      throttledResetInactivity();
+      requestAnimationFrame(adjustTextareaHeight);
+    },
+  });
+  const resetVoiceTranscript = useCallback(() => {
+    abortVoiceListening();
+  }, [abortVoiceListening]);
+
+  const handleToggleVoiceLanguage = useCallback(() => {
+    cycleVoiceLanguageMode();
+  }, [cycleVoiceLanguageMode]);
+
   const chatAreaRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const moodMenuRef = useRef<HTMLDivElement>(null);
@@ -1024,22 +1037,20 @@ export function AIAgentPage() {
     }
   }, [addTask, addTimeBlock, showToast, isSystemBn, updateActionStatus, setOrbState]);
 
-  // Dynamically auto-growing textarea: starts compact at 24px cursor line, extends up to 150px on mobile (40-45% chat viewport), 220px on desktop
+  // Dynamically auto-growing textarea: 16px text * 1.6 line-height (~26px single line), grows up to ~6 lines (~160px), then scrolls cleanly
   const adjustTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
-    const singleLineHeight = 24;
-    // Fast path: if empty or single short line without newlines, keep fixed at 24px without layout reflow
-    if (!el.value || (!el.value.includes("\n") && el.value.length < 50)) {
-      if (el.style.height !== "24px") {
-        el.style.height = "24px";
+    const singleLineHeight = 28;
+    if (!el.value || (!el.value.includes("\n") && el.value.length < 40)) {
+      if (el.style.height !== `${singleLineHeight}px`) {
+        el.style.height = `${singleLineHeight}px`;
         el.style.overflowY = "hidden";
       }
       return;
     }
     el.style.height = "auto";
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 768;
-    const maxHeight = isMobile ? 150 : 220;
+    const maxHeight = 160;
     const nextHeight = Math.max(singleLineHeight, el.scrollHeight);
     if (nextHeight >= maxHeight) {
       el.style.height = `${maxHeight}px`;
@@ -1085,7 +1096,7 @@ export function AIAgentPage() {
   };
 
   const startVoice = async () => {
-    if (guestLimitExceeded) return;
+    if (guestLimitExceeded || isVoiceTranscribing) return;
     if (!isOnline) {
       showToast(
         isSystemBn 
@@ -1096,10 +1107,7 @@ export function AIAgentPage() {
       return;
     }
     baseInputRef.current = input;
-    startVoiceListening(input);
-    if (textareaRef.current) {
-      textareaRef.current.focus();
-    }
+    await startVoiceListening();
   };
 
   const stopVoice = async () => {
@@ -1139,8 +1147,11 @@ export function AIAgentPage() {
           key={message.id}
           className={`${styles.messageRow} ${isUser ? styles.messageRowUser : styles.messageRowAssistant}`}
         >
-          <div className={isUser ? styles.userBubble : styles.assistantBubble}>
-            {message.content}
+          <div
+            className={isUser ? styles.userBubble : styles.assistantBubble}
+            lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
+          >
+            {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
 
             {/* Interactive Learning Roadmap Card */}
             {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
@@ -1658,8 +1669,6 @@ export function AIAgentPage() {
                 }
               }}
             >
-              {/* Voice-reactive ambient glow around the AI text bar */}
-              <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-[24px]" />
               {/* Border Beam around the composer box (hidden while voice is active) */}
               {!isVoiceListening && (
                 <BorderBeam
@@ -1674,14 +1683,29 @@ export function AIAgentPage() {
 
               {/* Upper Region: Center Input Textarea or Centered Voice Waveform when active */}
               <div className={styles.composerTextRegion}>
+                {hasVoiceError && (
+                  <div className="mb-1.5">
+                    <VoiceStatusStrip
+                      voiceState={voiceState}
+                      error={voiceError}
+                      errorKind={voiceErrorKind}
+                      canRetry={canRetryVoice}
+                      isBn={isSystemBn || voiceLangMode === "bn"}
+                      onRetry={() => void retryVoiceTranscription()}
+                      onDismissError={dismissVoiceError}
+                      onOpenSettings={() => void openMicPermissionSettings()}
+                    />
+                  </div>
+                )}
                 {isVoiceListening ? (
-                  <div className="w-full min-h-[30px] flex items-center justify-center pointer-events-none py-1.5">
-                    <VoiceWaveform active={isVoiceListening} isBengali={voiceLang === "bn-BD"} />
+                  <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
+                    <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
                   </div>
                 ) : (
                   <AIChatAnimatedTypingInput
                     ref={textareaRef}
                     value={input}
+                    lang={/[\u0980-\u09FF]/.test(input) ? "bn" : voiceLangMode === "bn" ? "bn" : isSystemBn ? "bn" : "en"}
                     disabled={isThinking || isLimitExhausted}
                     onChange={(e) => {
                       if (isLimitExhausted) return;
@@ -1903,34 +1927,83 @@ export function AIAgentPage() {
 
                 {/* Right Side Controls: Language + Mic + Send/Stop */}
                 <div className={styles.composerActionsRight}>
-                  {/* Voice Language Toggle Button */}
+                  {/* Voice Language Selector (Auto / বাংলা / EN) */}
                   <button
                     type="button"
                     className={styles.pillLangBtn}
                     onClick={handleToggleVoiceLanguage}
-                    title={voiceLang === "bn-BD" ? "Switch voice to English (EN)" : "বাংলা ভয়েস ইনপুট নির্বাচন করুন (বাং)"}
-                    aria-label={voiceLang === "bn-BD" ? "Switch voice to English" : "Switch voice to Bangla"}
+                    title={
+                      voiceLangMode === "auto"
+                        ? isSystemBn
+                          ? "ভাষা: Auto (পরিবর্তন করতে ট্যাপ করুন)"
+                          : "Voice language: Auto (tap to switch)"
+                        : voiceLangMode === "bn"
+                        ? "Voice language: বাংলা (tap for English)"
+                        : "Voice language: English (tap for Auto)"
+                    }
+                    aria-label={`Voice language ${getVoiceLangLabel(voiceLangMode)}`}
                   >
                     <Languages size={12} className="shrink-0 text-[var(--secondary-ink)]" />
-                    <span>{voiceLang === "bn-BD" ? "বাং" : "EN"}</span>
+                    <span>{getVoiceLangLabel(voiceLangMode)}</span>
                   </button>
 
-                  {/* Mic / Stop Icon Button */}
+                  {/* Mic / Stop / Transcribing Spinner Button */}
                   <button
                     type="button"
-                    className={`${styles.pillIconBtn} ${isVoiceListening ? styles.pillIconBtnActive : ""}`}
-                    onClick={isVoiceListening ? stopVoice : startVoice}
+                    className={`${styles.pillIconBtn} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
+                    onClick={() => {
+                      if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
+                      if (isVoiceListening) {
+                        void stopVoice();
+                      } else {
+                        void startVoice();
+                      }
+                    }}
                     disabled={isThinking || tokenStatus?.isExhausted}
-                    aria-label={isVoiceListening ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input") : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")}
+                    aria-busy={isVoiceTranscribing}
+                    aria-label={
+                      isVoiceTranscribing
+                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
+                        : isVoiceListening
+                        ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
+                        : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
+                    }
                     title={
                       !isOnline
                         ? (isSystemBn ? "অফলাইনে ভয়েস ইনপুট কাজ করবে না" : "Voice input requires internet")
+                        : isVoiceTranscribing
+                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে..." : "Transcribing...")
                         : isVoiceListening
                         ? (isSystemBn ? "ভয়েস চালু আছে (ক্লিক করে থামান)" : "Listening... Click to stop")
                         : (isSystemBn ? "ভয়েস ইনপুট" : "Voice input")
                     }
                   >
-                    {isVoiceListening ? <Square size={13} fill="currentColor" /> : <Mic size={17} strokeWidth={1.8} />}
+                    {isVoiceTranscribing ? (
+                      <svg
+                        className="w-[18px] h-[18px] animate-spin"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        aria-hidden="true"
+                      >
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="9"
+                          stroke="rgba(255, 255, 255, 0.28)"
+                          strokeWidth="2.8"
+                        />
+                        <path
+                          d="M12 3a9 9 0 0 1 9 9"
+                          stroke="#FFFFFF"
+                          strokeWidth="2.8"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    ) : isVoiceListening ? (
+                      <Square size={13} fill="currentColor" />
+                    ) : (
+                      <Mic size={17} strokeWidth={1.8} />
+                    )}
                   </button>
 
                   {/* Send / Stop Action Button */}

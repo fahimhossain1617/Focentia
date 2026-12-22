@@ -5,9 +5,8 @@ import { ArrowRight, Inbox } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../hooks/useTranslation";
-import VoiceInput from "./VoiceInput";
+import VoiceInput, { type VoiceFeedbackSnapshot } from "./VoiceInput";
 import ThoughtPaperCard from "./ThoughtPaperCard";
-import VoiceReactiveGlow from "../voice/VoiceReactiveGlow";
 import VoiceWaveform from "../voice/VoiceWaveform";
 
 interface MindHomeProps {
@@ -22,6 +21,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
   const [input, setInput] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | null>(null);
   const [activeMode, setActiveMode] = useState<'mind' | 'idea' | 'problem'>('mind');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const isUserScrolledUpRef = useRef(false);
@@ -35,7 +35,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
     if (!el) return;
     el.style.height = "auto";
     const minHeight = 36;
-    const maxHeight = 240; // Perplexity-style dynamic auto-grow (200-300 words)
+    const maxHeight = 160; // ~6 lines at 16px / 1.6 line-height
     const scrollH = el.scrollHeight;
     if (scrollH >= maxHeight) {
       el.style.height = `${maxHeight}px`;
@@ -44,7 +44,6 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
       el.style.height = `${Math.max(minHeight, scrollH)}px`;
       el.style.overflowY = "hidden";
     }
-    // Smart auto-scroll: If user hasn't manually scrolled up, follow caret/bottom
     if (!isUserScrolledUpRef.current) {
       el.scrollTop = el.scrollHeight;
     }
@@ -168,18 +167,17 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
         <div
           className="mind-space-glow-box rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col px-4 py-3 sm:px-5 sm:py-3.5 gap-2 shadow-none transition-colors"
         >
-          <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl sm:rounded-3xl" />
-
           {/* Top/Center: Text Entry Area or Centered Voice Waveform */}
           <div className="w-full min-h-[36px] flex flex-col justify-center">
             {isVoiceListening ? (
               <div className="w-full min-h-[36px] flex items-center justify-center pointer-events-none py-1">
-                <VoiceWaveform active={isVoiceListening} isBengali={state.lang === "bn"} />
+                <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyser} />
               </div>
             ) : (
               <textarea
                 ref={textareaRef}
                 value={input}
+                lang={/[\u0980-\u09FF]/.test(input) ? "bn" : state.lang === "bn" ? "bn" : "en"}
                 onChange={handleChange}
                 onScroll={handleScroll}
                 onKeyDown={(e) => {
@@ -197,7 +195,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                     ? (t.myMind.problemSolverPlaceholder || "What problem are you trying to break down?")
                     : (t.myMind.writeFreely || "Write whatever comes to mind...")
                 }
-                className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-relaxed"
+                className="w-full text-[16px] border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-[1.6]"
                 style={{ 
                   background: "transparent", 
                   backgroundColor: "transparent",
@@ -207,12 +205,13 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                   borderColor: "transparent",
                   outline: "none", 
                   minHeight: "36px",
-                  maxHeight: "240px",
+                  maxHeight: "160px",
                   overflowY: "hidden",
                   boxShadow: "none",
                   borderRadius: 0,
-                  padding: 0,
-                  margin: 0
+                  padding: "4px 0",
+                  margin: 0,
+                  letterSpacing: 0,
                 }}
               />
             )}
@@ -225,7 +224,10 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                 editorRef={textareaRef}
                 currentValue={input}
                 onValueChange={handleValueChange}
-                onListeningChange={setIsVoiceListening}
+                onVoiceFeedback={(snap: VoiceFeedbackSnapshot) => {
+                  setIsVoiceListening(snap.isListening);
+                  setVoiceAnalyser(snap.analyserNode);
+                }}
                 onError={(err) => showToast(err, 'error')}
               />
             </div>

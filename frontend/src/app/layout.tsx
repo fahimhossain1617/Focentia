@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../utils/clientDevFixes";
 import { GeistSans } from "geist/font/sans";
-import { Noto_Sans_Bengali } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import "./theme-transition.css";
 import "./auth.css";
@@ -15,11 +15,12 @@ import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
 import { OG_SHARE_IMAGE, SHARED_OG_IMAGES, SITE_URL } from "../lib/siteMetadata";
 
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ["bengali"],
+const notoSansBengali = localFont({
+  src: "../fonts/NotoSansBengali-Variable.woff2",
+  weight: "400 600",
   variable: "--font-bengali",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const viewport: Viewport = {

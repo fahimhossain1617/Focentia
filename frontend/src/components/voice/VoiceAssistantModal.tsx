@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { X, Mic, MicOff, Square, AlertCircle, Play, Pause } from "lucide-react";
+import { X, Mic, Square, Languages } from "lucide-react";
 import { VoiceOrbCanvas } from "./VoiceOrbCanvas";
 import { VoiceBottomArc } from "./VoiceBottomArc";
 import { useAudioAnalyzer } from "./useAudioAnalyzer";
-import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { getVoiceLangLabel } from "@/services/voice/voiceLang";
+import VoiceStatusStrip from "./VoiceStatusStrip";
 import { useAppContext } from "@/context/AppContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import styles from "./voice-assistant.module.css";
@@ -23,10 +25,11 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   isOpen,
   onClose,
   onSpeechResult,
-  language = "auto",
+  language,
   themeMode,
 }) => {
   const [mounted, setMounted] = useState(false);
+  const [capturedText, setCapturedText] = useState("");
   const { state, showToast, isOnline } = useAppContext();
   const { lang } = useTranslation();
   const activeTheme = themeMode || (state?.theme?.mode === "light" ? "light" : "dark");
@@ -42,49 +45,50 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
   }, []);
 
   const {
+    voiceState,
     isListening,
-    isPaused,
-    isRecovering,
     isTranscribing,
-    transcript,
-    interimText,
-    fullLiveText,
-    mediaStream,
-    speechLanguage,
-    setSpeechLanguage,
+    hasError,
     error: speechError,
+    errorKind,
+    canRetry,
+    languageMode,
+    mediaStream,
+    setLanguageMode,
+    cycleLanguageMode,
     startListening,
-    pauseListening,
-    resumeListening,
     stopListening,
+    retryTranscription,
+    dismissError,
     abortListening,
-    resetTranscript,
-  } = useSpeechRecognition();
+    openMicPermissionSettings,
+  } = useVoiceInput({
+    uiLang: lang,
+    onTranscript: (meta) => {
+      const clean = (meta.text || "").trim();
+      if (clean) {
+        setCapturedText(clean);
+        onSpeechResultRef.current?.(clean);
+      }
+      onClose();
+    },
+  });
 
-  // Real-time audio analyzer for 60fps canvas visualizer using shared mediaStream
-  const {
-    smoothedAmplitudeRef,
-    error: audioError,
-    retry: retryAudio,
-  } = useAudioAnalyzer(
+  const { smoothedAmplitudeRef } = useAudioAnalyzer(
     isOpen && isOnline && isListening,
-    Boolean(fullLiveText.trim()),
+    false,
     mediaStream
   );
 
-  const startListeningRef = useRef(startListening);
-  const stopListeningRef = useRef(stopListening);
-  const abortListeningRef = useRef(abortListening);
-  const resetTranscriptRef = useRef(resetTranscript);
-
+  const startRef = useRef(startListening);
+  const stopRef = useRef(stopListening);
+  const abortRef = useRef(abortListening);
   useEffect(() => {
-    startListeningRef.current = startListening;
-    stopListeningRef.current = stopListening;
-    abortListeningRef.current = abortListening;
-    resetTranscriptRef.current = resetTranscript;
+    startRef.current = startListening;
+    stopRef.current = stopListening;
+    abortRef.current = abortListening;
   });
 
-  // Lock background page from scrolling while modal is open
   useEffect(() => {
     if (!isOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -94,89 +98,52 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
     };
   }, [isOpen]);
 
-  // Manage start/stop lifecycle with modal visibility & offline guard
   useEffect(() => {
     if (isOpen) {
       if (!isOnline) {
         showToast(
-          lang === "bn"
-            ? "আপনি বর্তমানে অফলাইনে আছেন।"
-            : "You are currently offline.",
+          lang === "bn" ? "আপনি বর্তমানে অফলাইনে আছেন।" : "You are currently offline.",
           "error"
         );
         onClose();
         return;
       }
-
-      resetTranscriptRef.current();
-      setSpeechLanguage("auto");
-      startListeningRef.current("auto", { reset: true });
+      setCapturedText("");
+      if (language) {
+        setLanguageMode(language);
+      }
+      void startRef.current();
     } else {
-      abortListeningRef.current();
+      abortRef.current();
     }
     return () => {
-      abortListeningRef.current();
+      abortRef.current();
     };
-  }, [isOpen, isOnline, onClose, showToast, lang, setSpeechLanguage]);
+  }, [isOpen, isOnline, onClose, showToast, lang, language, setLanguageMode]);
 
-  // Handle manual close / stop: finalizes full speech safely
-  const handleManualClose = useCallback(async () => {
-    const finalAccumulated = await stopListeningRef.current();
-    const cleanFinal = (finalAccumulated || fullLiveText).trim();
-    if (cleanFinal && onSpeechResultRef.current) {
-      onSpeechResultRef.current(cleanFinal);
+  const handleStopAndInsert = useCallback(async () => {
+    if (isListening) {
+      await stopRef.current();
+    } else if (!isTranscribing) {
+      onClose();
     }
-    onClose();
-  }, [fullLiveText, onClose]);
+  }, [isListening, isTranscribing, onClose]);
 
-  // Smart auto-scroll transcript smoothly as text builds up without aggressively locking upward scrolling
-  const transcriptScrollRef = useRef<HTMLDivElement>(null);
-  const isUserScrolledUpRef = useRef(false);
-
-  const handleScroll = useCallback(() => {
-    const el = transcriptScrollRef.current;
-    if (!el) return;
-    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    // If distance from bottom is greater than 50px, consider user scrolled up
-    isUserScrolledUpRef.current = distanceToBottom > 50;
-  }, []);
-
-  useEffect(() => {
-    const el = transcriptScrollRef.current;
-    if (!el) return;
-    if (!isUserScrolledUpRef.current) {
-      el.scrollTop = el.scrollHeight;
-    }
-  }, [fullLiveText]);
-
-  // Handle escape key to close
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        handleManualClose();
+        abortRef.current();
+        onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, handleManualClose]);
+  }, [isOpen, onClose]);
 
   if (!isOpen || !mounted) return null;
 
-  const hasError = Boolean(audioError || speechError);
-  const errorMessage = audioError || speechError;
-
-  const displayedText = fullLiveText.trim();
-
-  const handleMicToggle = () => {
-    if (isListening) {
-      pauseListening();
-    } else if (isPaused) {
-      resumeListening();
-    } else {
-      startListening("auto", { reset: false });
-    }
-  };
+  const isBn = lang === "bn" || languageMode === "bn";
 
   const modalContent = (
     <div
@@ -193,8 +160,10 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
         <button
           type="button"
           className={styles.closeButton}
-          onClick={handleManualClose}
-          disabled={isTranscribing}
+          onClick={() => {
+            abortListening();
+            onClose();
+          }}
           aria-label="Close voice interaction"
         >
           <X size={20} />
@@ -216,58 +185,50 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
       <VoiceBottomArc amplitudeRef={smoothedAmplitudeRef} isListening={isListening} isLight={isLight} />
 
       <footer className={styles.bottomControls}>
-        {isTranscribing ? (
-          <div className={styles.liveTranscript} style={{ opacity: 0.95, letterSpacing: '0.02em', color: 'var(--secondary-ink)' }}>
-            <Mic className="w-4 h-4 inline-block mr-1.5 animate-pulse" />
-            {lang === "bn" ? "ভয়েস প্রসেস হচ্ছে..." : "Finishing transcript..."}
-          </div>
-        ) : displayedText ? (
-          <div
-            className={styles.liveTranscript}
-            ref={transcriptScrollRef}
-            onScroll={handleScroll}
-            aria-live="polite"
-          >
-            {displayedText}
-            {isListening && (
-              <span
-                style={{
-                  display: "inline-block",
-                  width: "2px",
-                  height: "1em",
-                  backgroundColor: "var(--secondary)",
-                  marginLeft: "4px",
-                  verticalAlign: "middle",
-                  animation: "pulse 0.8s ease-in-out infinite",
-                }}
-              />
-            )}
+        {hasError ? (
+          <VoiceStatusStrip
+            voiceState={voiceState}
+            error={speechError}
+            errorKind={errorKind}
+            canRetry={canRetry}
+            isBn={isBn}
+            onRetry={() => void retryTranscription()}
+            onDismissError={dismissError}
+            onOpenSettings={() => void openMicPermissionSettings()}
+          />
+        ) : isTranscribing ? (
+          <VoiceStatusStrip
+            voiceState={voiceState}
+            error={null}
+            errorKind={null}
+            canRetry={false}
+            isBn={isBn}
+            onRetry={() => void retryTranscription()}
+            onDismissError={dismissError}
+          />
+        ) : capturedText ? (
+          <div className={styles.liveTranscript} aria-live="polite">
+            {capturedText}
           </div>
         ) : (
           <div className={`${styles.liveTranscript} ${styles.listeningStateText}`}>
             <Mic className="w-4 h-4 inline-block mr-1.5 animate-pulse" />
-            {lang === "bn"
-              ? "বাংলা বা ইংরেজিতে কথা বলুন (অটো ডিটেকশন)..."
-              : "Speak naturally in Bengali or English (Auto)..."}
+            {isBn
+              ? "বাংলা বা ইংরেজিতে কথা বলুন..."
+              : "Speak naturally in Bengali or English..."}
           </div>
         )}
 
         <div className={styles.voiceControlBox} role="toolbar" aria-label="Voice controls">
           <button
             type="button"
-            className={`${styles.voiceActionButton} ${!isListening ? styles.pausedButton : ""}`}
-            onClick={handleMicToggle}
+            className={styles.voiceActionButton}
+            onClick={cycleLanguageMode}
             disabled={isTranscribing}
-            aria-label={isListening ? "Pause dictation" : "Resume dictation"}
-            title={isListening ? "Pause" : "Resume"}
+            aria-label={`Voice language ${getVoiceLangLabel(languageMode)}`}
           >
-            <span className={isListening ? styles.pulseDot : styles.pausedDot} />
-            {isListening ? <Pause size={13} /> : <Play size={13} />}
-            <span>
-              {isListening
-                ? (isRecovering ? (lang === "bn" ? "সংযোগ..." : "Reconnecting...") : (lang === "bn" ? "শুনছি..." : "Listening..."))
-                : (lang === "bn" ? "বিরতি (Paused)" : "Paused")}
-            </span>
+            <Languages size={13} />
+            <span>{getVoiceLangLabel(languageMode)}</span>
           </button>
 
           <span className={styles.boxDivider} aria-hidden="true" />
@@ -275,32 +236,23 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
           <button
             type="button"
             className={styles.stopVoiceButton}
-            onClick={handleManualClose}
+            onClick={handleStopAndInsert}
             disabled={isTranscribing}
-            aria-label="Stop and save voice text"
-            title="Stop voice"
+            aria-label="Stop and insert voice text"
           >
             <Square size={11} className={styles.stopIcon} />
-            <span>{isTranscribing ? (lang === "bn" ? "শেষ হচ্ছে..." : "Finishing...") : (lang === "bn" ? "ভয়েস শেষ" : "Done")}</span>
+            <span>
+              {isTranscribing
+                ? isBn
+                  ? "প্রসেস হচ্ছে..."
+                  : "Transcribing..."
+                : isBn
+                ? "ভয়েস শেষ"
+                : "Done"}
+            </span>
           </button>
         </div>
       </footer>
-
-      {hasError && (
-        <div className={styles.errorCard} role="alert">
-          <AlertCircle size={18} />
-          <span>{errorMessage}</span>
-          <button
-            type="button"
-            onClick={() => {
-              retryAudio();
-              startListening("auto");
-            }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
     </div>
   );
 

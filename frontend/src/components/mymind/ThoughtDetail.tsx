@@ -4,8 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
 import { useTranslation } from "../../hooks/useTranslation";
-import VoiceInput from "./VoiceInput";
-import VoiceReactiveGlow from "../voice/VoiceReactiveGlow";
+import VoiceInput, { type VoiceFeedbackSnapshot } from "./VoiceInput";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import { getMindSourceInfo, formatMindDate } from "../../utils/mindUtils";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
@@ -27,6 +26,7 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
   const [isEditing, setIsEditing] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | null>(null);
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const contentRef = useRef(content);
@@ -129,16 +129,16 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
       <div
         className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] relative pb-16 flex flex-col shadow-none"
       >
-        <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl" />
         {isVoiceListening && (
-          <div className="w-full px-5 sm:px-7 pt-3 pb-1 flex items-center h-[26px] overflow-hidden pointer-events-none">
-            <VoiceWaveform active={isVoiceListening} isBengali={lang === "bn"} />
+          <div className="w-full px-5 sm:px-7 pt-3 pb-1 flex items-center h-[34px] overflow-hidden pointer-events-none">
+            <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyser} />
           </div>
         )}
 
         <textarea
           ref={textareaRef}
           value={content}
+          lang={/[\u0980-\u09FF]/.test(content) ? "bn" : lang === "bn" ? "bn" : "en"}
           onChange={(e) => {
             setContent(e.target.value);
             setIsEditing(true);
@@ -146,8 +146,8 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
             if (el) {
               el.style.height = "auto";
               const scrollH = el.scrollHeight;
-              if (scrollH > 240) {
-                el.style.height = "240px";
+              if (scrollH > 180) {
+                el.style.height = "180px";
                 el.style.overflowY = "auto";
               } else {
                 el.style.height = `${Math.max(scrollH, 120)}px`;
@@ -169,25 +169,26 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
               ? (lang === 'bn' ? "বলুন, কথা শোনা হচ্ছে..." : "Listening, speak freely...")
               : t.myMind.writeFreely
           }
-          className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring leading-relaxed bg-transparent my-mind-textarea custom-mini-scrollbar text-[var(--text)]"
+          className="w-full text-[16px] border-0 resize-none no-focus-ring leading-[1.6] bg-transparent my-mind-textarea custom-mini-scrollbar text-[var(--text)]"
           style={{ 
             background: "transparent", 
             backgroundColor: "transparent",
             border: "none", 
             outline: "none", 
             minHeight: "130px",
-            maxHeight: "260px",
+            maxHeight: "180px",
             height: "auto",
             padding: "18px 22px",
             overflowY: "hidden",
             boxShadow: "none",
             borderRadius: 0,
-            lineHeight: 1.6
+            lineHeight: 1.6,
+            letterSpacing: 0,
           }}
         />
         
-        <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 max-w-[calc(100%-160px)]">
+        <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
             <VoiceInput 
               editorRef={textareaRef}
               currentValue={content}
@@ -195,7 +196,10 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
                 setContent(val);
                 setIsEditing(true);
               }}
-              onListeningChange={setIsVoiceListening}
+              onVoiceFeedback={(snap: VoiceFeedbackSnapshot) => {
+                setIsVoiceListening(snap.isListening);
+                setVoiceAnalyser(snap.analyserNode);
+              }}
             />
           </div>
           

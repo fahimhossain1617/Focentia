@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useEffect, type RefObject } from "react";
+import React, { type RefObject } from "react";
 import { Mic, Square, Languages } from "lucide-react";
-import { useContinuousSpeech } from "@/hooks/useContinuousSpeech";
-import { useTranslation } from "../../hooks/useTranslation";
+import { useVoiceInput } from "@/hooks/useVoiceInput";
+import { getVoiceLangLabel } from "@/services/voice/voiceLang";
+import VoiceWaveform from "@/components/voice/VoiceWaveform";
+import VoiceStatusStrip from "@/components/voice/VoiceStatusStrip";
 import { useAppContext } from "../../context/AppContext";
 
 interface DiaryVoiceInputProps {
@@ -21,125 +23,149 @@ export default function DiaryVoiceInput({
   onInsertText,
   onError,
 }: DiaryVoiceInputProps) {
-  const { t } = useTranslation();
   const { showToast, isOnline, state } = useAppContext();
-
-  const handleAdjustEditor = () => {
-    if (editorRef?.current) {
-      const el = editorRef.current;
-      el.style.height = "auto";
-      const scrollH = el.scrollHeight;
-      const maxH = 240;
-      if (scrollH > maxH) {
-        el.style.height = `${maxH}px`;
-        el.style.overflowY = "auto";
-      } else {
-        el.style.height = `${scrollH}px`;
-        el.style.overflowY = "hidden";
-      }
-      el.scrollTop = el.scrollHeight;
-    }
-  };
+  const isSystemBn = state.lang === "bn";
 
   const {
+    voiceState,
     isListening,
-    isFinalizing,
-    isProcessing,
-    lang,
-    toggleListening: baseToggleListening,
-    toggleLanguage,
-    setManualText,
+    isStarting,
+    isTranscribing,
+    hasError,
+    error,
+    errorKind,
+    canRetry,
     isSupported,
-  } = useContinuousSpeech({
-    initialLang: "en-US",
-    onTranscriptChange: (nextVal) => {
+    languageMode,
+    analyserNode,
+    startListening,
+    stopListening,
+    cycleLanguageMode,
+    retryTranscription,
+    dismissError,
+    openMicPermissionSettings,
+  } = useVoiceInput({
+    uiLang: isSystemBn ? "bn" : "en",
+    editorRef,
+    currentValue: value,
+    onValueChange: (nextVal) => {
       if (onValueChange) {
         onValueChange(nextVal);
       } else if (onInsertText) {
         onInsertText(nextVal);
       }
-      requestAnimationFrame(handleAdjustEditor);
     },
     onError: (err) => {
-      if (onError) {
-        onError(err);
-      } else {
-        showToast(err, "error");
-      }
+      onError?.(err);
     },
   });
 
-  useEffect(() => {
-    if (!isListening) {
-      setManualText(value);
-    }
-  }, [value, isListening, setManualText]);
-
   const handleToggle = () => {
     if (isListening) {
-      baseToggleListening();
+      void stopListening();
       return;
     }
+    if (isStarting || isTranscribing) return;
     if (!isOnline) {
-      showToast(
-        state.lang === "bn"
-          ? "আপনি বর্তমানে অফলাইনে আছেন। ভয়েস ইনপুটের জন্য ইন্টারনেট প্রয়োজন।"
-          : "You are currently offline. Voice input needs internet.",
-        "error"
-      );
-      onError?.(
-        state.lang === "bn"
-          ? "আপনি বর্তমানে অফলাইনে আছেন। ভয়েস ইনপুটের জন্য ইন্টারনেট প্রয়োজন।"
-          : "You are currently offline. Voice input needs internet."
-      );
+      const msg = isSystemBn
+        ? "আপনি বর্তমানে অফলাইনে আছেন। ভয়েস ইনপুটের জন্য ইন্টারনেট প্রয়োজন।"
+        : "You are currently offline. Voice input needs internet.";
+      showToast(msg, "error");
+      onError?.(msg);
       return;
     }
-    baseToggleListening(value);
+    void startListening();
   };
 
-  const isBn = lang === "bn-BD";
-
-  const handleToggleLanguage = () => {
-    toggleLanguage();
-  };
+  const isBn = isSystemBn || languageMode === "bn";
+  const langLabel = getVoiceLangLabel(languageMode);
 
   if (!isSupported) return null;
 
   return (
-    <div className={`voice-input flex items-center gap-1.5 relative ${isListening ? "is-listening" : ""}`}>
-      {/* Mic / Stop Button */}
+    <div className={`voice-input flex flex-wrap items-center gap-1.5 relative ${isListening ? "is-listening" : ""}`}>
+      {/* Mic / Stop / Transcribing Spinner Button */}
       <button
         type="button"
         onClick={handleToggle}
-        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${
-          isListening
+        aria-busy={isTranscribing}
+        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center cursor-pointer shadow-xs ${
+          isListening || isTranscribing
             ? "bg-[var(--primary)] text-[var(--on-primary)]"
             : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--secondary-soft)] hover:text-[var(--text)]"
         }`}
-        title={isListening ? (isBn ? "ভয়েস থামান" : "Stop Voice") : (isBn ? "ভয়েস ইনপুট" : "Voice Input")}
-        aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
+        title={
+          isTranscribing
+            ? isBn
+              ? "ট্রান্সক্রাইব হচ্ছে..."
+              : "Transcribing..."
+            : isListening
+            ? isBn
+              ? "ভয়েস থামান"
+              : "Stop Voice"
+            : isBn
+            ? "ভয়েস ইনপুট"
+            : "Voice Input"
+        }
+        aria-label={isTranscribing ? "Transcribing" : isListening ? "Stop voice dictation" : "Start voice dictation"}
       >
-        {isListening ? <Square size={13} fill="currentColor" /> : <Mic size={16} strokeWidth={1.8} />}
+        {isTranscribing ? (
+          <svg
+            className="w-[18px] h-[18px] animate-spin"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9"
+              stroke="rgba(255, 255, 255, 0.28)"
+              strokeWidth="2.8"
+            />
+            <path
+              d="M12 3a9 9 0 0 1 9 9"
+              stroke="#FFFFFF"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        ) : isListening ? (
+          <Square size={13} fill="currentColor" />
+        ) : (
+          <Mic size={16} strokeWidth={1.8} />
+        )}
       </button>
 
-      {/* Language Toggle Button */}
+      {/* Language Selector (Auto / বাংলা / EN) */}
       <button
         type="button"
-        onClick={handleToggleLanguage}
-        className="h-8 sm:h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] flex items-center gap-1.5 text-[11px] font-semibold transition-all cursor-pointer shadow-xs select-none"
-        title={isBn ? "Switch to English (ইংরেজি সিলেক্ট করুন)" : "Switch to Bangla (বাংলা সিলেক্ট করুন)"}
-        aria-label={isBn ? "Switch to English speech recognition" : "Switch to Bangla speech recognition"}
+        onClick={cycleLanguageMode}
+        className="h-8 sm:h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] flex items-center gap-1.5 text-[13px] font-semibold transition-all cursor-pointer shadow-xs select-none"
+        title={isBn ? `ভয়েস ভাষা: ${langLabel}` : `Voice language: ${langLabel}`}
+        aria-label={`Voice language ${langLabel}`}
       >
         <Languages size={12} className="text-[var(--secondary-ink)] shrink-0" />
-        <span>{isBn ? "বাং" : "EN"}</span>
+        <span>{langLabel}</span>
       </button>
 
       {isListening && (
-        <span className="text-[10px] sm:text-[11px] font-medium text-[var(--secondary-ink)] select-none animate-pulse">
-          {isFinalizing || isProcessing
-            ? (isBn ? "প্রসেস হচ্ছে..." : "Processing...")
-            : (isBn ? "শুনছি..." : "Listening...")}
-        </span>
+        <div className="w-28 sm:w-36 h-[32px] flex items-center">
+          <VoiceWaveform active={isListening} analyserNode={analyserNode} />
+        </div>
+      )}
+
+      {hasError && (
+        <VoiceStatusStrip
+          voiceState={voiceState}
+          error={error}
+          errorKind={errorKind}
+          canRetry={canRetry}
+          isBn={isBn}
+          onRetry={() => void retryTranscription()}
+          onDismissError={dismissError}
+          onOpenSettings={() => void openMicPermissionSettings()}
+        />
       )}
     </div>
   );
