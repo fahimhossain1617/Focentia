@@ -177,7 +177,7 @@ export default function RoadmapDemoPage() {
         particleCount: 100,
         spread: 80,
         origin: { y: 0.6 },
-        colors: ["#3B82F6", "#60A5FA", "#10B981", "#F59E0B", "#8B5CF6"]
+        colors: ["#223A5E", "#4A6C9B", "#3A67B0", "#8AAEE0", "#D2E0F2"]
       });
     } catch {}
 
@@ -202,13 +202,13 @@ export default function RoadmapDemoPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 p-4 sm:p-8">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text)] p-4 sm:p-8">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* TOP BAR */}
-        <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--secondary-ink)] hover:underline"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{isBn ? "ড্যাশবোর্ডে ফিরুন" : "Back to Dashboard"}</span>
@@ -217,7 +217,7 @@ export default function RoadmapDemoPage() {
           <div className="flex items-center gap-3">
             <Link
               href="/#learning"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-none transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-all"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{isBn ? "টাইম লগ দেখুন" : "View Time Log"}</span>
@@ -225,7 +225,7 @@ export default function RoadmapDemoPage() {
 
             <Link
               href="/#ai-agent"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-none transition-all"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-all"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>{isBn ? "Glory AI খুলুন" : "Open Glory AI"}</span>
@@ -235,14 +235,14 @@ export default function RoadmapDemoPage() {
 
         {/* HERO TITLE */}
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-semibold mb-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-xs font-semibold mb-2">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Interactive Demo & Live Preview Mode</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
             {isBn ? "AI লার্নিং রোডম্যাপ ও ফিচার ডেমো প্রিভিউ" : "AI Learning Roadmap & Features Preview"}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">
+          <p className="text-sm text-[var(--text-muted)] mt-1 max-w-2xl">
             {isBn
               ? "টোকেন লিমিট শেষ থাকলেও এখানে তুমি সব ফিচার সরাসরি লাইভ দেখতে, ক্লিক করে টেস্ট করতে এবং টাইম লগের সাথে ইন্টিগ্রেশন চেক করতে পারবে।"
               : "Even if AI daily tokens are exhausted, you can test and inspect all newly built features, live checkbox progress, and Time Log links here."}
@@ -254,7 +254,7 @@ export default function RoadmapDemoPage() {
           <button
             type="button"
             onClick={handleSeedToTimeLog}
-            className="p-3.5 rounded-2xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/15 text-blue-600 dark:text-blue-400 text-left transition-all cursor-pointer flex flex-col justify-between"
+            className="p-3.5 rounded-2xl border border-[var(--secondary)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] text-[var(--secondary-ink)] text-left transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-1">
               <Bookmark className="w-4 h-4" />
@@ -269,7 +269,7 @@ export default function RoadmapDemoPage() {
           <button
             type="button"
             onClick={handleMarkAllComplete}
-            className="p-3.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-left transition-all cursor-pointer flex flex-col justify-between"
+            className="p-3.5 rounded-2xl border border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)] text-left transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-1">
               <Award className="w-4 h-4" />
@@ -284,7 +284,7 @@ export default function RoadmapDemoPage() {
           <button
             type="button"
             onClick={handleResetTokenQuota}
-            className="p-3.5 rounded-2xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/15 text-purple-600 dark:text-purple-400 text-left transition-all cursor-pointer flex flex-col justify-between"
+            className="p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] text-[var(--secondary-ink)] text-left transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="flex items-center justify-between mb-1">
               <Zap className="w-4 h-4" />
@@ -301,7 +301,7 @@ export default function RoadmapDemoPage() {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
-              <Layers className="w-5 h-5 text-blue-500" />
+              <Layers className="w-5 h-5 text-[var(--secondary-ink)]" />
               <span>{isBn ? "১. লাইভ ইন্টারেক্টিভ রোডম্যাপ কার্ড" : "1. Live Interactive Roadmap Card"}</span>
             </h2>
             <span className="text-xs text-muted-foreground font-mono">
@@ -309,7 +309,7 @@ export default function RoadmapDemoPage() {
             </span>
           </div>
 
-          <div className="p-1 sm:p-4 rounded-2xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 flex justify-center">
+          <div className="p-1 sm:p-4 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] flex justify-center">
             <AIRoadmapCard
               roadmap={currentRoadmap}
               isBn={isBn}
@@ -326,10 +326,10 @@ export default function RoadmapDemoPage() {
         </div>
 
         {/* SECTION 2: AI ORB IN SLEEP MODE & STICKY LIMIT BANNER PREVIEW */}
-        <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-white/10">
+        <div className="space-y-4 pt-4 border-t border-[var(--border)]">
           <div>
             <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
-              <Moon className="w-5 h-5 text-indigo-400" />
+              <Moon className="w-5 h-5 text-[var(--secondary-ink)]" />
               <span>{isBn ? "২. লিমিট শেষ হলে AI Orb Sleep Mode ও স্টিকি ব্যানার" : "2. Sleeping AI Orb & Sticky Limit Banner"}</span>
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -340,9 +340,9 @@ export default function RoadmapDemoPage() {
           </div>
 
           {/* STICKY LIMIT BANNER DEMO */}
-          <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-slate-800 dark:text-amber-200 flex items-center justify-between gap-3 flex-wrap">
+          <div className="p-3.5 rounded-xl border border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--text)] flex items-center justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-500 shrink-0" />
+              <Clock className="w-4 h-4 text-[var(--warning)] shrink-0" />
               <span className="text-xs sm:text-sm font-bold">
                 {isBn ? "লিমিট রিচ (সীমা সমাপ্ত)" : "Limit Reached"}
               </span>
@@ -350,13 +350,13 @@ export default function RoadmapDemoPage() {
                 • {isBn ? "রিস্টোর হবে: ১ ঘণ্টা ৪৫ মিনিট পর" : "Restores in: 1h 45m"}
               </span>
             </div>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-600 dark:text-amber-300">
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[var(--warning)]/20 text-[var(--warning)]">
               Sticky Above Composer
             </span>
           </div>
 
           {/* SLEEPING ORB PREVIEW */}
-          <div className="py-8 px-4 rounded-2xl bg-slate-100/70 dark:bg-slate-900/40 border border-slate-200 dark:border-white/10 flex flex-col items-center justify-center text-center">
+          <div className="py-8 px-4 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] flex flex-col items-center justify-center text-center">
             <div className="w-64 max-w-full">
               <AIOrbFace
                 mood="sleepy"
@@ -369,14 +369,14 @@ export default function RoadmapDemoPage() {
                 language={isBn ? "bn" : "en"}
               />
             </div>
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-4">
+            <span className="text-xs font-semibold text-[var(--text-muted)] mt-4">
               AI Orb in "Sleepy" Mood (Eyes Closed Sleeping Animation)
             </span>
           </div>
         </div>
 
         {/* BOTTOM NAVIGATION TIP */}
-        <div className="p-4 rounded-xl border border-blue-500/20 bg-blue-500/5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 flex items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-[var(--border)] bg-[var(--secondary-soft)] text-xs sm:text-sm text-[var(--text)] flex items-center justify-between gap-3">
           <span>
             {isBn
               ? "টাইম লগে দেখতে চাও? উপরের 'View Time Log' বাটনে ক্লিক করে সরাসরি টাইম লগ পেজে যাও।"
@@ -384,7 +384,7 @@ export default function RoadmapDemoPage() {
           </span>
           <Link
             href="/#learning"
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs whitespace-nowrap"
+            className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-semibold text-xs whitespace-nowrap"
           >
             {isBn ? "টাইম লগ পেজ" : "Time Log Page"}
           </Link>

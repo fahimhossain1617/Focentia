@@ -78,32 +78,32 @@ export const AIActionCard = React.memo(function AIActionCard({
   const getActionIcon = () => {
     switch (action.type) {
       case "create_focus_session":
-        return <Target className="w-4 h-4 text-emerald-400" />;
+        return <Target className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "open_timer":
-        return <Clock className="w-4 h-4 text-emerald-400" />;
+        return <Clock className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_task":
       case "create_tasks":
       case "update_task":
       case "complete_task":
       case "delete_task":
       case "copy_tasks_to_date":
-        return <Calendar className="w-4 h-4 text-sky-400" />;
+        return <Calendar className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_note":
       case "delete_note":
-        return <FileText className="w-4 h-4 text-amber-400" />;
+        return <FileText className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_diary_entry":
       case "create_diary_topic":
       case "delete_diary_entry":
-        return <BookOpen className="w-4 h-4 text-pink-400" />;
+        return <BookOpen className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_problem_solver":
       case "create_idea":
       case "create_free_write":
-        return <Lightbulb className="w-4 h-4 text-violet-400" />;
+        return <Lightbulb className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_skill_roadmap":
       case "log_activity":
-        return <Clock className="w-4 h-4 text-teal-400" />;
+        return <Clock className="w-4 h-4 text-[var(--secondary-ink)]" />;
       default:
-        return <Compass className="w-4 h-4 text-blue-400" />;
+        return <Compass className="w-4 h-4 text-[var(--secondary-ink)]" />;
     }
   };
 
@@ -198,7 +198,7 @@ export const AIActionCard = React.memo(function AIActionCard({
     <div
       className={`mt-2.5 mb-1 rounded-xl p-3.5 border transition-all text-left max-w-md w-full ${
         action.isDestructive
-          ? "bg-rose-500/10 border-rose-500/30 text-rose-200"
+          ? "bg-[var(--danger)]/10 border-[var(--danger)]/30 text-[var(--danger)]"
           : "bg-card/90 border-border text-foreground shadow-sm backdrop-blur-md"
       }`}
       role="region"
@@ -213,7 +213,7 @@ export const AIActionCard = React.memo(function AIActionCard({
           </span>
         </div>
         {action.isDestructive && (
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 flex items-center gap-1">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--danger)]/15 text-[var(--danger)] flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />
             {isBn ? "সতর্কতা" : "Caution"}
           </span>
@@ -233,7 +233,7 @@ export const AIActionCard = React.memo(function AIActionCard({
 
       {/* Focus Timer Details */}
       {action.type === "create_focus_session" && (
-        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800 bg-emerald-100/90 border border-emerald-300 dark:text-emerald-400 dark:bg-emerald-500/10 dark:border-emerald-500/20 px-2.5 py-1.5 rounded-lg mb-3 shadow-xs">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] border border-[var(--border)] px-2.5 py-1.5 rounded-lg mb-3 shadow-xs">
           <Clock className="w-3.5 h-3.5 shrink-0" />
           <span>
             {action.parameters.durationMinutes || 25} {isBn ? "মিনিট" : "minutes"} • {action.parameters.goal || "Deep Focus"}
@@ -246,7 +246,7 @@ export const AIActionCard = React.memo(function AIActionCard({
         <div className="flex flex-col gap-2.5 text-xs text-muted-foreground mb-3.5">
           {/* Interactive Date Picker */}
           <div className="flex items-center gap-3 bg-muted/40 px-3.5 py-2 rounded-xl border border-border/40 w-fit max-w-full">
-            <Calendar className="w-4 h-4 text-sky-400 shrink-0" />
+            <Calendar className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
             <input
               type="date"
               value={singleTaskDate}
@@ -259,7 +259,7 @@ export const AIActionCard = React.memo(function AIActionCard({
 
           {/* Interactive Start and End Time Selectors */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-muted/40 px-3.5 py-2.5 rounded-xl border border-border/40">
-            <Clock className="w-4 h-4 text-amber-400 shrink-0 mr-0.5" />
+            <Clock className="w-4 h-4 text-[var(--secondary-ink)] shrink-0 mr-0.5" />
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-[11px] text-muted-foreground font-mono uppercase whitespace-nowrap shrink-0">
                 Start:
@@ -335,7 +335,7 @@ export const AIActionCard = React.memo(function AIActionCard({
                   className="flex items-center gap-1 shrink-0 bg-background/80 px-1.5 py-0.5 rounded border border-border/50"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Clock className="w-3 h-3 text-slate-500 dark:text-slate-400" />
+                  <Clock className="w-3 h-3 text-[var(--text-muted)]" />
                   <input
                     type="time"
                     value={currentTime}
@@ -377,9 +377,9 @@ export const AIActionCard = React.memo(function AIActionCard({
 
       {/* STATUS = COMPLETED (Success state with reliable deep link navigation) */}
       {isCompleted && (
-        <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/20">
-          <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
-            <CheckCircle2 className="w-4 h-4" />
+        <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--secondary-ink)] font-medium">
+            <CheckCircle2 className="w-4 h-4 text-[var(--secondary)]" />
             <span>{action.resultMessage || (isBn ? "সম্পন্ন হয়েছে" : "Completed")}</span>
           </div>
           {(() => {
@@ -403,7 +403,7 @@ export const AIActionCard = React.memo(function AIActionCard({
               <button
                 type="button"
                 onClick={() => onNavigate(targetNav)}
-                className="px-3 py-1.5 text-xs rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition-colors flex items-center gap-1.5 shadow-none"
+                className="px-3 py-1.5 text-xs rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-medium transition-colors flex items-center gap-1.5 shadow-none"
               >
                 <Compass className="w-3.5 h-3.5" />
                 <span>
@@ -437,12 +437,12 @@ export const AIActionCard = React.memo(function AIActionCard({
 
       {/* STATUS = FAILED */}
       {isFailed && (
-        <div className="pt-1.5 flex items-center justify-between text-xs text-rose-400">
+        <div className="pt-1.5 flex items-center justify-between text-xs text-[var(--danger)]">
           <span>{action.resultMessage || (isBn ? "সম্পন্ন করা যায়নি" : "Failed to execute")}</span>
           <button
             type="button"
             onClick={() => onConfirm(action.id, selectedIds)}
-            className="text-[11px] underline font-medium hover:text-rose-300"
+            className="text-[11px] underline font-medium hover:opacity-80"
           >
             {isBn ? "পুনরায় চেষ্টা" : "Retry"}
           </button>
@@ -484,8 +484,8 @@ export const AIActionCard = React.memo(function AIActionCard({
             }}
             className={`flex-1 px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all shadow-sm ${
               action.isDestructive
-                ? "bg-rose-600 hover:bg-rose-700 text-white"
-                : "bg-[#223A5E] hover:bg-[#2E4E7B] text-white dark:bg-blue-600 dark:hover:bg-blue-500 dark:text-white"
+                ? "bg-[var(--danger)] hover:opacity-90 text-[var(--on-primary)]"
+                : "bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]"
             } disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
           >
             {isExecuting ? (
@@ -506,7 +506,7 @@ export const AIActionCard = React.memo(function AIActionCard({
               type="button"
               disabled={isExecuting}
               onClick={() => onCancel(action.id)}
-              className="px-3.5 py-2.5 rounded-xl text-xs font-medium border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10 dark:text-slate-300 transition-all flex items-center justify-center gap-1 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] transition-all flex items-center justify-center gap-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
               <span>{isBn ? "এখন নয়" : "Cancel"}</span>

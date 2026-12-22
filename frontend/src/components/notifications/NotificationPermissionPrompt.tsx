@@ -31,11 +31,7 @@ export function NotificationPermissionPrompt({
           className="fixed bottom-20 sm:bottom-6 right-3 left-3 sm:left-auto sm:right-6 z-[999] pointer-events-auto select-none sm:w-[360px]"
         >
           <div
-            className={`w-full rounded-xl p-4 transition-colors shadow-lg ${
-              isLight
-                ? "bg-white text-slate-900 border border-slate-200"
-                : "bg-[#0F172A] text-slate-100 border border-slate-700"
-            }`}
+            className="w-full rounded-xl p-4 transition-colors shadow-lg bg-[var(--surface)] text-[var(--text)] border border-[var(--border)]"
           >
             {/* Direct Title */}
             <h3 className="text-sm font-semibold tracking-tight">
@@ -43,11 +39,7 @@ export function NotificationPermissionPrompt({
             </h3>
 
             {/* Direct Context & Subtitle Note */}
-            <p
-              className={`mt-1.5 text-xs leading-relaxed ${
-                isLight ? "text-slate-600" : "text-slate-300"
-              }`}
-            >
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-muted)]">
               {isBn
                 ? "নোটিফিকেশন চালু না থাকলে অ্যান্ড্রয়েড বা ব্রাউজারে সময়মতো টাস্ক রিমাইন্ডার ও নোটিফিকেশন আসবে না। সঠিক সময়ে কাজ সম্পন্ন করতে এবং প্রোডাক্টিভিটি বজায় রাখতে নোটিফিকেশন চালু রাখুন।"
                 : "Without notifications enabled, you won't receive timely task reminders or alerts on Android or your browser. Keep them on to stay productive and stick to your schedule."}
@@ -58,11 +50,7 @@ export function NotificationPermissionPrompt({
               <button
                 type="button"
                 onClick={onLater}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                  isLight
-                    ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-slate-800"
-                }`}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]"
               >
                 {isBn ? "পরে করব" : "Later"}
               </button>
@@ -70,7 +58,7 @@ export function NotificationPermissionPrompt({
               <button
                 type="button"
                 onClick={onEnable}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 cursor-pointer transition-colors"
+                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] cursor-pointer transition-colors"
               >
                 {isBn ? "অনুমতি দিন" : "Enable"}
               </button>

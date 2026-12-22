@@ -134,8 +134,8 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             onClick={() => setActiveMode('mind')} 
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'mind' 
-                ? 'bg-blue-600 text-white border-blue-600' 
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-blue-500/40 hover:text-blue-600 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-white/10'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.freeFlow || "Free Flow"}
@@ -145,8 +145,8 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             onClick={() => setActiveMode('idea')} 
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'idea' 
-                ? 'bg-blue-600 text-white border-blue-600' 
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-blue-500/40 hover:text-blue-600 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-white/10'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.captureAnIdea || "Idea Vault"}
@@ -156,8 +156,8 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             onClick={() => setActiveMode('problem')} 
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'problem' 
-                ? 'bg-blue-600 text-white border-blue-600' 
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-blue-500/40 hover:text-blue-600 dark:hover:text-white hover:bg-blue-50 dark:hover:bg-white/10'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.problemSolver || "Problem Solver"}
@@ -166,7 +166,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
 
         {/* Unified Mind Space Writing Area */}
         <div
-          className="mind-space-glow-box rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111827] relative w-full flex flex-col px-4 py-3 sm:px-5 sm:py-3.5 gap-2 shadow-none transition-colors"
+          className="mind-space-glow-box rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col px-4 py-3 sm:px-5 sm:py-3.5 gap-2 shadow-none transition-colors"
         >
           <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl sm:rounded-3xl" />
 
@@ -197,7 +197,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                     ? (t.myMind.problemSolverPlaceholder || "What problem are you trying to break down?")
                     : (t.myMind.writeFreely || "Write whatever comes to mind...")
                 }
-                className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-100 font-normal leading-relaxed"
+                className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-relaxed"
                 style={{ 
                   background: "transparent", 
                   backgroundColor: "transparent",
@@ -237,8 +237,8 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
                 disabled={!input.trim()}
                 className={`px-4 sm:px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-none ${
                   input.trim()
-                    ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm shadow-blue-500/20 '
-                    : 'bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 border border-slate-200/50 dark:border-white/5 cursor-not-allowed opacity-60'
+                    ? 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)]'
+                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)] cursor-not-allowed opacity-60'
                 }`}
               >
                 {t.myMind.save}
@@ -256,7 +256,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
               {t.myMind.recentThoughts}
             </h2>
             {previewThoughts.length > 0 && (
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                 {previewThoughts.length}
               </span>
             )}
@@ -264,8 +264,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
           <button 
             type="button"
             onClick={() => navigate('review_all')} 
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer"
-            style={{ color: "var(--color-purple-primary)" }}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold cursor-pointer text-[var(--secondary-ink)]"
           >
             <span>{t.myMind.reviewAll}</span>
             <ArrowRight size={14} />
@@ -290,7 +289,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             onClick={() => textareaRef.current?.focus()}
             className="w-full flex flex-col items-center justify-center py-10 sm:py-14 cursor-pointer group text-center bg-transparent border-0"
           >
-            <div className="w-14 h-14 rounded-2xl bg-blue-500/10 dark:bg-blue-500/15 flex items-center justify-center text-blue-500 dark:text-blue-400 mb-3.5">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--secondary-soft)] flex items-center justify-center text-[var(--secondary-ink)] mb-3.5">
               <Inbox size={26} />
             </div>
             <p className="text-base font-semibold text-foreground mb-1">

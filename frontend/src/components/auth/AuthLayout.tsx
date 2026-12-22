@@ -118,7 +118,7 @@ export default function AuthLayout({
         href="/terms"
         target="_blank"
         rel="noopener noreferrer"
-        className="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+        className="font-bold text-[var(--secondary-ink)] hover:underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
       >
         Terms of Service
       </Link>{" "}
@@ -127,7 +127,7 @@ export default function AuthLayout({
         href="/privacy"
         target="_blank"
         rel="noopener noreferrer"
-        className="font-bold text-blue-400 hover:text-blue-300 underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
+        className="font-bold text-[var(--secondary-ink)] hover:underline underline-offset-2 bg-transparent border-0 p-0 cursor-pointer"
       >
         Privacy Policy
       </Link>
@@ -152,7 +152,7 @@ export default function AuthLayout({
               <div className="flex items-center gap-3 mb-4">
                 {showBack && backButton}
                 {stepInfo && (
-                  <span className="text-xs font-semibold text-slate-400 tracking-wide uppercase">
+                  <span className="text-xs font-semibold text-[var(--text-muted)] tracking-wide uppercase">
                     {stepInfo}
                   </span>
                 )}
@@ -170,7 +170,7 @@ export default function AuthLayout({
           <div className="flex items-center gap-3 w-full mb-4">
             {showBack && backButton}
             {stepInfo && (
-              <span className="text-xs font-semibold text-slate-400 tracking-wide uppercase">
+              <span className="text-xs font-semibold text-[var(--text-muted)] tracking-wide uppercase">
                 {stepInfo}
               </span>
             )}
@@ -194,7 +194,7 @@ export default function AuthLayout({
             <div className="flex items-center gap-2.5">
               {backButton}
               {stepInfo && (
-                <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase">
+                <span className="text-[11px] font-semibold text-[var(--text-muted)] tracking-wider uppercase">
                   {stepInfo}
                 </span>
               )}
@@ -220,7 +220,7 @@ export default function AuthLayout({
 
           {!showBack && stepInfo && (
             <div className="flex items-center justify-between mb-3 w-full">
-              <span className="text-[11px] font-bold text-blue-400 tracking-widest uppercase">
+              <span className="text-[11px] font-bold text-[var(--secondary-ink)] tracking-widest uppercase">
                 {stepInfo}
               </span>
             </div>

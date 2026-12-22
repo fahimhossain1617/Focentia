@@ -108,10 +108,10 @@ export default function PinCodeInput({
             className={`w-10 h-12 sm:w-11 sm:h-13 text-center text-lg sm:text-xl font-bold font-mono rounded-xl outline-none transition-colors duration-150 box-border border-2
               ${
                 error
-                  ? "border-red-500 bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400"
+                  ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--danger)]"
                   : isFilled
-                  ? "border-[#1a6cff] bg-[#FFFFFF] text-[#111827] dark:bg-[#030816] dark:text-[#F5F7FA]"
-                  : "border-[#DCE5F0] bg-[#FFFFFF] text-[#111827] dark:border-slate-700/70 dark:bg-[#030816] dark:text-[#F5F7FA] focus:border-[#1a6cff] dark:focus:border-[#1a6cff]"
+                  ? "border-[var(--secondary)] bg-[var(--surface)] text-[var(--text)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:border-[var(--secondary)]"
               }
             `}
             aria-label={`PIN digit ${idx + 1}`}

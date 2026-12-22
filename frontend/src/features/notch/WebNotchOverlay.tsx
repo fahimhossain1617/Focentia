@@ -416,29 +416,29 @@ export function WebNotchOverlay() {
   const effectiveTheme = resolveNotchAppearanceTheme(config.appearanceMode, state.theme?.mode);
   const isDark = effectiveTheme === "dark";
   const accentHex = readLiveAccentHex(state.theme?.mode);
+  const onAccentHex = isDark ? "#0F1A2E" : "#FFFFFF";
   const isSide = config.placementMode === "side";
   const sizeScale = config.sizeScale || 48;
   const scaleFactor = notchScaleFromSizeDp(sizeScale);
 
-  // Real translucent glassmorphism matching Image 7 (dark glass vs blue-tinted light glass)
   const panelGlassBg = isDark
-    ? "rgba(13, 20, 36, 0.84)"
-    : "rgba(224, 235, 248, 0.82)";
+    ? "rgba(17, 24, 39, 0.94)"
+    : "rgba(255, 255, 255, 0.94)";
   const railGlassBg = isDark
-    ? "rgba(255, 255, 255, 0.04)"
-    : "rgba(34, 58, 94, 0.06)";
+    ? "rgba(15, 23, 41, 0.72)"
+    : "rgba(247, 250, 254, 0.72)";
   const innerCardBg = isDark
-    ? "rgba(255, 255, 255, 0.065)"
-    : "rgba(255, 255, 255, 0.56)";
+    ? "#0F1729"
+    : "#F7FAFE";
   const glassBorder = isDark
-    ? "rgba(255, 255, 255, 0.14)"
-    : "rgba(148, 175, 210, 0.55)";
+    ? "#1F2937"
+    : "#DCE5F0";
   const ballGlassBg = isDark
-    ? "rgba(13, 20, 36, 0.88)"
-    : "rgba(224, 235, 248, 0.88)";
-  const textPrimary = isDark ? "#F8FAFC" : "#0F172A";
-  const textSecondary = isDark ? "#CBD5E1" : "#475569";
-  const textMuted = isDark ? "#94A3B8" : "#64748B";
+    ? "rgba(17, 24, 39, 0.92)"
+    : "rgba(255, 255, 255, 0.92)";
+  const textPrimary = isDark ? "#F5F7FA" : "#111827";
+  const textSecondary = isDark ? "#94A3B8" : "#52627A";
+  const textMuted = isDark ? "#94A3B8" : "#52627A";
 
   const { clock: clockDigits, period: clockPeriod, dateLine } = formatHomeDateInfo(now, isBn);
   const dayIndex = now.getDate() % DAILY_MOTIVATIONS_EN.length;
@@ -674,7 +674,7 @@ export function WebNotchOverlay() {
                 >
                   <GloryFaceSvg
                     sizePx={18}
-                    accentHex={accentHex}
+                    accentHex="#5B8DEF"
                     isDarkSurface={isDark}
                     movementEnabled={false}
                     mood="idle"
@@ -705,7 +705,7 @@ export function WebNotchOverlay() {
                             border: `1.5px solid ${done ? accentHex : textSecondary}`,
                           }}
                         >
-                          {done && <Check size={9} color="#fff" />}
+                          {done && <Check size={9} color={onAccentHex} />}
                         </span>
                         <span
                           className={`truncate ${done ? "line-through opacity-70" : ""}`}
@@ -766,7 +766,7 @@ export function WebNotchOverlay() {
                   className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                   style={{
                     background: focusPresetMin === m ? accentHex : innerCardBg,
-                    color: focusPresetMin === m ? "#fff" : textSecondary,
+                    color: focusPresetMin === m ? onAccentHex : textSecondary,
                   }}
                 >
                   {localizeDigits(`${m}m`, isBn)}
@@ -825,7 +825,7 @@ export function WebNotchOverlay() {
                   className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                   style={{
                     background: timerMode === mode ? accentHex : "transparent",
-                    color: timerMode === mode ? "#fff" : textSecondary,
+                    color: timerMode === mode ? onAccentHex : textSecondary,
                   }}
                 >
                   {mode === "countdown"
@@ -854,7 +854,7 @@ export function WebNotchOverlay() {
                     className="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                     style={{
                       background: timerPresetMin === m ? accentHex : innerCardBg,
-                      color: timerPresetMin === m ? "#fff" : textSecondary,
+                      color: timerPresetMin === m ? onAccentHex : textSecondary,
                     }}
                   >
                     {localizeDigits(`${m}m`, isBn)}
@@ -1060,7 +1060,7 @@ export function WebNotchOverlay() {
           >
             <GloryFaceSvg
               sizePx={glorySize}
-              accentHex={accentHex}
+              accentHex="#5B8DEF"
               isDarkSurface={isDark}
               movementEnabled={true}
               mood={currentMood}
@@ -1099,9 +1099,9 @@ export function WebNotchOverlay() {
   const topEar = 14;
   const topCornerR = Math.round(12 + sizeT * 3);
   const svgW = topNotchW + topEar * 2;
-  const topNotchBg = isDark ? "#0D1321" : "#E4EEF9";
-  const topNotchText = isDark ? "#F8FAFC" : "#0F172A";
-  const topNotchSubText = isDark ? "#E2E8F0" : "#1E293B";
+  const topNotchBg = isDark ? "#111827" : "#FFFFFF";
+  const topNotchText = isDark ? "#F5F7FA" : "#111827";
+  const topNotchSubText = isDark ? "#94A3B8" : "#52627A";
   const topNotchPath = `M 0 0 L ${svgW} 0 Q ${svgW - topEar} 0 ${svgW - topEar} ${topEar} L ${svgW - topEar} ${topNotchH - topCornerR} Q ${svgW - topEar} ${topNotchH} ${svgW - topEar - topCornerR} ${topNotchH} L ${topEar + topCornerR} ${topNotchH} Q ${topEar} ${topNotchH} ${topEar} ${topNotchH - topCornerR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
 
   return (
@@ -1146,7 +1146,7 @@ export function WebNotchOverlay() {
           >
             <GloryFaceSvg
               sizePx={topGlorySz}
-              accentHex={accentHex}
+              accentHex="#5B8DEF"
               isDarkSurface={isDark}
               movementEnabled={true}
               mood={currentMood}

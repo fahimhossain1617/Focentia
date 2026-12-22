@@ -56,7 +56,7 @@ export default function LearningHubSkeleton() {
             </div>
 
             {/* Bullets Grid */}
-            <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] grid grid-cols-2 gap-2">
+            <div className="pt-3 border-t border-[var(--border)] grid grid-cols-2 gap-2">
               <Skeleton variant="rounded" className="h-3 w-20" />
               <Skeleton variant="rounded" className="h-3 w-18" />
               <Skeleton variant="rounded" className="h-3 w-16" />

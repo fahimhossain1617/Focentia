@@ -2,12 +2,28 @@ import { Capacitor } from "@capacitor/core";
 import { isNativePlatform } from "../../lib/backendUrl";
 
 export type CaptureOutcome =
-  | { status: "ok"; blobs: Blob[] }
+  | { status: "ok"; blobs: Blob[]; failedCount?: number }
   | { status: "cancelled" }
   | { status: "denied" }
   | { status: "scanner_unavailable" }
   | { status: "scanner_downloading" }
   | { status: "error"; message: string };
+
+export interface CaptureProgressCallbacks {
+  onFilesSelected?: (total: number) => void;
+  onProgress?: (current: number, total: number) => void;
+}
+
+function nextAnimationFrame(): Promise<void> {
+  if (typeof requestAnimationFrame !== "undefined") {
+    return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+  return new Promise((resolve) => setTimeout(resolve, 16));
+}
+
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 async function uriToBlob(uri: string): Promise<Blob> {
   const fetchUrl =
@@ -45,7 +61,9 @@ function isDeniedError(err: unknown): boolean {
  * Multi-page clean document scan via @capacitor-mlkit/document-scanner (Android native only).
  * Handles unavailable / downloading ML Kit module gracefully so UI can offer Camera instead.
  */
-export async function scanDocumentPagesNative(): Promise<CaptureOutcome> {
+export async function scanDocumentPagesNative(
+  callbacks?: CaptureProgressCallbacks
+): Promise<CaptureOutcome> {
   if (!isNativePlatform()) {
     return { status: "scanner_unavailable" };
   }
@@ -86,11 +104,24 @@ export async function scanDocumentPagesNative(): Promise<CaptureOutcome> {
       return { status: "cancelled" };
     }
 
+    callbacks?.onFilesSelected?.(uris.length);
+    await nextAnimationFrame();
+
     const blobs: Blob[] = [];
-    for (const uri of uris) {
-      blobs.push(await uriToBlob(uri));
+    let failedCount = 0;
+    for (let i = 0; i < uris.length; i++) {
+      callbacks?.onProgress?.(i + 1, uris.length);
+      try {
+        blobs.push(await uriToBlob(uris[i]));
+      } catch {
+        failedCount++;
+      }
+      await yieldToUi();
     }
-    return { status: "ok", blobs };
+    if (blobs.length === 0) {
+      return { status: "error", message: "Could not read scanned images." };
+    }
+    return { status: "ok", blobs, failedCount };
   } catch (err: unknown) {
     if (isCancelError(err)) return { status: "cancelled" };
     if (isDeniedError(err)) return { status: "denied" };
@@ -150,7 +181,9 @@ export async function captureCameraPhotoNative(): Promise<CaptureOutcome> {
  * Opens Android's system photo picker (phone gallery / Google Photos) with multi-select.
  * Uses Android Photo Picker (zero broad storage permissions required).
  */
-export async function pickGalleryPhotosNative(): Promise<CaptureOutcome> {
+export async function pickGalleryPhotosNative(
+  callbacks?: CaptureProgressCallbacks
+): Promise<CaptureOutcome> {
   if (!isNativePlatform()) {
     return { status: "error", message: "Native gallery unavailable on web." };
   }
@@ -168,16 +201,32 @@ export async function pickGalleryPhotosNative(): Promise<CaptureOutcome> {
       return { status: "cancelled" };
     }
 
-    const blobs: Blob[] = [];
-    for (const p of photos) {
-      const targetUri = p.webPath || p.path;
-      if (targetUri) {
-        blobs.push(await uriToBlob(targetUri));
-      }
+    const validTargets = photos
+      .map((p) => p.webPath || p.path)
+      .filter((u): u is string => Boolean(u));
+    if (validTargets.length === 0) {
+      return { status: "cancelled" };
     }
 
-    if (blobs.length === 0) return { status: "cancelled" };
-    return { status: "ok", blobs };
+    callbacks?.onFilesSelected?.(validTargets.length);
+    await nextAnimationFrame();
+
+    const blobs: Blob[] = [];
+    let failedCount = 0;
+    for (let i = 0; i < validTargets.length; i++) {
+      callbacks?.onProgress?.(i + 1, validTargets.length);
+      try {
+        blobs.push(await uriToBlob(validTargets[i]));
+      } catch {
+        failedCount++;
+      }
+      await yieldToUi();
+    }
+
+    if (blobs.length === 0) {
+      return { status: "error", message: "Could not read selected images." };
+    }
+    return { status: "ok", blobs, failedCount };
   } catch (err: unknown) {
     if (isCancelError(err)) return { status: "cancelled" };
     if (isDeniedError(err)) return { status: "denied" };

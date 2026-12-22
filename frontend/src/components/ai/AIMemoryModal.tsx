@@ -135,7 +135,7 @@ export default function AIMemoryModal({ isOpen, userId, lang = "bn", onClose }: 
             </div>
           ) : memories.length === 0 ? (
             <div className="text-center py-10 text-muted-foreground space-y-2">
-              <Shield className="w-8 h-8 mx-auto text-slate-400 dark:text-slate-500" />
+              <Shield className="w-8 h-8 mx-auto text-[var(--text-muted)]" />
               <p className="text-sm">
                 {isBn ? "এখনও কোনো এআই মেমোরি নেই।" : "No memories stored yet."}
               </p>
@@ -161,7 +161,7 @@ export default function AIMemoryModal({ isOpen, userId, lang = "bn", onClose }: 
                     />
                     <button
                       onClick={() => handleSaveEdit(m)}
-                      className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20"
+                      className="p-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)]"
                     >
                       <Check className="w-4 h-4" />
                     </button>

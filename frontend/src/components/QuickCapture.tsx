@@ -104,11 +104,11 @@ export default function QuickCapture() {
       <div className="absolute inset-0 bg-[#223A5E]/38 backdrop-blur-sm" />
       <div className={`relative w-full max-w-lg mx-4 ${isExiting ? "motion-exit-reveal" : "motion-reveal"}`}>
         <div
-          className="app-capture-modal rounded-[18px] p-1 bg-white dark:bg-[#111827] border border-[#5B8DEF] shadow-none relative"
+          className="app-capture-modal rounded-[18px] p-1 bg-[var(--surface)] border border-[var(--secondary)] shadow-none relative"
         >
           <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-[18px]" />
           <div className="flex items-start gap-3 p-4">
-            <Brain className="w-5 h-5 text-[#5B8DEF] shrink-0 mt-1" />
+            <Brain className="w-5 h-5 text-[var(--secondary-ink)] shrink-0 mt-1" />
             <div className="flex-1 flex flex-col justify-center min-w-0 min-h-[44px]">
               {isVoiceListening ? (
                 <div className="w-full min-h-[44px] flex items-center justify-center pointer-events-none py-1">
@@ -123,7 +123,7 @@ export default function QuickCapture() {
                   placeholder={
                     state.lang === 'bn' ? "আপনার মনে কী চলছে? (বাংলা বা ইংরেজিতে বলুন...)" : "What's on your mind? (Speak in বাংলা or English...)"
                   }
-                  className="w-full py-1 text-base font-medium bg-transparent !border-none !shadow-none focus:!shadow-none resize-none text-[#111827] dark:text-foreground placeholder:text-[#8290A5]"
+                  className="w-full py-1 text-base font-medium bg-transparent !border-none !shadow-none focus:!shadow-none resize-none text-[var(--text)] placeholder:text-[var(--text-muted)]"
                   style={{
                     background: "transparent",
                     border: "none",
@@ -151,13 +151,13 @@ export default function QuickCapture() {
             <button
               onClick={handleSubmit}
               disabled={!value.trim()}
-              className="px-5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[#223A5E] hover:bg-[#2E4E7B] text-white shadow-none"
+              className="px-5 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none"
             >
               {t.myMind.save || "Save"}
             </button>
           </div>
         </div>
-        <p className="text-center mt-3 text-xs text-[#8290A5]">
+        <p className="text-center mt-3 text-xs text-[var(--text-muted)]">
           Press <kbd className="font-mono bg-black/10 dark:bg-black/30 px-1 rounded">Enter</kbd> to save · <kbd className="font-mono bg-black/10 dark:bg-black/30 px-1 rounded">Shift + Enter</kbd> for new line · <kbd className="font-mono bg-black/10 dark:bg-black/30 px-1 rounded">Esc</kbd> to dismiss
         </p>
       </div>

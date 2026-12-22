@@ -169,18 +169,18 @@ export default function ResetSyncCodeModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/25 dark:bg-black/60">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45">
         <motion.div
           initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.98, y: 10 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="w-full max-w-[420px] rounded-[20px] border border-[#DCE5F0] dark:border-[rgba(26,108,255,0.22)] bg-[#FFFFFF] dark:bg-[#0F1729] p-6 sm:p-7 shadow-none overflow-hidden"
+          className="w-full max-w-[420px] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 shadow-none overflow-hidden"
           style={{ boxShadow: "none" }}
         >
           {/* Header */}
           <div className="mb-5 text-left">
-            <h2 className="text-xl font-bold font-['Sora'] tracking-tight text-[#111827] dark:text-[#F5F7FA]">
+            <h2 className="text-xl font-bold font-['Sora'] tracking-tight text-[var(--text)]">
               {step === 1
                 ? isBn
                   ? "লগইন পাসওয়ার্ড নিশ্চিত করুন"
@@ -189,7 +189,7 @@ export default function ResetSyncCodeModal({
                 ? "নতুন ৬ ডিজিটের সিঙ্ক পিন"
                 : "Set New 6-Digit Sync PIN"}
             </h2>
-            <p className="text-xs sm:text-[13px] text-[#52627A] dark:text-[#94A3B8] font-['Manrope'] mt-1.5 leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-[var(--text-muted)] font-['Manrope'] mt-1.5 leading-relaxed">
               {step === 1
                 ? isBn
                   ? "ডিভাইস সিঙ্ক পিন পরিবর্তন করতে আপনার ফোসেন্টিয়া অ্যাকাউন্টের মূল লগইন পাসওয়ার্ডটি লিখুন।"
@@ -202,7 +202,7 @@ export default function ResetSyncCodeModal({
 
           {/* 30-Day Cooldown Notice */}
           {!canReset && daysRemaining > 0 && (
-            <div className="mb-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 text-xs leading-relaxed text-left">
+            <div className="mb-4 p-3 rounded-xl bg-[var(--warning)]/10 border border-[var(--warning)]/30 text-[var(--warning)] text-xs leading-relaxed text-left">
               <strong className="block font-semibold mb-1">
                 {isBn ? "৩০ দিনের সুরক্ষা নীতি সক্রিয়" : "30-Day Security Policy Active"}
               </strong>
@@ -214,7 +214,7 @@ export default function ResetSyncCodeModal({
 
           {/* Error Message */}
           {error && (
-            <div className="mb-4 p-2.5 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/35 text-red-700 dark:text-red-200 text-xs text-left leading-relaxed">
+            <div className="mb-4 p-2.5 rounded-xl bg-[var(--danger)]/10 border border-[var(--danger)]/30 text-[var(--danger)] text-xs text-left leading-relaxed">
               {error}
             </div>
           )}
@@ -223,7 +223,7 @@ export default function ResetSyncCodeModal({
           {step === 1 ? (
             <form onSubmit={handleVerifyPassword} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-[#F5F7FA] mb-1.5 font-['Manrope'] text-left">
+                <label className="block text-xs font-semibold text-[var(--text)] mb-1.5 font-['Manrope'] text-left">
                   {isBn ? "ফোসেন্টিয়া লগইন পাসওয়ার্ড" : "Focentia Login Password"}
                 </label>
                 <input
@@ -234,7 +234,7 @@ export default function ResetSyncCodeModal({
                   value={accountPassword}
                   onChange={(e) => setAccountPassword(e.target.value)}
                   placeholder={isBn ? "আপনার লগইন পাসওয়ার্ড লিখুন..." : "Enter your account password..."}
-                  className="w-full h-[42px] rounded-xl border border-[#DCE5F0] dark:border-slate-700/60 bg-[#FFFFFF] dark:bg-[#030816] text-[#111827] dark:text-white px-3.5 text-[14px] placeholder:text-[#8290A5] dark:placeholder:text-slate-500 focus:border-[#1a6cff] focus:outline-none transition-colors disabled:opacity-50"
+                  className="w-full h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-3.5 text-[14px] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors disabled:opacity-50"
                   style={{ boxShadow: "none" }}
                 />
               </div>
@@ -244,7 +244,7 @@ export default function ResetSyncCodeModal({
                   type="button"
                   onClick={onClose}
                   style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700/60 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer"
                 >
                   {isBn ? "বাতিল" : "Cancel"}
                 </button>
@@ -253,7 +253,7 @@ export default function ResetSyncCodeModal({
                   type="submit"
                   disabled={isLoading || checkingMetadata || !canReset || !accountPassword.trim()}
                   style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                  className="h-[42px] px-6 rounded-xl bg-[#1a6cff] text-white font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
+                  className="h-[42px] px-6 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
                 >
                   {isLoading
                     ? isBn ? "যাচাই হচ্ছে..." : "Verifying..."
@@ -265,7 +265,7 @@ export default function ResetSyncCodeModal({
             /* Step 2: Set New 6-Digit PIN Form with PinCodeInput */
             <form onSubmit={handleSaveNewCode} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-[#F5F7FA] mb-2 font-['Manrope'] text-left">
+                <label className="block text-xs font-semibold text-[var(--text)] mb-2 font-['Manrope'] text-left">
                   {isBn ? "নতুন ৬ ডিজিটের পিন" : "New 6-Digit PIN"}
                 </label>
                 <PinCodeInput
@@ -282,7 +282,7 @@ export default function ResetSyncCodeModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#111827] dark:text-[#F5F7FA] mb-2 font-['Manrope'] text-left">
+                <label className="block text-xs font-semibold text-[var(--text)] mb-2 font-['Manrope'] text-left">
                   {isBn ? "পিন পুনরায় নিশ্চিত করুন" : "Confirm New PIN"}
                 </label>
                 <PinCodeInput
@@ -306,7 +306,7 @@ export default function ResetSyncCodeModal({
                     setError(null);
                   }}
                   style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700/60 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer"
                 >
                   {isBn ? "পেছনে" : "Back"}
                 </button>
@@ -315,7 +315,7 @@ export default function ResetSyncCodeModal({
                   type="submit"
                   disabled={isLoading || newCode.length !== 6 || confirmCode.length !== 6}
                   style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                  className="h-[42px] px-6 rounded-xl bg-[#1a6cff] text-white font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
+                  className="h-[42px] px-6 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
                 >
                   {isLoading
                     ? isBn ? "সংরক্ষণ হচ্ছে..." : "Saving..."

@@ -61,16 +61,16 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
       <div className="flex items-center gap-3">
         <Link
           href="/admin/feedback"
-          className="p-1.5 rounded-xl border border-[#DCE5F0] dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+          className="p-1.5 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
           title="Back to inbox"
         >
           <ArrowLeft size={16} />
         </Link>
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Ticket #{ticketId.slice(0, 8)}
           </h1>
-          <p className="text-xs text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Channel: <strong className="capitalize">{ticket?.category || "Feedback"}</strong>
           </p>
         </div>
@@ -88,19 +88,19 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           {/* Main Content Column */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 space-y-3">
+            <div className="p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
               {ticket.subject && (
-                <h2 className="text-lg font-bold text-[#111827] dark:text-foreground">
+                <h2 className="text-lg font-bold text-[var(--text)]">
                   {ticket.subject}
                 </h2>
               )}
 
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-white/[0.03] border border-slate-100 dark:border-white/[0.04] text-xs text-[#111827] dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+              <div className="p-4 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] leading-relaxed whitespace-pre-wrap">
                 {ticket.message}
               </div>
 
               {ticket.rating && (
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-500">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--warning)]">
                   <Star size={14} className="fill-amber-500" />
                   <span>Rating: {ticket.rating} out of 5 stars</span>
                 </div>
@@ -108,8 +108,8 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
             </div>
 
             {/* Internal Notes Card */}
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 space-y-3">
-              <h3 className="text-sm font-bold text-[#111827] dark:text-foreground">
+            <div className="p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
+              <h3 className="text-sm font-bold text-[var(--text)]">
                 Internal Administrative Notes
               </h3>
               <textarea
@@ -117,14 +117,14 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Add private staff notes, resolution summary, or triage logs..."
-                className="w-full p-3 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none focus:border-blue-500"
+                className="w-full p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-[var(--secondary)]"
               />
               <div className="flex justify-end">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={handleSaveNotes}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Save size={14} />
                   <span>{isSaving ? "Saving..." : "Save Status & Notes"}</span>
@@ -134,15 +134,15 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
           </div>
 
           {/* Sidebar Metadata Column */}
-          <div className="p-5 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 space-y-4">
+          <div className="p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-4">
             <div>
-              <label className="text-xs font-bold text-[#111827] dark:text-foreground block mb-1">
+              <label className="text-xs font-bold text-[var(--text)] block mb-1">
                 Ticket Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+                className="w-full px-3 py-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
               >
                 <option value="new">New</option>
                 <option value="in_progress">In Progress</option>
@@ -151,27 +151,27 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
               </select>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-white/[0.06] space-y-2 text-xs">
+            <div className="pt-3 border-t border-[var(--border)] space-y-2 text-xs">
               <div>
-                <span className="text-[#52627A] dark:text-muted-foreground block text-[11px]">Submitter</span>
-                <span className="font-semibold text-[#111827] dark:text-foreground">{ticket.userName}</span>
+                <span className="text-[var(--text-muted)] block text-[11px]">Submitter</span>
+                <span className="font-semibold text-[var(--text)]">{ticket.userName}</span>
               </div>
               {ticket.userEmail && (
                 <div>
-                  <span className="text-[#52627A] dark:text-muted-foreground block text-[11px]">Email</span>
-                  <span className="font-mono text-slate-600 dark:text-slate-300">{ticket.userEmail}</span>
+                  <span className="text-[var(--text-muted)] block text-[11px]">Email</span>
+                  <span className="font-mono text-[var(--text-muted)]">{ticket.userEmail}</span>
                 </div>
               )}
               <div>
-                <span className="text-[#52627A] dark:text-muted-foreground block text-[11px]">User Type</span>
+                <span className="text-[var(--text-muted)] block text-[11px]">User Type</span>
                 <span className="capitalize">{ticket.userType}</span>
               </div>
               <div>
-                <span className="text-[#52627A] dark:text-muted-foreground block text-[11px]">Submitted</span>
+                <span className="text-[var(--text-muted)] block text-[11px]">Submitted</span>
                 <span>{new Date(ticket.submittedAt).toLocaleString()}</span>
               </div>
               <div>
-                <span className="text-[#52627A] dark:text-muted-foreground block text-[11px]">App Version</span>
+                <span className="text-[var(--text-muted)] block text-[11px]">App Version</span>
                 <span className="font-mono">{ticket.appVersion}</span>
               </div>
             </div>

@@ -219,27 +219,19 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 450, damping: 32 }}
-            className={`fixed top-4 right-3 left-3 sm:left-auto sm:right-6 sm:w-[540px] md:w-[600px] max-h-[88vh] z-50 flex flex-col rounded-[20px] border shadow-[0_20px_50px_rgba(0,0,0,0.35)] overflow-hidden ${
-              isLight
-                ? "bg-white border-[#DCE5F0] text-slate-900"
-                : "bg-[#0c1120] border-white/[0.12] text-slate-100"
-            }`}
+            className="fixed top-4 right-3 left-3 sm:left-auto sm:right-6 sm:w-[540px] md:w-[600px] max-h-[88vh] z-50 flex flex-col rounded-[20px] border shadow-[0_20px_50px_rgba(0,0,0,0.35)] overflow-hidden bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
             role="dialog"
             aria-modal="true"
             aria-label="Notification Center"
           >
             {/* 1. Header Bar */}
-            <div
-              className={`flex items-center justify-between px-5 py-3.5 border-b shrink-0 ${
-                isLight ? "border-[#DCE5F0] bg-slate-50/80" : "border-white/[0.08] bg-[#141B2D]/90"
-              }`}
-            >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b shrink-0 border-[var(--border)] bg-[var(--surface-muted)]">
               <div className="flex items-center gap-2.5">
                 <h2 className="text-[15px] font-bold tracking-tight">
                   {isBn ? "নোটিফিকেশন" : "Notifications"}
                 </h2>
                 {unreadCount > 0 && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                     {unreadCount} {isBn ? "নতুন" : "new"}
                   </span>
                 )}
@@ -251,11 +243,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                   <button
                     type="button"
                     onClick={markAllAsRead}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
-                      isLight
-                        ? "text-blue-600 hover:bg-blue-50"
-                        : "text-blue-400 hover:bg-white/[0.08]"
-                    }`}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)]"
                     title={isBn ? "সব পড়া হয়েছে মার্ক করুন" : "Mark all as read"}
                   >
                     <CheckCheck size={14} />
@@ -267,7 +255,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                 <button
                   type="button"
                   onClick={handleOpenSettings}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                   title={isBn ? "নোটিফিকেশন সেটিংস" : "Notification Settings"}
                   aria-label="Notification Settings"
                 >
@@ -278,7 +266,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/[0.08] transition-colors cursor-pointer ml-1"
+                  className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer ml-1"
                   aria-label="Close"
                 >
                   <X size={17} />
@@ -288,33 +276,25 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
 
             {/* 2. Bulk Selection / Action Toolbar (when items exist) */}
             {notifications.length > 0 && (
-              <div
-                className={`px-5 py-2 border-b flex items-center justify-between text-xs shrink-0 select-none ${
-                  isLight
-                    ? "border-[#DCE5F0]/70 bg-slate-50/50 text-slate-600"
-                    : "border-white/[0.06] bg-white/[0.02] text-slate-400"
-                }`}
-              >
+              <div className="px-5 py-2 border-b flex items-center justify-between text-xs shrink-0 select-none border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]">
                 {/* Select All Checkbox */}
                 <button
                   type="button"
                   onClick={handleToggleSelectAll}
-                  className="flex items-center gap-2 text-xs font-medium hover:text-slate-900 dark:hover:text-slate-100 transition-colors cursor-pointer bg-transparent border-none p-0"
+                  className="flex items-center gap-2 text-xs font-medium hover:text-[var(--text)] transition-colors cursor-pointer bg-transparent border-none p-0"
                 >
                   <div
                     className={`w-4 h-4 rounded-[5px] border flex items-center justify-center transition-all ${
                       isAllSelected
-                        ? "bg-blue-600 border-blue-600 text-white"
+                        ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
                         : selectedIds.size > 0
-                        ? "bg-blue-600/20 border-blue-500 text-blue-500"
-                        : isLight
-                        ? "border-slate-300 bg-white"
-                        : "border-slate-600 bg-slate-800"
+                        ? "bg-[var(--secondary-soft)] border-[var(--secondary)] text-[var(--secondary-ink)]"
+                        : "border-[var(--border)] bg-[var(--surface)]"
                     }`}
                   >
                     {isAllSelected && <Check size={11} strokeWidth={3} />}
                     {!isAllSelected && selectedIds.size > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-sm bg-blue-500" />
+                      <span className="w-1.5 h-1.5 rounded-sm bg-[var(--secondary)]" />
                     )}
                   </div>
                   <span>
@@ -329,7 +309,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     <button
                       type="button"
                       onClick={handleDeleteSelected}
-                      className="px-2.5 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
+                      className="px-2.5 py-1 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)]/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
                     >
                       <Trash2 size={13} />
                       <span>{isBn ? `মুছুন (${selectedIds.size})` : `Delete (${selectedIds.size})`}</span>
@@ -338,7 +318,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     <button
                       type="button"
                       onClick={clearAll}
-                      className="px-2 py-1 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
+                      className="px-2 py-1 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)]/10 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 "
                     >
                       <Trash2 size={13} />
                       <span>{isBn ? "সব মুছুন" : "Clear all"}</span>
@@ -350,15 +330,9 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
 
             {/* 3. Browser Permission Banner */}
             {browserPermission === "default" && (
-              <div
-                className={`px-5 py-2.5 border-b flex items-center justify-between gap-3 shrink-0 ${
-                  isLight
-                    ? "border-[#DCE5F0]/60 text-slate-700 bg-blue-50/40"
-                    : "border-white/[0.06] text-slate-200 bg-blue-950/20"
-                }`}
-              >
+              <div className="px-5 py-2.5 border-b flex items-center justify-between gap-3 shrink-0 border-[var(--border)] text-[var(--text)] bg-[var(--secondary-soft)]">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Info size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                  <Info size={14} className="text-[var(--secondary-ink)] shrink-0" />
                   <p className="text-xs">
                     {isNative
                       ? isBn
@@ -377,7 +351,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                     }
                     await requestBrowserPermission();
                   }}
-                  className="px-3 py-1 text-[11px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-all shrink-0 cursor-pointer shadow-none"
+                  className="px-3 py-1 text-[11px] font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] rounded-lg transition-all shrink-0 cursor-pointer shadow-none"
                 >
                   {isBn ? "অনুমতি দিন" : "Enable"}
                 </button>
@@ -389,17 +363,13 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
               {notifications.length === 0 ? (
                 /* Empty state */
                 <div className="py-16 px-4 flex flex-col items-center justify-center text-center">
-                  <div
-                    className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-3 ${
-                      isLight ? "bg-[#EEF3FB] text-blue-600" : "bg-[#0A0E1A] text-blue-400"
-                    }`}
-                  >
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-3 bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                     <Bell size={22} strokeWidth={1.8} />
                   </div>
-                  <h3 className="text-sm font-bold mb-1">
+                  <h3 className="text-sm font-bold mb-1 text-[var(--text)]">
                     {isBn ? "কোনো নোটিফিকেশন নেই" : "No notifications"}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[280px] leading-relaxed">
+                  <p className="text-xs text-[var(--text-muted)] max-w-[280px] leading-relaxed">
                     {isBn
                       ? "আপনার আজকের প্ল্যান, টাস্ক ও ফোকাস সেশনের সকল রিমাইন্ডার এখানে সংরক্ষিত থাকবে।"
                       : "Your daily plan, task reminders, and focus updates will safely live here."}
@@ -410,7 +380,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                   {/* TODAY Section */}
                   {todayList.length > 0 && (
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1 mb-2">
                         {isBn ? "আজ" : "TODAY"}
                       </div>
                       <div className="space-y-2">
@@ -436,7 +406,7 @@ export default function NotificationCenter({ isOpen, onClose }: NotificationCent
                   {/* EARLIER Section */}
                   {earlierList.length > 0 && (
                     <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1 mb-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] px-1 mb-2">
                         {isBn ? "পূর্বে" : "EARLIER"}
                       </div>
                       <div className="space-y-2">
@@ -495,32 +465,24 @@ function NotificationItem({
       onClick={() => onItemClick(notif)}
       className={`relative flex items-center gap-3 p-3 rounded-[16px] border transition-all cursor-pointer select-none ${
         isSelected
-          ? isLight
-            ? "bg-blue-50/70 border-blue-500/60 ring-1 ring-blue-500/40"
-            : "bg-blue-950/30 border-blue-400/60 ring-1 ring-blue-400/40"
+          ? "bg-[var(--secondary-soft)] border-[var(--secondary)] ring-1 ring-[var(--secondary)]"
           : isUnread
-          ? isLight
-            ? "bg-white border-blue-500/30 shadow-sm hover:border-blue-500/50"
-            : "bg-[#141B2D] border-blue-400/30 shadow-sm hover:border-blue-400/50"
-          : isLight
-          ? "bg-slate-50/70 border-[#DCE5F0] opacity-85 hover:opacity-100"
-          : "bg-[#0c1120]/70 border-white/[0.06] opacity-85 hover:opacity-100"
+          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm hover:border-[var(--secondary)]"
+          : "bg-[var(--surface-muted)] border-[var(--border)] opacity-85 hover:opacity-100"
       }`}
     >
       {/* 1. Item Selection Checkbox */}
       <button
         type="button"
         onClick={onToggleSelect}
-        className="shrink-0 p-1 -m-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer bg-transparent border-none"
+        className="shrink-0 p-1 -m-1 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer bg-transparent border-none"
         aria-label="Select notification"
       >
         <div
           className={`w-4 h-4 rounded-[5px] border flex items-center justify-center transition-all ${
             isSelected
-              ? "bg-blue-600 border-blue-600 text-white"
-              : isLight
-              ? "border-slate-300 bg-white hover:border-blue-500"
-              : "border-slate-600 bg-[#0A0E1A] hover:border-blue-400"
+              ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
           }`}
         >
           {isSelected && <Check size={11} strokeWidth={3} />}
@@ -528,13 +490,7 @@ function NotificationItem({
       </button>
 
       {/* 2. App Logo tile */}
-      <div
-        className={`w-[40px] h-[40px] rounded-[11px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors ${
-          isLight
-            ? "bg-[#EEF3FB] border-[#DCE5F0]"
-            : "bg-[#0A0E1A] border-white/[0.08]"
-        }`}
-      >
+      <div className="w-[40px] h-[40px] rounded-[11px] shrink-0 flex items-center justify-center border overflow-hidden transition-colors bg-[var(--secondary-soft)] border-[var(--border)]">
         <img
           src="/icons/icon-192x192.png"
           alt="Focentia"
@@ -547,30 +503,26 @@ function NotificationItem({
 
       {/* 3. Text Content */}
       <div className="flex-1 min-w-0 pr-1">
-        <div
-          className={`text-[9.5px] font-bold uppercase tracking-wider mb-0.5 truncate ${
-            isLight ? "text-blue-600" : "text-blue-400"
-          }`}
-        >
+        <div className="text-[9.5px] font-bold uppercase tracking-wider mb-0.5 truncate text-[var(--secondary-ink)]">
           {appTag}
         </div>
         <h4
           className={`text-[13px] leading-tight truncate ${
-            isUnread ? "font-bold text-slate-900 dark:text-slate-100" : "font-medium text-slate-700 dark:text-slate-300"
+            isUnread ? "font-bold text-[var(--text)]" : "font-medium text-[var(--text-muted)]"
           }`}
         >
           {notif.title}
         </h4>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-1 mt-0.5">
+        <p className="text-[11px] text-[var(--text-muted)] leading-snug line-clamp-1 mt-0.5">
           {notif.message}
         </p>
-        <div className="flex items-center gap-2 mt-1 text-[10px] text-slate-400 dark:text-slate-500">
+        <div className="flex items-center gap-2 mt-1 text-[10px] text-[var(--text-muted)]">
           <span className="flex items-center gap-1">
             <Clock size={10} />
             {timeAgo}
           </span>
           {notif.actionRoute && (
-            <span className="flex items-center gap-0.5 text-blue-600 dark:text-blue-400 font-semibold">
+            <span className="flex items-center gap-0.5 text-[var(--secondary-ink)] font-semibold">
               <ExternalLink size={9} />
               {isBn ? "দেখুন" : "Open"}
             </span>
@@ -585,7 +537,7 @@ function NotificationItem({
       <button
         type="button"
         onClick={onDismiss}
-        className="p-1 rounded-md text-slate-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+        className="p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
         aria-label="Dismiss notification"
         title={isBn ? "মুছুন" : "Dismiss"}
       >

@@ -46,14 +46,12 @@ export default function UpdateDemoPage() {
   return (
     <main
       className={`min-h-screen w-full flex flex-col items-center justify-start p-6 transition-colors ${
-        isDark ? "bg-slate-950 text-slate-100" : "bg-slate-50 text-slate-900"
+        isDark ? "bg-[#0A0E1A] text-[#F5F7FA]" : "bg-[#F3F6FB] text-[#111827]"
       }`}
     >
       <div
         className={`w-full max-w-2xl rounded-2xl border p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 ${
-          isDark
-            ? "bg-slate-900/80 border-slate-800"
-            : "bg-white border-slate-200"
+          isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"
         }`}
       >
         <div>
@@ -68,9 +66,7 @@ export default function UpdateDemoPage() {
             type="button"
             onClick={toggleLang}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-              isDark
-                ? "border-slate-700 hover:bg-slate-800"
-                : "border-slate-300 hover:bg-slate-100"
+              isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
             }`}
           >
             {lang === "bn" ? "English" : "বাংলা"}
@@ -79,9 +75,7 @@ export default function UpdateDemoPage() {
             type="button"
             onClick={toggleTheme}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-              isDark
-                ? "border-slate-700 hover:bg-slate-800"
-                : "border-slate-300 hover:bg-slate-100"
+              isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
             }`}
           >
             {isDark ? "Light" : "Dark"}
@@ -99,10 +93,8 @@ export default function UpdateDemoPage() {
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                 activeScenario === item.id
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : isDark
-                  ? "border-slate-700 hover:bg-slate-800"
-                  : "border-slate-200 hover:bg-slate-100"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]"
+                  : isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
               }`}
             >
               {item.label}

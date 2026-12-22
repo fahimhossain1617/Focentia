@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { findMatchRange } from "@/lib/search/searchMatch";
+import { useSubViewBack } from "@/hooks/useSubViewBack";
 import styles from "./glass-search.module.css";
 
 export interface GlassSearchSuggestion<T = unknown> {
@@ -49,6 +50,8 @@ export interface GlassSearchProps<T = unknown> {
   debounceMs?: number;
   /** Optional hint shown under "No results" */
   noResultsHint?: string;
+  /** Direction the pill expands when tapped ("left" anchors right, "right" anchors left and expands rightward) */
+  expandDirection?: "left" | "right";
 }
 
 /** Highlights the matched substring in stronger ink while leaving the rest softer. */
@@ -84,6 +87,7 @@ export default function GlassSearch<T = unknown>({
   hideSuggestions = false,
   debounceMs = 120,
   noResultsHint,
+  expandDirection = "left",
 }: GlassSearchProps<T>) {
   const isBn = lang === "bn";
   const resolvedPlaceholder = placeholder ?? (isBn ? "খুঁজুন..." : "Search...");
@@ -102,7 +106,6 @@ export default function GlassSearch<T = unknown>({
   const closeTimerRef = useRef<number | null>(null);
   const suggestTimerRef = useRef<number | null>(null);
   const debounceTimerRef = useRef<number | null>(null);
-  const historyPushedRef = useRef(false);
 
   const clearTimers = () => {
     if (closeTimerRef.current !== null) {
@@ -177,76 +180,42 @@ export default function GlassSearch<T = unknown>({
     requestAnimationFrame(() => {
       inputRef.current?.focus();
     });
+  }, [onOpenChange]);
 
-    // Support Android hardware back gesture to close search cleanly
-    if (!defaultOpen && !historyPushedRef.current && typeof window !== "undefined") {
-      try {
-        window.history.pushState({ ...(window.history.state || {}), __ffGlassSearch: listId }, "");
-        historyPushedRef.current = true;
-      } catch {
-        // Ignore history restriction errors
-      }
-    }
-  }, [defaultOpen, listId, onOpenChange]);
-
-  const closeSearch = useCallback(
-    (skipHistoryBack = false) => {
-      if (defaultOpen) {
-        inputRef.current?.blur();
-        return;
-      }
-      if (!isOpen && !isClosing) return;
-
+  const closeSearch = useCallback(() => {
+    if (defaultOpen) {
       inputRef.current?.blur();
+      return;
+    }
+    if (!isOpen && !isClosing) return;
 
-      if (showSuggestions) {
-        setClosingSuggestions(true);
-      }
+    inputRef.current?.blur();
 
-      setIsClosing(true);
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-      }
+    if (showSuggestions) {
+      setClosingSuggestions(true);
+    }
 
-      const startCollapseDelay = showSuggestions ? 80 : 0;
-      closeTimerRef.current = window.setTimeout(() => {
-        setShowSuggestions(false);
-        setClosingSuggestions(false);
-        setIsOpen(false);
-        setIsClosing(false);
-        setActiveIndex(-1);
-        onOpenChange?.(false);
+    setIsClosing(true);
+    onOpenChange?.(false);
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
 
-        if (historyPushedRef.current) {
-          historyPushedRef.current = false;
-          if (!skipHistoryBack && typeof window !== "undefined") {
-            try {
-              const st = window.history.state;
-              if (st && st.__ffGlassSearch === listId) {
-                window.history.back();
-              }
-            } catch {
-              // Ignore history errors
-            }
-          }
-        }
-      }, startCollapseDelay + 240);
-    },
-    [defaultOpen, isOpen, isClosing, showSuggestions, onOpenChange, listId]
-  );
+    closeTimerRef.current = window.setTimeout(() => {
+      setShowSuggestions(false);
+      setClosingSuggestions(false);
+      setIsOpen(false);
+      setIsClosing(false);
+      setActiveIndex(-1);
+    }, 220);
+  }, [defaultOpen, isOpen, isClosing, showSuggestions, onOpenChange]);
 
-  // Close on Android hardware back / browser back
-  useEffect(() => {
-    if (!isOpen || defaultOpen) return;
-    const onPopState = () => {
-      if (historyPushedRef.current) {
-        historyPushedRef.current = false;
-        closeSearch(true);
-      }
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, [isOpen, defaultOpen, closeSearch]);
+  // Register on centralized LIFO back stack (never call raw window.history.back in Next.js App Router)
+  useSubViewBack({
+    active: isOpen && !isClosing && !defaultOpen,
+    subViewName: `glass-search-${listId}`,
+    onBack: closeSearch,
+  });
 
   // Close on outside click/pointerdown
   useEffect(() => {
@@ -302,21 +271,26 @@ export default function GlassSearch<T = unknown>({
     : undefined;
 
   const isExpandedVisual = isOpen && !isClosing;
+  const isRightExpand = expandDirection === "right";
 
   return (
     <div
       ref={rootRef}
       style={rootStyle}
-      className={`${styles.root} ${isExpandedVisual ? styles.rootOpen : ""} ${
+      className={`${styles.root} ${isRightExpand ? styles.rootRight : ""} ${
+        isExpandedVisual ? styles.rootOpen : ""
+      } ${isRightExpand && isExpandedVisual ? styles.rootRightOpen : ""} ${
         fullWidth ? styles.rootFullWidth : ""
       } ${className}`}
     >
       <div
-        className={`${styles.pill} ${isExpandedVisual ? styles.pillOpen : ""} ${
-          isClosing ? styles.pillClosing : ""
-        } ${fullWidth && isExpandedVisual ? styles.pillFullWidth : ""}`}
+        className={`${styles.pill} ${isRightExpand ? styles.pillRight : ""} ${
+          isExpandedVisual ? styles.pillOpen : ""
+        } ${isClosing ? styles.pillClosing : ""} ${
+          fullWidth && isExpandedVisual ? styles.pillFullWidth : ""
+        }`}
       >
-        {/* Expanding text input (borderless & clean, no internal X button) */}
+        {/* Expanding text input (borderless & clean, no internal box) */}
         <div
           className={`${styles.inputArea} ${isExpandedVisual ? styles.inputAreaVisible : ""} ${
             isClosing ? styles.inputAreaClosing : ""
@@ -339,7 +313,7 @@ export default function GlassSearch<T = unknown>({
             onKeyDown={handleKeyDown}
             placeholder={resolvedPlaceholder}
             tabIndex={isExpandedVisual ? 0 : -1}
-            className={styles.input}
+            className={`${styles.input} ff-bare-input`}
           />
         </div>
 
@@ -392,9 +366,9 @@ export default function GlassSearch<T = unknown>({
         <div
           id={listId}
           role="listbox"
-          className={`${styles.suggestions} ${closingSuggestions ? styles.suggestionsClosing : ""} ${
-            fullWidth ? styles.suggestionsFullWidth : ""
-          }`}
+          className={`${styles.suggestions} ${isRightExpand ? styles.suggestionsRight : ""} ${
+            closingSuggestions ? styles.suggestionsClosing : ""
+          } ${fullWidth ? styles.suggestionsFullWidth : ""}`}
         >
           {visibleSuggestions.length === 0 ? (
             <div className={styles.emptyState}>

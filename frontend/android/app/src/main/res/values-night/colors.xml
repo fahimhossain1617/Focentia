@@ -1,9 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="blocker_bg">#0A0E1A</color>
-    <color name="blocker_fg">#F5F7FA</color>
-    <color name="blocker_muted">#94A3B8</color>
-    <color name="blocker_primary">#3B82F6</color>
-    <color name="blocker_on_primary">#FFFFFF</color>
-    <color name="blocker_divider">#1F2937</color>
+    <!-- Focentia Dark Color Tokens (single authoritative native Dark palette) -->
+    <color name="ff_background">#0A0E1A</color>
+    <color name="ff_surface">#111827</color>
+    <color name="ff_surface_muted">#0F1729</color>
+    <color name="ff_border">#1F2937</color>
+    <color name="ff_text">#F5F7FA</color>
+    <color name="ff_text_muted">#94A3B8</color>
+    <color name="ff_primary">#3A67B0</color>
+    <color name="ff_primary_hover">#335C9E</color>
+    <color name="ff_on_primary">#FFFFFF</color>
+    <color name="ff_primary_soft">#1B2A44</color>
+    <color name="ff_secondary">#8AAEE0</color>
+    <color name="ff_secondary_hover">#A3C0E8</color>
+    <color name="ff_secondary_ink">#8AAEE0</color>
+    <color name="ff_on_secondary">#0F1A2E</color>
+    <color name="ff_secondary_soft">#1E2A3F</color>
+    <color name="ff_success">#22C55E</color>
+    <color name="ff_warning">#F59E0B</color>
+    <color name="ff_danger">#EF4444</color>
+
+    <!-- Android AppCompat theme attributes -->
+    <color name="colorPrimary">@color/ff_primary</color>
+    <color name="colorPrimaryDark">@color/ff_surface_muted</color>
+    <color name="colorAccent">@color/ff_secondary</color>
+
+    <color name="app_window_bg">@color/ff_background</color>
+    <color name="blocker_bg">@color/ff_background</color>
+    <color name="blocker_fg">@color/ff_text</color>
+    <color name="blocker_muted">@color/ff_text_muted</color>
+    <color name="blocker_primary">@color/ff_primary</color>
+    <color name="blocker_on_primary">@color/ff_on_primary</color>
+    <color name="blocker_divider">@color/ff_border</color>
 </resources>

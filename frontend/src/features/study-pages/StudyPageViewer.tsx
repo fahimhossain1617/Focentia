@@ -63,6 +63,7 @@ import CaptureReviewModal from "./CaptureReviewModal";
 import CropPageModal from "./CropPageModal";
 import FullscreenPageReader from "./FullscreenPageReader";
 import PageParticleLoader from "./PageParticleLoader";
+import MultiFileLoadingOverlay from "../../components/ui/MultiFileLoadingOverlay";
 import PrintNoteSheet from "./PrintNoteSheet";
 import TypedPageSheet from "./TypedPageSheet";
 import TypedBlocksEditorModal from "./TypedBlocksEditorModal";
@@ -133,6 +134,9 @@ export default function StudyPageViewer({
     source: StudyPageSource;
   } | null>(null);
   const [isSavingCapture, setIsSavingCapture] = useState(false);
+  const [addProgress, setAddProgress] = useState<{ current: number; total: number } | null>(null);
+  const isAddingRef = useRef(false);
+  const pendingFailedCountRef = useRef(0);
 
   // PDF centered popup modal state
   const [pdfModalState, setPdfModalState] = useState<
@@ -309,8 +313,18 @@ export default function StudyPageViewer({
     };
   }, [cropModalSourceUrl]);
 
+  const nextAnimationFrame = () =>
+    new Promise<void>((resolve) => {
+      if (typeof requestAnimationFrame !== "undefined") {
+        requestAnimationFrame(() => resolve());
+      } else {
+        setTimeout(resolve, 16);
+      }
+    });
+
   // ── Part 6: Open Add Sheet + Capture Triggers ─────────────────────────────
   const openAddSheet = () => {
+    if (isAddingRef.current) return;
     appendToPendingRef.current = false;
     setScannerFallbackMsg(null);
     if (!studyPagesService.hasSeenLocalNotice()) {
@@ -323,6 +337,7 @@ export default function StudyPageViewer({
   };
 
   const openAppendCaptureSheet = () => {
+    if (isAddingRef.current) return;
     appendToPendingRef.current = true;
     setScannerFallbackMsg(null);
     setShowFirstUseLocalHint(false);
@@ -340,6 +355,7 @@ export default function StudyPageViewer({
   };
 
   const handleScanAction = async () => {
+    if (isAddingRef.current) return;
     setScannerFallbackMsg(null);
     if (!isNative) {
       // On web, open file picker and route through our on-device Scan enhancement review
@@ -347,63 +363,94 @@ export default function StudyPageViewer({
       galleryInputRef.current?.click();
       return;
     }
-    const outcome = await scanDocumentPagesNative();
-    if (outcome.status === "ok") {
-      setIsAddSheetOpen(false);
-      commitCapturedBlobs(outcome.blobs, "scan");
-      return;
+    isAddingRef.current = true;
+    try {
+      const outcome = await scanDocumentPagesNative({
+        onFilesSelected: (total) => {
+          setIsAddSheetOpen(false);
+          setAddProgress({ current: 1, total });
+        },
+        onProgress: (current, total) => {
+          setAddProgress({ current, total });
+        },
+      });
+      if (outcome.status === "ok") {
+        pendingFailedCountRef.current += outcome.failedCount || 0;
+        commitCapturedBlobs(outcome.blobs, "scan");
+        return;
+      }
+      if (outcome.status === "cancelled") {
+        appendToPendingRef.current = false;
+        return;
+      }
+      if (outcome.status === "denied") {
+        onShowToast(
+          isBn
+            ? "ক্যামেরা পারমিশন দেওয়া হয়নি।"
+            : "Camera permission was denied.",
+          "error"
+        );
+        return;
+      }
+      if (outcome.status === "scanner_downloading") {
+        setScannerFallbackMsg(
+          isBn
+            ? "স্ক্যানার মডিউল ডাউনলোড হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন বা গ্যালারি থেকে নিন।"
+            : "Scanner module is downloading. Try again in a moment or pick from Gallery."
+        );
+        return;
+      }
+      if (outcome.status === "scanner_unavailable") {
+        setScannerFallbackMsg(
+          isBn
+            ? "এই ডিভাইসে ML Kit স্ক্যানার পাওয়া যায়নি। গ্যালারি থেকে ছবি নিন — আমরা পরিষ্কার স্ক্যান করে দেব।"
+            : "Document scanner is unavailable on this device. Pick from Gallery — we will create a clean scan."
+        );
+        return;
+      }
+      onShowToast(outcome.message || (isBn ? "স্ক্যান করা যায়নি।" : "Scan failed."), "error");
+    } finally {
+      setAddProgress(null);
+      isAddingRef.current = false;
     }
-    if (outcome.status === "cancelled") {
-      appendToPendingRef.current = false;
-      return;
-    }
-    if (outcome.status === "denied") {
-      onShowToast(
-        isBn
-          ? "ক্যামেরা পারমিশন দেওয়া হয়নি।"
-          : "Camera permission was denied.",
-        "error"
-      );
-      return;
-    }
-    if (outcome.status === "scanner_downloading") {
-      setScannerFallbackMsg(
-        isBn
-          ? "স্ক্যানার মডিউল ডাউনলোড হচ্ছে। কিছুক্ষণ পর আবার চেষ্টা করুন বা গ্যালারি থেকে নিন।"
-          : "Scanner module is downloading. Try again in a moment or pick from Gallery."
-      );
-      return;
-    }
-    if (outcome.status === "scanner_unavailable") {
-      setScannerFallbackMsg(
-        isBn
-          ? "এই ডিভাইসে ML Kit স্ক্যানার পাওয়া যায়নি। গ্যালারি থেকে ছবি নিন — আমরা পরিষ্কার স্ক্যান করে দেব।"
-          : "Document scanner is unavailable on this device. Pick from Gallery — we will create a clean scan."
-      );
-      return;
-    }
-    onShowToast(outcome.message || (isBn ? "স্ক্যান করা যায়নি।" : "Scan failed."), "error");
   };
 
   const handleGalleryAction = async () => {
-    setIsAddSheetOpen(false);
+    if (isAddingRef.current) return;
     if (isNative) {
-      const outcome = await pickGalleryPhotosNative();
-      if (outcome.status === "ok") {
-        commitCapturedBlobs(outcome.blobs, "gallery");
-      } else {
-        appendToPendingRef.current = false;
-        if (outcome.status === "denied") {
-          onShowToast(
-            isBn ? "গ্যালারি পারমিশন দেওয়া হয়নি।" : "Gallery access was denied.",
-            "error"
-          );
-        } else if (outcome.status === "error") {
-          onShowToast(outcome.message, "error");
+      isAddingRef.current = true;
+      try {
+        const outcome = await pickGalleryPhotosNative({
+          onFilesSelected: (total) => {
+            setIsAddSheetOpen(false);
+            setAddProgress({ current: 1, total });
+          },
+          onProgress: (current, total) => {
+            setAddProgress({ current, total });
+          },
+        });
+        setIsAddSheetOpen(false);
+        if (outcome.status === "ok") {
+          pendingFailedCountRef.current += outcome.failedCount || 0;
+          commitCapturedBlobs(outcome.blobs, "gallery");
+        } else {
+          appendToPendingRef.current = false;
+          if (outcome.status === "denied") {
+            onShowToast(
+              isBn ? "গ্যালারি পারমিশন দেওয়া হয়নি।" : "Gallery access was denied.",
+              "error"
+            );
+          } else if (outcome.status === "error") {
+            onShowToast(outcome.message, "error");
+          }
         }
+      } finally {
+        setAddProgress(null);
+        isAddingRef.current = false;
       }
       return;
     }
+    setIsAddSheetOpen(false);
     galleryInputRef.current?.click();
   };
 
@@ -414,6 +461,7 @@ export default function StudyPageViewer({
       appendToPendingRef.current = false;
       return;
     }
+    setIsAddSheetOpen(false);
     commitCapturedBlobs(files, "gallery");
   };
 
@@ -422,26 +470,52 @@ export default function StudyPageViewer({
     scanBlobs: Array<Blob | undefined>,
     options?: { convertToTyped?: boolean }
   ) => {
-    if (!pendingCapture) return;
+    if (!pendingCapture || isAddingRef.current) return;
+    isAddingRef.current = true;
+    const capture = pendingCapture;
+    const total = capture.blobs.length;
     setIsSavingCapture(true);
+    setPendingCapture(null);
+    setAddProgress({ current: 1, total });
+
     try {
-      const created = await studyPagesService.addPages(
+      // Paint the centered spinner over the soft dimmed layer before heavy image work starts
+      await nextAnimationFrame();
+
+      const { created, failedCount } = await studyPagesService.addPagesBatch(
         {
           folderId: note.folderId,
           noteId: note.id,
-          inputs: pendingCapture.blobs,
-          source: pendingCapture.source,
+          inputs: capture.blobs,
+          source: capture.source,
           displayMode,
           scanBlobs,
+          onProgress: (current, totalItems) => {
+            setAddProgress({ current, total: totalItems });
+          },
         },
         userId
       );
-      setPendingCapture(null);
+
       await loadPages();
+      await nextAnimationFrame();
+
+      const totalFailed = failedCount + pendingFailedCountRef.current;
+      pendingFailedCountRef.current = 0;
+      if (totalFailed > 0) {
+        onShowToast(
+          isBn
+            ? `${totalFailed}টি ছবি যোগ করা যায়নি।`
+            : `${totalFailed} ${totalFailed === 1 ? "image" : "images"} could not be added.`,
+          "error"
+        );
+      }
+
       if (options?.convertToTyped && created.length > 0) {
         startOcrWithConsent(created);
       }
     } catch (err: unknown) {
+      pendingFailedCountRef.current = 0;
       if (isQuotaExceededError(err)) {
         onShowToast(
           isBn
@@ -457,6 +531,8 @@ export default function StudyPageViewer({
       }
     } finally {
       setIsSavingCapture(false);
+      setAddProgress(null);
+      isAddingRef.current = false;
     }
   };
 
@@ -1087,9 +1163,9 @@ export default function StudyPageViewer({
                   setIsAiScopeMenuOpen(false);
                   setIsPrintSheetOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
               >
-                <Printer className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <Printer className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
                 <span>{isBn ? "প্রিন্ট" : "Print"}</span>
               </button>
 
@@ -1099,9 +1175,9 @@ export default function StudyPageViewer({
                 role="menuitem"
                 disabled={pages.length === 0 || pdfModalState === "creating"}
                 onClick={handleDownloadPdfDirect}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
               >
-                <Download className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <Download className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
                 <span>{isBn ? "PDF ডাউনলোড করুন" : "Download PDF"}</span>
               </button>
 
@@ -1111,9 +1187,9 @@ export default function StudyPageViewer({
                 role="menuitem"
                 disabled={pages.length === 0}
                 onClick={handleShareLinkMenuTap}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
               >
-                <Link2 className="w-4 h-4 text-muted-foreground shrink-0" />
+                <Link2 className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <span>{isBn ? "লিংক শেয়ার" : "Share link"}</span>
               </button>
 
@@ -1127,9 +1203,9 @@ export default function StudyPageViewer({
                   setRenameDraft(note.title);
                   setIsRenameSheetOpen(true);
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
               >
-                <Pencil className="w-4 h-4 text-muted-foreground shrink-0" />
+                <Pencil className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                 <span>{isBn ? "নাম পরিবর্তন" : "Rename note"}</span>
               </button>
 
@@ -1141,12 +1217,12 @@ export default function StudyPageViewer({
                 onClick={() => setIsAiScopeMenuOpen((v) => !v)}
                 className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors disabled:opacity-40 cursor-pointer ${
                   isAiScopeMenuOpen
-                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                    : "text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                    ? "bg-[var(--primary-soft)] text-[var(--secondary-ink)]"
+                    : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                 }`}
               >
                 <span className="inline-flex items-center gap-2.5">
-                  <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                  <Sparkles className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
                   <span>{isBn ? "টাইপড ভার্সন (AI)" : "Make typed version (AI)"}</span>
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 opacity-60 shrink-0" />
@@ -1158,7 +1234,7 @@ export default function StudyPageViewer({
                   type="button"
                   role="menuitem"
                   onClick={handleDeleteNoteFromMenu}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4 shrink-0" />
                   <span>{isBn ? "নোট মুছুন" : "Delete note"}</span>
@@ -1173,21 +1249,21 @@ export default function StudyPageViewer({
             ariaLabel={isBn ? "কোন পৃষ্ঠা রূপান্তর করবেন?" : "Choose pages to convert"}
             className="sm:right-[14.5rem] top-[calc(100%+12.5rem)] sm:top-[calc(100%+6.5rem)] w-56 p-2.5 space-y-2"
           >
-              <p className="text-[11px] font-semibold text-muted-foreground px-1">
+              <p className="text-[11px] font-semibold text-[var(--text-muted)] px-1">
                 {isBn ? "AI টাইপড ভার্সন" : "Make typed version (AI)"}
               </p>
 
               {/* Option 1: This page only (with page number selector) */}
-              <div className="p-2 rounded-xl bg-slate-100/80 dark:bg-white/[0.05] space-y-2">
+              <div className="p-2 rounded-xl bg-[var(--surface-muted)] space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-foreground">
+                  <span className="text-xs font-medium text-[var(--text)]">
                     {isBn ? "শুধু এই পৃষ্ঠা" : "This page only"}
                   </span>
                   <select
                     aria-label={isBn ? "পৃষ্ঠা নম্বর" : "Page number"}
                     value={selectedAiPageNum}
                     onChange={(e) => setSelectedAiPageNum(Number(e.target.value))}
-                    className="h-7 px-2 rounded-lg text-xs font-semibold bg-[var(--color-surface)] border border-[var(--color-border)] text-foreground outline-none cursor-pointer"
+                    className="h-7 px-2 rounded-lg text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] outline-none cursor-pointer"
                   >
                     {pages.map((_, i) => (
                       <option key={i} value={i + 1}>
@@ -1204,7 +1280,7 @@ export default function StudyPageViewer({
                     setIsAiScopeMenuOpen(false);
                     if (target) startOcrWithConsent([target]);
                   }}
-                  className="w-full h-8 rounded-lg text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                  className="w-full h-8 rounded-lg text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                 >
                   {isBn ? `পৃষ্ঠা ${selectedAiPageNum} কনভার্ট করুন` : `Convert page ${selectedAiPageNum}`}
                 </button>
@@ -1218,10 +1294,10 @@ export default function StudyPageViewer({
                   setIsAiScopeMenuOpen(false);
                   startOcrWithConsent(pages);
                 }}
-                className="w-full h-9 px-3 rounded-xl text-xs font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-black/5 dark:hover:bg-white/[0.06] text-foreground flex items-center justify-between cursor-pointer"
+                className="w-full h-9 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] flex items-center justify-between cursor-pointer"
               >
                 <span>{isBn ? "সব পৃষ্ঠা" : "All pages"}</span>
-                <span className="text-[11px] text-muted-foreground tabular-nums">
+                <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                   {pages.length}
                 </span>
               </button>
@@ -1231,7 +1307,7 @@ export default function StudyPageViewer({
 
       {/* ── PAGE COUNT SUB-ROW (Always in Read mode; Read|Edit toggle removed) ── */}
       <div className="flex items-center justify-end">
-        <span className="text-xs font-medium text-muted-foreground tabular-nums">
+        <span className="text-xs font-medium text-[var(--text-muted)] tabular-nums">
           {isBn
             ? `${pages.length} পৃষ্ঠা`
             : `${pages.length} ${pages.length === 1 ? "page" : "pages"}`}
@@ -1240,8 +1316,8 @@ export default function StudyPageViewer({
 
       {/* ── PAGE GRID: 2 per row, A4 ratio, per-page particle loader & top-right pencil icon ── */}
       {loading ? (
-        <div className="py-16 flex items-center justify-center text-muted-foreground">
-          <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
+        <div className="py-16 flex items-center justify-center text-[var(--text-muted)]">
+          <Loader2 className="w-5 h-5 animate-spin text-[var(--secondary)]" />
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3 pt-0.5">
@@ -1281,7 +1357,7 @@ export default function StudyPageViewer({
                     setReaderState({ index: idx, openEdit: false });
                   }
                 }}
-                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--color-surface)] border border-[var(--color-border)]/80 shadow-[0_2px_10px_rgba(15,23,42,0.05)] dark:shadow-none transition-colors duration-150 cursor-pointer text-left"
+                className="relative aspect-[210/297] w-full rounded-[16px] overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-none transition-colors duration-150 cursor-pointer text-left"
               >
                 <div
                   className={`w-full h-full transition-opacity duration-250 ${
@@ -1318,10 +1394,10 @@ export default function StudyPageViewer({
                 {pageError && !isPageConverting && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 p-3 bg-slate-950/70 backdrop-blur-xs text-center"
+                    className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 p-3 bg-[var(--background)]/90 backdrop-blur-xs text-center"
                   >
-                    <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
-                    <p className="text-[11px] font-medium text-white leading-snug line-clamp-3">
+                    <AlertTriangle className="w-5 h-5 text-[var(--warning)] shrink-0" />
+                    <p className="text-[11px] font-medium text-[var(--text)] leading-snug line-clamp-3">
                       {pageError}
                     </p>
                     <button
@@ -1330,7 +1406,7 @@ export default function StudyPageViewer({
                         e.stopPropagation();
                         void runOcrForPages([page]);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
                       <span>{isBn ? "আবার চেষ্টা করো" : "Retry"}</span>
@@ -1339,7 +1415,7 @@ export default function StudyPageViewer({
                 )}
 
                 {/* Round, neat, theme-aware page number badge */}
-                <span className="absolute bottom-2 left-2 z-10 w-6 h-6 rounded-full bg-[#223A5E]/90 dark:bg-slate-900/85 text-white border border-white/25 dark:border-white/15 text-[11px] font-semibold leading-none tabular-nums flex items-center justify-center shadow-xs">
+                <span data-on-fill="true" className="absolute bottom-2 left-2 z-10 w-6 h-6 rounded-full bg-[var(--primary)] text-[var(--on-primary)] border border-white/25 dark:border-white/15 text-[11px] font-semibold leading-none tabular-nums flex items-center justify-center shadow-xs">
                   {idx + 1}
                 </span>
 
@@ -1352,7 +1428,7 @@ export default function StudyPageViewer({
                       e.stopPropagation();
                       setEditingOptionsPageId(page.id);
                     }}
-                    className="absolute top-2 right-2 z-10 w-7 h-7 rounded-lg bg-[#223A5E]/90 hover:bg-[#223A5E] dark:bg-slate-900/90 dark:hover:bg-slate-900 text-white border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
+                    className="absolute top-2 right-2 z-10 w-7 h-7 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-white/20 flex items-center justify-center transition-colors cursor-pointer"
                   >
                     <SquarePen className="w-3.5 h-3.5" strokeWidth={2.2} />
                   </button>
@@ -1366,7 +1442,7 @@ export default function StudyPageViewer({
             type="button"
             onClick={openAddSheet}
             aria-label={isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}
-            className="aspect-[210/297] w-full rounded-[16px] border-2 border-dashed border-[var(--color-border)] hover:border-blue-500/50 bg-[var(--color-surface)]/40 hover:bg-blue-500/[0.04] flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+            className="aspect-[210/297] w-full rounded-[16px] border-2 border-dashed border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] flex flex-col items-center justify-center gap-2 text-[var(--text-muted)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer"
           >
             <Plus className="w-6 h-6" strokeWidth={1.8} />
             <span className="text-xs font-medium">
@@ -1390,10 +1466,10 @@ export default function StudyPageViewer({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-[300px] rounded-t-[24px] sm:rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-3"
+              className="w-full sm:max-w-[300px] rounded-t-[24px] sm:rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-3"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-foreground">
+                <h3 className="text-sm font-bold text-[var(--text)]">
                   {isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}
                 </h3>
                 <button
@@ -1402,7 +1478,7 @@ export default function StudyPageViewer({
                     appendToPendingRef.current = false;
                     setIsAddSheetOpen(false);
                   }}
-                  className="p-1.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
@@ -1410,7 +1486,7 @@ export default function StudyPageViewer({
               </div>
 
               {scannerFallbackMsg && (
-                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs flex items-start gap-2">
+                <div className="p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--warning)] text-[var(--warning)] text-xs flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{scannerFallbackMsg}</span>
                 </div>
@@ -1421,12 +1497,12 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={handleScanAction}
-                  className="w-44 h-28 rounded-[16px] border border-[var(--color-border)] bg-slate-50/90 dark:bg-white/[0.04] hover:border-blue-500/50 hover:bg-blue-500/[0.05] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
                     <ScanLine className="w-5 h-5" strokeWidth={2} />
                   </div>
-                  <span className="text-sm font-semibold text-foreground">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "স্ক্যান" : "Scan"}
                   </span>
                 </button>
@@ -1434,12 +1510,12 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={handleGalleryAction}
-                  className="w-44 h-28 rounded-[16px] border border-[var(--color-border)] bg-slate-50/90 dark:bg-white/[0.04] hover:border-blue-500/50 hover:bg-blue-500/[0.05] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
                     <ImageIcon className="w-5 h-5" strokeWidth={2} />
                   </div>
-                  <span className="text-sm font-semibold text-foreground">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "গ্যালারি" : "Gallery"}
                   </span>
                 </button>
@@ -1496,7 +1572,7 @@ export default function StudyPageViewer({
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-3"
+                className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <div>
@@ -1513,21 +1589,21 @@ export default function StudyPageViewer({
                     type="button"
                     onClick={() => setEditingOptionsPageId(null)}
                     aria-label="Close"
-                    className="p-1.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                    className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Scan display mode toggle */}
-                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-white/[0.06]">
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--primary-soft)]">
                   <button
                     type="button"
                     onClick={() => void handleToggleOptionDisplayMode(optPage.id, "scan")}
                     className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       optDisplay === "scan"
-                        ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                        : "text-slate-700 dark:text-slate-300 hover:text-foreground"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "text-[var(--text)]"
                     }`}
                   >
                     {isBn ? "পরিষ্কার স্ক্যান" : "Clean scan"}
@@ -1537,8 +1613,8 @@ export default function StudyPageViewer({
                     onClick={() => void handleToggleOptionDisplayMode(optPage.id, "original")}
                     className={`h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       optDisplay === "original"
-                        ? "bg-[#223A5E] text-white dark:bg-blue-600"
-                        : "text-slate-700 dark:text-slate-300 hover:text-foreground"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "text-[var(--text)]"
                     }`}
                   >
                     {isBn ? "আসল ছবি" : "Original"}
@@ -1550,7 +1626,7 @@ export default function StudyPageViewer({
                     type="button"
                     disabled={optIdx <= 0}
                     onClick={() => void handleMovePageOrder(optPage.id, -1)}
-                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                     <span>{isBn ? "আগে নিন" : "Move earlier"}</span>
@@ -1559,7 +1635,7 @@ export default function StudyPageViewer({
                     type="button"
                     disabled={optIdx >= pages.length - 1}
                     onClick={() => void handleMovePageOrder(optPage.id, 1)}
-                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] disabled:opacity-40 cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                     <span>{isBn ? "পরে নিন" : "Move later"}</span>
@@ -1567,7 +1643,7 @@ export default function StudyPageViewer({
                   <button
                     type="button"
                     onClick={() => void handleRotateOptionPage(optPage.id)}
-                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
                   >
                     <RotateCw className="w-3.5 h-3.5" />
                     <span>{isBn ? "ঘোরান (৯০°)" : "Rotate 90°"}</span>
@@ -1579,7 +1655,7 @@ export default function StudyPageViewer({
                       setEditingOptionsPageId(null);
                       setCroppingPageId(targetId);
                     }}
-                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                    className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
                   >
                     <Crop className="w-3.5 h-3.5" />
                     <span>{isBn ? "ক্রপ করুন" : "Crop"}</span>
@@ -1587,7 +1663,7 @@ export default function StudyPageViewer({
                 </div>
 
                 {/* Typed version options */}
-                <div className="space-y-1.5 pt-1 border-t border-[var(--color-border)]">
+                <div className="space-y-1.5 pt-1 border-t border-[var(--border)]">
                   {optHasTyped ? (
                     <>
                       <button
@@ -1596,10 +1672,10 @@ export default function StudyPageViewer({
                           const nextVer = optVersion === "typed" ? "original" : "typed";
                           void handleChangePageVersionFromReader(optPage.id, nextVer);
                         }}
-                        className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-[#223A5E] dark:text-blue-400" />
+                          <Sparkles className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                           {optVersion === "typed"
                             ? isBn
                               ? "কার্ডে আসল ছবি দেখান"
@@ -1616,10 +1692,10 @@ export default function StudyPageViewer({
                             setEditingOptionsPageId(null);
                             setEditingTypedPage(optPage);
                           }}
-                          className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                          className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
                         >
                           <span className="inline-flex items-center gap-2">
-                            <SquarePen className="w-3.5 h-3.5 text-[#223A5E] dark:text-blue-400" />
+                            <SquarePen className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                             {isBn ? "টাইপড টেক্সট এডিট করুন" : "Edit typed text"}
                           </span>
                         </button>
@@ -1630,10 +1706,10 @@ export default function StudyPageViewer({
                           setEditingOptionsPageId(null);
                           startOcrWithConsent([optPage]);
                         }}
-                        className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--color-border)] text-xs font-semibold text-foreground hover:bg-black/5 dark:hover:bg-white/[0.06] cursor-pointer"
+                        className="w-full flex items-center justify-between px-3 h-10 rounded-xl border border-[var(--border)] text-xs font-semibold text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
                       >
                         <span className="inline-flex items-center gap-2">
-                          <RefreshCw className="w-3.5 h-3.5 text-[#223A5E] dark:text-blue-400" />
+                          <RefreshCw className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
                           {isBn ? "আবার AI টাইপ করুন" : "Re-convert with AI"}
                         </span>
                       </button>
@@ -1645,7 +1721,7 @@ export default function StudyPageViewer({
                         setEditingOptionsPageId(null);
                         startOcrWithConsent([optPage]);
                       }}
-                      className="w-full flex items-center justify-center gap-2 h-10 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
+                      className="w-full flex items-center justify-center gap-2 h-10 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{isBn ? "AI টাইপড ভার্সন তৈরি করুন" : "Convert to AI typed version"}</span>
@@ -1655,7 +1731,7 @@ export default function StudyPageViewer({
                   <button
                     type="button"
                     onClick={() => void handleDeleteOptionPage(optPage.id)}
-                    className="w-full flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/8 hover:bg-red-500/15 cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 h-10 rounded-xl text-xs font-semibold text-[var(--danger)] bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>{isBn ? "পৃষ্ঠা মুছুন" : "Delete page"}</span>
@@ -1721,14 +1797,14 @@ export default function StudyPageViewer({
       {undoDeletedPage &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-sm bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[10002] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#111827] text-white border border-white/10 shadow-lg">
+          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-sm bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[10002] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] shadow-lg">
             <span className="text-xs font-medium truncate">
               {isBn ? "পৃষ্ঠাটি মুছে ফেলা হয়েছে" : "Page deleted"}
             </span>
             <button
               type="button"
               onClick={() => void handleUndoDeleteOptionPage()}
-              className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--secondary-ink)] shrink-0 cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
               <span>{isBn ? "ফিরিয়ে আনুন" : "Undo"}</span>
@@ -1789,16 +1865,16 @@ export default function StudyPageViewer({
             <form
               onSubmit={handleSaveRename}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-foreground">
+                <h3 className="text-base font-bold text-[var(--text)]">
                   {isBn ? "নাম পরিবর্তন" : "Rename note"}
                 </h3>
                 <button
                   type="button"
                   onClick={() => setIsRenameSheetOpen(false)}
-                  className="p-1.5 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                  className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1816,13 +1892,13 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={() => setIsRenameSheetOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] cursor-pointer"
                 >
                   {isBn ? "বাতিল" : "Cancel"}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                 >
                   {isBn ? "সেভ করুন" : "Save"}
                 </button>
@@ -1843,13 +1919,13 @@ export default function StudyPageViewer({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+              className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
             >
               <div className="space-y-1.5">
-                <h3 className="text-base font-bold text-foreground">
+                <h3 className="text-base font-bold text-[var(--text)]">
                   {isBn ? "নোট মুছবেন?" : "Delete note?"}
                 </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   {isBn
                     ? `"${note.title}" এবং এর সব পৃষ্ঠা মুছে যাবে।`
                     : `"${note.title}" and all its pages will be removed.`}
@@ -1859,14 +1935,14 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={() => setIsDeleteNoteConfirmOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                 >
                   {isBn ? "বাতিল" : "Cancel"}
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmDeleteNote}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--danger)] text-white cursor-pointer"
                 >
                   {isBn ? "মুছুন" : "Delete"}
                 </button>
@@ -1886,10 +1962,10 @@ export default function StudyPageViewer({
             onClick={() => setIsConsentModalOpen(false)}
           >
             <div
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-6 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <p className="text-sm text-foreground leading-relaxed">
+              <p className="text-sm text-[var(--text)] leading-relaxed">
                 {isBn
                   ? "টাইপড ভার্সন তৈরি করতে আপনার পৃষ্ঠার ছবি একটি AI সার্ভিসে পাঠানো হবে।"
                   : "Your page photo is sent to an AI service to make the typed version."}
@@ -1898,7 +1974,7 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={() => setIsConsentModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                 >
                   {isBn ? "বাতিল" : "Cancel"}
                 </button>
@@ -1911,7 +1987,7 @@ export default function StudyPageViewer({
                     setPendingOcrTargets(null);
                     void runOcrForPages(targets);
                   }}
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                 >
                   {isBn ? "অনুমতি দিন" : "Allow"}
                 </button>
@@ -1933,37 +2009,37 @@ export default function StudyPageViewer({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[270px] rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-2xl flex flex-col items-center text-center gap-3.5"
+              className="w-full max-w-[270px] rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl flex flex-col items-center text-center gap-3.5"
             >
               {pdfModalState === "creating" ? (
                 <>
-                  <div className="w-12 h-12 rounded-2xl bg-blue-500/10 flex items-center justify-center">
-                    <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 animate-spin text-[var(--secondary)]" />
                   </div>
-                  <p className="text-sm font-semibold text-foreground">
+                  <p className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "PDF তৈরি হচ্ছে…" : "Creating PDF…"}
                   </p>
                 </>
               ) : (
                 <>
-                  <div className="w-12 h-12 rounded-2xl bg-red-500/10 flex items-center justify-center">
-                    <AlertTriangle className="w-6 h-6 text-red-500" />
+                  <div className="w-12 h-12 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center">
+                    <AlertTriangle className="w-6 h-6 text-[var(--danger)]" />
                   </div>
-                  <p className="text-xs font-medium text-foreground leading-relaxed">
+                  <p className="text-xs font-medium text-[var(--text)] leading-relaxed">
                     {pdfModalState.error}
                   </p>
                   <div className="flex items-center gap-2 pt-1 w-full">
                     <button
                       type="button"
                       onClick={() => setPdfModalState("idle")}
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+                      className="flex-1 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
                     >
                       {isBn ? "বন্ধ করুন" : "Close"}
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleDownloadPdfDirect()}
-                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                      className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                     >
                       {isBn ? "আবার চেষ্টা করো" : "Retry"}
                     </button>
@@ -1987,10 +2063,10 @@ export default function StudyPageViewer({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-xs rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-2xl space-y-3.5"
+              className="w-full max-w-xs rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl space-y-3.5"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-foreground">
+                <h3 className="text-base font-bold text-[var(--text)]">
                   {isBn ? "লিংক শেয়ার" : "Share link"}
                 </h3>
                 <button
@@ -1998,7 +2074,7 @@ export default function StudyPageViewer({
                   disabled={Boolean(shareModalBusy)}
                   onClick={() => setIsShareModalOpen(false)}
                   aria-label="Close"
-                  className="p-1.5 rounded-full text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+                  className="p-1.5 rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-muted)] disabled:opacity-40 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -2006,8 +2082,8 @@ export default function StudyPageViewer({
 
               {shareModalBusy ? (
                 <div className="py-6 flex flex-col items-center justify-center gap-3 text-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <Loader2 className="w-6 h-6 animate-spin text-[var(--secondary)]" />
+                  <p className="text-xs font-medium text-[var(--text-muted)]">
                     {shareModalBusy === "public"
                       ? isBn
                         ? "লিংক তৈরি হচ্ছে…"
@@ -2025,25 +2101,25 @@ export default function StudyPageViewer({
                     onClick={() => void handleSelectPublicLink()}
                     className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-colors cursor-pointer ${
                       hasActiveShare
-                        ? "border-blue-500/50 bg-blue-500/[0.08]"
-                        : "border-[var(--color-border)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+                        ? "border-[var(--secondary)] bg-[var(--primary-soft)]"
+                        : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-blue-500/12 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0">
                       <Globe className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-sm font-semibold text-[var(--text)]">
                         {isBn ? "পাবলিক লিংক" : "Public link"}
                       </p>
-                      <p className="text-[11px] text-muted-foreground leading-snug">
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
                         {isBn
                           ? "যার কাছে লিংক থাকবে সে দেখতে পারবে"
                           : "Anyone with the link can view"}
                       </p>
                     </div>
                     {hasActiveShare && (
-                      <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <Check className="w-4 h-4 text-[var(--secondary)] shrink-0" />
                     )}
                   </button>
 
@@ -2053,39 +2129,39 @@ export default function StudyPageViewer({
                     onClick={() => void handleSelectOnlyMe()}
                     className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left transition-colors cursor-pointer ${
                       !hasActiveShare
-                        ? "border-blue-500/50 bg-blue-500/[0.08]"
-                        : "border-[var(--color-border)] hover:bg-black/[0.03] dark:hover:bg-white/[0.04]"
+                        ? "border-[var(--secondary)] bg-[var(--primary-soft)]"
+                        : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-xl bg-slate-500/12 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0">
                       <Lock className="w-4 h-4" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-foreground">
+                      <p className="text-sm font-semibold text-[var(--text)]">
                         {isBn ? "শুধু আমি" : "Only me"}
                       </p>
-                      <p className="text-[11px] text-muted-foreground leading-snug">
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug">
                         {isBn
                           ? "শুধু আপনিই দেখতে পারবেন, পাবলিক লিংক বন্ধ হবে"
                           : "Private — disables any public link"}
                       </p>
                     </div>
                     {!hasActiveShare && (
-                      <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <Check className="w-4 h-4 text-[var(--secondary)] shrink-0" />
                     )}
                   </button>
                 </div>
               )}
 
               {shareCopiedConfirm && !shareModalBusy && (
-                <div className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
+                <div className="flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--success)] text-xs font-semibold">
                   <Check className="w-3.5 h-3.5" />
                   <span>{isBn ? "কপি হয়েছে" : "Link copied"}</span>
                 </div>
               )}
 
               {shareModalError && !shareModalBusy && (
-                <p className="text-xs text-red-600 dark:text-red-400 text-center">
+                <p className="text-xs text-[var(--danger)] text-center">
                   {shareModalError}
                 </p>
               )}
@@ -2093,6 +2169,14 @@ export default function StudyPageViewer({
           </div>,
           document.body
         )}
+
+      {/* ── SHARED MULTI-FILE LOADING OVERLAY (Gallery & Scan) ───────────── */}
+      <MultiFileLoadingOverlay
+        visible={Boolean(addProgress)}
+        current={addProgress?.current ?? 1}
+        total={addProgress?.total ?? 1}
+        lang={lang}
+      />
     </div>
   );
 }

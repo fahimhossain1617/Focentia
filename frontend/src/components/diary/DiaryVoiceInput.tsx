@@ -113,8 +113,8 @@ export default function DiaryVoiceInput({
         onClick={handleToggle}
         className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer shadow-xs ${
           isListening
-            ? "bg-purple-600 dark:bg-purple-500 text-white shadow-purple-500/20"
-            : "bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white"
+            ? "bg-[var(--primary)] text-[var(--on-primary)]"
+            : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--secondary-soft)] hover:text-[var(--text)]"
         }`}
         title={isListening ? (isBn ? "ভয়েস থামান" : "Stop Voice") : (isBn ? "ভয়েস ইনপুট" : "Voice Input")}
         aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
@@ -126,16 +126,16 @@ export default function DiaryVoiceInput({
       <button
         type="button"
         onClick={handleToggleLanguage}
-        className="h-8 sm:h-9 px-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 flex items-center gap-1.5 text-[11px] font-semibold transition-all cursor-pointer shadow-xs select-none"
+        className="h-8 sm:h-9 px-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] text-[var(--text)] flex items-center gap-1.5 text-[11px] font-semibold transition-all cursor-pointer shadow-xs select-none"
         title={isBn ? "Switch to English (ইংরেজি সিলেক্ট করুন)" : "Switch to Bangla (বাংলা সিলেক্ট করুন)"}
         aria-label={isBn ? "Switch to English speech recognition" : "Switch to Bangla speech recognition"}
       >
-        <Languages size={12} className="text-purple-600 dark:text-purple-400 shrink-0" />
+        <Languages size={12} className="text-[var(--secondary-ink)] shrink-0" />
         <span>{isBn ? "বাং" : "EN"}</span>
       </button>
 
       {isListening && (
-        <span className="text-[10px] sm:text-[11px] font-medium text-purple-600 dark:text-purple-400/90 select-none animate-pulse">
+        <span className="text-[10px] sm:text-[11px] font-medium text-[var(--secondary-ink)] select-none animate-pulse">
           {isFinalizing || isProcessing
             ? (isBn ? "প্রসেস হচ্ছে..." : "Processing...")
             : (isBn ? "শুনছি..." : "Listening...")}

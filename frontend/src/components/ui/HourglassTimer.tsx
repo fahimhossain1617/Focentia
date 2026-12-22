@@ -8,8 +8,8 @@ interface HourglassTimerProps {
   display: string; // e.g. "14:56"
   isRunning: boolean;
   size?: number; // default 210
-  color?: string; // default #3B82F6
-  trackColor?: string; // default rgba(59, 130, 246, 0.18)
+  color?: string; // default var(--secondary)
+  trackColor?: string; // default var(--secondary-soft)
 }
 
 export const HourglassTimer: React.FC<HourglassTimerProps> = ({
@@ -17,8 +17,8 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
   display,
   isRunning,
   size = 210,
-  color = "#3B82F6",
-  trackColor = "rgba(59, 130, 246, 0.18)",
+  color = "var(--secondary)",
+  trackColor = "var(--secondary-soft)",
 }) => {
   const strokeWidth = 14;
   const radius = (size - strokeWidth) / 2;
@@ -70,19 +70,15 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
           />
         </svg>
 
-        {/* Center Navy-Glass Disc with Ultra-Realistic Physical Hourglass */}
+        {/* Center Disc with Hourglass */}
         <div
-          className="relative rounded-full flex items-center justify-center shadow-none overflow-hidden border border-blue-500/20"
+          className="relative rounded-full flex items-center justify-center shadow-none overflow-hidden border border-[var(--border)] bg-[var(--surface-muted)]"
           style={{
             width: innerDiscSize,
             height: innerDiscSize,
-            background: "radial-gradient(circle at 50% 28%, #162444 0%, #0D162A 60%, #070B14 100%)",
             boxShadow: "none",
           }}
         >
-          {/* Soft inner blue glass highlight reflection */}
-          <div className="absolute inset-0 bg-gradient-to-b from-blue-400/15 via-transparent to-transparent pointer-events-none rounded-full" />
-
           {/* Ultra-Realistic Physical Hourglass (Clean, No Side Sticks) */}
           <div className="relative z-10 flex items-center justify-center">
             <RealisticHourglass
@@ -96,7 +92,7 @@ export const HourglassTimer: React.FC<HourglassTimerProps> = ({
       </div>
 
       {/* Countdown Timer Display (Large, clean, high-readability typography below circular timer) */}
-      <div className="mt-5 text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-white select-none">
+      <div className="mt-5 text-4xl sm:text-5xl font-extrabold tabular-nums tracking-tight text-[var(--text)] select-none">
         {display}
       </div>
     </div>

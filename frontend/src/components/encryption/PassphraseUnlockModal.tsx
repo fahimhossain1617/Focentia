@@ -65,21 +65,21 @@ export default function PassphraseUnlockModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/25 dark:bg-black/60">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45">
         <motion.div
           initial={{ opacity: 0, scale: 0.98, y: 10 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.98, y: 10 }}
           transition={{ duration: 0.18, ease: "easeOut" }}
-          className="w-full max-w-[420px] rounded-[20px] border border-[#DCE5F0] dark:border-[rgba(26,108,255,0.22)] bg-[#FFFFFF] dark:bg-[#0F1729] p-6 sm:p-7 shadow-none overflow-hidden"
+          className="w-full max-w-[420px] rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-7 shadow-none overflow-hidden"
           style={{ boxShadow: "none" }}
         >
           {/* Header */}
           <div className="mb-5 text-left">
-            <h2 className="text-xl font-bold font-['Sora'] tracking-tight text-[#111827] dark:text-[#F5F7FA]">
+            <h2 className="text-xl font-bold font-['Sora'] tracking-tight text-[var(--text)]">
               {isBn ? "ডিভাইস সিঙ্ক আনলক" : "Unlock Device Sync"}
             </h2>
-            <p className="text-xs sm:text-[13px] text-[#52627A] dark:text-[#94A3B8] font-['Manrope'] mt-1.5 leading-relaxed">
+            <p className="text-xs sm:text-[13px] text-[var(--text-muted)] font-['Manrope'] mt-1.5 leading-relaxed">
               {isBn
                 ? "অন্য ডিভাইসে ডেটা সিঙ্ক ও অ্যাক্সেস করতে আপনার ৬ ডিজিটের পিন দিন।"
                 : "Enter your 6-digit PIN to access your synced data on this device."}
@@ -88,7 +88,7 @@ export default function PassphraseUnlockModal({
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#111827] dark:text-[#F5F7FA] mb-2 font-['Manrope'] text-left">
+              <label className="block text-xs font-semibold text-[var(--text)] mb-2 font-['Manrope'] text-left">
                 {isBn ? "৬ ডিজিটের পিন দিন" : "Enter 6-Digit PIN"}
               </label>
 
@@ -110,7 +110,7 @@ export default function PassphraseUnlockModal({
                 <button
                   type="button"
                   onClick={handleForgotPinClick}
-                  className="text-xs font-semibold text-[#1a6cff] dark:text-blue-400 hover:underline cursor-pointer transition-colors bg-transparent border-0 p-0"
+                  className="text-xs font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer transition-colors bg-transparent border-0 p-0"
                 >
                   {isBn ? "ফরগেট পিন?" : "Forgot PIN?"}
                 </button>
@@ -118,7 +118,7 @@ export default function PassphraseUnlockModal({
             </div>
 
             {error && (
-              <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-500/15 border border-red-200 dark:border-red-500/35 text-red-700 dark:text-red-200 text-xs text-left leading-relaxed">
+              <div className="p-2.5 rounded-xl bg-[var(--danger)]/10 border border-[var(--danger)]/30 text-[var(--danger)] text-xs text-left leading-relaxed">
                 {error}
               </div>
             )}
@@ -130,7 +130,7 @@ export default function PassphraseUnlockModal({
                   onClick={onCancel}
                   disabled={isSubmitting}
                   style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700/60 cursor-pointer transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] cursor-pointer transition-colors"
                 >
                   {isBn ? "পরে করুন" : "Later"}
                 </button>
@@ -140,7 +140,7 @@ export default function PassphraseUnlockModal({
                 type="submit"
                 disabled={isSubmitting || passphrase.length !== 6}
                 style={{ boxShadow: "none", transform: "none", filter: "none" }}
-                className="h-[42px] px-6 rounded-xl bg-[#1a6cff] text-white font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
+                className="h-[42px] px-6 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-['Sora'] font-bold text-xs sm:text-[13px] cursor-pointer disabled:opacity-40 border-0"
               >
                 {isSubmitting
                   ? isBn

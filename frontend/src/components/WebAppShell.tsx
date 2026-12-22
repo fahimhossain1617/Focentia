@@ -235,7 +235,7 @@ export default function WebAppShell() {
       root.classList.toggle("dark", !isLight);
       root.classList.toggle("light", isLight);
       root.style.colorScheme = isLight ? "light" : "dark";
-      const themeHex = isLight ? "#F3F7FC" : "#090c19";
+      const themeHex = isLight ? "#F3F6FB" : "#0A0E1A";
       const metaTags = document.querySelectorAll('meta[name="theme-color"]');
       metaTags.forEach((tag) => tag.setAttribute("content", themeHex));
       const ffTheme = document.getElementById("ff-theme-color");
@@ -345,7 +345,7 @@ export default function WebAppShell() {
       onNavigateHome={() => navigateTo("today")}
       lang={state.lang}
     >
-      <div className={`flex h-full w-full overflow-hidden ${state.lang === 'bn' ? 'font-bengali' : ''} ${isLight ? 'bg-[#F3F7FC]' : 'bg-[#0A0E1A]'}`}>
+      <div className={`flex h-full w-full overflow-hidden ${state.lang === 'bn' ? 'font-bengali' : ''} bg-[var(--background)]`}>
         <Sidebar 
           isOpen={sidebarOpen} 
           onClose={() => setSidebarOpen(false)} 

@@ -275,8 +275,8 @@ export default function StudyPagesTab({
   return (
     <div className="flex flex-col pb-24">
       {loading ? (
-        <div className="py-16 flex items-center justify-center text-muted-foreground">
-          <Loader2 className="w-5 h-5 animate-spin text-blue-500" />
+        <div className="py-16 flex items-center justify-center text-[var(--text-muted)]">
+          <Loader2 className="w-5 h-5 animate-spin text-[var(--secondary)]" />
         </div>
       ) : notes.length === 0 ? (
         /* Part 4 Empty State: centered, one muted line "No notes yet" + one primary button "Create first note". No icon. */
@@ -287,7 +287,7 @@ export default function StudyPagesTab({
           <button
             type="button"
             onClick={openCreateSheet}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white transition-colors cursor-pointer"
+            className="min-h-[44px] px-5 py-2.5 rounded-xl text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer"
           >
             {isBn ? "প্রথম নোট বানান" : "Create first note"}
           </button>
@@ -299,14 +299,14 @@ export default function StudyPagesTab({
             <button
               type="button"
               onClick={openCreateSheet}
-              className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:opacity-80 active:opacity-60 py-1 px-1 cursor-pointer transition-opacity"
+              className="text-sm font-semibold text-[var(--secondary-ink)] hover:opacity-80 active:opacity-60 py-1 px-1 cursor-pointer transition-opacity"
             >
               {isBn ? "+ নতুন নোট" : "+ New note"}
             </button>
           </div>
 
           {/* Clean list separated by thin divider lines (no boxes) */}
-          <div className="divide-y divide-slate-200/80 dark:divide-white/[0.08] border-t border-b border-slate-200/80 dark:border-white/[0.08]">
+          <div className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
             {notes.map((note) => {
               const count = pageCounts[note.id] || 0;
               const thumb = thumbUrlMap.get(note.id);
@@ -339,7 +339,7 @@ export default function StudyPagesTab({
                           setRenameTarget(note);
                           setRenameValue(note.title);
                         }}
-                        className="h-10 px-3 rounded-lg text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 flex items-center gap-1 cursor-pointer"
+                        className="h-10 px-3 rounded-lg text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] flex items-center gap-1 cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                         <span>{isBn ? "নাম" : "Rename"}</span>
@@ -347,7 +347,7 @@ export default function StudyPagesTab({
                       <button
                         type="button"
                         onClick={() => handleDeleteNoteWithUndo(note)}
-                        className="h-10 px-3 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 bg-red-500/10 hover:bg-red-500/20 flex items-center gap-1 cursor-pointer"
+                        className="h-10 px-3 rounded-lg text-xs font-semibold text-[var(--danger)] bg-[var(--surface-muted)] border border-[var(--border)] flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>{isBn ? "মুছুন" : "Delete"}</span>
@@ -374,7 +374,7 @@ export default function StudyPagesTab({
                     }`}
                   >
                     {/* Left: Page 1 thumbnail (48px, radius 8px) */}
-                    <div className="w-12 h-12 rounded-[8px] overflow-hidden shrink-0 bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/70 dark:border-white/[0.08] flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-[8px] overflow-hidden shrink-0 bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center">
                       {thumb ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -386,7 +386,7 @@ export default function StudyPagesTab({
                           }}
                         />
                       ) : (
-                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                        <span className="text-[11px] font-semibold text-[var(--text-muted)]">
                           PDF
                         </span>
                       )}
@@ -422,7 +422,7 @@ export default function StudyPagesTab({
             <form
               onSubmit={handleCreateNote}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-foreground">
@@ -457,7 +457,7 @@ export default function StudyPagesTab({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                 >
                   {isBn ? "তৈরি করুন" : "Create"}
                 </button>
@@ -479,7 +479,7 @@ export default function StudyPagesTab({
             <form
               onSubmit={handleRenameSubmit}
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
+              className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-4"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-foreground">
@@ -513,7 +513,7 @@ export default function StudyPagesTab({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white cursor-pointer"
+                  className="px-5 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] cursor-pointer"
                 >
                   {isBn ? "সেভ করুন" : "Save"}
                 </button>
@@ -534,9 +534,9 @@ export default function StudyPagesTab({
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111827] p-4 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-1.5"
+              className="w-full sm:max-w-xs rounded-t-3xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] space-y-1.5"
             >
-              <p className="text-xs font-semibold text-muted-foreground px-3 py-1.5 truncate">
+              <p className="text-xs font-semibold text-[var(--text-muted)] px-3 py-1.5 truncate">
                 {actionSheetNote.title}
               </p>
               <button
@@ -547,15 +547,15 @@ export default function StudyPagesTab({
                   setRenameTarget(target);
                   setRenameValue(target.title);
                 }}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-foreground hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
               >
-                <Pencil className="w-4 h-4 text-muted-foreground" />
+                <Pencil className="w-4 h-4 text-[var(--text-muted)]" />
                 <span>{isBn ? "নাম পরিবর্তন" : "Rename"}</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteNoteWithUndo(actionSheetNote)}
-                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--danger)] hover:bg-[var(--surface-muted)] cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{isBn ? "মুছে ফেলুন" : "Delete"}</span>
@@ -569,7 +569,7 @@ export default function StudyPagesTab({
       {undoNoteSnapshot &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-sm bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[9998] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#111827] text-white border border-white/10 shadow-lg">
+          <div className="fixed left-4 right-4 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-sm bottom-[calc(5.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:bottom-6 z-[9998] flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] shadow-lg">
             <span className="text-xs font-medium truncate">
               {isBn
                 ? `"${undoNoteSnapshot.note.title}" মুছে ফেলা হয়েছে`
@@ -578,7 +578,7 @@ export default function StudyPagesTab({
             <button
               type="button"
               onClick={handleUndoDeleteNote}
-              className="inline-flex items-center gap-1 text-xs font-bold text-blue-400 hover:text-blue-300 shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--secondary-ink)] shrink-0 cursor-pointer"
             >
               <Undo2 className="w-3.5 h-3.5" />
               <span>{isBn ? "ফিরিয়ে আনুন" : "Undo"}</span>

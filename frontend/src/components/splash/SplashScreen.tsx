@@ -283,7 +283,7 @@ export default function SplashScreen({
     <aside
       aria-label="Application Loading Screen"
       aria-busy="true"
-      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-[#07090E] transition-all duration-300 ease-out select-none ${
+      className={`fixed inset-0 z-[99999] flex flex-col items-center justify-center bg-[#0A0E1A] transition-all duration-300 ease-out select-none ${
         isExiting
           ? "opacity-0 scale-[1.015] pointer-events-none"
           : "opacity-100 scale-100"
@@ -292,12 +292,6 @@ export default function SplashScreen({
         willChange: "opacity, transform",
       }}
     >
-      {/* Background ambient lighting for depth */}
-      <div 
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.12)_0%,rgba(7,9,14,0.95)_70%)]" 
-        aria-hidden="true" 
-      />
-
       {/* Main Canvas Frame Container */}
       <div className="relative w-full h-full max-w-[850px] max-h-[90vh] flex items-center justify-center p-4 sm:p-6">
         <canvas
@@ -310,13 +304,13 @@ export default function SplashScreen({
 
         {/* Minimal Initial Buffer Spinner (only shown briefly during cold cache first buffer fetch) */}
         {!isPlaybackReady && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#07090E]/80 backdrop-blur-sm z-20">
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E1A]/90 backdrop-blur-sm z-20">
             <div className="relative w-12 h-12">
-              <div className="absolute inset-0 rounded-full border-2 border-blue-500/20" />
-              <div className="absolute inset-0 rounded-full border-2 border-t-blue-500 border-r-transparent border-b-transparent border-l-transparent animate-spin" />
+              <div className="absolute inset-0 rounded-full border-2 border-[#1E2A3F]" />
+              <div className="absolute inset-0 rounded-full border-2 border-t-[#8AAEE0] border-r-transparent border-b-transparent border-l-transparent animate-spin" />
             </div>
             {loadProgress > 0 && (
-              <span className="mt-4 text-xs font-mono text-blue-400/80 tracking-widest uppercase">
+              <span className="mt-4 text-xs font-mono text-[#8AAEE0] tracking-widest uppercase">
                 {loadProgress}%
               </span>
             )}
@@ -329,7 +323,7 @@ export default function SplashScreen({
         <button
           onClick={handleSkip}
           type="button"
-          className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 z-30 px-3.5 py-1.5 rounded-full text-xs font-medium text-slate-400 hover:text-white bg-slate-900/60 hover:bg-slate-800/80 border border-slate-700/40 backdrop-blur-md transition-all duration-200 hover:scale-105 flex items-center gap-1.5 shadow-lg group cursor-pointer"
+          className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 z-30 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#94A3B8] hover:text-[#F5F7FA] bg-[#111827] hover:bg-[#1B2A44] border border-[#1F2937] backdrop-blur-md transition-all duration-200 hover:scale-105 flex items-center gap-1.5 shadow-lg group cursor-pointer"
           title="Skip Intro Animation"
         >
           <span>Skip</span>

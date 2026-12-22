@@ -19,7 +19,7 @@ export default function SkeletonAvatar({
       {withStatusDot && (
         <Skeleton
           variant="circle"
-          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 border-2 border-[var(--color-bg-base)]"
+          className="absolute -bottom-0.5 -right-0.5 w-3 h-3 border-2 border-[var(--background)]"
         />
       )}
     </div>

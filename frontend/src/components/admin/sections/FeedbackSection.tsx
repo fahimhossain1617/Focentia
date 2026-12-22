@@ -63,10 +63,10 @@ export function FeedbackSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
           Feedback & Support Inbox
         </h1>
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
           User reports, feature suggestions, support requests, and in-app reviews.
         </p>
       </div>
@@ -91,7 +91,7 @@ export function FeedbackSection() {
             setCategoryFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Channels</option>
           <option value="problem">Problem Reports</option>
@@ -106,7 +106,7 @@ export function FeedbackSection() {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Statuses</option>
           <option value="new">New</option>
@@ -129,11 +129,11 @@ export function FeedbackSection() {
           {data.items.length === 0 ? (
             <AdminEmptyView title="No feedback tickets found" description="No tickets match the selected filters." />
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
+            <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02] text-[#52627A] dark:text-muted-foreground font-semibold">
+                    <tr className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold">
                       <th className="py-3 px-4">Channel / Type</th>
                       <th className="py-3 px-4">Subject & Message</th>
                       <th className="py-3 px-4">Submitter</th>
@@ -142,23 +142,23 @@ export function FeedbackSection() {
                       <th className="py-3 px-4 text-right">View</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {data.items.map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
+                      <tr key={item.id} className="hover:bg-[var(--surface-muted)]">
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] uppercase ${
                             item.category === "problem"
-                              ? "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"
+                              ? "bg-[var(--danger)]/10 text-[var(--danger)]"
                               : item.category === "support"
-                              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
+                              ? "bg-[var(--warning)]/10 text-[var(--warning)]"
                               : item.category === "review"
-                              ? "bg-purple-50 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400"
-                              : "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400"
+                              ? "bg-[var(--primary-soft)] text-[var(--secondary-ink)]"
+                              : "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                           }`}>
                             {item.category}
                           </span>
                           {item.rating && (
-                            <span className="flex items-center text-amber-500 font-bold text-[11px] mt-1">
+                            <span className="flex items-center text-[var(--warning)] font-bold text-[11px] mt-1">
                               <Star size={11} className="fill-amber-500 mr-0.5" />
                               {item.rating} / 5
                             </span>
@@ -166,34 +166,34 @@ export function FeedbackSection() {
                         </td>
                         <td className="py-3 px-4 max-w-xs">
                           {item.subject && (
-                            <span className="font-bold text-[#111827] dark:text-slate-200 block truncate">
+                            <span className="font-bold text-[var(--text)] block truncate">
                               {item.subject}
                             </span>
                           )}
-                          <p className="text-slate-600 dark:text-slate-400 truncate">
+                          <p className="text-[var(--text-muted)] truncate">
                             {item.message}
                           </p>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="font-semibold text-[#111827] dark:text-slate-200 block truncate">
+                          <span className="font-semibold text-[var(--text)] block truncate">
                             {item.userName}
                           </span>
-                          <span className="text-[11px] text-[#52627A] dark:text-muted-foreground block truncate">
+                          <span className="text-[11px] text-[var(--text-muted)] block truncate">
                             {item.userType === "guest" ? "Guest User" : item.userEmail || item.userId?.slice(0, 8)}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                        <td className="py-3 px-4 text-[var(--text-muted)] whitespace-nowrap">
                           {new Date(item.submittedAt).toLocaleDateString()}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
                             item.status === "new"
-                              ? "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-300"
+                              ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                               : item.status === "in_progress"
-                              ? "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"
+                              ? "bg-[var(--warning)]/10 text-[var(--warning)]"
                               : item.status === "resolved"
-                              ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
-                              : "bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-400"
+                              ? "bg-[var(--success)]/10 text-[var(--success)]"
+                              : "bg-[var(--surface-muted)] text-[var(--text-muted)]"
                           }`}>
                             {item.status.replace("_", " ")}
                           </span>
@@ -201,7 +201,7 @@ export function FeedbackSection() {
                         <td className="py-3 px-4 text-right">
                           <Link
                             href={`/admin/feedback/${item.id}`}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-white/[0.06] inline-flex items-center"
+                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] inline-flex items-center"
                             title="View record"
                           >
                             <Eye size={15} />
@@ -214,7 +214,7 @@ export function FeedbackSection() {
               </div>
 
               {/* Pagination */}
-              <div className="p-3 border-t border-slate-100 dark:border-white/[0.06] flex items-center justify-between text-xs text-[#52627A] dark:text-muted-foreground">
+              <div className="p-3 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>
                   Showing page {data.page} of {Math.ceil(data.total / data.pageSize) || 1} ({data.total} total)
                 </span>
@@ -223,7 +223,7 @@ export function FeedbackSection() {
                     type="button"
                     disabled={data.page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -231,7 +231,7 @@ export function FeedbackSection() {
                     type="button"
                     disabled={!data.hasMore}
                     onClick={() => setPage((p) => p + 1)}
-                    className="p-1.5 rounded-lg border border-[#DCE5F0] dark:border-white/10 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-white/[0.04]"
+                    className="p-1.5 rounded-lg border border-[var(--border)] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[var(--surface-muted)]"
                   >
                     <ChevronRight size={14} />
                   </button>

@@ -1,65 +1,30 @@
 /* ===== FOCUSFORGE AUTHENTICATION STYLES ===== */
 
 .auth-frame {
-  --bg-color: #020612;
-  --text: #ffffff;
-  --sub: #8fa0ba;
-  --mute: #64748b;
-  --card: rgba(2, 8, 24, 0.82);
-  --cardline: rgba(26, 108, 255, 0.22);
-  --field: rgba(2, 8, 22, 0.88);
-  --fieldline: rgba(26, 108, 255, 0.25);
-  --focus: #1a6cff;
-  --link: #3b82f6;
-  --btn1: #1a6cff;
-  --btn2: #1668fe;
-  --btntext: #ffffff;
-  --google-bg: rgba(255, 255, 255, 0.05);
+  --bg-color: var(--background);
+  --sub: var(--text-muted);
+  --mute: var(--text-muted);
+  --card: var(--surface);
+  --cardline: var(--border);
+  --field: var(--surface);
+  --fieldline: var(--border);
+  --focus: var(--secondary);
+  --link: var(--secondary-ink);
+  --btn1: var(--primary);
+  --btn2: var(--primary-hover);
+  --btntext: var(--on-primary);
+  --google-bg: var(--surface);
   position: relative;
   overflow-x: hidden;
   color: var(--text);
   font-family: var(--font-geist-sans), "Manrope", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #020612;
-  background-image: 
-    radial-gradient(ellipse 110% 85% at 85% 18%, rgba(16, 58, 155, 0.28) 0%, rgba(10, 38, 112, 0.18) 28%, rgba(5, 24, 76, 0.10) 54%, rgba(2, 12, 42, 0.04) 78%, transparent 100%),
-    radial-gradient(ellipse 80% 65% at 12% 18%, rgba(10, 38, 110, 0.15) 0%, rgba(5, 20, 65, 0.07) 45%, transparent 80%),
-    linear-gradient(135deg, rgba(8, 28, 88, 0.12) 0%, transparent 48%);
-  background-attachment: fixed;
+  background-color: var(--background);
   isolation: isolate;
   min-height: 100dvh;
   height: 100%;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   width: 100%;
-}
-
-.auth-frame[data-theme="light"],
-html.light .auth-frame,
-[data-theme="light"] .auth-frame {
-  --bg-color: #ffffff;
-  --text: #0b1b4d;
-  --sub: #4a5787;
-  --mute: #7783ad;
-  --card: rgba(255, 255, 255, 0.88);
-  --cardline: rgba(40, 80, 180, 0.14);
-  --field: #ffffff;
-  --fieldline: #d5dcf2;
-  --focus: #1a6cff;
-  --link: #1f5fd0;
-  --btn1: #1a6cff;
-  --btn2: #1668fe;
-  --google-bg: #ffffff;
-  background-color: #ffffff;
-  background-image: linear-gradient(135deg, #ffffff 0%, #ffffff 38%, #d6e6ff 72%, #a8d3fa 100%);
-}
-
-@media (max-width: 767px) {
-  .auth-frame {
-    background-color: #020612;
-    background-image: 
-      radial-gradient(ellipse 130% 85% at 15% 10%, rgba(14, 54, 148, 0.26) 0%, rgba(9, 36, 108, 0.18) 26%, rgba(5, 22, 72, 0.10) 52%, rgba(3, 12, 42, 0.04) 75%, transparent 100%),
-      linear-gradient(165deg, rgba(10, 40, 118, 0.20) 0%, rgba(6, 22, 70, 0.12) 32%, rgba(2, 10, 36, 0.05) 58%, transparent 85%);
-  }
 }
 
 .auth-brand {
@@ -80,7 +45,8 @@ html.light .auth-frame,
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: #1f6fe0;
+  background: var(--primary);
+  color: var(--on-primary);
   flex-shrink: 0;
   box-shadow: none !important;
 }
@@ -100,7 +66,7 @@ html.light .auth-frame,
   font-family: var(--font-geist-sans), "Manrope", sans-serif;
   font-size: 28px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--text);
   letter-spacing: -0.015em;
   line-height: 1.1;
   margin-bottom: -2px;
@@ -113,7 +79,7 @@ html.light .auth-frame,
   line-height: 1.02;
   letter-spacing: -0.035em;
   margin: 0;
-  color: #ffffff;
+  color: var(--text);
 }
 
 .auth-hero-desc {
@@ -125,7 +91,7 @@ html.light .auth-frame,
   font-family: var(--font-geist-sans), "Manrope", sans-serif;
   font-size: 19px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: var(--text);
   margin: 0 0 10px;
   letter-spacing: -0.01em;
 }
@@ -134,7 +100,7 @@ html.light .auth-frame,
   font-family: var(--font-geist-sans), "Manrope", sans-serif;
   font-size: 14.5px;
   line-height: 1.6;
-  color: #8fa0ba;
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -158,102 +124,74 @@ html.light .auth-frame,
 }
 
 .auth-icon-back:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: var(--surface-muted) !important;
   border: none !important;
   box-shadow: none !important;
-  color: #60a5fa;
+  color: var(--secondary-ink);
   opacity: 1;
   transform: none !important;
 }
 
 /* Compact Interactive Password HUD */
 .auth-pass-hud {
-  background: rgba(2, 9, 32, 0.65);
-  border: 1px solid var(--cardline);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 9px 12px;
   margin: 3px 0 10px;
   transition: all 0.2s ease;
 }
 
-[data-theme="light"] .auth-pass-hud,
-html.light .auth-pass-hud {
-  background: rgba(241, 245, 249, 0.85);
-  border-color: rgba(40, 80, 180, 0.14);
-}
-
 .auth-pass-ball {
   flex: 1;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--secondary-soft);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-[data-theme="light"] .auth-pass-ball,
-html.light .auth-pass-ball {
-  background: rgba(148, 163, 184, 0.25);
-}
-
 .auth-pass-ball.active {
-  background: linear-gradient(90deg, #3b82f6, #10b981);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.35);
+  background: var(--success);
+  box-shadow: none;
 }
 
 .auth-pass-pill {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 11px;
   padding: 3px 6px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface);
   transition: all 0.2s ease;
-}
-
-[data-theme="light"] .auth-pass-pill,
-html.light .auth-pass-pill {
-  background: rgba(148, 163, 184, 0.1);
-  color: #64748b;
 }
 
 .auth-pass-pill .auth-pass-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #475569;
+  background: var(--border);
   transition: all 0.2s ease;
   flex-shrink: 0;
 }
 
-[data-theme="light"] .auth-pass-pill .auth-pass-dot,
-html.light .auth-pass-pill .auth-pass-dot {
-  background: #94a3b8;
-}
-
 .auth-pass-pill.met {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.08);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
   font-weight: 600;
 }
 
-[data-theme="light"] .auth-pass-pill.met,
-html.light .auth-pass-pill.met {
-  color: #059669;
-  background: rgba(16, 185, 129, 0.12);
-}
-
 .auth-pass-pill.met .auth-pass-dot {
-  background: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  background: var(--success);
+  box-shadow: none;
   transform: scale(1.2);
 }
 
 /* Password criteria checklist (legacy support) */
 .auth-pass-checklist {
-  background: rgba(2, 9, 32, 0.65);
-  border: 1px solid var(--cardline);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 12px;
   margin: 2px 0 10px;
@@ -267,20 +205,20 @@ html.light .auth-pass-pill.met {
   align-items: center;
   gap: 7px;
   font-size: 11.5px;
-  color: #64748b;
+  color: var(--text-muted);
   transition: color 0.15s ease;
 }
 
 .auth-pass-item.valid {
-  color: #22c55e;
+  color: var(--success);
   font-weight: 500;
 }
 
 /* Bottom error banner (placed near user thumb/CTA) */
 .auth-bottom-error {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border: 1px solid var(--danger);
+  color: var(--danger);
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 12.5px;
@@ -293,7 +231,7 @@ html.light .auth-pass-pill.met {
 .auth-sheet-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(10, 14, 26, 0.55);
   backdrop-filter: blur(4px);
   z-index: 999;
   display: flex;
@@ -303,14 +241,14 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-sheet-panel {
-  background: #061129;
-  border: 1px solid var(--cardline);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-top-left-radius: 24px;
   border-top-right-radius: 24px;
   width: 100%;
   max-width: 480px;
   padding: 20px 20px 28px;
-  box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.6);
+  box-shadow: none;
   animation: authSheetSlide 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -681,7 +619,7 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-meter i.on {
-  background: #22c55e;
+  background: var(--success);
 }
 
 .auth-strength {
@@ -693,7 +631,7 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-strength b {
-  color: #22c55e;
+  color: var(--success);
   font-weight: 700;
 }
 
@@ -726,31 +664,13 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-otp-cell.has-digit {
-  border-color: #3b82f6;
-  box-shadow: 0 0 6px rgba(59, 130, 246, 0.18);
+  border-color: var(--secondary);
+  box-shadow: none;
 }
 
 .auth-otp-cell.is-focused {
-  border-color: #60a5fa;
-  box-shadow: 0 0 8px rgba(96, 165, 250, 0.25);
-}
-
-/* Traveling Border Beam on focused / filled cell (Minimal soft glow) */
-.auth-otp-cell.is-focused::before,
-.auth-otp-cell.has-digit::before {
-  content: "";
-  position: absolute;
-  inset: -60%;
-  background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, #3b82f6 60deg, #60a5fa 120deg, transparent 180deg);
-  animation: otpBeamSpin 2.4s linear infinite;
-  opacity: 0.5;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.auth-otp-cell.is-focused::before {
-  opacity: 0.7;
-  animation-duration: 1.8s;
+  border-color: var(--secondary);
+  box-shadow: none;
 }
 
 .auth-otp-cell-inner {
@@ -765,11 +685,7 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-otp-cell.has-digit .auth-otp-cell-inner {
-  background: rgba(2, 12, 38, 0.95);
-}
-
-[data-theme="light"] .auth-otp-cell.has-digit .auth-otp-cell-inner {
-  background: #ffffff;
+  background: var(--surface);
 }
 
 .auth-otp-input {
@@ -794,7 +710,7 @@ html.light .auth-pass-pill.met {
   to { transform: rotate(360deg); }
 }
 
-/* Merged Morphing Box with Theme-Matched Glowing Border Beam */
+/* Merged Morphing Box with clean secondary border */
 .auth-otp-merged-box {
   position: relative;
   width: 100%;
@@ -803,33 +719,21 @@ html.light .auth-pass-pill.met {
   margin: 18px auto 16px;
   border-radius: 18px;
   background: var(--field);
-  border: 1px solid rgba(59, 130, 246, 0.3);
+  border: 1px solid var(--secondary);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35), 0 0 10px rgba(59, 130, 246, 0.15);
+  box-shadow: none;
   animation: otpMergeExpand 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Traveling Theme-Matched Border Beam on the Merged Box */
-.auth-otp-merged-box::before {
-  content: "";
-  position: absolute;
-  inset: -120%;
-  background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, #3b82f6 60deg, #60a5fa 120deg, #38bdf8 180deg, transparent 240deg);
-  animation: otpBeamSpin 2.2s linear infinite;
-  opacity: 0.75;
-  pointer-events: none;
-  z-index: 1;
 }
 
 .auth-otp-merged-inner {
   position: absolute;
   inset: 1.5px;
   border-radius: 16.5px;
-  background: rgba(2, 9, 32, 0.94);
+  background: var(--surface);
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -839,19 +743,15 @@ html.light .auth-pass-pill.met {
   gap: 8px;
 }
 
-[data-theme="light"] .auth-otp-merged-inner {
-  background: #ffffff;
-}
-
 .auth-otp-merged-check {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #10b981;
-  color: #ffffff;
+  background: var(--success);
+  color: var(--on-primary);
   display: grid;
   place-items: center;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+  box-shadow: none;
   animation: otpCheckPop 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
@@ -859,7 +759,7 @@ html.light .auth-pass-pill.met {
   font-family: "Sora", sans-serif;
   font-size: 14.5px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text);
   letter-spacing: -0.01em;
   margin: 0;
   animation: otpFadeUp 0.35s ease-out 0.1s both;
@@ -891,65 +791,44 @@ html.light .auth-pass-pill.met {
   100% { opacity: 1; transform: translateY(0); }
 }
 
-/* Compact Merged Box Matching User Spec (Image 2) with Continuous Border Beam */
+/* Compact Merged Box */
 .auth-otp-success-card {
   position: relative;
   width: 76px;
   height: 76px;
   border-radius: 20px;
   background: var(--field);
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  border: 1px solid var(--secondary);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 8px auto 0;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(59, 130, 246, 0.28);
-}
-
-.auth-otp-success-card::before {
-  content: "";
-  position: absolute;
-  inset: -140%;
-  background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, #3b82f6 60deg, #60a5fa 120deg, #38bdf8 180deg, transparent 240deg);
-  animation: otpBeamSpin 2.2s linear infinite;
-  opacity: 0.9;
-  pointer-events: none;
-  z-index: 1;
+  box-shadow: none;
 }
 
 .auth-otp-success-inner {
   position: absolute;
   inset: 1.5px;
   border-radius: 18.5px;
-  background: rgba(2, 9, 32, 0.96);
+  background: var(--surface);
   z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-[data-theme="light"] .auth-otp-success-inner {
-  background: #ffffff;
-}
-
 .auth-otp-success-circle {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: rgba(59, 130, 246, 0.15);
-  border: 1px solid rgba(96, 165, 250, 0.35);
+  background: var(--secondary-soft);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #60a5fa;
-  box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
-}
-
-[data-theme="light"] .auth-otp-success-circle {
-  background: rgba(31, 111, 224, 0.12);
-  border-color: rgba(31, 111, 224, 0.3);
-  color: #1f6fe0;
+  color: var(--secondary-ink);
+  box-shadow: none;
 }
 
 /* Legacy fallback support */
@@ -988,7 +867,7 @@ html.light .auth-pass-pill.met {
   border: 1px solid var(--cardline);
   border-radius: 12px;
   padding: 12px 14px;
-  background: color-mix(in srgb, var(--field) 60%, transparent);
+  background: var(--surface-muted);
 }
 
 .auth-back {
@@ -1009,7 +888,7 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-back:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--surface-muted);
   color: var(--text);
 }
 
@@ -1028,9 +907,9 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-error-banner {
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border: 1px solid var(--danger);
+  color: var(--danger);
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 13px;
@@ -1039,9 +918,9 @@ html.light .auth-pass-pill.met {
 }
 
 .auth-success-banner {
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  color: #86efac;
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  border: 1px solid var(--success);
+  color: var(--success);
   border-radius: 12px;
   padding: 8px 12px;
   font-size: 13px;
@@ -1162,7 +1041,7 @@ html.light .auth-pass-pill.met {
     font-family: var(--font-geist-sans), "Manrope", sans-serif;
     font-size: 23px;
     font-weight: 600;
-    color: #e2e8f0;
+    color: var(--text);
     letter-spacing: -0.015em;
     line-height: 1.1;
     display: block;
@@ -1175,7 +1054,7 @@ html.light .auth-pass-pill.met {
     line-height: 1.04;
     letter-spacing: -0.03em;
     margin: 0;
-    color: #ffffff;
+    color: var(--text);
   }
   .auth-hero-mobile .auth-hero-desc {
     margin: 12px 0 0;
@@ -1184,7 +1063,7 @@ html.light .auth-pass-pill.met {
     font-family: var(--font-geist-sans), "Manrope", sans-serif;
     font-size: 15.5px;
     font-weight: 700;
-    color: #f1f5f9;
+    color: var(--text);
     margin: 0 0 5px;
     letter-spacing: -0.01em;
   }
@@ -1192,7 +1071,7 @@ html.light .auth-pass-pill.met {
     font-family: var(--font-geist-sans), "Manrope", sans-serif;
     font-size: 13.5px;
     line-height: 1.5;
-    color: #8fa0ba;
+    color: var(--text-muted);
     margin: 0;
   }
   .auth-phone-layout .auth-title {

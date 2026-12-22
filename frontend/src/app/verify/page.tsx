@@ -404,7 +404,7 @@ function VerifyContent() {
                   <button
                     type="button"
                     onClick={() => setIsEditingEmail(false)}
-                    className="text-xs text-slate-400 hover:text-white px-3"
+                    className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] px-3"
                   >
                     Cancel
                   </button>

@@ -16,28 +16,24 @@ export default function AIContextualLoader({
     <div
       aria-busy="true"
       aria-live="polite"
-      className={`rounded-2xl border p-5 sm:p-6 transition-all fade-in ${className}`}
-      style={{
-        background: "linear-gradient(135deg, rgba(59, 130, 246, 0.05), rgba(15, 23, 42, 0.6))",
-        borderColor: "rgba(59, 130, 246, 0.2)",
-      }}
+      className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 transition-all fade-in ${className}`}
     >
       {/* Header with pulsating AI bot icon and status label */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 animate-pulse">
+          <div className="w-7 h-7 rounded-lg bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--secondary-ink)] animate-pulse">
             <Bot size={14} />
           </div>
-          <span className="text-xs font-semibold tracking-wide text-blue-400">
+          <span className="text-xs font-semibold tracking-wide text-[var(--secondary-ink)]">
             {label}
           </span>
         </div>
 
         {/* Subtle bouncing indicator dots */}
         <div className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:-0.3s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce [animation-delay:-0.15s]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-bounce" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] animate-bounce [animation-delay:-0.3s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] animate-bounce [animation-delay:-0.15s]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] animate-bounce" />
         </div>
       </div>
 

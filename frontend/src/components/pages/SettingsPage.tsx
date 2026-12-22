@@ -127,15 +127,15 @@ function Toggle({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[#223A5E] dark:focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] focus-visible:ring-offset-2 ${
         checked
-          ? "bg-[#223A5E] border-[#223A5E] dark:bg-blue-600 dark:border-blue-600"
-          : "bg-slate-300 hover:bg-slate-350 border-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 dark:border-slate-600"
+          ? "bg-[var(--primary)] border-[var(--primary)]"
+          : "bg-[var(--border)] border-[var(--border)]"
       } ${disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition-transform duration-200 ease-in-out ${
+        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[var(--on-primary)] shadow-md ring-0 transition-transform duration-200 ease-in-out ${
           checked ? "translate-x-5" : "translate-x-0"
         }`}
       />
@@ -1041,28 +1041,28 @@ export default function SettingsPage() {
 
   // Helper: Guest Auth Prompt Component
   const GuestPromptCard = ({ heading, text }: { heading: string; text: string }) => (
-    <div className="py-10 px-4 text-center max-w-lg mx-auto border-y border-[var(--color-border-subtle)] my-6">
-      <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+    <div className="py-10 px-4 text-center max-w-lg mx-auto border-y border-[var(--border)] my-6">
+      <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
         <User size={26} />
       </div>
-      <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-2 tracking-tight">
+      <h3 className="text-lg font-semibold text-[var(--text)] mb-2 tracking-tight">
         {heading}
       </h3>
-      <p className="text-sm text-[var(--color-text-secondary)] mb-6 leading-relaxed">
+      <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
         {text}
       </p>
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
         <button
           type="button"
           onClick={() => openAuth("login")}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[44px]"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer min-h-[44px]"
         >
           {t.auth.logIn}
         </button>
         <button
           type="button"
           onClick={() => openAuth("signup")}
-          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
+          className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer min-h-[44px]"
         >
           {t.auth.signUp}
         </button>
@@ -1083,10 +1083,10 @@ export default function SettingsPage() {
           return (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+                <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                   {t.settings.profile.title}
                 </h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                <p className="text-sm text-[var(--text-muted)] mt-1">
                   {t.settings.profile.desc}
                 </p>
               </div>
@@ -1101,10 +1101,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-8">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.profile.title}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.profile.desc}
               </p>
             </div>
@@ -1119,13 +1119,13 @@ export default function SettingsPage() {
             />
 
             {/* Profile Header */}
-            <div className="pb-8 border-b border-[var(--color-border-subtle)]">
+            <div className="pb-8 border-b border-[var(--border)]">
               <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
                 {/* Circular Avatar with Camera Button */}
                 <div className="relative shrink-0">
                   <div
                     onClick={() => profileFileInputRef.current?.click()}
-                    className="w-24 h-24 rounded-full overflow-hidden border border-[var(--color-border-subtle)] flex items-center justify-center cursor-pointer bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                    className="w-24 h-24 rounded-full overflow-hidden border border-[var(--border)] flex items-center justify-center cursor-pointer bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                     title="Change Profile Photo"
                   >
                     {avatarUrl ? (
@@ -1143,7 +1143,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => profileFileInputRef.current?.click()}
-                    className="absolute bottom-0 right-0 p-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 ring-2 ring-[var(--color-surface)] shadow-sm transition-all cursor-pointer"
+                    className="absolute bottom-0 right-0 p-2 rounded-full bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] ring-2 ring-[var(--surface)] transition-all cursor-pointer"
                     title="Change Photo"
                     aria-label="Change Photo"
                   >
@@ -1155,7 +1155,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setShowRemoveAvatarModal(true)}
-                      className="absolute top-0 right-0 p-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white ring-2 ring-[var(--color-surface)] shadow-sm transition-all cursor-pointer"
+                      className="absolute top-0 right-0 p-1.5 rounded-full bg-[var(--danger)] hover:opacity-90 text-[var(--on-primary)] ring-2 ring-[var(--surface)] shadow-sm transition-all cursor-pointer"
                       title="Remove Photo"
                       aria-label="Remove Photo"
                     >
@@ -1168,10 +1168,10 @@ export default function SettingsPage() {
                 <div className="flex-1 text-center sm:text-left min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="min-w-0">
-                      <h2 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] tracking-tight truncate">
+                      <h2 className="text-xl sm:text-2xl font-bold text-[var(--text)] tracking-tight truncate">
                         {displayName}
                       </h2>
-                      <p className="text-sm text-[var(--color-text-secondary)] truncate mt-0.5">
+                      <p className="text-sm text-[var(--text-muted)] truncate mt-0.5">
                         {displayEmail}
                       </p>
                     </div>
@@ -1180,7 +1180,7 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => setIsEditingProfile(true)}
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer min-h-[40px] shrink-0"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer min-h-[40px] shrink-0"
                       >
                         <Edit3 size={14} />
                         <span>{t.settings.profile.editProfile}</span>
@@ -1193,12 +1193,12 @@ export default function SettingsPage() {
 
             {/* Personal Information */}
             <div className="pt-2">
-              <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-[var(--color-border-subtle)]">
+              <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-[var(--border)]">
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] tracking-tight break-words">
+                  <h3 className="text-sm sm:text-base font-semibold text-[var(--text)] tracking-tight break-words">
                     {isBn ? "ব্যক্তিগত তথ্য" : "Personal Information"}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5 line-clamp-1 sm:line-clamp-none">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5 line-clamp-1 sm:line-clamp-none">
                     {isBn ? "আপনার ব্যক্তিগত বিবরণ পরিচালনা করুন।" : "Manage your personal details."}
                   </p>
                 </div>
@@ -1207,7 +1207,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setIsEditingProfile(false)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] border border-[var(--color-border-subtle)] hover:bg-[var(--color-surface-hover)] transition-all cursor-pointer "
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer "
                     >
                       <X size={13} />
                       <span>{t.settings.profile.cancel}</span>
@@ -1216,7 +1216,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={(e) => handleSavePersonalInfo(e)}
                       disabled={isSavingProfile}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
                       {isSavingProfile ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
@@ -1226,7 +1226,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => setIsEditingProfile(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-500 dark:text-blue-400 bg-transparent hover:bg-blue-500/10 border border-blue-500/30 hover:border-blue-500/60 transition-all cursor-pointer ml-auto shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] hover:border-[var(--secondary)] transition-all cursor-pointer ml-auto shrink-0"
                   >
                     <Pencil size={12} />
                     <span>{isBn ? "এডিট" : "Edit"}</span>
@@ -1235,20 +1235,20 @@ export default function SettingsPage() {
               </div>
 
               {/* Seamless Line-by-Line List (No Boxy Shape) */}
-              <form onSubmit={handleSavePersonalInfo} className="divide-y divide-[var(--color-border-subtle)]">
+              <form onSubmit={handleSavePersonalInfo} className="divide-y divide-[var(--border)]">
                 {/* 1. Full Name */}
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("fullName")}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <User size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "পূর্ণ নাম" : "Full Name"}
                       </p>
                       {isEditingProfile ? (
@@ -1260,21 +1260,21 @@ export default function SettingsPage() {
                             value={profileForm.fullName}
                             onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
                             placeholder="e.g. Alex Morgan"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                           />
                           {profileErrors.fullName && (
-                            <p className="text-xs text-red-500 mt-1">{profileErrors.fullName}</p>
+                            <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.fullName}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.fullName || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1282,15 +1282,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("displayName")}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <Monitor size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "ইউজারনেম (ঐচ্ছিক)" : "Username (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1302,50 +1302,50 @@ export default function SettingsPage() {
                             value={profileForm.displayName}
                             onChange={(e) => setProfileForm({ ...profileForm, displayName: e.target.value })}
                             placeholder="e.g. alexmorgan"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                           />
                           {profileErrors.displayName && (
-                            <p className="text-xs text-red-500 mt-1">{profileErrors.displayName}</p>
+                            <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.displayName}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.displayName || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
                 {/* 3. Email Address */}
                 <div 
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <Mail size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "ইমেল ঠিকানা" : "Email Address"}
                       </p>
-                      <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                      <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                         {profileForm.email || user?.identifier || (isBn ? "দেওয়া হয়নি" : "Not specified")}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <CheckCircle2 size={12} className="text-emerald-500" />
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/20">
+                      <CheckCircle2 size={12} className="text-[var(--success)]" />
                       <span>{isBn ? "যাচাইকৃত" : "Verified"}</span>
                     </span>
                     {!isEditingProfile && (
-                      <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all" />
+                      <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all" />
                     )}
                   </div>
                 </div>
@@ -1354,15 +1354,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("phone")}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <Phone size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "ফোন নম্বর (ঐচ্ছিক)" : "Phone Number (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1373,21 +1373,21 @@ export default function SettingsPage() {
                             value={profileForm.phone}
                             onChange={(e) => setProfileForm({ ...profileForm, phone: sanitizePhone(e.target.value) })}
                             placeholder="e.g. +1 555 123 4567"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                           />
                           {profileErrors.phone && (
-                            <p className="text-xs text-red-500 mt-1">{profileErrors.phone}</p>
+                            <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.phone}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {sanitizePhone(profileForm.phone) || sanitizePhone(user?.phone) || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1395,15 +1395,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && setIsEditingProfile(true)}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <Calendar size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "জন্ম তারিখ (ঐচ্ছিক)" : "Date of Birth (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1416,18 +1416,18 @@ export default function SettingsPage() {
                             ariaLabel="Date of Birth"
                           />
                           {profileErrors.dob && (
-                            <p className="text-xs text-red-500 mt-1">{profileErrors.dob}</p>
+                            <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.dob}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.dob ? formatProfileDate(profileForm.dob) : (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1435,15 +1435,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && setIsEditingProfile(true)}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <GenderIcon className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "লিঙ্গ (ঐচ্ছিক)" : "Gender (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1463,14 +1463,14 @@ export default function SettingsPage() {
                           />
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.gender || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1478,15 +1478,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("country")}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <MapPin size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "দেশ / অঞ্চল (ঐচ্ছিক)" : "Country / Region (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1496,17 +1496,17 @@ export default function SettingsPage() {
                           value={profileForm.country}
                           onChange={(e) => setProfileForm({ ...profileForm, country: e.target.value })}
                           placeholder="e.g. United States"
-                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                         />
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.country || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1514,15 +1514,15 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("city")}
                   className={`flex items-center justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)]">
                       <CityBarsIcon className="w-5 h-5 text-current" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[var(--color-text-secondary)] mb-0.5">
+                      <p className="text-xs font-medium text-[var(--text-muted)] mb-0.5">
                         {isBn ? "শহর (ঐচ্ছিক)" : "City (Optional)"}
                       </p>
                       {isEditingProfile ? (
@@ -1532,17 +1532,17 @@ export default function SettingsPage() {
                           value={profileForm.city}
                           onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
                           placeholder="e.g. New York"
-                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors"
+                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
                         />
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] truncate">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
                           {profileForm.city || (isBn ? "নির্দিষ্ট করা হয়নি" : "Not specified")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0" />
                   )}
                 </div>
 
@@ -1550,20 +1550,20 @@ export default function SettingsPage() {
                 <div 
                   onClick={() => !isEditingProfile && handleProfileRowClick("bio")}
                   className={`flex items-start justify-between gap-4 py-3.5 sm:py-4 px-1 transition-colors ${
-                    !isEditingProfile ? "hover:bg-black/[0.02] dark:hover:bg-white/[0.02] cursor-pointer group rounded-xl" : ""
+                    !isEditingProfile ? "hover:bg-[var(--surface-muted)] cursor-pointer group rounded-xl" : ""
                   }`}
                 >
                   <div className="flex items-start gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-slate-500 dark:text-slate-400 mt-0.5">
+                    <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--text-muted)] mt-0.5">
                       <UserPlus size={20} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-0.5">
-                        <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                        <p className="text-xs font-medium text-[var(--text-muted)]">
                           {isBn ? "আমার সম্পর্কে / সংক্ষিপ্ত বায়ো (ঐচ্ছিক)" : "About Me / Short Bio (Optional)"}
                         </p>
                         {isEditingProfile && (
-                          <span className="text-[11px] text-[var(--color-text-muted)]">
+                          <span className="text-[11px] text-[var(--text-muted)]">
                             {profileForm.bio.length}/200
                           </span>
                         )}
@@ -1577,21 +1577,21 @@ export default function SettingsPage() {
                             value={profileForm.bio}
                             onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
                             placeholder={isBn ? "নিজের সম্পর্কে সংক্ষেপে কিছু লিখুন..." : "Tell us a short summary about yourself..."}
-                            className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:border-blue-500 focus:outline-none transition-colors resize-none"
+                            className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors resize-none"
                           />
                           {profileErrors.bio && (
-                            <p className="text-xs text-red-500 mt-1">{profileErrors.bio}</p>
+                            <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.bio}</p>
                           )}
                         </div>
                       ) : (
-                        <p className="text-sm sm:text-base font-semibold text-[var(--color-text-primary)] leading-relaxed break-words">
+                        <p className="text-sm sm:text-base font-semibold text-[var(--text)] leading-relaxed break-words">
                           {profileForm.bio || (isBn ? "এখনো কোনো বায়ো যোগ করা হয়নি। নিজের সম্পর্কে লিখতে এডিটে ক্লিক করুন।" : "No bio added yet. Click Edit to share a short summary about yourself.")}
                         </p>
                       )}
                     </div>
                   </div>
                   {!isEditingProfile && (
-                    <ChevronRight size={18} className="text-[var(--color-text-muted)] group-hover:text-[var(--color-text-primary)] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
+                    <ChevronRight size={18} className="text-[var(--text-muted)] group-hover:text-[var(--text)] group-hover:translate-x-0.5 transition-all shrink-0 mt-1" />
                   )}
                 </div>
 
@@ -1601,14 +1601,14 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => setIsEditingProfile(false)}
-                      className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer "
+                      className="px-4 py-2.5 rounded-full text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer "
                     >
                       {t.settings.profile.cancel}
                     </button>
                     <button
                       type="submit"
                       disabled={isSavingProfile}
-                      className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
+                      className="flex items-center gap-2 px-6 py-2.5 rounded-full text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 shadow-sm shadow-blue-500/20"
                     >
                       {isSavingProfile ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
                       <span>{isSavingProfile ? t.settings.profile.saving : t.settings.profile.save}</span>
@@ -1629,10 +1629,10 @@ export default function SettingsPage() {
           return (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+                <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                   {t.settings.passwordSecurity.title}
                 </h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                <p className="text-sm text-[var(--text-muted)] mt-1">
                   {t.settings.passwordSecurity.desc}
                 </p>
               </div>
@@ -1647,17 +1647,17 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.passwordSecurity.title}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.passwordSecurity.desc}
               </p>
             </div>
 
             <div className="space-y-6 max-w-xl pt-2">
               {isGoogleUser ? (
-                <div className="text-sm text-[var(--color-text-secondary)] py-2 leading-relaxed">
+                <div className="text-sm text-[var(--text-muted)] py-2 leading-relaxed">
                   {t.settings.passwordSecurity.googleNotice}
                 </div>
               ) : isForgotPasswordMode ? (
@@ -1671,16 +1671,16 @@ export default function SettingsPage() {
                         setForgotEmailError("");
                         setResetSentSuccess(false);
                       }}
-                      className="p-1.5 -ml-1.5 rounded-xl text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-transparent hover:border-[var(--color-border-subtle)] transition-colors cursor-pointer"
+                      className="p-1.5 -ml-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer"
                       aria-label="Back"
                     >
                       <ArrowLeft size={16} />
                     </button>
                     <div>
-                      <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      <h2 className="text-sm font-semibold text-[var(--text)]">
                         {t.settings.passwordSecurity.forgotPassword || "Forgot Password?"}
                       </h2>
-                      <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                      <p className="text-xs text-[var(--text-muted)] mt-0.5">
                         {t.settings.passwordSecurity.forgotPasswordDesc || "Enter your email address to receive a password reset link."}
                       </p>
                     </div>
@@ -1688,16 +1688,16 @@ export default function SettingsPage() {
 
                   {resetSentSuccess ? (
                     <div className="space-y-4">
-                      <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-2">
-                        <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold text-xs">
+                      <div className="p-4 rounded-xl bg-[var(--success)]/10 border border-[var(--success)]/25 space-y-2">
+                        <div className="flex items-center gap-2 text-[var(--success)] font-semibold text-xs">
                           <Check size={16} />
                           <span>{t.settings.passwordSecurity.resetLinkSentTitle || "Reset Link Sent"}</span>
                         </div>
-                        <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                           {t.settings.passwordSecurity.resetLinkSentDesc || "We've sent a password reset link to"}{" "}
-                          <strong className="text-[var(--color-text-primary)] font-semibold">{forgotEmail || user?.email}</strong>.
+                          <strong className="text-[var(--text)] font-semibold">{forgotEmail || user?.email}</strong>.
                         </p>
-                        <p className="text-xs text-[var(--color-text-muted)] leading-relaxed">
+                        <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                           {t.settings.passwordSecurity.resetCheckSpam || "Please check your inbox and spam folder to reset your password."}
                         </p>
                       </div>
@@ -1707,7 +1707,7 @@ export default function SettingsPage() {
                           type="button"
                           onClick={handleSendForgotPassword}
                           disabled={isSendingReset}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[42px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--border)] transition-all cursor-pointer disabled:opacity-50 min-h-[42px]"
                         >
                           {isSendingReset
                             ? (t.settings.passwordSecurity.sendingResetLink || "Sending...")
@@ -1719,7 +1719,7 @@ export default function SettingsPage() {
                             setIsForgotPasswordMode(false);
                             setResetSentSuccess(false);
                           }}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[42px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-[var(--border)] transition-all cursor-pointer min-h-[42px]"
                         >
                           {t.settings.passwordSecurity.backToChangePassword || "Back to Change Password"}
                         </button>
@@ -1728,7 +1728,7 @@ export default function SettingsPage() {
                   ) : (
                     <form onSubmit={handleSendForgotPassword} className="space-y-4">
                       <div>
-                        <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                        <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                           {t.auth.emailAddress || "Email Address"}
                         </label>
                         <input
@@ -1740,14 +1740,14 @@ export default function SettingsPage() {
                             setForgotEmailError("");
                           }}
                           placeholder="Enter your email address"
-                          className={`w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border ${
+                          className={`w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                             forgotEmailError
-                              ? "border-red-500 focus:border-red-500 ring-1 ring-red-500/20"
-                              : "border-[var(--color-border-subtle)] focus:border-blue-500"
-                          } text-[var(--color-text-primary)] focus:outline-none transition-colors min-h-[44px]`}
+                              ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                              : "border-[var(--border)] focus:border-[var(--secondary)]"
+                          } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                         />
                         {forgotEmailError && (
-                          <p className="text-xs text-red-500 dark:text-red-400 font-medium mt-1.5 flex items-center gap-1" style={{ color: '#EF4444' }}>
+                          <p className="text-xs text-[var(--danger)] font-medium mt-1.5 flex items-center gap-1">
                             {forgotEmailError}
                           </p>
                         )}
@@ -1757,7 +1757,7 @@ export default function SettingsPage() {
                         <button
                           type="submit"
                           disabled={isSendingReset}
-                          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                          className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
                         >
                           {isSendingReset
                             ? (t.settings.passwordSecurity.sendingResetLink || "Sending...")
@@ -1769,7 +1769,7 @@ export default function SettingsPage() {
                             setIsForgotPasswordMode(false);
                             setForgotEmailError("");
                           }}
-                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
+                          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-[var(--border)] transition-all cursor-pointer min-h-[44px]"
                         >
                           {t.settings.passwordSecurity.backToChangePassword || "Cancel"}
                         </button>
@@ -1782,7 +1782,7 @@ export default function SettingsPage() {
                   {/* Current Password */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-medium text-[var(--color-text-primary)]">
+                      <label className="block text-xs font-medium text-[var(--text)]">
                         {t.settings.passwordSecurity.currentPassword}
                       </label>
                       <button
@@ -1793,7 +1793,7 @@ export default function SettingsPage() {
                           setForgotEmailError("");
                           setResetSentSuccess(false);
                         }}
-                        className="text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 font-medium hover:underline cursor-pointer"
+                        className="text-xs text-[var(--secondary-ink)] font-medium hover:underline cursor-pointer"
                       >
                         {t.settings.passwordSecurity.forgotPassword || "Forgot Password?"}
                       </button>
@@ -1804,16 +1804,16 @@ export default function SettingsPage() {
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
                         placeholder="Enter current password"
-                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border ${
+                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.current
-                            ? "border-red-500 focus:border-red-500 ring-1 ring-red-500/20"
-                            : "border-[var(--color-border-subtle)] focus:border-blue-500"
-                        } text-[var(--color-text-primary)] focus:outline-none transition-colors min-h-[44px]`}
+                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                        } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         aria-label={showCurrentPassword ? t.settings.passwordSecurity.hide : t.settings.passwordSecurity.show}
                       >
                         {showCurrentPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -1821,7 +1821,7 @@ export default function SettingsPage() {
                     </div>
                     {passwordErrors.current && (
                       <div className="mt-1.5 flex items-center justify-between gap-2">
-                        <p className="text-xs text-red-500 dark:text-red-400 font-medium" style={{ color: '#EF4444' }}>
+                        <p className="text-xs text-[var(--danger)] font-medium">
                           {passwordErrors.current}
                         </p>
                         <button
@@ -1832,7 +1832,7 @@ export default function SettingsPage() {
                             setForgotEmailError("");
                             setResetSentSuccess(false);
                           }}
-                          className="text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 font-medium hover:underline cursor-pointer shrink-0"
+                          className="text-xs text-[var(--secondary-ink)] font-medium hover:underline cursor-pointer shrink-0"
                         >
                           {t.settings.passwordSecurity.forgotPassword || "Forgot Password?"}
                         </button>
@@ -1842,7 +1842,7 @@ export default function SettingsPage() {
 
                   {/* New Password */}
                   <div>
-                    <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                       {t.settings.passwordSecurity.newPassword}
                     </label>
                     <div className="relative">
@@ -1851,23 +1851,23 @@ export default function SettingsPage() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Enter new password (min. 6 characters)"
-                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border ${
+                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.new
-                            ? "border-red-500 focus:border-red-500 ring-1 ring-red-500/20"
-                            : "border-[var(--color-border-subtle)] focus:border-blue-500"
-                        } text-[var(--color-text-primary)] focus:outline-none transition-colors min-h-[44px]`}
+                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                        } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         aria-label={showNewPassword ? t.settings.passwordSecurity.hide : t.settings.passwordSecurity.show}
                       >
                         {showNewPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
                     {passwordErrors.new && (
-                      <p className="text-xs text-red-500 dark:text-red-400 font-medium mt-1.5" style={{ color: '#EF4444' }}>
+                      <p className="text-xs text-[var(--danger)] font-medium mt-1.5">
                         {passwordErrors.new}
                       </p>
                     )}
@@ -1875,7 +1875,7 @@ export default function SettingsPage() {
 
                   {/* Confirm Password */}
                   <div>
-                    <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                       {t.settings.passwordSecurity.confirmNewPassword}
                     </label>
                     <div className="relative">
@@ -1884,23 +1884,23 @@ export default function SettingsPage() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-enter new password"
-                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border ${
+                        className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.confirm
-                            ? "border-red-500 focus:border-red-500 ring-1 ring-red-500/20"
-                            : "border-[var(--color-border-subtle)] focus:border-blue-500"
-                        } text-[var(--color-text-primary)] focus:outline-none transition-colors min-h-[44px]`}
+                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                        } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         aria-label={showConfirmPassword ? t.settings.passwordSecurity.hide : t.settings.passwordSecurity.show}
                       >
                         {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
                     {passwordErrors.confirm && (
-                      <p className="text-xs text-red-500 dark:text-red-400 font-medium mt-1.5" style={{ color: '#EF4444' }}>
+                      <p className="text-xs text-[var(--danger)] font-medium mt-1.5">
                         {passwordErrors.confirm}
                       </p>
                     )}
@@ -1910,7 +1910,7 @@ export default function SettingsPage() {
                     <button
                       type="submit"
                       disabled={isChangingPassword}
-                      className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-sm shadow-blue-500/20 transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
+                      className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer disabled:opacity-50 min-h-[44px]"
                     >
                       {isChangingPassword ? t.settings.passwordSecurity.changing : t.settings.passwordSecurity.changePassword}
                     </button>
@@ -1931,17 +1931,17 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             {/* Header with Central Master Toggle Switch */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--color-border-subtle)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[var(--border)]">
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+                <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)] tracking-tight">
                   {t.settings.notifications.title}
                 </h1>
-                <p className="text-xs sm:text-sm text-[var(--color-text-secondary)] mt-1">
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
                   {t.settings.notifications.desc}
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0 self-end sm:self-center">
-                <span className="text-xs font-medium text-[var(--color-text-secondary)]">
+                <span className="text-xs font-medium text-[var(--text-muted)]">
                   {t.settings.notifications.pushMaster}
                 </span>
                 <Toggle
@@ -1954,21 +1954,21 @@ export default function SettingsPage() {
 
             {/* Permission Blocked Banner if denied */}
             {isBlocked && (
-              <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              <div className="rounded-xl border border-[var(--warning)]/25 bg-[var(--warning)]/10 p-4 text-xs text-[var(--warning)] leading-relaxed">
                 <span className="font-semibold">{t.settings.notifications.permissionBlockedTitle}: </span>
                 {t.settings.notifications.permissionBlockedDesc}
               </div>
             )}
 
             {/* Sub-notification Toggles List */}
-            <div className="divide-y divide-[var(--color-border-subtle)]">
+            <div className="divide-y divide-[var(--border)]">
               {/* Notification Sound Toggle */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)] flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2">
                     <span>{t.settings.notifications.sound || (state.lang === "bn" ? "নোটিফিকেশন সাউন্ড" : "Notification Sound")}</span>
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.soundDesc || (state.lang === "bn" ? "রিমাইন্ডার বা অ্যালার্ট আসলে মিষ্টি সুর বা শব্দ বাজান।" : "Play an audio chime when a reminder or alert arrives.")}
                   </p>
                 </div>
@@ -1983,10 +1983,10 @@ export default function SettingsPage() {
               {/* Task Reminders */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.taskReminders}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.taskRemindersDesc}
                   </p>
                 </div>
@@ -2001,10 +2001,10 @@ export default function SettingsPage() {
               {/* Focus Session Reminders */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.focusSessionReminders}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.focusSessionRemindersDesc}
                   </p>
                 </div>
@@ -2019,10 +2019,10 @@ export default function SettingsPage() {
               {/* Daily Morning Plan */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.dailyMorningPlan || (state.lang === "bn" ? "আজকের সকালের প্ল্যান" : "Daily Morning Plan")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.dailyMorningPlanDesc || (state.lang === "bn" ? "প্রতিদিন সকালে দিনের লক্ষ্য ও প্ল্যান সাজানোর রিমাইন্ডার পান।" : "Receive a morning reminder to plan and structure your daily goals.")}
                   </p>
                 </div>
@@ -2037,10 +2037,10 @@ export default function SettingsPage() {
               {/* Time Log / Skill Reminders */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.skillReminders || (state.lang === "bn" ? "টাইম লগ ও স্কিল চর্চা" : "Time Log & Skill Practice")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.skillRemindersDesc || (state.lang === "bn" ? "প্রতিদিনের বিষয়ভিত্তিক পড়ার ও স্কিল চর্চার রিমাইন্ডার।" : "Timely check-ins for your subject learning and skill tracking.")}
                   </p>
                 </div>
@@ -2055,10 +2055,10 @@ export default function SettingsPage() {
               {/* My Diary & Reflections */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.diaryReminder || (state.lang === "bn" ? "ডায়েরি ও ভাবনা প্রকাশ" : "My Diary & Reflections")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.diaryReminderDesc || (state.lang === "bn" ? "প্রতি ১-২ দিন পর পর নিজের ভাবনা ও ডায়েরি লেখার তাগিদ।" : "Reflect and write in your Diary or Mind Space every 1-2 days.")}
                   </p>
                 </div>
@@ -2073,10 +2073,10 @@ export default function SettingsPage() {
               {/* Glory AI & Inactivity Companion */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.aiCompanion || (state.lang === "bn" ? "গ্লোরি এআই ও রি-এনগেজমেন্ট" : "Glory AI & Inactivity Check-in")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.aiCompanionDesc || (state.lang === "bn" ? "সারাদিন নিষ্ক্রিয় থাকলে ফোকাস ধরে রাখতে বা গ্লোরি এআই-এর সাথে কথা বলার বার্তা।" : "Helpful check-in to chat with Glory AI or resume focus after a day of inactivity.")}
                   </p>
                 </div>
@@ -2091,10 +2091,10 @@ export default function SettingsPage() {
               {/* Inactivity Companion */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.inactivityReminders || (state.lang === "bn" ? "নিষ্ক্রিয়তার সঙ্গী তাগিদ" : "Inactivity Companion")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.inactivityRemindersDesc || (state.lang === "bn" ? "অনেকক্ষণ বিরতি থাকলে কাজে ফিরে আসার বন্ধুত্বপূর্ণ তাগিদ।" : "Friendly nudge to return to your goals after extended idle time.")}
                   </p>
                 </div>
@@ -2109,10 +2109,10 @@ export default function SettingsPage() {
               {/* Streaks & Achievements */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.motivationalNotifications || (state.lang === "bn" ? "ধারাবাহিকতা ও অর্জন" : "Streaks & Achievements")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.motivationalNotificationsDesc || (state.lang === "bn" ? "স্ট্রিক ও নতুন অর্জনের মোটিভেশনাল নোটিফিকেশন।" : "Motivational celebrations for habit streaks and completed milestones.")}
                   </p>
                 </div>
@@ -2127,10 +2127,10 @@ export default function SettingsPage() {
               {/* Daily Progress Reminders */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.dailyProgressReminders}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.dailyProgressRemindersDesc}
                   </p>
                 </div>
@@ -2145,10 +2145,10 @@ export default function SettingsPage() {
               {/* Quiet Hours */}
               <div className="p-5 sm:p-6 flex items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.quietHours || (state.lang === "bn" ? "কোয়াইট আওয়ারস (১০:০০ PM - ৭:০০ AM)" : "Quiet Hours (10:00 PM – 7:00 AM)")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.quietHoursDesc || (state.lang === "bn" ? "এই সময়ে অর্ব ঘুমাবে, শুধু জরুরি অ্যালার্ট ছাড়া অন্য রিমাইন্ডার বন্ধ থাকবে।" : "Orb sleeps during this window, silencing non-urgent alerts.")}
                   </p>
                 </div>
@@ -2163,14 +2163,14 @@ export default function SettingsPage() {
               {/* Orb Reactions Mode */}
               <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className={notifMasterEnabled ? "" : "opacity-40"}>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.notifications.orbReactions || (state.lang === "bn" ? "অর্ব রিঅ্যাকশন মোড" : "Orb Reactions Mode")}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] mt-0.5">
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">
                     {t.settings.notifications.orbReactionsDesc || (state.lang === "bn" ? "নোটিফিকেশনে ৩ডি অর্বের অভিব্যক্তি ও অ্যানিমেশন নিয়ন্ত্রণ করুন।" : "Choose interactive 3D orb expression animations in notifications.")}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)] shrink-0">
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--primary-soft)] shrink-0">
                   {(["on", "reduced_motion", "off"] as const).map((mode) => (
                     <button
                       key={mode}
@@ -2179,8 +2179,8 @@ export default function SettingsPage() {
                       onClick={() => handleSubNotificationToggle("orbReactionsMode", mode)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                         orbReactionsMode === mode
-                          ? "bg-blue-600 text-white shadow-none"
-                          : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)]"
+                          ? "bg-[var(--primary)] text-[var(--on-primary)] shadow-none"
+                          : "bg-transparent text-[var(--text)]"
                       }`}
                     >
                       {mode === "on"
@@ -2204,10 +2204,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.preferences.languageTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.preferences.languageDesc}
               </p>
             </div>
@@ -2219,8 +2219,8 @@ export default function SettingsPage() {
                 onClick={() => handleLanguageChange("en")}
                 className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "en"
-                    ? "border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]"
+                    ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <span className="text-sm font-medium">{t.settings.preferences.langEn}</span>
@@ -2233,8 +2233,8 @@ export default function SettingsPage() {
                 onClick={() => handleLanguageChange("bn")}
                 className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "bn"
-                    ? "border-blue-500 bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-primary)] hover:border-[var(--color-border-strong)]"
+                    ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <span className="text-sm font-medium">{t.settings.preferences.langBn}</span>
@@ -2257,10 +2257,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.preferences.themeTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.preferences.themeDesc}
               </p>
             </div>
@@ -2272,26 +2272,26 @@ export default function SettingsPage() {
                 onClick={(e) => handleThemeChange("dark", e)}
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isDark
-                    ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] hover:border-[var(--color-border-strong)]"
+                    ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.preferences.dark}
                   </span>
                   {isDark && (
-                    <span className="p-1 rounded-full bg-blue-600 text-white">
+                    <span className="p-1 rounded-full bg-[var(--primary)] text-[var(--on-primary)]">
                       <Check size={12} />
                     </span>
                   )}
                 </div>
-                <div className="h-16 rounded-lg bg-[#0D1426] border border-blue-900/40 p-2.5 flex flex-col justify-between">
+                <div className="h-16 rounded-lg bg-[#0A0E1A] border border-[#1F2937] p-2.5 flex flex-col justify-between">
                   <div className="flex gap-1.5">
-                    <div className="w-8 h-2 rounded bg-blue-500/30" />
-                    <div className="w-12 h-2 rounded bg-white/10" />
+                    <div className="w-8 h-2 rounded bg-[#3A67B0]" />
+                    <div className="w-12 h-2 rounded bg-[#1B2A44]" />
                   </div>
-                  <div className="w-20 h-2 rounded bg-white/5" />
+                  <div className="w-20 h-2 rounded bg-[#111827]" />
                 </div>
               </button>
 
@@ -2301,26 +2301,26 @@ export default function SettingsPage() {
                 onClick={(e) => handleThemeChange("light", e)}
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isLight
-                    ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] hover:border-[var(--color-border-strong)]"
+                    ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.preferences.light}
                   </span>
                   {isLight && (
-                    <span className="p-1 rounded-full bg-blue-600 text-white">
+                    <span className="p-1 rounded-full bg-[var(--primary)] text-[var(--on-primary)]">
                       <Check size={12} />
                     </span>
                   )}
                 </div>
-                <div className="h-16 rounded-lg bg-white border border-[#E2E8F0] p-2.5 flex flex-col justify-between">
+                <div className="h-16 rounded-lg bg-[#F3F6FB] border border-[#DCE5F0] p-2.5 flex flex-col justify-between">
                   <div className="flex gap-1.5">
-                    <div className="w-8 h-2 rounded bg-blue-500/30" />
-                    <div className="w-12 h-2 rounded bg-black/10" />
+                    <div className="w-8 h-2 rounded bg-[#223A5E]" />
+                    <div className="w-12 h-2 rounded bg-[#D2E0F2]" />
                   </div>
-                  <div className="w-20 h-2 rounded bg-black/5" />
+                  <div className="w-20 h-2 rounded bg-[#FFFFFF]" />
                 </div>
               </button>
 
@@ -2330,28 +2330,28 @@ export default function SettingsPage() {
                 onClick={(e) => handleThemeChange("system", e)}
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isSystem
-                    ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500"
-                    : "border-[var(--color-border-subtle)] bg-[var(--color-surface-elevated)] hover:border-[var(--color-border-strong)]"
+                    ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <span className="text-sm font-semibold text-[var(--text)]">
                     {t.settings.preferences.system}
                   </span>
                   {isSystem && (
-                    <span className="p-1 rounded-full bg-blue-600 text-white">
+                    <span className="p-1 rounded-full bg-[var(--primary)] text-[var(--on-primary)]">
                       <Check size={12} />
                     </span>
                   )}
                 </div>
-                <div className="h-16 rounded-lg overflow-hidden border border-[var(--color-border-subtle)] flex">
-                  <div className="w-1/2 h-full bg-[#0D1426] p-2 flex flex-col justify-between border-r border-white/10">
-                    <div className="w-6 h-1.5 rounded bg-blue-500/40" />
-                    <div className="w-10 h-1.5 rounded bg-white/10" />
+                <div className="h-16 rounded-lg overflow-hidden border border-[var(--border)] flex">
+                  <div className="w-1/2 h-full bg-[#0A0E1A] p-2 flex flex-col justify-between border-r border-[#1F2937]">
+                    <div className="w-6 h-1.5 rounded bg-[#3A67B0]" />
+                    <div className="w-10 h-1.5 rounded bg-[#1B2A44]" />
                   </div>
-                  <div className="w-1/2 h-full bg-white p-2 flex flex-col justify-between">
-                    <div className="w-6 h-1.5 rounded bg-blue-500/40" />
-                    <div className="w-10 h-1.5 rounded bg-black/10" />
+                  <div className="w-1/2 h-full bg-[#FFFFFF] p-2 flex flex-col justify-between">
+                    <div className="w-6 h-1.5 rounded bg-[#223A5E]" />
+                    <div className="w-10 h-1.5 rounded bg-[#D2E0F2]" />
                   </div>
                 </div>
               </button>
@@ -2386,41 +2386,41 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.about.title}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.about.tagline}
               </p>
             </div>
 
-            <div className="space-y-6 divide-y divide-[var(--color-border-subtle)] pt-2">
+            <div className="space-y-6 divide-y divide-[var(--border)] pt-2">
               {/* What is Focentia */}
               <div>
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {t.settings.about.whatIsTitle}
                 </h3>
-                <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   {t.settings.about.whatIsContent}
                 </p>
               </div>
 
               {/* Our Purpose */}
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {t.settings.about.purposeTitle}
                 </h3>
-                <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                   {t.settings.about.purposeContent}
                 </p>
               </div>
 
               {/* Core Features */}
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-3">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-3">
                   {t.settings.about.coreFeaturesTitle}
                 </h3>
-                <ul className="space-y-2 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <ul className="space-y-2 text-xs text-[var(--text-muted)] leading-relaxed">
                   <li>• {t.settings.about.features.dashboard}</li>
                   <li>• {t.settings.about.features.planner}</li>
                   <li>• {t.settings.about.features.focus}</li>
@@ -2434,7 +2434,7 @@ export default function SettingsPage() {
 
               {/* Version Information & Manual OTA Update Check */}
               <div className="pt-6 space-y-3">
-                <div className="text-xs text-[var(--color-text-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs text-[var(--text-muted)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span>{APP_NAME} {t.settings.about.version} {installedVersion || APP_VERSION}</span>
                   <span>(c) {COPYRIGHT_YEAR} {APP_NAME}. {t.settings.about.copyright}</span>
                 </div>
@@ -2466,15 +2466,15 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.gettingStartedTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.desc}
               </p>
             </div>
 
-            <div className="pt-2 leading-relaxed text-sm text-[var(--color-text-primary)] max-w-2xl">
+            <div className="pt-2 leading-relaxed text-sm text-[var(--text)] max-w-2xl">
               <p>{t.settings.support.gettingStartedContent}</p>
             </div>
           </div>
@@ -2488,15 +2488,15 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.faqTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.desc}
               </p>
             </div>
 
-            <div className="divide-y divide-[var(--color-border-subtle)] pt-2">
+            <div className="divide-y divide-[var(--border)] pt-2">
               {t.settings.support.faqs.map((faq, idx) => {
                 const isExpanded = expandedFaqIndex === idx;
                 return (
@@ -2507,18 +2507,18 @@ export default function SettingsPage() {
                       className="w-full flex items-center justify-between text-left gap-4 cursor-pointer"
                       aria-expanded={isExpanded}
                     >
-                      <span className="text-sm font-medium text-[var(--color-text-primary)]">
+                      <span className="text-sm font-medium text-[var(--text)]">
                         {faq.q}
                       </span>
                       <ChevronDown
                         size={16}
-                        className={`text-[var(--color-text-muted)] shrink-0 transition-transform duration-200 ${
+                        className={`text-[var(--text-muted)] shrink-0 transition-transform duration-200 ${
                           isExpanded ? "rotate-180" : ""
                         }`}
                       />
                     </button>
                     {isExpanded && (
-                      <p className="text-xs text-[var(--color-text-secondary)] mt-3 leading-relaxed">
+                      <p className="text-xs text-[var(--text-muted)] mt-3 leading-relaxed">
                         {faq.a}
                       </p>
                     )}
@@ -2549,17 +2549,17 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.featureGuidesTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.desc}
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
               {/* Guides Selector Tabs */}
-              <div className="space-y-1 divide-y divide-[var(--color-border-subtle)] md:divide-y-0">
+              <div className="space-y-1 divide-y divide-[var(--border)] md:divide-y-0">
                 {guides.map((g) => {
                   const isActive = activeGuideTab === g.key;
                   return (
@@ -2569,8 +2569,8 @@ export default function SettingsPage() {
                       onClick={() => setActiveGuideTab(g.key)}
                       className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer min-h-[44px] flex items-center justify-between ${
                         isActive
-                          ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold"
-                          : "text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)]"
+                          ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
+                          : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                       }`}
                     >
                       <span>{g.title}</span>
@@ -2581,11 +2581,11 @@ export default function SettingsPage() {
               </div>
 
               {/* Guide Content Display */}
-              <div className="md:col-span-2 space-y-3 pt-1 md:pl-6 md:border-l md:border-[var(--color-border-subtle)]">
-                <h3 className="text-lg font-bold text-[var(--color-text-primary)] mb-3">
+              <div className="md:col-span-2 space-y-3 pt-1 md:pl-6 md:border-l md:border-[var(--border)]">
+                <h3 className="text-lg font-bold text-[var(--text)] mb-3">
                   {selectedGuide.title}
                 </h3>
-                <p className="text-sm text-[var(--color-text-secondary)] leading-relaxed">
+                <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                   {selectedGuide.desc}
                 </p>
               </div>
@@ -2601,10 +2601,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.reportProblemTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.reportDesc}
               </p>
             </div>
@@ -2613,7 +2613,7 @@ export default function SettingsPage() {
               <form onSubmit={handleSubmitReport} className="space-y-4 max-w-xl">
                 {/* Category */}
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                     {t.settings.support.reportCategory}
                   </label>
                   <FocusForgeSelect
@@ -2631,8 +2631,8 @@ export default function SettingsPage() {
 
                 {/* Title */}
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                    {t.settings.support.reportTitle} <span className="text-blue-500">*</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                    {t.settings.support.reportTitle} <span className="text-[var(--secondary-ink)]">*</span>
                   </label>
                   <input
                     type="text"
@@ -2640,17 +2640,17 @@ export default function SettingsPage() {
                     value={reportTitle}
                     onChange={(e) => setReportTitle(e.target.value)}
                     placeholder={t.settings.support.reportTitlePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
                   />
                   {reportErrors.title && (
-                    <p className="text-xs text-red-500 mt-1">{reportErrors.title}</p>
+                    <p className="text-xs text-[var(--danger)] mt-1">{reportErrors.title}</p>
                   )}
                 </div>
 
                 {/* Description */}
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                    {t.settings.support.reportDetails} <span className="text-blue-500">*</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                    {t.settings.support.reportDetails} <span className="text-[var(--secondary-ink)]">*</span>
                   </label>
                   <textarea
                     rows={4}
@@ -2658,16 +2658,16 @@ export default function SettingsPage() {
                     value={reportDesc}
                     onChange={(e) => setReportDesc(e.target.value)}
                     placeholder={t.settings.support.reportDetailsPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
                   />
                   {reportErrors.desc && (
-                    <p className="text-xs text-red-500 mt-1">{reportErrors.desc}</p>
+                    <p className="text-xs text-[var(--danger)] mt-1">{reportErrors.desc}</p>
                   )}
                 </div>
 
                 {/* Screenshot Upload (Optional) */}
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                     {t.settings.support.screenshotOptional}
                   </label>
                   <input
@@ -2678,14 +2678,14 @@ export default function SettingsPage() {
                     className="hidden"
                   />
                   {reportScreenshot ? (
-                    <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border-subtle)]">
-                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                    <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
+                      <span className="text-xs text-[var(--success)] font-medium">
                         {t.settings.support.screenshotAttached}
                       </span>
                       <button
                         type="button"
                         onClick={() => setReportScreenshot(null)}
-                        className="text-xs text-red-500 hover:underline cursor-pointer"
+                        className="text-xs text-[var(--danger)] hover:underline cursor-pointer"
                       >
                         {t.settings.support.removeScreenshot}
                       </button>
@@ -2694,7 +2694,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       onClick={() => reportFileInputRef.current?.click()}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-colors cursor-pointer min-h-[44px]"
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer min-h-[44px]"
                     >
                       <Upload size={14} />
                       <span>{t.settings.support.uploadScreenshot}</span>
@@ -2706,7 +2706,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingReport}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingReport ? t.settings.support.submitting : t.settings.support.submitReport}
                   </button>
@@ -2724,24 +2724,24 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.contactSupportTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.contactDesc}
               </p>
             </div>
 
             <div className="space-y-6 max-w-xl pt-2">
-              <div className="text-xs text-[var(--color-text-secondary)]">
-                <span className="font-medium text-[var(--color-text-primary)]">{t.settings.support.supportEmailText} </span>
-                <span className="font-mono text-blue-600 dark:text-blue-400">{SUPPORT_EMAIL}</span>
+              <div className="text-xs text-[var(--text-muted)]">
+                <span className="font-medium text-[var(--text)]">{t.settings.support.supportEmailText} </span>
+                <span className="font-mono text-[var(--secondary-ink)]">{SUPPORT_EMAIL}</span>
               </div>
 
               <form onSubmit={handleSubmitContact} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                       {t.settings.support.contactName}
                     </label>
                     <input
@@ -2749,13 +2749,13 @@ export default function SettingsPage() {
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
                       placeholder="Your name"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors min-h-[44px]"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                      {t.settings.support.contactEmail} <span className="text-blue-500">*</span>
+                    <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                      {t.settings.support.contactEmail} <span className="text-[var(--secondary-ink)]">*</span>
                     </label>
                     <input
                       type="email"
@@ -2763,17 +2763,17 @@ export default function SettingsPage() {
                       value={contactEmail}
                       onChange={(e) => setContactEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors min-h-[44px]"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
                     />
                     {contactErrors.email && (
-                      <p className="text-xs text-red-500 mt-1">{contactErrors.email}</p>
+                      <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.email}</p>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                    {t.settings.support.contactSubject} <span className="text-blue-500">*</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                    {t.settings.support.contactSubject} <span className="text-[var(--secondary-ink)]">*</span>
                   </label>
                   <input
                     type="text"
@@ -2781,16 +2781,16 @@ export default function SettingsPage() {
                     value={contactSubject}
                     onChange={(e) => setContactSubject(e.target.value)}
                     placeholder={t.settings.support.contactSubjectPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
                   />
                   {contactErrors.subject && (
-                    <p className="text-xs text-red-500 mt-1">{contactErrors.subject}</p>
+                    <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.subject}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                    {t.settings.support.contactMessage} <span className="text-blue-500">*</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                    {t.settings.support.contactMessage} <span className="text-[var(--secondary-ink)]">*</span>
                   </label>
                   <textarea
                     rows={4}
@@ -2798,14 +2798,14 @@ export default function SettingsPage() {
                     value={contactMessage}
                     onChange={(e) => setContactMessage(e.target.value)}
                     placeholder={t.settings.support.contactMessagePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
                   />
                   {contactErrors.message && (
-                    <p className="text-xs text-red-500 mt-1">{contactErrors.message}</p>
+                    <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.message}</p>
                   )}
                 </div>
 
-                <p className="text-xs text-[var(--color-text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {t.settings.support.contactNotice}
                 </p>
 
@@ -2813,7 +2813,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingContact}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingContact ? t.settings.support.sending : t.settings.support.sendMessage}
                   </button>
@@ -2831,10 +2831,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.support.feedbackTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.support.feedbackDesc}
               </p>
             </div>
@@ -2842,7 +2842,7 @@ export default function SettingsPage() {
             <div className="pt-2">
               <form onSubmit={handleSubmitFeedback} className="space-y-4 max-w-xl">
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
                     {t.settings.support.feedbackType}
                   </label>
                   <FocusForgeSelect
@@ -2858,8 +2858,8 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-[var(--color-text-primary)] mb-1.5">
-                    {t.settings.support.feedbackMessage} <span className="text-blue-500">*</span>
+                  <label className="block text-xs font-medium text-[var(--text)] mb-1.5">
+                    {t.settings.support.feedbackMessage} <span className="text-[var(--secondary-ink)]">*</span>
                   </label>
                   <textarea
                     rows={4}
@@ -2867,14 +2867,14 @@ export default function SettingsPage() {
                     value={feedbackMessage}
                     onChange={(e) => setFeedbackMessage(e.target.value)}
                     placeholder={t.settings.support.feedbackMessagePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
                   />
                   {feedbackError && (
-                    <p className="text-xs text-red-500 mt-1">{feedbackError}</p>
+                    <p className="text-xs text-[var(--danger)] mt-1">{feedbackError}</p>
                   )}
                 </div>
 
-                <p className="text-xs text-[var(--color-text-muted)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {t.settings.support.feedbackNotice}
                 </p>
 
@@ -2882,7 +2882,7 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isSubmittingFeedback}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm cursor-pointer disabled:opacity-50 min-h-[44px]"
                   >
                     {isSubmittingFeedback ? t.settings.support.submitting : t.settings.support.submitFeedback}
                   </button>
@@ -2917,10 +2917,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6 max-w-2xl">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {isBn ? "ডিভাইস ক্লাউড সিঙ্ক" : "Device Cloud Sync"}
               </h1>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 {isBn 
                   ? "সকল ডিভাইসে আপনার তথ্য স্বয়ংক্রিয়ভাবে সিঙ্ক ও সুরক্ষিত থাকে।" 
                   : "Your data is automatically backed up and synced across all your devices."}
@@ -2928,34 +2928,34 @@ export default function SettingsPage() {
             </div>
 
             {/* Cloud Sync Status & Information */}
-            <div className="space-y-4 pb-6 border-b border-[var(--color-border-subtle)]">
+            <div className="space-y-4 pb-6 border-b border-[var(--border)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  <div className="p-2 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                     <Cloud className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    <h3 className="text-sm font-semibold text-[var(--text)]">
                       {isBn ? "স্বয়ংক্রিয় ক্লাউড সিঙ্ক" : "Automatic Cloud Sync"}
                     </h3>
-                    <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                       {isBn ? "সকল ডিভাইসে একই অ্যাকাউন্ট ব্যবহারের সুবিধা" : "Use your account on all your devices"}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--success)]/10 border border-[var(--success)]/20 text-[11px] font-medium text-[var(--success)]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
                   <span>{isBn ? "সিঙ্ক সক্রিয়" : "Sync Active"}</span>
                 </div>
               </div>
 
-              <div className="space-y-2 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+              <div className="space-y-2 text-xs text-[var(--text-muted)] leading-relaxed">
                 <p>
                   {isBn
                     ? "আপনার টাস্ক, নোট, ডায়েরি এবং রুটিনসহ সকল ডাটা আপনার অ্যাকাউন্টের সাথে স্বয়ংক্রিয়ভাবে সিঙ্ক হয়। আপনি যেকোনো ফোন, ট্যাবলেট বা কম্পিউটারে শুধু এই অ্যাকাউন্টে লগইন করলেই আপনার সব তথ্য সাথে সাথে পেয়ে যাবেন।"
                     : "All your tasks, notes, diary entries, and routines are automatically saved and synced to your account. Simply sign in with this same account on any phone, tablet, or computer to access all your data instantly."}
                 </p>
-                <p className="text-[11px] text-[var(--color-text-muted)]">
+                <p className="text-[11px] text-[var(--text-muted)]">
                   {isBn
                     ? "কোনো অতিরিক্ত পাসওয়ার্ড বা পিন সেটআপ করার প্রয়োজন নেই। সবকিছু সম্পূর্ণ স্বয়ংক্রিয়ভাবে ব্যাকগ্রাউন্ডে সংরক্ষিত ও সিঙ্ক হতে থাকবে।"
                     : "No extra passwords or PINs required. Everything syncs seamlessly in the background whenever you are connected."}
@@ -2967,10 +2967,10 @@ export default function SettingsPage() {
             <div className="space-y-4 pt-2">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "ম্যানুয়াল সিঙ্ক" : "Manual Synchronization"}
                   </h3>
-                  <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                     {isBn
                       ? "সাধারণত পরিবর্তন হলে স্বয়ংক্রিয়ভাবে সিঙ্ক হয়। আপনি চাইলে এখনই জোরপূর্বক সিঙ্ক করতে পারেন।"
                       : "Sync happens automatically on changes. You can also trigger an immediate full sync."}
@@ -2980,7 +2980,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleTriggerSyncNow}
                   disabled={isSyncingNow}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#1E3E7B] hover:bg-[#28539E] transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw size={13} className={isSyncingNow ? "animate-spin" : ""} />
                   <span>{isSyncingNow ? (isBn ? "সিঙ্ক হচ্ছে..." : "Syncing...") : (isBn ? "এখনই সিঙ্ক করুন" : "Sync Now")}</span>
@@ -2988,7 +2988,7 @@ export default function SettingsPage() {
               </div>
 
               {syncResultNote && (
-                <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300">
+                <div className="p-3 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] text-xs text-[var(--secondary-ink)]">
                   {syncResultNote}
                 </div>
               )}
@@ -3009,10 +3009,10 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {isBn ? "এআই প্রাইভেসি ও ইমপ্রুভমেন্ট" : "AI Privacy & Improvement"}
               </h1>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 {isBn 
                   ? "Glory AI কীভাবে আপনার ডেটা পরিচালনা করে এবং আপনার গোপনীয়তা রক্ষা করে তা নিয়ন্ত্রণ করুন" 
                   : "Control how Glory AI handles your data and personalizes interactions"}
@@ -3021,15 +3021,15 @@ export default function SettingsPage() {
 
             <div className="space-y-6 max-w-2xl pt-2">
               {/* Allow AI Improvement Toggle */}
-              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--color-border-subtle)]">
+              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--border)]">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-blue-500" />
-                    <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    <Sparkles className="w-4 h-4 text-[var(--secondary-ink)]" />
+                    <h3 className="text-sm font-semibold text-[var(--text)]">
                       {isBn ? "এআই ইমপ্রুভমেন্ট ও লোকাল মেমোরি" : "Allow AI Improvement & Local Personalization"}
                     </h3>
                   </div>
-                  <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isBn
                       ? "চালু থাকলে AI আপনার কথা বলার পছন্দ ও কাজের ধরন শুধুমাত্র আপনার এই ডিভাইসে লোকালি মনে রাখে, যাতে পরবর্তীতে আরও উপযোগী উত্তর দিতে পারে। এটি চালু রাখা ডিফল্ট ও সুপারিশকৃত।"
                       : "When enabled, the AI securely learns non-sensitive preferences and workflow habits locally on this device to provide smarter, tailored assistance."}
@@ -3053,12 +3053,12 @@ export default function SettingsPage() {
               </div>
 
               {/* Study Pages AI Typed Version Consent (Revokable per Part 8) */}
-              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--color-border-subtle)]">
+              <div className="flex items-start justify-between gap-4 pb-6 border-b border-[var(--border)]">
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
                     {isBn ? "PDF টাইপড ভার্সন (AI) অনুমতি" : "PDF Typed Version (AI) Permission"}
                   </h3>
-                  <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
                     {isBn
                       ? "হাতের লেখার পৃষ্ঠা থেকে টাইপড ভার্সন বানাতে ছবি AI সার্ভিসে পাঠানোর অনুমতি। বন্ধ করলে পরের বার আবার অনুমতি চাইবে। আপনার আসল পৃষ্ঠাগুলো শুধু এই ডিভাইসেই সেভ থাকে।"
                       : "Allows sending a page photo to an AI service when you request a typed version. Turning this off revokes permission. Original pages stay stored locally on this device only."}
@@ -3089,10 +3089,10 @@ export default function SettingsPage() {
               </div>
 
               {/* Private Mode Notice */}
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-500/5 border border-blue-500/20 text-xs text-[var(--color-text-secondary)]">
-                <Lock className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-[var(--secondary-soft)] border border-[var(--border)] text-xs text-[var(--text-muted)]">
+                <Lock className="w-4 h-4 text-[var(--secondary-ink)] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-medium text-[var(--color-text-primary)]">
+                  <p className="font-medium text-[var(--text)]">
                     {isBn ? "পূর্ণ নিয়ন্ত্রণ ও কোনো বাধ্যতামূলক বাধা নেই" : "Full Control & Zero Feature Penalties"}
                   </p>
                   <p>
@@ -3104,10 +3104,10 @@ export default function SettingsPage() {
               </div>
 
               {/* Disappearing Messages Guide */}
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-rose-500/5 border border-rose-500/20 text-xs text-[var(--color-text-secondary)]">
-                <EyeOff className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-[var(--danger)]/5 border border-[var(--danger)]/20 text-xs text-[var(--text-muted)]">
+                <EyeOff className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
                 <div className="space-y-1">
-                  <p className="font-medium text-[var(--color-text-primary)]">
+                  <p className="font-medium text-[var(--text)]">
                     {isBn ? "ডিজঅ্যাপিয়ারিং বার্তা (Disappearing Messages)" : "Disappearing Message Mode"}
                   </p>
                   <p>
@@ -3121,17 +3121,17 @@ export default function SettingsPage() {
               {/* Clear Memory Button */}
               <div className="pt-2 flex items-center justify-between">
                 <div>
-                  <h4 className="text-xs font-semibold text-[var(--color-text-primary)]">
+                  <h4 className="text-xs font-semibold text-[var(--text)]">
                     {isBn ? "লোকাল এআই মেমোরি মুছুন" : "Clear AI Local Memory"}
                   </h4>
-                  <p className="text-[11px] text-[var(--color-text-muted)]">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     {isBn ? "ডিভাইসে সংরক্ষিত সকল ব্যক্তিগত এআই পছন্দ মুছে ফেলুন" : "Erase all learned preferences and corrections on this device"}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowClearMemoryConfirm(true)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-red-500 hover:text-white hover:bg-red-500/90 border border-red-500/30 transition-all shadow-sm cursor-pointer flex items-center"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] hover:text-[var(--on-primary)] hover:bg-[var(--danger)] border border-[var(--danger)]/30 transition-all cursor-pointer flex items-center"
                 >
                   <Trash2 size={13} className="mr-1.5" />
                   {isBn ? "মেমোরি মুছুন" : "Clear Memories"}
@@ -3179,19 +3179,19 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.privacy.privacyPolicyTitle}
               </h1>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 {t.settings.privacy.lastUpdated} {PRIVACY_POLICY_LAST_UPDATED}
               </p>
             </div>
 
-            <div className="pt-2 space-y-6 text-xs sm:text-sm text-[var(--color-text-secondary)] leading-relaxed max-w-3xl divide-y divide-[var(--color-border-subtle)]">
+            <div className="pt-2 space-y-6 text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-3xl divide-y divide-[var(--border)]">
               <p>{policy.intro}</p>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec1Title}
                 </h3>
                 <ul className="list-disc pl-5 space-y-1">
@@ -3202,56 +3202,56 @@ export default function SettingsPage() {
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec2Title}
                 </h3>
                 <p>{policy.sec2Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec3Title}
                 </h3>
                 <p>{policy.sec3Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec4Title}
                 </h3>
                 <p>{policy.sec4Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec5Title}
                 </h3>
                 <p>{policy.sec5Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec6Title}
                 </h3>
                 <p>{policy.sec6Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec7Title}
                 </h3>
                 <p>{policy.sec7Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec8Title}
                 </h3>
                 <p>{policy.sec8Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {policy.sec9Title}
                 </h3>
                 <p>{policy.sec9Text}</p>
@@ -3270,82 +3270,82 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6">
             <div>
-              <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+              <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                 {t.settings.privacy.termsOfServiceTitle}
               </h1>
-              <p className="text-xs text-[var(--color-text-muted)] mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 {t.settings.privacy.lastUpdated} {TERMS_OF_SERVICE_LAST_UPDATED}
               </p>
             </div>
 
-            <div className="pt-2 space-y-6 text-xs sm:text-sm text-[var(--color-text-secondary)] leading-relaxed max-w-3xl divide-y divide-[var(--color-border-subtle)]">
+            <div className="pt-2 space-y-6 text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-3xl divide-y divide-[var(--border)]">
               <p>{terms.intro}</p>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec1Title}
                 </h3>
                 <p>{terms.sec1Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec2Title}
                 </h3>
                 <p>{terms.sec2Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec3Title}
                 </h3>
                 <p>{terms.sec3Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec4Title}
                 </h3>
                 <p>{terms.sec4Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec5Title}
                 </h3>
                 <p>{terms.sec5Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec6Title}
                 </h3>
                 <p>{terms.sec6Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec7Title}
                 </h3>
                 <p>{terms.sec7Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec8Title}
                 </h3>
                 <p>{terms.sec8Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec9Title}
                 </h3>
                 <p>{terms.sec9Text}</p>
               </div>
 
               <div className="pt-6">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)] mb-2">
+                <h3 className="text-sm font-semibold text-[var(--text)] mb-2">
                   {terms.sec10Title}
                 </h3>
                 <p>{terms.sec10Text}</p>
@@ -3363,10 +3363,10 @@ export default function SettingsPage() {
           return (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-[var(--color-text-primary)] tracking-tight">
+                <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
                   {t.settings.privacy.deleteAccount.title}
                 </h1>
-                <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+                <p className="text-sm text-[var(--text-muted)] mt-1">
                   {t.settings.privacy.deleteAccount.desc}
                 </p>
               </div>
@@ -3381,21 +3381,21 @@ export default function SettingsPage() {
         return (
           <div className="space-y-6 max-w-2xl">
             <div>
-              <h1 className="text-2xl font-bold text-red-600 dark:text-red-400 tracking-tight flex items-center gap-2.5">
-                <AlertTriangle className="text-red-500 shrink-0" size={24} />
+              <h1 className="text-2xl font-bold text-[var(--danger)] tracking-tight flex items-center gap-2.5">
+                <AlertTriangle className="text-[var(--danger)] shrink-0" size={24} />
                 {t.settings.privacy.deleteAccount.modalTitle}
               </h1>
-              <p className="text-sm text-[var(--color-text-secondary)] mt-1">
+              <p className="text-sm text-[var(--text-muted)] mt-1">
                 {t.settings.privacy.deleteAccount.desc}
               </p>
             </div>
 
             <div className="space-y-6 pt-2 max-w-2xl">
-              <div className="space-y-2.5 pb-5 border-b border-[var(--color-border-subtle)]">
-                <h3 className="text-sm font-semibold text-red-600 dark:text-red-400">
+              <div className="space-y-2.5 pb-5 border-b border-[var(--border)]">
+                <h3 className="text-sm font-semibold text-[var(--danger)]">
                   {t.settings.privacy.deleteAccount.modalWarning}
                 </h3>
-                <ul className="list-disc pl-5 space-y-1.5 text-xs text-[var(--color-text-secondary)] leading-relaxed">
+                <ul className="list-disc pl-5 space-y-1.5 text-xs text-[var(--text-muted)] leading-relaxed">
                   {t.settings.privacy.deleteAccount.itemsList.map((item, i) => (
                     <li key={i}>{item}</li>
                   ))}
@@ -3404,7 +3404,7 @@ export default function SettingsPage() {
 
               {/* Option A vs Option B Deletion Scope Choice */}
               <div className="space-y-3 pt-1">
-                <label className="block text-xs font-semibold text-[var(--color-text-primary)]">
+                <label className="block text-xs font-semibold text-[var(--text)]">
                   {state?.lang === "bn" ? "ডিলিট অপশন সিলেক্ট করুন:" : "Select Deletion Scope:"}
                 </label>
                 <div className="grid grid-cols-1 gap-2.5">
@@ -3413,8 +3413,8 @@ export default function SettingsPage() {
                     onClick={() => setDeleteScope("full_wipe")}
                     className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
                       deleteScope === "full_wipe"
-                        ? "border-red-500 bg-red-500/10 text-[var(--color-text-primary)]"
-                        : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] opacity-80"
+                        ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--text)]"
+                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] opacity-80"
                     }`}
                   >
                     <input
@@ -3425,10 +3425,10 @@ export default function SettingsPage() {
                       className="mt-0.5 accent-red-600 cursor-pointer"
                     />
                     <div>
-                      <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                      <p className="text-xs font-semibold text-[var(--text)]">
                         {state?.lang === "bn" ? "অপশন বি: সম্পূর্ণ ডেটা মুছে ফেলুন (Full Wipe Everywhere)" : "Option B: Full Wipe (Cloud & Local Device)"}
                       </p>
-                      <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                         {state?.lang === "bn"
                           ? "সার্ভার ও সিঙ্ক রেকর্ড থেকে অ্যাকাউন্ট মোছার পাশাপাশি এই ডিভাইসের সমস্ত লোকাল ডেটা স্থায়ীভাবে মুছে দেওয়া হবে।"
                           : "Permanently deletes your cloud account, remote sync records, and completely wipes all local data from this device."}
@@ -3441,8 +3441,8 @@ export default function SettingsPage() {
                     onClick={() => setDeleteScope("keep_local")}
                     className={`flex items-start gap-3 p-3 rounded-xl border text-left transition-all ${
                       deleteScope === "keep_local"
-                        ? "border-amber-500 bg-amber-500/10 text-[var(--color-text-primary)]"
-                        : "border-[var(--color-border-subtle)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] opacity-80"
+                        ? "border-[var(--warning)] bg-[var(--warning)]/10 text-[var(--text)]"
+                        : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] opacity-80"
                     }`}
                   >
                     <input
@@ -3453,10 +3453,10 @@ export default function SettingsPage() {
                       className="mt-0.5 accent-amber-600 cursor-pointer"
                     />
                     <div>
-                      <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                      <p className="text-xs font-semibold text-[var(--text)]">
                         {state?.lang === "bn" ? "অপশন এ: শুধু ক্লাউড মুছুন, লোকাল ডেটা রাখুন (Keep Local Data)" : "Option A: Delete Cloud Account Only (Keep Local Data)"}
                       </p>
-                      <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
+                      <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
                         {state?.lang === "bn"
                           ? "সার্ভার ও সিঙ্ক রেকর্ড থেকে অ্যাকাউন্ট পুরোপুরি মুছে যাবে, কিন্তু এই ডিভাইসে আপনার বর্তমান নোট ও টাস্ক সুরক্ষিত থাকবে।"
                           : "Deletes your account and sync data from the cloud, but preserves your current notes, tasks, and history locally on this device."}
@@ -3466,9 +3466,9 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-4">
+              <div className="border-t border-[var(--border)] pt-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1.5">
+                  <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                     {t.settings.privacy.deleteAccount.typePrompt}
                   </label>
                   <input
@@ -3479,13 +3479,13 @@ export default function SettingsPage() {
                       if (deleteError) setDeleteError("");
                     }}
                     placeholder="DELETE"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] font-mono uppercase focus:outline-none focus:border-red-500 transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] font-mono uppercase focus:outline-none focus:border-[var(--danger)] transition-colors min-h-[44px]"
                   />
                 </div>
 
                 {!isGoogleUser ? (
                   <div>
-                    <label className="block text-xs font-semibold text-[var(--color-text-primary)] mb-1.5">
+                    <label className="block text-xs font-semibold text-[var(--text)] mb-1.5">
                       {t.settings.privacy.deleteAccount.passwordPrompt}
                     </label>
                     <div className="relative">
@@ -3496,12 +3496,12 @@ export default function SettingsPage() {
                           setDeletePassword(e.target.value);
                           if (deleteError) setDeleteError("");
                         }}
-                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl text-sm bg-[var(--color-surface)] border border-[var(--color-border-subtle)] text-[var(--color-text-primary)] focus:outline-none focus:border-red-500 transition-colors min-h-[44px]"
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none focus:border-[var(--danger)] transition-colors min-h-[44px]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowDeletePassword(!showDeletePassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer"
                         aria-label="Toggle password visibility"
                       >
                         {showDeletePassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -3509,13 +3509,13 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--color-text-muted)]">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {t.settings.privacy.deleteAccount.googlePrompt}
                   </p>
                 )}
 
                 {deleteError && (
-                  <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-500 font-medium">
+                  <div className="p-3 rounded-xl bg-[var(--danger)]/10 border border-[var(--danger)]/30 text-xs text-[var(--danger)] font-medium">
                     {deleteError}
                   </div>
                 )}
@@ -3536,7 +3536,7 @@ export default function SettingsPage() {
                       setDeleteError("");
                       setShowDeleteAccountModal(true);
                     }}
-                    className="px-6 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-all shadow-sm cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center justify-center"
+                    className="px-6 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--danger)] hover:opacity-90 transition-all shadow-sm cursor-pointer disabled:opacity-40 min-h-[44px] flex items-center justify-center"
                   >
                     {isDeletingAccount ? t.settings.privacy.deleteAccount.deleting : t.settings.privacy.deleteAccount.confirmButton}
                   </button>
@@ -3548,7 +3548,7 @@ export default function SettingsPage() {
                       setDeleteError("");
                       handleBack();
                     }}
-                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--color-text-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] border border-[var(--color-border-subtle)] transition-all cursor-pointer min-h-[44px]"
+                    className="px-5 py-2.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer min-h-[44px]"
                   >
                     {t.settings.privacy.deleteAccount.cancelButton}
                   </button>
@@ -3623,14 +3623,14 @@ export default function SettingsPage() {
         {/* LEFT PANEL: 2-Level Expandable Navigation Menu (Desktop & Mobile) */}
         {/* ================================================================= */}
         <aside
-          className={`lg:col-span-4 lg:pr-8 lg:border-r lg:border-[var(--color-border-subtle)] space-y-6 ${
+          className={`lg:col-span-4 lg:pr-8 lg:border-r lg:border-[var(--border)] space-y-6 ${
             mobileView === "detail" ? "hidden lg:block" : "block"
           }`}
         >
           {/* Top Profile Area in Left Panel */}
-          <div className="flex items-center justify-between gap-3 pb-5 mb-2 border-b border-[var(--color-border-subtle)]">
+          <div className="flex items-center justify-between gap-3 pb-5 mb-2 border-b border-[var(--border)]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[var(--color-border-subtle)] bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-sm">
+              <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 border border-[var(--border)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center font-bold text-sm">
                 {avatarUrl ? (
                   <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
                 ) : (
@@ -3638,10 +3638,10 @@ export default function SettingsPage() {
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[var(--color-text-primary)] truncate">
+                <p className="text-xs font-semibold text-[var(--text)] truncate">
                   {displayName}
                 </p>
-                <p className="text-[11px] text-[var(--color-text-secondary)] truncate">
+                <p className="text-[11px] text-[var(--text-muted)] truncate">
                   {displayEmail}
                 </p>
               </div>
@@ -3651,7 +3651,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => openAuth("login")}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-sm cursor-pointer shrink-0"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-sm cursor-pointer shrink-0"
               >
                 {t.auth.logIn}
               </button>
@@ -3666,12 +3666,12 @@ export default function SettingsPage() {
               return (
                 <div key={group.id} className="space-y-2">
                   {groupIdx > 0 && (
-                    <div className="border-t border-[var(--color-border-subtle)] pb-2" />
+                    <div className="border-t border-[var(--border)] pb-2" />
                   )}
 
                   {/* Fixed Group Header (Prominent, fixed title, no accordion chevron icon) */}
-                  <div className="flex items-center gap-2 px-1 py-1 text-sm font-bold text-[var(--color-text-primary)]">
-                    <GroupIcon size={16} className="text-[var(--color-text-secondary)] shrink-0" />
+                  <div className="flex items-center gap-2 px-1 py-1 text-sm font-bold text-[var(--text)]">
+                    <GroupIcon size={16} className="text-[var(--text-muted)] shrink-0" />
                     <span>{group.label}</span>
                   </div>
 
@@ -3689,8 +3689,8 @@ export default function SettingsPage() {
                           aria-current={isSubActive ? "page" : undefined}
                           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all cursor-pointer min-h-[38px] text-left ${
                             isSubActive
-                              ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-semibold shadow-sm"
-                              : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--color-surface-hover)] font-normal"
+                              ? "bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
+                              : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] font-normal"
                           }`}
                         >
                           {SubIcon && <SubIcon size={14} className="shrink-0" />}

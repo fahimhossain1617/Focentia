@@ -29,7 +29,7 @@ export default function UpdateNavButton({
       onClick={openAndStartFromNavbar}
       aria-label={isBn ? "আপডেট উপলব্ধ" : "Update available"}
       title={isBn ? `আপডেট উপলব্ধ (v${manifest.version})` : `Update available (v${manifest.version})`}
-      className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent border-none shadow-none outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] transition-colors text-[#5B8DEF] dark:text-[#3B82F6] hover:bg-slate-200/50 dark:hover:bg-white/[0.08] ${
+      className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent border-none shadow-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] transition-colors text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] ${
         compact ? "px-2" : "px-3 gap-2"
       } ${className}`}
     >
@@ -39,7 +39,7 @@ export default function UpdateNavButton({
       )}
       <span
         aria-hidden="true"
-        className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[#5B8DEF] dark:bg-[#3B82F6] ring-1.5 ring-white dark:ring-[#0A0E1A]"
+        className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[var(--secondary)] ring-1.5 ring-[var(--background)]"
       />
     </button>
   );

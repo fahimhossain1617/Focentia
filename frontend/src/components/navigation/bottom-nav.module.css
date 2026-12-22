@@ -96,7 +96,7 @@
 }
 
 .tabButton:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--secondary-ink);
 }
 
 /* Calm filled active tab capsule */
@@ -199,7 +199,7 @@
 }
 
 .tileButton:focus-visible .tileIconWell {
-  box-shadow: 0 0 0 2px var(--color-accent);
+  box-shadow: 0 0 0 2px var(--secondary-ink);
 }
 
 .tileIconWell {
@@ -244,7 +244,7 @@
 
 /* ==========================================================================
    RIGHT STANDALONE CIRCULAR (+) / (x) BUTTON
-   Light mode: SOLID BLACK (--nav-plus-bg: #0B0F17) + WHITE icon
+   Light mode: SOLID BLACK (--nav-plus-bg: #223A5E) + WHITE icon
    Dark mode: same deep nav family (--nav-plus-bg: var(--nav-surface)) + WHITE icon
    ========================================================================== */
 .plusButton {
@@ -285,7 +285,7 @@
 }
 
 .plusButton:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-accent), var(--nav-plus-shadow);
+  box-shadow: 0 0 0 2px var(--secondary-ink), var(--nav-plus-shadow);
 }
 
 .plusIconWrap {

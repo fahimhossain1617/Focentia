@@ -58,19 +58,19 @@ export default function ConfirmDeleteModal({
       }}
     >
       <div
-        className="relative w-full max-w-sm rounded-2xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#0F1729] p-6 shadow-[0_12px_48px_-8px_rgba(0,0,0,0.18),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.85),0_4px_20px_rgba(0,0,0,0.6)] flex flex-col gap-4 text-center items-center transition-all animate-in fade-in zoom-in-95 duration-150"
+        className="relative w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_12px_48px_-8px_rgba(0,0,0,0.18),0_4px_16px_rgba(0,0,0,0.06)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.85),0_4px_20px_rgba(0,0,0,0.6)] flex flex-col gap-4 text-center items-center transition-all animate-in fade-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: "var(--color-surface-elevated, #0F1729)",
+          backgroundColor: "var(--surface)",
         }}
       >
         {/* Icon Badge */}
         {isRisky ? (
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 dark:bg-amber-500/15 border border-amber-500/25 text-amber-500 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--warning)]/10 dark:bg-[var(--warning)]/15 border border-[var(--warning)]/25 text-[var(--warning)] flex items-center justify-center shrink-0">
             <AlertTriangle size={22} strokeWidth={2.2} />
           </div>
         ) : (
-          <div className="w-12 h-12 rounded-2xl bg-red-500/10 dark:bg-red-500/15 border border-red-500/25 text-red-500 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[var(--danger)]/10 dark:bg-[var(--danger)]/15 border border-[var(--danger)]/25 text-[var(--danger)] flex items-center justify-center shrink-0">
             <Trash2 size={22} strokeWidth={2.2} />
           </div>
         )}
@@ -79,11 +79,11 @@ export default function ConfirmDeleteModal({
         <div className="space-y-1.5 w-full">
           <h3
             id="confirm-delete-title"
-            className="text-base font-semibold text-slate-900 dark:text-[#F5F7FA] tracking-tight"
+            className="text-base font-semibold text-[var(--text)] tracking-tight"
           >
             {title}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-[#94A3B8] leading-relaxed px-1">
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed px-1">
             {message}
           </p>
         </div>
@@ -94,7 +94,7 @@ export default function ConfirmDeleteModal({
             type="button"
             disabled={isLoading}
             onClick={onClose}
-            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-slate-100 hover:bg-slate-200 dark:bg-white/5 dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 transition-colors cursor-pointer disabled:opacity-50 shadow-none outline-none"
+            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--text)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50 shadow-none outline-none"
           >
             {cancelLabel}
           </button>
@@ -102,7 +102,7 @@ export default function ConfirmDeleteModal({
             type="button"
             disabled={isLoading}
             onClick={onConfirm}
-            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-white bg-red-600 hover:bg-red-700 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none outline-none border-none"
+            className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--danger)] hover:opacity-90 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none outline-none border-none"
           >
             {confirmLabel}
           </button>

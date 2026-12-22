@@ -13,7 +13,7 @@ export default function SettingsSkeleton() {
       </div>
 
       {/* Settings Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border" style={{ background: "var(--color-bg-card)", borderColor: "var(--color-border-subtle)" }}>
+      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl border" style={{ background: "var(--surface)", borderColor: "var(--border)" }}>
         <Skeleton variant="rounded" className="h-8 w-24 rounded-xl" />
         <Skeleton variant="rounded" className="h-8 w-28 rounded-xl" />
         <Skeleton variant="rounded" className="h-8 w-20 rounded-xl" />
@@ -38,7 +38,7 @@ export default function SettingsSkeleton() {
 
             {/* Toggle switch placeholder */}
             <div className="w-12 h-6 rounded-full border shrink-0" style={{ background: "var(--skeleton-base)", borderColor: "var(--skeleton-border)" }}>
-              <div className="w-4 h-4 m-1 rounded-full bg-blue-500/20" />
+              <div className="w-4 h-4 m-1 rounded-full bg-[var(--primary-soft)]" />
             </div>
           </div>
         ))}

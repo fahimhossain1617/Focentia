@@ -60,17 +60,17 @@ export function FlagsSection() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Feature Flags & Kill Switches
           </h1>
-          <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             Dynamic feature gating and instant kill switches for high-risk modules.
           </p>
         </div>
         <button
           type="button"
           onClick={fetchFlags}
-          className="p-2 rounded-xl border border-[#DCE5F0] dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+          className="p-2 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
           title="Refresh flags"
         >
           <RefreshCw size={15} />
@@ -93,19 +93,19 @@ export function FlagsSection() {
             flags.map((flag) => (
               <div
                 key={flag.key}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-[#111827] dark:text-foreground">{flag.name}</span>
-                    <code className="text-[11px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] font-mono text-blue-600 dark:text-blue-400">
+                    <span className="font-bold text-sm text-[var(--text)]">{flag.name}</span>
+                    <code className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] font-mono text-[var(--secondary-ink)]">
                       {flag.key}
                     </code>
                   </div>
-                  <p className="text-xs text-[#52627A] dark:text-muted-foreground mt-1 max-w-xl">
+                  <p className="text-xs text-[var(--text-muted)] mt-1 max-w-xl">
                     {flag.description}
                   </p>
-                  <span className="text-[11px] text-slate-400 mt-1 block">
+                  <span className="text-[11px] text-[var(--text-muted)] mt-1 block">
                     Updated {new Date(flag.updatedAt).toLocaleString()} by {flag.updatedBy}
                   </span>
                 </div>
@@ -117,11 +117,11 @@ export function FlagsSection() {
                     onClick={() => handleToggle(flag)}
                     className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                       flag.isEnabled
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-600 border border-slate-300 dark:bg-white/[0.06] dark:border-white/10 dark:text-slate-400"
+                        ? "bg-[var(--success)]/10 text-[var(--success)] border border-[var(--success)]/30"
+                        : "bg-[var(--surface-muted)] text-[var(--text-muted)] border border-[var(--border)]"
                     }`}
                   >
-                    {flag.isEnabled ? <ToggleRight size={18} className="text-emerald-600" /> : <ToggleLeft size={18} />}
+                    {flag.isEnabled ? <ToggleRight size={18} className="text-[var(--success)]" /> : <ToggleLeft size={18} />}
                     <span>{flag.isEnabled ? "Enabled" : "Disabled"}</span>
                   </button>
                 </div>

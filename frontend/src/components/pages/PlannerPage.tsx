@@ -422,18 +422,9 @@ export default function PlannerPage() {
   const drawerAnim = useAnimateExit({ isOpen: Boolean(drawerDateStr), durationMs: 220 });
 
   const getBadgeColor = (category: string, isBreak: boolean) => {
-    if (isBreak) return 'bg-slate-400 dark:bg-slate-500';
-    if (!category) return 'bg-[#5B8DEF] dark:bg-blue-400';
-    const colors = [
-      'bg-[#5B8DEF] dark:bg-blue-400',
-      'bg-[#3B82F6] dark:bg-blue-500',
-      'bg-[#0EA5E9] dark:bg-sky-400',
-      'bg-[#10B981] dark:bg-emerald-400',
-      'bg-[#6366F1] dark:bg-indigo-400',
-    ];
-    let hash = 0;
-    for (let i = 0; i < category.length; i++) hash = category.charCodeAt(i) + ((hash << 5) - hash);
-    return colors[Math.abs(hash) % colors.length];
+    if (isBreak) return 'bg-[var(--text-muted)]';
+    if (!category) return 'bg-[var(--secondary)]';
+    return 'bg-[var(--secondary)]';
   };
 
   const jumpToDay = (offsetFromSelected: number) => {
@@ -496,7 +487,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => jumpToDay(-1)} 
-              className="absolute left-1 px-3 py-1.5 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/10 transition-colors z-10 w-[95px] text-center touch-manipulation cursor-pointer"
+              className="absolute left-1 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors z-10 w-[95px] text-center touch-manipulation cursor-pointer"
             >
               {formatShortDate(prevDateStr)}
             </button>
@@ -504,7 +495,7 @@ export default function PlannerPage() {
             <div className="absolute left-1/2 -translate-x-1/2 z-20 transition-all duration-300">
               <button 
                 type="button"
-                className="px-3.5 py-1.5 rounded-full text-xs font-bold text-white bg-[#223A5E] hover:bg-[#2E4E7B] transition-colors whitespace-nowrap touch-manipulation w-[100px] text-center cursor-pointer shadow-none"
+                className="px-3.5 py-1.5 rounded-full text-xs font-bold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors whitespace-nowrap touch-manipulation w-[100px] text-center cursor-pointer shadow-none"
               >
                 {formatShortDate(selectedDateStr)}
               </button>
@@ -513,7 +504,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => jumpToDay(1)} 
-              className="absolute right-1 px-3 py-1.5 rounded-full text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-white/10 transition-colors z-10 w-[95px] text-center touch-manipulation cursor-pointer"
+              className="absolute right-1 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors z-10 w-[95px] text-center touch-manipulation cursor-pointer"
             >
               {formatShortDate(nextDateStr)}
             </button>
@@ -525,7 +516,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => changeMonth(-1)} 
-              className="w-8 h-8 rounded-full bg-white dark:bg-white/5 hover:bg-[#F3F7FC] dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 flex items-center justify-center text-[#52627A] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[#5B8DEF]"
+              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--secondary)]"
               aria-label="Previous Month"
               title="Previous Month"
             >
@@ -556,7 +547,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => changeMonth(1)} 
-              className="w-8 h-8 rounded-full bg-white dark:bg-white/5 hover:bg-[#F3F7FC] dark:hover:bg-white/10 border border-[#DCE5F0] dark:border-white/10 flex items-center justify-center text-[#52627A] dark:text-slate-400 hover:text-[#111827] dark:hover:text-white transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[#5B8DEF]"
+              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--secondary)]"
               aria-label="Next Month"
               title="Next Month"
             >
@@ -572,7 +563,7 @@ export default function PlannerPage() {
           <div className="planner-weekdays grid grid-cols-7 p-2 sm:p-4 gap-1 sm:gap-2">
             {t.planner.weekDays.map(day => (
               <div key={day} className="text-center">
-                <div className="inline-block px-1.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/50 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-slate-600 dark:text-slate-300 shadow-none">
+                <div className="inline-block px-1.5 sm:px-4 py-1 sm:py-1.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[9px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest text-[var(--text-muted)] shadow-none">
                   {day.slice(0, 3)}
                 </div>
               </div>
@@ -580,7 +571,7 @@ export default function PlannerPage() {
           </div>
 
           {/* Calendar Cells */}
-          <div className="grid grid-cols-7 bg-slate-200/50 dark:bg-white/5 gap-[1px] flex-1">
+          <div className="grid grid-cols-7 bg-[var(--border)] gap-[1px] flex-1">
             {calendarDays.map((day, i) => {
               const isToday = day.dateStr === realToday;
               const isSelected = day.dateStr === selectedDateStr;
@@ -595,18 +586,18 @@ export default function PlannerPage() {
                   onClick={() => { setSelectedDateStr(day.dateStr); setDrawerDateStr(day.dateStr); }}
                 >
                   {/* Subtle Border Outline */}
-                  <div className={`absolute inset-0 border border-transparent group-hover:border-blue-500/25 opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 ${isSelected ? 'border-blue-500/40 opacity-100' : ''}`}></div>
+                  <div className={`absolute inset-0 border border-transparent group-hover:border-[var(--secondary)] opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 ${isSelected ? 'border-[var(--primary)] opacity-100' : ''}`}></div>
                   
                   {/* Header */}
                   <div className="flex items-center justify-between relative z-10 mb-0.5 sm:mb-3">
                     <div className={`w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-[11px] sm:text-xs font-semibold transition-all ${
                       isToday 
-                        ? 'is-today-badge bg-[#EAF1FB] dark:bg-blue-500/20 border border-[#5B8DEF]/40 dark:border-blue-400/30 text-[#223A5E] dark:text-blue-300 font-bold shadow-none' 
+                        ? 'is-today-badge bg-[var(--primary-soft)] border border-[var(--secondary)] text-[var(--text)] font-bold shadow-none' 
                         : isSelected 
-                        ? 'text-[#223A5E] dark:text-blue-400 font-bold bg-blue-100/60 dark:bg-blue-500/15 sm:bg-transparent' 
-                        : 'text-[#52627A] dark:text-zinc-400 group-hover:text-[#111827] dark:group-hover:text-zinc-200'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold' 
+                        : 'text-[var(--text-muted)] group-hover:text-[var(--text)]'
                     }`}>
-                      <span className={isToday ? 'text-[#223A5E] dark:text-blue-300 font-bold' : ''}>
+                      <span className={isToday ? 'text-[var(--text)] font-bold' : ''}>
                         {day.dayNum}
                       </span>
                     </div>
@@ -615,7 +606,7 @@ export default function PlannerPage() {
                     <button 
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setSelectedDateStr(day.dateStr); setDrawerDateStr(day.dateStr); setShowAddTaskModal(true); }}
-                      className="hidden sm:flex opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg bg-[#EBF3FE] dark:bg-blue-500/20 border border-[#D0E1FD] dark:border-blue-500/30 items-center justify-center text-[#1D4ED8] dark:text-blue-300 hover:bg-[#DBEAFE] dark:hover:bg-blue-500/30 transition-all cursor-pointer shadow-none"
+                      className="hidden sm:flex opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg bg-[var(--secondary-soft)] border border-[var(--border)] items-center justify-center text-[var(--secondary-ink)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shadow-none"
                       title="Add Task"
                     >
                       <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -632,7 +623,7 @@ export default function PlannerPage() {
                         />
                       ))}
                       {itemsForDay.length > 3 && (
-                        <span className="text-[8px] font-bold text-blue-600 dark:text-blue-400 leading-none">
+                        <span className="text-[8px] font-bold text-[var(--secondary-ink)] leading-none">
                           +{itemsForDay.length - 3}
                         </span>
                       )}
@@ -651,30 +642,30 @@ export default function PlannerPage() {
                             handleDragStart(e, item.blockId); 
                           }
                         }}
-                        className={`group/block relative w-full px-2 py-1 rounded-[4px] text-[10px] font-bold truncate transition-all hover:brightness-105 border border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-white/[0.04] flex items-center gap-1.5 shadow-none ${item.completed ? 'opacity-60 line-through' : ''}`}
+                        className={`group/block relative w-full px-2 py-1 rounded-[4px] text-[10px] font-bold truncate transition-all hover:brightness-105 border border-[var(--border)] bg-[var(--surface-muted)] flex items-center gap-1.5 shadow-none ${item.completed ? 'opacity-60 line-through' : ''}`}
                       >
                         <div className={`w-2 h-2 rounded-full flex-shrink-0 ${getBadgeColor(item.category, item.isBreak)}`}></div>
-                        <span className="truncate flex-1 text-slate-700 dark:text-white/80" style={{ opacity: item.isBreak ? 0.5 : 1 }}>
+                        <span className="truncate flex-1 text-[var(--text)]" style={{ opacity: item.isBreak ? 0.5 : 1 }}>
                           {item.label}
                         </span>
 
                         {/* Hover Preview Tooltip */}
                         <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover/block:opacity-100 pointer-events-none transition-all z-50 transform translate-y-[10px] group-hover/block:translate-y-0 w-max max-w-[200px]">
-                          <div className="bg-slate-900/95 dark:bg-black/90 text-white backdrop-blur-xl border border-slate-700 dark:border-white/10 p-3 rounded-xl shadow-none text-left whitespace-normal">
-                            <div className="text-xs font-bold text-white mb-1">{item.label}</div>
+                          <div className="bg-[var(--surface)] text-[var(--text)] border border-[var(--border)] p-3 rounded-xl shadow-none text-left whitespace-normal">
+                            <div className="text-xs font-bold text-[var(--text)] mb-1">{item.label}</div>
                             {item.startTime && (
-                              <div className="text-[10px] text-blue-300 dark:text-purple-300/70 flex items-center gap-1 mb-1">
+                              <div className="text-[10px] text-[var(--secondary-ink)] flex items-center gap-1 mb-1">
                                 <Clock className="w-3 h-3" /> {formatTime12hr(item.startTime)}{item.endTime ? ` - ${formatTime12hr(item.endTime)}` : ""}
                               </div>
                             )}
-                            {item.category && <span className="inline-block px-1.5 py-0.5 rounded bg-white/10 text-[8px] uppercase tracking-wider text-white/80">{item.category}</span>}
+                            {item.category && <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--secondary-soft)] text-[8px] uppercase tracking-wider text-[var(--text)]">{item.category}</span>}
                           </div>
                         </div>
                       </div>
                     ))}
                     
                     {itemsForDay.length > 4 && (
-                      <div className="text-[10px] text-slate-500 dark:text-white/30 text-center font-bold pt-1">
+                      <div className="text-[10px] text-[var(--text-muted)] text-center font-bold pt-1">
                         +{itemsForDay.length - 4} {t.planner.more}
                       </div>
                     )}
@@ -689,12 +680,12 @@ export default function PlannerPage() {
         <div className="fade-in w-full max-w-full sm:max-w-2xl md:max-w-xl lg:max-w-[620px]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+              <div className="w-2 h-2 rounded-full bg-[var(--secondary)]"></div>
               <h3 className="text-base sm:text-lg font-bold text-foreground tracking-wide">
                 {t.planner.highlightsFor} {parseLocalDate(selectedDateStr).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
               </h3>
               {selectedDayItems.length > 0 && (
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-500 dark:text-blue-400 border border-blue-500/20">
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
                   {selectedDayItems.length}
                 </span>
               )}
@@ -702,7 +693,7 @@ export default function PlannerPage() {
           </div>
 
           {selectedDayItems.length > 0 ? (
-            <div className="w-full rounded-2xl bg-white dark:bg-[#0D1526]/90 border border-[#DCE5F0] dark:border-white/[0.08] divide-y divide-[#DCE5F0] dark:divide-white/[0.06] overflow-hidden shadow-none">
+            <div className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--border)] divide-y divide-[var(--border)] overflow-hidden shadow-none">
               {selectedDayItems.map((item) => {
                 const hasTime = Boolean(item.startTime);
                 return (
@@ -719,7 +710,7 @@ export default function PlannerPage() {
                       });
                       setShowAddTaskModal(true);
                     }}
-                    className="flex items-center justify-between gap-3.5 px-4 sm:px-5 py-3.5 hover:bg-[#F7FAFE] dark:hover:bg-white/[0.02] transition-colors cursor-pointer select-none group"
+                    className="flex items-center justify-between gap-3.5 px-4 sm:px-5 py-3.5 hover:bg-[var(--surface-muted)] transition-colors cursor-pointer select-none group"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <GloryCheckIcon
@@ -742,8 +733,8 @@ export default function PlannerPage() {
                         </h4>
 
                         {hasTime && (
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            <Clock className="w-3 h-3 text-blue-500 dark:text-blue-400 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] mt-0.5">
+                            <Clock className="w-3 h-3 text-[var(--secondary-ink)] shrink-0" />
                             <span>
                               {formatTime12hr(item.startTime)}
                               {item.endTime ? ` – ${formatTime12hr(item.endTime)}` : ""}
@@ -760,22 +751,22 @@ export default function PlannerPage() {
                           e.stopPropagation();
                           setDeleteConfirmItem({ blockId: item.blockId, taskId: item.taskId, title: item.label });
                         }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
                         title={state.lang === "bn" ? "মুছে ফেলুন" : "Delete"}
                         aria-label="Delete highlight"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 transition-colors" />
+                      <ChevronRight className="w-4 h-4 text-[var(--text-muted)] group-hover:text-[var(--text)] transition-colors" />
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <div className="w-full bg-white dark:bg-white/[0.02] border border-[#DCE5F0] dark:border-white/[0.07] border-dashed rounded-2xl py-8 px-4 sm:py-10 flex flex-col items-center justify-center text-center transition-all">
+            <div className="w-full bg-[var(--surface)] border border-[var(--border)] border-dashed rounded-2xl py-8 px-4 sm:py-10 flex flex-col items-center justify-center text-center transition-all">
               <PlannerEmptyIllustration className="w-24 h-20 sm:w-28 sm:h-24 mb-3" />
-              <p className="text-xs sm:text-sm font-semibold text-[#52627A] dark:text-zinc-400 tracking-tight">
+              <p className="text-xs sm:text-sm font-semibold text-[var(--text-muted)] tracking-tight">
                 {t.planner.noHighlights || "No highlights for this date."}
               </p>
             </div>
@@ -794,7 +785,7 @@ export default function PlannerPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: "easeOut" }}
-                className="fixed inset-0 bg-slate-900/45 dark:bg-black/65 backdrop-blur-[2px] z-[9998]"
+                className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-[9998]"
                 onClick={() => setDrawerDateStr(null)}
               />
 
@@ -819,20 +810,20 @@ export default function PlannerPage() {
                     setDrawerDateStr(null);
                   }
                 }}
-                className="planner-drawer relative z-[9999] w-full max-w-[520px] mx-auto max-h-[85dvh] flex flex-col rounded-t-[24px] bg-[var(--color-surface)] border-t border-x border-[var(--color-border)] overflow-hidden"
+                className="planner-drawer relative z-[9999] w-full max-w-[520px] mx-auto max-h-[85dvh] flex flex-col rounded-t-[24px] bg-[var(--surface)] border-t border-x border-[var(--border)] overflow-hidden"
                 style={{ paddingBottom: "calc(16px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))" }}
               >
                 {/* Sticky Header Area: Drag handle + Title row + Add/Copy buttons */}
-                <div className="shrink-0 px-5 pt-2.5 pb-3.5 border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)]">
-                  <div className="w-10 h-1 rounded-full bg-[var(--color-border)] mx-auto mb-3 cursor-grab active:cursor-grabbing" aria-hidden="true" />
+                <div className="shrink-0 px-5 pt-2.5 pb-3.5 border-b border-[var(--border)] bg-[var(--surface)]">
+                  <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-3 cursor-grab active:cursor-grabbing" aria-hidden="true" />
                   <div className="flex items-center justify-between gap-2 mb-3">
-                    <h2 className="text-[17px] font-bold text-[var(--color-foreground)] leading-none">
+                    <h2 className="text-[17px] font-bold text-[var(--text)] leading-none">
                       {t.planner.editDetails}
                     </h2>
                     <button
                       type="button"
                       onClick={() => setDrawerDateStr(null)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--color-surface-hover)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] cursor-pointer "
+                      className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer "
                       aria-label="Close Sheet"
                     >
                       <X className="w-4 h-4" />
@@ -847,7 +838,7 @@ export default function PlannerPage() {
                         setEditingTask(null);
                         setShowAddTaskModal(true);
                       }}
-                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--color-accent)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer "
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--primary)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer "
                     >
                       <Plus className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                       <span>{t.planner.addTask || "Add Task"}</span>
@@ -855,7 +846,7 @@ export default function PlannerPage() {
                     <button
                       type="button"
                       onClick={() => setShowCopyTasksModal(true)}
-                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-[var(--color-foreground)] bg-transparent border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] transition-all flex items-center justify-center gap-1.5 cursor-pointer "
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-[var(--text)] bg-transparent border border-[var(--border)] hover:bg-[var(--surface-muted)] transition-all flex items-center justify-center gap-1.5 cursor-pointer "
                     >
                       <Copy className="w-4 h-4 shrink-0" strokeWidth={2} />
                       <span>{t.planner.copyTasks || "Copy Tasks"}</span>
@@ -866,7 +857,7 @@ export default function PlannerPage() {
                 {/* Independently scrollable task list */}
                 <div className="flex-1 overflow-y-auto px-5 py-3.5 overscroll-contain">
                   {drawerDayItems.length > 0 ? (
-                    <div className="rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-secondary)] divide-y divide-[var(--color-border-subtle)] overflow-hidden">
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] divide-y divide-[var(--border)] overflow-hidden">
                       {drawerDayItems.map((item) => {
                         const hasTime = Boolean(item.startTime);
                         return (
@@ -883,7 +874,7 @@ export default function PlannerPage() {
                               });
                               setShowAddTaskModal(true);
                             }}
-                            className="px-3.5 py-3 hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer flex items-center justify-between gap-3 group"
+                            className="px-3.5 py-3 hover:bg-[var(--surface-muted)] transition-colors cursor-pointer flex items-center justify-between gap-3 group"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <GloryCheckIcon
@@ -896,7 +887,7 @@ export default function PlannerPage() {
                               />
                               <div className="space-y-0.5 min-w-0 flex-1">
                                 <h4
-                                  className={`font-semibold text-sm text-[var(--color-foreground)] group-hover:text-[var(--color-accent)] transition-colors break-words line-clamp-1 ${
+                                  className={`font-semibold text-sm text-[var(--text)] group-hover:text-[var(--secondary-ink)] transition-colors break-words line-clamp-1 ${
                                     item.completed ? "line-through opacity-60" : ""
                                   }`}
                                   title={item.label}
@@ -904,8 +895,8 @@ export default function PlannerPage() {
                                   {item.label || "Untitled Task"}
                                 </h4>
                                 {hasTime && (
-                                  <div className="flex items-center gap-1.5 text-xs text-[var(--color-muted-foreground)] font-mono">
-                                    <Clock className="w-3 h-3 text-[var(--color-accent)] shrink-0" />
+                                  <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] font-mono">
+                                    <Clock className="w-3 h-3 text-[var(--secondary-ink)] shrink-0" />
                                     <span>
                                       {formatTime12hr(item.startTime)}
                                       {item.endTime ? ` – ${formatTime12hr(item.endTime)}` : ""}
@@ -924,7 +915,7 @@ export default function PlannerPage() {
                                   title: item.label,
                                 });
                               }}
-                              className="text-[var(--color-muted-foreground)] hover:text-[var(--color-danger)] hover:bg-red-500/10 transition-colors p-1.5 rounded-lg cursor-pointer shrink-0"
+                              className="text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors p-1.5 rounded-lg cursor-pointer shrink-0"
                               aria-label="Delete task"
                             >
                               <X className="w-4 h-4" />
@@ -934,7 +925,7 @@ export default function PlannerPage() {
                       })}
                     </div>
                   ) : (
-                    <div className="py-8 text-center text-xs text-[var(--color-muted-foreground)]">
+                    <div className="py-8 text-center text-xs text-[var(--text-muted)]">
                       {state.lang === "bn" ? "এই দিনে এখনো কোনো কাজ নেই" : "No tasks scheduled for this day yet"}
                     </div>
                   )}

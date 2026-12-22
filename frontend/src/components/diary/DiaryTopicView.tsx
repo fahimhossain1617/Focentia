@@ -111,7 +111,7 @@ export default function DiaryTopicView({
             <button
               type="button"
               onClick={() => setMode("edit")}
-              className="p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-[#1E3E7B] dark:hover:text-blue-400 hover:bg-black/5 dark:hover:bg-white/5 border border-transparent hover:border-black/10 dark:hover:border-white/10 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
               title={t.diary?.edit || "Edit"}
               aria-label={t.diary?.edit || "Edit"}
             >
@@ -121,7 +121,7 @@ export default function DiaryTopicView({
             <button
               type="button"
               onClick={() => setMode("read")}
-              className="p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-[#1E3E7B] dark:hover:text-blue-400 hover:bg-black/5 dark:hover:bg-white/5 border border-transparent hover:border-black/10 dark:hover:border-white/10 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
               title={t.diary?.readMode || "Read"}
               aria-label={t.diary?.readMode || "Read"}
             >
@@ -133,7 +133,7 @@ export default function DiaryTopicView({
           <button
             type="button"
             onClick={() => setIsEditModalOpen(true)}
-            className="p-1.5 sm:p-2 rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-[#1E3E7B] dark:hover:text-blue-400 hover:bg-black/5 dark:hover:bg-white/5 border border-transparent hover:border-black/10 dark:hover:border-white/10 transition-colors cursor-pointer shrink-0"
+            className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
             title={t.diary?.editTopic || "Edit Topic Details"}
             aria-label={t.diary?.editTopic || "Edit Topic Details"}
           >
@@ -144,7 +144,7 @@ export default function DiaryTopicView({
           <button
             type="button"
             onClick={handleDeleteEntireTopic}
-            className="p-1.5 sm:p-2 rounded-xl text-zinc-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent transition-colors cursor-pointer shrink-0"
+            className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] border border-transparent transition-colors cursor-pointer shrink-0"
             title={t.diary?.delete || "Delete Topic"}
             aria-label="Delete Topic"
           >
@@ -162,13 +162,13 @@ export default function DiaryTopicView({
         </h1>
 
         {/* Entry Human Timestamp & Word Count */}
-        <div className="flex items-center gap-2 mt-2 text-xs font-medium text-muted-foreground flex-wrap">
+        <div className="flex items-center gap-2 mt-2 text-xs font-medium text-[var(--text-muted)] flex-wrap">
           <div className="flex items-center gap-1.5">
-            <Calendar size={13} className="text-blue-500/80" />
+            <Calendar size={13} className="text-[var(--secondary-ink)]" />
             <span>{formatDiaryDate(continuousEntry.createdAt, lang)}</span>
           </div>
-          <span className="text-zinc-300 dark:text-zinc-600 select-none">•</span>
-          <span className="text-zinc-400 dark:text-zinc-500 text-[11px] font-medium">
+          <span className="text-[var(--border)] select-none">•</span>
+          <span className="text-[var(--text-muted)] text-[11px] font-medium">
             {wordCount} {t.diary?.words || "words"}
           </span>
         </div>
@@ -222,20 +222,20 @@ export default function DiaryTopicView({
             {continuousEntry.content && continuousEntry.content.trim() ? (
               <div
                 className="w-full whitespace-pre-wrap break-words diary-lined-textarea font-sans select-text text-[15px] sm:text-base leading-[32px]"
-                style={{ minHeight: "240px", color: "var(--color-text-primary)" }}
+                style={{ minHeight: "240px", color: "var(--text)" }}
               >
                 {continuousEntry.content}
               </div>
             ) : (
               (!continuousEntry.images || continuousEntry.images.length === 0) && (
                 <div className="pt-20 pb-16 text-center">
-                  <p className="text-sm text-zinc-400 dark:text-zinc-500 mb-4 pt-2">
+                  <p className="text-sm text-[var(--text-muted)] mb-4 pt-2">
                     {t.diary?.blankPagePrompt || "This page is currently blank."}
                   </p>
                   <button
                     type="button"
                     onClick={() => setMode("edit")}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-all cursor-pointer shadow-none"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all cursor-pointer shadow-none"
                   >
                     <Edit3 size={14} />
                     <span>{t.diary?.startWriting || "Start Writing"}</span>

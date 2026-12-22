@@ -123,7 +123,7 @@ export function ScheduleSheet({
                   onClose();
                 }}
                 aria-label={S.scheduleDelete}
-                className={`${styles.focusRing} min-h-[48px] px-4 rounded-xl border border-[var(--color-danger)]/40 text-[var(--color-danger)] hover:bg-[var(--color-danger)]/10 text-sm font-semibold flex items-center gap-1.5 cursor-pointer`}
+                className={`${styles.focusRing} min-h-[48px] px-4 rounded-xl border border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger)]/10 text-sm font-semibold flex items-center gap-1.5 cursor-pointer`}
               >
                 <Trash2 className="w-4 h-4" />
                 <span>{S.scheduleDelete}</span>
@@ -141,13 +141,13 @@ export function ScheduleSheet({
       >
         <div className="space-y-4">
           {/* Live Friendly Preview */}
-          <div className="rounded-xl border border-[var(--color-accent)]/30 bg-[var(--color-accent)]/10 px-4 py-2.5 text-sm font-semibold text-[var(--color-foreground)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--secondary-soft)]/10 px-4 py-2.5 text-sm font-semibold text-[var(--text)]">
             {previewText}
           </div>
 
           {/* Optional Name */}
           <div>
-            <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
+            <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
               {S.scheduleNameLabel}
             </label>
             <input
@@ -155,14 +155,14 @@ export function ScheduleSheet({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={S.scheduleNamePlaceholder}
-              className={`${styles.focusRing} w-full min-h-[48px] px-3.5 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-sm text-[var(--color-foreground)] placeholder:text-[var(--color-muted-foreground)]`}
+              className={`${styles.focusRing} w-full min-h-[48px] px-3.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]`}
             />
           </div>
 
           {/* Start & End Time Pickers */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
                 {S.scheduleStartLabel}
               </label>
               <FocusForgeTimePicker
@@ -173,7 +173,7 @@ export function ScheduleSheet({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[var(--color-muted-foreground)] mb-1.5">
+              <label className="block text-xs font-semibold text-[var(--text-muted)] mb-1.5">
                 {S.scheduleEndLabel}
               </label>
               <FocusForgeTimePicker
@@ -187,7 +187,7 @@ export function ScheduleSheet({
 
           {/* Weekday Chips */}
           <div>
-            <div className="text-xs font-semibold text-[var(--color-muted-foreground)] mb-2">
+            <div className="text-xs font-semibold text-[var(--text-muted)] mb-2">
               {S.scheduleDaysLabel}
             </div>
             <div className="grid grid-cols-7 gap-1.5">
@@ -201,8 +201,8 @@ export function ScheduleSheet({
                     onClick={() => toggleDay(iso)}
                     className={`${styles.focusRing} min-h-[48px] rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                       active
-                        ? "bg-[#223A5E] border-[#223A5E] text-white dark:bg-[var(--color-accent)] dark:border-[var(--color-accent)]"
-                        : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted-foreground)]"
+                        ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+                        : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)]"
                     }`}
                   >
                     {getIsoDayShort(iso, bLang)}
@@ -211,7 +211,7 @@ export function ScheduleSheet({
               })}
             </div>
             {dayError && (
-              <p className="mt-1.5 text-xs font-medium text-[var(--color-danger)]">
+              <p className="mt-1.5 text-xs font-medium text-[var(--danger)]">
                 {S.scheduleErrorNoDay}
               </p>
             )}
@@ -219,7 +219,7 @@ export function ScheduleSheet({
 
           {/* App Scope */}
           <div className="space-y-2">
-            <div className="text-xs font-semibold text-[var(--color-muted-foreground)]">
+            <div className="text-xs font-semibold text-[var(--text-muted)]">
               {S.scheduleAppsLabel}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -228,8 +228,8 @@ export function ScheduleSheet({
                 onClick={() => setUseFocusApps(true)}
                 className={`${styles.focusRing} min-h-[48px] px-3 rounded-xl text-xs sm:text-sm font-semibold border cursor-pointer ${
                   useFocusApps
-                    ? "bg-[#223A5E] border-[#223A5E] text-white dark:bg-[var(--color-accent)] dark:border-[var(--color-accent)]"
-                    : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)]"
+                    ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+                    : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                 }`}
               >
                 {S.scheduleAppsUseFocus} ({formatNumberByLang(focusApps.length, bLang)})
@@ -239,8 +239,8 @@ export function ScheduleSheet({
                 onClick={() => setUseFocusApps(false)}
                 className={`${styles.focusRing} min-h-[48px] px-3 rounded-xl text-xs sm:text-sm font-semibold border cursor-pointer ${
                   !useFocusApps
-                    ? "bg-[#223A5E] border-[#223A5E] text-white dark:bg-[var(--color-accent)] dark:border-[var(--color-accent)]"
-                    : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)]"
+                    ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+                    : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                 }`}
               >
                 {S.scheduleAppsCustom} ({formatNumberByLang(customApps.length, bLang)})
@@ -251,15 +251,15 @@ export function ScheduleSheet({
               <button
                 type="button"
                 onClick={() => setShowCustomPicker(true)}
-                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] text-[var(--color-foreground)] flex items-center justify-between gap-3 cursor-pointer`}
+                className={`${styles.focusRing} w-full min-h-[48px] px-4 rounded-xl text-sm font-semibold border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] flex items-center justify-between gap-3 cursor-pointer`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
-                  <LayoutGrid className="w-4 h-4 text-[var(--color-accent)] shrink-0" />
+                  <LayoutGrid className="w-4 h-4 text-[var(--secondary-ink)] shrink-0" />
                   <span className="truncate">
                     {S.schedulePickCustomApps} ({formatNumberByLang(customApps.length, bLang)})
                   </span>
                 </span>
-                <ChevronRight className="w-4 h-4 text-[var(--color-muted-foreground)] shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
               </button>
             )}
           </div>

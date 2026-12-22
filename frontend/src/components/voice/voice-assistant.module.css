@@ -8,11 +8,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background-color: #010206;
-  /* Seamless atmospheric lighting: top is pure deep black, middle has ethereal soft blue halo, bottom has glowing arc */
-  background-image: 
-    radial-gradient(ellipse 65% 45% at 50% 50%, rgba(29, 78, 216, 0.16) 0%, rgba(15, 23, 42, 0.06) 35%, rgba(1, 2, 6, 0.9) 65%, #010206 100%),
-    radial-gradient(ellipse 95% 45% at 50% 100%, rgba(29, 78, 216, 0.25) 0%, rgba(2, 6, 18, 0.8) 50%, #010206 100%);
+  background-color: var(--background);
   animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
 }
@@ -28,32 +24,12 @@
   }
 }
 
-/* Atmospheric ambient light gradients */
-.ambientGlowLeft {
-  position: absolute;
-  top: 45%;
-  left: -25%;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.09) 0%, transparent 70%);
-  filter: blur(85px);
-  pointer-events: none;
-}
-
+.ambientGlowLeft,
 .ambientGlowRight {
-  position: absolute;
-  top: 45%;
-  right: -25%;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.07) 0%, transparent 70%);
-  filter: blur(85px);
-  pointer-events: none;
+  display: none;
 }
 
-/* Close button - sleek minimal glassmorphic */
+/* Close button */
 .closeButton {
   position: absolute;
   top: 24px;
@@ -65,20 +41,18 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #94a3b8;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
   cursor: pointer;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   box-shadow: none !important;
   transition: transform 0.12s ease-in-out;
 }
 
 .closeButton:hover {
-  background: rgba(30, 41, 59, 0.85);
-  border-color: rgba(147, 197, 253, 0.35);
-  color: #f8fafc;
+  background: var(--surface-muted);
+  border-color: var(--secondary);
+  color: var(--text);
   box-shadow: none !important;
 }
 
@@ -125,26 +99,13 @@
 }
 
 .bottomUpwardGlow {
-  position: absolute;
-  bottom: -40px;
-  left: 10%;
-  width: 80%;
-  height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 100%, rgba(37, 99, 235, 0.25) 0%, rgba(14, 165, 233, 0.10) 45%, transparent 75%);
-  filter: blur(65px);
-  transform-origin: bottom center;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  pointer-events: none;
+  display: none;
 }
 
 .bottomArcSvg {
   position: relative;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 -6px 22px rgba(37, 99, 235, 0.25));
-  -webkit-mask-image: radial-gradient(ellipse 85% 100% at 50% 100%, black 60%, transparent 100%);
-  mask-image: radial-gradient(ellipse 85% 100% at 50% 100%, black 60%, transparent 100%);
 }
 
 /* Minimalist bottom action pill */
@@ -170,9 +131,8 @@
   font-size: 13.5px;
   font-weight: 450;
   line-height: 1.5;
-  color: rgba(226, 232, 240, 0.9);
+  color: var(--text);
   letter-spacing: -0.01em;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
   opacity: 0.95;
   transition: opacity 0.25s ease;
   scrollbar-width: none;
@@ -184,23 +144,21 @@
 }
 
 .listeningStateText {
-  color: rgba(148, 163, 184, 0.75);
+  color: var(--text-muted);
   font-size: 13px;
   letter-spacing: 0.02em;
 }
 
-/* Compact glassmorphic box enclosing both the listening indicator and the stop button */
+/* Compact control container */
 .voiceControlBox {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 5px 6px 5px 6px;
   border-radius: 9999px;
-  background: rgba(10, 16, 32, 0.75);
-  border: 1px solid rgba(147, 197, 253, 0.28);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 25px rgba(37, 99, 235, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: none;
   animation: fadeIn 0.25s ease-out;
 }
 
@@ -211,10 +169,10 @@
   gap: 7px;
   padding: 8px 18px;
   border-radius: 9999px;
-  background: rgba(37, 99, 235, 0.92);
-  border: 1px solid rgba(147, 197, 253, 0.52);
+  background: var(--primary);
+  border: 1px solid var(--primary);
   box-shadow: none !important;
-  color: #ffffff;
+  color: var(--on-primary);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -223,21 +181,21 @@
 }
 
 .voiceActionButton:hover {
-  background: rgba(37, 99, 235, 0.98);
-  border-color: rgba(191, 219, 254, 0.8);
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
   box-shadow: none !important;
 }
 
 .pausedButton {
-  background: rgba(30, 41, 59, 0.85);
-  border-color: rgba(148, 163, 184, 0.35);
-  color: #cbd5e1;
+  background: var(--surface-muted);
+  border-color: var(--border);
+  color: var(--text-muted);
   box-shadow: none;
 }
 
 .pausedButton:hover {
-  background: rgba(51, 65, 85, 0.9);
-  color: #f8fafc;
+  background: var(--secondary-soft);
+  color: var(--text);
 }
 
 /* Subtle vertical divider */
@@ -245,7 +203,7 @@
   display: block;
   width: 1px;
   height: 18px;
-  background: rgba(147, 197, 253, 0.2);
+  background: var(--border);
   margin: 0 1px;
 }
 
@@ -256,9 +214,9 @@
   gap: 6px;
   padding: 8px 14px;
   border-radius: 9999px;
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: var(--surface-muted);
+  border: 1px solid var(--danger);
+  color: var(--danger);
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -267,9 +225,9 @@
 }
 
 .stopVoiceButton:hover {
-  background: rgba(239, 68, 68, 0.28);
-  border-color: rgba(248, 113, 113, 0.6);
-  color: #ffffff;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-primary);
   box-shadow: none !important;
 }
 
@@ -281,8 +239,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
+  background-color: var(--secondary);
+  box-shadow: none;
   animation: livePulse 1.6s ease-in-out infinite;
 }
 
@@ -290,7 +248,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #94a3b8;
+  background-color: var(--text-muted);
   opacity: 0.7;
 }
 
@@ -302,7 +260,6 @@
   50% {
     transform: scale(1.3);
     opacity: 1;
-    box-shadow: 0 0 12px #38bdf8, 0 0 18px #60a5fa;
   }
 }
 
@@ -316,28 +273,26 @@
   gap: 12px;
   padding: 12px 20px;
   border-radius: 14px;
-  background: rgba(30, 15, 20, 0.85);
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
-  color: #fecaca;
+  background: var(--surface);
+  border: 1px solid var(--danger);
+  color: var(--danger);
   font-size: 13px;
 }
 
 .errorCard button {
   padding: 5px 12px;
   border-radius: 8px;
-  background: rgba(239, 68, 68, 0.25);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #ffffff;
+  background: var(--danger);
+  border: 1px solid var(--danger);
+  color: var(--on-primary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: opacity 0.15s ease;
 }
 
 .errorCard button:hover {
-  background: rgba(239, 68, 68, 0.45);
+  opacity: 0.9;
 }
 
 /* Responsive constraints */
@@ -368,94 +323,7 @@
   }
 }
 
-/* =========================================================
-   LIGHT MODE OVERRIDES FOR VOICE ASSISTANT INTERFACE
-   ========================================================= */
-:global([data-theme="light"]) .voiceOverlay,
-.voiceOverlay[data-theme="light"] {
-  background-color: #f8fafc !important;
-  background-image: 
-    radial-gradient(ellipse 70% 50% at 50% 45%, rgba(59, 130, 246, 0.12) 0%, rgba(241, 245, 249, 0.7) 45%, #f8fafc 100%),
-    radial-gradient(ellipse 95% 45% at 50% 100%, rgba(37, 99, 235, 0.16) 0%, rgba(226, 232, 240, 0.85) 55%, #f8fafc 100%) !important;
-}
-
-:global([data-theme="light"]) .ambientGlowLeft,
-.voiceOverlay[data-theme="light"] .ambientGlowLeft {
-  background: radial-gradient(circle, rgba(37, 99, 235, 0.08) 0%, transparent 70%) !important;
-}
-
-:global([data-theme="light"]) .ambientGlowRight,
-.voiceOverlay[data-theme="light"] .ambientGlowRight {
-  background: radial-gradient(circle, rgba(14, 165, 233, 0.08) 0%, transparent 70%) !important;
-}
-
-:global([data-theme="light"]) .closeButton,
-.voiceOverlay[data-theme="light"] .closeButton {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border: 1px solid #DCE5F0 !important;
-  color: #52627A !important;
-  box-shadow: 0 4px 16px rgba(34, 58, 94, 0.08) !important;
-}
-
-:global([data-theme="light"]) .closeButton:hover,
-.voiceOverlay[data-theme="light"] .closeButton:hover {
-  background: #ffffff !important;
-  border-color: #5B8DEF !important;
-  color: #111827 !important;
-}
-
-:global([data-theme="light"]) .liveTranscript,
-.voiceOverlay[data-theme="light"] .liveTranscript {
-  color: #111827 !important;
-  font-weight: 500 !important;
-  text-shadow: 0 1px 3px rgba(255, 255, 255, 0.8) !important;
-}
-
-:global([data-theme="light"]) .voiceControlBox,
-.voiceOverlay[data-theme="light"] .voiceControlBox {
-  background: rgba(255, 255, 255, 0.88) !important;
-  border: 1px solid #DCE5F0 !important;
-  box-shadow: 0 12px 32px rgba(34, 58, 94, 0.09), 0 0 24px rgba(91, 141, 239, 0.12), inset 0 1px 1px #ffffff !important;
-}
-
-:global([data-theme="light"]) .voiceActionButton,
-.voiceOverlay[data-theme="light"] .voiceActionButton {
-  background: linear-gradient(135deg, #223A5E 0%, #2E4E7B 100%) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(34, 58, 94, 0.25) !important;
-}
-
-:global([data-theme="light"]) .pausedButton,
-.voiceOverlay[data-theme="light"] .pausedButton {
-  background: #F7FAFE !important;
-  border-color: #DCE5F0 !important;
-  color: #52627A !important;
-  box-shadow: none !important;
-}
-
-:global([data-theme="light"]) .boxDivider,
-.voiceOverlay[data-theme="light"] .boxDivider {
-  background: rgba(147, 197, 253, 0.5) !important;
-}
-
-:global([data-theme="light"]) .stopVoiceButton,
-.voiceOverlay[data-theme="light"] .stopVoiceButton {
-  background: rgba(254, 242, 242, 0.88) !important;
-  border: 1px solid rgba(252, 165, 165, 0.55) !important;
-  color: #dc2626 !important;
-}
-
-:global([data-theme="light"]) .stopVoiceButton:hover,
-.voiceOverlay[data-theme="light"] .stopVoiceButton:hover {
-  background: rgba(254, 226, 226, 0.98) !important;
-  border-color: rgba(239, 68, 68, 0.7) !important;
-  color: #b91c1c !important;
-}
-
-:global([data-theme="light"]) .bottomUpwardGlow,
-.voiceOverlay[data-theme="light"] .bottomUpwardGlow {
-  background: radial-gradient(ellipse at 50% 100%, rgba(37, 99, 235, 0.16) 0%, rgba(14, 165, 233, 0.06) 45%, transparent 75%) !important;
-}
+/* Light mode tokens automatically drive var(--*) in .voiceOverlay above */
 
 /* Auto Language Badge */
 .autoLangBadge {
@@ -464,23 +332,13 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(147, 197, 253, 0.28);
-  color: #93c5fd;
+  background: var(--secondary-soft);
+  border: 1px solid var(--border);
+  color: var(--secondary-ink);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: -0.01em;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-}
-
-:global([data-theme="light"]) .autoLangBadge,
-.voiceOverlay[data-theme="light"] .autoLangBadge {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-color: rgba(147, 197, 253, 0.6) !important;
-  color: #1d4ed8 !important;
-  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.08) !important;
+  box-shadow: none;
 }
 
 /* Language Switch Pills */
@@ -490,10 +348,8 @@
   gap: 4px;
   padding: 3px 4px;
   border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
 }
 
 .langPill {
@@ -501,7 +357,7 @@
   border-radius: 9999px;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: var(--text);
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
@@ -509,14 +365,14 @@
 }
 
 .langPill:hover {
-  color: #f1f5f9;
+  opacity: 0.85;
 }
 
 .activeLangPill {
-  background: rgba(37, 99, 235, 0.85);
-  color: #ffffff !important;
+  background: var(--primary);
+  color: var(--on-primary) !important;
   font-weight: 600;
-  box-shadow: 0 1px 8px rgba(37, 99, 235, 0.4);
+  box-shadow: none;
 }
 
 /* Insert / Apply Text Button */
@@ -526,9 +382,9 @@
   gap: 6px;
   padding: 8px 16px;
   border-radius: 9999px;
-  background: rgba(16, 185, 129, 0.95);
-  border: 1px solid rgba(110, 231, 183, 0.45);
-  color: #ffffff;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  color: var(--on-primary);
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -538,26 +394,9 @@
 }
 
 .applyTextButton:hover {
-  background: rgba(16, 185, 129, 0.95);
+  background: var(--primary-hover);
   box-shadow: none !important;
 }
-
-/* The voice stage keeps its depth, but lets the transcript and controls lead. */
-.voiceOverlay {
-  background-image: radial-gradient(ellipse 62% 42% at 50% 50%, rgba(29,78,216,0.10), transparent 60%), radial-gradient(ellipse 90% 42% at 50% 100%, rgba(29,78,216,0.14), rgba(2,6,18,0.65) 52%, #010206 100%);
-}
-.ambientGlowLeft, .ambientGlowRight { opacity: 0.68; filter: blur(72px); }
-.bottomUpwardGlow { opacity: 0.68; filter: blur(58px); background: radial-gradient(ellipse at 50% 100%, rgba(37,99,235,0.17), rgba(14,165,233,0.055) 46%, transparent 74%); }
-.bottomArcSvg { filter: drop-shadow(0 -4px 15px rgba(37,99,235,0.15)); }
-.voiceControlBox { box-shadow: 0 12px 30px rgba(0,0,0,0.38), inset 0 1px 1px rgba(255,255,255,0.10); }
-.voiceActionButton { box-shadow: 0 3px 12px rgba(37,99,235,0.28), inset 0 1px 1px rgba(255,255,255,0.26); }
-.voiceActionButton:hover { box-shadow: 0 5px 16px rgba(37,99,235,0.34), inset 0 1px 1px rgba(255,255,255,0.30); }
-.pulseDot { box-shadow: 0 0 6px rgba(56,189,248,0.70); }
-
-:global([data-theme="light"]) .voiceOverlay, .voiceOverlay[data-theme="light"] {
-  background-image: radial-gradient(ellipse 65% 45% at 50% 48%, rgba(59,130,246,0.075), transparent 62%), radial-gradient(ellipse 92% 40% at 50% 100%, rgba(37,99,235,0.095), transparent 70%), linear-gradient(180deg, #FFFFFF, #F5F9FF) !important;
-}
-:global([data-theme="light"]) .bottomUpwardGlow, .voiceOverlay[data-theme="light"] .bottomUpwardGlow { opacity: 0.62; filter: blur(58px); }
 
 /* Mobile screen optimization & safe area support (Android & iOS Safari) */
 @media (max-width: 640px) {

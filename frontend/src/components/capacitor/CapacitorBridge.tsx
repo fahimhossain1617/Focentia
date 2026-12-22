@@ -200,7 +200,7 @@ export default function CapacitorBridge() {
         !window.matchMedia("(prefers-color-scheme: dark)").matches);
 
     const syncStatusBar = async () => {
-      const bgHex = isLight ? "#F3F7FC" : "#090c19";
+      const bgHex = isLight ? "#F3F6FB" : "#0A0E1A";
       try {
         await SystemBars.setStyle({
           style: isLight ? SystemBarsStyle.Light : SystemBarsStyle.Dark,

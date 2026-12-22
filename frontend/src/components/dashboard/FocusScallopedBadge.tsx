@@ -83,10 +83,11 @@ export default function FocusScallopedBadge({
           aria-hidden="true"
           style={{ position: "absolute", inset: 0 }}
         >
-          <path d={scallopPath} fill="var(--color-accent)" />
+          <path d={scallopPath} fill="var(--secondary)" />
         </svg>
 
         <div
+          data-on-fill="true"
           style={{
             position: "relative",
             zIndex: 1,
@@ -95,17 +96,19 @@ export default function FocusScallopedBadge({
             alignItems: "center",
             justifyContent: "center",
             padding: "0 10px",
+            color: "var(--on-secondary)",
           }}
         >
           <span
             className={styles.scallopValue}
             style={{
               fontSize: formattedFocus.length > 6 ? "17px" : undefined,
+              color: "var(--on-secondary)",
             }}
           >
             {formattedFocus}
           </span>
-          <span className={styles.scallopLabel}>
+          <span className={styles.scallopLabel} style={{ color: "var(--on-secondary)" }}>
             {lang === "bn" ? "ফোকাস" : "Focus"}
           </span>
         </div>

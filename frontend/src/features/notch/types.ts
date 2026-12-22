@@ -186,7 +186,7 @@ export function createDefaultNotchConfig(): NotchConfig {
     showTasks: true,
     showFocusTimer: true,
     language: "en",
-    accentHex: "#5B8DEF",
+    accentHex: "#4A6C9B",
     themeMode: "light",
     appearanceMode: "follow",
     sizeScale: NOTCH_DEFAULT_SIZE_DP,

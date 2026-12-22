@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
     SplashScreen: {
       launchShowDuration: 1500,
       launchAutoHide: true,
-      backgroundColor: "#F3F7FC",
+      backgroundColor: "#F3F6FB",
       androidSplashResourceName: "splash",
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
@@ -30,7 +30,7 @@ const config: CapacitorConfig = {
       resize: "body" as unknown as KeyboardResize,
     },
     LocalNotifications: {
-      iconColor: "#3B82F6",
+      iconColor: "#223A5E",
     },
   },
 };

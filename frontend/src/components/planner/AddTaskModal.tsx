@@ -164,7 +164,7 @@ export default function AddTaskModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/40 dark:bg-black/75 backdrop-blur-md overflow-y-auto pointer-events-auto ${
+      className={`fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/45 dark:bg-black/75 backdrop-blur-md overflow-y-auto pointer-events-auto ${
         isExiting ? "motion-exit-fade" : "fade-in duration-200"
       }`}
       onClick={(e) => {
@@ -172,27 +172,27 @@ export default function AddTaskModal({
       }}
     >
       <div
-        className={`app-modal-panel relative w-full max-w-lg my-auto rounded-3xl border flex flex-col shadow-none overflow-hidden bg-white dark:bg-[#0f172a] border-slate-200 dark:border-blue-500/25 ${
+        className={`app-modal-panel relative w-full max-w-lg my-auto rounded-3xl border flex flex-col shadow-none overflow-hidden bg-[var(--surface)] border-[var(--border)] ${
           isExiting ? "motion-exit-reveal" : "motion-reveal"
         }`}
       >
         {/* MODAL HEADER */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-white/[0.08] bg-slate-50/70 dark:bg-white/[0.02]">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-[var(--border)] bg-[var(--surface-muted)]">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+            <h2 className="text-xl font-bold text-[var(--text)] tracking-tight">
               {editingTask
                 ? (state.lang === "bn" ? "টাস্ক এডিট করুন" : "Edit Task")
                 : (t.planner.addTask || "Add Task")}
             </h2>
             {formattedDate && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
+              <p className="text-xs text-[var(--text-muted)] mt-1 font-medium">
                 {formattedDate}
               </p>
             )}
           </div>
           <button
             onClick={onClose}
-            className="w-9 h-9 rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-[var(--surface)] hover:bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -202,14 +202,14 @@ export default function AddTaskModal({
         {/* MODAL FORM BODY */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {error && (
-            <div className="flex items-center gap-2 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs">
+            <div className="flex items-center gap-2 p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--danger)] text-[var(--danger)] text-xs">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold mb-2 text-slate-700 dark:text-slate-300">
+            <label className="block text-xs font-semibold mb-2 text-[var(--text)]">
               {state.lang === "bn" ? "টাস্কের নাম *" : "Task Title *"}
             </label>
             <input
@@ -220,7 +220,7 @@ export default function AddTaskModal({
                 setTitle(e.target.value);
                 if (error) setError(null);
               }}
-              className="w-full bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700/80 rounded-xl px-4 py-3 outline-none transition-colors text-sm text-slate-900 dark:text-white focus:border-[#223A5E] placeholder-slate-400 dark:placeholder-slate-500"
+              className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 outline-none transition-colors text-sm text-[var(--text)] focus:border-[var(--secondary)] placeholder:text-[var(--text-muted)]"
               required
               autoFocus
             />
@@ -228,7 +228,7 @@ export default function AddTaskModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold mb-2 text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold mb-2 text-[var(--text)]">
                 {state.lang === "bn" ? "শুরুর সময় (ঐচ্ছিক)" : "Start Time (Optional)"}
               </label>
               <FocusForgeTimePicker
@@ -240,7 +240,7 @@ export default function AddTaskModal({
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-2 text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-semibold mb-2 text-[var(--text)]">
                 {state.lang === "bn" ? "শেষের সময় (ঐচ্ছিক)" : "End Time (Optional)"}
               </label>
               <FocusForgeTimePicker
@@ -253,17 +253,17 @@ export default function AddTaskModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-white/[0.08]">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--border)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] text-xs font-bold transition-colors cursor-pointer"
             >
               {state.lang === "bn" ? "বাতিল" : "Cancel"}
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-bold transition-all shadow-none cursor-pointer"
+              className="px-6 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all shadow-none cursor-pointer"
             >
               {editingTask
                 ? (state.lang === "bn" ? "আপডেট করুন" : "Update Task")

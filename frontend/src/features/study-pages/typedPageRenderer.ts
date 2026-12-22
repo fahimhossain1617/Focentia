@@ -599,8 +599,8 @@ export const TYPED_PAGE_DOCUMENT_CSS = `
   }
   .tp-definition {
     padding: 0.45em 0.75em;
-    border-left: 3px solid #3B82F6;
-    background: #F8FAFC;
+    border-left: 3px solid #4A6C9B;
+    background: #F7FAFE;
     border-radius: 0 6px 6px 0;
     color: #1F2937;
   }

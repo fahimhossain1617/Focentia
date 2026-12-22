@@ -217,7 +217,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
 
       <footer className={styles.bottomControls}>
         {isTranscribing ? (
-          <div className={styles.liveTranscript} style={{ opacity: 0.95, letterSpacing: '0.02em', color: '#60a5fa' }}>
+          <div className={styles.liveTranscript} style={{ opacity: 0.95, letterSpacing: '0.02em', color: 'var(--secondary-ink)' }}>
             <Mic className="w-4 h-4 inline-block mr-1.5 animate-pulse" />
             {lang === "bn" ? "ভয়েস প্রসেস হচ্ছে..." : "Finishing transcript..."}
           </div>
@@ -235,7 +235,7 @@ export const VoiceAssistantModal: React.FC<VoiceAssistantModalProps> = ({
                   display: "inline-block",
                   width: "2px",
                   height: "1em",
-                  backgroundColor: "#60a5fa",
+                  backgroundColor: "var(--secondary)",
                   marginLeft: "4px",
                   verticalAlign: "middle",
                   animation: "pulse 0.8s ease-in-out infinite",

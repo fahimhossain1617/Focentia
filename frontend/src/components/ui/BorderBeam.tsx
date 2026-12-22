@@ -17,7 +17,7 @@ export interface BorderBeamProps {
    */
   beamPercentage?: number;
   /**
-   * Gradient colors. Default is cyan (#38bdf8) to indigo (#818cf8).
+   * Gradient colors. Default is Focentia blue token (var(--secondary)).
    */
   colorFrom?: string;
   colorTo?: string;
@@ -35,8 +35,8 @@ export default function BorderBeam({
   borderWidth = 1.5,
   duration = 12,
   beamPercentage = 25,
-  colorFrom = "#38bdf8",
-  colorTo = "#818cf8",
+  colorFrom = "var(--secondary)",
+  colorTo = "var(--secondary)",
   className = "",
   borderRadius,
 }: BorderBeamProps) {
@@ -96,13 +96,6 @@ export default function BorderBeam({
         } as React.CSSProperties
       }
     >
-      <defs>
-        <linearGradient id={safeId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={colorFrom} stopOpacity="1" />
-          <stop offset="50%" stopColor={colorTo} stopOpacity="0.9" />
-          <stop offset="100%" stopColor={colorFrom} stopOpacity="0.15" />
-        </linearGradient>
-      </defs>
       {size.width > 0 && size.height > 0 && (
         <rect
           x={borderWidth / 2}
@@ -112,7 +105,7 @@ export default function BorderBeam({
           rx={cornerRadius}
           ry={cornerRadius}
           fill="none"
-          stroke={`url(#${safeId})`}
+          stroke={colorFrom}
           strokeWidth={borderWidth}
           strokeLinecap="round"
           pathLength="100"

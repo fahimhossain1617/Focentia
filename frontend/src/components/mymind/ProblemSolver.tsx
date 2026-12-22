@@ -61,7 +61,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
         >
           <ArrowLeft className="w-5 h-5" strokeWidth={2} />
         </button>
-        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
           {t.myMind.stepStr} {step} {t.myMind.of4}
         </span>
         <div className="w-14"></div>
@@ -77,7 +77,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
           </h2>
           
           <div
-            className="rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111827] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-blue-500/40 dark:focus-within:border-blue-500/30"
+            className="rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-[var(--secondary)]"
           >
             <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl sm:rounded-3xl" />
 
@@ -109,7 +109,7 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={t.myMind.problemSolverPlaceholder || "What problem are you trying to break down?"}
-                  className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-100 font-normal leading-relaxed"
+                  className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-relaxed"
                   style={{ 
                     background: "transparent", 
                     backgroundColor: "transparent",
@@ -143,8 +143,8 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
             {step > 1 ? (
               <button
                 onClick={() => setStep(step - 1)}
-                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-                style={{ color: "var(--color-text-secondary)" }}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: "var(--text-muted)" }}
               >
                 {t.myMind.backLeft}
               </button>
@@ -157,8 +157,8 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
                 onClick={() => setStep(step + 1)}
                 className="px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 style={{ 
-                  background: currentVal.trim() ? "var(--color-purple-primary)" : "var(--color-bg-secondary)",
-                  color: currentVal.trim() ? "white" : "var(--color-text-muted)"
+                  background: currentVal.trim() ? "var(--primary)" : "var(--surface-muted)",
+                  color: currentVal.trim() ? "var(--on-primary)" : "var(--text-muted)"
                 }}
               >
                 {t.myMind.nextRight}
@@ -168,8 +168,8 @@ export default function ProblemSolver({ navigate }: ProblemSolverProps) {
                 onClick={handleSaveReflection}
                 className="px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 style={{ 
-                  background: "var(--color-purple-primary)",
-                  color: "white"
+                  background: "var(--primary)",
+                  color: "var(--on-primary)"
                 }}
               >
                 {t.myMind.saveReflection}

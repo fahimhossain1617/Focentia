@@ -91,17 +91,17 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
           isExiting ? "motion-exit-reveal" : "motion-dialog"
         }`}
         style={{ 
-          background: "var(--color-bg-elevated)", 
-          borderColor: "var(--color-border-subtle)" 
+          background: "var(--surface)", 
+          borderColor: "var(--border)" 
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-5">
           <div>
-            <h3 className="text-base font-bold text-foreground leading-snug">
+            <h3 className="text-base font-bold text-[var(--text)] leading-snug">
               {isBn ? "লিংক যোগ করুন" : "Add External Link"}
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] mt-0.5">
               {isBn
                 ? "Google Drive, YouTube, Docs বা যেকোনো ওয়েব লিংক যুক্ত করুন"
                 : "Embed Google Drive, YouTube, Docs, or web resources"}
@@ -110,7 +110,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
           <button 
             type="button" 
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer -mt-0.5"
+            className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer -mt-0.5"
             aria-label={isBn ? "বন্ধ করুন" : "Close modal"}
           >
             <X size={18} />
@@ -119,8 +119,8 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-zinc-300">
-              {isBn ? "লিংক বা ওয়েব ঠিকানা" : "URL or Web Address"} <span className="text-red-500">*</span>
+            <label className="block text-xs font-semibold mb-1.5 text-[var(--text)]">
+              {isBn ? "লিংক বা ওয়েব ঠিকানা" : "URL or Web Address"} <span className="text-[var(--danger)]">*</span>
             </label>
             <input
               type="text"
@@ -130,16 +130,16 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
                 if (error) setError("");
               }}
               placeholder="https://drive.google.com/... or youtube.com/..."
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-black/5 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-foreground placeholder:text-muted-foreground outline-none focus:border-blue-500 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--secondary)] transition-colors"
               autoFocus
             />
-            {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
+            {error && <p className="text-xs text-[var(--danger)] mt-1">{error}</p>}
           </div>
 
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-slate-700 dark:text-zinc-300">
+            <label className="block text-xs font-semibold mb-1.5 text-[var(--text)]">
               {isBn ? "শিরোনাম / নাম" : "Title / Resource Name"}{" "}
-              <span className="text-muted-foreground font-normal">
+              <span className="text-[var(--text-muted)] font-normal">
                 {isBn ? "(ঐচ্ছিক)" : "(Optional)"}
               </span>
             </label>
@@ -148,7 +148,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={isBn ? "যেমন: পদার্থবিজ্ঞান অধ্যায় ৩ স্লাইড" : "e.g. Physics Chapter 3 Slides"}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-black/5 dark:bg-black/30 border border-slate-200 dark:border-white/10 text-foreground placeholder:text-muted-foreground outline-none focus:border-blue-500 transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--secondary)] transition-colors"
             />
           </div>
 
@@ -156,13 +156,13 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 border border-slate-200 dark:border-white/5 transition-colors cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
             >
               {isBn ? "বাতিল" : "Cancel"}
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-all flex items-center gap-1.5 cursor-pointer shadow-none"
+              className="px-5 py-2 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all flex items-center gap-1.5 cursor-pointer shadow-none"
             >
               <ExternalLink size={13} />
               {isBn ? "লিংক যোগ করুন" : "Add Link"}

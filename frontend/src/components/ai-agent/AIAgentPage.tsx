@@ -1125,8 +1125,8 @@ export function AIAgentPage() {
             key={message.id}
             className={`${styles.messageRow} ${styles.messageRowAssistant}`}
           >
-            <div className="flex items-center gap-1.5 text-xs text-rose-500/90 dark:text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-full select-none max-w-fit">
-              <AlertCircle size={13} className="shrink-0 text-rose-500" />
+            <div className="flex items-center gap-1.5 text-xs text-[var(--danger)] bg-[var(--surface-muted)] border border-[var(--danger)] px-3 py-1.5 rounded-full select-none max-w-fit">
+              <AlertCircle size={13} className="shrink-0 text-[var(--danger)]" />
               <span>{message.content}</span>
             </div>
           </div>
@@ -1430,7 +1430,7 @@ export function AIAgentPage() {
 
           {/* AI accuracy disclaimer placed OUTSIDE the message bubble, and ONLY under the latest AI response */}
           {isLatestAiMessage && (
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 pl-1 select-none">
+            <div className="text-[11px] text-[var(--text-muted)] mt-1 pl-1 select-none">
               {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
             </div>
           )}
@@ -1476,7 +1476,7 @@ export function AIAgentPage() {
           {/* 3-Dot Button */}
           <button
             type="button"
-            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "!bg-[#E7F0FF] !text-[#1E3E7B] dark:!bg-blue-500/20 dark:!text-blue-400" : ""}`}
+            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "!bg-[var(--primary-soft)] !text-[var(--secondary-ink)]" : ""}`}
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Chat history"
             aria-haspopup="true"
@@ -1627,7 +1627,7 @@ export function AIAgentPage() {
             {isLimitExhausted && (
               <div className={styles.tokenBanner}>
                 <div className="flex items-center gap-2">
-                  <Clock size={14} className="shrink-0 text-amber-500" />
+                  <Clock size={14} className="shrink-0 text-[var(--warning)]" />
                   <span className="font-semibold text-xs">
                     {isSystemBn ? "লিমিট রিচ (সীমা সমাপ্ত)" : "Limit Reached"}
                   </span>
@@ -1666,8 +1666,8 @@ export function AIAgentPage() {
                   borderWidth={1.5}
                   duration={12}
                   beamPercentage={25}
-                  colorFrom="#38bdf8"
-                  colorTo="#818cf8"
+                  colorFrom="var(--secondary)"
+                  colorTo="var(--secondary)"
                   borderRadius={24}
                 />
               )}
@@ -1745,7 +1745,7 @@ export function AIAgentPage() {
                     {moodMenuOpen && (
                       <div className={styles.moodPopoverBottom} role="dialog" aria-label="Companion moods">
                         {!isOnline && (
-                          <div className="px-3 py-1.5 mb-1.5 text-[11px] font-medium text-amber-500 bg-amber-500/10 rounded-lg text-center">
+                          <div className="px-3 py-1.5 mb-1.5 text-[11px] font-medium text-[var(--warning)] bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg text-center">
                             {isSystemBn ? "তুমি এখন অফলাইনে আছো" : "You are currently offline"}
                           </div>
                         )}
@@ -1911,7 +1911,7 @@ export function AIAgentPage() {
                     title={voiceLang === "bn-BD" ? "Switch voice to English (EN)" : "বাংলা ভয়েস ইনপুট নির্বাচন করুন (বাং)"}
                     aria-label={voiceLang === "bn-BD" ? "Switch voice to English" : "Switch voice to Bangla"}
                   >
-                    <Languages size={12} className="shrink-0 text-purple-600 dark:text-purple-400" />
+                    <Languages size={12} className="shrink-0 text-[var(--secondary-ink)]" />
                     <span>{voiceLang === "bn-BD" ? "বাং" : "EN"}</span>
                   </button>
 

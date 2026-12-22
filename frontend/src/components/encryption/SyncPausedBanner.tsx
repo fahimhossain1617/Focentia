@@ -12,7 +12,7 @@ export default function SyncPausedBanner({ onUnlockClick, lang = "en" }: SyncPau
   const isBn = lang === "bn";
 
   return (
-    <div className="w-full bg-amber-500/10 border-b border-amber-500/20 px-3.5 py-2 flex items-center justify-between gap-3 text-xs text-amber-600 dark:text-amber-400">
+    <div className="w-full bg-[var(--warning)]/10 border-b border-[var(--warning)]/20 px-3.5 py-2 flex items-center justify-between gap-3 text-xs text-[var(--warning)]">
       <div className="flex items-center gap-2 min-w-0">
         <ShieldAlert className="w-4 h-4 shrink-0" />
         <span className="truncate font-medium">
@@ -24,7 +24,7 @@ export default function SyncPausedBanner({ onUnlockClick, lang = "en" }: SyncPau
       <button
         type="button"
         onClick={onUnlockClick}
-        className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-700 dark:text-amber-300 font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+        className="shrink-0 px-2.5 py-1 rounded-lg bg-[var(--warning)]/20 hover:bg-[var(--warning)]/30 text-[var(--warning)] font-semibold transition-colors flex items-center gap-1 cursor-pointer"
       >
         <span>{isBn ? "সিঙ্ক করুন" : "Sync Now"}</span>
         <ArrowRight size={12} />

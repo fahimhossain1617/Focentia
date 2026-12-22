@@ -44,7 +44,7 @@ export const RollingDigit = memo(function RollingDigit({
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center overflow-hidden font-mono font-bold select-none tabular-nums border ${config.box} bg-[#F4F8FD] dark:bg-[#111827] border-[#DCE5F0] dark:border-white/10 text-[#111827] dark:text-white shadow-none transition-colors`}
+      className={`relative inline-flex items-center justify-center overflow-hidden font-mono font-bold select-none tabular-nums border ${config.box} bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] shadow-none transition-colors`}
       style={{
         fontVariantNumeric: "tabular-nums",
       }}

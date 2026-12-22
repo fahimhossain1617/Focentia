@@ -21,7 +21,7 @@ export default function DiaryEmptyState({
   if (isSearch) {
     return (
       <div className="w-full py-16 px-4 text-center my-4 flex flex-col items-center justify-center">
-        <div className="w-12 h-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mx-auto mb-4 text-blue-500">
+        <div className="w-12 h-12 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center mx-auto mb-4 text-[var(--secondary-ink)]">
           <SearchX size={22} />
         </div>
         <h3 className="text-base sm:text-lg font-bold text-foreground">
@@ -50,7 +50,7 @@ export default function DiaryEmptyState({
   return (
     <div className="w-full py-16 sm:py-20 px-6 text-center my-4 flex flex-col items-center justify-center">
       {/* Subtle, minimal diary/notebook icon */}
-      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mb-5 text-blue-500 shadow-none">
+      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center mb-5 text-[var(--secondary-ink)] shadow-none">
         <BookOpen size={26} strokeWidth={1.8} />
       </div>
 
@@ -71,10 +71,9 @@ export default function DiaryEmptyState({
         <button
           type="button"
           onClick={onCreateNew}
-          className="btn-accent-solid mt-6 inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 shadow-none transition-colors cursor-pointer"
-          style={{ color: "#FFFFFF" }}
+          className="btn-primary mt-6 inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-colors cursor-pointer"
         >
-          <Plus size={15} strokeWidth={2.4} style={{ color: "#FFFFFF" }} />
+          <Plus size={15} strokeWidth={2.4} />
           <span>
             {lang === "bn" ? "আপনার প্রথম ডায়েরি তৈরি করুন" : "Create Your First Diary"}
           </span>

@@ -57,10 +57,10 @@ export function AlertsSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
           Alert Center
         </h1>
-        <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
           Critical operations alerts, crash surges, and quota threshold warnings.
         </p>
       </div>
@@ -70,7 +70,7 @@ export function AlertsSection() {
         <select
           value={severityFilter}
           onChange={(e) => setSeverityFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Severities</option>
           <option value="critical">Critical</option>
@@ -83,7 +83,7 @@ export function AlertsSection() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 text-xs text-[#111827] dark:text-foreground outline-none cursor-pointer"
+          className="px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs text-[var(--text)] outline-none cursor-pointer"
         >
           <option value="all">All Statuses</option>
           <option value="acknowledged">Acknowledged</option>
@@ -110,33 +110,33 @@ export function AlertsSection() {
                 key={a.id}
                 className={`p-4 rounded-2xl border transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
                   a.severity === "critical"
-                    ? "bg-rose-50/60 dark:bg-rose-950/20 border-rose-300 dark:border-rose-900/40"
+                    ? "bg-[var(--danger)]/10 border-[var(--danger)]/40"
                     : a.severity === "high"
-                    ? "bg-amber-50/60 dark:bg-amber-950/20 border-amber-300 dark:border-amber-900/40"
-                    : "bg-white dark:bg-[#0c101d] border-[#DCE5F0] dark:border-white/10"
+                    ? "bg-[var(--warning)]/10 border-[var(--warning)]/40"
+                    : "bg-[var(--surface)] border-[var(--border)]"
                 }`}
               >
                 <div className="flex items-start gap-3">
                   <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     a.severity === "critical"
-                      ? "bg-rose-600 text-white"
+                      ? "bg-[var(--danger)] text-[var(--on-primary)]"
                       : a.severity === "high"
-                      ? "bg-amber-500 text-white"
-                      : "bg-blue-600 text-white"
+                      ? "bg-[var(--warning)] text-[var(--on-primary)]"
+                      : "bg-[var(--primary)] text-[var(--on-primary)]"
                   }`}>
                     {a.severity === "critical" ? <AlertOctagon size={18} /> : <AlertTriangle size={18} />}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-[#111827] dark:text-foreground">{a.title}</span>
+                      <span className="font-bold text-sm text-[var(--text)]">{a.title}</span>
                       <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10">
                         {a.severity}
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 max-w-xl">
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5 max-w-xl">
                       {a.description}
                     </p>
-                    <span className="text-[11px] text-slate-400 mt-1 block">
+                    <span className="text-[11px] text-[var(--text-muted)] mt-1 block">
                       Occurrences: <strong>{a.occurrences}</strong> • First seen {new Date(a.firstSeenAt).toLocaleString()}
                     </span>
                   </div>
@@ -146,7 +146,7 @@ export function AlertsSection() {
                   <select
                     value={a.status}
                     onChange={(e) => handleUpdateStatus(a.id, e.target.value as any)}
-                    className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#1E2638] border border-[#DCE5F0] dark:border-white/10 text-xs font-semibold outline-none cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-xs font-semibold outline-none cursor-pointer"
                   >
                     <option value="investigating">Investigating</option>
                     <option value="acknowledged">Acknowledged</option>

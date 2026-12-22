@@ -213,8 +213,8 @@ export default function FocusForgeTimePicker({
   const handAngle = activeUnit === "hour" ? (hour12 % 12) * 30 : minute * 6;
   const center = DIAL / 2;
 
-  const accentColor = isLight ? "#223A5E" : "#2563eb";
-  const handColor = isLight ? "#223A5E" : "#3b82f6";
+  const accentColor = isLight ? "#223A5E" : "#3A67B0";
+  const handColor = isLight ? "#4A6C9B" : "#8AAEE0";
 
   const renderNumbers = () => {
     const items = activeUnit === "hour"
@@ -235,7 +235,7 @@ export default function FocusForgeTimePicker({
           className={`absolute flex items-center justify-center rounded-full select-none pointer-events-none ${
             isSelected
               ? "!text-white font-extrabold shadow-none scale-110"
-              : isLight ? "!text-slate-900 font-bold" : "!text-slate-200 font-bold"
+              : isLight ? "!text-[#111827] font-bold" : "!text-[#F5F7FA] font-bold"
           }`}
           style={{
             width: 24,
@@ -244,7 +244,7 @@ export default function FocusForgeTimePicker({
             fontWeight: isSelected ? 800 : 700,
             left: x - 12,
             top: y - 12,
-            color: isSelected ? "#FFFFFF" : isLight ? "#0F172A" : "#E2E8F0",
+            color: isSelected ? "#FFFFFF" : isLight ? "#111827" : "#F5F7FA",
             backgroundColor: isSelected ? accentColor : "transparent",
           }}
         >
@@ -268,28 +268,28 @@ export default function FocusForgeTimePicker({
         aria-expanded={isOpen}
         className={`group flex items-center justify-between w-full min-h-[48px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors outline-none cursor-pointer border shadow-none ${
           isLight
-            ? "bg-slate-50 border-slate-200 hover:border-[#223A5E] text-slate-900"
-            : "bg-slate-900/80 border-slate-700/80 hover:border-blue-500/50 text-slate-100"
+            ? "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[#4A6C9B] text-[#111827] bg-[#FFFFFF]"
+            : "bg-[#111827] border-[#1F2937] hover:border-[#8AAEE0] text-[#F5F7FA]"
         } ${
           disabled ? "opacity-50 cursor-not-allowed" : ""
         } ${
           isOpen
             ? isLight
-              ? "ring-2 ring-[#223A5E]/20 border-[#223A5E]"
-              : "ring-2 ring-blue-500/20 border-blue-500"
+              ? "ring-2 ring-[#4A6C9B]/20 border-[#4A6C9B]"
+              : "ring-2 ring-[#8AAEE0]/20 border-[#8AAEE0]"
             : ""
         }`}
       >
         <div className="flex items-center gap-2.5 truncate">
-          <Clock size={15} className={`shrink-0 ${isLight ? "text-[#223A5E]" : "text-blue-400"}`} />
-          <span className={`truncate font-semibold ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+          <Clock size={15} className={`shrink-0 ${isLight ? "text-[#4A6C9B]" : "text-[var(--secondary-ink)]"}`} />
+          <span className={`truncate font-semibold ${isLight ? "text-[#111827]" : "text-[#F5F7FA]"}`}>
             {value ? format12Display(value) : placeholder}
           </span>
         </div>
         <ChevronDown
           size={16}
           className={`shrink-0 ml-2 transition-transform ${isOpen ? "rotate-180" : ""} ${
-            isLight ? "text-slate-500" : "text-slate-400"
+            isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"
           }`}
         />
       </button>
@@ -311,16 +311,16 @@ export default function FocusForgeTimePicker({
           <div
             className={`rounded-2xl overflow-hidden shadow-none border ${
               isLight
-                ? "bg-white border-slate-200"
-                : "bg-[#0f172a] border-slate-700/90 shadow-2xl backdrop-blur-xl"
+                ? "bg-[#FFFFFF] border-[#DCE5F0]"
+                : "bg-[#111827] border-[#1F2937] shadow-2xl backdrop-blur-xl"
             }`}
           >
             {/* Header: HH:MM + AM/PM */}
             <div
               className={`px-3 pt-2.5 pb-2 flex items-center justify-between border-b ${
                 isLight
-                  ? "border-slate-200 bg-slate-50"
-                  : "border-white/[0.08] bg-slate-900/90"
+                  ? "border-[#DCE5F0] bg-[#F7FAFE]"
+                  : "border-[#1F2937] bg-[#0F1729]"
               }`}
             >
               <div className="flex items-center gap-0.5 font-bold">
@@ -331,18 +331,18 @@ export default function FocusForgeTimePicker({
                     activeUnit === "hour"
                       ? "!text-white shadow-none"
                       : isLight
-                      ? "text-slate-800 hover:bg-slate-200/70"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      ? "text-[#111827] hover:bg-[#E5EDF8]"
+                      : "text-[var(--text)] hover:bg-[#FFFFFF]/10 hover:text-white"
                   }`}
                   style={{
-                    color: activeUnit === "hour" ? "#FFFFFF" : isLight ? "#1E293B" : "#CBD5E1",
+                    color: activeUnit === "hour" ? "#FFFFFF" : isLight ? "#111827" : "#F5F7FA",
                     backgroundColor: activeUnit === "hour" ? accentColor : "transparent",
                     borderColor: activeUnit === "hour" ? accentColor : "transparent",
                   }}
                 >
                   {String(hour12).padStart(2, "0")}
                 </button>
-                <span className={`text-base font-bold px-0.5 ${isLight ? "text-slate-700" : "text-slate-400"}`}>:</span>
+                <span className={`text-base font-bold px-0.5 ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>:</span>
                 <button
                   type="button"
                   onClick={() => setActiveUnit("minute")}
@@ -350,11 +350,11 @@ export default function FocusForgeTimePicker({
                     activeUnit === "minute"
                       ? "!text-white shadow-none"
                       : isLight
-                      ? "text-slate-800 hover:bg-slate-200/70"
-                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      ? "text-[#111827] hover:bg-[#E5EDF8]"
+                      : "text-[var(--text)] hover:bg-[#FFFFFF]/10 hover:text-white"
                   }`}
                   style={{
-                    color: activeUnit === "minute" ? "#FFFFFF" : isLight ? "#1E293B" : "#CBD5E1",
+                    color: activeUnit === "minute" ? "#FFFFFF" : isLight ? "#111827" : "#F5F7FA",
                     backgroundColor: activeUnit === "minute" ? accentColor : "transparent",
                     borderColor: activeUnit === "minute" ? accentColor : "transparent",
                   }}
@@ -366,8 +366,8 @@ export default function FocusForgeTimePicker({
               <div
                 className={`flex rounded-lg overflow-hidden border p-0.5 gap-0.5 ${
                   isLight
-                    ? "border-slate-200 bg-slate-100"
-                    : "border-white/10 bg-black/40"
+                    ? "border-[#DCE5F0] bg-[#D2E0F2]"
+                    : "border-[var(--border)] bg-black/40"
                 }`}
               >
                 {(["AM", "PM"] as const).map((p) => (
@@ -379,11 +379,11 @@ export default function FocusForgeTimePicker({
                       period === p
                         ? "!text-white shadow-none"
                         : isLight
-                        ? "text-slate-600 hover:text-slate-900"
-                        : "text-slate-400 hover:text-white"
+                        ? "text-[#52627A] hover:text-[#111827]"
+                        : "text-[var(--text-muted)] hover:text-white"
                     }`}
                     style={{
-                      color: period === p ? "#FFFFFF" : isLight ? "#475569" : "#94A3B8",
+                      color: period === p ? "#FFFFFF" : isLight ? "#52627A" : "#94A3B8",
                       backgroundColor: period === p ? accentColor : "transparent",
                     }}
                   >
@@ -397,7 +397,7 @@ export default function FocusForgeTimePicker({
             {inputMode === "dial" ? (
               <div
                 className={`flex items-center justify-center py-2.5 px-2 ${
-                  isLight ? "bg-white" : "bg-[#0f172a]"
+                  isLight ? "bg-[#FFFFFF]" : "bg-[#111827]"
                 }`}
               >
                 <div
@@ -407,8 +407,8 @@ export default function FocusForgeTimePicker({
                   onPointerUp={onPointerUp}
                   className={`relative touch-none cursor-pointer select-none rounded-full border ${
                     isLight
-                      ? "bg-slate-50 border-slate-200"
-                      : "bg-slate-900/90 border-white/10"
+                      ? "bg-[#F7FAFE] border-[#DCE5F0]"
+                      : "bg-[#0F1729] border-[#1F2937]"
                   }`}
                   style={{
                     width: DIAL,
@@ -448,7 +448,7 @@ export default function FocusForgeTimePicker({
             ) : (
               <div
                 className={`flex items-center justify-center gap-2 py-3 px-3 ${
-                  isLight ? "bg-white" : "bg-[#0f172a]"
+                  isLight ? "bg-[#FFFFFF]" : "bg-[#111827]"
                 }`}
               >
                 <div className="flex flex-col items-center gap-0.5">
@@ -460,13 +460,13 @@ export default function FocusForgeTimePicker({
                     onChange={(e) => setTypedHour(e.target.value)}
                     className={`w-10 h-8 text-sm text-center font-bold rounded-lg border focus:outline-none ${
                       isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-900 focus:border-[#223A5E]"
-                        : "border-slate-700 bg-slate-900 text-white focus:border-blue-500"
+                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827] focus:border-[#4A6C9B]"
+                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA] focus:border-[#8AAEE0]"
                     }`}
                   />
-                  <span className={`text-[9px] font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>Hour</span>
+                  <span className={`text-[9px] font-semibold ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>Hour</span>
                 </div>
-                <span className={`text-base font-bold mb-2.5 ${isLight ? "text-slate-700" : "text-slate-400"}`}>:</span>
+                <span className={`text-base font-bold mb-2.5 ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>:</span>
                 <div className="flex flex-col items-center gap-0.5">
                   <input
                     type="number"
@@ -476,11 +476,11 @@ export default function FocusForgeTimePicker({
                     onChange={(e) => setTypedMinute(e.target.value)}
                     className={`w-10 h-8 text-sm text-center font-bold rounded-lg border focus:outline-none ${
                       isLight
-                        ? "border-slate-200 bg-slate-50 text-slate-900 focus:border-[#223A5E]"
-                        : "border-slate-700 bg-slate-900 text-white focus:border-blue-500"
+                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827] focus:border-[#4A6C9B]"
+                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA] focus:border-[#8AAEE0]"
                     }`}
                   />
-                  <span className={`text-[9px] font-semibold ${isLight ? "text-slate-500" : "text-slate-400"}`}>Min</span>
+                  <span className={`text-[9px] font-semibold ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>Min</span>
                 </div>
               </div>
             )}
@@ -489,8 +489,8 @@ export default function FocusForgeTimePicker({
             <div
               className={`flex items-center justify-between px-3 py-2 border-t ${
                 isLight
-                  ? "border-slate-200 bg-slate-50"
-                  : "border-white/[0.08] bg-slate-900/90"
+                  ? "border-[#DCE5F0] bg-[#F7FAFE]"
+                  : "border-[#1F2937] bg-[#0F1729]"
               }`}
             >
               <button
@@ -498,8 +498,8 @@ export default function FocusForgeTimePicker({
                 onClick={() => setInputMode((m) => m === "dial" ? "keyboard" : "dial")}
                 className={`p-1 rounded-md transition-colors cursor-pointer ${
                   isLight
-                    ? "text-slate-600 hover:text-slate-900 hover:bg-slate-200/70"
-                    : "text-slate-400 hover:text-white hover:bg-white/10"
+                    ? "text-[#52627A] hover:text-[#111827] hover:bg-[#E5EDF8]"
+                    : "text-[var(--text-muted)] hover:text-white hover:bg-[#FFFFFF]/10"
                 }`}
                 title={inputMode === "dial" ? "Switch to keyboard input" : "Switch to clock dial"}
               >
@@ -511,8 +511,8 @@ export default function FocusForgeTimePicker({
                   onClick={handleClose}
                   className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                     isLight
-                      ? "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
-                      : "text-slate-400 hover:text-white hover:bg-white/10"
+                      ? "text-[#52627A] hover:text-[#111827] hover:bg-[#E5EDF8]"
+                      : "text-[var(--text-muted)] hover:text-white hover:bg-[#FFFFFF]/10"
                   }`}
                 >
                   Cancel

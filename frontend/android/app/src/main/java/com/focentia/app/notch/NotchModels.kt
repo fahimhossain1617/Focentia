@@ -11,7 +11,7 @@ data class NotchConfig(
     val showFocusTimer: Boolean = true,
     val verticalOffsetDp: Int = 4,
     val language: String = "en",
-    val accentHex: String = "#5B8DEF",
+    val accentHex: String = "#4A6C9B",
     /** "light" | "dark" (resolved app theme) */
     val themeMode: String = "light",
     /** "follow" | "light" | "dark" */
@@ -255,8 +255,8 @@ object NotchJsonCodec {
     }
 
     fun configFromJson(obj: JSONObject): NotchConfig {
-        val rawAccent = obj.optString("accentHex", "#5B8DEF").trim()
-        val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else "#5B8DEF"
+        val rawAccent = obj.optString("accentHex", "#4A6C9B").trim()
+        val safeAccent = if (rawAccent.matches(Regex("^#[0-9a-fA-F]{6}$"))) rawAccent else "#4A6C9B"
         val lat = if (obj.has("weatherLat") && !obj.isNull("weatherLat")) obj.optDouble("weatherLat", Double.NaN) else Double.NaN
         val lon = if (obj.has("weatherLon") && !obj.isNull("weatherLon")) obj.optDouble("weatherLon", Double.NaN) else Double.NaN
         val rawPillSize = sanitizePillSize(obj.optString("pillSize", NotchConfig.PILL_SIZE_SMALL))

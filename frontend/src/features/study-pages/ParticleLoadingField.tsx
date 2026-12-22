@@ -44,13 +44,18 @@ function createGlowSprite(
   const g = c.getContext("2d");
   if (!g) return c;
   const half = size / 2;
-  const grad = g.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, coreColor);
-  grad.addColorStop(0.28, midColor);
-  grad.addColorStop(0.62, outerColor);
-  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
+  g.fillStyle = outerColor;
+  g.beginPath();
+  g.arc(half, half, half * 0.9, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = midColor;
+  g.beginPath();
+  g.arc(half, half, half * 0.56, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = coreColor;
+  g.beginPath();
+  g.arc(half, half, half * 0.3, 0, Math.PI * 2);
+  g.fill();
   return c;
 }
 
@@ -150,18 +155,18 @@ export default function ParticleLoadingField({
     let height = container.clientHeight || 250;
     const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
 
-    // Pre-rendered glow sprites (created once per mount)
+    // Pre-rendered dot sprites (created once per mount)
     const dimBlueSprite = createGlowSprite(
       32,
-      "rgba(96, 165, 250, 0.95)",
-      "rgba(59, 130, 246, 0.55)",
-      "rgba(37, 99, 235, 0.14)"
+      "rgba(138, 174, 224, 0.9)",
+      "rgba(58, 103, 176, 0.45)",
+      "rgba(27, 42, 68, 0.14)"
     );
     const brightWhiteBlueSprite = createGlowSprite(
       40,
-      "rgba(255, 255, 255, 1)",
-      "rgba(147, 197, 253, 0.85)",
-      "rgba(56, 189, 248, 0.24)"
+      "rgba(245, 247, 250, 0.98)",
+      "rgba(138, 174, 224, 0.65)",
+      "rgba(58, 103, 176, 0.2)"
     );
 
     let grid = buildDotGrid(width, height);
@@ -169,20 +174,17 @@ export default function ParticleLoadingField({
     const renderFrame = (timeSec: number) => {
       ctx.clearRect(0, 0, width, height);
 
-      // Slow, gentle breathing & wandering radial glow center
+      // Slow, gentle breathing & wandering subtle disc center (flat, no gradient)
       const centerX = width * (0.5 + 0.14 * Math.sin(timeSec * 0.37) + 0.06 * Math.cos(timeSec * 0.21));
       const centerY = height * (0.48 + 0.14 * Math.cos(timeSec * 0.29) + 0.05 * Math.sin(timeSec * 0.19));
       const breath = 0.92 + 0.12 * Math.sin(timeSec * 0.65);
       const glowRadius = Math.max(width, height) * 0.44 * breath;
       const invGlowRadius = 1 / Math.max(1, glowRadius);
 
-      // Subtle ambient radial halo behind the dot matrix
-      const halo = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, glowRadius * 1.15);
-      halo.addColorStop(0, "rgba(56, 189, 248, 0.14)");
-      halo.addColorStop(0.5, "rgba(37, 99, 235, 0.06)");
-      halo.addColorStop(1, "rgba(4, 7, 18, 0)");
-      ctx.fillStyle = halo;
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "rgba(58, 103, 176, 0.08)";
+      ctx.beginPath();
+      ctx.arc(centerX, centerY, glowRadius * 0.95, 0, Math.PI * 2);
+      ctx.fill();
 
       const baseDotDiameter = Math.max(3.6, Math.min(6.4, grid.spacing * 0.34));
       const dots = grid.dots;
@@ -323,12 +325,12 @@ export default function ParticleLoadingField({
       role="status"
       aria-busy="true"
       aria-label={label || "Processing page"}
-      className={`absolute inset-0 z-20 pointer-events-none overflow-hidden ${roundedClassName} bg-[#040712]/[0.87] backdrop-blur-[6px]`}
+      className={`absolute inset-0 z-20 pointer-events-none overflow-hidden ${roundedClassName} bg-[#0A0E1A]/[0.88] backdrop-blur-[6px]`}
     >
       <canvas ref={canvasRef} className="w-full h-full block" />
       {label && (
         <div className="absolute inset-x-0 bottom-3 flex justify-center px-2">
-          <span className="px-2.5 py-1 rounded-full bg-[#070d1f]/80 border border-blue-400/25 text-[11px] font-medium text-blue-100/95 tracking-wide shadow-sm">
+          <span className="px-2.5 py-1 rounded-full bg-[#111827] border border-[#1F2937] text-[11px] font-medium text-[#F5F7FA] tracking-wide shadow-sm">
             {label}
           </span>
         </div>

@@ -63,16 +63,16 @@ const AppTile = React.memo(function AppTile({ app, selected, onToggle }: AppTile
       }}
       className={`${styles.focusRing} relative flex flex-col items-center justify-start gap-1.5 p-2 rounded-2xl border min-h-[96px] text-center transition-colors duration-150 cursor-pointer ${
         selected
-          ? "border-[var(--color-accent)] bg-[var(--color-accent)]/12"
-          : "border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)]"
+          ? "border-[var(--secondary)] bg-[var(--secondary-soft)]"
+          : "border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)]"
       }`}
     >
       <span
         aria-hidden="true"
         className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center border transition-colors ${
           selected
-            ? "bg-[var(--color-accent)] border-[var(--color-accent)] text-white"
-            : "border-[var(--color-border)] bg-[var(--color-bg-elevated)]"
+            ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+            : "border-[var(--border)] bg-[var(--surface)]"
         }`}
       >
         {selected && <Check className="w-3 h-3" strokeWidth={3} />}
@@ -88,13 +88,13 @@ const AppTile = React.memo(function AppTile({ app, selected, onToggle }: AppTile
       ) : (
         <span
           aria-hidden="true"
-          className="w-11 h-11 rounded-xl mt-1 shrink-0 flex items-center justify-center text-sm font-bold bg-black/5 dark:bg-white/10 text-[var(--color-muted-foreground)]"
+          className="w-11 h-11 rounded-xl mt-1 shrink-0 flex items-center justify-center text-sm font-bold bg-black/5 dark:bg-white/10 text-[var(--text-muted)]"
         >
           {initial}
         </span>
       )}
 
-      <span className="text-[11.5px] leading-tight font-medium text-[var(--color-foreground)] line-clamp-2 w-full break-words">
+      <span className="text-[11.5px] leading-tight font-medium text-[var(--text)] line-clamp-2 w-full break-words">
         {app.label}
       </span>
     </button>
@@ -270,7 +270,7 @@ export function AppPickerSheet({
       headerExtra={
         <div className="space-y-3">
           {showModeTabs && (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)]">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)]">
               {(["focus", "always"] as const).map((tab) => {
                 const isActive = activeTab === tab;
                 const count = tab === "focus" ? draftFocus.size : draftAlways.size;
@@ -285,8 +285,8 @@ export function AppPickerSheet({
                     onClick={() => setActiveTab(tab)}
                     className={`${styles.focusRing} min-h-[44px] px-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
                       isActive
-                        ? "bg-[#223A5E] dark:bg-[var(--color-accent)] text-white"
-                        : "text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]"
+                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
                     }`}
                   >
                     {label} ({formatNumberByLang(count, bLang)})
@@ -324,8 +324,8 @@ export function AppPickerSheet({
                   onClick={() => handlePresetTap(preset)}
                   className={`${styles.focusRing} min-h-[40px] px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                     allSelected
-                      ? "bg-[#223A5E] border-[#223A5E] text-white dark:bg-[var(--color-accent)] dark:border-[var(--color-accent)]"
-                      : "bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)]"
+                      ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
+                      : "bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-muted)]"
                   }`}
                 >
                   {getPresetCategoryLabel(preset.id, bLang)}
@@ -351,7 +351,7 @@ export function AppPickerSheet({
           {Array.from({ length: 12 }).map((_, i) => (
             <div
               key={i}
-              className="h-24 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] animate-pulse"
+              className="h-24 rounded-2xl border border-[var(--border)] bg-[var(--surface)] animate-pulse"
             />
           ))}
         </div>
@@ -364,7 +364,7 @@ export function AppPickerSheet({
             alt="Glory"
             className="w-16 h-16 object-contain opacity-85"
           />
-          <p className={`text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
+          <p className={`text-sm text-[var(--text-muted)] ${styles.banglaBody}`}>
             {S.pickerError}
           </p>
           <button
@@ -384,14 +384,14 @@ export function AppPickerSheet({
             alt="Glory"
             className="w-16 h-16 object-contain opacity-85"
           />
-          <p className={`text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
+          <p className={`text-sm text-[var(--text-muted)] ${styles.banglaBody}`}>
             {S.pickerEmpty}
           </p>
         </div>
       )}
 
       {!loading && !error && apps.length > 0 && orderedApps.length === 0 && (
-        <p className={`py-10 text-center text-sm text-[var(--color-muted-foreground)] ${styles.banglaBody}`}>
+        <p className={`py-10 text-center text-sm text-[var(--text-muted)] ${styles.banglaBody}`}>
           {S.pickerNoMatch}
         </p>
       )}

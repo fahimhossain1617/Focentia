@@ -9,7 +9,7 @@
   width: 100vw;
   height: 100dvh;
   z-index: 99999;
-  background-color: #020612;
+  background-color: var(--background);
   overflow: hidden;
   user-select: none;
   display: flex;
@@ -28,33 +28,13 @@
   pointer-events: none !important;
 }
 
-/* Atmospheric Ambient Gradients — Seamlessly blended deep midnight navy */
+/* Background layer — flat solid palette per COLOR_SYSTEM.md */
 .backgroundAtmosphere {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 1;
-}
-
-/* Mobile: Deep, subtle midnight navy ambient tone seamlessly matching the bottom */
-@media (max-width: 767px) {
-  .backgroundAtmosphere {
-    background: 
-      radial-gradient(ellipse 130% 85% at 15% 10%, rgba(14, 54, 148, 0.26) 0%, rgba(9, 36, 108, 0.18) 26%, rgba(5, 22, 72, 0.10) 52%, rgba(3, 12, 42, 0.04) 75%, transparent 100%),
-      linear-gradient(165deg, rgba(10, 40, 118, 0.20) 0%, rgba(6, 22, 70, 0.12) 32%, rgba(2, 10, 36, 0.05) 58%, transparent 85%),
-      #020612;
-  }
-}
-
-/* Desktop / Laptop: Subtle, deep navy royal atmosphere seamlessly matched with dark base */
-@media (min-width: 768px) {
-  .backgroundAtmosphere {
-    background: 
-      radial-gradient(ellipse 110% 85% at 85% 18%, rgba(16, 58, 155, 0.28) 0%, rgba(10, 38, 112, 0.18) 28%, rgba(5, 24, 76, 0.10) 54%, rgba(2, 12, 42, 0.04) 78%, transparent 100%),
-      radial-gradient(ellipse 80% 65% at 12% 18%, rgba(10, 38, 110, 0.15) 0%, rgba(5, 20, 65, 0.07) 45%, transparent 80%),
-      linear-gradient(135deg, rgba(8, 28, 88, 0.12) 0%, transparent 48%),
-      #020612;
-  }
+  background: var(--background);
 }
 
 /* Main Content Container */
@@ -137,7 +117,7 @@
 .headline {
   margin: 0;
   padding: 0;
-  color: #FFFFFF;
+  color: var(--text);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-weight: 800;
   text-transform: uppercase;
@@ -164,33 +144,21 @@
 }
 
 .withWord {
-  color: #1A6CFF;
+  color: var(--secondary-ink);
 }
 
 .focentiaWord {
-  background: linear-gradient(
-    90deg,
-    #1A6CFF 0%,
-    #3B82F6 18%,
-    #E0F2FE 42%,
-    #FFFFFF 50%,
-    #E0F2FE 58%,
-    #3B82F6 82%,
-    #1A6CFF 100%
-  );
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--text);
 }
 
-/* Gradient Accent Line below headline */
+/* Solid Accent Line below headline */
 .accentLine {
   width: 82px;
   height: 2.5px;
   border-radius: 9999px;
   margin-top: 18px;
   margin-bottom: 18px;
-  background: linear-gradient(90deg, #00D2FF 0%, #1A6CFF 68%, transparent 100%);
+  background: var(--secondary);
 }
 
 @media (min-width: 768px) {
@@ -206,7 +174,7 @@
 .subtitle {
   margin: 0;
   padding: 0;
-  color: #8FA0BA;
+  color: var(--text-muted);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14.5px;
   line-height: 1.55;
@@ -230,8 +198,8 @@
 .getStartedButton {
   appearance: none;
   -webkit-appearance: none;
-  background: #020816;
-  border: 1.5px solid #1A6CFF;
+  background: var(--primary);
+  border: 1.5px solid var(--primary);
   border-radius: 9999px;
   padding: 6px 7px 6px 22px;
   display: inline-flex;
@@ -242,7 +210,7 @@
   outline: none;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 0 16px rgba(26, 108, 255, 0.22);
+  box-shadow: none;
   /* Explicitly disable hover animations/effects */
   transition: none;
 }
@@ -251,14 +219,14 @@
 .getStartedButton:active,
 .getStartedButton:focus {
   /* Keep state completely identical to normal - NO hover changes */
-  background: #020816;
-  border-color: #1A6CFF;
-  box-shadow: 0 0 16px rgba(26, 108, 255, 0.22);
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: none;
   transform: none;
 }
 
 .buttonText {
-  color: #FFFFFF;
+  color: var(--on-primary);
   font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 15.5px;
   font-weight: 500;
@@ -270,7 +238,7 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #1668FE;
+  background: var(--primary-hover);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -280,77 +248,7 @@
 .arrowIcon {
   width: 20px;
   height: 20px;
-  color: #FFFFFF;
+  color: var(--on-primary);
 }
 
-/* ==========================================================================
-   LIGHT MODE THEME (Default for new users)
-   ========================================================================== */
-:global(html.light) .onboardingRoot,
-:global(html[data-theme="light"]) .onboardingRoot {
-  background-color: #F3F7FC;
-}
-
-:global(html.light) .backgroundAtmosphere,
-:global(html[data-theme="light"]) .backgroundAtmosphere {
-  background:
-    radial-gradient(ellipse 120% 80% at 85% 12%, rgba(91, 141, 239, 0.16) 0%, rgba(91, 141, 239, 0.06) 40%, transparent 75%),
-    radial-gradient(ellipse 90% 70% at 12% 20%, rgba(34, 58, 94, 0.08) 0%, transparent 70%),
-    #F3F7FC;
-}
-
-:global(html.light) .headline,
-:global(html[data-theme="light"]) .headline {
-  color: #0F172A;
-}
-
-:global(html.light) .withWord,
-:global(html[data-theme="light"]) .withWord {
-  color: #223A5E;
-}
-
-:global(html.light) .focentiaWord,
-:global(html[data-theme="light"]) .focentiaWord {
-  background: linear-gradient(90deg, #1E3A8A 0%, #2563EB 50%, #3B82F6 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-:global(html.light) .accentLine,
-:global(html[data-theme="light"]) .accentLine {
-  background: linear-gradient(90deg, #223A5E 0%, #5B8DEF 68%, transparent 100%);
-}
-
-:global(html.light) .subtitle,
-:global(html[data-theme="light"]) .subtitle {
-  color: #475569;
-}
-
-:global(html.light) .getStartedButton,
-:global(html[data-theme="light"]) .getStartedButton,
-:global(html.light) .getStartedButton:hover,
-:global(html.light) .getStartedButton:active,
-:global(html.light) .getStartedButton:focus,
-:global(html[data-theme="light"]) .getStartedButton:hover,
-:global(html[data-theme="light"]) .getStartedButton:active,
-:global(html[data-theme="light"]) .getStartedButton:focus {
-  background: #FFFFFF;
-  border-color: rgba(34, 58, 94, 0.18);
-  box-shadow: 0 8px 24px rgba(34, 58, 94, 0.10);
-}
-
-:global(html.light) .buttonText,
-:global(html[data-theme="light"]) .buttonText {
-  color: #0F172A;
-}
-
-:global(html.light) .buttonIconCircle,
-:global(html[data-theme="light"]) .buttonIconCircle {
-  background: #3B82F6;
-}
-
-:global(html.light) .arrowIcon,
-:global(html[data-theme="light"]) .arrowIcon {
-  color: #FFFFFF;
-}
+/* Light and dark themes share the CSS tokens defined in globals.css */

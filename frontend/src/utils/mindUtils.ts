@@ -124,11 +124,11 @@ export function getThoughtDisplayData(
   let categoryLabel = t?.myMind?.freeFlow || 'Free Flow';
   let accent: ThoughtCategoryAccent = {
     key: 'free_flow',
-    labelClass: 'text-purple-600 dark:text-purple-400',
-    foldFill: '#8B5CF6',
-    badgeClass: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/25',
-    tabClass: 'bg-purple-500/80',
-    dotColor: '#8B5CF6',
+    labelClass: 'text-[var(--secondary-ink)]',
+    foldFill: '#4A6C9B',
+    badgeClass: 'bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border-[var(--border)]',
+    tabClass: 'bg-[var(--secondary)]',
+    dotColor: '#4A6C9B',
   };
 
   if (isProblemSolver) {
@@ -136,22 +136,22 @@ export function getThoughtDisplayData(
     categoryLabel = t?.myMind?.problemSolver || 'Problem Solver';
     accent = {
       key: 'problem_solver',
-      labelClass: 'text-blue-600 dark:text-blue-400',
-      foldFill: '#3B82F6',
-      badgeClass: 'bg-blue-500/10 text-blue-600 dark:text-blue-300 border-blue-500/25',
-      tabClass: 'bg-blue-500/80',
-      dotColor: '#3B82F6',
+      labelClass: 'text-[var(--secondary-ink)]',
+      foldFill: '#223A5E',
+      badgeClass: 'bg-[var(--primary-soft)] text-[var(--secondary-ink)] border-[var(--border)]',
+      tabClass: 'bg-[var(--primary)]',
+      dotColor: '#3A67B0',
     };
   } else if (isIdeaCapture) {
     categoryType = 'idea_capture';
     categoryLabel = t?.myMind?.captureAnIdea || 'Idea Vault';
     accent = {
       key: 'idea_capture',
-      labelClass: 'text-teal-600 dark:text-teal-400',
-      foldFill: '#14B8A6',
-      badgeClass: 'bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-500/25',
-      tabClass: 'bg-teal-500/80',
-      dotColor: '#14B8A6',
+      labelClass: 'text-[var(--secondary-ink)]',
+      foldFill: '#8AAEE0',
+      badgeClass: 'bg-[var(--surface-muted)] text-[var(--secondary-ink)] border-[var(--border)]',
+      tabClass: 'bg-[var(--secondary)]',
+      dotColor: '#8AAEE0',
     };
   }
 

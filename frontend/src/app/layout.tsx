@@ -23,7 +23,7 @@ const notoSansBengali = Noto_Sans_Bengali({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#F3F7FC",
+  themeColor: "#F3F6FB",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -96,12 +96,8 @@ export default function RootLayout({
       <PreHydrationScripts />
       <body
         suppressHydrationWarning
-        className={`${GeistSans.className} ${notoSansBengali.variable} h-screen h-dvh max-h-screen max-h-dvh overflow-hidden antialiased bg-background text-foreground relative selection:bg-accent-hover selection:text-white`}
+        className={`${GeistSans.className} ${notoSansBengali.variable} h-screen h-dvh max-h-screen max-h-dvh overflow-hidden antialiased bg-background text-foreground relative selection:bg-primary selection:text-on-primary`}
       >
-        <div 
-          className="top-ambient-glow pointer-events-none fixed top-0 left-0 right-0 h-[480px] bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(37,99,235,0.28)_0%,rgba(8,9,12,0)_75%)] z-0 dark:block hidden" 
-          aria-hidden="true" 
-        />
 
         {/* Global SVG Symbol Definition for Header Icon (Strictly Hidden from Paint Engine) */}
         <svg style={{ display: "none" }} aria-hidden="true">

@@ -19,20 +19,6 @@ interface PlotPt {
 }
 
 /**
- * Returns a natural value-mapped stroke color matching the owner's reference graph:
- * - Low (0..35): cool teal / blue
- * - Mid (35..65): soft green
- * - High (65..100): warm amber / yellow
- */
-function scoreToColor(score: number): string {
-  const s = Math.max(0, Math.min(100, score));
-  if (s >= 70) return "#E8C547"; // warm yellow-amber
-  if (s >= 50) return "#8CD97A"; // soft yellow-green
-  if (s >= 30) return "#4DBEA6"; // green-teal
-  return "#4A8FD9"; // cool blue-teal
-}
-
-/**
  * Monotone cubic Hermite spline (Fritsch-Carlson) clamped strictly between the
  * minimum and maximum of the real data points so it never overshoots.
  */
@@ -105,7 +91,6 @@ export default function PerformanceLineGraph({
   bestPoint,
   lang,
 }: PerformanceLineGraphProps) {
-  const uid = useId().replace(/:/g, "");
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
   // Compact height (~135-150dp on phone) matching the owner's reference graph proportions
@@ -173,7 +158,7 @@ export default function PerformanceLineGraph({
       {/* Quiet Best day/week label */}
       {bestPoint && bestPoint.score !== null && !isSparseOrFlat && (
         <div className="flex items-center justify-end mb-1">
-          <span className="text-[11px] font-medium text-[var(--color-muted-foreground)] tabular-nums">
+          <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
             {lang === "bn" ? `সেরা ${bestPoint.label}` : `Best ${bestPoint.label}`}
             {" · "}
             {lang === "bn" ? toBanglaDigits(bestPoint.score) : bestPoint.score}
@@ -182,7 +167,7 @@ export default function PerformanceLineGraph({
       )}
 
       {!hasAnyScore ? (
-        <div className="py-7 text-center text-[13px] text-[var(--color-muted-foreground)]">
+        <div className="py-7 text-center text-[13px] text-[var(--text-muted)]">
           {lang === "bn"
             ? "ট্রেন্ড দেখতে কয়েকটি কাজ শেষ করুন"
             : "Complete a few tasks to see your trend"}
@@ -202,23 +187,6 @@ export default function PerformanceLineGraph({
               if (e.target === e.currentTarget) setActiveKey(null);
             }}
           >
-            <defs>
-              {/* Value-mapped vertical gradient: low = cool teal/blue, mid = green, high = warm amber/yellow */}
-              <linearGradient
-                id={`line-grad-${uid}`}
-                gradientUnits="userSpaceOnUse"
-                x1={0}
-                y1={padT + plotH}
-                x2={0}
-                y2={padT}
-              >
-                <stop offset="0%" stopColor="#4A8FD9" />
-                <stop offset="35%" stopColor="#4DBEA6" />
-                <stop offset="62%" stopColor="#8CD97A" />
-                <stop offset="100%" stopColor="#E8C547" />
-              </linearGradient>
-            </defs>
-
             {/* Clean Y axis labels (no noisy horizontal dashes, matching reference) */}
             {yTicks.map((tick) => {
               const y = padT + plotH - (tick / 100) * plotH;
@@ -229,7 +197,7 @@ export default function PerformanceLineGraph({
                   y={y + 3.5}
                   textAnchor="end"
                   fontSize={10}
-                  fill="var(--color-muted-foreground)"
+                  fill="var(--text-muted)"
                   opacity={0.78}
                   style={{ fontVariantNumeric: "tabular-nums" }}
                 >
@@ -246,7 +214,7 @@ export default function PerformanceLineGraph({
                   x2={slot.x}
                   y1={padT}
                   y2={padT + plotH}
-                  stroke="var(--color-border-subtle)"
+                  stroke="var(--border)"
                   strokeOpacity={0.55}
                   strokeWidth={1}
                 />
@@ -258,8 +226,8 @@ export default function PerformanceLineGraph({
                   fontWeight={slot.data.isToday ? 600 : 400}
                   fill={
                     slot.data.isToday
-                      ? "var(--color-foreground)"
-                      : "var(--color-muted-foreground)"
+                      ? "var(--text)"
+                      : "var(--text-muted)"
                   }
                 >
                   {slot.data.label}
@@ -279,7 +247,7 @@ export default function PerformanceLineGraph({
                   key={`seg-${mode}-${idx}-${points[0]?.key ?? ""}`}
                   d={d}
                   fill="none"
-                  stroke={`url(#line-grad-${uid})`}
+                  stroke="var(--secondary)"
                   strokeWidth={3.2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -290,10 +258,8 @@ export default function PerformanceLineGraph({
               );
             })}
 
-            {/* Clean ring markers on every real point (value-colored ring + surface center) */}
+            {/* Clean ring markers on every real point (solid --secondary ring + --surface center) */}
             {allPlottedPts.map((pt) => {
-              const score = pt.data.score ?? 0;
-              const ringColor = scoreToColor(score);
               const isBest = pt.data.isBest && !isSparseOrFlat;
               const isSelected = activeKey === pt.data.key;
               const ringR = isBest || isSelected ? 7.2 : 5.8;
@@ -321,8 +287,8 @@ export default function PerformanceLineGraph({
                   <circle r={18} fill="transparent" />
                   <circle
                     r={ringR}
-                    fill="var(--color-surface)"
-                    stroke={ringColor}
+                    fill="var(--surface)"
+                    stroke="var(--secondary)"
                     strokeWidth={2.6}
                   />
                 </g>
@@ -339,11 +305,11 @@ export default function PerformanceLineGraph({
                 top: `${Math.max(4, (activeSlot.y / viewH) * 100 - 24)}%`,
               }}
             >
-              <span className="font-semibold text-[var(--color-foreground)]">
+              <span className="font-semibold text-[var(--text)]">
                 {activeSlot.data.label}
               </span>
-              <span className="mx-1 text-[var(--color-muted-foreground)]">·</span>
-              <span className="font-semibold tabular-nums text-[var(--color-accent)]">
+              <span className="mx-1 text-[var(--text-muted)]">·</span>
+              <span className="font-semibold tabular-nums text-[var(--secondary-ink)]">
                 {lang === "bn"
                   ? toBanglaDigits(activeSlot.data.score)
                   : activeSlot.data.score}
@@ -353,7 +319,7 @@ export default function PerformanceLineGraph({
 
           {/* Honest hint for sparse or flat real data (no invented waves) */}
           {isSparseOrFlat && (
-            <p className="mt-1.5 text-center text-[11.5px] text-[var(--color-muted-foreground)] m-0">
+            <p className="mt-1.5 text-center text-[11.5px] text-[var(--text-muted)] m-0">
               {lang === "bn"
                 ? "ট্রেন্ড দেখতে আরও কয়েকটি কাজ শেষ করুন"
                 : "Complete a few tasks to see your trend"}

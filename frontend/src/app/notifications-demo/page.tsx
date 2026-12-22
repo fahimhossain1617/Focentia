@@ -104,23 +104,23 @@ export default function NotificationsDemoPage() {
   ];
 
   return (
-    <div className={`min-h-screen transition-colors duration-300 font-sans ${isDark ? "bg-[#0A1224] text-[#EAF1FF]" : "bg-[#EEF3FB] text-[#0B1F54]"}`}>
+    <div className={`min-h-screen transition-colors duration-300 font-sans ${isDark ? "bg-[#0A0E1A] text-[#F5F7FA]" : "bg-[#F3F6FB] text-[#111827]"}`}>
       {/* Live In-App Notification Banner Component */}
       <NotificationBanner />
 
       {/* Top Navigation Bar */}
-      <header className={`sticky top-0 z-40 border-b backdrop-blur-md px-6 py-4 flex items-center justify-between ${isDark ? "bg-[#101B35]/90 border-[#22346B]" : "bg-white/90 border-[#D5DEEE]"}`}>
+      <header className={`sticky top-0 z-40 border-b backdrop-blur-md px-6 py-4 flex items-center justify-between ${isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"}`}>
         <div className="flex items-center gap-3">
           <Link 
             href="/" 
-            className={`p-2 rounded-xl flex items-center gap-2 text-sm font-semibold transition-colors ${isDark ? "hover:bg-[#152345] text-[#8DA2CC]" : "hover:bg-[#E2EAF5] text-[#5B6B8C]"}`}
+            className={`p-2 rounded-xl flex items-center gap-2 text-sm font-semibold transition-colors ${isDark ? "hover:bg-[#1B2A44] text-[#94A3B8]" : "hover:bg-[#E5EDF8] text-[#52627A]"}`}
           >
             <ArrowLeft size={18} />
             <span>{isBn ? "অ্যাপে ফিরুন" : "Back to App"}</span>
           </Link>
-          <div className="h-5 w-[1px] bg-gray-400/30" />
+          <div className="h-5 w-[1px] bg-[var(--border)]" />
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-sm">
+            <div className="w-8 h-8 rounded-lg bg-[var(--primary)] flex items-center justify-center text-[var(--on-primary)] font-black text-sm">
               F
             </div>
             <div>
@@ -137,10 +137,10 @@ export default function NotificationsDemoPage() {
             type="button"
             onClick={() => setLang(lang === "bn" ? "en" : "bn")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border ${
-              isDark ? "bg-[#101B35] border-[#22346B] text-[#EAF1FF] hover:border-blue-500" : "bg-white border-[#D5DEEE] text-[#0B1F54] hover:border-blue-500"
+              isDark ? "bg-[#111827] border-[#1F2937] text-[#F5F7FA] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] text-[#111827] hover:border-[var(--secondary)]"
             }`}
           >
-            <Languages size={15} className="text-blue-500" />
+            <Languages size={15} className="text-[var(--secondary-ink)]" />
             <span>{lang === "bn" ? "বাংলা (BN)" : "English (EN)"}</span>
           </button>
 
@@ -149,7 +149,7 @@ export default function NotificationsDemoPage() {
             type="button"
             onClick={() => setIsDark(!isDark)}
             className={`p-2 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-              isDark ? "bg-[#101B35] border-[#22346B] text-yellow-400 hover:bg-[#152345]" : "bg-white border-[#D5DEEE] text-blue-600 hover:bg-[#E2EAF5]"
+              isDark ? "bg-[#111827] border-[#1F2937] text-[#8AAEE0] hover:bg-[#1B2A44]" : "bg-[#FFFFFF] border-[#DCE5F0] text-[#4A6C9B] hover:bg-[#E5EDF8]"
             }`}
             title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
           >
@@ -160,7 +160,7 @@ export default function NotificationsDemoPage() {
           <button
             type="button"
             onClick={() => setIsNotifCenterOpen(true)}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition-all "
+            className="px-4 py-2 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/25 cursor-pointer transition-all "
           >
             <Bell size={15} />
             <span>{isBn ? "নোটিফিকেশন সেন্টার খুলুন" : "Open Notification Center"}</span>
@@ -171,16 +171,16 @@ export default function NotificationsDemoPage() {
       {/* Main Content Area */}
       <main className="max-w-6xl mx-auto px-6 py-8 space-y-10">
         {/* Hero Section */}
-        <div className={`p-8 rounded-3xl border relative overflow-hidden ${isDark ? "bg-[#101B35] border-[#22346B]" : "bg-white border-[#D5DEEE]"}`}>
+        <div className={`p-8 rounded-3xl border relative overflow-hidden ${isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"}`}>
           <div className="relative z-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-500 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-xs font-bold uppercase tracking-wider">
               <Sparkles size={14} />
               <span>Production Ready System</span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
               {isBn ? "লাইভ নোটিফিকেশন ইন্টারঅ্যাকশন ডেমো" : "Live Notification Interaction Demo"}
             </h2>
-            <p className={`text-sm leading-relaxed ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+            <p className={`text-sm leading-relaxed ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
               {isBn 
                 ? "নিচের যেকোনো বাটনে ক্লিক করে সাথে সাথে রিয়েল-টাইম ব্যানার নোটিফিকেশন ট্রিগার করুন। shuffle-bag রোটেশন অ্যালগরিদম পরীক্ষা করতে একই বাটনে একাধিকবার ক্লিক করুন (একই মেসেজ পরপর রিপিট হবে না)।"
                 : "Click any button below to trigger real-time banner notifications with custom Orb face emotions. Click the same button repeatedly to test the shuffle-bag rotation algorithm (no consecutive duplicate templates)."}
@@ -189,13 +189,13 @@ export default function NotificationsDemoPage() {
         </div>
 
         {/* SECTION 0: Contextual Notification Permission Prompt Test */}
-        <section className={`p-6 rounded-2xl border space-y-4 ${isDark ? "bg-[#101B35] border-[#22346B]" : "bg-white border-[#D5DEEE]"}`}>
+        <section className={`p-6 rounded-2xl border space-y-4 ${isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold">
                 {isBn ? "স্মার্ট নোটিফিকেশন পারমিশন প্রম্পট (Non-intrusive Contextual Prompt)" : "Smart Notification Permission Prompt"}
               </h3>
-              <p className={`text-xs mt-0.5 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+              <p className={`text-xs mt-0.5 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                 {isBn
                   ? "টাস্ক যোগ বা ফিচার ব্যবহারের পর স্বয়ংক্রিয়ভাবে ওঠে (ডেইলি সর্বোচ্চ ২ বার, কোনো ব্যাকগ্রাউন্ড ব্লার/কালো ছাড়া)"
                   : "Triggers after task creation or 2-3 feature interactions (max 2/day, zero background dim/blur)"}
@@ -210,7 +210,7 @@ export default function NotificationsDemoPage() {
                   refreshStats();
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  isDark ? "border-slate-700 hover:bg-slate-800 text-slate-300" : "border-slate-200 hover:bg-slate-100 text-slate-700"
+                  isDark ? "border-[#1F2937] hover:bg-[#1B2A44] text-[var(--text)]" : "border-[#DCE5F0] hover:bg-[#E5EDF8] text-[#111827]"
                 }`}
               >
                 {isBn ? "কাউন্টার রিসেট করুন" : "Reset Daily Limit"}
@@ -222,7 +222,7 @@ export default function NotificationsDemoPage() {
                   triggerPermissionPrompt();
                   refreshStats();
                 }}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all cursor-pointer"
+                className="px-4 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-bold transition-all cursor-pointer"
               >
                 {isBn ? "প্রম্পট টেস্ট করুন" : "Trigger Permission Prompt"}
               </button>
@@ -231,19 +231,19 @@ export default function NotificationsDemoPage() {
 
           {/* Prompt Status Metrics */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A1224] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0F1729] border-[#1F2937]" : "bg-[#F7FAFE] border-[#DCE5F0]"}`}>
               <span className="opacity-60 block text-[10px] uppercase font-bold">{isBn ? "অনুমতি স্ট্যাটাস" : "Permission Status"}</span>
               <span suppressHydrationWarning className="font-bold text-sm mt-0.5 block capitalize">{mounted ? promptStats.permission : "—"}</span>
             </div>
-            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A1224] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0F1729] border-[#1F2937]" : "bg-[#F7FAFE] border-[#DCE5F0]"}`}>
               <span className="opacity-60 block text-[10px] uppercase font-bold">{isBn ? "আজকের প্রম্পট সংখ্যা" : "Today's Prompts"}</span>
               <span suppressHydrationWarning className="font-bold text-sm mt-0.5 block">{mounted ? promptStats.dailyCount : 0} / 2 {isBn ? "বার" : "max"}</span>
             </div>
-            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A1224] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0F1729] border-[#1F2937]" : "bg-[#F7FAFE] border-[#DCE5F0]"}`}>
               <span className="opacity-60 block text-[10px] uppercase font-bold">{isBn ? "অ্যাকশন কাউন্টার" : "Action Counter"}</span>
               <span suppressHydrationWarning className="font-bold text-sm mt-0.5 block">{mounted ? promptStats.totalActionsSincePrompt : 0} {isBn ? "টি কাজ" : "actions"}</span>
             </div>
-            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0A1224] border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+            <div className={`p-3 rounded-xl border ${isDark ? "bg-[#0F1729] border-[#1F2937]" : "bg-[#F7FAFE] border-[#DCE5F0]"}`}>
               <span className="opacity-60 block text-[10px] uppercase font-bold">{isBn ? "ব্রাউজার সাপোর্ট" : "Browser Support"}</span>
               <span suppressHydrationWarning className="font-bold text-sm mt-0.5 block">{mounted ? (promptStats.isSupported ? "Supported" : "Not Supported") : "—"}</span>
             </div>
@@ -254,7 +254,7 @@ export default function NotificationsDemoPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-bold flex items-center gap-2">
-              <Play size={18} className="text-blue-500" />
+              <Play size={18} className="text-[var(--secondary-ink)]" />
               <span>{isBn ? "১. সরাসরি নোটিফিকেশন ট্রিগার করুন" : "1. Trigger Live Notifications"}</span>
             </h3>
             <span className="text-xs opacity-60">
@@ -268,18 +268,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("daily_plan")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <Target size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "আজকের প্ল্যান" : "DAILY PLAN"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "আজকের প্ল্যান তৈরি" : "Plan is Ready"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "সকালে ব্যবহারকারীর জন্য দিনের প্রথম প্রেরণা।" : "Morning gentle companion prompt."}
                 </p>
               </div>
@@ -290,18 +290,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("focus_reminder")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <Clock size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "ফোকাস রিমাইন্ডার" : "FOCUS REMINDER"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "ফোকাস সেশন বাকি" : "Focus Session Waiting"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "দিনের বেলা বা সন্ধ্যায় ছোট সেশনের আন্তরিক আহবান।" : "Midday/evening encouragement."}
                 </p>
               </div>
@@ -312,18 +312,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("task_start", isBn ? "টাস্ক শুরু করার সময় হয়েছে" : "Study Session Starting")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <CheckCircle2 size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "টাস্ক শুরু" : "TASK START"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "টাস্ক শুরু রিমাইন্ডার" : "Scheduled Task Start"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "শিডিউল করা কাজের নির্দিষ্ট সময়ে রিমাইন্ডার।" : "Triggers at scheduled start time."}
                 </p>
               </div>
@@ -334,18 +334,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("task_pre_reminder", isBn ? "টাস্কের ৩০ মিনিট বাকি" : "Due in 30 minutes")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <Clock size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "আসন্ন টাস্ক" : "TASK DUE SOON"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "৩০ মিনিট আগের প্রি-রিমাইন্ডার" : "30-min Pre-reminder"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "জরুরি বা বড় টাস্কের আগে আগাম প্রস্তুতি।" : "Advance notification for important tasks."}
                 </p>
               </div>
@@ -356,18 +356,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("inactivity")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <RotateCw size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "সঙ্গী তাগিদ" : "GENTLE NUDGE"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "নিষ্ক্রিয়তার সঙ্গী মেসেজ" : "Meaningful Inactivity"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "অ্যাপ খোলার বদলে নির্দিষ্ট কাজে ফেরার তাগিদ।" : "Action-specific companion nudge."}
                 </p>
               </div>
@@ -378,18 +378,18 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("streak_milestone", isBn ? "৭ দিনের ফোকাস স্ট্রিক!" : "7-Day Focus Streak!")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#101B35] border-[#22346B] hover:border-blue-500" : "bg-white border-[#D5DEEE] hover:border-blue-500 shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
               }`}
             >
-              <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+              <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
                 <Flame size={24} />
               </div>
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-blue-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--secondary-ink)]">
                   {isBn ? "স্ট্রিক ও অর্জন" : "STREAK MILESTONE"}
                 </div>
                 <h4 className="text-sm font-bold mt-0.5">{isBn ? "স্ট্রিক উদযাপন" : "Streak Celebration"}</h4>
-                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                <p className={`text-xs mt-1 line-clamp-2 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                   {isBn ? "গর্বিত গোল্ডেন স্পার্কল অর্ব ফেভারিট।" : "Proud golden star Orb expression."}
                 </p>
               </div>
@@ -400,19 +400,19 @@ export default function NotificationsDemoPage() {
         {/* SECTION 2: Exact Design Anatomy from PDF Spec */}
         <section className="space-y-4">
           <h3 className="text-lg font-bold flex items-center gap-2">
-            <Sparkles size={18} className="text-blue-500" />
+            <Sparkles size={18} className="text-[var(--secondary-ink)]" />
             <span>{isBn ? "২. নোটিফিকেশন ডিজাইন অ্যানাটমি (PDF স্পেক)" : "2. Notification Design Anatomy (PDF Spec)"}</span>
           </h3>
 
-          <div className={`p-6 rounded-3xl border flex flex-col items-center justify-center gap-6 ${isDark ? "bg-[#101B35] border-[#22346B]" : "bg-white border-[#D5DEEE]"}`}>
+          <div className={`p-6 rounded-3xl border flex flex-col items-center justify-center gap-6 ${isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"}`}>
             {/* Live Rendered Notification Card */}
             <div className={`w-full max-w-[720px] rounded-[18px] p-4 flex flex-col gap-3.5 transition-all shadow-[0_8px_30px_rgb(0,0,0,0.25)] border ${
-              isDark ? "bg-[#101B35] text-[#EAF1FF] border-[#22346B]" : "bg-[#FFFFFF] text-[#0B1F54] border-[#D5DEEE]"
+              isDark ? "bg-[#111827] text-[#F5F7FA] border-[#1F2937]" : "bg-[#FFFFFF] text-[#111827] border-[#DCE5F0]"
             }`}>
               <div className="flex items-center gap-3.5 w-full">
                 {/* 1. App Logo Tile: 46x46, radius 13 */}
                 <div className={`w-[46px] h-[46px] rounded-[13px] shrink-0 flex items-center justify-center border overflow-hidden ${
-                  isDark ? "bg-[#0A1224] border-[#22346B]" : "bg-[#EEF3FB] border-[#D5DEEE]"
+                  isDark ? "bg-[#0F1729] border-[#1F2937]" : "bg-[#F3F6FB] border-[#DCE5F0]"
                 }`}>
                   <img
                     src="/icons/icon-192x192.png"
@@ -426,13 +426,13 @@ export default function NotificationsDemoPage() {
 
                 {/* 2. Text Area */}
                 <div className="flex-1 min-w-0 pr-1">
-                  <div className={`text-[9.5px] font-bold uppercase tracking-wider mb-0.5 ${isDark ? "text-[#3B82F6]" : "text-[#1D4ED8]"}`}>
+                  <div className={`text-[9.5px] font-bold uppercase tracking-wider mb-0.5 ${isDark ? "text-[#8AAEE0]" : "text-[#4A6C9B]"}`}>
                     {isBn ? "ফোসেন্টিয়া - টাস্ক ডিউ" : "FOCENTIA - TASK DUE"}
                   </div>
-                  <h4 className={`text-[14.5px] font-bold leading-tight truncate ${isDark ? "text-[#EAF1FF]" : "text-[#0B1F54]"}`}>
+                  <h4 className={`text-[14.5px] font-bold leading-tight truncate ${isDark ? "text-[#F5F7FA]" : "text-[#111827]"}`}>
                     {isBn ? "ডিবিএমএস অ্যাসাইনমেন্ট জমা দিন" : "Submit DBMS assignment"}
                   </h4>
-                  <p className={`text-[11px] leading-snug mt-0.5 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                  <p className={`text-[11px] leading-snug mt-0.5 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                     {isBn ? "আর ৩০ মিনিট বাকি - কোর্সওয়ার্ক" : "Due in 30 minutes - Coursework"}
                   </p>
                 </div>
@@ -447,7 +447,7 @@ export default function NotificationsDemoPage() {
                   type="button" 
                   onClick={() => triggerNotification("daily_plan")}
                   className={`h-[30px] px-4 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                    isDark ? "bg-[#3B82F6] text-white hover:bg-blue-600" : "bg-[#1D4ED8] text-white hover:bg-blue-700"
+                    isDark ? "bg-[#3A67B0] text-[#FFFFFF] hover:bg-[#335C9E]" : "bg-[#223A5E] text-[#FFFFFF] hover:bg-[#2E4E7B]"
                   }`}
                 >
                   {isBn ? "টাস্ক খুলুন" : "Open task"}
@@ -455,7 +455,7 @@ export default function NotificationsDemoPage() {
                 <button 
                   type="button" 
                   className={`h-[30px] px-4 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                    isDark ? "bg-[#0A1224] text-[#EAF1FF] hover:bg-[#152345]" : "bg-[#EEF3FB] text-[#0B1F54] hover:bg-[#E2EAF5]"
+                    isDark ? "bg-[#0A0E1A] text-[#F5F7FA] hover:bg-[#1B2A44]" : "bg-[#F3F6FB] text-[#111827] hover:bg-[#E5EDF8]"
                   }`}
                 >
                   {isBn ? "১০মি দেরি" : "Snooze 10m"}
@@ -464,7 +464,7 @@ export default function NotificationsDemoPage() {
             </div>
 
             {/* Spec annotations */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center text-xs w-full max-w-[720px] pt-4 border-t border-gray-400/20">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center text-xs w-full max-w-[720px] pt-4 border-t border-[var(--border)]">
               <div>
                 <span className="font-bold block">1. Logo Tile</span>
                 <span className="opacity-60 text-[11px]">46x46 px (radius 13)</span>
@@ -475,7 +475,7 @@ export default function NotificationsDemoPage() {
               </div>
               <div>
                 <span className="font-bold block">3. Orb Face Chip</span>
-                <span className="opacity-60 text-[11px]">56x56 px (#0A1224 Navy)</span>
+                <span className="opacity-60 text-[11px]">56x56 px (#0F1729 Navy)</span>
               </div>
               <div>
                 <span className="font-bold block">4. Action Buttons</span>
@@ -489,7 +489,7 @@ export default function NotificationsDemoPage() {
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-bold flex items-center gap-2">
-              <Sparkles size={18} className="text-blue-500" />
+              <Sparkles size={18} className="text-[var(--secondary-ink)]" />
               <span>{isBn ? "৩. অর্ব ফেসিয়াল রিঅ্যাকশন সেট (Zero Unicode Emojis)" : "3. Orb Face Reaction Set (Zero Unicode Emojis)"}</span>
             </h3>
             <span className="text-xs opacity-60">
@@ -502,13 +502,13 @@ export default function NotificationsDemoPage() {
               <div 
                 key={orb.mood}
                 className={`p-4 rounded-2xl border flex flex-col items-center text-center gap-3 transition-all hover:scale-105 ${
-                  isDark ? "bg-[#101B35] border-[#22346B]" : "bg-white border-[#D5DEEE] shadow-sm"
+                  isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
                 }`}
               >
                 <NotificationOrbAvatar mood={orb.mood} size={64} />
                 <div>
                   <h4 className="text-xs font-bold">{orb.title}</h4>
-                  <p className={`text-[11px] mt-0.5 ${isDark ? "text-[#8DA2CC]" : "text-[#5B6B8C]"}`}>
+                  <p className={`text-[11px] mt-0.5 ${isDark ? "text-[#94A3B8]" : "text-[#52627A]"}`}>
                     {orb.desc}
                   </p>
                 </div>

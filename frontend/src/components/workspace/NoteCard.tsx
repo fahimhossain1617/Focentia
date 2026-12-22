@@ -102,8 +102,8 @@ export default function NoteCard({ note, onEdit, onToggleDashboard }: NoteCardPr
                     }
                     className={`shrink-0 p-0.5 -mr-0.5 -mt-0.5 rounded-full transition-colors cursor-pointer ${
                       isPinnedToDashboard
-                        ? "text-blue-500 dark:text-blue-400"
-                        : "text-slate-400/60 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
+                        ? "text-[var(--secondary-ink)]"
+                        : "text-[var(--text-muted)] opacity-60 hover:opacity-100"
                     }`}
                   >
                     {isPinnedToDashboard ? (

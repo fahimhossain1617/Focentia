@@ -20,8 +20,8 @@ export default function SkeletonCard({
         elevated ? "card-elevated" : "card"
       } ${className}`}
       style={{
-        backgroundColor: elevated ? "var(--color-bg-elevated)" : "var(--color-bg-card)",
-        borderColor: "var(--color-border-subtle)",
+        backgroundColor: elevated ? "var(--surface)" : "var(--surface)",
+        borderColor: "var(--border)",
         ...style,
       }}
       {...props}

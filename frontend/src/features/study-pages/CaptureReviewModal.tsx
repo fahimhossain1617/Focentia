@@ -160,7 +160,7 @@ export default function CaptureReviewModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10002] flex flex-col bg-[var(--color-background)] text-foreground"
+      className="fixed inset-0 z-[10002] flex flex-col bg-[var(--background)] text-[var(--text)]"
       role="dialog"
       aria-modal="true"
       aria-label={isBn ? "স্ক্যান প্রিভিউ" : "Scan review"}
@@ -174,12 +174,12 @@ export default function CaptureReviewModal({
           type="button"
           onClick={onCancel}
           aria-label={isBn ? "বন্ধ করুন" : "Close"}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
-        <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+        <span className="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
           {blobs.length > 1
             ? isBn
               ? `পৃষ্ঠা ${activeIndex + 1} / ${blobs.length}`
@@ -194,7 +194,7 @@ export default function CaptureReviewModal({
             type="button"
             disabled={isSaving}
             onClick={onAddMore}
-            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] text-foreground hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50 cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
             <span>{isBn ? "পৃষ্ঠা যোগ" : "Add pages"}</span>
@@ -211,13 +211,13 @@ export default function CaptureReviewModal({
           <img
             src={previewUrl}
             alt="Preview"
-            className="max-w-full max-h-full object-contain rounded-xl border border-[var(--color-border)] bg-white"
+            className="max-w-full max-h-full object-contain rounded-xl border border-[var(--border)] bg-white"
           />
         )}
 
         {isCurrentEnhancing && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/15 backdrop-blur-[1px]">
-            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/85 text-white text-xs font-medium">
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>{isBn ? "পরিষ্কার স্ক্যান তৈরি হচ্ছে..." : "Cleaning scan..."}</span>
             </div>
@@ -254,8 +254,8 @@ export default function CaptureReviewModal({
           aria-pressed={mode === "scan"}
           className={`h-9 px-3.5 rounded-[14px] text-xs font-semibold border transition-colors cursor-pointer ${
             mode === "scan"
-              ? "bg-[#223A5E] text-white border-[#223A5E] dark:bg-blue-600 dark:border-blue-600"
-              : "bg-[var(--color-surface)] text-foreground border-[var(--color-border)] hover:border-blue-500/40"
+              ? "bg-[var(--secondary)] text-[var(--on-secondary)] border-[var(--secondary)]"
+              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
           }`}
         >
           {isBn ? "পরিষ্কার স্ক্যান" : "Clean scan"}
@@ -267,8 +267,8 @@ export default function CaptureReviewModal({
           aria-pressed={mode === "original"}
           className={`h-9 px-3.5 rounded-[14px] text-xs font-semibold border transition-colors cursor-pointer ${
             mode === "original"
-              ? "bg-[#223A5E] text-white border-[#223A5E] dark:bg-blue-600 dark:border-blue-600"
-              : "bg-[var(--color-surface)] text-foreground border-[var(--color-border)] hover:border-blue-500/40"
+              ? "bg-[var(--secondary)] text-[var(--on-secondary)] border-[var(--secondary)]"
+              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
           }`}
         >
           {isBn ? "আসল" : "Original"}
@@ -278,7 +278,7 @@ export default function CaptureReviewModal({
           type="button"
           disabled={isSaving}
           onClick={() => onAdd(mode, scanBlobs, { convertToTyped: true })}
-          className="h-9 px-3.5 rounded-[14px] text-xs font-semibold border border-blue-500/35 bg-blue-500/10 text-blue-700 dark:text-blue-300 hover:bg-blue-500/20 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          className="h-9 px-3.5 rounded-[14px] text-xs font-semibold border border-[var(--secondary)]/35 bg-[var(--secondary-soft)] text-[var(--secondary-ink)] hover:opacity-90 disabled:opacity-50 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>{isBn ? "AI টাইপড ভার্সন" : "AI typed version"}</span>
@@ -305,13 +305,13 @@ export default function CaptureReviewModal({
                   aria-label={isBn ? `পৃষ্ঠা ${idx + 1}` : `Page ${idx + 1}`}
                   className={`relative w-10 aspect-[210/297] rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer transition-colors ${
                     idx === activeIndex
-                      ? "border-[#223A5E] dark:border-blue-500 ring-2 ring-[#223A5E]/25 dark:ring-blue-500/30"
-                      : "border-[var(--color-border)] opacity-70 hover:opacity-100"
+                      ? "border-[var(--primary)] ring-2 ring-[var(--primary-soft)]"
+                      : "border-[var(--border)] opacity-70 hover:opacity-100"
                   }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={thumbSrc} alt="" className="w-full h-full object-cover" />
-                  <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-[#223A5E]/90 dark:bg-slate-900/85 text-white text-[9px] font-bold flex items-center justify-center">
+                  <span className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[9px] font-bold flex items-center justify-center">
                     {idx + 1}
                   </span>
                 </button>
@@ -324,7 +324,7 @@ export default function CaptureReviewModal({
                 onClick={onAddMore}
                 aria-label={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
                 title={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
-                className="w-10 aspect-[210/297] rounded-lg border-2 border-dashed border-[var(--color-border)] hover:border-blue-500/50 bg-[var(--color-surface)]/70 flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0 disabled:opacity-50 cursor-pointer"
+                className="w-10 aspect-[210/297] rounded-lg border-2 border-dashed border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4" strokeWidth={2.1} />
               </button>
@@ -334,12 +334,12 @@ export default function CaptureReviewModal({
       )}
 
       {/* Bottom Action Bar: Retake & Add */}
-      <div className="flex items-center gap-3 px-4 pt-2.5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] shrink-0 border-t border-[var(--color-border)]">
+      <div className="flex items-center gap-3 px-4 pt-2.5 pb-[max(1.25rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] shrink-0 border-t border-[var(--border)]">
         <button
           type="button"
           disabled={isSaving}
           onClick={onRetake}
-          className="flex-1 h-11 rounded-[14px] text-sm font-semibold border border-[var(--color-border)] bg-[var(--color-surface)] text-foreground hover:bg-black/5 dark:hover:bg-white/5 disabled:opacity-50 cursor-pointer"
+          className="flex-1 h-11 rounded-[14px] text-sm font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50 cursor-pointer"
         >
           {isBn ? "আবার তুলুন" : "Retake"}
         </button>
@@ -347,7 +347,7 @@ export default function CaptureReviewModal({
           type="button"
           disabled={isSaving}
           onClick={() => onAdd(mode, scanBlobs)}
-          className="flex-1 h-11 rounded-[14px] text-sm font-semibold bg-[#223A5E] hover:bg-[#2E4E7B] dark:bg-blue-600 dark:hover:bg-blue-500 text-white disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
+          className="flex-1 h-11 rounded-[14px] text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
         >
           {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
           <span>

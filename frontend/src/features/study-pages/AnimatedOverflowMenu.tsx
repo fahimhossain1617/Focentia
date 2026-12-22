@@ -52,7 +52,7 @@ export default function AnimatedOverflowMenu({
       role={role}
       aria-label={ariaLabel}
       data-state={visible ? "open" : "closed"}
-      className={`sp-overflow-menu absolute right-0 top-full mt-1.5 z-50 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] ${className}`}
+      className={`sp-overflow-menu absolute right-0 top-full mt-1.5 z-50 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.45)] ${className}`}
       style={{
         transformOrigin: "top right",
         opacity: visible ? 1 : 0,

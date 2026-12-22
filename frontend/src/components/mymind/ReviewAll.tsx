@@ -173,8 +173,8 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             <button 
               type="button"
               onClick={handleDeleteAll}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-9 rounded-xl border transition-colors hover:bg-red-500/10 hover:text-red-500 hover:border-red-500/30 cursor-pointer shrink-0"
-              style={{ borderColor: "var(--color-border-subtle)", color: "var(--color-text-muted)" }}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-9 rounded-xl border transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)] cursor-pointer shrink-0"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
               title={t.myMind.deleteAllHistory}
             >
               <Trash2 size={13} />
@@ -209,12 +209,12 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'all'
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-blue-500/40'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)]'
             }`}
           >
             <span>{t.myMind.allFilter || "All"}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400'}`}>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'all' ? 'bg-white/20 text-[var(--on-primary)]' : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'}`}>
               {counts.all}
             </span>
           </button>
@@ -228,13 +228,13 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'free_flow'
-                ? 'bg-purple-600 text-white border-purple-600'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-purple-500/40'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)]'
             }`}
           >
             <PenLine size={12} />
             <span>{t.myMind.freeFlow || "Free Flow"}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'free_flow' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400'}`}>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'free_flow' ? 'bg-white/20 text-[var(--on-primary)]' : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'}`}>
               {counts.free_flow}
             </span>
           </button>
@@ -248,13 +248,13 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'idea_capture'
-                ? 'bg-teal-600 text-white border-teal-600'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-teal-500/40'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]'
             }`}
           >
             <Lightbulb size={12} />
             <span>{t.myMind.captureAnIdea || "Idea Vault"}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'idea_capture' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400'}`}>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'idea_capture' ? 'bg-white/20 text-[var(--on-primary)]' : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'}`}>
               {counts.idea_capture}
             </span>
           </button>
@@ -268,13 +268,13 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             }}
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'problem_solver'
-                ? 'bg-blue-600 text-white border-blue-600'
-                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-blue-500/40'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]'
             }`}
           >
             <Brain size={12} />
             <span>{t.myMind.problemSolver || "Problem Solver"}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'problem_solver' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-400'}`}>
+            <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${selectedCategory === 'problem_solver' ? 'bg-white/20 text-[var(--on-primary)]' : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'}`}>
               {counts.problem_solver}
             </span>
           </button>
@@ -284,7 +284,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
         <button
           type="button"
           onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-          className="px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-slate-700 dark:text-slate-300 hover:border-slate-400 whitespace-nowrap"
+          className="px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)] whitespace-nowrap"
           title="Toggle sort order"
         >
           <ArrowUpDown size={12} />
@@ -312,7 +312,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
               <button
                 type="button"
                 onClick={() => setVisibleCount(prev => prev + PAGE_SIZE)}
-                className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer shadow-none border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200"
+                className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all hover:bg-[var(--surface-muted)] cursor-pointer shadow-none border-[var(--border)] text-[var(--text)]"
               >
                 {t.myMind.loadMore || "Load More"} ({filteredAndSortedThoughts.length - visibleCount} remaining)
               </button>
@@ -322,7 +322,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
       ) : state.mindItems.length === 0 ? (
         /* Empty State: No thoughts exist at all (clean & unboxed) */
         <div className="text-center py-20 sm:py-28 px-4 flex flex-col items-center justify-center">
-          <div className="w-14 h-14 rounded-2xl bg-blue-500/10 dark:bg-blue-500/15 flex items-center justify-center text-blue-500 dark:text-blue-400 mb-3.5">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--secondary-soft)] flex items-center justify-center text-[var(--secondary-ink)] mb-3.5">
             <Inbox size={26} />
           </div>
           <p className="text-base font-semibold text-foreground mb-1">
@@ -347,7 +347,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
               setSearchQuery("");
               setSelectedCategory('all');
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-300 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
           >
             <X size={13} />
             <span>{t.myMind.clearSearch || "Clear filters"}</span>

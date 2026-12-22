@@ -50,32 +50,32 @@ function ToastItem({
   return (
     <div
       style={{ animationDuration: "250ms" }}
-      className={`${isExiting ? "motion-exit-toast" : "motion-toast"} app-toast app-toast--${type} flex items-center gap-3 px-4 py-3 rounded-2xl bg-[var(--color-surface)] border ${
+      className={`${isExiting ? "motion-exit-toast" : "motion-toast"} app-toast app-toast--${type} flex items-center gap-3 px-4 py-3 rounded-2xl bg-[var(--surface)] border ${
         type === "error"
-          ? "border-[#D95C68] text-[var(--color-foreground)]"
-          : "border-[var(--color-border)] text-[var(--color-foreground)]"
+          ? "border-[var(--danger)] text-[var(--text)]"
+          : "border-[var(--border)] text-[var(--text)]"
       } shadow-md pointer-events-auto max-w-sm`}
     >
       {/* Icon */}
       <div className="shrink-0">
         {type === "error" ? (
-          <div className="w-6 h-6 rounded-full flex items-center justify-center text-[#D95C68]">
+          <div className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--danger)]">
             <AlertCircle size={20} strokeWidth={2.5} />
           </div>
         ) : type === "info" ? (
-          <div className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--color-accent)]">
+          <div className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--secondary-ink)]">
             <Info size={20} strokeWidth={2.5} />
           </div>
         ) : (
-          <div className="w-6 h-6 rounded-full bg-[#2E9B73]/15 flex items-center justify-center text-[#2E9B73]">
-            <CheckCircle2 size={20} strokeWidth={2.5} className="text-[#2E9B73]" />
+          <div className="w-6 h-6 rounded-full bg-[var(--success)]/15 flex items-center justify-center text-[var(--success)]">
+            <CheckCircle2 size={20} strokeWidth={2.5} className="text-[var(--success)]" />
           </div>
         )}
       </div>
 
       {/* Message Content */}
       <div className="flex flex-col min-w-0 flex-1">
-        <span className="text-xs sm:text-sm font-semibold text-[var(--color-foreground)] leading-snug">
+        <span className="text-xs sm:text-sm font-semibold text-[var(--text)] leading-snug">
           {message}
         </span>
       </div>
@@ -84,7 +84,7 @@ function ToastItem({
         <button
           type="button"
           onClick={action.onClick}
-          className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold text-[var(--color-accent)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer "
+          className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-bold text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer "
         >
           {action.label}
         </button>

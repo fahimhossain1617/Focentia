@@ -88,16 +88,16 @@ function ResetPasswordContent() {
 
   // Password strength calculation
   const getPasswordStrength = (pass: string) => {
-    if (!pass) return { score: 0, label: "", width: "0%", color: "bg-slate-600" };
+    if (!pass) return { score: 0, label: "", width: "0%", color: "var(--border)" };
     let score = 0;
     if (pass.length >= 8) score += 1;
     if (/[A-Z]/.test(pass) && /[a-z]/.test(pass)) score += 1;
     if (/\d/.test(pass)) score += 1;
     if (/[^A-Za-z0-9]/.test(pass)) score += 1;
 
-    if (score <= 1) return { score: 1, label: "Weak", width: "33%", color: "#ef4444" };
-    if (score === 2 || score === 3) return { score: 2, label: "Medium", width: "66%", color: "#f59e0b" };
-    return { score: 3, label: "Strong", width: "100%", color: "#10b981" };
+    if (score <= 1) return { score: 1, label: "Weak", width: "33%", color: "var(--danger)" };
+    if (score === 2 || score === 3) return { score: 2, label: "Medium", width: "66%", color: "var(--warning)" };
+    return { score: 3, label: "Strong", width: "100%", color: "var(--success)" };
   };
 
   // Audio chime feedback
@@ -432,7 +432,7 @@ function ResetPasswordContent() {
                 }
                 router.push("/login");
               }}
-              className="text-blue-400 hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
+              className="text-[var(--secondary-ink)] hover:underline font-semibold bg-transparent border-0 p-0 cursor-pointer"
             >
               Request a new link
             </button>
@@ -616,7 +616,7 @@ function ResetPasswordContent() {
         {/* Live Password Strength Meter */}
         {password.length > 0 && (
           <div className="mb-3 px-1">
-            <div className="w-full bg-slate-200 dark:bg-white/10 rounded-full h-1.5 overflow-hidden mt-1.5">
+            <div className="w-full bg-[var(--secondary-soft)] rounded-full h-1.5 overflow-hidden mt-1.5">
               <div
                 className="h-full transition-all duration-300 rounded-full"
                 style={{
@@ -625,7 +625,7 @@ function ResetPasswordContent() {
                 }}
               />
             </div>
-            <div className="flex justify-between items-center text-[11px] text-slate-400 mt-1">
+            <div className="flex justify-between items-center text-[11px] text-[var(--text-muted)] mt-1">
               <span>Security strength:</span>
               <span style={{ color: strength.color, fontWeight: 600 }}>{strength.label}</span>
             </div>
@@ -666,12 +666,12 @@ function ResetPasswordContent() {
           {isNativePlatform() ? (
             <>
               Remembered your password?{" "}
-              <Link href="/login" className="text-blue-400 hover:underline">
+              <Link href="/login" className="text-[var(--secondary-ink)] hover:underline">
                 Back to log in
               </Link>
             </>
           ) : (
-            <Link href="/download" className="text-blue-400 hover:underline">
+            <Link href="/download" className="text-[var(--secondary-ink)] hover:underline">
               Get Focentia for Android
             </Link>
           )}

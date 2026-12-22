@@ -65,7 +65,7 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
         >
           <ArrowLeft className="w-5 h-5" strokeWidth={2} />
         </button>
-        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
           {t.myMind.stepStr} {step} {t.myMind.of5}
         </span>
         <div className="w-14"></div>
@@ -88,7 +88,7 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
           {step === 1 && <div className="mb-6"></div>}
           
           <div
-            className="rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#111827] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-blue-500/40 dark:focus-within:border-blue-500/30"
+            className="rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-[var(--secondary)]"
           >
             <VoiceReactiveGlow active={isVoiceListening} rounded="rounded-2xl sm:rounded-3xl" />
 
@@ -120,7 +120,7 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
                   onFocus={() => setIsFocused(true)}
                   onBlur={() => setIsFocused(false)}
                   placeholder={t.myMind.ideaVaultPlaceholder || "What's the core idea or spark?"}
-                  className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-900 dark:text-slate-100 font-normal leading-relaxed"
+                  className="w-full text-base sm:text-lg border-0 resize-none no-focus-ring bg-transparent composer-pill-textarea my-mind-textarea custom-mini-scrollbar p-0 m-0 placeholder:text-[var(--text-muted)] text-[var(--text)] font-normal leading-relaxed"
                   style={{ 
                     background: "transparent", 
                     backgroundColor: "transparent",
@@ -154,8 +154,8 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
             {step > 1 ? (
               <button
                 onClick={() => setStep(step - 1)}
-                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors hover:bg-black/5 dark:hover:bg-white/5"
-                style={{ color: "var(--color-text-secondary)" }}
+                className="px-6 py-3 rounded-xl text-sm font-medium transition-colors hover:bg-[var(--surface-muted)]"
+                style={{ color: "var(--text-muted)" }}
               >
                 {t.myMind.backLeft}
               </button>
@@ -168,8 +168,8 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
                 onClick={() => setStep(step + 1)}
                 className="px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 style={{ 
-                  background: (step > 1 || currentVal.trim()) ? "var(--color-purple-primary)" : "var(--color-bg-secondary)",
-                  color: (step > 1 || currentVal.trim()) ? "white" : "var(--color-text-muted)"
+                  background: (step > 1 || currentVal.trim()) ? "var(--primary)" : "var(--surface-muted)",
+                  color: (step > 1 || currentVal.trim()) ? "var(--on-primary)" : "var(--text-muted)"
                 }}
                 disabled={step === 1 && !currentVal.trim()}
               >
@@ -180,8 +180,8 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
                 onClick={handleSaveIdea}
                 className="px-6 py-3 rounded-xl text-sm font-medium transition-colors"
                 style={{ 
-                  background: "var(--color-purple-primary)",
-                  color: "white"
+                  background: "var(--primary)",
+                  color: "var(--on-primary)"
                 }}
               >
                 {t.myMind.saveIdea}

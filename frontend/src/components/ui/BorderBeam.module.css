@@ -15,7 +15,7 @@
   stroke-dasharray: var(--beam-dash, 25 75);
   animation: moveBorderBeam var(--beam-duration, 12s) linear infinite;
   will-change: stroke-dashoffset;
-  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.45));
+  filter: drop-shadow(0 0 5px rgba(74, 108, 155, 0.35));
   transform: translateZ(0);
 }
 

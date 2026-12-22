@@ -15,6 +15,7 @@ import { storageService } from "../../services/storageService";
 import { compressImageFile } from "../../services/indexedDBStorage";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
+import MultiFileLoadingOverlay from "../ui/MultiFileLoadingOverlay";
 import { getApiBaseUrl, isNativePlatform, resolveApiUrl, DEFAULT_NATIVE_API_BASE_URL } from "../../lib/backendUrl";
 import { shareLink } from "../../lib/shareLink";
 
@@ -82,6 +83,8 @@ export default function NoteEditorView({
   const [replacingBlockId, setReplacingBlockId] = useState<string | null>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
   const targetBlockIdRef = useRef<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
+  const isUploadingFilesRef = useRef(false);
 
   const { shouldRender: shouldRenderMore, isExiting: isExitingMore } = useAnimateExit(moreOpen, 150);
   const { shouldRender: shouldRenderPreview, isExiting: isExitingPreview } = useAnimateExit(Boolean(previewImageUrl), 200);
@@ -386,45 +389,87 @@ export default function NoteEditorView({
   };
 
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+    const rawFiles = e.target.files;
+    if (!rawFiles || rawFiles.length === 0 || isUploadingFilesRef.current) return;
+    const fileList = Array.from(rawFiles);
+    if (e.target) e.target.value = "";
 
-    for (const file of Array.from(files)) {
-      const uploaded = await storageService.uploadAttachment(file, user?.id);
-      if (!uploaded.url) continue;
-
-      if (replacingBlockId) {
-        setBlocks((prev) => {
-          const next = prev.map((b) => 
-            b.id === replacingBlockId ? { ...b, url: uploaded.url, storagePath: uploaded.storagePath, fileName: uploaded.fileName, fileSize: uploaded.fileSize } : b
-          );
-          queueSave(title, next);
-          return next;
-        });
-        setReplacingBlockId(null);
-      } else {
-        const imgBlock: NoteBlock = {
-          id: newId(),
-          type: "image",
-          content: "",
-          url: uploaded.url,
-          storagePath: uploaded.storagePath,
-          fileName: uploaded.fileName,
-          fileSize: uploaded.fileSize,
-          fileType: uploaded.fileType,
-          caption: "",
-          imageSize: "medium",
-        };
-        setBlocks((prev) => {
-          const next = insertMediaBlock(prev, imgBlock, targetBlockIdRef.current);
-          queueSave(title, next);
-          return next;
-        });
-        targetBlockIdRef.current = null;
-      }
+    isUploadingFilesRef.current = true;
+    const showOverlay = fileList.length > 1;
+    let failedCount = 0;
+    if (showOverlay) {
+      setUploadProgress({ current: 1, total: fileList.length });
+      await new Promise<void>((resolve) =>
+        typeof requestAnimationFrame !== "undefined"
+          ? requestAnimationFrame(() => resolve())
+          : setTimeout(resolve, 16)
+      );
     }
 
-    if (e.target) e.target.value = "";
+    try {
+      for (let i = 0; i < fileList.length; i++) {
+        if (showOverlay) setUploadProgress({ current: i + 1, total: fileList.length });
+        try {
+          const file = fileList[i];
+          const uploaded = await storageService.uploadAttachment(file, user?.id);
+          if (!uploaded.url) {
+            failedCount++;
+            continue;
+          }
+
+          if (replacingBlockId) {
+            setBlocks((prev) => {
+              const next = prev.map((b) =>
+                b.id === replacingBlockId
+                  ? {
+                      ...b,
+                      url: uploaded.url,
+                      storagePath: uploaded.storagePath,
+                      fileName: uploaded.fileName,
+                      fileSize: uploaded.fileSize,
+                    }
+                  : b
+              );
+              queueSave(title, next);
+              return next;
+            });
+            setReplacingBlockId(null);
+          } else {
+            const imgBlock: NoteBlock = {
+              id: newId(),
+              type: "image",
+              content: "",
+              url: uploaded.url,
+              storagePath: uploaded.storagePath,
+              fileName: uploaded.fileName,
+              fileSize: uploaded.fileSize,
+              fileType: uploaded.fileType,
+              caption: "",
+              imageSize: "medium",
+            };
+            setBlocks((prev) => {
+              const next = insertMediaBlock(prev, imgBlock, targetBlockIdRef.current);
+              queueSave(title, next);
+              return next;
+            });
+            targetBlockIdRef.current = null;
+          }
+        } catch {
+          failedCount++;
+        }
+      }
+      if (failedCount > 0) {
+        showToast(
+          state.lang === "bn"
+            ? `${failedCount}টি ছবি যোগ করা যায়নি।`
+            : `${failedCount} ${failedCount === 1 ? "image" : "images"} could not be added.`,
+          "error"
+        );
+      }
+    } finally {
+      setUploadProgress(null);
+      isUploadingFilesRef.current = false;
+    }
   };
 
   // ── File / PDF Handling ──
@@ -653,14 +698,14 @@ export default function NoteEditorView({
         <div className="note-editor-actions flex items-center gap-2.5">
           {isReadOnly ? (
             <>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/25 select-none">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-semibold bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] select-none">
                 <Eye size={13} />
                 <span>{isBn ? "ভিউ মোড (শুধুমাত্র দর্শনীয়)" : "View Only"}</span>
               </span>
               <button
                 type="button"
                 onClick={handleCopyAllText}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
                 title={isBn ? "সম্পূর্ণ লেখা কপি করুন" : "Copy Note Content"}
               >
                 <Copy size={13} />
@@ -671,7 +716,7 @@ export default function NoteEditorView({
             <>
               <button 
                 type="button" 
-                className="note-header-icon note-header-icon--danger cursor-pointer w-12 h-12 min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-zinc-400 hover:text-red-500 hover:bg-red-500/10 transition-colors" 
+                className="note-header-icon note-header-icon--danger cursor-pointer w-12 h-12 min-w-[48px] min-h-[48px] inline-flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors" 
                 onClick={() => setConfirmDelete(true)} 
                 aria-label="Delete note"
                 title={isBn ? "নোট মুছুন" : "Delete note"}
@@ -680,7 +725,7 @@ export default function NoteEditorView({
               </button>
 
               <span className="note-save-state">
-                <span className="inline-flex items-center gap-1.5 text-xs text-emerald-500 font-medium select-none">
+                <span className="inline-flex items-center gap-1.5 text-xs text-[var(--success)] font-medium select-none">
                   <Check size={13} />
                   <span>{isBn ? "সংরক্ষিত" : "Saved"}</span>
                 </span>
@@ -696,7 +741,7 @@ export default function NoteEditorView({
               aria-label="More options"
               title={isBn ? "আরও অপশন" : "More options"}
             >
-              {isSharingLoading ? <Loader2 size={18} className="animate-spin text-blue-400" /> : <MoreVertical size={18} />}
+              {isSharingLoading ? <Loader2 size={18} className="animate-spin text-[var(--secondary)]" /> : <MoreVertical size={18} />}
             </button>
             {shouldRenderMore && (
               <div className={`note-more-menu ${isExitingMore ? "motion-dropdown-exit" : "motion-dropdown"}`}>
@@ -735,14 +780,14 @@ export default function NoteEditorView({
 
           {/* Drag and Drop Zone Overlay */}
           {isDraggingOver && (
-            <div className="absolute inset-0 z-40 bg-blue-950/80 backdrop-blur-md rounded-3xl border-2 border-dashed border-blue-400 flex flex-col items-center justify-center gap-3 p-8 pointer-events-none animate-fade-in">
-              <div className="p-4 rounded-2xl bg-blue-500/20 text-blue-300">
+            <div className="absolute inset-0 z-40 bg-[var(--background)]/90 backdrop-blur-md rounded-3xl border-2 border-dashed border-[var(--secondary)] flex flex-col items-center justify-center gap-3 p-8 pointer-events-none animate-fade-in">
+              <div className="p-4 rounded-2xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)]">
                 <FileUp size={36} />
               </div>
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-bold text-[var(--text)]">
                 {isBn ? "ফাইলগুলো এখানে ছেড়ে দিন" : "Drop files here"}
               </h3>
-              <p className="text-xs text-blue-300">
+              <p className="text-xs text-[var(--text-muted)]">
                 {isBn ? "ছবি, পিডিএফ বা ডকুমেন্টস স্বয়ংক্রিয়ভাবে নোটে যুক্ত হবে" : "Images, PDFs, or documents will be added directly into your note"}
               </p>
             </div>
@@ -761,23 +806,23 @@ export default function NoteEditorView({
                 }}
                 className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border appearance-none pr-6 transition-all ${isReadOnly ? "opacity-75 cursor-default" : "cursor-pointer"}`}
                 style={{
-                  backgroundColor: "var(--color-bg-elevated, rgba(13, 20, 36, 0.6))",
-                  borderColor: "var(--color-border-subtle, rgba(255, 255, 255, 0.12))",
-                  color: "var(--color-accent, #60a5fa)",
+                  backgroundColor: "var(--surface)",
+                  borderColor: "var(--border)",
+                  color: "var(--secondary-ink)",
                 }}
               >
                 {(state.categories || ['Programming', 'Study', 'Personal', 'Project', 'Health']).map((cat) => (
-                  <option key={cat} value={cat} className="bg-zinc-900 text-white">
+                  <option key={cat} value={cat} className="bg-[var(--surface)] text-[var(--text)]">
                     {cat}
                   </option>
                 ))}
               </select>
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-400">
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-[var(--text-muted)]">
                 <ChevronDown size={11} />
               </div>
             </div>
 
-            <span className="text-[11px] text-zinc-500 select-none">
+            <span className="text-[11px] text-[var(--text-muted)] select-none">
               {(isPreviouslyEdited || hasEditedInSession) ? (
                 <>
                   {isBn ? "সর্বশেষ এডিট:" : "Last edited:"}{" "}
@@ -884,6 +929,13 @@ export default function NoteEditorView({
         message={isBn ? "আপনি কি নিশ্চিত যে এই নোটটি মুছে ফেলতে চান? এটি আর ফেরানো যাবে না।" : "Are you sure you want to delete this note? This action cannot be undone."}
         confirmLabel={isBn ? "মুছুন" : "Delete"}
         cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
+
+      <MultiFileLoadingOverlay
+        visible={Boolean(uploadProgress)}
+        current={uploadProgress?.current ?? 1}
+        total={uploadProgress?.total ?? 1}
+        lang={isBn ? "bn" : "en"}
       />
     </div>
   );

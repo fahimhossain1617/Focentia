@@ -33,14 +33,14 @@ export function BlockerSwitch({
       <div className="min-w-0 flex-1">
         <div
           id={labelId}
-          className={`text-[15px] font-medium text-[var(--color-foreground)] ${styles.banglaBody}`}
+          className={`text-[15px] font-medium text-[var(--text)] ${styles.banglaBody}`}
         >
           {label}
         </div>
         {description && (
           <p
             id={descId}
-            className={`mt-0.5 text-xs sm:text-[13px] text-[var(--color-muted-foreground)] ${styles.banglaBody}`}
+            className={`mt-0.5 text-xs sm:text-[13px] text-[var(--text-muted)] ${styles.banglaBody}`}
           >
             {description}
           </p>
@@ -65,16 +65,16 @@ export function BlockerSwitch({
           disabled ? "cursor-not-allowed" : "cursor-pointer"
         } ${
           checked
-            ? "bg-[#223A5E] border-[#223A5E] dark:bg-[var(--color-accent)] dark:border-[var(--color-accent)]"
-            : "bg-black/5 dark:bg-white/5 border-[var(--color-border)]"
+            ? "bg-[var(--primary)] border-[var(--primary)]"
+            : "bg-[var(--border)] border-[var(--border)]"
         }`}
       >
         <span
           aria-hidden="true"
           className={`inline-block h-5 w-5 rounded-full transition-transform duration-150 ${
             checked
-              ? "translate-x-6 bg-white"
-              : "translate-x-1 bg-[var(--color-muted-foreground)]"
+              ? "translate-x-6 bg-[var(--on-primary)]"
+              : "translate-x-1 bg-[var(--surface)]"
           }`}
         />
       </button>

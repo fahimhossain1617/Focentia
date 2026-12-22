@@ -128,8 +128,8 @@ export default function MobileHeader() {
       <header
         className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 sm:px-4 py-2 sm:py-2.5 border-b backdrop-blur-xl transition-colors shrink-0 select-none min-h-[50px] sm:min-h-[52px]"
         style={{
-          backgroundColor: isLight ? "rgba(243, 247, 252, 0.94)" : "rgba(10, 14, 26, 0.85)",
-          borderColor: isLight ? "#DCE5F0" : "var(--color-border-subtle)",
+          backgroundColor: "var(--background)",
+          borderColor: "var(--border)",
           paddingTop: "calc(0.5rem + var(--safe-area-top, env(safe-area-inset-top, 0px)))",
           paddingLeft: "max(1rem, env(safe-area-inset-left, 0px))",
           paddingRight: "max(1rem, env(safe-area-inset-right, 0px))",
@@ -139,7 +139,7 @@ export default function MobileHeader() {
         <button
           type="button"
           onClick={() => navigateTo("today")}
-          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] border-none text-left min-h-[40px] sm:min-h-[44px]"
+          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] border-none text-left min-h-[40px] sm:min-h-[44px]"
           aria-label="Focentia Home"
           title="Focentia Home"
         >
@@ -155,7 +155,7 @@ export default function MobileHeader() {
               <use href="#ff-mark" />
             </svg>
           </div>
-          <span data-ff-brand-title className="font-bold text-[16px] sm:text-[17px] tracking-tight text-[#0F172A] dark:text-foreground whitespace-nowrap">
+          <span data-ff-brand-title className="font-bold text-[16px] sm:text-[17px] tracking-tight text-[var(--text)] whitespace-nowrap">
             Focentia
           </span>
         </button>
@@ -170,11 +170,7 @@ export default function MobileHeader() {
           <button
             type="button"
             onClick={(e) => toggleTheme(e)}
-            className={`w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-transparent border-none shadow-none outline-none ${
-              isLight
-                ? "text-[#52627A] hover:text-[#111827] hover:bg-slate-200/50"
-                : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
-            }`}
+            className="w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer bg-transparent border-none shadow-none outline-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]"
             aria-label={isLight ? (isBn ? "ডার্ক মোড চালু করুন" : "Switch to dark mode") : (isBn ? "লাইট মোড চালু করুন" : "Switch to light mode")}
             title={isLight ? (isBn ? "ডার্ক মোড" : "Dark mode") : (isBn ? "লাইট মোড" : "Light mode")}
           >
@@ -190,12 +186,8 @@ export default function MobileHeader() {
             }}
             className={`relative w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
               activePage === "notifications"
-                ? isLight
-                  ? "text-slate-900 bg-slate-200/60"
-                  : "text-white bg-white/[0.12]"
-                : isLight
-                ? "text-[#52627A] hover:text-[#111827] hover:bg-slate-200/50"
-                : "text-slate-300 hover:text-white hover:bg-white/[0.08]"
+                ? "text-[var(--text)] bg-[var(--primary-soft)]"
+                : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]"
             }`}
             aria-label={
               hasUnread
@@ -212,7 +204,7 @@ export default function MobileHeader() {
 
             {/* Subtle Minimal Unread Indicator Dot (Static) */}
             {hasUnread && (
-              <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-2 h-2 rounded-full bg-blue-600 ring-1.5 ring-white dark:ring-[#0A0E1A] pointer-events-none" />
+              <span className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-2 h-2 rounded-full bg-[var(--secondary)] ring-1.5 ring-[var(--background)] pointer-events-none" />
             )}
           </button>
 
@@ -228,9 +220,7 @@ export default function MobileHeader() {
               aria-label={isBn ? "অতিরিক্ত অপশন" : "More options"}
               className={`ff-glass-icon-btn w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] ${
                 isMenuOpen
-                  ? isLight
-                    ? "!text-[#1E3E7B] !bg-[#E7F0FF]"
-                    : "!text-blue-400 !bg-white/[0.12]"
+                  ? "!text-[var(--secondary-ink)] !bg-[var(--primary-soft)]"
                   : ""
               }`}
             >
@@ -255,11 +245,7 @@ export default function MobileHeader() {
                     exit={{ opacity: 0, scale: 0.92, y: -8 }}
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     style={{ transformOrigin: "top right" }}
-                    className={`absolute top-full right-0 mt-1.5 z-50 w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-2 border shadow-none flex flex-col gap-1.5 select-none ${
-                      isLight
-                        ? "bg-white border-[#DCE5F0] shadow-none text-slate-800"
-                        : "bg-[#0c1120] border-white/[0.12] shadow-none text-foreground"
-                    }`}
+                    className="absolute top-full right-0 mt-1.5 z-50 w-64 max-w-[calc(100vw-2rem)] rounded-2xl p-2 border shadow-none flex flex-col gap-1.5 select-none bg-[var(--surface)] border-[var(--border)] text-[var(--text)]"
                     role="menu"
                     aria-label="User Options Menu"
                   >
@@ -271,12 +257,8 @@ export default function MobileHeader() {
                           router.push("/login");
                         }
                       }}
-                      className={`p-2.5 rounded-xl border flex items-center gap-2.5 ${
-                        isGuestMode ? "cursor-pointer hover:border-blue-500/40 transition-colors" : ""
-                      } ${
-                        isLight
-                          ? "bg-slate-50 border-slate-200/80"
-                          : "bg-[#141B2D] border-white/[0.08]"
+                      className={`p-2.5 rounded-xl border flex items-center gap-2.5 bg-[var(--surface-muted)] border-[var(--border)] ${
+                        isGuestMode ? "cursor-pointer hover:border-[var(--secondary)] transition-colors" : ""
                       }`}
                     >
                       <div className="relative flex items-center justify-center shrink-0">
@@ -285,24 +267,24 @@ export default function MobileHeader() {
                           <img
                             src={user.avatarUrl}
                             alt={userName}
-                            className="w-8 h-8 rounded-full object-cover ring-1 ring-[#5B8DEF]/40"
+                            className="w-8 h-8 rounded-full object-cover ring-1 ring-[var(--border)]"
                           />
                         ) : isGuestMode ? (
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#E8F1FC] dark:bg-blue-950/60 border border-[#D0E1FD] dark:border-blue-900/40 text-[#0F172A] dark:text-blue-300">
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--secondary-soft)] border border-[var(--border)] text-[var(--secondary-ink)]">
                             <ProfileIcon size={16} strokeWidth={2.2} />
                           </div>
                         ) : (
-                          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[#223A5E] text-white font-bold text-xs ring-1 ring-[#5B8DEF]/40 uppercase">
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] font-bold text-xs uppercase">
                             {userName ? userName[0].toUpperCase() : <ProfileIcon size={16} strokeWidth={2.2} />}
                           </div>
                         )}
-                        <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[#2E9B73] ring-1.5 ring-white dark:ring-[#070a14]" />
+                        <span className="absolute bottom-0 right-0 w-2 h-2 rounded-full bg-[var(--success)] ring-1.5 ring-[var(--surface)]" />
                       </div>
                       <div className="flex flex-col min-w-0 flex-1">
                         <p className="text-xs font-bold truncate leading-tight">
                           {userName}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-muted-foreground truncate leading-tight mt-0.5">
+                        <p className="text-[11px] text-[var(--text-muted)] truncate leading-tight mt-0.5">
                           {userSubtitle}
                         </p>
                       </div>
@@ -316,14 +298,14 @@ export default function MobileHeader() {
                           type="button"
                           onClick={handleEnterAdmin}
                           onTouchEnd={handleEnterAdmin}
-                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/20 transition-colors text-left cursor-pointer"
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] bg-[var(--secondary-soft)] hover:bg-[var(--primary-soft)] border border-[var(--border)] transition-colors text-left cursor-pointer"
                           title="Admin Control Center"
                         >
                           <div className="flex items-center gap-2.5">
-                            <ShieldCheck size={15} className="text-blue-600 dark:text-blue-400" />
+                            <ShieldCheck size={15} className="text-[var(--secondary-ink)]" />
                             <span>{isBn ? "অ্যাডমিন কন্ট্রোল সেন্টার" : "Admin Control Center"}</span>
                           </div>
-                          <ChevronRight size={13} className="opacity-60 text-blue-500" />
+                          <ChevronRight size={13} className="opacity-60 text-[var(--secondary-ink)]" />
                         </button>
                       )}
 
@@ -333,16 +315,12 @@ export default function MobileHeader() {
                         onClick={() => handleNav("profile")}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
                           activePage === "profile"
-                            ? isLight
-                              ? "bg-blue-50 text-[#223A5E] font-bold"
-                              : "bg-blue-950/40 text-blue-300 font-bold"
-                            : isLight
-                            ? "hover:bg-slate-100 text-slate-700"
-                            : "hover:bg-white/[0.06] text-slate-200"
+                            ? "bg-[var(--primary-soft)] text-[var(--text)] font-bold"
+                            : "hover:bg-[var(--surface-muted)] text-[var(--text)]"
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <ProfileIcon size={15} className="text-[#5B8DEF]" />
+                          <ProfileIcon size={15} className="text-[var(--secondary-ink)]" />
                           <span>{t.sidebar.myProfile || (isBn ? "আমার প্রোফাইল" : "Profile")}</span>
                         </div>
                         <ChevronRight size={13} className="opacity-40" />
@@ -354,16 +332,12 @@ export default function MobileHeader() {
                         onClick={() => handleNav("settings")}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors text-left cursor-pointer ${
                           activePage === "settings"
-                            ? isLight
-                              ? "bg-blue-50 text-[#223A5E] font-bold"
-                              : "bg-blue-950/40 text-blue-300 font-bold"
-                            : isLight
-                            ? "hover:bg-slate-100 text-slate-700"
-                            : "hover:bg-white/[0.06] text-slate-200"
+                            ? "bg-[var(--primary-soft)] text-[var(--text)] font-bold"
+                            : "hover:bg-[var(--surface-muted)] text-[var(--text)]"
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <SettingsIcon size={15} className="text-slate-400 dark:text-slate-400" />
+                          <SettingsIcon size={15} className="text-[var(--text-muted)]" />
                           <span>{t.sidebar.settings || (isBn ? "সেটিংস" : "Settings")}</span>
                         </div>
                         <ChevronRight size={13} className="opacity-40" />
@@ -377,12 +351,10 @@ export default function MobileHeader() {
                             setIsMenuOpen(false);
                             router.push("/login");
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[#2563EB] dark:text-[#5B8DEF] transition-colors text-left cursor-pointer ${
-                            isLight ? "hover:bg-blue-50" : "hover:bg-blue-500/10"
-                          }`}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] transition-colors text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5">
-                            <LogIn size={15} className="text-[#2563EB] dark:text-[#5B8DEF]" />
+                            <LogIn size={15} className="text-[var(--secondary-ink)]" />
                             <span>{t.auth.logIn || (isBn ? "লগইন করুন" : "Log In")}</span>
                           </div>
                           <ChevronRight size={13} className="opacity-40" />
@@ -394,12 +366,10 @@ export default function MobileHeader() {
                             setIsMenuOpen(false);
                             promptLogout();
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-rose-500 transition-colors text-left cursor-pointer ${
-                            isLight ? "hover:bg-rose-50" : "hover:bg-rose-500/10"
-                          }`}
+                          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors text-left cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5">
-                            <LogOut size={15} className="text-rose-500" />
+                            <LogOut size={15} className="text-[var(--danger)]" />
                             <span>{t.auth.logOut || (isBn ? "লগআউট" : "Log Out")}</span>
                           </div>
                           <ChevronRight size={13} className="opacity-40" />
@@ -414,7 +384,7 @@ export default function MobileHeader() {
         </div>
       </header>
       {isEnteringAdmin && (
-        <div className="fixed inset-0 z-[9999] bg-[#F3F7FC] dark:bg-[#0A0E1A] flex items-center justify-center">
+        <div className="fixed inset-0 z-[9999] bg-[var(--background)] flex items-center justify-center">
           <AdminLoadingView fullScreen />
         </div>
       )}

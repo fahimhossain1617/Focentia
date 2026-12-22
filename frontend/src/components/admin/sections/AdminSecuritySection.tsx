@@ -42,17 +42,17 @@ export function AdminSecuritySection() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#111827] dark:text-foreground">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             Admin Security & Sessions
           </h1>
-          <p className="text-xs sm:text-sm text-[#52627A] dark:text-muted-foreground mt-0.5">
+          <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
             MFA verification status, active operator sessions, and authentication security history.
           </p>
         </div>
         <button
           type="button"
           onClick={fetchSessions}
-          className="p-2 rounded-xl border border-[#DCE5F0] dark:border-white/10 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+          className="p-2 rounded-xl border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
           title="Refresh sessions"
         >
           <RefreshCw size={15} />
@@ -60,32 +60,32 @@ export function AdminSecuritySection() {
       </div>
 
       {/* MFA & Identity Card */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="p-5 rounded-2xl bg-[var(--surface)] border border-[var(--border)] grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <span className="text-xs text-[#52627A] dark:text-muted-foreground">Admin Identity</span>
-          <p className="text-sm font-bold text-[#111827] dark:text-foreground mt-0.5 truncate">
+          <span className="text-xs text-[var(--text-muted)]">Admin Identity</span>
+          <p className="text-sm font-bold text-[var(--text)] mt-0.5 truncate">
             {adminData?.email || "fahimhossain1617@gmail.com"}
           </p>
-          <span className="text-[11px] text-blue-600 dark:text-blue-400 font-semibold uppercase">
+          <span className="text-[11px] text-[var(--secondary-ink)] font-semibold uppercase">
             Role: {adminData?.role || "super_admin"}
           </span>
         </div>
 
         <div>
-          <span className="text-xs text-[#52627A] dark:text-muted-foreground">Two-Factor Authentication (MFA)</span>
-          <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-1.5">
+          <span className="text-xs text-[var(--text-muted)]">Two-Factor Authentication (MFA)</span>
+          <p className="text-sm font-bold text-[var(--success)] mt-0.5 flex items-center gap-1.5">
             <CheckCircle2 size={16} />
             <span>Enforced via Supabase Auth</span>
           </p>
-          <span className="text-[11px] text-slate-400">TOTP Authenticator App active</span>
+          <span className="text-[11px] text-[var(--text-muted)]">TOTP Authenticator App active</span>
         </div>
 
         <div>
-          <span className="text-xs text-[#52627A] dark:text-muted-foreground">Access Token Expiry</span>
-          <p className="text-sm font-bold text-[#111827] dark:text-foreground mt-0.5 font-mono">
+          <span className="text-xs text-[var(--text-muted)]">Access Token Expiry</span>
+          <p className="text-sm font-bold text-[var(--text)] mt-0.5 font-mono">
             Rolling 1-Hour JWT
           </p>
-          <span className="text-[11px] text-slate-400">Server verified on every request</span>
+          <span className="text-[11px] text-[var(--text-muted)]">Server verified on every request</span>
         </div>
       </div>
 
@@ -99,15 +99,15 @@ export function AdminSecuritySection() {
 
       {sessions && !loading && (
         <div className="space-y-4">
-          <div className="rounded-2xl bg-white dark:bg-[#0c101d] border border-[#DCE5F0] dark:border-white/10 overflow-hidden">
-            <div className="p-3.5 border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/50 dark:bg-white/[0.02]">
-              <span className="text-xs font-bold text-[#111827] dark:text-foreground">Recent & Active Admin Sessions</span>
+          <div className="rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+            <div className="p-3.5 border-b border-[var(--border)] bg-[var(--surface-muted)]">
+              <span className="text-xs font-bold text-[var(--text)]">Recent & Active Admin Sessions</span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-100 dark:border-white/[0.06] text-[#52627A] dark:text-muted-foreground font-semibold">
+                  <tr className="border-b border-[var(--border)] text-[var(--text-muted)] font-semibold">
                     <th className="py-2.5 px-4">Session</th>
                     <th className="py-2.5 px-4">IP Address</th>
                     <th className="py-2.5 px-4">Client User-Agent</th>
@@ -115,28 +115,28 @@ export function AdminSecuritySection() {
                     <th className="py-2.5 px-4">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/[0.04]">
+                <tbody className="divide-y divide-[var(--border)]">
                   {sessions.map((sess) => (
-                    <tr key={sess.id} className="hover:bg-slate-50/50 dark:hover:bg-white/[0.02]">
-                      <td className="py-2.5 px-4 font-mono font-medium text-[#111827] dark:text-slate-200">
+                    <tr key={sess.id} className="hover:bg-[var(--surface-muted)]">
+                      <td className="py-2.5 px-4 font-mono font-medium text-[var(--text)]">
                         {sess.id.slice(0, 8)}...
                       </td>
-                      <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
+                      <td className="py-2.5 px-4 font-mono text-[var(--text-muted)]">
                         {sess.ipAddress}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-500 max-w-xs truncate font-mono text-[11px]">
+                      <td className="py-2.5 px-4 text-[var(--text-muted)] max-w-xs truncate font-mono text-[11px]">
                         {sess.userAgent}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                      <td className="py-2.5 px-4 text-[var(--text-muted)] whitespace-nowrap">
                         {new Date(sess.createdAt).toLocaleString()}
                       </td>
                       <td className="py-2.5 px-4">
                         {sess.isCurrent ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400 font-bold text-[10px] uppercase">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--success)]/10 text-[var(--success)] font-bold text-[10px] uppercase">
                             Current Session
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-white/[0.06] dark:text-slate-400 font-semibold text-[10px] uppercase">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-muted)] font-semibold text-[10px] uppercase">
                             Previous Login
                           </span>
                         )}

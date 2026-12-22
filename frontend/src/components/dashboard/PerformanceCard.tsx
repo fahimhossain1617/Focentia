@@ -112,11 +112,11 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                     ? "আগের মাস"
                     : "Previous month"
                 }
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
               >
                 <ChevronLeft size={15} />
               </button>
-              <span className="text-[12px] font-medium text-[var(--color-muted-foreground)] tabular-nums whitespace-nowrap px-0.5">
+              <span className="text-[12px] font-medium text-[var(--text-muted)] tabular-nums whitespace-nowrap px-0.5">
                 {formatPeriodLabel(stats.range, lang)}
               </span>
               <button
@@ -132,7 +132,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                     ? "পরের মাস"
                     : "Next month"
                 }
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default"
               >
                 <ChevronRight size={15} />
               </button>
@@ -243,7 +243,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
 
         {/* Phone Time, Social Time Circles, Other Apps, Blocked Apps */}
         {!flags.nativeAvailable ? (
-          <p className="text-[13px] text-[var(--color-muted-foreground)] m-0 py-1">
+          <p className="text-[13px] text-[var(--text-muted)] m-0 py-1">
             {lang === "bn" ? "অ্যান্ড্রয়েডে উপলব্ধ" : "Available on Android"}
           </p>
         ) : (
@@ -254,16 +254,16 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                 onClick={() => void stats.openUsageAccessSettings()}
                 className="w-full text-left rounded-2xl px-4 py-3.5 min-h-[44px] flex items-center justify-between gap-3 cursor-pointer transition-colors"
                 style={{
-                  background: "var(--color-bg-secondary)",
-                  border: "1px solid var(--color-border-subtle)",
+                  background: "var(--surface-muted)",
+                  border: "1px solid var(--border)",
                 }}
               >
-                <span className="text-[13px] font-medium text-[var(--color-foreground)]">
+                <span className="text-[13px] font-medium text-[var(--text)]">
                   {lang === "bn"
                     ? "ফোনের সময় দেখতে ইউসেজ অ্যাক্সেস চালু করুন"
                     : "Allow usage access to see phone time"}
                 </span>
-                <span className="text-[13px] font-semibold text-[var(--color-accent)] shrink-0">
+                <span className="text-[13px] font-semibold text-[var(--secondary-ink)] shrink-0">
                   {lang === "bn" ? "চালু করুন" : "Allow"}
                 </span>
               </button>
@@ -280,7 +280,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                 </div>
               </div>
             ) : flags.usageError ? (
-              <p className="text-[13px] text-[var(--color-muted-foreground)] m-0">
+              <p className="text-[13px] text-[var(--text-muted)] m-0">
                 {lang === "bn"
                   ? "এই মুহূর্তে ফোনের ব্যবহারের ডেটা পড়া যাচ্ছে না"
                   : "Phone usage data is temporarily unavailable"}
@@ -298,7 +298,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                     </span>
                     <span className={styles.socialTimeSubline}>
                       {lang === "bn" ? "সোশ্যাল সময়" : "Social time"}{" "}
-                      <span className="font-semibold text-[var(--color-foreground)]/80 tabular-nums">
+                      <span className="font-semibold text-[var(--text)]/80 tabular-nums">
                         {formatDurationMinutes(stats.social.totalSocialMinutes, lang)}
                       </span>
                     </span>
@@ -318,7 +318,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                   <>
                     <hr className={styles.sectionDivider} />
                     <div className="flex flex-col">
-                      <span className="text-[13px] font-medium text-[var(--color-muted-foreground)] mb-1.5">
+                      <span className="text-[13px] font-medium text-[var(--text-muted)] mb-1.5">
                         {lang === "bn" ? "অন্যান্য অ্যাপ" : "Other apps"}
                       </span>
                       <div className={styles.otherAppsList}>
@@ -351,7 +351,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                               ) : (
                                 <Smartphone
                                   size={18}
-                                  className="text-[var(--color-muted-foreground)] shrink-0 mx-[3px]"
+                                  className="text-[var(--text-muted)] shrink-0 mx-[3px]"
                                 />
                               )}
                               <div
@@ -359,10 +359,10 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                                   isLast ? styles.otherAppContentLast : ""
                                 }`}
                               >
-                                <span className="text-[13px] font-medium text-[var(--color-foreground)] truncate">
+                                <span className="text-[13px] font-medium text-[var(--text)] truncate">
                                   {app.label}
                                 </span>
-                                <span className="text-[13px] font-mono tabular-nums text-[var(--color-muted-foreground)] shrink-0">
+                                <span className="text-[13px] font-mono tabular-nums text-[var(--text-muted)] shrink-0">
                                   {formatDurationMinutes(app.totalMinutes, lang)}
                                 </span>
                               </div>
@@ -394,13 +394,13 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
             {/* Blocked Apps: very last section — icons + durations + "+" blocker shortcut */}
             <hr className={styles.sectionDivider} />
             <div className="flex flex-col gap-2.5">
-              <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
+              <span className="text-[13px] font-medium text-[var(--text-muted)]">
                 {lang === "bn" ? "ব্লক করা অ্যাপ" : "Blocked apps"}
               </span>
 
               {stats.blockedApps.length === 0 ? (
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[13px] text-[var(--color-muted-foreground)] m-0">
+                  <p className="text-[13px] text-[var(--text-muted)] m-0">
                     {lang === "bn" ? "কোনো অ্যাপ ব্লক করা নেই" : "No apps blocked"}
                   </p>
                   <button
@@ -449,12 +449,12 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
                               className="w-full h-full object-contain rounded-[6px]"
                             />
                           ) : (
-                            <Smartphone size={20} className="text-[var(--color-muted-foreground)]" />
+                            <Smartphone size={20} className="text-[var(--text-muted)]" />
                           )}
                         </div>
                         <span className={styles.blockedAppDuration}>{dur}</span>
                         {usedDur && (
-                          <span className="text-[10px] leading-tight text-[var(--color-muted-foreground)] tabular-nums">
+                          <span className="text-[10px] leading-tight text-[var(--text-muted)] tabular-nums">
                             {lang === "bn" ? `ব্যবহার ${usedDur}` : `used ${usedDur}`}
                           </span>
                         )}

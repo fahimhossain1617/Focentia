@@ -25,40 +25,40 @@ export default function SyncStatusIndicator({
     switch (status) {
       case "syncing":
         return {
-          icon: <RefreshCw size={12} className="animate-spin text-blue-500" />,
+          icon: <RefreshCw size={12} className="animate-spin text-[var(--secondary-ink)]" />,
           label: isBn ? "সিঙ্ক হচ্ছে..." : "Syncing...",
-          color: "text-blue-500 bg-blue-500/10 border-blue-500/20",
+          color: "text-[var(--secondary-ink)] bg-[var(--secondary-soft)] border-[var(--border)]",
         };
       case "synced":
         return {
-          icon: <CloudCheck size={12} className="text-emerald-500" />,
+          icon: <CloudCheck size={12} className="text-[var(--success)]" />,
           label: isBn ? "সিঙ্ক হয়েছে" : "Synced",
-          color: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20",
+          color: "text-[var(--success)] bg-[var(--success)]/10 border-[var(--success)]/20",
         };
       case "offline":
         return {
-          icon: <CloudOff size={12} className="text-amber-500" />,
+          icon: <CloudOff size={12} className="text-[var(--warning)]" />,
           label: isBn ? "অফলাইন" : "Offline",
-          color: "text-amber-500 bg-amber-500/10 border-amber-500/20",
+          color: "text-[var(--warning)] bg-[var(--warning)]/10 border-[var(--warning)]/20",
         };
       case "locked":
         return {
-          icon: <Lock size={12} className="text-purple-500" />,
+          icon: <Lock size={12} className="text-[var(--secondary-ink)]" />,
           label: isBn ? "লক করা" : "Locked",
-          color: "text-purple-500 bg-purple-500/10 border-purple-500/20",
+          color: "text-[var(--secondary-ink)] bg-[var(--secondary-soft)] border-[var(--border)]",
         };
       case "sync_failed":
         return {
-          icon: <AlertCircle size={12} className="text-red-500" />,
+          icon: <AlertCircle size={12} className="text-[var(--danger)]" />,
           label: isBn ? "সিঙ্ক ব্যর্থ" : "Sync Failed",
-          color: "text-red-500 bg-red-500/10 border-red-500/20",
+          color: "text-[var(--danger)] bg-[var(--danger)]/10 border-[var(--danger)]/20",
         };
       case "saved_locally":
       default:
         return {
-          icon: <HardDrive size={12} className="text-[var(--color-text-muted)]" />,
+          icon: <HardDrive size={12} className="text-[var(--text-muted)]" />,
           label: isBn ? "ডিভাইসে সংরক্ষিত" : "Saved Locally",
-          color: "text-[var(--color-text-secondary)] bg-[var(--color-surface)] border-[var(--color-border-subtle)]",
+          color: "text-[var(--text-muted)] bg-[var(--surface)] border-[var(--border)]",
         };
     }
   };

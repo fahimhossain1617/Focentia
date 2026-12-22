@@ -107,40 +107,40 @@ export default function SocialTimeSettingsPage({
 
   const habitColorClass =
     habitScore.level === "high"
-      ? "text-red-600 dark:text-red-400"
+      ? "text-[var(--danger)]"
       : habitScore.level === "moderate"
-      ? "text-amber-600 dark:text-amber-400"
-      : "text-emerald-600 dark:text-emerald-400";
+      ? "text-[var(--warning)]"
+      : "text-[var(--success)]";
 
   const habitBarColorClass =
     habitScore.level === "high"
-      ? "bg-red-500"
+      ? "bg-[var(--danger)]"
       : habitScore.level === "moderate"
-      ? "bg-amber-500"
-      : "bg-emerald-500";
+      ? "bg-[var(--warning)]"
+      : "bg-[var(--success)]";
 
   // Web Fallback
   if (!isAndroid) {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--color-foreground)] tracking-tight">
+          <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
             {isBn ? "সোশ্যাল টাইম" : "Social Time"}
           </h1>
-          <p className="text-sm text-[var(--color-muted-foreground)] mt-1">
+          <p className="text-sm text-[var(--text-muted)] mt-1">
             {isBn
               ? "সোশ্যাল মিডিয়া অ্যাপে তোমার প্রতিদিনের সময়।"
               : "Your daily time in social media apps."}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center space-y-2">
-          <p className="text-base font-semibold text-[var(--color-foreground)]">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-2">
+          <p className="text-base font-semibold text-[var(--text)]">
             {isBn
               ? "শুধুমাত্র Android অ্যাপে উপলব্ধ"
               : "Available in the Android app"}
           </p>
-          <p className="text-xs text-[var(--color-muted-foreground)] max-w-md mx-auto">
+          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
             {isBn
               ? "সোশ্যাল টাইম ফোনের Android Usage Access দিয়ে সম্পূর্ণ অন-ডিভাইসে কাজ করে।"
               : "Social Time runs on-device in the Focentia Android app using Android Usage Access."}
@@ -154,10 +154,10 @@ export default function SocialTimeSettingsPage({
     <div className="space-y-6 pb-8">
       {/* Header (No Refresh button — updates live automatically) */}
       <div>
-        <h1 className="text-2xl font-bold text-[var(--color-foreground)] tracking-tight">
+        <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
           {isBn ? "সোশ্যাল টাইম" : "Social Time"}
         </h1>
-        <p className="text-sm text-[var(--color-muted-foreground)] mt-1">
+        <p className="text-sm text-[var(--text-muted)] mt-1">
           {isBn
             ? "সোশ্যাল মিডিয়া অ্যাপে তোমার প্রতিদিনের সময়।"
             : "Your daily time in social media apps."}
@@ -165,30 +165,30 @@ export default function SocialTimeSettingsPage({
       </div>
 
       {/* Controls Card */}
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] divide-y divide-[var(--color-border)]">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]">
         {/* 1. Master Social Time Toggle */}
         <div className="p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-[var(--color-foreground)]">
+                <span className="text-sm font-semibold text-[var(--text)]">
                   {isBn ? "সোশ্যাল টাইম" : "Social Time"}
                 </span>
                 {isEffectivelyActive ? (
-                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="text-xs font-semibold text-[var(--success)]">
                     {isBn ? "চালু" : "Active"}
                   </span>
                 ) : settings.enabled && !permissions.usageAccessGranted ? (
-                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  <span className="text-xs font-semibold text-[var(--warning)]">
                     {isBn ? "পারমিশন দরকার" : "Permission needed"}
                   </span>
                 ) : (
-                  <span className="text-xs font-medium text-[var(--color-muted-foreground)]">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">
                     {isBn ? "বন্ধ" : "Off"}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-[var(--color-muted-foreground)]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {isBn
                   ? "সোশ্যাল অ্যাপে তোমার সময়, কতবার খুলেছো ও নচে গ্লোরির বার্তা দেখায়। বন্ধ করলে সব ট্র্যাকিং ও সোশ্যাল নচ মেসেজ বন্ধ হয়ে যায়।"
                   : "Tracks daily time, opens, and Glory notch feedback for social apps. Turning off stops all tracking and social notch messages."}
@@ -203,12 +203,12 @@ export default function SocialTimeSettingsPage({
               onClick={() => void handleToggleMaster()}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                 settings.enabled
-                  ? "bg-[var(--color-accent)]"
-                  : "bg-[var(--color-border)]"
+                  ? "bg-[var(--primary)]"
+                  : "bg-[var(--border)]"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                className={`inline-block h-4 w-4 transform rounded-full bg-[var(--on-primary)] transition-transform ${
                   settings.enabled ? "translate-x-6" : "translate-x-1"
                 }`}
               />
@@ -216,9 +216,9 @@ export default function SocialTimeSettingsPage({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-            <span className="text-[var(--color-muted-foreground)]">
+            <span className="text-[var(--text-muted)]">
               Usage Access:{" "}
-              <strong className="text-[var(--color-foreground)]">
+              <strong className="text-[var(--text)]">
                 {permissions.usageAccessGranted
                   ? isBn
                     ? "চালু আছে"
@@ -235,7 +235,7 @@ export default function SocialTimeSettingsPage({
                   ? void openUsageAccessSettings()
                   : setShowConsent(true)
               }
-              className="font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
+              className="font-medium text-[var(--secondary-ink)] hover:underline cursor-pointer"
             >
               {permissions.usageAccessGranted
                 ? isBn
@@ -248,7 +248,7 @@ export default function SocialTimeSettingsPage({
           </div>
 
           {!settings.enabled && permissions.usageAccessGranted && (
-            <p className="text-[11px] text-[var(--color-muted-foreground)]">
+            <p className="text-[11px] text-[var(--text-muted)]">
               {isBn
                 ? "ট্র্যাকিং এখন বন্ধ আছে। Usage Access সরাতে চাইলে সিস্টেম সেটিংস ব্যবহার করো।"
                 : "Tracking is stopped immediately. You can revoke Usage Access anytime in System settings."}
@@ -258,7 +258,7 @@ export default function SocialTimeSettingsPage({
 
         {/* 2. Per-Platform Toggles */}
         <div className="p-4 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {isBn ? "প্ল্যাটফর্ম" : "Platforms"}
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -267,9 +267,9 @@ export default function SocialTimeSettingsPage({
               return (
                 <div
                   key={key}
-                  className="flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2.5"
+                  className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5"
                 >
-                  <span className="text-sm font-medium text-[var(--color-foreground)]">
+                  <span className="text-sm font-medium text-[var(--text)]">
                     {PLATFORM_LABELS[key][lang]}
                   </span>
                   <button
@@ -279,11 +279,11 @@ export default function SocialTimeSettingsPage({
                     aria-label={PLATFORM_LABELS[key][lang]}
                     onClick={() => void handleTogglePlatform(key, !enabled)}
                     className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
-                      enabled ? "bg-[var(--color-accent)]" : "bg-[var(--color-border)]"
+                      enabled ? "bg-[var(--primary)]" : "bg-[var(--border)]"
                     }`}
                   >
                     <span
-                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[var(--on-primary)] transition-transform ${
                         enabled ? "translate-x-4.5" : "translate-x-0.5"
                       }`}
                     />
@@ -296,16 +296,16 @@ export default function SocialTimeSettingsPage({
 
         {/* 3. Notch Feedback Controls (Notch tips & Water reminder) */}
         <div className="p-4 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {isBn ? "নচ মেসেজ" : "Notch behavior"}
           </p>
 
           <div className="flex items-center justify-between gap-3">
             <div className="space-y-0.5 min-w-0">
-              <p className="text-sm font-medium text-[var(--color-foreground)]">
+              <p className="text-sm font-medium text-[var(--text)]">
                 {isBn ? "নচ টিপস" : "Notch tips"}
               </p>
-              <p className="text-xs text-[var(--color-muted-foreground)]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {isBn
                   ? "মাঝে মাঝে পড়াশোনা, আজকের কাজ ও বিরতির ছোট্ট টিপস দেখায়।"
                   : "Shows occasional study, task, and break tips in the notch."}
@@ -319,24 +319,24 @@ export default function SocialTimeSettingsPage({
               onClick={() => void setNotchTipsEnabled(!settings.notchTipsEnabled)}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                 settings.notchTipsEnabled
-                  ? "bg-[var(--color-accent)]"
-                  : "bg-[var(--color-border)]"
+                  ? "bg-[var(--primary)]"
+                  : "bg-[var(--border)]"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                className={`inline-block h-4 w-4 transform rounded-full bg-[var(--on-primary)] transition-transform ${
                   settings.notchTipsEnabled ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--color-border)]/60">
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--border)]">
             <div className="space-y-0.5 min-w-0">
-              <p className="text-sm font-medium text-[var(--color-foreground)]">
+              <p className="text-sm font-medium text-[var(--text)]">
                 {isBn ? "পানি পানের রিমাইন্ডার" : "Water reminder"}
               </p>
-              <p className="text-xs text-[var(--color-muted-foreground)]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {isBn
                   ? "স্ক্রিন চালু থাকার প্রতি ১০ মিনিটে পানি খাওয়ার কথা মনে করিয়ে দেয়।"
                   : "Reminds you to drink water every 10 minutes of screen-on time."}
@@ -352,12 +352,12 @@ export default function SocialTimeSettingsPage({
               }
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
                 settings.waterReminderEnabled
-                  ? "bg-[var(--color-accent)]"
-                  : "bg-[var(--color-border)]"
+                  ? "bg-[var(--primary)]"
+                  : "bg-[var(--border)]"
               }`}
             >
               <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                className={`inline-block h-4 w-4 transform rounded-full bg-[var(--on-primary)] transition-transform ${
                   settings.waterReminderEnabled ? "translate-x-6" : "translate-x-1"
                 }`}
               />
@@ -368,11 +368,11 @@ export default function SocialTimeSettingsPage({
 
       {/* Android 13+ Restricted Settings Help */}
       {!permissions.usageAccessGranted && (
-        <div className="pt-2 border-t border-[var(--color-border)]">
-          <p className="text-sm font-semibold text-[var(--color-foreground)] mb-2">
+        <div className="pt-2 border-t border-[var(--border)]">
+          <p className="text-sm font-semibold text-[var(--text)] mb-2">
             {isBn ? "পারমিশন অন করতে পারছো না?" : "Can't enable it? (Restricted setting)"}
           </p>
-          <div className="divide-y divide-[var(--color-border)]/60 text-xs text-[var(--color-muted-foreground)]">
+          <div className="divide-y divide-[var(--border)] text-xs text-[var(--text-muted)]">
             <p className="py-2">
               {isBn
                 ? "১. উপরের \"চালু করো\" চেপে অন করার চেষ্টা করো। \"Restricted setting\" দেখালে \"OK\" চেপে ফিরে আসো।"
@@ -383,7 +383,7 @@ export default function SocialTimeSettingsPage({
               <button
                 type="button"
                 onClick={() => void openAppInfo()}
-                className="mt-1 py-1 text-xs font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
+                className="mt-1 py-1 text-xs font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer"
               >
                 {isBn ? "App info খোলো" : "Open App info"}
               </button>
@@ -408,19 +408,19 @@ export default function SocialTimeSettingsPage({
       )}
 
       {/* Stats Section (Today / Last 7 Days) */}
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 space-y-4">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[var(--color-foreground)]">
+          <h2 className="text-base font-bold text-[var(--text)]">
             {isBn ? "হিসাব" : "Overview"}
           </h2>
-          <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0.5 text-xs">
+          <div className="inline-flex rounded-xl bg-[var(--primary-soft)] p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setRange("today")}
               className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 range === "today"
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-muted-foreground)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "bg-transparent text-[var(--text)]"
               }`}
             >
               {isBn ? "আজ" : "Today"}
@@ -430,8 +430,8 @@ export default function SocialTimeSettingsPage({
               onClick={() => setRange("7d")}
               className={`rounded-lg px-3 py-1 font-medium transition cursor-pointer ${
                 range === "7d"
-                  ? "bg-[var(--color-accent)] text-white"
-                  : "text-[var(--color-muted-foreground)]"
+                  ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                  : "bg-transparent text-[var(--text)]"
               }`}
             >
               {isBn ? "গত ৭ দিন" : "Last 7 Days"}
@@ -441,15 +441,15 @@ export default function SocialTimeSettingsPage({
 
         {/* Top Summary Cards: Total social time & Total opens */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
-            <p className="text-xs text-[var(--color-muted-foreground)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+            <p className="text-xs text-[var(--text-muted)]">
               {isBn ? "মোট সোশ্যাল টাইম" : "Total social time"}
             </p>
-            <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
+            <p className="mt-1 text-xl font-bold text-[var(--text)]">
               {formatDurationMs(activeSummary.totalSocialTimeMs, lang)}
             </p>
             {activeSummary.otherSocialMediaTimeMs > 0 && (
-              <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
+              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                 {isBn
                   ? `অন্যান্য সোশ্যাল: ${formatDurationMs(activeSummary.otherSocialMediaTimeMs, lang)}`
                   : `Other social: ${formatDurationMs(activeSummary.otherSocialMediaTimeMs, lang)}`}
@@ -457,15 +457,15 @@ export default function SocialTimeSettingsPage({
             )}
           </div>
 
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5">
-            <p className="text-xs text-[var(--color-muted-foreground)]">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+            <p className="text-xs text-[var(--text-muted)]">
               {isBn ? "মোট খোলা হয়েছে" : "Total opens"}
             </p>
-            <p className="mt-1 text-xl font-bold text-[var(--color-foreground)]">
+            <p className="mt-1 text-xl font-bold text-[var(--text)]">
               {formatOpensCount(activeSummary.totalOpens, lang)}
             </p>
             {activeSummary.otherSocialMediaOpenCount > 0 && (
-              <p className="mt-0.5 text-[11px] text-[var(--color-muted-foreground)]">
+              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                 {isBn
                   ? `অন্যান্য সোশ্যাল: ${formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}`
                   : `Other social: ${formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}`}
@@ -475,22 +475,22 @@ export default function SocialTimeSettingsPage({
         </div>
 
         {/* Social Habit Card (Low / Moderate / High) */}
-        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 space-y-2">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[var(--color-foreground)]">
+            <span className="text-sm font-semibold text-[var(--text)]">
               {isBn ? "সোশ্যাল অভ্যাস" : "Social habit"}
             </span>
             <span className={`text-sm font-bold ${habitColorClass}`}>
               {habitLabel} ({isBn ? toBanglaDigits(Math.round(habitScore.score)) : Math.round(habitScore.score)}/100)
             </span>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-[var(--color-border)] overflow-hidden">
+          <div className="h-1.5 w-full rounded-full bg-[var(--secondary-soft)] overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-300 ${habitBarColorClass}`}
               style={{ width: `${Math.min(100, Math.max(0, habitScore.score))}%` }}
             />
           </div>
-          <p className="text-xs text-[var(--color-muted-foreground)]">
+          <p className="text-xs text-[var(--text-muted)]">
             {isBn
               ? "সোশ্যাল অ্যাপে তোমার সময় আর কতবার খুলেছো তার ওপর ভিত্তি করে।"
               : "Based on your time and how often you open social apps."}
@@ -499,7 +499,7 @@ export default function SocialTimeSettingsPage({
 
         {/* Empty state — strictly hidden when there is any data */}
         {!activeSummary.hasAnyData && (
-          <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center text-xs text-[var(--color-muted-foreground)]">
+          <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-4 text-center text-xs text-[var(--text-muted)]">
             {!isEffectivelyActive
               ? isBn
                 ? "হিসাব শুরু করতে উপরের সোশ্যাল টাইম চালু করে Usage Access পারমিশন দাও।"
@@ -518,12 +518,12 @@ export default function SocialTimeSettingsPage({
             return (
               <div
                 key={key}
-                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-3 space-y-1"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 space-y-1"
               >
-                <p className="text-sm font-semibold text-[var(--color-foreground)]">
+                <p className="text-sm font-semibold text-[var(--text)]">
                   {PLATFORM_LABELS[key][lang]}
                 </p>
-                <p className="text-xs text-[var(--color-muted-foreground)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {range === "today"
                     ? isBn
                       ? "আজকের সময়:"
@@ -531,20 +531,20 @@ export default function SocialTimeSettingsPage({
                     : isBn
                     ? "গত ৭ দিনে:"
                     : "Time (7 days):"}{" "}
-                  <span className="font-medium text-[var(--color-foreground)]">
+                  <span className="font-medium text-[var(--text)]">
                     {formatDurationMs(p.totalTimeMs, lang)}
                   </span>
                 </p>
-                <p className="text-xs text-[var(--color-muted-foreground)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {isBn ? "খোলা হয়েছে:" : "Opened:"}{" "}
-                  <span className="font-medium text-[var(--color-foreground)]">
+                  <span className="font-medium text-[var(--text)]">
                     {formatOpensCount(p.openCount, lang)}
                   </span>
                 </p>
                 {longestMs > 0 && (
-                  <p className="text-xs text-[var(--color-muted-foreground)]">
+                  <p className="text-xs text-[var(--text-muted)]">
                     {isBn ? "সবচেয়ে বড় সেশন:" : "Longest session:"}{" "}
-                    <span className="font-medium text-[var(--color-foreground)]">
+                    <span className="font-medium text-[var(--text)]">
                       {formatDurationMs(longestMs, lang)}
                     </span>
                   </p>
@@ -554,11 +554,11 @@ export default function SocialTimeSettingsPage({
           })}
 
           {activeSummary.otherSocialMediaTimeMs > 0 && (
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-3 space-y-1">
-              <p className="text-sm font-semibold text-[var(--color-foreground)]">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 space-y-1">
+              <p className="text-sm font-semibold text-[var(--text)]">
                 {isBn ? "অন্যান্য সোশ্যাল অ্যাপ" : "Other social"}
               </p>
-              <p className="text-xs text-[var(--color-muted-foreground)]">
+              <p className="text-xs text-[var(--text-muted)]">
                 {range === "today"
                   ? isBn
                     ? "আজকের সময়:"
@@ -566,14 +566,14 @@ export default function SocialTimeSettingsPage({
                   : isBn
                   ? "গত ৭ দিনে:"
                   : "Time (7 days):"}{" "}
-                <span className="font-medium text-[var(--color-foreground)]">
+                <span className="font-medium text-[var(--text)]">
                   {formatDurationMs(activeSummary.otherSocialMediaTimeMs, lang)}
                 </span>
               </p>
               {activeSummary.otherSocialMediaOpenCount > 0 && (
-                <p className="text-xs text-[var(--color-muted-foreground)]">
+                <p className="text-xs text-[var(--text-muted)]">
                   {isBn ? "খোলা হয়েছে:" : "Opened:"}{" "}
-                  <span className="font-medium text-[var(--color-foreground)]">
+                  <span className="font-medium text-[var(--text)]">
                     {formatOpensCount(activeSummary.otherSocialMediaOpenCount, lang)}
                   </span>
                 </p>
@@ -584,17 +584,17 @@ export default function SocialTimeSettingsPage({
       </div>
 
       {/* Data Deletion & Privacy Policy */}
-      <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setShowDeleteModal(true)}
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/15 transition cursor-pointer"
+          className="rounded-xl border border-[var(--danger)]/30 bg-[var(--danger)]/10 px-4 py-2.5 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger)]/15 transition cursor-pointer"
         >
           {isBn ? "সোশ্যাল টাইম ডেটা মুছে ফেলো" : "Delete all Social Time data"}
         </button>
 
         {deleteSuccess && (
-          <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+          <span className="text-xs font-medium text-[var(--success)]">
             {isBn ? "সব ডেটা মুছে ফেলা হয়েছে।" : "All Social Time data deleted."}
           </span>
         )}
@@ -608,7 +608,7 @@ export default function SocialTimeSettingsPage({
               window.open("/privacy", "_blank", "noopener,noreferrer");
             }
           }}
-          className="text-xs font-medium text-[var(--color-accent)] hover:underline cursor-pointer"
+          className="text-xs font-medium text-[var(--secondary-ink)] hover:underline cursor-pointer"
         >
           {isBn ? "প্রাইভেসি পলিসি" : "Privacy Policy"}
         </button>

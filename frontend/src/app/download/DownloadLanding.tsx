@@ -62,7 +62,7 @@ function applyThemeToDom(mode: "dark" | "light") {
   root.classList.toggle("dark", !isLight);
   root.style.colorScheme = mode;
 
-  const themeHex = isLight ? "#F3F7FC" : "#090c19";
+  const themeHex = isLight ? "#F3F6FB" : "#0A0E1A";
   document.querySelectorAll('meta[name="theme-color"]').forEach((tag) => {
     tag.setAttribute("content", themeHex);
   });

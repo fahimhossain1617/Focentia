@@ -3,36 +3,36 @@
 /* ========================================================================== */
 
 .root {
-  --ota-surface: #0F1729;
-  --ota-border: rgba(255, 255, 255, 0.11);
+  --ota-surface: var(--surface);
+  --ota-border: var(--border);
   --ota-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
-  --ota-text: #F5F7FA;
-  --ota-text-muted: #94A3B8;
-  --ota-accent: #3B82F6;
-  --ota-accent-hover: #2563EB;
-  --ota-accent-fg: #FFFFFF;
-  --ota-track: rgba(148, 163, 255, 0.16);
-  --ota-pill-bg: rgba(59, 130, 246, 0.12);
-  --ota-pill-text: #93C5FD;
-  --ota-danger: #EF4444;
-  --ota-success: #22C55E;
+  --ota-text: var(--text);
+  --ota-text-muted: var(--text-muted);
+  --ota-accent: var(--primary);
+  --ota-accent-hover: var(--primary-hover);
+  --ota-accent-fg: var(--on-primary);
+  --ota-track: var(--secondary-soft);
+  --ota-pill-bg: var(--primary-soft);
+  --ota-pill-text: var(--secondary-ink);
+  --ota-danger: var(--danger);
+  --ota-success: var(--success);
 }
 
 :global(html.light) .root,
 :global(:root[data-theme="light"]) .root {
-  --ota-surface: #FFFFFF;
-  --ota-border: #DCE5F0;
+  --ota-surface: var(--surface);
+  --ota-border: var(--border);
   --ota-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-  --ota-text: #111827;
-  --ota-text-muted: #52627A;
-  --ota-accent: #223A5E;
-  --ota-accent-hover: #2E4E7B;
-  --ota-accent-fg: #FFFFFF;
-  --ota-track: #E5EDF7;
-  --ota-pill-bg: #E7F0FF;
-  --ota-pill-text: #223A5E;
-  --ota-danger: #D95C68;
-  --ota-success: #2E9B73;
+  --ota-text: var(--text);
+  --ota-text-muted: var(--text-muted);
+  --ota-accent: var(--primary);
+  --ota-accent-hover: var(--primary-hover);
+  --ota-accent-fg: var(--on-primary);
+  --ota-track: var(--secondary-soft);
+  --ota-pill-bg: var(--primary-soft);
+  --ota-pill-text: var(--secondary-ink);
+  --ota-danger: var(--danger);
+  --ota-success: var(--success);
 }
 
 /* Transparent click-catcher layer: NO blur, NO black/dark dimming */

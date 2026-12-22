@@ -309,7 +309,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={(e) => toggleTheme(e)}
-            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none "
+            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none "
             title={
               isLight
                 ? lang === "bn"
@@ -335,13 +335,13 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => navigateTo("notifications")}
-            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] hover:bg-[var(--color-surface-hover)] outline-none "
+            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none "
             title={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
             aria-label={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
           >
             <Bell size={19} strokeWidth={2} />
             {hasUnread && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--color-accent)] pointer-events-none" />
+              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--secondary)] pointer-events-none" />
             )}
           </button>
         </div>
@@ -355,7 +355,7 @@ export default function DashboardPage() {
             <div className="relative flex items-start justify-between gap-2 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 min-w-0 min-h-[28px]">
-                  <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--color-foreground)] tracking-tight leading-none truncate">
+                  <h2 className="text-[15px] md:text-[16px] font-semibold text-[var(--text)] tracking-tight leading-none truncate">
                     {tasksTitle}
                   </h2>
                   {/* Same calendar popup as the Planner's calendar icon */}
@@ -367,7 +367,7 @@ export default function DashboardPage() {
                     onAddEvent={handleAddEventFromCalendar}
                   />
                 </div>
-                <p className="text-xs text-[var(--color-muted-foreground)] mt-1 font-normal tabular-nums">
+                <p className="text-xs text-[var(--text-muted)] mt-1 font-normal tabular-nums">
                   {lang === "bn"
                     ? `${toBanglaDigits(tasksList.length)}টি কাজ | ${toBanglaDigits(completedCount)}টি সম্পন্ন | ${toBanglaDigits(pendingCount)}টি বাকি`
                     : `${tasksList.length} tasks | ${completedCount} completed | ${pendingCount} pending`}
@@ -376,7 +376,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigateTo("planner")}
-                className="text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors rounded-lg cursor-pointer shrink-0 w-7 h-7 flex items-center justify-center relative after:content-[''] after:absolute after:-inset-2 "
+                className="text-[var(--text-muted)] hover:text-[var(--text)] transition-colors rounded-lg cursor-pointer shrink-0 w-7 h-7 flex items-center justify-center relative after:content-[''] after:absolute after:-inset-2 "
                 title={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
                 aria-label={lang === "bn" ? "প্ল্যানারে কাজ যোগ করুন" : "Add task in Planner"}
               >
@@ -391,7 +391,7 @@ export default function DashboardPage() {
                   <div
                     key={item.id}
                     onClick={() => handleToggleTask(item)}
-                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
+                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-1">
                       <GloryCheckIcon
@@ -412,8 +412,8 @@ export default function DashboardPage() {
                       <span
                         className={`text-[13px] font-medium leading-snug break-words line-clamp-2 transition-colors ${
                           item.completed
-                            ? "text-[var(--color-muted-foreground)] line-through opacity-75"
-                            : "text-[var(--color-foreground)]"
+                            ? "text-[var(--text-muted)] line-through opacity-75"
+                            : "text-[var(--text)]"
                         }`}
                         title={item.name}
                       >
@@ -423,7 +423,7 @@ export default function DashboardPage() {
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {item.time && (
-                        <span className="text-[12px] text-[var(--color-muted-foreground)] font-mono tabular-nums whitespace-nowrap mr-0.5">
+                        <span className="text-[12px] text-[var(--text-muted)] font-mono tabular-nums whitespace-nowrap mr-0.5">
                           {item.time}
                         </span>
                       )}
@@ -440,8 +440,8 @@ export default function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <div className="py-4 px-2 text-center text-[var(--color-muted-foreground)] text-[13px] flex flex-col items-center justify-center gap-1.5 max-h-[72px]">
-                  <Check size={20} className="text-[var(--color-muted-foreground)] opacity-75" />
+                <div className="py-4 px-2 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center justify-center gap-1.5 max-h-[72px]">
+                  <Check size={20} className="text-[var(--text-muted)] opacity-75" />
                   <span>
                     {lang === "bn"
                       ? "এই দিনের জন্য কোনো কাজ রেকর্ড করা হয়নি"
@@ -458,10 +458,10 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-start justify-between gap-3 pb-3">
               <div className="min-w-0">
-                <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--color-foreground)] tracking-tight">
+                <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--text)] tracking-tight">
                   {lang === "bn" ? "নোটস ও ফাইলস" : "Notes & Files"}
                 </h2>
-                <p className="text-[13px] text-[var(--color-muted-foreground)] mt-0.5 font-normal">
+                <p className="text-[13px] text-[var(--text-muted)] mt-0.5 font-normal">
                   {lang === "bn"
                     ? "নির্বাচিত ফোল্ডারগুলো দ্রুত খুলুন"
                     : "Quick access to your selected folders"}
@@ -470,7 +470,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigateTo("tasks")}
-                className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors cursor-pointer shrink-0"
+                className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
                 title={lang === "bn" ? "নোটস ও ফাইলস খুলুন" : "Open Notes & Files"}
                 aria-label={lang === "bn" ? "নোটস ও ফাইলস খুলুন" : "Open Notes & Files"}
               >
@@ -494,11 +494,11 @@ export default function DashboardPage() {
                       }
                       navigateTo("tasks");
                     }}
-                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
+                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
                   >
-                    <Folder size={16} className="text-[var(--color-accent)] shrink-0" />
+                    <Folder size={16} className="text-[var(--secondary-ink)] shrink-0" />
                     <span
-                      className="text-[13px] font-medium text-[var(--color-foreground)] truncate flex-1"
+                      className="text-[13px] font-medium text-[var(--text)] truncate flex-1"
                       title={note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
                     >
                       {note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
@@ -506,14 +506,14 @@ export default function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <div className="py-7 text-center text-[var(--color-muted-foreground)] text-[13px] flex flex-col items-center">
-                  <Folder size={22} className="text-[var(--color-muted-foreground)] mb-2 opacity-75" />
-                  <p className="font-semibold text-[var(--color-foreground)] m-0">
+                <div className="py-7 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center">
+                  <Folder size={22} className="text-[var(--text-muted)] mb-2 opacity-75" />
+                  <p className="font-semibold text-[var(--text)] m-0">
                     {lang === "bn"
                       ? "এখনো কোনো ফোল্ডার বাছাই করা হয়নি"
                       : "No folders selected yet"}
                   </p>
-                  <p className="text-[13px] text-[var(--color-muted-foreground)] mt-1 m-0">
+                  <p className="text-[13px] text-[var(--text-muted)] mt-1 m-0">
                     {lang === "bn"
                       ? "নোটস ও ফাইলস থেকে যেকোনো ফোল্ডারে টিক দিলে এখানে দেখাবে"
                       : "Select any folder in Notes & Files to display it here"}
@@ -529,10 +529,10 @@ export default function DashboardPage() {
       <section className={styles.card}>
         <div className="flex items-start justify-between gap-3 pb-3">
           <div className="min-w-0">
-            <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--color-foreground)] tracking-tight">
+            <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--text)] tracking-tight">
               {lang === "bn" ? "টাইম লগ" : "Time Log"}
             </h2>
-            <p className="text-[13px] text-[var(--color-muted-foreground)] mt-0.5 font-normal">
+            <p className="text-[13px] text-[var(--text-muted)] mt-0.5 font-normal">
               {lang === "bn"
                 ? "পড়াশোনা ও প্র্যাকটিসের সময়"
                 : "Track study & practice hours"}
@@ -541,7 +541,7 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => navigateTo("learning")}
-            className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)] transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
             title={lang === "bn" ? "টাইম লগে পরিচালনা করুন" : "Manage in Time Log"}
             aria-label={lang === "bn" ? "টাইম লগে পরিচালনা করুন" : "Manage in Time Log"}
           >
@@ -567,28 +567,28 @@ export default function DashboardPage() {
                     }
                     navigateTo("learning");
                   }}
-                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[var(--color-surface-hover)] border border-[var(--color-border)] transition-colors cursor-pointer hover:border-[var(--color-accent)]"
+                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
                 >
-                  <IconComponent size={16} className="text-[var(--color-accent)] shrink-0" />
+                  <IconComponent size={16} className="text-[var(--secondary-ink)] shrink-0" />
                   <span
-                    className="text-[13px] font-medium text-[var(--color-foreground)] truncate flex-1"
+                    className="text-[13px] font-medium text-[var(--text)] truncate flex-1"
                     title={skill.name}
                   >
                     {skill.name}
                   </span>
-                  <span className="text-[13px] font-semibold text-[var(--color-accent)] font-mono tabular-nums shrink-0">
+                  <span className="text-[13px] font-semibold text-[var(--secondary-ink)] font-mono tabular-nums shrink-0">
                     {skill.totalTimeFormatted}
                   </span>
                 </div>
               );
             })
           ) : (
-            <div className="py-7 text-center text-[var(--color-muted-foreground)] text-[13px] flex flex-col items-center">
-              <Clock size={22} className="text-[var(--color-muted-foreground)] mb-2 opacity-75" />
-              <p className="font-semibold text-[var(--color-foreground)] m-0">
+            <div className="py-7 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center">
+              <Clock size={22} className="text-[var(--text-muted)] mb-2 opacity-75" />
+              <p className="font-semibold text-[var(--text)] m-0">
                 {lang === "bn" ? "এখনো কোনো বিষয় যোগ করা হয়নি" : "No topics added yet"}
               </p>
-              <p className="text-[13px] text-[var(--color-muted-foreground)] mt-1 m-0">
+              <p className="text-[13px] text-[var(--text-muted)] mt-1 m-0">
                 {lang === "bn"
                   ? "সময় হিসাব করতে টাইম লগে একটি বিষয় যোগ করুন"
                   : "Add a topic in Time Log to track your hours"}
