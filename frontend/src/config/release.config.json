@@ -6,10 +6,10 @@
   "apkFileName": "Focentia-1.1.41.apk",
   "apkUrl": "/downloads/Focentia-1.1.41.apk",
   "sizeMB": 14.92,
-  "sizeBytes": 15641101,
+  "sizeBytes": 15643051,
   "releaseDate": "2026-12-22",
   "minAndroid": "Android 7.0+",
-  "sha256": "cf24f88249ed1d38ab9ad9ba5088961e07bd9d1ca833008599a1818c08fa7144",
+  "sha256": "5d42c91371db1616cd06c9a0a03f826160121c4512ab9bbd4169b30ad077a0bd",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
