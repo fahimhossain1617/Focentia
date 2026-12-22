@@ -838,9 +838,8 @@ export default function PlannerPage() {
                         setEditingTask(null);
                         setShowAddTaskModal(true);
                       }}
-                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--primary)] hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer "
+                      className="flex-1 h-10 px-3 rounded-xl font-semibold text-xs sm:text-sm text-white bg-[var(--primary)] hover:opacity-95 transition-all flex items-center justify-center cursor-pointer "
                     >
-                      <Plus className="w-4 h-4 shrink-0" strokeWidth={2.2} />
                       <span>{t.planner.addTask || "Add Task"}</span>
                     </button>
                     <button

@@ -174,6 +174,9 @@ class NotchStore @JvmOverloads constructor(
             blockerStore.saveFocusState(blockerFocus)
             val cfg = blockerStore.loadConfig()
             FocusNotificationHelper.sync(appContext, cfg, blockerFocus)
+            if (!blockerFocus.active) {
+                FocusNotificationHelper.cancel(appContext)
+            }
             FocentiaBlockerService.syncServiceState(appContext)
         } catch (_: Throwable) {
         }

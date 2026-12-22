@@ -96,6 +96,9 @@ class NotchOverlayManager(
     private var homeRunningTimeTv: TextView? = null
     private var focusRingView: NotchFocusRingView? = null
     private var timerDigitsView: NotchRollingDigitsView? = null
+    private var pauseConfirmStatusTv: TextView? = null
+    private var pauseConfirmMotivationIndex: Int = 0
+    private var isPauseConfirmOpen: Boolean = false
 
     private var timerIsCountdownMode: Boolean = true
     private var timerPresetMinutes: Int = 10
@@ -2121,6 +2124,8 @@ class NotchOverlayManager(
     }
 
     private fun closeAddTaskPopup() {
+        isPauseConfirmOpen = false
+        pauseConfirmStatusTv = null
         val popup = addTaskPopupContainer
         if (popup != null && popup.visibility == View.VISIBLE) {
             try {
@@ -2133,6 +2138,174 @@ class NotchOverlayManager(
         }
         isAddPopupOpen = false
         setOverlayFocusable(false)
+    }
+
+    private fun openFocusPauseConfirmPopup(isStop: Boolean) {
+        val popup = addTaskPopupContainer ?: return
+        val cfg = store.loadConfig()
+        val isBn = cfg.language == "bn"
+        val palette = NotchTheme.resolveForConfig(cfg)
+        val now = System.currentTimeMillis()
+        val focusState = store.loadFocusState(now)
+        if (focusState.mode != NotchFocusState.MODE_FOCUS) return
+
+        val snap = NotchTimerMath.compute(focusState, now)
+        val timeStr = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn)
+        pauseConfirmMotivationIndex += 1
+        val motivationLine = NotchMotivation.getFocusPauseMotivation(isBn, pauseConfirmMotivationIndex)
+
+        isAddPopupOpen = true
+        isPauseConfirmOpen = true
+
+        popup.removeAllViews()
+        popup.setBackgroundColor(if (palette.isDark) Color.argb(150, 4, 8, 18) else Color.argb(95, 15, 23, 42))
+        // Tapping outside means Resume (keeps session running)
+        popup.setOnClickListener { closeAddTaskPopup() }
+
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            isClickable = true
+            background = buildGlassDrawable(
+                surfaceColor = palette.popupSurface,
+                borderColor = palette.borderStroke,
+                glowColor = palette.accentGlow,
+                cornerRadiusPx = dp(20).toFloat(),
+                isDark = palette.isDark,
+            )
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                setMargins(dp(12), dp(10), dp(12), dp(10))
+            }
+            alpha = 0f
+            translationY = -dp(18).toFloat()
+        }
+
+        val statusTv = TextView(context).apply {
+            text = if (isBn) "ফোকাস · $timeStr · এখনো চলছে" else "Focus · $timeStr · still running"
+            gravity = Gravity.CENTER
+            setTextColor(palette.textMuted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(6)
+            }
+        }
+        pauseConfirmStatusTv = statusTv
+        card.addView(statusTv)
+
+        card.addView(
+            TextView(context).apply {
+                text = if (isBn) {
+                    "সত্যিই থামবে?"
+                } else if (isStop) {
+                    "Stop your focus?"
+                } else {
+                    "Pause your focus?"
+                }
+                gravity = Gravity.CENTER
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(4)
+                }
+            }
+        )
+
+        card.addView(
+            TextView(context).apply {
+                text = motivationLine
+                gravity = Gravity.CENTER
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setLineSpacing(dp(2).toFloat(), 1.05f)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(12)
+                }
+            }
+        )
+
+        val resumeBtn = createActionButton(
+            label = if (isBn) "চালিয়ে যাই" else "Resume",
+            bgColor = palette.accent,
+            textColor = palette.onAccent,
+        ) {
+            closeAddTaskPopup()
+        }
+        (resumeBtn.layoutParams as? LinearLayout.LayoutParams)?.bottomMargin = dp(6)
+        card.addView(resumeBtn)
+
+        val quietActionBtn = TextView(context).apply {
+            text = if (isBn) "থামাও" else if (isStop) "Stop" else "Pause"
+            gravity = Gravity.CENTER
+            minimumHeight = dp(38)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener {
+                closeAddTaskPopup()
+                val actNow = System.currentTimeMillis()
+                val cur = store.loadFocusState(actNow)
+                if (isStop) {
+                    val s = NotchTimerMath.compute(cur, actNow)
+                    val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = actNow)
+                    store.saveFocusState(idle, syncToBlocker = true)
+                    store.enqueueAction(
+                        NotchActionItem(
+                            actionId = UUID.randomUUID().toString(),
+                            type = "focus_done",
+                            sessionId = cur.sessionId,
+                            elapsedSeconds = (s.elapsedMs / 1000L).coerceAtLeast(1L),
+                            durationMinutes = ((s.elapsedMs / 60_000L).toInt()).coerceAtLeast(0),
+                            clientTsMs = actNow,
+                        )
+                    )
+                    NotchEventBridge.notifyFocusStateChanged(idle)
+                } else {
+                    val paused = NotchTimerMath.pause(cur, actNow)
+                    store.saveFocusState(paused, syncToBlocker = true)
+                    store.enqueueAction(
+                        NotchActionItem(
+                            actionId = UUID.randomUUID().toString(),
+                            type = "focus_pause",
+                            sessionId = cur.sessionId,
+                            clientTsMs = actNow,
+                        )
+                    )
+                    NotchEventBridge.notifyFocusStateChanged(paused)
+                }
+                renderExpandedTabContent(forceRebuild = true)
+            }
+        }
+        card.addView(quietActionBtn)
+
+        popup.addView(card)
+        popup.visibility = View.VISIBLE
+        card.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(270L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     private fun openCustomFocusPopup() {
@@ -2566,13 +2739,17 @@ class NotchOverlayManager(
                 )
             }
             val pauseResumeBtn = createActionButton(
-                label = if (focusState.running) (if (isBn) "বিরতি" else "Pause") else (if (isBn) "চালিয়ে যান" else "Resume"),
+                label = if (focusState.running) (if (isBn) "বিরতি" else "Pause") else (if (isBn) "চালিয়ে যান" else "Resume"),
                 bgColor = palette.softTintStrong,
                 textColor = palette.textPrimary,
                 weight = 1f,
                 marginEndDp = 8,
             ) {
-                toggleActiveFocusOrTimerPause()
+                if (focusState.mode == NotchFocusState.MODE_FOCUS && focusState.running) {
+                    openFocusPauseConfirmPopup(isStop = false)
+                } else {
+                    toggleActiveFocusOrTimerPause()
+                }
             }
             val doneBtn = createActionButton(
                 label = if (isBn) "সম্পন্ন" else "Done",
@@ -2580,6 +2757,10 @@ class NotchOverlayManager(
                 textColor = palette.onAccent,
                 weight = 1f,
             ) {
+                if (focusState.mode == NotchFocusState.MODE_FOCUS && focusState.running) {
+                    openFocusPauseConfirmPopup(isStop = true)
+                    return@createActionButton
+                }
                 val doneNow = System.currentTimeMillis()
                 val cur = store.loadFocusState(doneNow)
                 val s = NotchTimerMath.compute(cur, doneNow)
@@ -2819,30 +3000,10 @@ class NotchOverlayManager(
                 textColor = palette.textPrimary,
                 weight = 1f,
             ) {
+                // Reset truly clears everything to idle 00:00:00 — NEVER saves a phantom timer_done session!
                 val resetNow = System.currentTimeMillis()
-                val cur = store.loadFocusState(resetNow)
-                val snap = NotchTimerMath.compute(cur, resetNow)
-                val elapsedSec = snap.elapsedMs / 1000L
                 val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = resetNow)
                 store.saveFocusState(idle, syncToBlocker = true)
-                if (elapsedSec >= 5L) {
-                    val label = if (cur.mode == NotchFocusState.MODE_TIMER_STOPWATCH) {
-                        if (isBn) "স্টপওয়াচ" else "Stopwatch"
-                    } else {
-                        if (isBn) "টাইমার" else "Countdown"
-                    }
-                    store.enqueueAction(
-                        NotchActionItem(
-                            actionId = UUID.randomUUID().toString(),
-                            type = "timer_done",
-                            taskTitle = cur.taskTitle.ifBlank { label },
-                            sessionId = cur.sessionId.ifBlank { "timer_${resetNow}" },
-                            elapsedSeconds = elapsedSec,
-                            durationMinutes = ((elapsedSec + 30L) / 60L).toInt().coerceAtLeast(1),
-                            clientTsMs = resetNow,
-                        )
-                    )
-                }
                 NotchEventBridge.notifyFocusStateChanged(idle)
                 renderExpandedTabContent(forceRebuild = true)
             }
@@ -3111,6 +3272,10 @@ class NotchOverlayManager(
                 val ms = if (snap.isCountdown) snap.remainingMs else snap.elapsedMs
                 homeRunningTimeTv?.text = NotchTimerMath.formatCompactTime(ms, roundUpSeconds = snap.isCountdown, isBn = isBn)
             }
+        }
+        if (isPauseConfirmOpen && pauseConfirmStatusTv != null && focusState.mode == NotchFocusState.MODE_FOCUS) {
+            val timeStr = NotchTimerMath.formatCompactTime(snap.remainingMs, roundUpSeconds = true, isBn = isBn)
+            pauseConfirmStatusTv?.text = if (isBn) "ফোকাস · $timeStr · এখনো চলছে" else "Focus · $timeStr · still running"
         }
         if (activeTab == NotchTab.FOCUS && focusRingView != null) {
             focusRingView?.update(

@@ -304,7 +304,7 @@ export default function StudyPagesTab({
               onClick={openCreateSheet}
               className="text-sm font-semibold text-[var(--secondary-ink)] hover:opacity-80 active:opacity-60 py-1 px-1 cursor-pointer transition-opacity"
             >
-              {isBn ? "+ নতুন নোট" : "+ New note"}
+              {isBn ? "নতুন নোট" : "New note"}
             </button>
           </div>
 

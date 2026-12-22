@@ -3,9 +3,11 @@ import { isNativePlatform } from "../../lib/backendUrl";
 import { FocentiaNative } from "../../plugins/focentia-native";
 import { renderPageDisplayToJpegDataUrl } from "./scanEnhancer";
 import {
-  renderStructuredPageToHtml,
-  STRUCTURED_PAGE_CSS,
-} from "./structuredPageRenderer";
+  A4_TEMPLATE_CSS,
+  computeDeterministicA4Plan,
+  renderStructuredA4InnerHtml,
+} from "./a4PageLayout";
+import { STRUCTURED_PAGE_CSS } from "./structuredPageRenderer";
 import {
   legacyTextToTypedBlocks,
   renderTypedBlocksToHtmlFragment,
@@ -216,54 +218,70 @@ export function buildTypedTextHtml(
   lang: "en" | "bn",
   imageDataUrlsByPageId?: Record<string, string>
 ): string {
-  const sections = pages
-    .map((page, index) => {
-      const hasStructured = Boolean(
-        page.structuredPage && page.structuredPage.blocks.length > 0
+  const sections: string[] = [];
+  pages.forEach((page, index) => {
+    const hasStructured = Boolean(
+      page.structuredPage &&
+        (page.structuredPage.blocks.length > 0 || page.structuredPage.title || page.structuredPage.subtitle)
+    );
+    const blocks =
+      page.typedBlocks && page.typedBlocks.length > 0
+        ? page.typedBlocks
+        : page.typedText?.trim()
+        ? legacyTextToTypedBlocks(page.typedText)
+        : [];
+    const useTyped =
+      (hasStructured || blocks.length > 0) && (page.activeVersion || "typed") === "typed";
+    const annOverlay = renderAnnotationsSvgOverlay(page.annotations);
+
+    if (useTyped) {
+      if (hasStructured && page.structuredPage) {
+        const plan = computeDeterministicA4Plan(page.structuredPage);
+        const pageLang = page.structuredPage.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+        const totalSub = plan.pages.length;
+        plan.pages.forEach((slice, subIdx) => {
+          const brk = sections.length > 0 ? " a4-break" : "";
+          const inner = renderStructuredA4InnerHtml({
+            page: page.structuredPage!,
+            blocksSlice: slice.blocks,
+            includeHeader: slice.includeHeader,
+            twoColumnShortItems: plan.fit.twoColumnShortItems,
+            questionStartIndex: slice.questionStartIndex,
+          }).html;
+          const footer = totalSub > 1 ? `<div class="a4-page-footer">${subIdx + 1} / ${totalSub}</div>` : "";
+          sections.push(
+            `<section class="a4-sheet${brk}" data-lang="${pageLang}" style="--a4-body-px:${plan.fit.bodyPx}px;--a4-lh:${plan.fit.lineHeight};--a4-gap-scale:${plan.fit.gapScale};">${inner}${footer}${annOverlay}</section>`
+          );
+        });
+        return;
+      }
+
+      const brk = sections.length > 0 ? " a4-break" : "";
+      const bodyHtml = renderTypedBlocksToHtmlFragment(blocks, lang);
+      sections.push(
+        `<section class="a4-sheet${brk}"><div class="tp-a4-content">${bodyHtml}</div>${annOverlay}</section>`
       );
-      const blocks =
-        page.typedBlocks && page.typedBlocks.length > 0
-          ? page.typedBlocks
-          : page.typedText?.trim()
-          ? legacyTextToTypedBlocks(page.typedText)
-          : [];
-      const useTyped =
-        (hasStructured || blocks.length > 0) && (page.activeVersion || "typed") === "typed";
-      const annOverlay = renderAnnotationsSvgOverlay(page.annotations);
-      const pageBreakClass = index > 0 ? " a4-break" : "";
+      return;
+    }
 
-      if (useTyped) {
-        const bodyHtml =
-          hasStructured && page.structuredPage
-            ? renderStructuredPageToHtml(page.structuredPage).html
-            : renderTypedBlocksToHtmlFragment(blocks, lang);
-        const cls = hasStructured ? "sp-doc" : "tp-a4-content";
-        const pageLang = page.structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
-        return `
-          <section class="a4-sheet${pageBreakClass}">
-            <div class="${cls}" data-lang="${pageLang}">${bodyHtml}</div>
-            ${annOverlay}
-          </section>
-        `;
-      }
+    const brk = sections.length > 0 ? " a4-break" : "";
+    const imgSrc = imageDataUrlsByPageId?.[page.id];
+    if (imgSrc) {
+      sections.push(
+        `<section class="a4-sheet a4-image-sheet${brk}"><img class="a4-page-img" src="${imgSrc}" alt="Page ${
+          index + 1
+        }" />${annOverlay}</section>`
+      );
+      return;
+    }
 
-      const imgSrc = imageDataUrlsByPageId?.[page.id];
-      if (imgSrc) {
-        return `
-          <section class="a4-sheet a4-image-sheet${pageBreakClass}">
-            <img class="a4-page-img" src="${imgSrc}" alt="Page ${index + 1}" />
-            ${annOverlay}
-          </section>
-        `;
-      }
-
-      return `
-        <section class="a4-sheet${pageBreakClass}">
-          <p class="empty">${lang === "bn" ? "(এই পৃষ্ঠায় কোনো কন্টেন্ট নেই)" : "(Empty page)"}</p>
-        </section>
-      `;
-    })
-    .join("");
+    sections.push(
+      `<section class="a4-sheet${brk}"><p class="empty">${
+        lang === "bn" ? "(এই পৃষ্ঠায় কোনো কন্টেন্ট নেই)" : "(Empty page)"
+      }</p></section>`
+    );
+  });
+  const sectionsHtml = sections.join("");
 
   const inlineKatexCss = extractLocalKatexCss();
 
@@ -283,24 +301,8 @@ export function buildTypedTextHtml(
     color: #111827;
     font-family: "Noto Sans Bengali", "Inter", "Segoe UI", Roboto, Arial, sans-serif;
   }
-  .a4-sheet {
-    position: relative;
-    width: 794px;
-    min-height: 1123px;
-    padding: 52px 53px;
-    background: #ffffff;
-    margin: 0 auto;
-    overflow: hidden;
-  }
-  .a4-sheet .sp-doc {
-    --sp-base: 29.8px;
-    --sp-lh: 1.6;
-    --sp-lh-bn: 1.75;
-    --sp-gap-scale: 1;
-    --sp-page-h: 1019px;
-  }
   .a4-image-sheet {
-    padding: 24px;
+    padding: 24px !important;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -329,10 +331,11 @@ export function buildTypedTextHtml(
   ${inlineKatexCss}
   ${TYPED_PAGE_DOCUMENT_CSS}
   ${STRUCTURED_PAGE_CSS}
+  ${A4_TEMPLATE_CSS}
 </style>
 </head>
 <body>
-  ${sections}
+  ${sectionsHtml}
 </body>
 </html>`;
 }

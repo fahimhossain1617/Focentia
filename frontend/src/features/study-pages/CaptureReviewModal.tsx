@@ -195,9 +195,8 @@ export default function CaptureReviewModal({
             type="button"
             disabled={isSaving}
             onClick={onAddMore}
-            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-[11px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center h-8 px-3 rounded-full text-[11px] font-semibold border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-muted)] disabled:opacity-50 cursor-pointer shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={2.2} />
             <span>{isBn ? "পৃষ্ঠা যোগ" : "Add pages"}</span>
           </button>
         ) : (

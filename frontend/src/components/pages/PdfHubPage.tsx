@@ -410,7 +410,7 @@ export default function PdfHubPage() {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {filteredAndSortedNotes.map((note, idx) => {
             const count = pageCounts[note.id] || 0;
             const firstPage = firstPages[note.id];
@@ -421,7 +421,10 @@ export default function PdfHubPage() {
               : `${count} ${count === 1 ? "page" : "pages"}`;
 
             const hasStructuredPreview = Boolean(
-              firstPage?.structuredPage && firstPage.structuredPage.blocks.length > 0
+              firstPage?.structuredPage &&
+                (firstPage.structuredPage.blocks.length > 0 ||
+                  firstPage.structuredPage.title ||
+                  firstPage.structuredPage.subtitle)
             );
             const firstBlocks = firstPage
               ? firstPage.typedBlocks && firstPage.typedBlocks.length > 0
@@ -438,58 +441,81 @@ export default function PdfHubPage() {
             return (
               <div
                 key={note.id}
-                className="group relative"
+                onClick={() => setActiveNote(note)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setActiveNote(note);
+                  }
+                }}
                 style={{
                   animationDelay: `${Math.min(idx * 25, 180)}ms`,
                 }}
+                className="group flex flex-col rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-2.5 hover:border-[var(--secondary)] transition-colors cursor-pointer"
               >
-                {/* Calm, spacious document card (subtle shadow in light, soft border in dark) */}
-                <div className="relative flex items-center gap-4 p-4 rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-none hover:border-[var(--secondary)] transition-colors">
+                {/* Rounded page preview on top showing the top of page 1 */}
+                <div className="relative w-full aspect-[4/4.3] rounded-[12px] overflow-hidden bg-white border border-[var(--border)] shrink-0">
+                  {showTypedPreview ? (
+                    <TypedPageSheet
+                      structuredPage={firstPage?.structuredPage}
+                      blocks={firstBlocks}
+                      lang={lang}
+                      variant="thumbnail"
+                    />
+                  ) : thumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={thumb.url}
+                      alt=""
+                      loading="lazy"
+                      className="w-full h-full object-cover object-top"
+                      style={{
+                        transform: thumb.rotation
+                          ? `rotate(${thumb.rotation}deg)`
+                          : undefined,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="w-full h-full flex flex-col justify-center gap-2 px-4 py-5 bg-white"
+                    >
+                      <div className="h-1.5 w-3/5 rounded-full bg-[#CBD5E1]" />
+                      <div className="h-1.5 w-full rounded-full bg-[#E2E8F0]" />
+                      <div className="h-1.5 w-11/12 rounded-full bg-[#E2E8F0]" />
+                      <div className="h-1.5 w-4/5 rounded-full bg-[#E2E8F0]" />
+                      <div className="h-1.5 w-full rounded-full bg-[#E2E8F0]" />
+                      <div className="h-1.5 w-2/3 rounded-full bg-[#E2E8F0]" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Compact document name (1-2 lines), page count & date */}
+                <div className="mt-2.5 px-0.5 flex-1 min-w-0">
+                  <p className="text-[13.5px] font-bold leading-snug text-[var(--text)] line-clamp-2">
+                    {note.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
+                    {pagesLabel}
+                    {dateLabel ? ` · ${dateLabel}` : ""}
+                  </p>
+                </div>
+
+                {/* Footer: compact View button + Delete icon */}
+                <div className="mt-2.5 flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setActiveNote(note)}
-                    className="flex items-center gap-4 min-w-0 flex-1 text-left cursor-pointer active:opacity-85"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveNote(note);
+                    }}
+                    className="flex-1 h-8 rounded-full bg-[var(--primary-soft)] hover:bg-[var(--secondary-soft)] text-[var(--text)] text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    {/* A4-ratio thumbnail of page 1 */}
-                    <div className="w-[54px] aspect-[210/297] rounded-[12px] overflow-hidden shrink-0 bg-[var(--surface-muted)] border border-[var(--border)] shadow-none flex items-center justify-center">
-                      {showTypedPreview ? (
-                        <TypedPageSheet
-                          structuredPage={firstPage?.structuredPage}
-                          blocks={firstBlocks}
-                          lang={lang}
-                          variant="thumbnail"
-                        />
-                      ) : thumb ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={thumb.url}
-                          alt=""
-                          loading="lazy"
-                          className="w-full h-full object-cover"
-                          style={{
-                            transform: thumb.rotation
-                              ? `rotate(${thumb.rotation}deg)`
-                              : undefined,
-                          }}
-                        />
-                      ) : (
-                        <PdfNavIcon size={20} className="text-[var(--text-muted)]" />
-                      )}
-                    </div>
-
-                    {/* Title, quiet secondary metadata */}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[15.5px] font-semibold tracking-tight text-foreground truncate">
-                        {note.title}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-1 truncate">
-                        {pagesLabel}
-                        {dateLabel ? ` · ${dateLabel}` : ""}
-                      </p>
-                    </div>
+                    {isBn ? "দেখুন" : "View"}
                   </button>
 
-                  {/* Discreet delete action with comfortable 44dp touch target */}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -497,9 +523,9 @@ export default function PdfHubPage() {
                       setDeleteConfirmNote(note);
                     }}
                     aria-label={isBn ? "ডকুমেন্ট মুছুন" : "Delete document"}
-                    className="inline-flex items-center justify-center w-10 h-10 rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors shrink-0 cursor-pointer"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-xl text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors shrink-0 cursor-pointer"
                   >
-                    <Trash2 className="w-[17px] h-[17px]" strokeWidth={1.8} />
+                    <Trash2 className="w-[15px] h-[15px]" strokeWidth={1.9} />
                   </button>
                 </div>
               </div>

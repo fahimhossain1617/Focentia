@@ -664,7 +664,7 @@ export default function FullscreenPageReader({
               >
                 {pageHasTyped && pageVersion === "typed" ? (
                   <div
-                    className={`w-full h-full overflow-y-auto scroll-smooth flex flex-col items-center ${
+                    className={`w-full h-full overflow-auto scroll-smooth flex flex-col items-center ${
                       isImmersiveFullscreen
                         ? "px-2 sm:px-6 pt-[max(0.75rem,var(--page-safe-top))] pb-[max(1rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
                         : "px-3 sm:px-6 py-3 pb-[max(1.5rem,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]"
@@ -672,8 +672,27 @@ export default function FullscreenPageReader({
                     onTouchStart={isCurrent ? handleTouchStart : undefined}
                     onTouchMove={isCurrent ? handleTouchMove : undefined}
                     onTouchEnd={isCurrent ? handleTouchEnd : undefined}
+                    onDoubleClick={() => {
+                      if (!isCurrent) return;
+                      if (scale > 1.1) {
+                        setScale(1);
+                        setTranslate({ x: 0, y: 0 });
+                      } else {
+                        setScale(2);
+                      }
+                    }}
                   >
-                    <div className="relative w-full max-w-[720px] my-auto mx-auto rounded-xl overflow-hidden">
+                    <div
+                      className="relative w-full max-w-[794px] my-auto mx-auto rounded-lg overflow-hidden transition-transform duration-100 ease-out"
+                      style={
+                        isCurrent && (scale > 1.01 || translate.x !== 0 || translate.y !== 0)
+                          ? {
+                              transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
+                              transformOrigin: "center top",
+                            }
+                          : undefined
+                      }
+                    >
                       <TypedPageSheet
                         structuredPage={page.structuredPage}
                         blocks={blocks}

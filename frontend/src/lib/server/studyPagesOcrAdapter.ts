@@ -21,6 +21,7 @@ import type {
   StructuredBlockType,
   StructuredEmphasis,
   StructuredPage,
+  StructuredQuestionOption,
   StructuredRun,
   StructuredSpacing,
 } from "../../features/study-pages/types";
@@ -188,6 +189,19 @@ const RUN_SCHEMA: Schema = {
   required: ["kind", "value"],
 };
 
+const OPTION_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    label: { type: Type.STRING },
+    runs: {
+      type: Type.ARRAY,
+      items: RUN_SCHEMA,
+    },
+    isAnswer: { type: Type.BOOLEAN },
+  },
+  required: ["label", "runs"],
+};
+
 const BLOCK_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
@@ -195,12 +209,14 @@ const BLOCK_SCHEMA: Schema = {
       type: Type.STRING,
       enum: [
         "title",
+        "subtitle",
         "heading",
         "subheading",
         "paragraph",
         "listItem",
         "numbered",
         "bullet",
+        "question",
         "definition",
         "keyPoint",
         "math",
@@ -222,6 +238,13 @@ const BLOCK_SCHEMA: Schema = {
     indentLevel: { type: Type.INTEGER },
     listMarker: { type: Type.STRING },
     listNumber: { type: Type.INTEGER },
+    number: { type: Type.STRING },
+    sourceTag: { type: Type.STRING },
+    answer: { type: Type.STRING },
+    options: {
+      type: Type.ARRAY,
+      items: OPTION_SCHEMA,
+    },
     emphasis: {
       type: Type.OBJECT,
       properties: {
@@ -265,6 +288,8 @@ export const PAGE_RESPONSE_SCHEMA: Schema = {
   type: Type.OBJECT,
   properties: {
     pageLanguage: { type: Type.STRING, enum: ["bn", "en", "mixed"] },
+    title: { type: Type.STRING },
+    subtitle: { type: Type.STRING },
     blocks: {
       type: Type.ARRAY,
       items: BLOCK_SCHEMA,
@@ -285,12 +310,14 @@ const REPAIR_LATEX_SCHEMA: Schema = {
 
 const VALID_TYPES = new Set<StructuredBlockType>([
   "title",
+  "subtitle",
   "heading",
   "subheading",
   "paragraph",
   "listItem",
   "numbered",
   "bullet",
+  "question",
   "definition",
   "keyPoint",
   "math",
@@ -305,6 +332,40 @@ const VALID_TYPES = new Set<StructuredBlockType>([
   "diagram",
   "crop",
 ]);
+
+/**
+ * Normalizes Bengali prose strictly to Unicode NFC and collapses impossible duplicate
+ * vowel signs emitted by OCR (e.g. "আা" -> "আ", "কাা" -> "কা") without altering valid words.
+ */
+export function normalizeBengaliOcrText(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .normalize("NFC")
+    // Independent vowel আ followed by redundant aa-kar া
+    .replace(/\u0986\u09BE+/g, "\u0986")
+    // Duplicate identical vowel signs (াা, িি, ীী, ুু, ূূ, েে, etc.)
+    .replace(/([\u09BE-\u09CC])\1+/g, "$1");
+}
+
+/**
+ * Strips duplicate leading question/list numbering from the first text run
+ * so cases like "1." + "০১. মহানবি..." render cleanly as "1. মহানবি...".
+ */
+function stripDuplicateLeadingNumber(runs: StructuredRun[], hasExplicitNumber: boolean): StructuredRun[] {
+  if (!hasExplicitNumber || runs.length === 0) return runs;
+  const first = runs[0];
+  if (!first || first.kind !== "text") return runs;
+  const cleaned = first.value.replace(/^\s*(?:[0-9০-৯]{1,3}\s*[.)।:-]\s*)+/u, "");
+  if (cleaned === first.value) return runs;
+  if (!cleaned.trim()) {
+    return runs.slice(1);
+  }
+  return [{ ...first, value: cleaned }, ...runs.slice(1)];
+}
+
+function normalizeAnswerLabel(raw: string | undefined): string {
+  return (raw || "").trim().replace(/[().,।:]/g, "").toLowerCase();
+}
 
 const VALID_ALIGNMENTS = new Set<StructuredAlignment>(["left", "center", "right"]);
 const VALID_SPACINGS = new Set<StructuredSpacing>(["small", "medium", "large"]);
@@ -346,7 +407,7 @@ function normalizeRuns(raw: unknown): StructuredRun[] {
     const value =
       kind === "math"
         ? sanitizeRecoveredLatex(o.value)
-        : o.value.normalize("NFC");
+        : normalizeBengaliOcrText(o.value);
     if (!value.trim()) continue;
     const bold = o.bold === true ? true : undefined;
     const rawHl = typeof o.highlight === "string" ? o.highlight.toLowerCase() : "";
@@ -371,6 +432,15 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     obj.pageLanguage === "bn" || obj.pageLanguage === "en" || obj.pageLanguage === "mixed"
       ? obj.pageLanguage
       : "mixed";
+
+  let topTitle =
+    typeof obj.title === "string" && obj.title.trim()
+      ? normalizeBengaliOcrText(obj.title.trim())
+      : undefined;
+  let topSubtitle =
+    typeof obj.subtitle === "string" && obj.subtitle.trim()
+      ? normalizeBengaliOcrText(obj.subtitle.trim())
+      : undefined;
 
   const blocks: StructuredBlock[] = [];
   obj.blocks.slice(0, 220).forEach((item, idx) => {
@@ -498,10 +568,17 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
         .filter((r): r is unknown[] => Array.isArray(r))
         .map((r) => r.map((cell) => normalizeRuns(cell)));
       if (rows.length === 0) return;
+      // Preserve full column count across every row (never drop columns)
+      const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+      const paddedRows = rows.map((r) => {
+        if (r.length >= maxCols) return r;
+        const pad = Array.from({ length: maxCols - r.length }, () => [] as StructuredRun[]);
+        return [...r, ...pad];
+      });
       blocks.push({
         id,
         type: "table",
-        rows,
+        rows: paddedRows,
         highlight,
         boxed,
         bbox,
@@ -512,9 +589,84 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
       return;
     }
 
-    const runs = normalizeRuns(b.runs);
+    if (type === "question") {
+      const rawNum =
+        typeof b.number === "string" && b.number.trim()
+          ? normalizeBengaliOcrText(b.number.trim()).replace(/[.)।:]+$/u, "").trim()
+          : typeof b.label === "string" && b.label.trim()
+          ? normalizeBengaliOcrText(b.label.trim()).replace(/[.)।:]+$/u, "").trim()
+          : typeof b.listNumber === "number" && b.listNumber > 0
+          ? String(b.listNumber)
+          : undefined;
+      const sourceTag =
+        typeof b.sourceTag === "string" && b.sourceTag.trim()
+          ? normalizeBengaliOcrText(b.sourceTag.trim())
+          : undefined;
+      const answer =
+        typeof b.answer === "string" && b.answer.trim()
+          ? normalizeBengaliOcrText(b.answer.trim()).replace(/[().,।:]/g, "").trim()
+          : undefined;
+      const answerNorm = normalizeAnswerLabel(answer);
+
+      const rawOptions = Array.isArray(b.options) ? b.options : [];
+      const options: StructuredQuestionOption[] = rawOptions
+        .filter((opt): opt is Record<string, unknown> => Boolean(opt && typeof opt === "object"))
+        .map((opt, optIdx) => {
+          const fallbackLabels = ["a", "b", "c", "d", "e"];
+          const rawOptLabel =
+            typeof opt.label === "string" && opt.label.trim()
+              ? normalizeBengaliOcrText(opt.label.trim()).replace(/[().,।:]/g, "").trim()
+              : fallbackLabels[optIdx] || String(optIdx + 1);
+          const optRuns = Array.isArray(opt.runs)
+            ? normalizeRuns(opt.runs)
+            : typeof opt.text === "string" && opt.text.trim()
+            ? [{ kind: "text" as const, value: normalizeBengaliOcrText(opt.text.trim()) }]
+            : [];
+          const isAnswer =
+            opt.isAnswer === true ||
+            (Boolean(answerNorm) && normalizeAnswerLabel(rawOptLabel) === answerNorm);
+          return {
+            label: rawOptLabel,
+            runs: optRuns,
+            ...(isAnswer ? { isAnswer: true } : {}),
+          };
+        })
+        .filter((o) => o.runs.length > 0);
+
+      const stemRuns = stripDuplicateLeadingNumber(normalizeRuns(b.runs), Boolean(rawNum));
+      if (stemRuns.length === 0 && options.length === 0) return;
+
+      blocks.push({
+        id,
+        type: "question",
+        number: rawNum,
+        sourceTag,
+        runs: stemRuns,
+        options,
+        ...(answer ? { answer } : {}),
+        alignment: "left",
+        spacingBefore,
+        spacingAfter,
+      });
+      return;
+    }
+
+    let runs = normalizeRuns(b.runs);
+    if (type === "listItem" && (listMarker || label || typeof listNumber === "number")) {
+      runs = stripDuplicateLeadingNumber(runs, true);
+    }
     if (runs.length === 0 && !label && !listMarker) {
       // Malformed block fallback: safely skip empty block instead of failing the page
+      return;
+    }
+
+    // Lift standalone title/subtitle blocks into top-level header slots when empty (no duplicate banner)
+    if (type === "title" && !topTitle && blocks.length === 0 && runs.length > 0) {
+      topTitle = runs.map((r) => r.value).join(" ").trim();
+      return;
+    }
+    if (type === "subtitle" && !topSubtitle && blocks.length === 0 && runs.length > 0) {
+      topSubtitle = runs.map((r) => r.value).join(" ").trim();
       return;
     }
 
@@ -545,7 +697,12 @@ export function normalizeStructuredPage(raw: unknown): StructuredPage | null {
     });
   });
 
-  return { pageLanguage, blocks };
+  return {
+    pageLanguage,
+    ...(topTitle ? { title: topTitle } : {}),
+    ...(topSubtitle ? { subtitle: topSubtitle } : {}),
+    blocks,
+  };
 }
 
 // ── Resilient Gemini Caller with Timeout, Exponential Backoff & Jitter ────────

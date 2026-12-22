@@ -1523,7 +1523,6 @@ export function AIAgentPage() {
                   className={styles.newChatMenuBtn}
                   onClick={handleNewChat}
                 >
-                  <Plus size={14} strokeWidth={2.2} />
                   <span>{isSystemBn ? "নতুন চ্যাট" : "New chat"}</span>
                 </button>
 

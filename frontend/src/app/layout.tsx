@@ -7,6 +7,7 @@ import "./theme-transition.css";
 import "./auth.css";
 import { AppProvider } from "../context/AppContext";
 import { AuthProvider } from "../context/AuthContext";
+import { TimerProvider } from "../context/TimerContext";
 import { AdminAuthProvider } from "../context/AdminAuthContext";
 import TelemetryInitializer from "../components/telemetry/TelemetryInitializer";
 import ServiceWorkerRegister from "../components/pwa/ServiceWorkerRegister";
@@ -126,6 +127,7 @@ export default function RootLayout({
 
         <AppProvider>
           <AuthProvider>
+            <TimerProvider>
             <AdminAuthProvider>
               <TelemetryInitializer />
               <CapacitorBridge />
@@ -135,6 +137,7 @@ export default function RootLayout({
                 {children}
               </div>
             </AdminAuthProvider>
+            </TimerProvider>
           </AuthProvider>
         </AppProvider>
       </body>

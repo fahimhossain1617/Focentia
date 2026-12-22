@@ -8,6 +8,7 @@ import { Check, Eraser, ImagePlus, Trash2 } from "lucide-react";
 import Spinner from "../ui/Spinner";
 import { storageService } from "../../services/storageService";
 import { supabase } from "../../lib/supabaseClient";
+import { useDiaryLineMetrics } from "./useDiaryLineMetrics";
 
 
 interface DiaryEditorProps {
@@ -29,28 +30,15 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const probeRef = useRef<HTMLDivElement>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [ruleHeightPx, setRuleHeightPx] = useState<number>(36);
-
-  // Sync whole-pixel --rule-height to actual computed font size (resilient to Android system font scaling)
-  useEffect(() => {
-    const syncRuleHeight = () => {
-      const el = textareaRef.current;
-      if (!el) return;
-      const cs = getComputedStyle(el);
-      const fs = parseFloat(cs.fontSize) || (writingStyle === "handwritten" ? 18 : 16);
-      const ratio = writingStyle === "handwritten" ? 2.12 : 2.25;
-      const next = Math.max(writingStyle === "handwritten" ? 38 : 36, Math.round(fs * ratio));
-      setRuleHeightPx(next);
-    };
-    syncRuleHeight();
-    const ro =
-      typeof ResizeObserver !== "undefined" && textareaRef.current
-        ? new ResizeObserver(syncRuleHeight)
-        : null;
-    if (ro && textareaRef.current) ro.observe(textareaRef.current);
-    return () => ro?.disconnect();
-  }, [writingStyle]);
+  const baseLinePx = writingStyle === "handwritten" ? 38 : 36;
+  const { linePitchPx, probeText } = useDiaryLineMetrics(
+    probeRef,
+    textareaRef,
+    `${writingStyle}:${lang}`,
+    baseLinePx
+  );
 
   // Sync state when entry changes
   useEffect(() => {
@@ -329,7 +317,10 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
 
         {/* Attached Images with Size Controls */}
         {images && images.length > 0 && (
-          <div className="diary-image-container">
+          <div
+            className="diary-image-container"
+            style={{ "--diary-line-pitch": `${linePitchPx}px` } as React.CSSProperties}
+          >
             {images.map((img) => {
               const sizeClass =
                 img.size === "small"
@@ -419,10 +410,27 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
         )}
 
         {/* CSS Grid Auto-Sizing Notebook Surface (ruled lines directly on text element so lines & text stay 1:1) */}
-        <div className="grid w-full relative mb-6">
+        <div
+          className="grid w-full relative mb-6"
+          style={
+            {
+              "--diary-line": `${baseLinePx}px`,
+              "--diary-line-pitch": `${linePitchPx}px`,
+            } as React.CSSProperties
+          }
+        >
+          {/* Hidden 20-line calibration probe measuring actual rendered WebView line pitch */}
+          <div
+            ref={probeRef}
+            aria-hidden="true"
+            className={`diary-line-probe ${fontClass}`}
+            style={{ "--diary-line": `${baseLinePx}px` } as React.CSSProperties}
+          >
+            {probeText}
+          </div>
+
           {/* Invisible shadow element matching exact font, padding and line-breaks to control grid height */}
           <div
-            style={{ "--rule-height": `${ruleHeightPx}px` } as React.CSSProperties}
             className={`invisible col-start-1 row-start-1 w-full min-h-[360px] whitespace-pre-wrap break-words pointer-events-none select-none diary-lined-textarea ${fontClass}`}
             aria-hidden="true"
           >
@@ -440,7 +448,6 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             onSelect={updateCursorPosition}
             onFocus={updateCursorPosition}
             placeholder={t.diary?.writeDiaryPlaceholder || "Dear Diary, today I was thinking about..."}
-            style={{ "--rule-height": `${ruleHeightPx}px` } as React.CSSProperties}
             className={`col-start-1 row-start-1 w-full h-full min-h-[360px] resize-none overflow-hidden diary-ruled-surface diary-lined-textarea ${fontClass}`}
             spellCheck={false}
           />

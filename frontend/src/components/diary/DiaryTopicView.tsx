@@ -8,6 +8,7 @@ import { formatDiaryDate } from "../../services/diaryStorageService";
 import DiaryEditor from "./DiaryEditor";
 import DiaryTopicModal from "./DiaryTopicModal";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
+import { useDiaryLineMetrics } from "./useDiaryLineMetrics";
 
 interface DiaryTopicViewProps {
   topic: DiaryTopic;
@@ -42,20 +43,13 @@ export default function DiaryTopicView({
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [viewingImage, setViewingImage] = useState<string | null>(null);
   const readSurfaceRef = useRef<HTMLDivElement>(null);
-  const [readRuleHeightPx, setReadRuleHeightPx] = useState<number>(36);
-
-  useEffect(() => {
-    const el = readSurfaceRef.current;
-    if (!el || mode !== "read") return;
-    const sync = () => {
-      const fs = parseFloat(getComputedStyle(el).fontSize) || 16;
-      setReadRuleHeightPx(Math.max(36, Math.round(fs * 2.25)));
-    };
-    sync();
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, [mode, topic.id]);
+  const readProbeRef = useRef<HTMLDivElement>(null);
+  const { linePitchPx: readLinePitchPx, probeText: readProbeText } = useDiaryLineMetrics(
+    readProbeRef,
+    readSurfaceRef,
+    `${mode}:${topic.id}:${lang}`,
+    36
+  );
 
   // Sync mode whenever topic or initialMode changes
   useEffect(() => {
@@ -208,7 +202,10 @@ export default function DiaryTopicView({
 
             {/* Attached Images in Read Mode */}
             {continuousEntry.images && continuousEntry.images.length > 0 && (
-              <div className="diary-image-container">
+              <div
+                className="diary-image-container"
+                style={{ "--diary-line-pitch": `${readLinePitchPx}px` } as React.CSSProperties}
+              >
                 {continuousEntry.images.map((img) => {
                   const sizeClass =
                     img.size === "small"
@@ -233,13 +230,30 @@ export default function DiaryTopicView({
               </div>
             )}
 
+            {/* Hidden 20-line calibration probe measuring actual rendered WebView line pitch in Read mode */}
+            <div
+              ref={readProbeRef}
+              aria-hidden="true"
+              className="diary-line-probe diary-font-clean"
+              style={{ "--diary-line": "36px" } as React.CSSProperties}
+            >
+              {readProbeText}
+            </div>
+
             {/* Text Content in Read Mode */}
             {continuousEntry.content && continuousEntry.content.trim() ? (
               <div
                 ref={readSurfaceRef}
                 lang={/[\u0980-\u09FF]/.test(continuousEntry.content) ? "bn" : lang}
                 className="w-full whitespace-pre-wrap break-words diary-ruled-surface diary-lined-textarea diary-font-clean select-text"
-                style={{ minHeight: "360px", color: "var(--text)", "--rule-height": `${readRuleHeightPx}px` } as React.CSSProperties}
+                style={
+                  {
+                    minHeight: "360px",
+                    color: "var(--text)",
+                    "--diary-line": "36px",
+                    "--diary-line-pitch": `${readLinePitchPx}px`,
+                  } as React.CSSProperties
+                }
               >
                 {continuousEntry.content}
               </div>

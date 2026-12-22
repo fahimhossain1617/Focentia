@@ -1,7 +1,9 @@
 import {
-  renderStructuredPageToHtml,
-  STRUCTURED_PAGE_CSS,
-} from "./structuredPageRenderer";
+  A4_TEMPLATE_CSS,
+  computeDeterministicA4Plan,
+  renderStructuredA4InnerHtml,
+} from "./a4PageLayout";
+import { STRUCTURED_PAGE_CSS } from "./structuredPageRenderer";
 import {
   legacyTextToTypedBlocks,
   renderTypedBlocksToHtmlFragment,
@@ -138,40 +140,60 @@ export function buildPrintDocumentHtml(params: {
   let typedCount = 0;
   let originalCount = 0;
 
-  const sections = items.map((item, idx) => {
+  const sections: string[] = [];
+  items.forEach((item, idx) => {
     const { page, originalImageSrc } = item;
     const useTyped = version === "typed" && pageHasTypedContent(page);
 
     if (useTyped) {
       typedCount++;
-      let bodyHtml = "";
-      let contentClass = "sp-doc sp-print-doc";
-      if (page.structuredPage && page.structuredPage.blocks.length > 0) {
-        bodyHtml = renderStructuredPageToHtml(page.structuredPage).html;
-      } else {
-        contentClass = "tp-a4-content sp-print-legacy";
-        const legacyBlocks =
-          page.typedBlocks && page.typedBlocks.length > 0
-            ? page.typedBlocks
-            : legacyTextToTypedBlocks(page.typedText || "");
-        bodyHtml = renderTypedBlocksToHtmlFragment(legacyBlocks, lang);
+      if (page.structuredPage && (page.structuredPage.blocks.length > 0 || page.structuredPage.title || page.structuredPage.subtitle)) {
+        const plan = computeDeterministicA4Plan(page.structuredPage);
+        const pageLang = page.structuredPage.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+        const totalSub = plan.pages.length;
+        plan.pages.forEach((slice, subIdx) => {
+          const inner = renderStructuredA4InnerHtml({
+            page: page.structuredPage!,
+            blocksSlice: slice.blocks,
+            includeHeader: slice.includeHeader,
+            twoColumnShortItems: plan.fit.twoColumnShortItems,
+            questionStartIndex: slice.questionStartIndex,
+          }).html;
+          const footer = totalSub > 1 ? `<div class="a4-page-footer">${subIdx + 1} / ${totalSub}</div>` : "";
+          sections.push(
+            `<section class="sheet sheet-typed a4-sheet" data-page-index="${idx}" data-lang="${pageLang}" style="--a4-body-px:${plan.fit.bodyPx}px;--a4-lh:${plan.fit.lineHeight};--a4-gap-scale:${plan.fit.gapScale};">${inner}${footer}</section>`
+          );
+        });
+        return;
       }
 
-      const pageLang = page.structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
-      return `<section class="sheet sheet-typed" data-page-index="${idx}"><div class="${contentClass}" data-lang="${pageLang}">${bodyHtml}</div></section>`;
+      const legacyBlocks =
+        page.typedBlocks && page.typedBlocks.length > 0
+          ? page.typedBlocks
+          : legacyTextToTypedBlocks(page.typedText || "");
+      const bodyHtml = renderTypedBlocksToHtmlFragment(legacyBlocks, lang);
+      sections.push(
+        `<section class="sheet sheet-typed a4-sheet" data-page-index="${idx}"><div class="tp-a4-content sp-print-legacy">${bodyHtml}</div></section>`
+      );
+      return;
     }
 
     originalCount++;
     const imgSrc = originalImageSrc || "";
     if (!imgSrc) {
-      return `<section class="sheet sheet-original" data-page-index="${idx}"><p class="sheet-empty">${escapeHtml(
-        lang === "bn" ? "(খালি পৃষ্ঠা)" : "(Empty page)"
-      )}</p></section>`;
+      sections.push(
+        `<section class="sheet sheet-original" data-page-index="${idx}"><p class="sheet-empty">${escapeHtml(
+          lang === "bn" ? "(খালি পৃষ্ঠা)" : "(Empty page)"
+        )}</p></section>`
+      );
+      return;
     }
 
-    return `<section class="sheet sheet-original" data-page-index="${idx}"><img class="sheet-scan-img" src="${escapeHtml(
-      imgSrc
-    )}" alt="Page ${idx + 1}" /></section>`;
+    sections.push(
+      `<section class="sheet sheet-original" data-page-index="${idx}"><img class="sheet-scan-img" src="${escapeHtml(
+        imgSrc
+      )}" alt="Page ${idx + 1}" /></section>`
+    );
   });
 
   const html = `<!DOCTYPE html>
@@ -195,24 +217,24 @@ export function buildPrintDocumentHtml(params: {
     padding: 0;
     background: #FFFFFF !important;
     color: #111827 !important;
-    width: 210mm;
+    width: 794px;
   }
   .sheet {
-    width: 210mm;
-    min-height: 297mm;
+    width: 794px;
+    height: 1123px;
     background: #FFFFFF;
     margin: 0;
     break-after: page;
     page-break-after: always;
     position: relative;
+    overflow: hidden;
   }
   .sheet:last-child {
     break-after: auto;
     page-break-after: auto;
   }
   .sheet-original {
-    height: 297mm;
-    padding: 8mm;
+    padding: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -220,46 +242,24 @@ export function buildPrintDocumentHtml(params: {
     page-break-inside: avoid;
   }
   .sheet-scan-img {
-    max-width: 194mm;
-    max-height: 281mm;
+    max-width: 746px;
+    max-height: 1075px;
     width: auto;
     height: auto;
     object-fit: contain;
     display: block;
   }
-  .sheet-typed {
-    padding: 14mm;
-  }
   .sheet-empty {
     color: #6B7280;
-    font-size: 11pt;
+    font-size: 13px;
     font-style: italic;
   }
   ${extraFontAndKatexCss}
   ${TYPED_PAGE_DOCUMENT_CSS}
   ${STRUCTURED_PAGE_CSS}
-  /* Physical A4 typography overrides for print — identical proportions to TypedPageSheet */
-  .sp-print-doc {
-    --sp-base: 10.8pt;
-    --sp-lh: 1.6;
-    --sp-lh-bn: 1.75;
-    --sp-gap-scale: 1;
-    --sp-page-h: 297mm;
-    font-size: 10.8pt !important;
-    line-height: 1.6 !important;
-    color: #111827 !important;
-  }
-  .sp-print-doc[data-lang="bn"] {
-    line-height: 1.75 !important;
-  }
-  .sp-print-doc .sp-math-block { font-size: 1.04em !important; }
-  .sp-print-doc .sp-figure img {
-    max-width: 100%;
-    max-height: 118mm; /* 40% of 297mm A4 sheet height */
-    object-fit: contain;
-  }
+  ${A4_TEMPLATE_CSS}
   .sp-print-legacy {
-    font-size: 11.5pt !important;
+    font-size: 13px !important;
     line-height: 1.5 !important;
   }
 </style>

@@ -712,9 +712,8 @@ export default function LearningHubPage() {
               </p>
               <button
                 onClick={() => setIsCreateModalOpen(true)}
-                className="btn-primary py-2 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-2 cursor-pointer"
+                className="btn-primary py-2 px-4 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
                 <span>{t.learningHub.createFolder}</span>
               </button>
             </div>
@@ -1655,20 +1654,15 @@ export default function LearningHubPage() {
                 <X size={18} />
               </button>
 
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 flex items-center justify-center shrink-0 text-[var(--secondary-ink)]">
-                  <Plus className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--text)" }}>
-                    {t.learningHub.createFolder}
-                  </h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {state.lang === "bn"
-                      ? "একটি নতুন বিষয় বা টপিক ফোল্ডার তৈরি করুন"
-                      : "Create a new topic folder to organize your study hours"}
-                  </p>
-                </div>
+              <div className="mb-4 pr-8">
+                <h3 className="text-base sm:text-lg font-bold" style={{ color: "var(--text)" }}>
+                  {t.learningHub.createFolder}
+                </h3>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {state.lang === "bn"
+                    ? "একটি নতুন বিষয় বা টপিক ফোল্ডার তৈরি করুন"
+                    : "Create a new topic folder to organize your study hours"}
+                </p>
               </div>
 
               <form onSubmit={handleCreateFolder} className="flex flex-col gap-4">

@@ -71,9 +71,8 @@ export default function DiaryEmptyState({
         <button
           type="button"
           onClick={onCreateNew}
-          className="btn-primary mt-6 inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-colors cursor-pointer"
+          className="btn-primary mt-6 inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shadow-none transition-colors cursor-pointer"
         >
-          <Plus size={15} strokeWidth={2.4} />
           <span>
             {lang === "bn" ? "আপনার প্রথম ডায়েরি তৈরি করুন" : "Create Your First Diary"}
           </span>

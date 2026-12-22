@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus } from "lucide-react";
 import GlassSearch, { type GlassSearchSuggestion } from "./GlassSearch";
 import styles from "./action-search-row.module.css";
 
@@ -66,7 +65,7 @@ export default function ActionSearchRow<T = unknown>({
           tabIndex={isSearchOpen ? -1 : 0}
           className={styles.actionBtn}
         >
-          {actionIcon ?? <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />}
+          {actionIcon ? actionIcon : null}
           <span>{actionLabel}</span>
         </button>
       </div>

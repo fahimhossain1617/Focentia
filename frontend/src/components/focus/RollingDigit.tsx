@@ -63,10 +63,8 @@ export const RollingDigit = memo(function RollingDigit({
           shouldReduceMotion
             ? { duration: 0 }
             : {
-                type: "spring",
-                stiffness: 300,
-                damping: 28,
-                mass: 0.75,
+                duration: 0.16,
+                ease: [0.22, 1, 0.36, 1],
               }
         }
         style={{

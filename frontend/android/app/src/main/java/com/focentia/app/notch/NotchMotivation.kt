@@ -155,6 +155,24 @@ object NotchMotivation {
         "সব গুছানো",
     )
 
+    val FOCUS_PAUSE_MOTIVATIONS_EN = listOf(
+        "Stay a little longer. This focus is building your future.",
+        "You are closer than you think. Finish this round.",
+        "Small focus today, big result later.",
+    )
+
+    val FOCUS_PAUSE_MOTIVATIONS_BN = listOf(
+        "আর একটু থাকো। এই মনোযোগটাই তোমাকে সামনে নিয়ে যাচ্ছে।",
+        "তুমি যতটা ভাবছ তার চেয়ে কাছে আছ। এই রাউন্ডটা শেষ করো।",
+        "আজকের ছোট্ট মনোযোগই কাল বড় ফল দেবে।",
+    )
+
+    fun getFocusPauseMotivation(isBn: Boolean, index: Int): String {
+        val list = if (isBn) FOCUS_PAUSE_MOTIVATIONS_BN else FOCUS_PAUSE_MOTIVATIONS_EN
+        val safe = ((index % list.size) + list.size) % list.size
+        return list[safe]
+    }
+
     /**
      * Returns one deterministic motivation message for the given calendar day.
      */

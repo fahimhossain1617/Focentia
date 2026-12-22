@@ -279,9 +279,9 @@ async function runAll() {
     assert.equal(doc.originalCount, 1);
     assert.equal(doc.totalSheets, 2);
     assert.ok(doc.html.includes("size: A4 portrait"));
-    assert.ok(doc.html.includes("10.8pt"));
-    assert.ok(doc.html.includes("padding: 14mm"));
-    assert.ok(doc.html.includes("padding: 8mm"));
+    assert.ok(doc.html.includes("width: 794px !important"));
+    assert.ok(doc.html.includes("height: 1123px !important"));
+    assert.ok(doc.html.includes("padding: 36px 40px !important"));
     assert.ok(doc.html.includes("page_1.jpg"));
     assert.ok(!doc.html.includes("<script>alert(1)</script>"), "HTML must be escaped");
   });

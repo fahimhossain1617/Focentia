@@ -1,34 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.41",
-  "latestVersionCode": 10141,
-  "latestVersion": "1.1.41",
-  "version": "1.1.41",
-  "versionName": "1.1.41",
-  "versionCode": 10141,
-  "buildNumber": 10141,
-  "minSupportedVersionCode": 10141,
-  "minNativeVersion": "1.1.41",
-  "apkFileName": "Focentia-1.1.41.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.41.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.41.apk",
+  "latestVersionName": "1.1.42",
+  "latestVersionCode": 10142,
+  "latestVersion": "1.1.42",
+  "version": "1.1.42",
+  "versionName": "1.1.42",
+  "versionCode": 10142,
+  "buildNumber": 10142,
+  "minSupportedVersionCode": 10142,
+  "minNativeVersion": "1.1.42",
+  "apkFileName": "Focentia-1.1.42.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.42.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.42.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.41.apk",
-  "sha256": "5d42c91371db1616cd06c9a0a03f826160121c4512ab9bbd4169b30ad077a0bd",
-  "sizeBytes": 15643051,
-  "sizeMB": 14.92,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.42.apk",
+  "sha256": "b61e6414bb701d08c0dd624623914a3b51c17241aaa612b0007830064875586f",
+  "sizeBytes": 15662796,
+  "sizeMB": 14.94,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-22",
   "changelog": [
-    "Voice auto-language, Diary ruled lines & PDF-grade typed pages",
-    "Bangla handwriting OCR fix with typo correction & dense-page slicing",
-    "Full-bleed document grid & particle typing animation"
+    "3D glassy silk ribbon LivingTimerRing on phone Timer; Timer state machine, Focus pause confirmation, Diary ruled lines, and A4 typed study pages"
   ],
   "releaseNotes": [
-    "Voice auto-language, Diary ruled lines & PDF-grade typed pages",
-    "Bangla handwriting OCR fix with typo correction & dense-page slicing",
-    "Full-bleed document grid & particle typing animation"
+    "3D glassy silk ribbon LivingTimerRing on phone Timer; Timer state machine, Focus pause confirmation, Diary ruled lines, and A4 typed study pages"
   ]
 }

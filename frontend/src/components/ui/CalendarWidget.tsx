@@ -427,9 +427,8 @@ export default function CalendarWidget({
                 closePopover();
                 onAddEvent();
               }}
-              className="w-full h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
+              className="w-full h-9 flex items-center justify-center px-3 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span>{lang === "bn" ? "নতুন ইভেন্ট" : "New Event"}</span>
             </button>
           </div>

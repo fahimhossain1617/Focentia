@@ -79,10 +79,9 @@ export default function DiaryPageNavigation({
         <button
           type="button"
           onClick={onNewPage}
-          className="btn-accent-solid flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer"
-          title={t.diary?.newPage || "+ New Page"}
+          className="btn-accent-solid flex items-center justify-center px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all cursor-pointer"
+          title={t.diary?.newPage || "New Page"}
         >
-          <Plus size={14} />
           <span>{t.diary?.newPage || "New Page"}</span>
         </button>
       </div>

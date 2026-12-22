@@ -21,6 +21,8 @@ import {
   Timer,
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
+import { useTimer } from "@/context/TimerContext";
+import { getFocusPauseMotivation } from "@/features/focus/focusPauseMotivation";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
 import { GloryFaceSvg, type GloryFaceMood } from "./GloryFaceSvg";
 import {
@@ -191,6 +193,7 @@ function resolveNearestEdge(
 
 export function WebNotchOverlay() {
   const { state, addTask, updateTask, startFocusSession, navigateTo } = useAppContext();
+  const sharedTimer = useTimer();
   const isBn = state.lang === "bn";
   const isAndroid = isAndroidNotchSupported();
 
@@ -203,10 +206,12 @@ export function WebNotchOverlay() {
   const [previewHighlight, setPreviewHighlight] = useState(false);
   const [weather, setWeather] = useState<WebWeatherSnapshot | null>(null);
 
-  // Quick Focus & Timer state inside PC notch
+  // Quick Focus & Timer state inside PC notch (Stopwatch reads single TimerContext store)
   const [focusPresetMin, setFocusPresetMin] = useState(25);
   const [focusRunning, setFocusRunning] = useState(false);
   const [focusRemainingSec, setFocusRemainingSec] = useState(25 * 60);
+  const [focusPauseConfirm, setFocusPauseConfirm] = useState<"pause" | "stop" | null>(null);
+  const [pauseMotivationIdx, setPauseMotivationIdx] = useState(0);
 
   const [timerMode, setTimerMode] = useState<"countdown" | "stopwatch">("countdown");
   const [timerPresetMin, setTimerPresetMin] = useState(10);
@@ -319,20 +324,17 @@ export function WebNotchOverlay() {
           return prev - 1;
         });
       }
-      if (timerRunning) {
+      if (timerRunning && timerMode === "countdown") {
         setTimerSec((prev) => {
-          if (timerMode === "countdown") {
-            if (prev <= 1) {
-              setTimerRunning(false);
-              setActiveMessage({
-                text: isBn ? "টাইমার শেষ!" : "Time's up!",
-                mood: "happy",
-              });
-              return timerPresetMin * 60;
-            }
-            return prev - 1;
+          if (prev <= 1) {
+            setTimerRunning(false);
+            setActiveMessage({
+              text: isBn ? "টাইমার শেষ!" : "Time's up!",
+              mood: "happy",
+            });
+            return timerPresetMin * 60;
           }
-          return prev + 1;
+          return prev - 1;
         });
       }
     }, 1000);
@@ -446,9 +448,11 @@ export function WebNotchOverlay() {
 
   const activeTimerText = focusRunning
     ? formatMmSs(focusRemainingSec, isBn)
-    : timerRunning
-      ? formatMmSs(timerSec, isBn)
-      : "";
+    : sharedTimer.status === "running"
+      ? sharedTimer.formattedTime
+      : timerRunning && timerMode === "countdown"
+        ? formatMmSs(timerSec, isBn)
+        : "";
 
   const currentMood: GloryFaceMood = activeMessage
     ? activeMessage.mood
@@ -750,7 +754,7 @@ export function WebNotchOverlay() {
 
         {/* FOCUS TAB */}
         {activeTab === "focus" && (
-          <div className="space-y-3 text-center py-2">
+          <div className="space-y-3 text-center py-2 relative">
             <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
               {formatMmSs(focusRemainingSec, isBn)}
             </div>
@@ -777,15 +781,18 @@ export function WebNotchOverlay() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!focusRunning) {
-                    startFocusSession(
-                      isBn ? "ফোকাস সেশন" : "Focus Session",
-                      "",
-                      undefined,
-                      focusPresetMin
-                    );
+                  if (focusRunning) {
+                    setPauseMotivationIdx((v) => v + 1);
+                    setFocusPauseConfirm("pause");
+                    return;
                   }
-                  setFocusRunning((r) => !r);
+                  startFocusSession(
+                    isBn ? "ফোকাস সেশন" : "Focus Session",
+                    "",
+                    undefined,
+                    focusPresetMin
+                  );
+                  setFocusRunning(true);
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
                 style={{ background: accentHex }}
@@ -796,6 +803,11 @@ export function WebNotchOverlay() {
               <button
                 type="button"
                 onClick={() => {
+                  if (focusRunning) {
+                    setPauseMotivationIdx((v) => v + 1);
+                    setFocusPauseConfirm("stop");
+                    return;
+                  }
                   setFocusRunning(false);
                   setFocusRemainingSec(focusPresetMin * 60);
                 }}
@@ -806,6 +818,50 @@ export function WebNotchOverlay() {
                 <RotateCcw size={13} />
               </button>
             </div>
+
+            {focusPauseConfirm && (
+              <div
+                onClick={() => setFocusPauseConfirm(null)}
+                className="absolute inset-0 rounded-xl flex items-center justify-center p-2 z-20"
+                style={{ background: isDark ? "rgba(10,14,26,0.88)" : "rgba(255,255,255,0.92)" }}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full rounded-xl p-3 space-y-2 text-center"
+                  style={{ background: innerCardBg, border: `1px solid ${glassBorder}` }}
+                >
+                  <p className="text-[10.5px] font-medium tabular-nums" style={{ color: textMuted }}>
+                    {isBn
+                      ? `ফোকাস · ${formatMmSs(focusRemainingSec, true)} · এখনো চলছে`
+                      : `Focus · ${formatMmSs(focusRemainingSec, false)} · still running`}
+                  </p>
+                  <p className="text-[11px] leading-snug" style={{ color: textPrimary }}>
+                    {getFocusPauseMotivation(isBn ? "bn" : "en", pauseMotivationIdx)}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFocusPauseConfirm(null)}
+                    className="w-full py-1.5 rounded-full text-[11px] font-semibold cursor-pointer"
+                    style={{ background: accentHex, color: onAccentHex }}
+                  >
+                    {isBn ? "চালিয়ে যাই" : "Resume"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const intent = focusPauseConfirm;
+                      setFocusPauseConfirm(null);
+                      setFocusRunning(false);
+                      if (intent === "stop") setFocusRemainingSec(focusPresetMin * 60);
+                    }}
+                    className="w-full py-1 rounded-full text-[11px] font-medium cursor-pointer"
+                    style={{ color: textSecondary }}
+                  >
+                    {isBn ? "থামাও" : focusPauseConfirm === "stop" ? "Stop" : "Pause"}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -818,9 +874,13 @@ export function WebNotchOverlay() {
                   key={mode}
                   type="button"
                   onClick={() => {
-                    setTimerRunning(false);
+                    if (mode === "stopwatch") {
+                      setTimerRunning(false);
+                    }
                     setTimerMode(mode);
-                    setTimerSec(mode === "countdown" ? timerPresetMin * 60 : 0);
+                    if (mode === "countdown") {
+                      setTimerSec(timerPresetMin * 60);
+                    }
                   }}
                   className="px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                   style={{
@@ -833,13 +893,15 @@ export function WebNotchOverlay() {
                       ? "কাউন্টডাউন"
                       : "Countdown"
                     : isBn
-                      ? "স্টপওয়াচ"
+                      ? "স্টপওয়াচ"
                       : "Stopwatch"}
                 </button>
               ))}
             </div>
             <div className="text-3xl font-bold tabular-nums" style={{ color: textPrimary }}>
-              {formatMmSs(timerSec, isBn)}
+              {timerMode === "stopwatch"
+                ? localizeDigits(sharedTimer.formattedTime, isBn)
+                : formatMmSs(timerSec, isBn)}
             </div>
             {timerMode === "countdown" && (
               <div className="flex justify-center gap-1.5">
@@ -863,27 +925,64 @@ export function WebNotchOverlay() {
               </div>
             )}
             <div className="flex items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setTimerRunning((r) => !r)}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
-                style={{ background: accentHex }}
-              >
-                {timerRunning ? <Pause size={13} /> : <Play size={13} />}
-                {timerRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTimerRunning(false);
-                  setTimerSec(timerMode === "countdown" ? timerPresetMin * 60 : 0);
-                }}
-                className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                style={{ background: innerCardBg, color: textSecondary }}
-                aria-label="Reset timer"
-              >
-                <RotateCcw size={13} />
-              </button>
+              {timerMode === "stopwatch" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      sharedTimer.status === "running"
+                        ? sharedTimer.pause()
+                        : sharedTimer.play()
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                    style={{ background: accentHex }}
+                  >
+                    {sharedTimer.status === "running" ? <Pause size={13} /> : <Play size={13} />}
+                    {sharedTimer.status === "running"
+                      ? isBn
+                        ? "বিরতি"
+                        : "Pause"
+                      : isBn
+                        ? "শুরু"
+                        : "Start"}
+                  </button>
+                  {sharedTimer.status !== "idle" && (
+                    <button
+                      type="button"
+                      onClick={() => sharedTimer.reset()}
+                      className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                      style={{ background: innerCardBg, color: textSecondary }}
+                      aria-label="Reset timer"
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setTimerRunning((r) => !r)}
+                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer"
+                    style={{ background: accentHex }}
+                  >
+                    {timerRunning ? <Pause size={13} /> : <Play size={13} />}
+                    {timerRunning ? (isBn ? "বিরতি" : "Pause") : isBn ? "শুরু" : "Start"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTimerRunning(false);
+                      setTimerSec(timerPresetMin * 60);
+                    }}
+                    className="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
+                    style={{ background: innerCardBg, color: textSecondary }}
+                    aria-label="Reset timer"
+                  >
+                    <RotateCcw size={13} />
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}

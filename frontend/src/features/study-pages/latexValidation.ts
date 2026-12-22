@@ -206,6 +206,12 @@ export function validateStructuredPage(page: StructuredPage): PageValidationIssu
         }
       }
     }
+
+    if (block.type === "question" && Array.isArray(block.options)) {
+      for (const opt of block.options) {
+        if (opt?.runs) inspectRuns(opt.runs);
+      }
+    }
   });
 
   return issues;
@@ -223,21 +229,46 @@ export function structuredPageToPlainText(page: StructuredPage): string {
       .filter(Boolean)
       .join(" ");
 
-  return page.blocks
-    .map((b: StructuredBlock) => {
-      if (b.type === "figure") return b.caption ? `[Figure: ${b.caption}]` : "[Figure]";
-      if (b.type === "crop") return "[Handwritten region]";
-      if (b.type === "math") return (b.latex || "").trim();
-      if (b.type === "table") {
-        return (b.rows || [])
-          .map((row) => row.map((cell) => runsToText(cell)).join(" | "))
-          .join("\n");
-      }
-      const body = runsToText(b.runs);
-      return b.label ? `${b.label} ${body}`.trim() : body;
-    })
-    .filter(Boolean)
-    .join("\n\n");
+  const parts: string[] = [];
+  if (page.title?.trim()) parts.push(page.title.trim());
+  if (page.subtitle?.trim()) parts.push(page.subtitle.trim());
+  page.blocks.forEach((b: StructuredBlock) => {
+    if (b.type === "figure") {
+      parts.push(b.caption ? `[Figure: ${b.caption}]` : "[Figure]");
+      return;
+    }
+    if (b.type === "crop") {
+      parts.push("[Handwritten region]");
+      return;
+    }
+    if (b.type === "math") {
+      const m = (b.latex || "").trim();
+      if (m) parts.push(m);
+      return;
+    }
+    if (b.type === "table") {
+      const tbl = (b.rows || [])
+        .map((row) => row.map((cell) => runsToText(cell)).join(" | "))
+        .join("\n");
+      if (tbl) parts.push(tbl);
+      return;
+    }
+    if (b.type === "question") {
+      const stem = runsToText(b.runs);
+      const num = (b.number || b.label || "").replace(/[.)।]+$/, "").trim();
+      const head = [num ? `${num}.` : "", stem, b.sourceTag || ""].filter(Boolean).join(" ").trim();
+      const opts = (b.options || [])
+        .map((o) => `(${o.label}) ${runsToText(o.runs) || o.text || ""}`.trim())
+        .join("  ");
+      const q = [head, opts].filter(Boolean).join("\n");
+      if (q) parts.push(q);
+      return;
+    }
+    const body = runsToText(b.runs);
+    const line = b.label ? `${b.label} ${body}`.trim() : body;
+    if (line) parts.push(line);
+  });
+  return parts.filter(Boolean).join("\n\n");
 }
 
 /**

@@ -38,24 +38,24 @@
 .diary-ruled-surface,
 textarea.diary-lined-textarea.diary-ruled-surface,
 div.diary-lined-textarea.diary-ruled-surface {
-  --rule-height: 36px;
-  --rule-pad-top: 4px;
-  --rule-bg-offset: 2px;
+  --diary-line: 36px;
+  --diary-line-pitch: var(--diary-line);
+  --diary-pad-top: 4px;
   --diary-rule-color: var(--border, #1F2937);
   background-color: transparent !important;
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent calc(var(--rule-height) - 1px),
-    var(--diary-rule-color) calc(var(--rule-height) - 1px),
-    var(--diary-rule-color) var(--rule-height)
+    transparent calc(var(--diary-line-pitch) - 1px),
+    var(--diary-rule-color) calc(var(--diary-line-pitch) - 1px),
+    var(--diary-rule-color) var(--diary-line-pitch)
   ) !important;
-  background-size: 100% var(--rule-height) !important;
-  background-position: 0 var(--rule-bg-offset) !important;
+  background-size: 100% var(--diary-line-pitch) !important;
+  background-position: 0 var(--diary-pad-top) !important;
   background-origin: padding-box !important;
   background-repeat: repeat !important;
   background-attachment: local !important;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
 }
 
 :root[data-theme="light"] .diary-ruled-surface,
@@ -69,10 +69,7 @@ textarea.diary-lined-textarea,
 html:not([data-theme="light"]):not(.light) textarea.diary-lined-textarea,
 html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 :root[data-theme="light"] textarea.diary-lined-textarea {
-  --rule-height: 36px;
-  --rule-pad-top: 4px;
-  --rule-bg-offset: 2px;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
   font-size: 16px;
   border: none !important;
   outline: none !important;
@@ -81,7 +78,7 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   resize: none;
   width: 100%;
   color: var(--text);
-  padding: var(--rule-pad-top) 2px calc(var(--rule-height) * 0.5) 2px !important;
+  padding: var(--diary-pad-top, 4px) 2px calc(var(--diary-line-pitch, 36px) * 0.5) 2px !important;
   margin: 0 !important;
   box-sizing: border-box;
   -webkit-text-size-adjust: 100%;
@@ -90,38 +87,51 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 
 .diary-lined-textarea p {
   margin: 0 !important;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
 }
 
-/* Typography styles - True English & Bengali multi-script typography (strict integer px) */
+/* Typography styles - True English & Bengali multi-script typography (one shared --diary-line var) */
 .diary-font-clean {
-  --rule-height: 36px;
-  --rule-pad-top: 4px;
-  --rule-bg-offset: 2px;
+  --diary-line: 36px;
+  --diary-pad-top: 4px;
   font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif !important;
   font-size: 16px !important;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-classic {
-  --rule-height: 36px;
-  --rule-pad-top: 4px;
-  --rule-bg-offset: 2px;
+  --diary-line: 36px;
+  --diary-pad-top: 4px;
   font-family: 'Lora', 'Noto Serif Bengali', Georgia, Cambria, 'Times New Roman', serif !important;
   font-size: 16px !important;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
   letter-spacing: 0 !important;
 }
 
 .diary-font-handwritten {
-  --rule-height: 38px;
-  --rule-pad-top: 4px;
-  --rule-bg-offset: 3px;
+  --diary-line: 38px;
+  --diary-pad-top: 4px;
   font-family: 'Caveat', 'Atma', cursive !important;
   font-size: 18px !important;
-  line-height: var(--rule-height) !important;
+  line-height: var(--diary-line) !important;
   letter-spacing: 0 !important;
+}
+
+/* Hidden 20-line calibration probe measuring actual rendered WebView line pitch */
+.diary-line-probe {
+  position: absolute !important;
+  left: -99999px !important;
+  top: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  width: 240px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  box-sizing: border-box !important;
+  white-space: pre !important;
+  overflow: hidden !important;
 }
 
 /* Table of Contents Index Row */
@@ -190,7 +200,7 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--diary-line-pitch, 36px);
   width: 100%;
 }
 

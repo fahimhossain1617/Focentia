@@ -46,6 +46,7 @@ import { notchBridge } from "../../features/notch/notchBridge";
 import { SetupSheet } from "../../features/focus/blocker/SetupSheet";
 import { AppPickerSheet } from "../../features/focus/blocker/AppPickerSheet";
 import { useBlocker } from "../../features/focus/blocker/useBlocker";
+import { getFocusPauseMotivation } from "../../features/focus/focusPauseMotivation";
 import {
   getBlockerStrings,
   formatFocusChipBlocked,
@@ -72,16 +73,7 @@ export default function FocusPage() {
   const bLang = lang === "bn" ? "bn" : "en";
   const blockerS = getBlockerStrings(bLang);
 
-  const [focusTab, setFocusTab] = useState<"focus" | "timer">(() => {
-    if (typeof window !== "undefined") {
-      const initTab = localStorage.getItem("focusforge_focus_initial_tab");
-      if (initTab === "timer") {
-        localStorage.removeItem("focusforge_focus_initial_tab");
-        return "timer";
-      }
-    }
-    return "focus";
-  });
+  const [focusTab, setFocusTab] = useState<"focus" | "timer">("focus");
   const [isTimerActive, setIsTimerActive] = useState(false);
   const initialActiveFocus =
     activeFocusSession && (!activeFocusSession.running || activeFocusSession.endsAtMs > Date.now())
@@ -115,7 +107,6 @@ export default function FocusPage() {
   const [openBlockerSetupOnMount, setOpenBlockerSetupOnMount] = useState(false);
   const [inlineSetupOpen, setInlineSetupOpen] = useState(false);
   const [inlinePickerOpen, setInlinePickerOpen] = useState(false);
-  const [reconcileStopwatchStartedAt, setReconcileStopwatchStartedAt] = useState<number | null>(null);
 
   const onRemoteFocusEndedRef = useRef<() => void>(() => {});
   const blocker = useBlocker({
@@ -140,9 +131,10 @@ export default function FocusPage() {
   });
   const [showHistoryModal, setShowHistoryModal] = useState(false);
 
-  // Modals & Friction State
-  const [pauseAttemptCount, setPauseAttemptCount] = useState(0);
-  const [showPauseModal, setShowPauseModal] = useState(false);
+  // Single Focus Pause/Stop confirmation state (session keeps running while open)
+  const [pauseConfirmIntent, setPauseConfirmIntent] = useState<"pause" | "stop" | null>(null);
+  const [motivationIndex, setMotivationIndex] = useState(0);
+  const showPauseModal = pauseConfirmIntent !== null;
 
   const pauseAnim = useAnimateExit({ isOpen: showPauseModal, durationMs: 200 });
   const historyModalAnim = useAnimateExit({ isOpen: showHistoryModal, durationMs: 200 });
@@ -761,13 +753,18 @@ export default function FocusPage() {
   };
 
   const handlePauseAttempt = () => {
-    setShowPauseModal(true);
-    setPauseAttemptCount((prev) => prev + 1);
+    setMotivationIndex((prev) => prev + 1);
+    setPauseConfirmIntent("pause");
+  };
+
+  const handleStopAttempt = () => {
+    setMotivationIndex((prev) => prev + 1);
+    setPauseConfirmIntent("stop");
   };
 
   const handleConfirmPause = () => {
     timer.pause();
-    setShowPauseModal(false);
+    setPauseConfirmIntent(null);
     void blocker.syncFocusStop();
     const nowMs = Date.now();
     const remSec = Math.max(0, timer.remaining);
@@ -836,10 +833,11 @@ export default function FocusPage() {
   };
 
   const handleCancelFocusSession = () => {
+    setPauseConfirmIntent(null);
     if (activeSessionId) {
       discardFocusSession(activeSessionId);
       showToast(
-        state.lang === "bn" ? "সেশন বাতিল করা হয়েছে" : "Session cancelled",
+        state.lang === "bn" ? "সেশন বাতিল করা হয়েছে" : "Session cancelled",
         "info"
       );
     }
@@ -860,7 +858,6 @@ export default function FocusPage() {
     setActiveSessionId(null);
     timer.reset();
     setIsDeepFocus(false);
-    setPauseAttemptCount(0);
     setSessionPhase("setup");
     setSelectedTask({ name: "", category: "" });
   };
@@ -874,8 +871,8 @@ export default function FocusPage() {
     page: "focus",
     hash: "#focus/session",
     onBack: () => {
-      if (showPauseModal) {
-        setShowPauseModal(false);
+      if (pauseConfirmIntent !== null) {
+        setPauseConfirmIntent(null);
       } else if (isDeepFocus) {
         setIsDeepFocus(false);
       } else if (showDistraction) {
@@ -886,6 +883,14 @@ export default function FocusPage() {
         setSessionPhase("setup");
       }
     },
+  });
+
+  // Back while Focus pause/stop confirmation is open means Resume
+  useSubViewBack({
+    active: showPauseModal,
+    subViewName: "focus-pause-confirm",
+    page: "focus",
+    onBack: () => setPauseConfirmIntent(null),
   });
 
   // Sub-view back handler for Distraction Blocker settings
@@ -934,10 +939,8 @@ export default function FocusPage() {
         timer.reset();
         setIsDeepFocus(false);
         setSessionPhase("setup");
-      } else if (ns.mode === "timer_stopwatch" && ns.startedAtWallMs > 0 && sessionPhaseRef.current === "setup") {
-        setFocusTab("timer");
-        setReconcileStopwatchStartedAt(ns.startedAtWallMs + ns.accumulatedPausedMs);
       }
+      // NOTE: Never auto-switch to the Timer tab or auto-resume a stopwatch here.
     };
 
     void reconcileFromNotch();
@@ -960,10 +963,7 @@ export default function FocusPage() {
     if (reconciledNativeSessionRef.current === sessionKey) return;
     reconciledNativeSessionRef.current = sessionKey;
 
-    if (fs.endsAtMillis === 0 && fs.startedAtMillis > 0) {
-      setFocusTab("timer");
-      setReconcileStopwatchStartedAt(fs.startedAtMillis);
-    } else if (fs.endsAtMillis > Date.now() && fs.phase === "focus") {
+    if (fs.endsAtMillis > Date.now() && fs.phase === "focus") {
       const resumed = timer.resumeFromEpoch(fs.endsAtMillis, fs.startedAtMillis || null);
       if (resumed) {
         const fallbackName = state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session";
@@ -976,6 +976,7 @@ export default function FocusPage() {
         setSessionPhase("focus_active");
       }
     }
+    // NOTE: Never auto-switch to the Timer tab from blocker state.
   }, [
     blocker.isLoading,
     blocker.isAndroidSupported,
@@ -1215,7 +1216,7 @@ export default function FocusPage() {
               </button>
               <button
                 type="button"
-                onClick={handleCancelFocusSession}
+                onClick={timer.isRunning ? handleStopAttempt : handleCancelFocusSession}
                 className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -1282,7 +1283,7 @@ export default function FocusPage() {
         {/* Bottom spacer */}
         <div className="w-full max-w-2xl h-6" />
 
-        {/* Pause Friction Modal inside Deep Focus */}
+        {/* Single Pause/Stop Confirmation inside Deep Focus (session keeps running) */}
         {pauseAnim.shouldRender && typeof document !== "undefined" && createPortal(
           <div
             className={`fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 overflow-y-auto ${
@@ -1292,55 +1293,54 @@ export default function FocusPage() {
           >
             <div
               className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-              onClick={() => setShowPauseModal(false)}
+              onClick={() => setPauseConfirmIntent(null)}
             ></div>
             <div
-              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border border-[var(--border)] bg-[var(--surface)] rounded-2xl p-6 sm:p-8 shadow-none text-center ${
+              role="dialog"
+              aria-modal="true"
+              className={`focus-dialog relative w-full max-w-sm my-auto border border-[var(--border)] bg-[var(--surface)] rounded-3xl p-6 shadow-none text-center ${
                 pauseAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
               }`}
             >
-              {pauseAttemptCount === 1 ? (
-                <>
-                  <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.holdOn}</h2>
-                  <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">{t.focus.distractionEnemy}</p>
-                  <div className="flex flex-col gap-3">
-                    <button
-                      onClick={() => setShowPauseModal(false)}
-                      className="w-full py-3 rounded-xl font-bold btn-primary cursor-pointer"
-                    >
-                      {t.focus.resumeFocus}
-                    </button>
-                    <button
-                      onClick={() => setShowPauseModal(false)}
-                      className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                    >
-                      {t.focus.stillPause}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.thinkGoals}</h2>
-                  <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">{t.focus.consistencyKey}</p>
-                  <div className="flex flex-col gap-3">
-                    <button
-                      onClick={() => {
-                        setShowPauseModal(false);
-                        setPauseAttemptCount(0);
-                      }}
-                      className="w-full py-3 rounded-xl font-bold btn-primary cursor-pointer"
-                    >
-                      {t.focus.resumeFocus}
-                    </button>
-                    <button
-                      onClick={handleConfirmPause}
-                      className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                    >
-                      {t.focus.pauseTimer}
-                    </button>
-                  </div>
-                </>
-              )}
+              <p className="text-xs font-medium tabular-nums text-[var(--text-muted)] mb-2">
+                {timer.display} · {state.lang === "bn" ? "এখনো চলছে" : "still running"}
+              </p>
+              <h2 className="text-lg font-bold text-[var(--text)] mb-2">
+                {state.lang === "bn"
+                  ? "সত্যিই থামবে?"
+                  : pauseConfirmIntent === "stop"
+                  ? "Stop your focus?"
+                  : "Pause your focus?"}
+              </h2>
+              <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
+                {getFocusPauseMotivation(state.lang === "bn" ? "bn" : "en", motivationIndex)}
+              </p>
+              <div className="flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPauseConfirmIntent(null)}
+                  className="w-full py-3 rounded-full font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer"
+                >
+                  {state.lang === "bn" ? "চালিয়ে যাই" : "Resume"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pauseConfirmIntent === "stop") {
+                      handleCancelFocusSession();
+                    } else {
+                      handleConfirmPause();
+                    }
+                  }}
+                  className="w-full py-2.5 rounded-full text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+                >
+                  {state.lang === "bn"
+                    ? "থামাও"
+                    : pauseConfirmIntent === "stop"
+                    ? "Stop"
+                    : "Pause"}
+                </button>
+              </div>
             </div>
           </div>,
           document.body
@@ -1378,9 +1378,9 @@ export default function FocusPage() {
       {/* ============================================================ */}
       {sessionPhase === "setup" && (
         <div className="w-full space-y-6">
-          {/* Header Row: Title & Subtitle + Mode Toggle (Hidden when timer is active) */}
+          {/* Header Row: Title & Subtitle + Mode Toggle (Hidden on phone timer view or desktop active timer) */}
           {!(focusTab === "timer" && isTimerActive) && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
+            <div className={`${focusTab === "timer" ? "hidden md:flex" : "flex"} flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2`}>
               <div>
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                   {focusTab === "timer"
@@ -1477,7 +1477,6 @@ export default function FocusPage() {
                 setIsTimerActive(false);
               }}
               armedStatusText={armedStatusText}
-              reconcileStartedAtEpochMs={reconcileStopwatchStartedAt}
               onStopwatchStart={() => {
                 void blocker.syncFocusStart({
                   endsAtMillis: 0,
@@ -2259,64 +2258,59 @@ export default function FocusPage() {
 
       {/* --- MODALS --- */}
 
-      {/* Pause Friction Modal */}
+      {/* Single Focus Pause/Stop Confirmation Modal (session keeps running while open) */}
       {pauseAnim.shouldRender && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 overflow-y-auto" style={{ minHeight: "100dvh" }}>
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-sm"
-            onClick={() => setShowPauseModal(false)}
+            onClick={() => setPauseConfirmIntent(null)}
           ></div>
           <div
-            className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto border border-[var(--border)] bg-[var(--surface)] rounded-2xl p-6 sm:p-8 shadow-none text-center ${
+            role="dialog"
+            aria-modal="true"
+            className={`focus-dialog relative w-full max-w-sm my-auto border border-[var(--border)] bg-[var(--surface)] rounded-3xl p-6 shadow-none text-center ${
               pauseAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
             }`}
           >
-            {pauseAttemptCount === 1 ? (
-              <>
-                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.holdOn}</h2>
-                <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
-                  {t.focus.distractionEnemy}
-                </p>
-                <div className="flex flex-col gap-3">
-                  <button
-                    onClick={() => setShowPauseModal(false)}
-                    className="w-full py-3 rounded-xl font-bold transition-all btn-primary cursor-pointer"
-                  >
-                    <span>{t.focus.resumeFocus}</span>
-                  </button>
-                  <button
-                    onClick={() => setShowPauseModal(false)}
-                    className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                  >
-                    {t.focus.stillPause}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h2 className="text-lg md:text-xl font-semibold text-[var(--text)] mb-3">{t.focus.thinkGoals}</h2>
-                <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
-                  {t.focus.consistencyKey}
-                </p>
-                <div className="flex flex-col gap-3">
-                  <button
-                    onClick={() => {
-                      setShowPauseModal(false);
-                      setPauseAttemptCount(0);
-                    }}
-                    className="w-full py-3 rounded-xl font-bold transition-all btn-primary cursor-pointer"
-                  >
-                    <span>{t.focus.resumeFocus}</span>
-                  </button>
-                  <button
-                    onClick={handleConfirmPause}
-                    className="w-full py-3 rounded-xl font-medium text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                  >
-                    {t.focus.pauseTimer}
-                  </button>
-                </div>
-              </>
-            )}
+            <p className="text-xs font-medium tabular-nums text-[var(--text-muted)] mb-2">
+              {timer.display} · {state.lang === "bn" ? "এখনো চলছে" : "still running"}
+            </p>
+            <h2 className="text-lg font-bold text-[var(--text)] mb-2">
+              {state.lang === "bn"
+                ? "সত্যিই থামবে?"
+                : pauseConfirmIntent === "stop"
+                ? "Stop your focus?"
+                : "Pause your focus?"}
+            </h2>
+            <p className="text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
+              {getFocusPauseMotivation(state.lang === "bn" ? "bn" : "en", motivationIndex)}
+            </p>
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPauseConfirmIntent(null)}
+                className="w-full py-3 rounded-full font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer"
+              >
+                {state.lang === "bn" ? "চালিয়ে যাই" : "Resume"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pauseConfirmIntent === "stop") {
+                    handleCancelFocusSession();
+                  } else {
+                    handleConfirmPause();
+                  }
+                }}
+                className="w-full py-2.5 rounded-full text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
+              >
+                {state.lang === "bn"
+                  ? "থামাও"
+                  : pauseConfirmIntent === "stop"
+                  ? "Stop"
+                  : "Pause"}
+              </button>
+            </div>
           </div>
         </div>,
         document.body

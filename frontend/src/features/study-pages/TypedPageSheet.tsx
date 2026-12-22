@@ -7,40 +7,41 @@ import {
   renderTypedBlockToHtml,
   TYPED_PAGE_DOCUMENT_CSS,
 } from "./typedPageRenderer";
+import { STRUCTURED_PAGE_CSS } from "./structuredPageRenderer";
 import {
-  renderBareLatexToHtml,
-  renderStructuredPageToHtml,
-  STRUCTURED_PAGE_CSS,
-} from "./structuredPageRenderer";
-import {
-  computeLayoutTokens,
-  computeWideEquationFit,
-  solveTypedPageFit,
-  splitLatexAtTopLevelOperators,
-  type TypedFitResult,
-} from "./typedLayoutFit";
-import type { StructuredPage, StudyTypedBlock } from "./types";
+  A4_HEIGHT_PX,
+  A4_INNER_HEIGHT_PX,
+  A4_INNER_WIDTH_PX,
+  A4_TEMPLATE_CSS,
+  A4_WIDTH_PX,
+  buildA4FitSteps,
+  computeDeterministicA4Plan,
+  isShortStructuredPage,
+  paginateA4Blocks,
+  renderStructuredA4InnerHtml,
+  type A4FitConfig,
+} from "./a4PageLayout";
+import type { StructuredBlock, StructuredPage, StudyTypedBlock } from "./types";
 
 interface TypedPageSheetProps {
-  /** New v3 structured page (Appendix B). Takes precedence when present. */
+  /** Structured page (takes precedence when present). */
   structuredPage?: StructuredPage;
   /** Legacy blocks array (backward compatibility for older notes). */
   blocks?: StudyTypedBlock[];
   lang: "en" | "bn";
-  /** "thumbnail" renders a scaled miniature A4 card; "full" renders the standard A4-ratio card. */
+  /** "thumbnail" renders a scaled top preview of Page 1; "full" renders real fixed 794x1123 A4 page(s). */
   variant?: "thumbnail" | "full";
-  /** Optional external multiplier for the single --tp-font-scale CSS variable (default 1). */
+  /** Optional unused legacy prop kept for caller compatibility. */
   fontScaleMultiplier?: number;
 }
 
-export const A4_LOGICAL_WIDTH = 794;
-export const A4_LOGICAL_HEIGHT = 1123;
-const THUMB_REFERENCE_WIDTH = 360;
+export const A4_LOGICAL_WIDTH = A4_WIDTH_PX;
+export const A4_LOGICAL_HEIGHT = A4_HEIGHT_PX;
 
 let stylesInjected = false;
 function ensureTypedPageStyles() {
   if (stylesInjected || typeof document === "undefined") return;
-  const combinedCss = `${TYPED_PAGE_DOCUMENT_CSS}\n${STRUCTURED_PAGE_CSS}`;
+  const combinedCss = `${TYPED_PAGE_DOCUMENT_CSS}\n${STRUCTURED_PAGE_CSS}\n${A4_TEMPLATE_CSS}`;
   const existing = document.getElementById("focentia-typed-page-css");
   if (existing) {
     existing.textContent = combinedCss;
@@ -54,41 +55,41 @@ function ensureTypedPageStyles() {
   stylesInjected = true;
 }
 
+interface A4SolvedState {
+  fit: A4FitConfig;
+  pages: Array<{ html: string; index: number }>;
+}
+
 /**
- * Standard, organized A4-ratio typed page card (Problem 4).
+ * Fixed Real A4 Page Sheet (794 x 1123 px at 96 DPI), scaled as a whole to container width.
+ * Screen, Share, Print, and PDF export all share `a4PageLayout.ts`.
  *
- * For v3 `structuredPage`:
- * - All tokens are relative to card width W (margins 6.5% X / 6% Y, base font 4.4% W, line-height 1.5).
- * - Content starts at top margin (NEVER vertically centered, NEVER enlarged for short pages).
- * - Deterministic 3%-step fit down to 3.3% W minimum (line-height 1.5 -> 1.4, gaps 1.0 -> 0.85).
- * - If still overflowing at minimum: card grows taller (NEVER clips, NEVER scrolls inside the card).
- * - Wide equations scale down to at most 80%, or wrap at top-level (=, +, -) indented by 1.2em.
+ * - Waits for `document.fonts.ready` before final fit measurement.
+ * - Body auto-fits from 14px (14.5px short) down to an 11px floor, then tightens gaps,
+ *   then enables 2 columns for short list items.
+ * - If still overflowing at the 11px floor, continues onto Page 2+ (never drops/cuts/summarizes).
  */
 export default function TypedPageSheet({
   structuredPage,
   blocks = [],
   lang,
   variant = "full",
-  fontScaleMultiplier = 1,
 }: TypedPageSheetProps) {
   const isThumb = variant === "thumbnail";
   const hostRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
+  const measureHostRef = useRef<HTMLDivElement>(null);
 
-  const [cardWidth, setCardWidth] = useState<number>(isThumb ? 170 : 360);
+  const [hostWidth, setHostWidth] = useState<number>(isThumb ? 170 : 360);
+  const [fontsTick, setFontsTick] = useState<number>(0);
 
   const hasStructured = Boolean(
-    structuredPage && Array.isArray(structuredPage.blocks) && structuredPage.blocks.length > 0
+    structuredPage &&
+      ((Array.isArray(structuredPage.blocks) && structuredPage.blocks.length > 0) ||
+        Boolean(structuredPage.title) ||
+        Boolean(structuredPage.subtitle))
   );
 
-  // Structured HTML (v3)
-  const structuredRendered = useMemo(() => {
-    if (!hasStructured || !structuredPage) return null;
-    return renderStructuredPageToHtml(structuredPage);
-  }, [hasStructured, structuredPage]);
-
-  // Legacy HTML fallback
+  // Legacy HTML fallback for old notes created before structured JSON
   const legacyHtml = useMemo(() => {
     if (hasStructured) return "";
     return cleanBlocksForDisplay(blocks)
@@ -97,23 +98,50 @@ export default function TypedPageSheet({
       .join("\n");
   }, [hasStructured, blocks, lang]);
 
-  // Reference layout width: for thumbnails we lay out at 360px and CSS-scale to thumbnail width
-  // so miniature cards match the full reader proportions 1:1.
-  const layoutWidth = isThumb ? THUMB_REFERENCE_WIDTH : Math.max(240, Math.min(720, cardWidth));
-  const tokens = useMemo(() => computeLayoutTokens(layoutWidth), [layoutWidth]);
+  // Initial deterministic plan (renders cleanly immediately before font measurement settles)
+  const initialSolved = useMemo<A4SolvedState>(() => {
+    if (!hasStructured || !structuredPage) {
+      return {
+        fit: { bodyPx: 13.5, lineHeight: 1.5, gapScale: 1, twoColumnShortItems: false },
+        pages: [{ html: legacyHtml, index: 0 }],
+      };
+    }
+    const plan = computeDeterministicA4Plan(structuredPage);
+    return {
+      fit: plan.fit,
+      pages: plan.pages.map((slice, idx) => ({
+        index: idx,
+        html: renderStructuredA4InnerHtml({
+          page: structuredPage,
+          blocksSlice: slice.blocks,
+          includeHeader: slice.includeHeader,
+          twoColumnShortItems: plan.fit.twoColumnShortItems,
+          questionStartIndex: slice.questionStartIndex,
+        }).html,
+      })),
+    };
+  }, [hasStructured, structuredPage, legacyHtml]);
 
-  const [fitResult, setFitResult] = useState<TypedFitResult>(() => ({
-    fontScale: 1,
-    fontSizePx: tokens.baseFontPx,
-    lineHeight: 1.5,
-    gapScale: 1,
-    fitsInCard: true,
-    shouldGrowCard: false,
-    measuredHeight: 0,
-  }));
+  const [solved, setSolved] = useState<A4SolvedState>(initialSolved);
+
+  useEffect(() => {
+    setSolved(initialSolved);
+  }, [initialSolved]);
 
   useEffect(() => {
     ensureTypedPageStyles();
+  }, []);
+
+  // Wait for bundled Noto Sans Bengali / fonts to load so measurements match final glyph heights
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return;
+    let active = true;
+    void document.fonts.ready.then(() => {
+      if (active) setFontsTick((t) => t + 1);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -121,7 +149,7 @@ export default function TypedPageSheet({
     if (!el) return;
     const update = () => {
       const w = el.clientWidth;
-      if (w > 0) setCardWidth(w);
+      if (w > 0) setHostWidth(w);
     };
     update();
     if (typeof ResizeObserver !== "undefined") {
@@ -131,149 +159,160 @@ export default function TypedPageSheet({
     }
   }, []);
 
-  // Deterministic fit solver on hidden measurement mirror
+  // Real DOM auto-fit measurement on hidden 794px-wide mirror (skips heavy loop for thumbnails)
   useLayoutEffect(() => {
-    const el = measureRef.current;
-    if (!el) return;
+    if (isThumb || !hasStructured || !structuredPage) return;
+    const mirror = measureHostRef.current;
+    if (!mirror) return;
     ensureTypedPageStyles();
 
-    const result = solveTypedPageFit(layoutWidth, (step) => {
-      el.style.setProperty("--sp-base", `${step.fontSizePx}px`);
-      el.style.setProperty("--sp-lh", String(step.lineHeight));
-      el.style.setProperty("--sp-gap-scale", String(step.gapScale));
-      el.style.setProperty("--sp-page-h", `${tokens.cardMinHeight}px`);
-      el.style.fontSize = `${step.fontSizePx}px`;
-      el.style.lineHeight = String(step.lineHeight);
-      return el.scrollHeight;
-    });
-    setFitResult(result);
-  }, [layoutWidth, tokens.cardMinHeight, structuredRendered?.html, legacyHtml]);
+    const measureHtmlHeight = (html: string, fit: A4FitConfig): number => {
+      mirror.style.setProperty("--a4-body-px", `${fit.bodyPx}px`);
+      mirror.style.setProperty("--a4-lh", String(fit.lineHeight));
+      mirror.style.setProperty("--a4-gap-scale", String(fit.gapScale));
+      mirror.innerHTML = html;
+      return mirror.scrollHeight;
+    };
 
-  // Wide equation measurement & 80% scale / continuation-line break (Section 4.3 item 5)
-  useLayoutEffect(() => {
-    const container = contentRef.current;
-    if (!container || !hasStructured || !structuredPage) return;
+    const steps = buildA4FitSteps(isShortStructuredPage(structuredPage));
 
-    const innerWidth = tokens.innerWidth;
-    const eqBlocks = container.querySelectorAll<HTMLElement>('[data-latex-eq="1"]');
-    const mathBlocks = structuredPage.blocks.filter((b) => b.type === "math");
-
-    eqBlocks.forEach((eqEl, idx) => {
-      const inner = eqEl.querySelector<HTMLElement>(".sp-math-inner");
-      if (!inner) return;
-      inner.style.transform = "";
-      inner.style.width = "";
-      const naturalW = inner.scrollWidth;
-      const decision = computeWideEquationFit(naturalW, innerWidth);
-      if (decision.scale < 1 && !decision.shouldBreak) {
-        inner.style.transform = `scale(${decision.scale})`;
-      } else if (decision.shouldBreak) {
-        const rawLatex = mathBlocks[idx]?.latex || "";
-        const pieces = splitLatexAtTopLevelOperators(rawLatex);
-        if (pieces.length > 1) {
-          inner.innerHTML = pieces
-            .map((part, pIdx) => {
-              const rendered = renderBareLatexToHtml(part, true);
-              const indent = pIdx > 0 ? ' style="padding-left: 1.2em;"' : "";
-              return `<div${indent}>${rendered}</div>`;
-            })
-            .join("");
-          // Re-check width after wrapping and scale gently if still wider
-          const wrappedW = inner.scrollWidth;
-          if (wrappedW > innerWidth) {
-            const s = Math.max(0.8, innerWidth / wrappedW);
-            inner.style.transform = `scale(${s.toFixed(3)})`;
-          }
-        } else {
-          inner.style.transform = `scale(${Math.max(0.75, innerWidth / Math.max(1, naturalW)).toFixed(3)})`;
-        }
+    for (const step of steps) {
+      const rendered = renderStructuredA4InnerHtml({
+        page: structuredPage,
+        includeHeader: true,
+        twoColumnShortItems: step.twoColumnShortItems,
+      });
+      const h = measureHtmlHeight(rendered.html, step);
+      if (h <= A4_INNER_HEIGHT_PX + 1) {
+        setSolved({
+          fit: step,
+          pages: [{ html: rendered.html, index: 0 }],
+        });
+        return;
       }
+    }
+
+    // Still overflows at 11px floor -> paginate cleanly across Page 2+ (zero cut/dropped content!)
+    const floorFit = steps[steps.length - 1];
+    const slices = paginateA4Blocks(
+      structuredPage,
+      (blocksSlice: StructuredBlock[], includeHeader: boolean) => {
+        const rendered = renderStructuredA4InnerHtml({
+          page: structuredPage,
+          blocksSlice,
+          includeHeader,
+          twoColumnShortItems: floorFit.twoColumnShortItems,
+        });
+        return measureHtmlHeight(rendered.html, floorFit);
+      },
+      A4_INNER_HEIGHT_PX
+    );
+
+    setSolved({
+      fit: floorFit,
+      pages: slices.map((slice, idx) => ({
+        index: idx,
+        html: renderStructuredA4InnerHtml({
+          page: structuredPage,
+          blocksSlice: slice.blocks,
+          includeHeader: slice.includeHeader,
+          twoColumnShortItems: floorFit.twoColumnShortItems,
+          questionStartIndex: slice.questionStartIndex,
+        }).html,
+      })),
     });
-  }, [hasStructured, structuredPage, fitResult, tokens.innerWidth]);
+  }, [isThumb, hasStructured, structuredPage, fontsTick]);
 
-  const docLang =
-    structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+  const docLang = structuredPage?.pageLanguage === "bn" || lang === "bn" ? "bn" : "en";
+  const scale = Math.max(0.12, Math.min(1.5, hostWidth / A4_WIDTH_PX));
+  const sheetCssVars = {
+    "--a4-body-px": `${solved.fit.bodyPx}px`,
+    "--a4-lh": String(solved.fit.lineHeight),
+    "--a4-gap-scale": String(solved.fit.gapScale),
+  } as CSSProperties;
 
-  const docCssVars = {
-    "--sp-base": `${fitResult.fontSizePx}px`,
-    "--sp-lh": String(fitResult.lineHeight),
-    "--sp-lh-bn": String(Number((fitResult.lineHeight + 0.15).toFixed(3))),
-    "--sp-gap-scale": String(fitResult.gapScale),
-    "--sp-page-h": `${tokens.cardMinHeight}px`,
-  } as React.CSSProperties;
-
-  const htmlToRender = hasStructured ? structuredRendered?.html || "" : legacyHtml;
-
-  const measureBox = (
-    <div
-      aria-hidden="true"
-      style={{
-        position: "fixed",
-        left: "-99999px",
-        top: 0,
-        width: `${tokens.innerWidth}px`,
-        visibility: "hidden",
-        pointerEvents: "none",
-      }}
-    >
-      <div
-        ref={measureRef}
-        data-lang={docLang}
-        className={hasStructured ? "sp-doc" : "tp-a4-content"}
-        dangerouslySetInnerHTML={{ __html: htmlToRender }}
-      />
-    </div>
-  );
-
+  // Compact top preview of Page 1 for document cards (Task G)
   if (isThumb) {
-    const thumbScale = cardWidth / THUMB_REFERENCE_WIDTH;
+    const firstHtml = solved.pages[0]?.html || "";
     return (
       <div
         ref={hostRef}
         className="relative w-full h-full bg-white overflow-hidden pointer-events-none select-none"
       >
-        {measureBox}
         <div
+          className={hasStructured ? "a4-sheet" : "a4-sheet tp-a4-content"}
+          data-lang={docLang}
           style={{
-            width: `${THUMB_REFERENCE_WIDTH}px`,
-            minHeight: `${tokens.cardMinHeight}px`,
-            padding: `${tokens.marginY}px ${tokens.marginX}px`,
-            transform: `scale(${thumbScale})`,
+            ...sheetCssVars,
+            transform: `scale(${scale})`,
             transformOrigin: "top left",
-            background: "#FFFFFF",
           }}
-        >
-          <div
-            data-lang={docLang}
-            className={hasStructured ? "sp-doc" : "tp-a4-content"}
-            style={docCssVars}
-            dangerouslySetInnerHTML={{ __html: htmlToRender }}
-          />
-        </div>
+          dangerouslySetInnerHTML={{ __html: firstHtml }}
+        />
       </div>
     );
   }
 
+  const scaledPageHeight = Math.ceil(A4_HEIGHT_PX * scale);
+  const totalPages = solved.pages.length;
+
   return (
-    <div ref={hostRef} className="w-full flex flex-col items-center select-text">
-      {measureBox}
-      <div
-        className="relative w-full rounded-xl border border-[var(--border)] bg-white shadow-sm"
-        style={{
-          minHeight: `${Math.round(tokens.cardMinHeight)}px`,
-          padding: `${Math.round(tokens.marginY)}px ${Math.round(tokens.marginX)}px`,
-          // NEVER clip and NEVER scroll inside the card when content grows past A4 height
-          overflow: "visible",
-        }}
-      >
+    <div ref={hostRef} className="w-full flex flex-col items-center gap-4 select-text">
+      {/* Offscreen 714px-wide measurement mirror matching exact A4 inner box */}
+      {hasStructured && (
         <div
-          ref={contentRef}
-          data-lang={docLang}
-          className={hasStructured ? "sp-doc" : "tp-a4-content"}
-          style={docCssVars}
-          dangerouslySetInnerHTML={{ __html: htmlToRender }}
-        />
-      </div>
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: "-99999px",
+            top: 0,
+            width: `${A4_INNER_WIDTH_PX}px`,
+            visibility: "hidden",
+            pointerEvents: "none",
+          }}
+        >
+          <div
+            ref={measureHostRef}
+            data-lang={docLang}
+            className="a4-sheet"
+            style={{
+              width: `${A4_INNER_WIDTH_PX}px`,
+              height: "auto",
+              minHeight: 0,
+              padding: 0,
+              overflow: "visible",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Render fixed 794 x 1123 px A4 page(s), scaled cleanly as a whole to container width */}
+      {solved.pages.map((p) => (
+        <div
+          key={p.index}
+          className="relative w-full rounded-lg border border-[var(--border)] bg-white shadow-sm overflow-hidden"
+          style={{
+            height: `${scaledPageHeight}px`,
+          }}
+        >
+          <div
+            className={hasStructured ? "a4-sheet" : "a4-sheet tp-a4-content"}
+            data-lang={docLang}
+            style={{
+              ...sheetCssVars,
+              transform: `scale(${scale})`,
+              transformOrigin: "top left",
+            }}
+          >
+            <div dangerouslySetInnerHTML={{ __html: p.html }} />
+            {totalPages > 1 && (
+              <div className="a4-page-footer">
+                {p.index + 1} / {totalPages}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

@@ -36,12 +36,14 @@ export interface StudyNoteRecord {
 
 export type StructuredBlockType =
   | "title"
+  | "subtitle"
   | "heading"
   | "subheading"
   | "paragraph"
   | "listItem"
   | "numbered"
   | "bullet"
+  | "question"
   | "definition"
   | "keyPoint"
   | "math"
@@ -55,6 +57,17 @@ export type StructuredBlockType =
   | "figure"
   | "diagram"
   | "crop";
+
+export interface StructuredQuestionOption {
+  /** Option label such as "a", "b", "c", "d" or "ক", "খ", "গ", "ঘ". */
+  label: string;
+  /** Inline runs for the option body (supports Bangla + inline math). */
+  runs?: StructuredRun[];
+  /** Optional plain text fallback when runs are absent. */
+  text?: string;
+  /** True ONLY when the source explicitly marks/ticks/bolds/highlights this option as the answer. */
+  isAnswer?: boolean;
+}
 
 export type StructuredAlignment = "left" | "center" | "right";
 export type StructuredSpacing = "small" | "medium" | "large";
@@ -108,7 +121,15 @@ export interface StructuredBlock {
   spacingAfter?: StructuredSpacing;
   /** Exact label as written: "Q1)", "(a)", "1.", circled number, etc. */
   label?: string;
-  /** Inline runs in reading order (heading, paragraph, listItem, note, callout). */
+  /** Question number printed ONCE (question block only, e.g. "1" or "৩১"). */
+  number?: string;
+  /** Source / board tag shown quietly after question stem (e.g. "[ঢা.বো.'২৬]"). */
+  sourceTag?: string;
+  /** Structured MCQ options (question block only, rendered in 2x2 grid or 1-col if long). */
+  options?: StructuredQuestionOption[];
+  /** Answer label ONLY if explicitly printed/marked on source (e.g. "a" or "d"). Never invented. */
+  answer?: string;
+  /** Inline runs in reading order (heading, paragraph, listItem, question, note, callout). */
   runs?: StructuredRun[];
   /** Bare LaTeX without delimiters (math block only). */
   latex?: string;
@@ -134,6 +155,10 @@ export interface StructuredBlock {
 
 export interface StructuredPage {
   pageLanguage: "bn" | "en" | "mixed";
+  /** Optional top-level page title laid out by the fixed A4 template. */
+  title?: string;
+  /** Optional top-level page subtitle laid out by the fixed A4 template. */
+  subtitle?: string;
   blocks: StructuredBlock[];
 }
 
