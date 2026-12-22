@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, FileDown, Loader2, Printer, X } from "lucide-react";
+import { Check, FileDown, Printer, X } from "lucide-react";
+import Spinner from "../../components/ui/Spinner";
 import { isNativePlatform } from "../../lib/backendUrl";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { FocentiaNative } from "../../plugins/focentia-native";
@@ -406,7 +407,7 @@ export default function PrintNoteSheet({
             className="w-full h-11 rounded-xl text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-45 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             {busyAction === "print" ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner size={20} tone="current" />
             ) : (
               <Printer className="w-4 h-4" />
             )}
@@ -420,7 +421,7 @@ export default function PrintNoteSheet({
             className="w-full h-10 rounded-xl text-xs font-semibold text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] disabled:opacity-45 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
             {busyAction === "save_pdf" ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Spinner size={20} />
             ) : (
               <FileDown className="w-3.5 h-3.5" />
             )}

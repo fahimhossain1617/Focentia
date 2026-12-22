@@ -3,6 +3,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { toBanglaDigits } from "../../lib/performance/dateRanges";
+import Spinner from "./Spinner";
 import styles from "./multi-file-loading.module.css";
 
 export interface MultiFileLoadingOverlayProps {
@@ -47,7 +48,7 @@ export default function MultiFileLoadingOverlay({
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <div className={styles.ring} aria-hidden="true" />
+      <Spinner size={48} label={resolvedLabel} />
       <p className={styles.label}>{resolvedLabel}</p>
     </div>,
     document.body

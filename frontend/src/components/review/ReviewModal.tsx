@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { X, Star, Loader2 } from "lucide-react";
+import { X, Star } from "lucide-react";
+import Spinner from "@/components/ui/Spinner";
 import { useAppContext } from "../../context/AppContext";
 import styles from "./review-modal.module.css";
 
@@ -194,7 +195,7 @@ export function ReviewModal({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 size={16} className="animate-spin" />
+                  <Spinner size={18} tone="current" />
                   <span>{isBn ? "জমা হচ্ছে..." : "Submitting..."}</span>
                 </>
               ) : (

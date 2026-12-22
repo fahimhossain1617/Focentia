@@ -7,6 +7,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import FocusForgeTimePicker from "@/components/ui/FocusForgeTimePicker";
 import { AppPickerSheet } from "./AppPickerSheet";
 import { BlockerSheet } from "./BlockerSheet";
+import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import {
   formatNumberByLang,
   formatSchedulePreview,
@@ -51,6 +52,7 @@ export function ScheduleSheet({
   const [useFocusApps, setUseFocusApps] = useState(true);
   const [customApps, setCustomApps] = useState<string[]>([]);
   const [showCustomPicker, setShowCustomPicker] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [dayError, setDayError] = useState(false);
 
   useEffect(() => {
@@ -118,10 +120,7 @@ export function ScheduleSheet({
             {initialSchedule && onDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  onDelete(initialSchedule.id);
-                  onClose();
-                }}
+                onClick={() => setShowDeleteConfirm(true)}
                 aria-label={S.scheduleDelete}
                 className={`${styles.focusRing} min-h-[48px] px-4 rounded-xl border border-[var(--danger)]/40 text-[var(--danger)] hover:bg-[var(--danger)]/10 text-sm font-semibold flex items-center gap-1.5 cursor-pointer`}
               >
@@ -272,6 +271,26 @@ export function ScheduleSheet({
         title={S.schedulePickCustomApps}
         focusApps={customApps}
         onSaveFocusApps={(pkgs) => setCustomApps(pkgs)}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={() => {
+          setShowDeleteConfirm(false);
+          if (initialSchedule && onDelete) {
+            onDelete(initialSchedule.id);
+            onClose();
+          }
+        }}
+        title={bLang === "bn" ? "শিডিউল মুছবেন?" : "Delete Schedule?"}
+        message={
+          bLang === "bn"
+            ? `"${initialSchedule?.name || S.scheduleDelete}" স্থায়ীভাবে মুছে যাবে।`
+            : `Are you sure you want to delete "${initialSchedule?.name || "this schedule"}"?`
+        }
+        confirmLabel={S.scheduleDelete}
+        cancelLabel={bLang === "bn" ? "বাতিল" : "Cancel"}
       />
     </>
   );

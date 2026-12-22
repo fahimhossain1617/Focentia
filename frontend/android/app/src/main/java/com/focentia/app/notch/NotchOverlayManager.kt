@@ -3336,9 +3336,9 @@ class NotchOverlayManager(
             lastSessionMilestoneFiredMin = 0
         }
 
-        // 3. Enqueue Temporary Usage Chip, Break Milestones, Daily Total, Long Use, Water, or Idle Tips
-        if (!showTimer && !isBlockVisible && isScreenInteractive) {
-            // 3a. Temporary Usage Chip (6s on enter, 12s re-entry debounce, 10m periodic re-show)
+        // 3. Enqueue Temporary Usage Chip, Reopen Banner, Break Milestones, Daily Total, Long Use, Water, or Idle Tips
+        if (!isBlockVisible && isScreenInteractive) {
+            // 3a. Temporary Usage Chip (5-12s on enter, 12s re-entry debounce, periodic re-show)
             val chipTrigger = usageChipController.onTick(
                 nowMs = now,
                 activePlatform = activePlat,
@@ -3347,17 +3347,42 @@ class NotchOverlayManager(
                 isBn = isBn,
             )
             if (chipTrigger != null) {
-                enqueueCentralMessage(
-                    id = "usage_chip_${chipTrigger.platform}_${chipTrigger.reason.name}_$now",
-                    message = chipTrigger.badgeText,
-                    mood = chipTrigger.mood,
-                    durationMs = chipTrigger.displayDurationMs,
-                    nowWallMs = now,
-                    priority = NotchMessageQueue.Priority.NORMAL,
-                    category = NotchMessageQueue.Category.USAGE_CHIP,
-                    requiredContextTag = chipTrigger.contextTag,
-                    isWater = false,
-                )
+                if (chipTrigger.reason == NotchUsageChipController.ChipTrigger.Reason.APP_ENTER &&
+                    liveSocial.activePlatformOpensToday >= 2
+                ) {
+                    val reopenEval = NotchSocialMoodEngine.formatOpenBanner(
+                        platform = chipTrigger.platform,
+                        openCountToday = liveSocial.activePlatformOpensToday,
+                        platformTodayMinutes = platTodayMin,
+                        todayTotalOpens = liveSocial.totalOpensToday,
+                        isBn = isBn,
+                        prevState = socialMoodState,
+                    )
+                    socialMoodState = reopenEval.nextState
+                    enqueueCentralMessage(
+                        id = "reopen_${chipTrigger.platform}_${liveSocial.activePlatformOpensToday}",
+                        message = reopenEval.message ?: chipTrigger.badgeText,
+                        mood = chipTrigger.mood,
+                        durationMs = chipTrigger.displayDurationMs,
+                        nowWallMs = now,
+                        priority = NotchMessageQueue.Priority.NORMAL,
+                        category = NotchMessageQueue.Category.USAGE_CHIP,
+                        requiredContextTag = chipTrigger.contextTag,
+                        isWater = false,
+                    )
+                } else {
+                    enqueueCentralMessage(
+                        id = "usage_chip_${chipTrigger.platform}_${chipTrigger.reason.name}_$now",
+                        message = chipTrigger.badgeText,
+                        mood = chipTrigger.mood,
+                        durationMs = chipTrigger.displayDurationMs,
+                        nowWallMs = now,
+                        priority = NotchMessageQueue.Priority.NORMAL,
+                        category = NotchMessageQueue.Category.USAGE_CHIP,
+                        requiredContextTag = chipTrigger.contextTag,
+                        isWater = false,
+                    )
+                }
             }
 
             // 3b. Continuous session break milestones & daily total social milestones
@@ -3429,7 +3454,7 @@ class NotchOverlayManager(
             val longUseMsg = greetingTracker.onScreenOnTick(
                 nowWallMs = now,
                 isBn = isBn,
-                isFocusOrTimerActive = showTimer,
+                isFocusOrTimerActive = showTimer && isFocusMode,
                 isBlockScreenVisible = isBlockVisible,
                 activeSocialPlatform = activePlat,
             )
@@ -3453,7 +3478,7 @@ class NotchOverlayManager(
                     screenOnAccumMs = waterScreenOnAccumMs,
                     nowWallMs = now,
                     lastAnyMessageWallMs = messageQueue.lastMessageShownAtMs(),
-                    isFocusOrTimerActive = showTimer,
+                    isFocusOrTimerActive = showTimer && isFocusMode,
                     isBlockScreenVisible = isBlockVisible,
                     isScreenOn = isScreenInteractive,
                     waterEnabled = socialSettings.waterReminderEnabled,
@@ -3531,29 +3556,28 @@ class NotchOverlayManager(
 
         val isSideMode = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
 
-        // Collapsed text: critical alert -> running focus/timer -> queued message/chip -> EMPTY
-        // In Top Notch: shown on the RIGHT side of the camera cutout.
-        // In Side Ball: ball stretches lengthwise away from its edge into a rounded pill.
-        val nextRightText = when {
-            isDraggingSide -> ""
-            isCriticalAlert -> activeDisplay?.item?.text
-            showTimer -> {
-                val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
-                NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
-            }
-            hasActiveMessage -> activeDisplay?.item?.text
-            else -> ""
-        } ?: ""
-
-        val hasTextNow = nextRightText.isNotEmpty()
-        if (hasTextNow != lastPillHadText) {
-            lastPillHadText = hasTextNow
-            updatePillTextPresence(cfg, hasTextNow)
+        // Collapsed text: critical alert -> queued message/chip -> running focus/timer -> EMPTY
+        // IMPORTANT: assign rightText.text BEFORE calling updatePillTextPresence() so
+        // applyThemeAndPillSize() sees non-empty text and expands the Side Pill instead of
+        // locking it to a collapsed circular ball.
+        val formattedTimer = if (showTimer) {
+            val timeMs = if (timerSnap.isCountdown) timerSnap.remainingMs else timerSnap.elapsedMs
+            NotchTimerMath.formatCompactTime(timeMs, roundUpSeconds = timerSnap.isCountdown, isBn = isBn)
+        } else {
+            ""
         }
+        val nextRightText = NotchSocialMoodEngine.resolveCollapsedOverlayText(
+            isDraggingSide = isDraggingSide,
+            isCriticalAlert = isCriticalAlert,
+            activeMessageText = activeDisplay?.item?.text,
+            showTimer = showTimer,
+            timerText = formattedTimer,
+        )
 
-        if (rightText.text?.toString() != nextRightText) {
+        val textChanged = rightText.text?.toString() != nextRightText
+        if (textChanged) {
             rightText.text = nextRightText
-            if (hasTextNow && hasActiveMessage && !NotchGloryView.areSystemAnimationsDisabled(context)) {
+            if (nextRightText.isNotEmpty() && hasActiveMessage && !NotchGloryView.areSystemAnimationsDisabled(context)) {
                 rightText.animate().cancel()
                 rightText.alpha = 0f
                 rightText.animate()
@@ -3564,19 +3588,25 @@ class NotchOverlayManager(
             }
         }
 
-        // Resolve Glory mood:
-        // Social usage mood (CARING / CUTE_ANGRY / FIRM_ANGRY) ONLY lasts while the usage chip or
-        // message is shown (`hasActiveMessage`), then smoothly reverts to normal idle/sleepy face!
+        val hasTextNow = nextRightText.isNotEmpty()
+        if (hasTextNow != lastPillHadText) {
+            lastPillHadText = hasTextNow
+            updatePillTextPresence(cfg, hasTextNow)
+        }
+
+        // Centralized Glory face reaction mapping (reverts softly to Focus/Sleepy/Idle when message ends)
         val hasOverdue = tasks.any { NotchTimerMath.isTaskOverdue(it, now) }
         val isRecentComplete = (now - store.getLastTaskCompletionBounceMs()) in 0L..3500L
-        val nextMood = when {
-            isCriticalAlert || isRecentComplete -> NotchGloryMood.TASK_COMPLETED
-            showTimer && isFocusMode -> NotchGloryMood.FOCUS
-            hasActiveMessage && activeDisplay != null -> activeDisplay.item.mood
-            NotchTimerMath.isLateNight(now) -> NotchGloryMood.SLEEPY
-            hasOverdue -> NotchGloryMood.OVERDUE
-            else -> NotchGloryMood.IDLE
-        }
+        val nextMood = NotchSocialMoodEngine.resolveDisplayMood(
+            isCriticalAlert = isCriticalAlert,
+            isRecentComplete = isRecentComplete,
+            activeCategory = activeDisplay?.item?.category,
+            activeMessageMood = activeDisplay?.item?.mood,
+            showTimer = showTimer,
+            isFocusMode = isFocusMode,
+            isLateNight = NotchTimerMath.isLateNight(now),
+            hasOverdue = hasOverdue,
+        )
         glory.setMood(nextMood)
 
         // Side Ball fixed 10-second silent idle auto-fade (Section 6.2)

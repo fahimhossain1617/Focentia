@@ -156,9 +156,17 @@ export function NotchSyncController() {
           action.durationMinutes > 0
             ? action.durationMinutes
             : Math.round((action.elapsedSeconds / 60) * 100) / 100;
+        const existingAppSession = action.sessionId
+          ? (sessionsRef.current || []).find((s) => String(s.id) === String(action.sessionId))
+          : undefined;
+
         if (mappedId) {
           endFocusSession(mappedId, durationMins, true, action.elapsedSeconds);
           if (action.sessionId) nativeSessionMapRef.current.delete(action.sessionId);
+        } else if (existingAppSession) {
+          if (!existingAppSession.completed) {
+            endFocusSession(existingAppSession.id, durationMins, true, action.elapsedSeconds);
+          }
         } else if (action.elapsedSeconds >= 10) {
           const sid = startFocusSession(
             action.taskTitle || (state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session"),

@@ -221,8 +221,8 @@ export default function DiaryTopicView({
             {/* Text Content in Read Mode */}
             {continuousEntry.content && continuousEntry.content.trim() ? (
               <div
-                className="w-full whitespace-pre-wrap break-words diary-lined-textarea font-sans select-text text-[15px] sm:text-base leading-[32px]"
-                style={{ minHeight: "240px", color: "var(--text)" }}
+                className="w-full whitespace-pre-wrap break-words diary-ruled-surface diary-lined-textarea diary-font-clean select-text"
+                style={{ minHeight: "270px", color: "var(--text)" }}
               >
                 {continuousEntry.content}
               </div>

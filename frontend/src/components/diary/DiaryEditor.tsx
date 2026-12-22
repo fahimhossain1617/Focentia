@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { DiaryEntry, DiaryImage } from "../../types";
 import { useTranslation } from "../../hooks/useTranslation";
 import DiaryVoiceInput from "./DiaryVoiceInput";
-import { Check, Loader2, Eraser, ImagePlus, Trash2 } from "lucide-react";
+import { Check, Eraser, ImagePlus, Trash2 } from "lucide-react";
+import Spinner from "../ui/Spinner";
 import { storageService } from "../../services/storageService";
 import { supabase } from "../../lib/supabaseClient";
 
@@ -224,7 +225,7 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
             aria-label="Add Image"
           >
             {isUploadingImage ? (
-              <Loader2 size={15} className="animate-spin text-[var(--secondary)]" />
+              <Spinner size={18} />
             ) : (
               <ImagePlus size={15} />
             )}
@@ -397,10 +398,10 @@ export default function DiaryEditor({ entry, onSave, lang }: DiaryEditorProps) {
         )}
 
         {/* CSS Grid Auto-Sizing Notebook Surface (Zero jumping, instantaneous smooth grow/shrink) */}
-        <div className="grid w-full relative">
+        <div className="grid w-full relative diary-ruled-surface mb-6">
           {/* Invisible shadow element matching exact font and line-breaks to control grid height */}
           <div
-            className={`invisible col-start-1 row-start-1 w-full min-h-[260px] pb-4 whitespace-pre-wrap break-words pointer-events-none select-none diary-lined-textarea ${fontClass}`}
+            className={`invisible col-start-1 row-start-1 w-full min-h-[270px] whitespace-pre-wrap break-words pointer-events-none select-none diary-lined-textarea ${fontClass}`}
             aria-hidden="true"
           >
             {content + "\n"}

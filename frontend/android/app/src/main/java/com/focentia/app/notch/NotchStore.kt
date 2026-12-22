@@ -103,6 +103,25 @@ class NotchStore @JvmOverloads constructor(
         val snap = NotchTimerMath.compute(parsed, nowWallMs)
         if (parsed.mode == NotchFocusState.MODE_FOCUS || parsed.mode == NotchFocusState.MODE_BREAK) {
             if (snap.completedNow) {
+                if (parsed.mode == NotchFocusState.MODE_FOCUS) {
+                    val elapsedSec = (parsed.durationMs.coerceAtLeast(1000L) / 1000L)
+                    val durMins = (elapsedSec / 60L).toInt().coerceAtLeast(1)
+                    val stableKey = parsed.sessionId.ifBlank { parsed.startedAtWallMs.toString() }
+                    val lastDoneKey = prefs.getString(KEY_LAST_DONE_SESSION_KEY, "") ?: ""
+                    if (elapsedSec >= 10L && lastDoneKey != stableKey) {
+                        enqueueAction(
+                            NotchActionItem(
+                                actionId = "focus_done_$stableKey",
+                                type = "focus_done",
+                                taskTitle = parsed.taskTitle,
+                                sessionId = parsed.sessionId,
+                                elapsedSeconds = elapsedSec,
+                                durationMinutes = durMins,
+                                clientTsMs = parsed.endsAtWallMs.takeIf { it > 0L } ?: nowWallMs,
+                            )
+                        )
+                    }
+                }
                 val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = nowWallMs)
                 saveFocusStateInternal(idle, syncToBlocker = true)
                 return idle
@@ -194,7 +213,20 @@ class NotchStore @JvmOverloads constructor(
 
     @Synchronized
     fun enqueueAction(action: NotchActionItem) {
+        if (action.type == "focus_done") {
+            val doneKey = action.sessionId.ifBlank { action.actionId }
+            val lastDoneKey = prefs.getString(KEY_LAST_DONE_SESSION_KEY, "") ?: ""
+            if (doneKey.isNotBlank() && lastDoneKey == doneKey) {
+                return
+            }
+            if (doneKey.isNotBlank()) {
+                prefs.edit().putString(KEY_LAST_DONE_SESSION_KEY, doneKey).commit()
+            }
+        }
         val current = loadPendingActionsLocked()
+        if (action.type == "focus_done" && action.sessionId.isNotBlank() && current.any { it.type == "focus_done" && it.sessionId == action.sessionId }) {
+            return
+        }
         val updated = NotchActionQueueEngine.enqueue(current, action)
         savePendingActionsLocked(updated)
         NotchEventBridge.notifyActionQueued(action)
@@ -257,6 +289,7 @@ class NotchStore @JvmOverloads constructor(
             .remove(KEY_HISTORY_DATE)
             .remove(KEY_ACTIONS_ENC)
             .remove(KEY_LAST_COMPLETION_CELEBRATION_MS)
+            .remove(KEY_LAST_DONE_SESSION_KEY)
             .putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(idle).toString())
             .commit()
         syncBlockerFocus(idle)
@@ -424,5 +457,6 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_HISTORY_DATE = "notch_history_date"
         private const val KEY_GREETING_STATE_JSON = "notch_greeting_state_json"
         private const val KEY_SIDE_TEXT_STATE_JSON = "notch_side_text_state_json"
+        private const val KEY_LAST_DONE_SESSION_KEY = "notch_last_done_session_key"
     }
 }

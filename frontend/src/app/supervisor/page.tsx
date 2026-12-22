@@ -5,6 +5,7 @@ import { fetchBackend } from "@/lib/apiClient";
 import { useAuth } from "@/context/AuthContext";
 import { useAppContext } from "@/context/AppContext";
 import GlassSearch from "@/components/ui/GlassSearch";
+import Spinner from "@/components/ui/Spinner";
 
 import { 
   Shield, 
@@ -358,7 +359,7 @@ export default function SupervisorPortal() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[var(--background)] text-[var(--text)]">
         <div className="flex items-center gap-3">
-          <RefreshCw className="w-6 h-6 animate-spin text-[var(--secondary-ink)]" />
+          <Spinner size={24} />
           <span>Verifying supervisor authorization...</span>
         </div>
       </div>
@@ -460,7 +461,7 @@ export default function SupervisorPortal() {
             disabled={loadingTickets || loadingUsers || loadingReviews}
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-xs font-medium hover:opacity-80 transition disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingTickets || loadingUsers || loadingReviews ? "animate-spin text-[var(--secondary-ink)]" : ""}`} />
+            {loadingTickets || loadingUsers || loadingReviews ? <Spinner size={14} /> : <RefreshCw className="w-3.5 h-3.5" />}
             Refresh
           </button>
           <div className="flex items-center gap-2 text-xs text-[var(--text-muted)] pl-2 border-l border-[var(--border)]">
@@ -561,7 +562,7 @@ export default function SupervisorPortal() {
             <div className="flex-1 overflow-y-auto divide-y divide-[var(--border)]">
               {loadingTickets ? (
                 <div className="p-8 text-center text-xs text-[var(--text-muted)]">
-                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[var(--secondary-ink)]" />
+                  <Spinner size={20} className="mx-auto mb-2" />
                   Loading tickets...
                 </div>
               ) : tickets.length === 0 ? (
@@ -717,7 +718,7 @@ export default function SupervisorPortal() {
 
                   {loadingReplies ? (
                     <div className="py-8 text-center text-xs text-[var(--text-muted)]">
-                      <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-2 text-[var(--secondary-ink)]" />
+                      <Spinner size={18} className="mx-auto mb-2" />
                       Loading thread...
                     </div>
                   ) : replies.length === 0 ? (
@@ -814,7 +815,7 @@ export default function SupervisorPortal() {
 
           {loadingUsers ? (
             <div className="py-20 text-center text-xs text-[var(--text-muted)]">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--secondary-ink)]" />
+              <Spinner size={24} className="mx-auto mb-2" />
               Loading user profiles from database...
             </div>
           ) : filteredUsers.length === 0 ? (
@@ -941,7 +942,7 @@ export default function SupervisorPortal() {
 
           {loadingReviews ? (
             <div className="py-20 text-center text-xs text-[var(--text-muted)]">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[var(--secondary-ink)]" />
+              <Spinner size={24} className="mx-auto mb-2" />
               Loading reviews from database...
             </div>
           ) : filteredReviews.length === 0 ? (

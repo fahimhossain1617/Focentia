@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 
+export interface FocusTimingMeta {
+  endAtMs: number;
+  durationMs: number;
+  pausedProgress: number;
+}
+
 interface UseFocusTimerOptions {
   onWorkComplete?: () => void;
   onBreakComplete?: () => void;
@@ -14,9 +20,12 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   const [isWork, setIsWork] = useState(true);
   const [workMinutes, setWorkMinutes] = useState(0);
   const [breakMinutes, setBreakMinutes] = useState(5);
+  const [timingMeta, setTimingMeta] = useState<FocusTimingMeta | null>(null);
 
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const targetEndTimeRef = useRef<number>(0);
+  const durationMsRef = useRef<number>(0);
+  const remainingMsOnPauseRef = useRef<number>(0);
   const hasCompletedRef = useRef<boolean>(false);
   const isWorkRef = useRef<boolean>(true);
   const optionsRef = useRef(options);
@@ -88,31 +97,64 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     if (isRunning) return;
 
     let currentSec = remaining;
+    let totalDurationMs = durationMsRef.current;
+    let remainingMs = remainingMsOnPauseRef.current;
+
     if (typeof overrideMinutes === 'number' && overrideMinutes > 0) {
       setWorkMinutes(overrideMinutes);
       currentSec = overrideMinutes * 60;
       setRemaining(currentSec);
       setTotal(currentSec);
+      totalDurationMs = currentSec * 1000;
+      remainingMs = totalDurationMs;
     } else if (currentSec <= 0) {
       const mins = isWorkRef.current ? (workMinutes || 25) : (breakMinutes || 5);
       currentSec = mins * 60;
       setRemaining(currentSec);
       setTotal(currentSec);
+      totalDurationMs = currentSec * 1000;
+      remainingMs = totalDurationMs;
+    } else {
+      if (totalDurationMs <= 0) {
+        totalDurationMs = (total > 0 ? total : currentSec) * 1000;
+      }
+      if (remainingMs <= 0) {
+        remainingMs = currentSec * 1000;
+      }
     }
 
-    targetEndTimeRef.current = Date.now() + currentSec * 1000;
+    durationMsRef.current = totalDurationMs;
+    remainingMsOnPauseRef.current = 0;
+    const endAtMs = Date.now() + remainingMs;
+    targetEndTimeRef.current = endAtMs;
     hasCompletedRef.current = false;
+    setTimingMeta({
+      endAtMs,
+      durationMs: totalDurationMs,
+      pausedProgress: 0,
+    });
     setIsRunning(true);
 
     clearTimer();
     intervalRef.current = setInterval(tick, 250);
-  }, [isRunning, remaining, workMinutes, breakMinutes, tick, clearTimer]);
+  }, [isRunning, remaining, total, workMinutes, breakMinutes, tick, clearTimer]);
 
   const pause = useCallback(() => {
+    let pausedProgress = 0;
     if (isRunning && targetEndTimeRef.current > 0) {
-      const remainingSec = Math.max(0, Math.ceil((targetEndTimeRef.current - Date.now()) / 1000));
+      const remMs = Math.max(0, targetEndTimeRef.current - Date.now());
+      remainingMsOnPauseRef.current = remMs;
+      const remainingSec = Math.max(0, Math.ceil(remMs / 1000));
       setRemaining(remainingSec);
+      if (durationMsRef.current > 0) {
+        pausedProgress = Math.min(1, Math.max(0, 1 - remMs / durationMsRef.current));
+      }
     }
+    setTimingMeta({
+      endAtMs: 0,
+      durationMs: durationMsRef.current,
+      pausedProgress,
+    });
     clearTimer();
     setIsRunning(false);
   }, [isRunning, clearTimer]);
@@ -122,6 +164,10 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     setIsRunning(false);
     hasCompletedRef.current = false;
     const secs = workMinutes * 60;
+    durationMsRef.current = secs * 1000;
+    remainingMsOnPauseRef.current = 0;
+    targetEndTimeRef.current = 0;
+    setTimingMeta(null);
     setRemaining(secs);
     setTotal(secs);
     setIsWork(true);
@@ -131,13 +177,18 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   const startBreak = useCallback((minutes: number) => {
     clearTimer();
     const secs = minutes * 60;
+    const durMs = secs * 1000;
     setBreakMinutes(minutes);
     setIsWork(false);
     isWorkRef.current = false;
     setTotal(secs);
     setRemaining(secs);
+    durationMsRef.current = durMs;
+    remainingMsOnPauseRef.current = 0;
     hasCompletedRef.current = false;
-    targetEndTimeRef.current = Date.now() + secs * 1000;
+    const endAtMs = Date.now() + durMs;
+    targetEndTimeRef.current = endAtMs;
+    setTimingMeta({ endAtMs, durationMs: durMs, pausedProgress: 0 });
     setIsRunning(true);
 
     intervalRef.current = setInterval(tick, 250);
@@ -148,6 +199,9 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     setIsRunning(false);
     hasCompletedRef.current = false;
     const secs = minutes * 60;
+    durationMsRef.current = secs * 1000;
+    remainingMsOnPauseRef.current = 0;
+    setTimingMeta(null);
     setBreakMinutes(minutes);
     setRemaining(secs);
     setTotal(secs);
@@ -160,6 +214,9 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     setIsRunning(false);
     hasCompletedRef.current = false;
     const secs = workMinutes * 60;
+    durationMsRef.current = secs * 1000;
+    remainingMsOnPauseRef.current = 0;
+    setTimingMeta(null);
     setRemaining(secs);
     setTotal(secs);
     setIsWork(true);
@@ -170,6 +227,9 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     clearTimer();
     setIsRunning(false);
     hasCompletedRef.current = false;
+    durationMsRef.current = 0;
+    remainingMsOnPauseRef.current = 0;
+    setTimingMeta(null);
     setIsWork(true);
     isWorkRef.current = true;
     setRemaining(0);
@@ -182,6 +242,10 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     hasCompletedRef.current = false;
     setWorkMinutes(minutes);
     const secs = minutes * 60;
+    durationMsRef.current = secs * 1000;
+    remainingMsOnPauseRef.current = 0;
+    targetEndTimeRef.current = 0;
+    setTimingMeta(null);
     setRemaining(secs);
     setTotal(secs);
     setIsWork(true);
@@ -189,31 +253,59 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
   }, [clearTimer]);
 
   const resumeFromEpoch = useCallback(
-    (endsAtEpochMs: number, startedAtEpochMs?: number | null): boolean => {
+    (endsAtEpochMs: number, startedAtEpochMs?: number | null, isWorkMode: boolean = true): boolean => {
       const now = Date.now();
       const remainingMs = endsAtEpochMs - now;
       if (!Number.isFinite(endsAtEpochMs) || remainingMs <= 0) {
         return false;
       }
-      const remainingSec = Math.max(1, Math.ceil(remainingMs / 1000));
-      const totalSec =
+      const totalMs =
         startedAtEpochMs && startedAtEpochMs < endsAtEpochMs
-          ? Math.max(remainingSec, Math.round((endsAtEpochMs - startedAtEpochMs) / 1000))
-          : remainingSec;
+          ? endsAtEpochMs - startedAtEpochMs
+          : remainingMs;
+      const remainingSec = Math.max(1, Math.ceil(remainingMs / 1000));
+      const totalSec = Math.max(remainingSec, Math.round(totalMs / 1000));
 
       clearTimer();
       setWorkMinutes(Math.max(1, Math.round(totalSec / 60)));
       setTotal(totalSec);
       setRemaining(remainingSec);
-      setIsWork(true);
-      isWorkRef.current = true;
+      durationMsRef.current = totalMs;
+      remainingMsOnPauseRef.current = 0;
+      setIsWork(isWorkMode);
+      isWorkRef.current = isWorkMode;
       targetEndTimeRef.current = endsAtEpochMs;
       hasCompletedRef.current = false;
+      setTimingMeta({ endAtMs: endsAtEpochMs, durationMs: totalMs, pausedProgress: 0 });
       setIsRunning(true);
       intervalRef.current = setInterval(tick, 250);
       return true;
     },
     [clearTimer, tick]
+  );
+
+  const restorePaused = useCallback(
+    (remainingMs: number, totalDurationMs: number, isWorkMode: boolean = true): void => {
+      const safeTotalMs = Math.max(1000, totalDurationMs);
+      const safeRemainingMs = Math.max(1000, Math.min(safeTotalMs, remainingMs));
+      const totalSec = Math.max(1, Math.round(safeTotalMs / 1000));
+      const remainingSec = Math.max(1, Math.ceil(safeRemainingMs / 1000));
+      const pausedProgress = Math.min(1, Math.max(0, 1 - safeRemainingMs / safeTotalMs));
+
+      clearTimer();
+      setWorkMinutes(Math.max(1, Math.round(totalSec / 60)));
+      setTotal(totalSec);
+      setRemaining(remainingSec);
+      durationMsRef.current = safeTotalMs;
+      remainingMsOnPauseRef.current = safeRemainingMs;
+      targetEndTimeRef.current = 0;
+      hasCompletedRef.current = false;
+      setIsWork(isWorkMode);
+      isWorkRef.current = isWorkMode;
+      setIsRunning(false);
+      setTimingMeta({ endAtMs: 0, durationMs: safeTotalMs, pausedProgress });
+    },
+    [clearTimer]
   );
 
   // Derived values
@@ -237,6 +329,7 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     seconds,
     display,
     progress,
+    timingMeta,
     elapsedSeconds,
     elapsedMinutes,
     start,
@@ -248,5 +341,6 @@ export function useFocusTimer(options?: UseFocusTimerOptions) {
     skipBreak,
     setPreset,
     resumeFromEpoch,
+    restorePaused,
   };
 }

@@ -102,7 +102,7 @@ object NotchBehaviorConfig {
     const val SIDE_TEXT_FIRST_DELAY_MS = 60_000L
     const val SIDE_TEXT_MIN_INTERVAL_MS = 2L * 60_000L
     const val SIDE_TEXT_MAX_INTERVAL_MS = 3L * 60_000L
-    const val SIDE_TEXT_MIN_GAP_FROM_OTHER_MS = 30_000L
+    const val SIDE_TEXT_MIN_GAP_FROM_OTHER_MS = 60_000L
 
     /** Morning greeting window: 05:00 to 10:59 local time (once per day on unlock). */
     const val MORNING_START_HOUR = 5

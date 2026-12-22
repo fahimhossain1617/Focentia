@@ -33,6 +33,11 @@ import {
   type SavedTopicAttachment,
   type TopicAttachmentField,
 } from "../../features/study-pages/topicAttachmentService";
+
+const folderAttachmentsCache = new Map<
+  string,
+  Record<string, { weak: SavedTopicAttachment[]; important: SavedTopicAttachment[] }>
+>();
 import TopicAttachmentViewer from "../../features/study-pages/TopicAttachmentViewer";
 import {
   captureCameraPhotoNative,
@@ -170,8 +175,21 @@ export default function LearningHubPage() {
   const [mounted, setMounted] = useState(false);
 
   const handleBackToSkills = useCallback(() => {
+    setSubViewActive(false);
     setSelectedFolderId(null);
-  }, []);
+  }, [setSubViewActive]);
+
+  const openFolderById = useCallback(
+    (folderId: string) => {
+      setSubViewActive(true);
+      const cached = folderAttachmentsCache.get(folderId);
+      if (cached) {
+        setLogAttachmentsMap(cached);
+      }
+      setSelectedFolderId(folderId);
+    },
+    [setSubViewActive]
+  );
 
   // Synchronize folder detail view with browser history and phone back gestures
   const { triggerBack: handleFolderBack } = useSubViewBack({
@@ -198,19 +216,12 @@ export default function LearningHubPage() {
     onBack: () => setIsCreateModalOpen(false),
   });
 
-  // Synchronize View All Logs modal, Delete dialog, and Completion modal with back stack
+  // Synchronize View All Logs modal and attach sheet with back stack (ConfirmDeleteModal manages its own back handler)
   useSubViewBack({
     active: isViewAllLogsOpen,
     subViewName: 'learning-all-logs',
     page: 'learning',
     onBack: () => setIsViewAllLogsOpen(false),
-  });
-
-  useSubViewBack({
-    active: Boolean(deleteTarget),
-    subViewName: 'learning-delete',
-    page: 'learning',
-    onBack: () => setDeleteTarget(null),
   });
 
   useSubViewBack({
@@ -226,6 +237,7 @@ export default function LearningHubPage() {
       return;
     }
     const grouped = await topicAttachmentService.listByFolder(selectedFolderId, user?.id);
+    folderAttachmentsCache.set(selectedFolderId, grouped);
     setLogAttachmentsMap(grouped);
   }, [selectedFolderId, user?.id]);
 
@@ -349,9 +361,8 @@ export default function LearningHubPage() {
   };
 
   useEffect(() => {
-    setSubViewActive(Boolean(selectedFolderId));
     return () => setSubViewActive(false);
-  }, [selectedFolderId, setSubViewActive]);
+  }, [setSubViewActive]);
 
   useEffect(() => {
     setMounted(true);
@@ -359,20 +370,20 @@ export default function LearningHubPage() {
     if (typeof window !== "undefined") {
       const storedFolderId = sessionStorage.getItem("focusforge_learning_open_folder");
       if (storedFolderId) {
-        setSelectedFolderId(storedFolderId);
+        openFolderById(storedFolderId);
         sessionStorage.removeItem("focusforge_learning_open_folder");
       }
 
       const handleOpenFolder = (e: any) => {
         if (e.detail?.folderId) {
-          setSelectedFolderId(e.detail.folderId);
+          openFolderById(e.detail.folderId);
         }
       };
 
       window.addEventListener("focusforge:open_learning_folder", handleOpenFolder);
       return () => window.removeEventListener("focusforge:open_learning_folder", handleOpenFolder);
     }
-  }, []);
+  }, [openFolderById]);
 
   useEffect(() => {
     if (isCreateModalOpen) {
@@ -645,7 +656,7 @@ export default function LearningHubPage() {
       {/* VIEW 1: MAIN INTERFACE (SIMPLIFIED CLEAN NAVY CARD GRID)      */}
       {/* ───────────────────────────────────────────────────────────── */}
       {!selectedFolderId && (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 animate-in fade-in duration-150 motion-reduce:animate-none">
           {/* Header Row: Title + Shared left-aligned ActionSearchRow */}
           <div className="flex flex-col gap-3.5 mb-1">
             <div>
@@ -665,7 +676,7 @@ export default function LearningHubPage() {
               searchPlaceholder={t.learningHub.searchPlaceholder}
               lang={state.lang === "bn" ? "bn" : "en"}
               suggestions={learningSuggestions}
-              onSelectSuggestion={(item) => setSelectedFolderId(item.data)}
+              onSelectSuggestion={(item) => openFolderById(item.data)}
               trailingSlot={
                 roadmaps.length > 0 ? (
                   <button
@@ -737,7 +748,7 @@ export default function LearningHubPage() {
                 return (
                   <div
                     key={folder.id}
-                    onClick={() => setSelectedFolderId(folder.id)}
+                    onClick={() => openFolderById(folder.id)}
                     className="relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-none bg-[var(--surface)] border-[var(--border)] hover:border-[var(--secondary)]"
                   >
                     {/* Top Row: Topic Name & Creation Date (Left) | Delete & Streak (Right) */}
@@ -889,7 +900,7 @@ export default function LearningHubPage() {
       {/* VIEW 2: SKILL DETAIL INTERFACE                                */}
       {/* ───────────────────────────────────────────────────────────── */}
       {selectedFolderId && activeFolder && (
-        <div className="ff-page-safe-top flex flex-col gap-5">
+        <div className="ff-page-safe-top flex flex-col gap-5 animate-in fade-in duration-150 motion-reduce:animate-none">
           {/* Row 1: Back Arrow (Left) | Mark Complete, Current Streak, Delete (Right) */}
           <div className="flex items-center justify-between gap-3">
             {/* Left: Back Button */}
@@ -1780,7 +1791,7 @@ export default function LearningHubPage() {
                 <button
                   onClick={() => {
                     setCompletedModalData(null);
-                    setSelectedFolderId(null);
+                    handleBackToSkills();
                     setIsCreateModalOpen(true);
                   }}
                   className="w-full py-2.5 rounded-xl font-semibold text-xs text-[var(--on-primary)] bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-all shadow-none cursor-pointer"

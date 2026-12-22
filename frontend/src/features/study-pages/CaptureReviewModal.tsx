@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Sparkles, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Sparkles, X } from "lucide-react";
+import Spinner from "../../components/ui/Spinner";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 
@@ -218,7 +219,7 @@ export default function CaptureReviewModal({
         {isCurrentEnhancing && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/15 backdrop-blur-[1px]">
             <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Spinner size={20} tone="current" />
               <span>{isBn ? "পরিষ্কার স্ক্যান তৈরি হচ্ছে..." : "Cleaning scan..."}</span>
             </div>
           </div>
@@ -349,7 +350,7 @@ export default function CaptureReviewModal({
           onClick={() => onAdd(mode, scanBlobs)}
           className="flex-1 h-11 rounded-[14px] text-sm font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-50 inline-flex items-center justify-center gap-2 cursor-pointer"
         >
-          {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+          {isSaving && <Spinner size={20} tone="current" />}
           <span>
             {blobs.length > 1
               ? isBn

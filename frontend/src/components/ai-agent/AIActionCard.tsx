@@ -12,9 +12,9 @@ import {
   Compass, 
   Check, 
   X, 
-  AlertTriangle, 
-  Loader2 
+  AlertTriangle
 } from "lucide-react";
+import Spinner from "@/components/ui/Spinner";
 import type { ActionRequest, ActionItem } from "@/types/aiAgent";
 
 interface AIActionCardProps {
@@ -490,7 +490,7 @@ export const AIActionCard = React.memo(function AIActionCard({
           >
             {isExecuting ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Spinner size={16} tone="current" />
                 <span>{isBn ? "কাজ হচ্ছে…" : "Working…"}</span>
               </>
             ) : (

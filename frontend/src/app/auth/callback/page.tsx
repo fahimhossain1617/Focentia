@@ -7,6 +7,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useAppContext } from "../../../context/AppContext";
 import { onboardingStorage } from "../../../services/onboardingStorage";
 import { isNativePlatform } from "../../../lib/backendUrl";
+import Spinner from "../../../components/ui/Spinner";
 
 function AuthCallbackContent() {
   const router = useRouter();
@@ -109,7 +110,7 @@ function AuthCallbackContent() {
         </div>
       ) : (
         <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-3 border-[var(--secondary-soft)] border-t-[var(--secondary)] rounded-full animate-spin" />
+          <Spinner size={48} label="Completing sign in" />
           <p className="font-['Sora'] text-lg font-semibold text-[var(--text)]">
             Completing sign in...
           </p>

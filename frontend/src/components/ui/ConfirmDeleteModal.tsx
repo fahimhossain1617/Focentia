@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Trash2, AlertTriangle } from "lucide-react";
+import { useSubViewBack } from "../../hooks/useSubViewBack";
 
 interface ConfirmDeleteModalProps {
   isOpen: boolean;
@@ -28,10 +29,29 @@ export default function ConfirmDeleteModal({
   isRisky = false,
 }: ConfirmDeleteModalProps) {
   const [mounted, setMounted] = useState(false);
+  const confirmLockRef = useRef(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      confirmLockRef.current = false;
+    }
+  }, [isOpen]);
+
+  useSubViewBack({
+    active: isOpen && !isLoading,
+    subViewName: "confirm-delete-modal",
+    onBack: onClose,
+  });
+
+  const handleConfirmClick = () => {
+    if (isLoading || confirmLockRef.current) return;
+    confirmLockRef.current = true;
+    onConfirm();
+  };
 
   // Close on Escape key
   useEffect(() => {
@@ -101,7 +121,7 @@ export default function ConfirmDeleteModal({
           <button
             type="button"
             disabled={isLoading}
-            onClick={onConfirm}
+            onClick={handleConfirmClick}
             className="w-full px-4 py-2.5 rounded-xl text-xs font-semibold text-[var(--on-primary)] bg-[var(--danger)] hover:opacity-90 transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none outline-none border-none"
           >
             {confirmLabel}

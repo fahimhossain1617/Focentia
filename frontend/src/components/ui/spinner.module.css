@@ -1,0 +1,111 @@
+/* Shared two-ring comet spinner (transform-only rotation, 1 turn / 1s) */
+
+.root {
+  --ff-spinner-head: #223A5E;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: transparent;
+  vertical-align: middle;
+}
+
+:global([data-theme="dark"]) .root,
+:global(html.dark) .root {
+  --ff-spinner-head: #8AAEE0;
+}
+
+.toneCurrent,
+:global([data-theme="dark"]) .toneCurrent,
+:global(html.dark) .toneCurrent {
+  --ff-spinner-head: currentColor;
+}
+
+.ring {
+  position: absolute;
+  border-radius: 9999px;
+  background: transparent;
+  pointer-events: none;
+  will-change: transform;
+  animation: ffCometSpin 1s linear infinite;
+}
+
+.outer {
+  width: var(--ff-spinner-outer);
+  height: var(--ff-spinner-outer);
+  background-image: conic-gradient(
+    from 180deg,
+    transparent 0deg,
+    transparent 90deg,
+    var(--ff-spinner-head) 360deg
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ff-spinner-stroke)),
+    #000 calc(100% - var(--ff-spinner-stroke) + 0.5px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ff-spinner-stroke)),
+    #000 calc(100% - var(--ff-spinner-stroke) + 0.5px)
+  );
+}
+
+.inner {
+  width: var(--ff-spinner-inner);
+  height: var(--ff-spinner-inner);
+  background-image: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 90deg,
+    var(--ff-spinner-head) 360deg
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ff-spinner-stroke)),
+    #000 calc(100% - var(--ff-spinner-stroke) + 0.5px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ff-spinner-stroke)),
+    #000 calc(100% - var(--ff-spinner-stroke) + 0.5px)
+  );
+}
+
+.capOuter {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--ff-spinner-stroke);
+  height: var(--ff-spinner-stroke);
+  margin-left: calc(var(--ff-spinner-stroke) * -0.5);
+  border-radius: 9999px;
+  background: var(--ff-spinner-head);
+}
+
+.capInner {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--ff-spinner-stroke);
+  height: var(--ff-spinner-stroke);
+  margin-left: calc(var(--ff-spinner-stroke) * -0.5);
+  border-radius: 9999px;
+  background: var(--ff-spinner-head);
+}
+
+@keyframes ffCometSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation-duration: 1.8s;
+  }
+}

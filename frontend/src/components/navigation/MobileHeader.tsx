@@ -220,7 +220,7 @@ export default function MobileHeader() {
               aria-label={isBn ? "অতিরিক্ত অপশন" : "More options"}
               className={`ff-glass-icon-btn w-9 h-9 sm:w-10 sm:h-10 min-w-[36px] sm:min-w-[40px] min-h-[36px] sm:min-h-[40px] ${
                 isMenuOpen
-                  ? "!text-[var(--secondary-ink)] !bg-[var(--primary-soft)]"
+                  ? "bg-[var(--surface-muted)]"
                   : ""
               }`}
             >

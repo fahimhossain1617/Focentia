@@ -52,6 +52,7 @@ import UpdatePopup from "./update/UpdatePopup";
 import { BlockerWatchdogBanner } from "../features/focus/blocker/BlockerWatchdogBanner";
 import { NotchSyncController } from "../features/notch/NotchSyncController";
 import { WebNotchOverlay } from "../features/notch/WebNotchOverlay";
+import { studyPagesService } from "../features/study-pages/studyPagesService";
 
 const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () => void }>> = {
   today: DashboardPage,
@@ -84,6 +85,12 @@ export default function WebAppShell() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Preload PDF documents & page thumbnails into memory once mounted so PDF list opens with zero spinner
+  useEffect(() => {
+    if (!mounted || !isLoaded) return;
+    void studyPagesService.preloadForUser(user?.id ?? null);
+  }, [mounted, isLoaded, user?.id]);
 
   // Track visited main tabs so they stay mounted (no remount, no flicker, no reload)
   useEffect(() => {

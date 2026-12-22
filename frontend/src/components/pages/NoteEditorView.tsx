@@ -4,9 +4,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { 
   ArrowLeft, Check, Download, MoreVertical, 
   Share2, Trash2, Image as ImageIcon, 
-  FileUp, X, ChevronDown, Copy, Eye, Loader2
+  FileUp, X, ChevronDown, Copy, Eye, CheckSquare2
 } from "lucide-react";
-import BlockEditor from "../workspace/BlockEditor";
+import BlockEditor, { serializeNoteBlocksToPlainText } from "../workspace/BlockEditor";
 import LinkInsertModal from "../workspace/LinkInsertModal";
 import type { NoteBlock, Note } from "../../types";
 import { useAppContext } from "../../context/AppContext";
@@ -16,6 +16,7 @@ import { compressImageFile } from "../../services/indexedDBStorage";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import MultiFileLoadingOverlay from "../ui/MultiFileLoadingOverlay";
+import Spinner from "../ui/Spinner";
 import { getApiBaseUrl, isNativePlatform, resolveApiUrl, DEFAULT_NATIVE_API_BASE_URL } from "../../lib/backendUrl";
 import { shareLink } from "../../lib/shareLink";
 
@@ -62,7 +63,40 @@ export default function NoteEditorView({
     });
     return filtered.length > 0 ? filtered : [{ id: newId(), type: "paragraph", content: "" }];
   }); 
-  const [moreOpen, setMoreOpen] = useState(false); 
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [selectAllSignal, setSelectAllSignal] = useState(0);
+
+  const handleSelectAllBody = () => {
+    setMoreOpen(false);
+    setSelectAllSignal((prev) => prev + 1);
+  };
+
+  const handleCopyAllBody = async () => {
+    setMoreOpen(false);
+    const bodyText = serializeNoteBlocksToPlainText(latestStateRef.current.blocks || []);
+    if (!bodyText) {
+      showToast(isBn ? "কপি করার মতো কোনো লেখা নেই" : "No body text to copy", "info");
+      return;
+    }
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(bodyText);
+      } else if (typeof document !== "undefined") {
+        const ta = document.createElement("textarea");
+        ta.value = bodyText;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      showToast(isBn ? "সব লেখা কপি হয়েছে" : "Copied all body text", "success");
+    } catch {
+      showToast(isBn ? "কপি করা যায়নি" : "Failed to copy text", "error");
+    }
+  }; 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [hasEditedInSession, setHasEditedInSession] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -741,10 +775,22 @@ export default function NoteEditorView({
               aria-label="More options"
               title={isBn ? "আরও অপশন" : "More options"}
             >
-              {isSharingLoading ? <Loader2 size={18} className="animate-spin text-[var(--secondary)]" /> : <MoreVertical size={18} />}
+              {isSharingLoading ? <Spinner size={20} /> : <MoreVertical size={18} />}
             </button>
             {shouldRenderMore && (
               <div className={`note-more-menu ${isExitingMore ? "motion-dropdown-exit" : "motion-dropdown"}`}>
+                <button 
+                  type="button" 
+                  onClick={handleSelectAllBody}
+                >
+                  <CheckSquare2 size={15} /> {isBn ? "সব সিলেক্ট করুন" : "Select all"}
+                </button>
+                <button 
+                  type="button" 
+                  onClick={handleCopyAllBody}
+                >
+                  <Copy size={15} /> {isBn ? "সব কপি করুন" : "Copy all"}
+                </button>
                 <button 
                   type="button" 
                   onClick={share}
@@ -869,6 +915,7 @@ export default function NoteEditorView({
           <BlockEditor 
             blocks={blocks} 
             readOnly={isReadOnly}
+            selectAllSignal={selectAllSignal}
             onChange={(nextBlocks) => { 
               if (isReadOnly) return;
               setBlocks(nextBlocks); 

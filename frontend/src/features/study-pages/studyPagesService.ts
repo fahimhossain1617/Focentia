@@ -30,6 +30,25 @@ function cleanUser(userId?: string | null): string {
   return userId?.trim() || "guest";
 }
 
+// Per-user in-memory cache so PDF list & recently opened documents render instantaneously
+interface CachedStudySummaries {
+  counts: Record<string, number>;
+  firstPages: Record<string, StudyPageRecord>;
+}
+const allNotesCache = new Map<string, StudyNoteRecord[]>();
+const allSummariesCache = new Map<string, CachedStudySummaries>();
+const notePagesCache = new Map<string, StudyPageRecord[]>();
+const preloadInFlight = new Map<string, Promise<void>>();
+
+function pageCacheKey(uid: string, noteId: string): string {
+  return `${uid}::${noteId}`;
+}
+
+function invalidateUserSummaryCache(uid: string): void {
+  allNotesCache.delete(uid);
+  allSummariesCache.delete(uid);
+}
+
 export function isQuotaExceededError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const e = err as { name?: string; message?: string; code?: number };
@@ -282,17 +301,55 @@ export const studyPagesService = {
     } catch {}
   },
 
+  getCachedAllNotes(userId?: string | null): StudyNoteRecord[] | null {
+    return allNotesCache.get(cleanUser(userId)) ?? null;
+  },
+
+  getCachedAllNoteSummaries(userId?: string | null): CachedStudySummaries | null {
+    return allSummariesCache.get(cleanUser(userId)) ?? null;
+  },
+
+  getCachedPagesForNote(noteId: string, userId?: string | null): StudyPageRecord[] | null {
+    return notePagesCache.get(pageCacheKey(cleanUser(userId), noteId)) ?? null;
+  },
+
+  preloadForUser(userId?: string | null): Promise<void> {
+    const uid = cleanUser(userId);
+    const existing = preloadInFlight.get(uid);
+    if (existing) return existing;
+    const promise = (async () => {
+      try {
+        const [notes] = await Promise.all([
+          this.listAllNotes(uid),
+          this.listAllNoteSummaries(uid),
+        ]);
+        // Warm pages for the first few recent documents so opening feels instant
+        await Promise.all(
+          notes.slice(0, 6).map((n) => this.listPagesForNote(n.id, uid).catch(() => []))
+        );
+      } catch {
+        // Best-effort preload; ignore errors
+      } finally {
+        preloadInFlight.delete(uid);
+      }
+    })();
+    preloadInFlight.set(uid, promise);
+    return promise;
+  },
+
   // ── All Notes across all folders (Standalone PDF Feature) ─────────────────
   async listAllNotes(userId?: string | null): Promise<StudyNoteRecord[]> {
     const uid = cleanUser(userId);
     const rows = await db.study_notes.where("userId").equals(uid).toArray();
-    return rows
+    const sorted = rows
       .filter((r) => !r.isDeleted)
       .sort(
         (a, b) =>
           new Date(b.updatedAt || b.createdAt).getTime() -
           new Date(a.updatedAt || a.createdAt).getTime()
       );
+    allNotesCache.set(uid, sorted);
+    return sorted;
   },
 
   async listAllNoteSummaries(
@@ -313,7 +370,9 @@ export const studyPagesService = {
         firstPages[p.noteId] = p;
       }
     }
-    return { counts, firstPages };
+    const result = { counts, firstPages };
+    allSummariesCache.set(uid, result);
+    return result;
   },
 
   // ── Notes (Chapters) inside a Learning Folder ─────────────────────────────
@@ -388,6 +447,8 @@ export const studyPagesService = {
       deletedAt: null,
     };
     await localDb.put("study_notes", note);
+    invalidateUserSummaryCache(uid);
+    notePagesCache.set(pageCacheKey(uid, note.id), []);
     return note;
   },
 
@@ -405,6 +466,7 @@ export const studyPagesService = {
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_notes", updated);
+    invalidateUserSummaryCache(uid);
     return updated;
   },
 
@@ -424,6 +486,7 @@ export const studyPagesService = {
       updatedAt: new Date().toISOString(),
     };
     await localDb.put("study_notes", updated);
+    invalidateUserSummaryCache(uid);
     return updated;
   },
 
@@ -437,6 +500,8 @@ export const studyPagesService = {
     for (const p of pages) {
       await localDb.hardDelete("study_pages", uid, p.id);
     }
+    invalidateUserSummaryCache(uid);
+    notePagesCache.delete(pageCacheKey(uid, noteId));
   },
 
   async deleteNoteWithUndo(
@@ -457,6 +522,8 @@ export const studyPagesService = {
     for (const p of pages) {
       await localDb.softDelete("study_pages", uid, p.id);
     }
+    invalidateUserSummaryCache(uid);
+    notePagesCache.delete(pageCacheKey(uid, noteId));
     return { note, pages };
   },
 
@@ -485,6 +552,8 @@ export const studyPagesService = {
         }))
       );
     }
+    invalidateUserSummaryCache(uid);
+    notePagesCache.delete(pageCacheKey(uid, snapshot.note.id));
   },
 
   // ── Pages inside a Note ───────────────────────────────────────────────────
@@ -494,9 +563,11 @@ export const studyPagesService = {
       .where("[userId+noteId]")
       .equals([uid, noteId])
       .toArray();
-    return rows
+    const sorted = rows
       .filter((r) => !r.isDeleted)
       .sort((a, b) => a.pageOrder - b.pageOrder);
+    notePagesCache.set(pageCacheKey(uid, noteId), sorted);
+    return sorted;
   },
 
   async addPagesBatch(
@@ -579,6 +650,8 @@ export const studyPagesService = {
       if (note) {
         await localDb.put("study_notes", { ...note, updatedAt: new Date().toISOString() });
       }
+      invalidateUserSummaryCache(uid);
+      notePagesCache.delete(pageCacheKey(uid, params.noteId));
     }
 
     return { created, failedCount };
@@ -756,6 +829,10 @@ export const studyPagesService = {
       updatedAt: now,
     }));
     await localDb.bulkPut("study_pages", reindexed);
+    invalidateUserSummaryCache(uid);
+    if (sortedSnaps[0]?.noteId) {
+      notePagesCache.set(pageCacheKey(uid, sortedSnaps[0].noteId), reindexed);
+    }
     return reindexed;
   },
 
@@ -822,6 +899,8 @@ export const studyPagesService = {
     if (reindexed.length > 0) {
       await localDb.bulkPut("study_pages", reindexed);
     }
+    invalidateUserSummaryCache(uid);
+    notePagesCache.set(pageCacheKey(uid, noteId), reindexed);
 
     return { deleted: existing, remaining: reindexed };
   },
@@ -850,6 +929,8 @@ export const studyPagesService = {
       updatedAt: new Date().toISOString(),
     }));
     await localDb.bulkPut("study_pages", reindexed);
+    invalidateUserSummaryCache(uid);
+    notePagesCache.set(pageCacheKey(uid, pageSnapshot.noteId), reindexed);
     return reindexed;
   },
 

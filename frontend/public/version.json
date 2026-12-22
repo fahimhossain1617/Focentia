@@ -1,34 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.39",
-  "latestVersionCode": 10139,
-  "latestVersion": "1.1.39",
-  "version": "1.1.39",
-  "versionName": "1.1.39",
-  "versionCode": 10139,
-  "buildNumber": 10139,
-  "minSupportedVersionCode": 10139,
-  "minNativeVersion": "1.1.39",
-  "apkFileName": "Focentia-1.1.39.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.39.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.39.apk",
+  "latestVersionName": "1.1.40",
+  "latestVersionCode": 10140,
+  "latestVersion": "1.1.40",
+  "version": "1.1.40",
+  "versionName": "1.1.40",
+  "versionCode": 10140,
+  "buildNumber": 10140,
+  "minSupportedVersionCode": 10140,
+  "minNativeVersion": "1.1.40",
+  "apkFileName": "Focentia-1.1.40.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.40.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.40.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.39.apk",
-  "sha256": "2919f20426ecf18b7106e7616df15291faf73869d282f679d094bae310544444",
-  "sizeBytes": 15633134,
-  "sizeMB": 14.91,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.40.apk",
+  "sha256": "cf24f88249ed1d38ab9ad9ba5088961e07bd9d1ca833008599a1818c08fa7144",
+  "sizeBytes": 15641101,
+  "sizeMB": 14.92,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-22",
   "changelog": [
-    "Overhauled voice-to-text with Gemini Transcribe + Groq Whisper Auto language routing",
-    "Self-hosted Noto Sans Bengali and 16px composer/bubble typography",
-    "Real mic RMS center-outward recording wave with Retry support"
+    "Side Notch automatic text, usage chip & timer fixes;16 UI & Focus continuity fixes;Unified spinner & delete confirmation modals"
   ],
   "releaseNotes": [
-    "Overhauled voice-to-text with Gemini Transcribe + Groq Whisper Auto language routing",
-    "Self-hosted Noto Sans Bengali and 16px composer/bubble typography",
-    "Real mic RMS center-outward recording wave with Retry support"
+    "Side Notch automatic text, usage chip & timer fixes;16 UI & Focus continuity fixes;Unified spinner & delete confirmation modals"
   ]
 }

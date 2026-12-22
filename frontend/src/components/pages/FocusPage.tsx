@@ -33,7 +33,8 @@ import {
   Plus,
   Minus,
   Check,
-  Sparkles
+  Sparkles,
+  RotateCcw
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
@@ -59,12 +60,13 @@ export default function FocusPage() {
     updateState,
     startFocusSession, 
     endFocusSession, 
+    discardFocusSession,
     addBreakTime,
     addDistraction, 
     showToast, 
     navigateTo, 
-    registerFocusLock, 
-    unregisterFocusLock 
+    activeFocusSession,
+    setActiveFocusSession,
   } = useAppContext();
   const { t, lang } = useTranslation();
   const bLang = lang === "bn" ? "bn" : "en";
@@ -81,12 +83,21 @@ export default function FocusPage() {
     return "focus";
   });
   const [isTimerActive, setIsTimerActive] = useState(false);
-  const [sessionPhase, setSessionPhase] = useState<SessionPhase>("setup");
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [selectedTask, setSelectedTask] = useState<{ id?: number; name: string; category: string }>({
-    name: "",
-    category: "",
-  });
+  const initialActiveFocus =
+    activeFocusSession && (!activeFocusSession.running || activeFocusSession.endsAtMs > Date.now())
+      ? activeFocusSession
+      : null;
+  const [sessionPhase, setSessionPhase] = useState<SessionPhase>(
+    initialActiveFocus ? initialActiveFocus.phase : "setup"
+  );
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(
+    initialActiveFocus ? initialActiveFocus.sessionId : null
+  );
+  const [selectedTask, setSelectedTask] = useState<{ id?: number; name: string; category: string }>(
+    initialActiveFocus
+      ? { id: initialActiveFocus.taskId, name: initialActiveFocus.taskName, category: initialActiveFocus.category }
+      : { name: "", category: "" }
+  );
   const [completedSessionData, setCompletedSessionData] = useState<{
     name: string;
     category?: string;
@@ -132,14 +143,10 @@ export default function FocusPage() {
   // Modals & Friction State
   const [pauseAttemptCount, setPauseAttemptCount] = useState(0);
   const [showPauseModal, setShowPauseModal] = useState(false);
-  const [showEarlyExitModal, setShowEarlyExitModal] = useState(false);
-  const [pendingExitAction, setPendingExitAction] = useState<"back" | "sidebar" | "switch">("back");
-  const [exitAttempts, setExitAttempts] = useState(0);
-  const [targetExitPage, setTargetExitPage] = useState<string>("dashboard");
 
   const pauseAnim = useAnimateExit({ isOpen: showPauseModal, durationMs: 200 });
-  const earlyExitAnim = useAnimateExit({ isOpen: showEarlyExitModal, durationMs: 200 });
   const historyModalAnim = useAnimateExit({ isOpen: showHistoryModal, durationMs: 200 });
+  const restoredActiveFocusRef = useRef<boolean>(false);
 
   // Load task history on initial mount or when state loads from Supabase
   useEffect(() => {
@@ -226,7 +233,7 @@ export default function FocusPage() {
     lastCompletedSessionIdRef.current = currentSessionId;
     const task = selectedTaskRef.current;
 
-    unregisterFocusLock();
+    setActiveFocusSession(null);
 
     const completedMins = timerWorkMinutesRef.current || 25;
 
@@ -276,11 +283,12 @@ export default function FocusPage() {
           : "Focus session completed! Amazing job."),
       "success"
     );
-  }, [endFocusSession, unregisterFocusLock, updateHistoryMinutes, showToast, state.lang, t.focus.sessionCompletedToast]);
+  }, [endFocusSession, setActiveFocusSession, updateHistoryMinutes, showToast, state.lang, t.focus.sessionCompletedToast]);
 
   const handleBreakComplete = useCallback(() => {
     const duration = selectedBreakDurationRef.current || 5;
     addBreakTime(duration, lastCompletedSessionIdRef.current || undefined);
+    setActiveFocusSession(null);
     setSessionPhase("break_completed");
     void blockerRef.current.syncFocusStop();
     void notchBridge.setFocusState({
@@ -326,11 +334,10 @@ export default function FocusPage() {
       if (sid) {
         endFocusSession(sid, elapsedMins, false, timer.elapsedSeconds);
       }
-      unregisterFocusLock();
+      setActiveFocusSession(null);
       setActiveSessionId(null);
       timer.reset();
       setIsDeepFocus(false);
-      setShowEarlyExitModal(false);
       setSessionPhase("setup");
       showToast("ফোকাস সেশন শেষ করা হয়েছে", "info");
     }
@@ -343,8 +350,24 @@ export default function FocusPage() {
       const nowMs = Date.now();
       const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
       const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+      const endsAtMs = nowMs + remSec * 1000;
+      const sid = activeSessionIdRef.current || "";
+      setActiveFocusSession({
+        sessionId: sid,
+        taskId: selectedTaskRef.current.id,
+        taskName: selectedTaskRef.current.name || "",
+        category: selectedTaskRef.current.category || "",
+        targetMinutes: Math.max(1, Math.round(totalMs / 60000)),
+        durationMs: totalMs,
+        startedAtMs: nowMs - elapsedMs,
+        pausedAtMs: null,
+        pausedTotalMs: 0,
+        endsAtMs,
+        running: true,
+        phase: "focus_active",
+      });
       void blockerRef.current.syncFocusStart({
-        endsAtMillis: nowMs + remSec * 1000,
+        endsAtMillis: endsAtMs,
         startedAtMillis: nowMs,
       });
       void notchBridge.setFocusState({
@@ -354,13 +377,13 @@ export default function FocusPage() {
         startedAtWallMs: nowMs - elapsedMs,
         accumulatedPausedMs: 0,
         pausedAtWallMs: 0,
-        endsAtWallMs: nowMs + remSec * 1000,
+        endsAtWallMs: endsAtMs,
         taskTitle: selectedTaskRef.current.name || "",
-        sessionId: activeSessionIdRef.current || "",
+        sessionId: sid,
         updatedAtWallMs: nowMs,
       });
     }
-  }, [timer]);
+  }, [timer, setActiveFocusSession]);
 
   const handlePauseBreak = useCallback(() => {
     timer.pause();
@@ -369,6 +392,20 @@ export default function FocusPage() {
     const remSec = Math.max(0, timer.remaining);
     const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
     const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+    const sid = lastCompletedSessionIdRef.current || "";
+    setActiveFocusSession({
+      sessionId: sid,
+      taskName: "",
+      category: "Break",
+      targetMinutes: selectedBreakDurationRef.current || 5,
+      durationMs: totalMs,
+      startedAtMs: nowMs - elapsedMs,
+      pausedAtMs: nowMs,
+      pausedTotalMs: 0,
+      endsAtMs: 0,
+      running: false,
+      phase: "break_active",
+    });
     void notchBridge.setFocusState({
       mode: "break",
       running: false,
@@ -378,10 +415,10 @@ export default function FocusPage() {
       pausedAtWallMs: nowMs,
       endsAtWallMs: 0,
       taskTitle: "",
-      sessionId: lastCompletedSessionIdRef.current || "",
+      sessionId: sid,
       updatedAtWallMs: nowMs,
     });
-  }, [timer]);
+  }, [timer, setActiveFocusSession]);
 
   const handleResumeBreak = useCallback(() => {
     const remSec = Math.max(1, timer.remaining || (selectedBreakDurationRef.current || 5) * 60);
@@ -389,7 +426,22 @@ export default function FocusPage() {
     const nowMs = Date.now();
     const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
     const elapsedMs = Math.max(0, totalMs - remSec * 1000);
-    void blockerRef.current.syncFocusPhase("break", nowMs + remSec * 1000);
+    const endsAtMs = nowMs + remSec * 1000;
+    const sid = lastCompletedSessionIdRef.current || "";
+    setActiveFocusSession({
+      sessionId: sid,
+      taskName: "",
+      category: "Break",
+      targetMinutes: selectedBreakDurationRef.current || 5,
+      durationMs: totalMs,
+      startedAtMs: nowMs - elapsedMs,
+      pausedAtMs: null,
+      pausedTotalMs: 0,
+      endsAtMs,
+      running: true,
+      phase: "break_active",
+    });
+    void blockerRef.current.syncFocusPhase("break", endsAtMs);
     void notchBridge.setFocusState({
       mode: "break",
       running: true,
@@ -397,12 +449,12 @@ export default function FocusPage() {
       startedAtWallMs: nowMs - elapsedMs,
       accumulatedPausedMs: 0,
       pausedAtWallMs: 0,
-      endsAtWallMs: nowMs + remSec * 1000,
+      endsAtWallMs: endsAtMs,
       taskTitle: "",
-      sessionId: lastCompletedSessionIdRef.current || "",
+      sessionId: sid,
       updatedAtWallMs: nowMs,
     });
-  }, [timer]);
+  }, [timer, setActiveFocusSession]);
 
   const timerWorkMinutesRef = useRef(timer.workMinutes);
   timerWorkMinutesRef.current = timer.workMinutes;
@@ -412,15 +464,36 @@ export default function FocusPage() {
   const timerElapsedSecondsRef = useRef(timer.elapsedSeconds);
   timerElapsedSecondsRef.current = timer.elapsedSeconds;
 
-  // Unmount safeguard: automatically record elapsed break time if navigating away during active break
+  // Hydrate timer engine once on mount from persisted activeFocusSession
   useEffect(() => {
-    return () => {
-      if (sessionPhaseRef.current === "break_active" && timerElapsedSecondsRef.current >= 1) {
-        const elapsedMins = Math.round((timerElapsedSecondsRef.current / 60) * 1000) / 1000;
-        addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
-      }
-    };
-  }, [addBreakTime]);
+    if (restoredActiveFocusRef.current || !activeFocusSession) return;
+    if (activeFocusSession.running && activeFocusSession.endsAtMs <= Date.now()) {
+      return;
+    }
+    restoredActiveFocusRef.current = true;
+    const isWorkMode = activeFocusSession.phase === "focus_active";
+    if (!isWorkMode && activeFocusSession.targetMinutes > 0) {
+      setSelectedBreakDuration(activeFocusSession.targetMinutes);
+      selectedBreakDurationRef.current = activeFocusSession.targetMinutes;
+      lastCompletedSessionIdRef.current = activeFocusSession.sessionId || null;
+    }
+    if (activeFocusSession.running) {
+      timer.resumeFromEpoch(
+        activeFocusSession.endsAtMs,
+        activeFocusSession.startedAtMs,
+        isWorkMode
+      );
+    } else if (activeFocusSession.pausedAtMs) {
+      const elapsedWhileActive = Math.max(
+        0,
+        activeFocusSession.pausedAtMs -
+          activeFocusSession.startedAtMs -
+          activeFocusSession.pausedTotalMs
+      );
+      const remainingMs = Math.max(1000, activeFocusSession.durationMs - elapsedWhileActive);
+      timer.restorePaused(remainingMs, activeFocusSession.durationMs, isWorkMode);
+    }
+  }, [activeFocusSession, timer]);
 
   // Custom Duration State (Hours and Minutes)
   const [customHours, setCustomHours] = useState<number>(0);
@@ -539,27 +612,6 @@ export default function FocusPage() {
     };
   }, []);
 
-  // Register focus lock with AppContext to intercept sidebar/global navigation ONLY while focus is active
-  useEffect(() => {
-    if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
-      registerFocusLock((targetPage: string) => {
-        timer.pause();
-        void blockerRef.current.syncFocusStop();
-        setTargetExitPage(targetPage);
-        setPendingExitAction("sidebar");
-        setShowEarlyExitModal(true);
-        setExitAttempts((prev) => Math.min(prev + 1, 3));
-        return false;
-      });
-    } else {
-      unregisterFocusLock();
-    }
-
-    return () => {
-      unregisterFocusLock();
-    };
-  }, [sessionPhase, activeSessionId, timer.remaining, registerFocusLock, unregisterFocusLock, timer]);
-
   // Auto-launch focus session if triggered from AI Agent Explore button
   useEffect(() => {
     try {
@@ -574,7 +626,6 @@ export default function FocusPage() {
 
           setSelectedTask({ id: 0, name: taskName, category });
           setShowDurationError(false);
-          setExitAttempts(0);
           saveToHistory(taskName);
 
           timer.setPreset(mins);
@@ -582,25 +633,42 @@ export default function FocusPage() {
           setActiveSessionId(sessionId);
           setSessionPhase("focus_active");
 
+          const launchNow = Date.now();
+          const durMs = mins * 60_000;
+          setActiveFocusSession({
+            sessionId,
+            taskId: 0,
+            taskName,
+            category,
+            targetMinutes: mins,
+            durationMs: durMs,
+            startedAtMs: launchNow,
+            pausedAtMs: null,
+            pausedTotalMs: 0,
+            endsAtMs: launchNow + durMs,
+            running: true,
+            phase: "focus_active",
+          });
+
           setTimeout(() => {
             timer.start(mins);
           }, 150);
 
           void blockerRef.current.syncFocusStart({
-            endsAtMillis: Date.now() + mins * 60_000,
-            startedAtMillis: Date.now(),
+            endsAtMillis: launchNow + durMs,
+            startedAtMillis: launchNow,
           });
           void notchBridge.setFocusState({
             mode: "focus",
             running: true,
-            durationMs: mins * 60_000,
-            startedAtWallMs: Date.now(),
+            durationMs: durMs,
+            startedAtWallMs: launchNow,
             accumulatedPausedMs: 0,
             pausedAtWallMs: 0,
-            endsAtWallMs: Date.now() + mins * 60_000,
+            endsAtWallMs: launchNow + durMs,
             taskTitle: taskName,
             sessionId,
-            updatedAtWallMs: Date.now(),
+            updatedAtWallMs: launchNow,
           });
 
           showToast(
@@ -614,40 +682,7 @@ export default function FocusPage() {
     } catch (err) {
       console.warn("[FocusPage] Error auto-launching focus session:", err);
     }
-  }, [saveToHistory, startFocusSession, timer, showToast, state.lang]);
-
-  // App Switch / Tab Switch Detection: Web only — on Android, leaving the app must NEVER pause Focus
-  useEffect(() => {
-    if (Capacitor.getPlatform() === "android") return;
-    if (sessionPhase !== "focus_active" || !activeSessionId) return;
-
-    const handleVisibilityChange = () => {
-      if (!document.hidden && timer.remaining > 0 && sessionPhase === "focus_active") {
-        timer.pause();
-        void blockerRef.current.syncFocusStop();
-        setPendingExitAction("switch");
-        setShowEarlyExitModal(true);
-        setExitAttempts((prev) => Math.min(prev + 1, 3));
-        showToast(t.focus.appSwitchNotice, "info");
-      }
-    };
-
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
-        e.preventDefault();
-        e.returnValue = "";
-        return "";
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("beforeunload", handleBeforeUnload);
-
-    return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
-  }, [sessionPhase, activeSessionId, timer.remaining, t.focus.appSwitchNotice, showToast, timer]);
+  }, [saveToHistory, startFocusSession, timer, showToast, state.lang, setActiveFocusSession]);
 
   const handleSelectTask = (task: { id?: number; name: string; category: string }) => {
     setSelectedTask(task);
@@ -671,7 +706,6 @@ export default function FocusPage() {
     }
 
     setShowDurationError(false);
-    setExitAttempts(0);
 
     const rawName = selectedTask.name?.trim() || "";
     const defaultName = state.lang === "bn" ? "ফোকাস সেশন" : "Focus Session";
@@ -693,18 +727,33 @@ export default function FocusPage() {
     setSessionPhase("focus_active");
     timer.start(effectiveDuration);
     const startNow = Date.now();
+    const durationMs = effectiveDuration * 60_000;
+    setActiveFocusSession({
+      sessionId,
+      taskId: selectedTask.id,
+      taskName: finalTaskName,
+      category: finalCategory,
+      targetMinutes: effectiveDuration,
+      durationMs,
+      startedAtMs: startNow,
+      pausedAtMs: null,
+      pausedTotalMs: 0,
+      endsAtMs: startNow + durationMs,
+      running: true,
+      phase: "focus_active",
+    });
     void blocker.syncFocusStart({
-      endsAtMillis: startNow + effectiveDuration * 60_000,
+      endsAtMillis: startNow + durationMs,
       startedAtMillis: startNow,
     });
     void notchBridge.setFocusState({
       mode: "focus",
       running: true,
-      durationMs: effectiveDuration * 60_000,
+      durationMs,
       startedAtWallMs: startNow,
       accumulatedPausedMs: 0,
       pausedAtWallMs: 0,
-      endsAtWallMs: startNow + effectiveDuration * 60_000,
+      endsAtWallMs: startNow + durationMs,
       taskTitle: finalTaskName,
       sessionId,
       updatedAtWallMs: startNow,
@@ -724,6 +773,20 @@ export default function FocusPage() {
     const remSec = Math.max(0, timer.remaining);
     const totalMs = Math.max(remSec * 1000, (timer.total || remSec) * 1000);
     const elapsedMs = Math.max(0, totalMs - remSec * 1000);
+    setActiveFocusSession({
+      sessionId: activeSessionId || "",
+      taskId: selectedTask.id,
+      taskName: selectedTask.name || "",
+      category: selectedTask.category || "",
+      targetMinutes: Math.max(1, Math.round(totalMs / 60000)),
+      durationMs: totalMs,
+      startedAtMs: nowMs - elapsedMs,
+      pausedAtMs: nowMs,
+      pausedTotalMs: 0,
+      endsAtMs: 0,
+      running: false,
+      phase: "focus_active",
+    });
     void notchBridge.setFocusState({
       mode: "focus",
       running: false,
@@ -738,30 +801,87 @@ export default function FocusPage() {
     });
   };
 
+  const handleResetFocusSession = () => {
+    const mins = timer.workMinutes || Math.max(1, Math.round((timer.total || 1500) / 60));
+    const totalMs = mins * 60_000;
+    const nowMs = Date.now();
+    timer.setPreset(mins);
+    void blocker.syncFocusStop();
+    setActiveFocusSession({
+      sessionId: activeSessionId || "",
+      taskId: selectedTask.id,
+      taskName: selectedTask.name || "",
+      category: selectedTask.category || "",
+      targetMinutes: mins,
+      durationMs: totalMs,
+      startedAtMs: nowMs,
+      pausedAtMs: nowMs,
+      pausedTotalMs: 0,
+      endsAtMs: 0,
+      running: false,
+      phase: "focus_active",
+    });
+    void notchBridge.setFocusState({
+      mode: "focus",
+      running: false,
+      durationMs: totalMs,
+      startedAtWallMs: nowMs,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: nowMs,
+      endsAtWallMs: 0,
+      taskTitle: selectedTask.name || "",
+      sessionId: activeSessionId || "",
+      updatedAtWallMs: nowMs,
+    });
+  };
+
+  const handleCancelFocusSession = () => {
+    if (activeSessionId) {
+      discardFocusSession(activeSessionId);
+      showToast(
+        state.lang === "bn" ? "সেশন বাতিল করা হয়েছে" : "Session cancelled",
+        "info"
+      );
+    }
+    setActiveFocusSession(null);
+    void blocker.syncFocusStop();
+    void notchBridge.setFocusState({
+      mode: "idle",
+      running: false,
+      durationMs: 0,
+      startedAtWallMs: 0,
+      accumulatedPausedMs: 0,
+      pausedAtWallMs: 0,
+      endsAtWallMs: 0,
+      taskTitle: "",
+      sessionId: "",
+      updatedAtWallMs: Date.now(),
+    });
+    setActiveSessionId(null);
+    timer.reset();
+    setIsDeepFocus(false);
+    setPauseAttemptCount(0);
+    setSessionPhase("setup");
+    setSelectedTask({ name: "", category: "" });
+  };
+
   const isSessionActive = sessionPhase === "focus_active" || sessionPhase === "break_active" || sessionPhase === "break_selection";
 
-  // Sub-view back handler for active session (Focus timer / Break)
+  // Sub-view back handler for active session — leaving keeps session running smoothly
   const { triggerBack: handleSessionBack } = useSubViewBack({
     active: isSessionActive,
     subViewName: "focus-session",
     page: "focus",
     hash: "#focus/session",
     onBack: () => {
-      if (showEarlyExitModal) {
-        setShowEarlyExitModal(false);
-        handleResumeFocus();
-      } else if (showPauseModal) {
+      if (showPauseModal) {
         setShowPauseModal(false);
       } else if (isDeepFocus) {
         setIsDeepFocus(false);
       } else if (showDistraction) {
         setShowDistraction(false);
-      } else if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
-        timer.pause();
-        void blockerRef.current.syncFocusStop();
-        setTargetExitPage("focus");
-        setPendingExitAction("back");
-        setShowEarlyExitModal(true);
+      } else if (sessionPhase === "focus_active" || sessionPhase === "break_active") {
+        navigateTo("today", true);
       } else {
         setSessionPhase("setup");
       }
@@ -809,7 +929,7 @@ export default function FocusPage() {
           timer.pause();
         }
       } else if (ns.mode === "idle" && sessionPhaseRef.current === "focus_active" && activeSessionIdRef.current) {
-        unregisterFocusLock();
+        setActiveFocusSession(null);
         setActiveSessionId(null);
         timer.reset();
         setIsDeepFocus(false);
@@ -828,7 +948,7 @@ export default function FocusPage() {
       cancelled = true;
       void subPromise.then((h) => h?.remove());
     };
-  }, [timer, state.lang, unregisterFocusLock]);
+  }, [timer, state.lang, setActiveFocusSession]);
 
   useEffect(() => {
     if (blocker.isLoading || !blocker.isAndroidSupported) return;
@@ -875,116 +995,14 @@ export default function FocusPage() {
     onBack: () => setShowHistoryModal(false),
   });
 
-  // Back Button Guard: Prompt with 3-choice modal (Save & Exit, Stop/Discard, Continue)
+  // Back Button Handler: leaving active Focus/Break returns smoothly while session stays running
   const handleBackAttempt = () => {
-    if (sessionPhase === "focus_active" && activeSessionId && timer.remaining > 0) {
-      timer.pause();
-      void blockerRef.current.syncFocusStop();
-      setTargetExitPage("focus");
-      setPendingExitAction("back");
-      setShowEarlyExitModal(true);
-      return;
-    }
-
-    if (sessionPhase === "break_active") {
-      if (timer.elapsedSeconds >= 1) {
-        const elapsedMins = Math.round((timer.elapsedSeconds / 60) * 1000) / 1000;
-        addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
-      }
-      timer.skipBreak();
-      void blockerRef.current.syncFocusStop();
-      setSessionPhase("setup");
+    if (sessionPhase === "focus_active" || sessionPhase === "break_active") {
+      navigateTo("today");
       return;
     }
 
     setSessionPhase("setup");
-  };
-
-  const handleKeepFocusing = () => {
-    setShowEarlyExitModal(false);
-    handleResumeFocus();
-  };
-
-  const handleSaveAndExitFocus = () => {
-    if (activeSessionId) {
-      const elapsedMins = Math.round((timer.elapsedSeconds / 60) * 100) / 100;
-      endFocusSession(activeSessionId, elapsedMins, false, timer.elapsedSeconds);
-      showToast(
-        state.lang === "bn"
-          ? `ফোকাস সমাপ্ত হয়েছে (${timer.elapsedSeconds >= 60 ? `${elapsedMins} মিনিট` : `${timer.elapsedSeconds} সেকেন্ড`} সেভ হয়েছে)`
-          : `Focus recorded (${timer.elapsedSeconds >= 60 ? `${elapsedMins}m` : `${timer.elapsedSeconds}s`})`,
-        "info"
-      );
-      if (!selectedTask.id && elapsedMins > 0) {
-        updateHistoryMinutes(selectedTask.name, elapsedMins);
-      }
-    }
-    unregisterFocusLock();
-    void blocker.syncFocusStop();
-    void notchBridge.setFocusState({
-      mode: "idle",
-      running: false,
-      durationMs: 0,
-      startedAtWallMs: 0,
-      accumulatedPausedMs: 0,
-      pausedAtWallMs: 0,
-      endsAtWallMs: 0,
-      taskTitle: "",
-      sessionId: "",
-      updatedAtWallMs: Date.now(),
-    });
-    setActiveSessionId(null);
-    timer.reset();
-    setIsDeepFocus(false);
-    setShowEarlyExitModal(false);
-    setExitAttempts(0);
-    setPauseAttemptCount(0);
-    setSessionPhase("setup");
-    setSelectedTask({ name: "", category: "" });
-
-    if (pendingExitAction === "back") {
-      setSessionPhase("setup");
-    } else if (pendingExitAction === "sidebar" && targetExitPage && targetExitPage !== "focus" && targetExitPage !== "dashboard") {
-      navigateTo(targetExitPage);
-    }
-  };
-
-  const handleDiscardAndExitFocus = () => {
-    if (activeSessionId) {
-      endFocusSession(activeSessionId, 0, false, 0);
-      showToast(
-        state.lang === "bn" ? "সেশন সেভ ছাড়া বাতিল করা হয়েছে" : "Session discarded",
-        "info"
-      );
-    }
-    unregisterFocusLock();
-    void blocker.syncFocusStop();
-    void notchBridge.setFocusState({
-      mode: "idle",
-      running: false,
-      durationMs: 0,
-      startedAtWallMs: 0,
-      accumulatedPausedMs: 0,
-      pausedAtWallMs: 0,
-      endsAtWallMs: 0,
-      taskTitle: "",
-      sessionId: "",
-      updatedAtWallMs: Date.now(),
-    });
-    setActiveSessionId(null);
-    timer.reset();
-    setIsDeepFocus(false);
-    setShowEarlyExitModal(false);
-    setExitAttempts(0);
-    setPauseAttemptCount(0);
-    setSessionPhase("setup");
-    setSelectedTask({ name: "", category: "" });
-
-    if (pendingExitAction === "back") {
-      setSessionPhase("setup");
-    } else if (pendingExitAction === "sidebar" && targetExitPage && targetExitPage !== "focus" && targetExitPage !== "dashboard") {
-      navigateTo(targetExitPage);
-    }
   };
 
   const handleLogDistraction = () => {
@@ -1002,17 +1020,32 @@ export default function FocusPage() {
     timer.startBreak(durationMins);
     setSessionPhase("break_active");
     const nowMs = Date.now();
-    void blocker.syncFocusPhase("break", nowMs + durationMins * 60_000);
+    const durMs = durationMins * 60_000;
+    const sid = lastCompletedSessionIdRef.current || "";
+    setActiveFocusSession({
+      sessionId: sid,
+      taskName: "",
+      category: "Break",
+      targetMinutes: durationMins,
+      durationMs: durMs,
+      startedAtMs: nowMs,
+      pausedAtMs: null,
+      pausedTotalMs: 0,
+      endsAtMs: nowMs + durMs,
+      running: true,
+      phase: "break_active",
+    });
+    void blocker.syncFocusPhase("break", nowMs + durMs);
     void notchBridge.setFocusState({
       mode: "break",
       running: true,
-      durationMs: durationMins * 60_000,
+      durationMs: durMs,
       startedAtWallMs: nowMs,
       accumulatedPausedMs: 0,
       pausedAtWallMs: 0,
-      endsAtWallMs: nowMs + durationMins * 60_000,
+      endsAtWallMs: nowMs + durMs,
       taskTitle: "",
-      sessionId: lastCompletedSessionIdRef.current || "",
+      sessionId: sid,
       updatedAtWallMs: nowMs,
     });
   };
@@ -1022,6 +1055,7 @@ export default function FocusPage() {
       const elapsedMins = Math.round((timer.elapsedSeconds / 60) * 1000) / 1000;
       addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
     }
+    setActiveFocusSession(null);
     timer.skipBreak();
     void blocker.syncFocusStop();
     void notchBridge.setFocusState({
@@ -1046,6 +1080,7 @@ export default function FocusPage() {
       const elapsedMins = Math.round((timer.elapsedSeconds / 60) * 1000) / 1000;
       addBreakTime(elapsedMins, lastCompletedSessionIdRef.current || undefined);
     }
+    setActiveFocusSession(null);
     timer.skipBreak();
     void blocker.syncFocusStop();
     setSessionPhase("setup");
@@ -1126,6 +1161,7 @@ export default function FocusPage() {
             progress={timer.progress}
             display={timer.display}
             isRunning={timer.isRunning}
+            timingMeta={timer.timingMeta}
             size={240}
             color="var(--secondary)"
             trackColor="var(--secondary-soft)"
@@ -1164,6 +1200,26 @@ export default function FocusPage() {
                     {sessionDistractions.length}
                   </span>
                 )}
+              </button>
+            </div>
+
+            {/* Subtle inline Reset / Cancel controls */}
+            <div className="flex items-center justify-center gap-2 mt-3">
+              <button
+                type="button"
+                onClick={handleResetFocusSession}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelFocusSession}
+                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>{state.lang === "bn" ? "বাতিল" : "Cancel"}</span>
               </button>
             </div>
 
@@ -1416,6 +1472,10 @@ export default function FocusPage() {
           {focusTab === "timer" ? (
             <StopwatchTimer
               onActiveChange={setIsTimerActive}
+              onReturnToFocus={() => {
+                setFocusTab("focus");
+                setIsTimerActive(false);
+              }}
               armedStatusText={armedStatusText}
               reconcileStartedAtEpochMs={reconcileStopwatchStartedAt}
               onStopwatchStart={() => {
@@ -1858,6 +1918,7 @@ export default function FocusPage() {
                   progress={timer.progress}
                   display={timer.display}
                   isRunning={timer.isRunning}
+                  timingMeta={timer.timingMeta}
                   size={220}
                   color="var(--secondary)"
                   trackColor="var(--secondary-soft)"
@@ -1897,6 +1958,26 @@ export default function FocusPage() {
                         {sessionDistractions.length}
                       </span>
                     )}
+                  </button>
+                </div>
+
+                {/* Subtle inline Reset / Cancel controls */}
+                <div className="flex items-center justify-center gap-2 mt-3">
+                  <button
+                    type="button"
+                    onClick={handleResetFocusSession}
+                    className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleCancelFocusSession}
+                    className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>{state.lang === "bn" ? "বাতিল" : "Cancel"}</span>
                   </button>
                 </div>
 
@@ -2097,6 +2178,7 @@ export default function FocusPage() {
                   progress={timer.progress}
                   display={timer.display}
                   isRunning={timer.isRunning}
+                  timingMeta={timer.timingMeta}
                   size={220}
                   color="var(--secondary)"
                   trackColor="var(--secondary-soft)"
@@ -2239,68 +2321,6 @@ export default function FocusPage() {
         </div>,
         document.body
       )}
-
-      {/* Early Exit Motivational Guard Modal (3-Attempt Friction System) */}
-      {earlyExitAnim.shouldRender && (() => {
-        const currentAttempt = Math.max(1, Math.min(exitAttempts, 3));
-        const modalJSX = (
-          <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 sm:p-6 overflow-y-auto" style={{ minHeight: "100dvh" }}>
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={handleKeepFocusing}></div>
-            <div
-              className={`focus-dialog relative w-full max-w-sm sm:max-w-md my-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-none ${
-                earlyExitAnim.isExiting ? "motion-exit-reveal" : "motion-reveal"
-              }`}
-              style={{ boxShadow: "none" }}
-            >
-              {/* Title */}
-              <h2 className="text-base sm:text-lg font-bold text-[var(--text)] mb-2 leading-tight">
-                {state.lang === "bn" ? "ফোকাস সেশন বন্ধ করবেন?" : "Exit Focus Session?"}
-              </h2>
-
-              {/* Message */}
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] mb-6 leading-relaxed">
-                {state.lang === "bn"
-                  ? "আপনি কি বর্তমান সেশনের সময়টুকু সংরক্ষণ করতে চান, বাতিল করে বের হতে চান, নাকি ফোকাস চালিয়ে যাবেন?"
-                  : "Would you like to save your elapsed focus time, discard and exit, or keep focusing?"}
-              </p>
-
-              {/* 3 Action Buttons */}
-              <div className="flex flex-col gap-2.5">
-                {/* 1. Save and Exit */}
-                <button
-                  type="button"
-                  onClick={handleSaveAndExitFocus}
-                  className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-colors cursor-pointer shadow-none"
-                >
-                  {state.lang === "bn" ? "সেশন সেভ করে বের হোন" : "Save & Exit"}
-                </button>
-
-                <div className="flex items-center gap-2">
-                  {/* 2. Discard and Exit */}
-                  <button
-                    type="button"
-                    onClick={handleDiscardAndExitFocus}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-[var(--danger)] hover:bg-[var(--surface-muted)] bg-[var(--surface)] border border-[var(--danger)] transition-colors cursor-pointer"
-                  >
-                    {state.lang === "bn" ? "টাইমার অফ করুন" : "Discard & Exit"}
-                  </button>
-
-                  {/* 3. Continue Focusing */}
-                  <button
-                    type="button"
-                    onClick={handleKeepFocusing}
-                    className="flex-1 py-2 px-3 rounded-xl text-xs sm:text-sm font-semibold text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] hover:bg-[var(--secondary-soft)] transition-colors cursor-pointer"
-                  >
-                    {state.lang === "bn" ? "চালিয়ে যান" : "Continue"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-
-        return typeof document !== "undefined" ? createPortal(modalJSX, document.body) : null;
-      })()}
 
       {/* History Modal */}
       {historyModalAnim.shouldRender && typeof document !== "undefined" && createPortal(

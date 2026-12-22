@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, Pencil, Trash2, Undo2, X } from "lucide-react";
+import { Pencil, Trash2, Undo2, X } from "lucide-react";
+import ConfirmDeleteModal from "../../components/ui/ConfirmDeleteModal";
+import Spinner from "../../components/ui/Spinner";
 import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { studyPagesService } from "./studyPagesService";
 import StudyPageViewer from "./StudyPageViewer";
@@ -45,6 +47,7 @@ export default function StudyPagesTab({
 
   // Small sheet for renaming a note
   const [renameTarget, setRenameTarget] = useState<StudyNoteRecord | null>(null);
+  const [deleteConfirmNote, setDeleteConfirmNote] = useState<StudyNoteRecord | null>(null);
   const [renameValue, setRenameValue] = useState("");
 
   // Action sheet triggered by long-press / contextmenu
@@ -275,8 +278,8 @@ export default function StudyPagesTab({
   return (
     <div className="flex flex-col pb-24">
       {loading ? (
-        <div className="py-16 flex items-center justify-center text-[var(--text-muted)]">
-          <Loader2 className="w-5 h-5 animate-spin text-[var(--secondary)]" />
+        <div className="py-16 flex items-center justify-center">
+          <Spinner size={48} label={isBn ? "লোড হচ্ছে" : "Loading"} />
         </div>
       ) : notes.length === 0 ? (
         /* Part 4 Empty State: centered, one muted line "No notes yet" + one primary button "Create first note". No icon. */
@@ -346,7 +349,10 @@ export default function StudyPagesTab({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDeleteNoteWithUndo(note)}
+                        onClick={() => {
+                          setSwipedNoteId(null);
+                          setDeleteConfirmNote(note);
+                        }}
                         className="h-10 px-3 rounded-lg text-xs font-semibold text-[var(--danger)] bg-[var(--surface-muted)] border border-[var(--border)] flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -554,7 +560,11 @@ export default function StudyPagesTab({
               </button>
               <button
                 type="button"
-                onClick={() => handleDeleteNoteWithUndo(actionSheetNote)}
+                onClick={() => {
+                  const target = actionSheetNote;
+                  setActionSheetNote(null);
+                  setDeleteConfirmNote(target);
+                }}
                 className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-[var(--danger)] hover:bg-[var(--surface-muted)] cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
@@ -586,6 +596,26 @@ export default function StudyPagesTab({
           </div>,
           document.body
         )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteConfirmNote)}
+        onClose={() => setDeleteConfirmNote(null)}
+        onConfirm={() => {
+          const target = deleteConfirmNote;
+          setDeleteConfirmNote(null);
+          if (target) {
+            void handleDeleteNoteWithUndo(target);
+          }
+        }}
+        title={isBn ? "নোট মুছে ফেলবেন?" : "Delete Study Note?"}
+        message={
+          isBn
+            ? `"${deleteConfirmNote?.title || ""}" এবং এর সব পেজ মুছে ফেলা হবে।`
+            : `Delete "${deleteConfirmNote?.title || ""}" and all of its pages?`
+        }
+        confirmLabel={isBn ? "মুছুন" : "Delete"}
+        cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
     </div>
   );
 }

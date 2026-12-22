@@ -7,10 +7,10 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
-  Loader2,
   Share2,
   X,
 } from "lucide-react";
+import Spinner from "../../components/ui/Spinner";
 import { isNativePlatform } from "../../lib/backendUrl";
 import {
   downloadGeneratedStudyPdf,
@@ -301,7 +301,7 @@ export default function PdfPreviewModal({
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
             {isGenerating ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-[var(--text-muted)]">
-                <Loader2 className="w-7 h-7 animate-spin text-[var(--secondary)]" />
+                <Spinner size={48} label={isBn ? "A4 PDF তৈরি হচ্ছে..." : "Making A4 PDF..."} />
                 <p className="text-xs font-medium">
                   {isBn ? "A4 PDF তৈরি হচ্ছে..." : "Making A4 PDF..."}
                 </p>
@@ -410,7 +410,7 @@ export default function PdfPreviewModal({
             className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-[var(--surface)] border border-[var(--border)] hover:bg-[var(--surface-muted)] disabled:opacity-50 text-[var(--text)] transition-all cursor-pointer"
           >
             {isSharing ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner size={20} />
             ) : (
               <Share2 className="w-4 h-4" />
             )}
@@ -424,7 +424,7 @@ export default function PdfPreviewModal({
             className="py-3.5 px-4 rounded-2xl text-sm font-bold flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] disabled:opacity-50 transition-all cursor-pointer"
           >
             {isSaving ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Spinner size={20} tone="current" />
             ) : (
               <Download className="w-4 h-4" />
             )}

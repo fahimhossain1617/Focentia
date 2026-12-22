@@ -2099,8 +2099,8 @@ html.light .block-box input:focus,
 }
 
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid var(--secondary);
-  outline-offset: 3px;
+  outline: 2px solid color-mix(in srgb, var(--secondary) 45%, transparent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 640px) {
@@ -2314,11 +2314,13 @@ h1.compact-page-heading {
   color: var(--text) !important;
   box-shadow: none !important;
 }
-.calendar-trigger:hover {
-  background: var(--secondary-soft) !important;
-  border-color: var(--secondary) !important;
-  color: var(--text) !important;
-  box-shadow: none !important;
+@media (hover: hover) and (pointer: fine) {
+  .calendar-trigger:hover {
+    background: var(--secondary-soft) !important;
+    border-color: var(--secondary) !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+  }
 }
 .calendar-popover {
   background: var(--surface) !important;
@@ -2837,8 +2839,8 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 .light button:focus-visible,
 .light .btn:focus-visible,
 .light [role="button"]:focus-visible {
-  outline: 2px solid var(--secondary) !important;
-  outline-offset: 3px !important;
+  outline: 2px solid color-mix(in srgb, var(--secondary) 45%, transparent) !important;
+  outline-offset: 2px !important;
 }
 
 /* 1. Primary Button (--primary fill + --on-primary text) */
@@ -4244,8 +4246,17 @@ button::after,
 }
 .btn-ghost:hover { background: var(--secondary-soft) !important; color: var(--text) !important; }
 
-button:focus-visible, [role="button"]:focus-visible {
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+[role="button"]:focus:not(:focus-visible) {
   outline: none !important;
+  box-shadow: none !important;
+}
+
+button:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--secondary) 45%, transparent) !important;
+  outline-offset: 2px !important;
   box-shadow: none !important;
 }
 
@@ -4822,6 +4833,11 @@ html.dark input.ff-bare-input:focus,
 }
 
 /* Shared circular button for 3-dot, filter, and back icons (Light & Dark) */
+/* Touch-friendly tap highlight suppression and clean hover/active states */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .ff-glass-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -4835,8 +4851,10 @@ html.dark input.ff-bare-input:focus,
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.ff-glass-icon-btn:hover {
-  background: var(--primary-soft);
-  border-color: var(--secondary);
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .ff-glass-icon-btn:hover {
+    background: var(--primary-soft);
+    border-color: var(--secondary);
+    color: var(--text);
+  }
 }

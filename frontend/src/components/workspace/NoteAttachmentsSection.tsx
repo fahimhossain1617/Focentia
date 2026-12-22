@@ -6,6 +6,7 @@ import {
   Trash2, Download, Eye, ChevronDown, ChevronUp, Plus 
 } from "lucide-react";
 import type { NoteBlock } from "../../types";
+import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 
 interface NoteAttachmentsSectionProps {
   blocks: NoteBlock[];
@@ -32,6 +33,7 @@ export default function NoteAttachmentsSection({
   onTriggerImageUpload,
   onTriggerLinkModal,
 }: NoteAttachmentsSectionProps) {
+  const [deleteTargetBlock, setDeleteTargetBlock] = useState<NoteBlock | null>(null);
   const [isExpanded, setIsExpanded] = useState(true);
 
   // Filter media blocks
@@ -201,7 +203,7 @@ export default function NoteAttachmentsSection({
                     )}
                     <button
                       type="button"
-                      onClick={() => onRemoveBlock(block.id)}
+                      onClick={() => setDeleteTargetBlock(block)}
                       className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
@@ -245,7 +247,7 @@ export default function NoteAttachmentsSection({
                     )}
                     <button
                       type="button"
-                      onClick={() => onRemoveBlock(block.id)}
+                      onClick={() => setDeleteTargetBlock(block)}
                       className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
@@ -287,7 +289,7 @@ export default function NoteAttachmentsSection({
                     )}
                     <button
                       type="button"
-                      onClick={() => onRemoveBlock(block.id)}
+                      onClick={() => setDeleteTargetBlock(block)}
                       className="p-1.5 rounded-lg hover:bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] transition-colors cursor-pointer"
                       title="Remove"
                     >
@@ -302,6 +304,26 @@ export default function NoteAttachmentsSection({
           })}
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetBlock)}
+        onClose={() => setDeleteTargetBlock(null)}
+        onConfirm={() => {
+          if (deleteTargetBlock) {
+            onRemoveBlock(deleteTargetBlock.id);
+          }
+          setDeleteTargetBlock(null);
+        }}
+        title="Remove Attachment?"
+        message={`Are you sure you want to remove "${
+          deleteTargetBlock?.fileName ||
+          deleteTargetBlock?.linkTitle ||
+          deleteTargetBlock?.linkDomain ||
+          "this attachment"
+        }"?`}
+        confirmLabel="Remove"
+        cancelLabel="Cancel"
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import Spinner from "../ui/Spinner";
 
 export interface SplashScreenProps {
   /**
@@ -305,10 +306,7 @@ export default function SplashScreen({
         {/* Minimal Initial Buffer Spinner (only shown briefly during cold cache first buffer fetch) */}
         {!isPlaybackReady && (
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0A0E1A]/90 backdrop-blur-sm z-20">
-            <div className="relative w-12 h-12">
-              <div className="absolute inset-0 rounded-full border-2 border-[#1E2A3F]" />
-              <div className="absolute inset-0 rounded-full border-2 border-t-[#8AAEE0] border-r-transparent border-b-transparent border-l-transparent animate-spin" />
-            </div>
+            <Spinner size={48} label="Loading splash" />
             {loadProgress > 0 && (
               <span className="mt-4 text-xs font-mono text-[#8AAEE0] tracking-widest uppercase">
                 {loadProgress}%

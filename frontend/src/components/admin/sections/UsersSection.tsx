@@ -14,6 +14,7 @@ import {
   Eye,
 } from "lucide-react";
 import GlassSearch from "../../ui/GlassSearch";
+import ConfirmDeleteModal from "../../ui/ConfirmDeleteModal";
 import { adminApiClient } from "../../../services/adminApiClient";
 import { AdminUserListItem, PaginatedResult } from "../../../types/admin";
 import { AdminLoadingView, AdminUnconnectedView, AdminErrorView, AdminEmptyView } from "../AdminStateViews";
@@ -28,6 +29,8 @@ export function UsersSection() {
   const [isUnconnected, setIsUnconnected] = useState(false);
 
   const [page, setPage] = useState(1);
+  const [restoreTarget, setRestoreTarget] = useState<AdminUserListItem | null>(null);
+  const [isRestoringUser, setIsRestoringUser] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
@@ -97,20 +100,25 @@ export function UsersSection() {
     }
   };
 
-  const handleRestoreUser = async (user: AdminUserListItem) => {
-    if (!confirm(`Are you sure you want to restore access for ${user.displayName || user.email || user.id}?`)) {
-      return;
-    }
+  const handleRestoreUser = (user: AdminUserListItem) => {
+    setRestoreTarget(user);
+  };
 
+  const confirmRestoreUser = async () => {
+    if (!restoreTarget) return;
+    setIsRestoringUser(true);
     try {
-      const res = await adminApiClient.restoreUser(user.id);
+      const res = await adminApiClient.restoreUser(restoreTarget.id);
       if (res.success) {
+        setRestoreTarget(null);
         fetchUsers();
       } else {
         alert(res.error || "Failed to restore user");
       }
     } catch {
       alert("Failed to restore user");
+    } finally {
+      setIsRestoringUser(false);
     }
   };
 
@@ -366,6 +374,18 @@ export function UsersSection() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(restoreTarget)}
+        onClose={() => setRestoreTarget(null)}
+        onConfirm={() => void confirmRestoreUser()}
+        title="Restore User Access?"
+        message={`Are you sure you want to restore access for ${restoreTarget?.displayName || restoreTarget?.email || restoreTarget?.id || "this user"}?`}
+        confirmLabel="Restore"
+        cancelLabel="Cancel"
+        isLoading={isRestoringUser}
+        isRisky
+      />
     </div>
   );
 }

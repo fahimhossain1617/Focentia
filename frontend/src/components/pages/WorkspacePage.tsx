@@ -8,6 +8,7 @@ import { type GlassSearchSuggestion } from "../ui/GlassSearch";
 import ActionSearchRow from "../ui/ActionSearchRow";
 import NoteCard from "../workspace/NoteCard";
 import NoteEditorView from "./NoteEditorView";
+import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import { Plus, FileText } from "lucide-react";
 import { matchesSearchQuery } from "../../lib/search/searchMatch";
 
@@ -25,6 +26,7 @@ export default function WorkspacePage() {
   const [isReadOnlyNote, setIsReadOnlyNote] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [deleteTargetNote, setDeleteTargetNote] = useState<Note | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -309,13 +311,32 @@ export default function WorkspacePage() {
                 key={note.id}
                 note={note}
                 onEdit={openEditNote}
-                onDelete={deleteNote}
+                onDelete={() => setDeleteTargetNote(note)}
                 onToggleDashboard={(n) => updateNote(n.id, { showOnDashboard: !n.showOnDashboard })}
               />
             ))}
           </div>
         )}
       </div>
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deleteTargetNote)}
+        onClose={() => setDeleteTargetNote(null)}
+        onConfirm={() => {
+          if (deleteTargetNote) {
+            deleteNote(deleteTargetNote.id);
+          }
+          setDeleteTargetNote(null);
+        }}
+        title={isBn ? "নোট ও ফোল্ডার মুছবেন?" : "Delete Note & Files?"}
+        message={
+          isBn
+            ? `"${deleteTargetNote?.title?.trim() || "শিরোনামহীন নোট"}" এবং এর ভেতরের সব নোট ও সংযুক্ত ফাইল স্থায়ীভাবে মুছে যাবে। আপনি কি নিশ্চিত?`
+            : `This will permanently delete "${deleteTargetNote?.title?.trim() || "Untitled Note"}" along with all notes and attached files inside it.`
+        }
+        confirmLabel={isBn ? "মুছুন" : "Delete"}
+        cancelLabel={isBn ? "বাতিল" : "Cancel"}
+      />
     </div>
   );
 }

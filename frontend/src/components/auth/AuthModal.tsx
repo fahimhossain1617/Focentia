@@ -7,8 +7,9 @@ import { useTranslation } from "../../hooks/useTranslation";
 import { authService } from "../../services/authService";
 import { User } from "../../types";
 import { 
-  X, Mail, Lock, Eye, EyeOff, Check, AlertCircle, ArrowLeft, Loader2 
+  X, Mail, Lock, Eye, EyeOff, Check, AlertCircle, ArrowLeft 
 } from "lucide-react";
+import Spinner from "../ui/Spinner";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 
 
@@ -718,7 +719,7 @@ export default function AuthModal() {
               disabled={isLoading}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {isLoading && <Loader2 size={16} className="animate-spin" />}
+              {isLoading && <Spinner size={20} tone="current" />}
               <span>{t.auth.logIn}</span>
             </button>
 
@@ -926,7 +927,7 @@ export default function AuthModal() {
               disabled={isLoading || password.length < 8 || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password)}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {isLoading && <Loader2 size={16} className="animate-spin" />}
+              {isLoading && <Spinner size={20} tone="current" />}
               <span>{t.auth.continue}</span>
             </button>
           </form>
@@ -1022,7 +1023,7 @@ export default function AuthModal() {
               disabled={isLoading || otpDigits.some(d => !d)}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {isLoading && <Loader2 size={16} className="animate-spin" />}
+              {isLoading && <Spinner size={20} tone="current" />}
               <span>{t.auth.verifyBtn}</span>
             </button>
 
@@ -1089,7 +1090,7 @@ export default function AuthModal() {
               disabled={isLoading}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {isLoading && <Loader2 size={16} className="animate-spin" />}
+              {isLoading && <Spinner size={20} tone="current" />}
               <span>{t.auth.sendResetCode}</span>
             </button>
 
@@ -1194,7 +1195,7 @@ export default function AuthModal() {
               disabled={isLoading || password.length < 8 || password !== confirmPassword || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password)}
               className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-semibold text-sm bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all disabled:opacity-50 cursor-pointer"
             >
-              {isLoading && <Loader2 size={16} className="animate-spin" />}
+              {isLoading && <Spinner size={20} tone="current" />}
               <span>Update Password</span>
             </button>
           </form>
