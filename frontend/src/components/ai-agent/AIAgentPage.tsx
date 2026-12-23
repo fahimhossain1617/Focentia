@@ -44,10 +44,17 @@ import AIConsentModal from "../ai/AIConsentModal";
 import GloryBeam from "../ui/GloryBeam";
 import MessageActionBar, { type MessageVote } from "../ui/MessageActionBar";
 import GloryMarkdown from "../ui/GloryMarkdown";
+import ThoughtLine from "../ui/ThoughtLine";
+import LatticeLoader from "../ui/LatticeLoader";
+import TetrisLoader from "../ui/TetrisLoader";
+import GlorySplitBeam from "../ui/GlorySplitBeam";
+import InChatBlockerPicker from "./InChatBlockerPicker";
+import AIReasoning from "@/components/smoothui/ai-reasoning";
 import AIConversation from "@/components/smoothui/ai-conversation";
 import AIMessage from "@/components/smoothui/ai-message";
 import AIResponse from "@/components/smoothui/ai-response";
 import { buildGloryQuickChips } from "@/lib/ai/glorySuggestions";
+import { hasExecutedToolId, markToolIdExecuted, type GloryRepositories } from "@/lib/ai/gloryToolExecutor";
 import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
@@ -55,6 +62,7 @@ import VoiceStatusStrip from "../voice/VoiceStatusStrip";
 export function AIAgentPage() {
   const { 
     state, 
+    updateState,
     showToast, 
     navigateTo, 
     addTask, 
@@ -62,10 +70,14 @@ export function AIAgentPage() {
     deleteTask,
     addTimeBlock, 
     addMindItem, 
+    deleteMindItem,
     addNote, 
+    updateNote,
     deleteNote,
     addLearningFolder,
     addLearningLog,
+    deleteLearningLog,
+    saveRoutineTemplate,
     isOnline, 
     trackMeaningfulAction 
   } = useAppContext();
@@ -309,6 +321,50 @@ export function AIAgentPage() {
     user?.id
   ]);
 
+  const gloryRepos: GloryRepositories = useMemo(
+    () => ({
+      state,
+      userId: user?.id,
+      addTask,
+      updateTask,
+      deleteTask,
+      addTimeBlock,
+      addNote,
+      updateNote,
+      deleteNote,
+      addMindItem,
+      deleteMindItem,
+      addLearningFolder,
+      addLearningLog,
+      deleteLearningLog,
+      saveRoutineTemplate,
+      setThemeMode: (mode) => updateState({ theme: { ...state.theme, mode } }),
+      setLanguage: (lang) => updateState({ lang }),
+      navigateTo,
+      showToast,
+    }),
+    [
+      state,
+      user?.id,
+      addTask,
+      updateTask,
+      deleteTask,
+      addTimeBlock,
+      addNote,
+      updateNote,
+      deleteNote,
+      addMindItem,
+      deleteMindItem,
+      addLearningFolder,
+      addLearningLog,
+      deleteLearningLog,
+      saveRoutineTemplate,
+      updateState,
+      navigateTo,
+      showToast,
+    ]
+  );
+
   const {
     messages,
     sessions,
@@ -319,6 +375,12 @@ export function AIAgentPage() {
     streamingText,
     thoughtText: agentThoughtText,
     limitLeftPercent,
+    gloryPhase,
+    toolSteps,
+    activeToolsCount,
+    requestStartedAt,
+    lastUndo,
+    undoLastBatch,
     stopGeneration,
     error,
     send,
@@ -334,7 +396,7 @@ export function AIAgentPage() {
     setIsConsentOpen,
     isPrivateMode,
     togglePrivateMode
-  } = useAIAgent(context, language);
+  } = useAIAgent(context, language, gloryRepos);
 
   const quickChips = useMemo(
     () => buildGloryQuickChips(state, isSystemBn ? "bn" : "en", false),
@@ -621,6 +683,10 @@ export function AIAgentPage() {
   }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, navigateTo, showToast, isSystemBn]);
 
   const handleConfirmAction = useCallback(async (msgId: string, action: ActionRequest) => {
+    if (action.confirmationRequired && hasExecutedToolId(action.id)) {
+      updateActionStatus(msgId, action.id, "completed");
+      return;
+    }
     updateActionStatus(msgId, action.id, "executing");
     setOrbState("working");
 
@@ -935,6 +1001,7 @@ export function AIAgentPage() {
           break;
       }
 
+      markToolIdExecuted(action.id);
       updateActionStatus(msgId, action.id, "completed");
       setOrbState("success");
       setTimeout(() => setOrbState("idle"), 3500);
@@ -994,6 +1061,7 @@ export function AIAgentPage() {
       });
 
       showToast(isSystemBn ? `${selectedItems.length}টি টাস্ক যোগ করা হয়েছে!` : `${selectedItems.length} tasks added!`, "success");
+      markToolIdExecuted(action.id);
       updateActionStatus(msgId, action.id, "completed");
       setOrbState("success");
       setTimeout(() => setOrbState("idle"), 3500);
@@ -1155,7 +1223,32 @@ export function AIAgentPage() {
               className="w-full max-w-[min(620px,100%)] text-left"
               lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
             >
+              {typeof message.payload?.thoughtSummary === "string" && message.payload.thoughtSummary.trim().length > 0 && (
+                <div className="mb-2">
+                  <AIReasoning isStreaming={false} collapseWhenDone>
+                    {message.payload.thoughtSummary}
+                  </AIReasoning>
+                </div>
+              )}
+
               <GloryMarkdown content={typeof message.content === "string" ? message.content : ""} />
+
+              {Array.isArray(message.payload?.usedFeatures) && (
+                <div className="mt-2.5">
+                  <GlorySplitBeam
+                    caption={isSystemBn ? "প্ল্যানার, নোটস এবং ব্লকার সমন্বয়" : "Coordinating Planner, Notes & Blocker"}
+                    usedFeatures={message.payload.usedFeatures as string[]}
+                  />
+                </div>
+              )}
+
+              {message.payload?.blockerPicker && (
+                <InChatBlockerPicker
+                  suggestedApps={message.payload.blockerPicker.suggestedApps}
+                  defaultMode={message.payload.blockerPicker.defaultMode}
+                  isBn={isSystemBn}
+                />
+              )}
 
               {/* Interactive Learning Roadmap Card */}
               {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
@@ -1234,14 +1327,31 @@ export function AIAgentPage() {
               )}
 
               {/* Icon-only action bar under every assistant reply (Copy, Retry, Like, Dislike + % limit left) */}
-              <MessageActionBar
-                vote={votes[message.id] ?? null}
-                onVote={(next) => handleVoteMessage(message.id, next)}
-                onCopy={() => void handleCopyMessage(message.content || "")}
-                onRetry={() => handleRetryMessage(idx)}
-                limitLeftPercent={limitLeftPercent}
-                lang={isSystemBn ? "bn" : "en"}
-              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <MessageActionBar
+                  vote={votes[message.id] ?? null}
+                  onVote={(next) => handleVoteMessage(message.id, next)}
+                  onCopy={() => void handleCopyMessage(message.content || "")}
+                  onRetry={() => handleRetryMessage(idx)}
+                  limitLeftPercent={limitLeftPercent}
+                  lang={isSystemBn ? "bn" : "en"}
+                />
+                {idx === messages.length - 1 && lastUndo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      undoLastBatch();
+                      showToast(
+                        isSystemBn ? "আগের অবস্থায় ফিরিয়ে আনা হয়েছে" : "Last batch undone",
+                        "info"
+                      );
+                    }}
+                    className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)]"
+                  >
+                    {isSystemBn ? "Undo" : "Undo"}
+                  </button>
+                )}
+              </div>
             </div>
           </AIMessage>
         </div>
@@ -1253,6 +1363,8 @@ export function AIAgentPage() {
     user?.id,
     votes,
     limitLeftPercent,
+    lastUndo,
+    undoLastBatch,
     addLearningFolder,
     showToast,
     navigateTo,
@@ -1446,13 +1558,31 @@ export function AIAgentPage() {
             <div className={styles.conversation} aria-live="polite" ref={chatAreaRef}>
               {renderedConversation}
 
-              {/* Real streaming assistant response (no fake typewriter timer) */}
+              {/* Real-event single activity indicator (only one visible at a time) */}
               {isThinking && !streamingText && (
                 <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
                   <AIMessage from="assistant" bubble={false}>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {agentThoughtText || (isSystemBn ? "ভাবছি…" : "Thinking…")}
-                    </span>
+                    {gloryPhase === "reading" || activeToolsCount >= 3 || (requestStartedAt !== null && Date.now() - requestStartedAt > 4000) ? (
+                      <TetrisLoader
+                        title={isSystemBn ? "গ্লোরি কাজ সাজাচ্ছে" : "Building your plan"}
+                        stepText={toolSteps[toolSteps.length - 1] || (isSystemBn ? "ধাপগুলো গুছিয়ে নিচ্ছি…" : "Processing steps…")}
+                        progress={Math.min(1, Math.max(0.25, activeToolsCount * 0.25))}
+                      />
+                    ) : activeToolsCount === 1 ? (
+                      <LatticeLoader
+                        label={toolSteps[0] || (isSystemBn ? "চেক করছি…" : "Checking…")}
+                        doneLabel={isSystemBn ? "সম্পন্ন" : "Done in"}
+                        errorLabel={isSystemBn ? "ব্যর্থ" : "Failed after"}
+                        doneColor="var(--primary)"
+                      />
+                    ) : (
+                      <ThoughtLine
+                        label={isSystemBn ? "ভাবছি…" : "Thinking…"}
+                        doneLabel={isSystemBn ? "ভেবেছি" : "Thought for"}
+                        steps={toolSteps}
+                        working={true}
+                      />
+                    )}
                   </AIMessage>
                 </div>
               )}

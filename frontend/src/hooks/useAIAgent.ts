@@ -28,7 +28,14 @@ import { connectivityService } from "@/services/connectivityService";
 import { routeUserMessage, normalizeInput } from "@/lib/ai/router";
 import { localDb } from "@/services/localDbService";
 import { fetchGloryQuota, streamGloryChatClient } from "@/services/gloryClient";
-import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase } from "@/types/glory";
+import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase, GloryToolResultInput } from "@/types/glory";
+import {
+  buildActionCardFromToolCall,
+  executeGloryToolCall,
+  toolCallNeedsConfirmation,
+  type GloryRepositories,
+  type GloryUndoRecord,
+} from "@/lib/ai/gloryToolExecutor";
 
 let memoryMessages: AgentMessage[] | null = null;
 let memoryActiveSessionId: string | null = null;
@@ -60,7 +67,11 @@ function getMsgCacheKey(userId: string | null | undefined, sessionId: string): s
   return userId ? `focusforge_ai_msg_${userId}_${sessionId}` : `focusforge_guest_msg_${sessionId}`;
 }
 
-export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn") {
+export function useAIAgent(
+  context: WorkspaceContext,
+  initialLang: string = "bn",
+  repos?: GloryRepositories
+) {
   const { isGuest, user } = useAuth();
   const currentUserId = user?.id || null;
 
@@ -124,6 +135,11 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
   const [gloryPhase, setGloryPhase] = useState<GloryStatusPhase | null>(null);
   const [gloryErrorCode, setGloryErrorCode] = useState<GloryErrorCode | null>(null);
   const [thoughtSummary, setThoughtSummary] = useState<string>("");
+  const [toolSteps, setToolSteps] = useState<string[]>([]);
+  const [activeToolsCount, setActiveToolsCount] = useState<number>(0);
+  const [requestStartedAt, setRequestStartedAt] = useState<number | null>(null);
+  const [usedFeatures, setUsedFeatures] = useState<Array<"planner" | "notes" | "blocker">>([]);
+  const [lastUndo, setLastUndo] = useState<GloryUndoRecord | null>(null);
   const [isThinking, setIsThinking] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [streamingText, setStreamingText] = useState("");
@@ -179,6 +195,9 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     setIsThinking(false);
     setIsTyping(false);
     setGloryPhase(null);
+    setToolSteps([]);
+    setActiveToolsCount(0);
+    setRequestStartedAt(null);
     setStreamingText("");
     setThoughtText(null);
     setOrbState("idle");
@@ -717,11 +736,15 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
       return localAiMessage;
     }
 
-    // 3. REAL STREAMING GEMINI QUERY (/api/glory/chat)
+    // 3. REAL STREAMING GEMINI QUERY (/api/glory/chat, up to 6 tool rounds)
     setIsThinking(true);
     setIsTyping(false);
     setGloryPhase("thinking");
     setGloryErrorCode(null);
+    setToolSteps([]);
+    setActiveToolsCount(0);
+    setUsedFeatures([]);
+    setRequestStartedAt(Date.now());
     setStreamingText("");
     setThoughtSummary("");
     setThoughtText(langParam === "bn" ? "ভাবছি…" : "Thinking…");
@@ -741,91 +764,182 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     let streamedThoughts = "";
     let streamErrorCode: GloryErrorCode | null = null;
     let streamErrorMsg: string | null = null;
+    const collectedActions: ActionRequest[] = [];
+    let blockerPickerPayload: { suggestedApps?: string[]; defaultMode?: "always" | "schedule" | "focus" } | null = null;
+    const turnFeatures = new Set<"planner" | "notes" | "blocker">();
 
     const resolvedMsgLang: "bn" | "en" =
       langParam === "en" ? "en" : langParam === "bn" ? "bn" : normalizeInput(content).detectedLang === "bn" ? "bn" : "en";
+    const isTurnBn = resolvedMsgLang === "bn";
+
+    const formatToolStepLabel = (toolName: string): string => {
+      if (toolName.startsWith("planner_")) return isTurnBn ? "প্ল্যানার চেক করছি" : "Checking your planner";
+      if (toolName.startsWith("notes_")) return isTurnBn ? "নোটস গুছিয়ে নিচ্ছি" : "Organizing notes";
+      if (toolName.startsWith("timelog_")) return isTurnBn ? "টাইম লগ দেখছি" : "Updating time log";
+      if (toolName.startsWith("focus_")) return isTurnBn ? "ফোকাস টাইমার" : "Focus timer";
+      if (toolName.startsWith("blocker_")) return isTurnBn ? "অ্যাপ ব্লকার" : "App blocker";
+      if (toolName.startsWith("mind_")) return isTurnBn ? "মাইন্ড স্পেস" : "Mind Space";
+      if (toolName.startsWith("learning_")) return isTurnBn ? "লার্নিং রোডম্যাপ" : "Learning roadmap";
+      return toolName;
+    };
 
     try {
-      await streamGloryChatClient(
-        {
-          message: content,
-          history: history.map((h) => ({
-            role: h.role === "assistant" ? "assistant" : "user",
-            content: h.content,
-          })),
-          deviceDate,
-          timeZone,
-          lang: resolvedMsgLang,
-          mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
-        },
-        (ev) => {
-          if (ev.type === "status") {
-            setGloryPhase(ev.phase);
-            if (ev.phase === "thinking") {
-              setOrbState("thinking");
-              setThoughtText(langParam === "bn" ? "ভাবছি…" : "Thinking…");
-            } else if (ev.phase === "reading" || ev.phase === "acting") {
-              setOrbState("focused");
-              setThoughtText(
-                ev.phase === "reading"
-                  ? langParam === "bn"
-                    ? "পড়ছি…"
-                    : "Reading…"
-                  : langParam === "bn"
-                  ? "কাজ করছি…"
-                  : "Acting…"
-              );
-            } else if (ev.phase === "writing") {
-              setIsThinking(false);
-              setIsTyping(true);
-              setOrbState("working");
-              setThoughtText(null);
+      let round = 1;
+      let pendingToolResults: GloryToolResultInput[] | undefined = undefined;
+
+      while (round <= 6 && !abortController.signal.aborted) {
+        const roundToolCalls: Array<{ id: string; name: string; args: Record<string, any> }> = [];
+
+        await streamGloryChatClient(
+          {
+            message: content,
+            history: history.map((h) => ({
+              role: h.role === "assistant" ? "assistant" : "user",
+              content: h.content,
+            })),
+            deviceDate,
+            timeZone,
+            lang: resolvedMsgLang,
+            mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
+            round,
+            ...(pendingToolResults ? { toolResults: pendingToolResults } : {}),
+          },
+          (ev) => {
+            if (ev.type === "status") {
+              setGloryPhase(ev.phase);
+              if (ev.phase === "thinking") {
+                setOrbState("thinking");
+                setThoughtText(isTurnBn ? "ভাবছি…" : "Thinking…");
+              } else if (ev.phase === "reading" || ev.phase === "acting") {
+                setOrbState("focused");
+                setThoughtText(
+                  ev.phase === "reading"
+                    ? isTurnBn
+                      ? "পড়ছি…"
+                      : "Reading…"
+                    : isTurnBn
+                    ? "কাজ করছি…"
+                    : "Acting…"
+                );
+              } else if (ev.phase === "writing") {
+                setIsThinking(false);
+                setIsTyping(true);
+                setOrbState("working");
+                setThoughtText(null);
+              }
+            } else if (ev.type === "thought_summary") {
+              streamedThoughts += ev.delta;
+              setThoughtSummary(streamedThoughts);
+            } else if (ev.type === "tool_call") {
+              const argsObj = (ev.args && typeof ev.args === "object" ? ev.args : {}) as Record<string, any>;
+              roundToolCalls.push({ id: ev.id, name: ev.name, args: argsObj });
+              setActiveToolsCount((c) => c + 1);
+              setToolSteps((prev) => [...prev, formatToolStepLabel(ev.name)]);
+              if (ev.name.startsWith("planner_")) turnFeatures.add("planner");
+              if (ev.name.startsWith("notes_")) turnFeatures.add("notes");
+              if (ev.name.startsWith("blocker_")) turnFeatures.add("blocker");
+              setUsedFeatures(Array.from(turnFeatures));
+            } else if (ev.type === "text") {
+              if (!streamedText) {
+                setIsThinking(false);
+                setIsTyping(true);
+                setOrbState("working");
+                setThoughtText(null);
+              }
+              streamedText += ev.delta;
+              setStreamingText(streamedText);
+            } else if (ev.type === "usage") {
+              setLimitLeftPercent(ev.limitLeftPercent);
+              if (ev.limitLeftPercent <= 0) {
+                setTokenStatus((prev) => ({
+                  total: prev?.total || (isGuestUser ? 4000 : 30000),
+                  used: prev?.total || (isGuestUser ? 4000 : 30000),
+                  remaining: 0,
+                  resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
+                  isExhausted: true,
+                }));
+              }
+            } else if (ev.type === "error") {
+              streamErrorCode = ev.code;
+              streamErrorMsg = ev.message || null;
+              setGloryErrorCode(ev.code);
+              if (ev.code === "QUOTA_EXCEEDED") {
+                setLimitLeftPercent(0);
+                setTokenStatus((prev) => ({
+                  total: prev?.total || (isGuestUser ? 4000 : 30000),
+                  used: prev?.total || (isGuestUser ? 4000 : 30000),
+                  remaining: 0,
+                  resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
+                  isExhausted: true,
+                }));
+              }
             }
-          } else if (ev.type === "thought_summary") {
-            streamedThoughts += ev.delta;
-            setThoughtSummary(streamedThoughts);
-          } else if (ev.type === "text") {
-            if (!streamedText) {
-              setIsThinking(false);
-              setIsTyping(true);
-              setOrbState("working");
-              setThoughtText(null);
-            }
-            streamedText += ev.delta;
-            setStreamingText(streamedText);
-          } else if (ev.type === "usage") {
-            setLimitLeftPercent(ev.limitLeftPercent);
-            if (ev.limitLeftPercent <= 0) {
-              setTokenStatus((prev) => ({
-                total: prev?.total || (isGuestUser ? 4000 : 30000),
-                used: prev?.total || (isGuestUser ? 4000 : 30000),
-                remaining: 0,
-                resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
-                isExhausted: true,
-              }));
-            }
-          } else if (ev.type === "error") {
-            streamErrorCode = ev.code;
-            streamErrorMsg = ev.message || null;
-            setGloryErrorCode(ev.code);
-            if (ev.code === "QUOTA_EXCEEDED") {
-              setLimitLeftPercent(0);
-              setTokenStatus((prev) => ({
-                total: prev?.total || (isGuestUser ? 4000 : 30000),
-                used: prev?.total || (isGuestUser ? 4000 : 30000),
-                remaining: 0,
-                resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
-                isExhausted: true,
-              }));
-            }
+          },
+          abortController.signal
+        );
+
+        if (streamErrorCode || roundToolCalls.length === 0) {
+          break;
+        }
+
+        // Execute tool calls on device through repositories
+        const nextRoundResults: GloryToolResultInput[] = [];
+        for (const tc of roundToolCalls) {
+          if (tc.name === "blocker_open_picker") {
+            blockerPickerPayload = {
+              suggestedApps: Array.isArray(tc.args?.suggestedApps) ? tc.args.suggestedApps : [],
+              defaultMode:
+                tc.args?.mode === "schedule" || tc.args?.mode === "focus" ? tc.args.mode : "always",
+            };
+            nextRoundResults.push({ id: tc.id, name: tc.name, result: { pickerOpened: true } });
+            continue;
           }
-        },
-        abortController.signal
-      );
+
+          if (tc.name === "open_page" || toolCallNeedsConfirmation(tc)) {
+            const card = buildActionCardFromToolCall(tc, deviceDate, isTurnBn);
+            if (card) collectedActions.push(card);
+            nextRoundResults.push({
+              id: tc.id,
+              name: tc.name,
+              result:
+                tc.name === "open_page"
+                  ? { buttonOffered: true, page: tc.args?.page }
+                  : { awaitingUserConfirmation: true },
+            });
+            continue;
+          }
+
+          if (repos) {
+            const execRes = executeGloryToolCall(tc, repos, deviceDate, isTurnBn);
+            if (execRes.undoRecord) {
+              setLastUndo(execRes.undoRecord);
+            }
+            if (execRes.featureUsed) {
+              turnFeatures.add(execRes.featureUsed);
+              setUsedFeatures(Array.from(turnFeatures));
+            }
+            nextRoundResults.push({ id: tc.id, name: tc.name, result: execRes.result });
+          } else {
+            nextRoundResults.push({ id: tc.id, name: tc.name, result: { deferredToUi: true } });
+          }
+        }
+
+        // If Gemini only asked for confirmation / UI buttons and already wrote text, stop looping.
+        const onlyUiCards = roundToolCalls.every(
+          (tc) => tc.name === "open_page" || tc.name === "blocker_open_picker" || toolCallNeedsConfirmation(tc)
+        );
+        if (onlyUiCards && streamedText.trim().length > 0) {
+          break;
+        }
+
+        pendingToolResults = nextRoundResults;
+        round++;
+      }
 
       setIsThinking(false);
       setIsTyping(false);
       setGloryPhase(null);
+      setRequestStartedAt(null);
       setStreamingText("");
       setThoughtText(null);
 
@@ -865,8 +979,13 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
         role: "assistant",
         content: streamedText.trim() || (langParam === "bn" ? "বুঝতে পেরেছি।" : "Got it."),
         intent: "GREETING_OR_GENERAL",
-        actions: [],
-        emotion: "proud",
+        actions: collectedActions,
+        payload: {
+          ...(blockerPickerPayload ? { blockerPicker: blockerPickerPayload } : {}),
+          ...(streamedThoughts ? { thoughtSummary: streamedThoughts } : {}),
+          ...(turnFeatures.size > 0 ? { usedFeatures: Array.from(turnFeatures) } : {}),
+        },
+        emotion: collectedActions.length > 0 ? "waiting_confirmation" : "proud",
         privacyMode,
         createdAt: new Date(),
       };
@@ -951,6 +1070,12 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
 
   const guestLimitExceeded = Boolean((isGuest || !user) && (tokenStatus?.isExhausted || (tokenStatus && tokenStatus.remaining <= 0)));
 
+  const undoLastBatch = useCallback(() => {
+    if (!lastUndo) return;
+    lastUndo.undo();
+    setLastUndo(null);
+  }, [lastUndo]);
+
   return { 
     messages, 
     sessions,
@@ -960,6 +1085,12 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     gloryPhase,
     gloryErrorCode,
     thoughtSummary,
+    toolSteps,
+    activeToolsCount,
+    requestStartedAt,
+    usedFeatures,
+    lastUndo,
+    undoLastBatch,
     refreshTokenStatus,
     isThinking,
     isTyping,
