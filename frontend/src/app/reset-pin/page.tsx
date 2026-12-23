@@ -251,7 +251,7 @@ function ResetPinContent() {
                       required
                       autoFocus
                       disabled={loading || !canReset}
-                      className="w-full h-[42px] rounded-[11px] px-3.5 pr-10 text-[14px] font-['Manrope'] outline-none box-border bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)]"
+                      className="w-full h-[42px] rounded-[11px] px-3.5 pr-10 text-[14px] font-['Manrope'] outline-none box-border bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)]"
                       style={{ boxShadow: "none" }}
                     />
 

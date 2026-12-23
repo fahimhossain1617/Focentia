@@ -255,7 +255,7 @@ export default function CaptureReviewModal({
           className={`h-9 px-3.5 rounded-[14px] text-xs font-semibold border transition-colors cursor-pointer ${
             mode === "scan"
               ? "bg-[var(--secondary)] text-[var(--on-secondary)] border-[var(--secondary)]"
-              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
           }`}
         >
           {isBn ? "পরিষ্কার স্ক্যান" : "Clean scan"}
@@ -268,7 +268,7 @@ export default function CaptureReviewModal({
           className={`h-9 px-3.5 rounded-[14px] text-xs font-semibold border transition-colors cursor-pointer ${
             mode === "original"
               ? "bg-[var(--secondary)] text-[var(--on-secondary)] border-[var(--secondary)]"
-              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+              : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
           }`}
         >
           {isBn ? "আসল" : "Original"}
@@ -324,7 +324,7 @@ export default function CaptureReviewModal({
                 onClick={onAddMore}
                 aria-label={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
                 title={isBn ? "আরও পৃষ্ঠা যোগ করুন" : "Add more pages"}
-                className="w-10 aspect-[210/297] rounded-lg border-2 border-dashed border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 disabled:opacity-50 cursor-pointer"
+                className="w-10 aspect-[210/297] rounded-lg border-2 border-dashed border-[var(--border)] bg-[var(--surface)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] shrink-0 disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4" strokeWidth={2.1} />
               </button>

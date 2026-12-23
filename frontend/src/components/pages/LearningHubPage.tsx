@@ -748,7 +748,7 @@ export default function LearningHubPage() {
                   <div
                     key={folder.id}
                     onClick={() => openFolderById(folder.id)}
-                    className="relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-none bg-[var(--surface)] border-[var(--border)] hover:border-[var(--secondary)]"
+                    className="relative rounded-2xl p-5 border transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-none bg-[var(--surface)] border-[var(--border)]"
                   >
                     {/* Top Row: Topic Name & Creation Date (Left) | Delete & Streak (Right) */}
                     <div>
@@ -779,32 +779,17 @@ export default function LearningHubPage() {
                           </p>
                         </div>
 
-                        {/* Right Side: Delete Button & Streak (No Box on Streak) */}
-                        <div
-                          className="flex items-center gap-2 shrink-0"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {stats.streak > 0 && (
+                        {/* Right Side: Streak (No Box on Streak) */}
+                        {stats.streak > 0 && (
+                          <div className="flex items-center gap-2 shrink-0">
                             <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--warning)]">
                               <Flame className="w-3.5 h-3.5" />
                               <span>
                                 {stats.streak} {t.learningHub.days}
                               </span>
                             </span>
-                          )}
-
-                          {/* Delete Button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteTarget({ type: 'folder', id: folder.id });
-                            }}
-                            title={t.learningHub.deleteFolder}
-                            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Direct Time Metrics: Left and Right aligned without inner box */}
@@ -861,31 +846,46 @@ export default function LearningHubPage() {
                       })()}
                     </div>
 
-                    {/* Bottom: 6 Topics Grid without dividing line */}
-                    <div className="pt-1 mt-0.5">
-                      {displayTopics.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-                          {displayTopics.map((topic, i) => (
-                            <div
-                              key={i}
-                              className="flex items-center gap-1.5 text-xs text-muted-foreground truncate"
-                              title={topic}
-                            >
-                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] shrink-0" />
-                              <span className="truncate">{topic}</span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] italic">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] opacity-50 shrink-0" />
-                          <span>
-                            {state.lang === "bn"
-                              ? "লগ যুক্ত করলে টপিক দেখা যাবে"
-                              : "Click to add your first daily log"}
-                          </span>
-                        </div>
-                      )}
+                    {/* Bottom: 6 Topics Grid + Footer Delete Button (bottom-right) */}
+                    <div className="pt-1 mt-0.5 flex items-end justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        {displayTopics.length > 0 ? (
+                          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                            {displayTopics.map((topic, i) => (
+                              <div
+                                key={i}
+                                className="flex items-center gap-1.5 text-xs text-muted-foreground truncate"
+                                title={topic}
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] shrink-0" />
+                                <span className="truncate">{topic}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] italic">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--secondary)] opacity-50 shrink-0" />
+                            <span>
+                              {state.lang === "bn"
+                                ? "লগ যুক্ত করলে টপিক দেখা যাবে"
+                                : "Click to add your first daily log"}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget({ type: 'folder', id: folder.id });
+                        }}
+                        title={t.learningHub.deleteFolder}
+                        aria-label={t.learningHub.deleteFolder}
+                        className="w-9 h-9 -mr-2 -mb-2 flex items-center justify-center rounded-full text-[var(--text-muted)] opacity-65 hover:opacity-100 hover:text-[var(--danger)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -1679,7 +1679,7 @@ export default function LearningHubPage() {
                     value={newFolderName}
                     onChange={(e) => setNewFolderName(e.target.value)}
                     placeholder={t.learningHub.newFolderPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[var(--secondary)] transition-colors"
+                    className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none transition-colors"
                     style={{
                       background: "var(--surface)",
                       borderColor: "var(--border)",

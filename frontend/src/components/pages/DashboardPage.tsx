@@ -391,7 +391,7 @@ export default function DashboardPage() {
                   <div
                     key={item.id}
                     onClick={() => handleToggleTask(item)}
-                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
+                    className="group flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1 mr-1">
                       <GloryCheckIcon
@@ -494,7 +494,7 @@ export default function DashboardPage() {
                       }
                       navigateTo("tasks");
                     }}
-                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
+                    className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
                   >
                     <Folder size={16} className="text-[var(--secondary-ink)] shrink-0" />
                     <span
@@ -567,7 +567,7 @@ export default function DashboardPage() {
                     }
                     navigateTo("learning");
                   }}
-                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer hover:border-[var(--secondary)]"
+                  className="flex items-center gap-3 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
                 >
                   <IconComponent size={16} className="text-[var(--secondary-ink)] shrink-0" />
                   <span

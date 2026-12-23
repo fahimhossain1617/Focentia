@@ -168,7 +168,7 @@ export default function SharedNoteStandaloneView({ shareId }: SharedNoteStandalo
           <button
             type="button"
             onClick={handleCopyLink}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--secondary)] text-[var(--text)] transition-all cursor-pointer "
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] transition-all cursor-pointer "
             title={isBn ? "লিংক কপি করুন" : "Copy link"}
           >
             {copiedLink ? <Check size={14} className="text-[var(--success)]" /> : <Copy size={14} />}

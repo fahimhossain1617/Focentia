@@ -96,7 +96,7 @@
 }
 
 .tabButton:focus-visible {
-  box-shadow: 0 0 0 2px var(--secondary-ink);
+  background: color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }
 
 /* Calm filled active tab capsule */
@@ -199,7 +199,7 @@
 }
 
 .tileButton:focus-visible .tileIconWell {
-  box-shadow: 0 0 0 2px var(--secondary-ink);
+  background: var(--primary-soft);
 }
 
 .tileIconWell {
@@ -293,7 +293,8 @@
 }
 
 .plusButton:focus-visible {
-  box-shadow: 0 0 0 2px var(--secondary-ink), var(--nav-plus-shadow);
+  box-shadow: var(--nav-plus-shadow);
+  background: var(--primary-hover);
 }
 
 .plusIconWrap {

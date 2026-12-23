@@ -340,7 +340,7 @@ body.dark {
   /* ── Motion & Focus Tokens ── */
   --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
   --transition-normal: 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  --focus-ring: 0 0 0 2px var(--secondary);
+  --focus-ring: none;
 }
 
 /* ========================================================================== */
@@ -742,10 +742,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Accessible focus visibility (buttons & interactive elements, excluding text inputs) */
+/* Accessible keyboard-only focus visibility (soft background tint, never a ring/outline) */
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 2px;
+  outline: none !important;
 }
 input, textarea, select, [contenteditable] {
   outline: none !important;
@@ -823,7 +822,6 @@ input[type="checkbox"], input[type="radio"] {
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):focus, select:focus, textarea:focus {
-  border-color: var(--secondary) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -835,7 +833,7 @@ html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.not
 :root[data-theme="light"] select:focus,
 :root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.my-mind-textarea):not(.diary-lined-textarea):focus {
   background: var(--surface) !important;
-  border: 1px solid var(--secondary) !important;
+  border: 1px solid var(--border) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -1007,7 +1005,8 @@ html.light textarea::placeholder,
   outline-offset: 4px;
 }
 .toggle-switch:focus-visible {
-  outline: 2px solid var(--secondary);
+  outline: none;
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }
 
 .toggle-switch.is-active {
@@ -1104,7 +1103,6 @@ html.light textarea::placeholder,
 
 .note-card:hover {
   transform: translateY(-2px);
-  border-color: var(--secondary);
   box-shadow: none !important;
   background: var(--surface-muted);
 }
@@ -1868,7 +1866,7 @@ html.light textarea::placeholder,
   outline: none;
   transition: .15s;
 }
-.bct-custom input[type="text"]:focus { border-color: var(--secondary) !important; background: var(--surface) !important; }
+.bct-custom input[type="text"]:focus { background: var(--surface) !important; }
 .bct-custom input[type="text"]::placeholder { color: var(--text-muted); }
 
 .bct-reset {
@@ -1893,7 +1891,6 @@ html.light textarea::placeholder,
 }
 .bct-reset:hover {
   background: var(--secondary-soft);
-  border-color: var(--secondary);
   color: var(--secondary-ink);
   box-shadow: none !important;
 }
@@ -1922,13 +1919,13 @@ html.light textarea::placeholder,
 .custom-color-popover .react-colorful__pointer { width: 18px; height: 18px; border: 2px solid #fff; box-shadow: none !important; }
 .ccp-controls { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .ccp-eyedropper { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 8px; color: var(--text-muted); cursor: pointer; transition: all 0.2s ease; padding: 0; outline: none; }
-.ccp-eyedropper:hover { background: var(--secondary-soft); color: var(--secondary-ink); border-color: var(--secondary); }
+.ccp-eyedropper:hover { background: var(--secondary-soft); color: var(--secondary-ink); }
 .ccp-rgb-inputs { display: flex; gap: 6px; flex: 1; }
 .ccp-rgb-inputs label { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .ccp-rgb-inputs span { font-size: 10px; font-weight: 600; color: var(--text-muted); text-align: center; }
 .ccp-rgb-inputs input { width: 100%; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 11px; text-align: center; padding: 4px 0; outline: none; transition: border-color 0.2s, background 0.2s; appearance: textfield; -moz-appearance: textfield; }
 .ccp-rgb-inputs input::-webkit-outer-spin-button, .ccp-rgb-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.ccp-rgb-inputs input:focus { border-color: rgba(148, 163, 184, 0.4); background: rgba(0, 0, 0, 0.6); }
+.ccp-rgb-inputs input:focus { background: rgba(0, 0, 0, 0.6); }
 
 :root {
   --r-sm: 8px;
@@ -1998,7 +1995,6 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-e
   padding: 12px 16px;
 }
 input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus, select:focus, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):focus {
-  border-color: var(--secondary) !important;
   box-shadow: none !important;
   outline: none !important;
 }
@@ -2099,8 +2095,7 @@ html.light .block-box input:focus,
 }
 
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--secondary) 45%, transparent);
-  outline-offset: 2px;
+  outline: none !important;
 }
 
 @media (max-width: 640px) {
@@ -2138,7 +2133,7 @@ h1.compact-page-heading {
   box-shadow: none !important;
 }
 .notes-search::placeholder { color: var(--text-muted); }
-.notes-search:focus { border-color: var(--secondary) !important; box-shadow: none !important; outline: none !important; }
+.notes-search:focus { box-shadow: none !important; outline: none !important; }
 .notes-new-note { min-height: 48px; }
 
 
@@ -2218,14 +2213,14 @@ h1.compact-page-heading {
   box-shadow: none !important;
 }
 .planner-day-cell.is-selected > div.relative > div:first-child { color: var(--secondary-ink) !important; }
-.planner-day-cell > div.relative button:hover { color: var(--secondary-ink) !important; background: var(--secondary-soft) !important; border-color: var(--secondary) !important; }
+.planner-day-cell > div.relative button:hover { color: var(--secondary-ink) !important; background: var(--secondary-soft) !important; }
 .planner-day-cell .space-y-1\.5 > div {
   background: var(--surface-muted) !important;
   border-color: var(--border) !important;
   border-radius: var(--r-sm) !important;
   color: var(--text);
 }
-.planner-day-cell .space-y-1\.5 > div:hover { background: var(--primary-soft) !important; border-color: var(--secondary) !important; }
+.planner-day-cell .space-y-1\.5 > div:hover { background: var(--primary-soft) !important; }
 
 .planner-highlight-card {
   background: var(--surface) !important;
@@ -2233,7 +2228,7 @@ h1.compact-page-heading {
   border-radius: var(--r-lg) !important;
   box-shadow: none !important;
 }
-.planner-highlight-card:hover { border-color: var(--secondary) !important; }
+.planner-highlight-card:hover { background: var(--surface) !important; }
 .planner-highlight-card .text-purple-300\/70, .planner-highlight-card .text-purple-500\/80 { color: var(--secondary-ink) !important; }
 .planner-drawer {
   background: var(--surface) !important;
@@ -2243,7 +2238,7 @@ h1.compact-page-heading {
 
 /* Application-wide token surface rules */
 ::selection { background: var(--primary-soft); color: var(--text); }
-.card:hover, .card-elevated:hover { border-color: var(--secondary) !important; }
+/* card hover keeps resting border */
 .timer-circle { border-color: var(--secondary) !important; box-shadow: none !important; }
 
 .app-modal-panel, .app-capture-modal, .focus-dialog {
@@ -2995,7 +2990,6 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 .light button.bg-white\/10:hover {
   background-color: var(--surface-muted) !important;
   background: var(--surface-muted) !important;
-  border-color: var(--secondary) !important;
   color: var(--text) !important;
 }
 
@@ -4049,7 +4043,7 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
   color: var(--secondary-ink);
   box-shadow: none !important;
 }
-.voice-input__toggle:hover { background: var(--primary-soft); border-color: var(--secondary); color: var(--secondary-ink); }
+.voice-input__toggle:hover { background: var(--primary-soft); color: var(--secondary-ink); }
 .voice-input.is-listening .voice-input__toggle {
   background: var(--primary);
   border-color: var(--primary);
@@ -4872,7 +4866,31 @@ html.dark input.ff-bare-input:focus,
 @media (hover: hover) and (pointer: fine) {
   .ff-glass-icon-btn:hover {
     background: var(--primary-soft);
-    border-color: var(--secondary);
     color: var(--text);
   }
+}
+
+/* ========================================================================== */
+/* GLOBAL FOCUS / HOVER OUTLINE & RING CLEANUP                                */
+/* No outlines, rings, glows, or hover/focus border color changes anywhere.   */
+/* Keyboard-only focus uses a soft primary-soft background tint.              */
+/* ========================================================================== */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
+*:focus,
+*:focus-visible,
+*:focus-within {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+  --tw-ring-offset-shadow: 0 0 #0000 !important;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+summary:focus-visible {
+  outline: none !important;
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }

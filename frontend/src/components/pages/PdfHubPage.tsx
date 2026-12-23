@@ -453,7 +453,7 @@ export default function PdfHubPage() {
                 style={{
                   animationDelay: `${Math.min(idx * 25, 180)}ms`,
                 }}
-                className="group flex flex-col rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-2.5 hover:border-[var(--secondary)] transition-colors cursor-pointer"
+                className="group flex flex-col rounded-[18px] border border-[var(--border)] bg-[var(--surface)] p-2.5 transition-colors cursor-pointer"
               >
                 {/* Rounded page preview on top showing the top of page 1 */}
                 <div className="relative w-full aspect-[4/4.3] rounded-[12px] overflow-hidden bg-white border border-[var(--border)] shrink-0">

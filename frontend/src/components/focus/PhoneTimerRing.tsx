@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, Pause, Play, RotateCcw } from "lucide-react";
 import type { TimerStatus } from "../../lib/timer/timerEngine";
 import { LivingTimerRing } from "./LivingTimerRing";
@@ -46,8 +46,9 @@ export default function PhoneTimerRing({
 }: PhoneTimerRingProps) {
   const isBn = lang === "bn";
   const [isLight, setIsLight] = useState<boolean>(readIsLightTheme);
-  const ringContainerRef = useRef<HTMLDivElement | null>(null);
-  const [ringSize, setRingSize] = useState<number>(340);
+  const [ringSize, setRingSize] = useState<number>(() =>
+    typeof window !== "undefined" ? Math.min(window.innerWidth, 420) : 340
+  );
 
   // Watch live theme toggles (Light <-> Dark)
   useEffect(() => {
@@ -62,33 +63,21 @@ export default function PhoneTimerRing({
     return () => mo.disconnect();
   }, []);
 
-  // Measure ring container so LivingTimerRing fits narrow phones without overflow
+  // Measure available screen width so LivingTimerRing scales cleanly on phone
   useEffect(() => {
-    const el = ringContainerRef.current;
-    if (!el || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
 
-    const updateSize = (width: number) => {
-      if (width > 0) {
-        setRingSize(Math.min(340, Math.max(240, Math.round(width))));
-      }
+    const updateSize = () => {
+      setRingSize(Math.min(window.innerWidth, 420));
     };
 
-    updateSize(el.getBoundingClientRect().width);
-
-    if (typeof ResizeObserver === "undefined") {
-      const onResize = () => updateSize(el.getBoundingClientRect().width);
-      window.addEventListener("resize", onResize);
-      return () => window.removeEventListener("resize", onResize);
-    }
-
-    const ro = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (entry) {
-        updateSize(entry.contentRect.width);
-      }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    updateSize();
+    window.addEventListener("resize", updateSize);
+    window.addEventListener("orientationchange", updateSize);
+    return () => {
+      window.removeEventListener("resize", updateSize);
+      window.removeEventListener("orientationchange", updateSize);
+    };
   }, []);
 
   const statusLabel =
@@ -105,7 +94,7 @@ export default function PhoneTimerRing({
   return (
     <div className="w-full min-h-[calc(100dvh-170px)] flex flex-col px-1 select-none">
       {/* Minimal Top Bar: Left Back circle, Centered Timer label, balanced spacer */}
-      <div className="flex items-center justify-between w-full pt-1 pb-2 shrink-0">
+      <div className="relative z-20 flex items-center justify-between w-full pt-1 pb-2 shrink-0">
         <button
           type="button"
           onClick={onBack}
@@ -127,8 +116,8 @@ export default function PhoneTimerRing({
       <div className="flex-1 flex flex-col items-center justify-center gap-10 pb-8">
         {/* Ring Container */}
         <div
-          ref={ringContainerRef}
-          className="relative flex items-center justify-center w-[min(90vw,340px)] aspect-square"
+          className="relative flex items-center justify-center shrink-0 pointer-events-none"
+          style={{ width: ringSize, height: ringSize }}
         >
           {/* 3D WebGL Glassy Silk Ribbon Ring (zero outer fog/smoke halo) */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -142,9 +131,9 @@ export default function PhoneTimerRing({
           </div>
 
           {/* Crisp Centered HH:MM:SS + calm state subtitle */}
-          <div className="relative z-10 flex flex-col items-center justify-center text-center">
+          <div className="relative z-10 flex flex-col items-center justify-center text-center pointer-events-none">
             <span
-              className="text-[clamp(2.15rem,10vw,2.7rem)] font-medium tracking-tight text-[var(--text)] tabular-nums leading-none"
+              className="text-[clamp(2.54rem,11.8vw,3.19rem)] font-medium tracking-tight text-[var(--text)] tabular-nums leading-none whitespace-nowrap"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
               {formattedTime}
@@ -159,7 +148,7 @@ export default function PhoneTimerRing({
         </div>
 
         {/* Perfectly Aligned Controls Row — ALL buttons share exact 54px height */}
-        <div className="flex items-center justify-center gap-3.5 shrink-0">
+        <div className="relative z-20 flex items-center justify-center gap-3.5 shrink-0">
           {status === "idle" ? (
             <button
               type="button"

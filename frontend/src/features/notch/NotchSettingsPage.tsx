@@ -49,7 +49,7 @@ function NotchSwitch({
         void hapticSelection();
         onChange(!checked);
       }}
-      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] cursor-pointer ${
+      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border-2 transition-colors duration-200 focus:outline-none cursor-pointer ${
         checked
           ? "bg-[var(--primary)] border-[var(--primary)]"
           : "bg-[var(--border)] border-[var(--border)]"
@@ -525,7 +525,7 @@ export default function NotchSettingsPage() {
               }
             }}
             placeholder={S.weatherPlaceholder}
-            className={`flex-1 min-h-[42px] px-3 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] ${
+            className={`flex-1 min-h-[42px] px-3 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none ${
               cityLocked ? "opacity-70 cursor-not-allowed" : ""
             }`}
           />
@@ -578,7 +578,7 @@ export default function NotchSettingsPage() {
                 className={`px-2.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer ${
                   active
                     ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                    : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
+                    : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
                 }`}
               >
                 {isBn ? city.bn : city.name}

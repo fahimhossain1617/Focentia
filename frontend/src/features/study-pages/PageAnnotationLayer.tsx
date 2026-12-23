@@ -293,7 +293,7 @@ export default function PageAnnotationLayer({
             }}
             placeholder={isBn ? "নোট লিখুন..." : "Type a note..."}
             autoFocus
-            className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] outline-none focus:border-[var(--secondary)]"
+            className="w-full text-xs px-2 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] outline-none"
           />
           <div className="flex items-center justify-end gap-1.5">
             <button

@@ -655,7 +655,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -684,7 +684,7 @@ export default function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
@@ -705,7 +705,7 @@ export default function AuthModal() {
                 id="loginRememberMe"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="auth-checkbox rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)] focus:ring-[var(--secondary)]"
+                className="auth-checkbox rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)]"
                 style={{ width: "16px", height: "16px", minWidth: "16px", flexShrink: 0, margin: 0 }}
               />
               <label htmlFor="loginRememberMe" className="text-xs text-[var(--text)] font-medium cursor-pointer select-none">
@@ -791,7 +791,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -861,7 +861,7 @@ export default function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={t.auth.passwordPlaceholder}
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
@@ -913,7 +913,7 @@ export default function AuthModal() {
                 id="signupRememberMe"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="auth-checkbox mt-0.5 rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)] focus:ring-[var(--secondary)]"
+                className="auth-checkbox mt-0.5 rounded text-[var(--primary)] bg-[var(--surface)] border-[var(--border)]"
                 style={{ width: "16px", height: "16px", minWidth: "16px", flexShrink: 0, margin: 0 }}
               />
               <label htmlFor="signupRememberMe" className="text-xs text-[var(--text)] font-medium cursor-pointer select-none">
@@ -976,7 +976,7 @@ export default function AuthModal() {
                   value={digit}
                   onChange={(e) => handleOtpChange(idx, e.target.value)}
                   onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                  className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none transition-colors"
                 />
               ))}
             </div>
@@ -1079,7 +1079,7 @@ export default function AuthModal() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "14px" }}
                 />
               </div>
@@ -1132,7 +1132,7 @@ export default function AuthModal() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter at least 8 characters"
-                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                  className="w-full input-with-icon input-with-icon-right py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none transition-colors"
                   style={{ paddingLeft: "42px", paddingRight: "42px" }}
                 />
                 <button
@@ -1186,7 +1186,7 @@ export default function AuthModal() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none transition-colors"
               />
             </div>
 

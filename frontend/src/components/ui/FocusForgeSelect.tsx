@@ -217,7 +217,7 @@ export default function FocusForgeSelect({
             ? "text-[var(--text)]"
             : "text-[var(--text-muted)]"
         } ${
-          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-[var(--secondary)]"
+          disabled ? "opacity-50 cursor-not-allowed" : ""
         } ${
           isOpen
             ? "border-[var(--secondary)] ring-2 ring-[var(--secondary)]/20"

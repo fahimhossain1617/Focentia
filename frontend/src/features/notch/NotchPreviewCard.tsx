@@ -226,7 +226,7 @@ export function NotchPreviewCard({
               className={`min-h-[32px] px-2 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                 active
                   ? "bg-[var(--primary)] text-[var(--on-primary)] border border-[var(--primary)]"
-                  : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
+                  : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
               }`}
             >
               {label}

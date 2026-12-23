@@ -104,7 +104,7 @@ export default function AIMemoryModal({ isOpen, userId, lang = "bn", onClose }: 
             placeholder={isBn ? "নতুন মেমোরি বা ফ্যাক্ট লিখুন..." : "Add a fact or memory for AI to remember..."}
             value={newContent}
             onChange={(e) => setNewContent(e.target.value)}
-            className="flex-1 px-3 py-2 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            className="flex-1 px-3 py-2 text-sm rounded-xl border border-border bg-background text-foreground focus:outline-none"
           />
           <select
             value={newCategory}

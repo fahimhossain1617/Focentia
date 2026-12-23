@@ -421,7 +421,7 @@ export default function FocusForgeAIAssistant({
                   <select
                     value={availableTime}
                     onChange={(e) => setAvailableTime(Number(e.target.value))}
-                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2 py-1 text-[var(--text)] focus:outline-none focus:border-[var(--secondary)] mt-1"
+                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2 py-1 text-[var(--text)] focus:outline-none mt-1"
                   >
                     <option value={120}>2 hours</option>
                     <option value={180}>3 hours</option>
@@ -439,7 +439,7 @@ export default function FocusForgeAIAssistant({
                   onChange={(e) => setAskQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleAskFocusForge()}
                   placeholder="e.g. Can I realistically finish my programming tasks today without burnout?"
-                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)]"
+                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 <button
                   onClick={() => handleAskFocusForge()}
@@ -534,7 +534,7 @@ export default function FocusForgeAIAssistant({
                   <select
                     value={energyLevel}
                     onChange={(e) => setEnergyLevel(e.target.value as "high" | "medium" | "low")}
-                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--secondary)]"
+                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--text)] focus:outline-none"
                   >
                     <option value="high">High Energy</option>
                     <option value="medium">Medium Energy</option>
@@ -549,7 +549,7 @@ export default function FocusForgeAIAssistant({
                   <select
                     value={availableTime}
                     onChange={(e) => setAvailableTime(Number(e.target.value))}
-                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--secondary)]"
+                    className="text-xs bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-[var(--text)] focus:outline-none"
                   >
                     <option value={15}>15 mins</option>
                     <option value={30}>30 mins</option>
@@ -648,12 +648,12 @@ export default function FocusForgeAIAssistant({
                   value={goalText}
                   onChange={(e) => setGoalText(e.target.value)}
                   placeholder="e.g. Build an authentication system with OAuth & NextAuth"
-                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)]"
+                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 <select
                   value={subtaskCount}
                   onChange={(e) => setSubtaskCount(Number(e.target.value))}
-                  className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--text)] focus:outline-none focus:border-[var(--secondary)]"
+                  className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3 py-2 text-xs text-[var(--text)] focus:outline-none"
                 >
                   <option value={3}>3 steps</option>
                   <option value={4}>4 steps</option>
@@ -687,7 +687,7 @@ export default function FocusForgeAIAssistant({
                   {taskBreakdownResult.map((subtask, idx) => (
                     <div
                       key={idx}
-                      className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--secondary)] transition flex items-start justify-between gap-4"
+                      className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition flex items-start justify-between gap-4"
                     >
                       <div className="flex items-start gap-3">
                         <div className="w-6 h-6 rounded-lg bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -768,7 +768,7 @@ export default function FocusForgeAIAssistant({
                   value={naturalInput}
                   onChange={(e) => setNaturalInput(e.target.value)}
                   placeholder="e.g. Call client about contract revision tomorrow 11am urgent"
-                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)]"
+                  className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none"
                 />
                 <button
                   onClick={handleParse}

@@ -23,6 +23,8 @@ export interface AIOrbFaceProps {
   compact?: boolean;
   showStatusBadge?: boolean;
   isTypingStream?: boolean;
+  sizePx?: number;
+  interactive?: boolean;
 }
 
 export const AIOrbFace = React.memo(function AIOrbFace({
@@ -42,6 +44,8 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   compact = false,
   showStatusBadge = false,
   isTypingStream = false,
+  sizePx,
+  interactive = true,
 }: AIOrbFaceProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const headGroupRef = useRef<SVGGElement>(null);
@@ -366,14 +370,39 @@ export const AIOrbFace = React.memo(function AIOrbFace({
         }
       }
 
+      if (!active || (typeof document !== "undefined" && document.hidden)) {
+        reqIdRef.current = null;
+        return;
+      }
+
       reqIdRef.current = requestAnimationFrame(animate);
     };
 
-    reqIdRef.current = requestAnimationFrame(animate);
+    const handleVisibility = () => {
+      if (!active) return;
+      if (document.hidden) {
+        if (reqIdRef.current) {
+          cancelAnimationFrame(reqIdRef.current);
+          reqIdRef.current = null;
+        }
+      } else if (!reqIdRef.current) {
+        reqIdRef.current = requestAnimationFrame(animate);
+      }
+    };
+
+    if (typeof document === "undefined" || !document.hidden) {
+      reqIdRef.current = requestAnimationFrame(animate);
+    }
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibility);
+    }
 
     return () => {
       active = false;
       if (reqIdRef.current) cancelAnimationFrame(reqIdRef.current);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibility);
+      }
     };
   }, [mood, headAngle]);
 
@@ -564,29 +593,40 @@ export const AIOrbFace = React.memo(function AIOrbFace({
         <div
           ref={stageRef}
           className={styles.orbStage}
-          onPointerDown={handlePointerDown}
-          onClick={(e) => {
-            if (e.nativeEvent.detail === 0) {
-              onTap?.("mouse");
-            }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Focentia AI Agent Orb"
-          title={language === "bn" ? "ট্যাপ করলে হাসবে!" : "Tap to interact!"}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              onTap?.("mouse");
-            }
-          }}
+          onPointerDown={interactive ? handlePointerDown : undefined}
+          onClick={
+            interactive
+              ? (e) => {
+                  if (e.nativeEvent.detail === 0) {
+                    onTap?.("mouse");
+                  }
+                }
+              : undefined
+          }
+          role={interactive ? "button" : undefined}
+          tabIndex={interactive ? 0 : undefined}
+          aria-label={interactive ? "Focentia AI Agent Orb" : undefined}
+          title={interactive ? (language === "bn" ? "ট্যাপ করলে হাসবে!" : "Tap to interact!") : undefined}
+          onKeyDown={
+            interactive
+              ? (e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onTap?.("mouse");
+                  }
+                }
+              : undefined
+          }
           style={{
+            ...(sizePx ? { width: `${sizePx}px`, height: `${sizePx}px` } : {}),
+            ...(!interactive ? { cursor: "inherit" } : {}),
             transform: "perspective(750px) rotateX(0deg) rotateY(0deg) translate3d(0px, 0px, 0px)",
           }}
         >
           <svg
             viewBox="0 0 280 260"
             className={styles.orbSvg}
+            style={sizePx ? { filter: "none" } : undefined}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>

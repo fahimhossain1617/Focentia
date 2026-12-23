@@ -88,7 +88,7 @@ export default function IdeaCapture({ navigate }: IdeaCaptureProps) {
           {step === 1 && <div className="mb-6"></div>}
           
           <div
-            className="rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all focus-within:border-[var(--secondary)]"
+            className="rounded-2xl sm:rounded-3xl border border-[var(--border)] bg-[var(--surface)] relative w-full flex flex-col p-4 sm:p-5 gap-3 shadow-none transition-all"
           >
             <div className="w-full min-h-[90px] flex flex-col justify-center">
               {isVoiceListening ? (

@@ -345,7 +345,7 @@ export default function ProfilePage() {
             {/* Circular Avatar */}
             <div className="relative group shrink-0">
               <div 
-                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border border-[var(--border)] flex items-center justify-center cursor-pointer transition-all hover:border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border border-[var(--border)] flex items-center justify-center cursor-pointer transition-all bg-[var(--secondary-soft)] text-[var(--secondary-ink)]"
                 onClick={() => fileInputRef.current?.click()}
                 title={isBn ? "প্রোফাইল ছবি পরিবর্তন করুন" : "Change Profile Photo"}
               >
@@ -439,7 +439,7 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] hover:border-[var(--secondary)] transition-all cursor-pointer "
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-all cursor-pointer "
               >
                 <Pencil size={12} />
                 <span>
@@ -478,7 +478,7 @@ export default function ProfilePage() {
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     placeholder="e.g. Alex Morgan"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -515,7 +515,7 @@ export default function ProfilePage() {
                     value={formData.displayName}
                     onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
                     placeholder="e.g. alexmorgan"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -559,7 +559,7 @@ export default function ProfilePage() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="you@example.com"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -611,7 +611,7 @@ export default function ProfilePage() {
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: sanitizePhone(e.target.value) })}
                     placeholder="+880 1712345678"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -735,7 +735,7 @@ export default function ProfilePage() {
                     value={formData.country}
                     onChange={(e) => setFormData({ ...formData, country: e.target.value })}
                     placeholder="e.g. United States"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -771,7 +771,7 @@ export default function ProfilePage() {
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     placeholder="e.g. New York"
-                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                    className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -807,7 +807,7 @@ export default function ProfilePage() {
                     value={formData.bio}
                     onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                     placeholder={isBn ? "নিজের সম্পর্কে সংক্ষেপে কিছু লিখুন..." : "Tell us a little about yourself, your goals, or your focus interests..."}
-                    className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors resize-none"
+                    className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors resize-none"
                   />
                 ) : (
                   <p className="text-sm sm:text-base font-semibold text-[var(--text)] leading-relaxed break-words">

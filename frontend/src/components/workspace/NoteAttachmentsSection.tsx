@@ -165,7 +165,7 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] transition-all group"
                 >
                   <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-[var(--surface)] border border-[var(--border)] relative">
                     {block.url ? (
@@ -219,7 +219,7 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] transition-all group"
                 >
                   <div className={`p-2.5 rounded-xl shrink-0 border border-[var(--border)] bg-[var(--secondary-soft)] ${isPdf ? 'text-[var(--danger)]' : 'text-[var(--secondary-ink)]'}`}>
                     <FileText size={20} />
@@ -262,7 +262,7 @@ export default function NoteAttachmentsSection({
               return (
                 <div 
                   key={block.id}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] transition-all group"
+                  className="flex items-center gap-3 p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] transition-all group"
                 >
                   <div className="p-2.5 rounded-xl shrink-0 bg-[var(--secondary-soft)] text-[var(--secondary-ink)] border border-[var(--border)]">
                     <Link2 size={20} />

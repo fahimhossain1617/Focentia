@@ -437,7 +437,6 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
 }
 
 .diary-create-card:hover {
-  border-color: var(--secondary);
   background: var(--surface-muted);
 }
 

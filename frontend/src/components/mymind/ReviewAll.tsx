@@ -173,7 +173,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             <button 
               type="button"
               onClick={handleDeleteAll}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-9 rounded-xl border transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)] cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 h-9 rounded-xl border transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--danger)] cursor-pointer shrink-0"
               style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
               title={t.myMind.deleteAllHistory}
             >
@@ -210,7 +210,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'all'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
             }`}
           >
             <span>{t.myMind.allFilter || "All"}</span>
@@ -229,7 +229,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'free_flow'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]'
             }`}
           >
             <PenLine size={12} />
@@ -249,7 +249,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'idea_capture'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
             }`}
           >
             <Lightbulb size={12} />
@@ -269,7 +269,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
             className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 ${
               selectedCategory === 'problem_solver'
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
             }`}
           >
             <Brain size={12} />
@@ -284,7 +284,7 @@ export default function ReviewAll({ navigate, setActiveThoughtId }: ReviewAllPro
         <button
           type="button"
           onClick={() => setSortOrder(prev => prev === 'newest' ? 'oldest' : 'newest')}
-          className="px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)] whitespace-nowrap"
+          className="px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer shadow-none flex items-center gap-1.5 shrink-0 border-[var(--border)] bg-[var(--surface)] text-[var(--text)] whitespace-nowrap"
           title="Toggle sort order"
         >
           <ArrowUpDown size={12} />

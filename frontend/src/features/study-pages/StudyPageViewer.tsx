@@ -1529,7 +1529,7 @@ export default function StudyPageViewer({
             type="button"
             onClick={openAddSheet}
             aria-label={isBn ? "পৃষ্ঠা যোগ করুন" : "Add page"}
-            className="aspect-[210/297] w-full rounded-[16px] border-2 border-dashed border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] flex flex-col items-center justify-center gap-2 text-[var(--text-muted)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer"
+            className="aspect-[210/297] w-full rounded-[16px] border-2 border-dashed border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] flex flex-col items-center justify-center gap-2 text-[var(--text-muted)] hover:text-[var(--secondary-ink)] transition-colors cursor-pointer"
           >
             <Plus className="w-6 h-6" strokeWidth={1.8} />
             <span className="text-xs font-medium">
@@ -1584,7 +1584,7 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={handleScanAction}
-                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
                     <ScanLine className="w-5 h-5" strokeWidth={2} />
@@ -1597,7 +1597,7 @@ export default function StudyPageViewer({
                 <button
                   type="button"
                   onClick={handleGalleryAction}
-                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--secondary)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-44 h-28 rounded-[16px] border border-[var(--border)] bg-[var(--surface-muted)] hover:bg-[var(--secondary-soft)] flex flex-col items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center">
                     <ImageIcon className="w-5 h-5" strokeWidth={2} />

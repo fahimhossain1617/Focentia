@@ -25,6 +25,12 @@ const EMPTY_PERMS: NotchPermissionStatus = {
 const WEB_NOTCH_CONFIG_STORAGE_KEY = "focentia_web_notch_config_v1";
 export const WEB_NOTCH_CONFIG_EVENT = "focentia:web_notch_config_changed";
 export const WEB_NOTCH_PREVIEW_EVENT = "focentia:web_notch_preview";
+export const WEB_NOTCH_FOCUS_STATE_EVENT = "focentia:web_notch_focus_state";
+
+let lastWebFocusState: NotchFocusState | null = null;
+export function getLastWebFocusState(): NotchFocusState | null {
+  return lastWebFocusState;
+}
 
 function migrateLegacySizeScale(raw: Record<string, unknown>): number {
   const explicit = Number(raw.sizeScale);
@@ -282,7 +288,13 @@ export const notchBridge = {
   },
 
   async setFocusState(state: NotchFocusState): Promise<void> {
-    if (!isAndroidNotchSupported()) return;
+    if (!isAndroidNotchSupported()) {
+      lastWebFocusState = state;
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent<NotchFocusState>(WEB_NOTCH_FOCUS_STATE_EVENT, { detail: state }));
+      }
+      return;
+    }
     try {
       await MediaNotch.setFocusState({ state });
     } catch {

@@ -107,7 +107,7 @@ export default function DiarySearchModal({
                 key={idx}
                 type="button"
                 onClick={() => handleSelect(res)}
-                className="w-full flex items-start gap-3 p-3 rounded-2xl border text-left transition-all hover:bg-[var(--secondary-soft)] hover:border-[var(--secondary)] cursor-pointer group"
+                className="w-full flex items-start gap-3 p-3 rounded-2xl border text-left transition-all hover:bg-[var(--secondary-soft)] cursor-pointer group"
                 style={{
                   borderColor: "var(--border)",
                 }}

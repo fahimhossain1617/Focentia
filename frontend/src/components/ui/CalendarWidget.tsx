@@ -190,8 +190,8 @@ export default function CalendarWidget({
               isCurrentMonth
                 ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
                 : count > 0
-                ? "bg-[var(--primary-soft)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
-                : "bg-transparent text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+                ? "bg-[var(--primary-soft)] text-[var(--text)] border-[var(--border)]"
+                : "bg-transparent text-[var(--text)] border-[var(--border)]"
             }`}
             data-active={isCurrentMonth ? "true" : "false"}
           >

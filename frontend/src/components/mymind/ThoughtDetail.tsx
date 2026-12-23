@@ -106,7 +106,7 @@ export default function ThoughtDetail({ thoughtId, navigate, previousView }: Tho
             type="button" 
             onClick={() => setShowDeleteModal(true)}
             title={t.myMind.deleteText || "Delete Thought"}
-            className="p-2 rounded-xl text-[var(--danger)] hover:bg-[var(--danger)]/10 border border-transparent hover:border-[var(--danger)]/20 transition-all cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-[var(--danger)] hover:bg-[var(--danger)]/10 border border-transparent transition-all cursor-pointer shrink-0"
           >
             <Trash2 className="w-4 h-4" />
           </button>

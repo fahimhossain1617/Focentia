@@ -128,7 +128,7 @@ function Toggle({
       aria-label={ariaLabel}
       disabled={disabled}
       onClick={() => !disabled && onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] focus-visible:ring-offset-2 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none ${
         checked
           ? "bg-[var(--primary)] border-[var(--primary)]"
           : "bg-[var(--border)] border-[var(--border)]"
@@ -1227,7 +1227,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={() => setIsEditingProfile(true)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] hover:border-[var(--secondary)] transition-all cursor-pointer ml-auto shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-[var(--secondary-ink)] bg-transparent hover:bg-[var(--secondary-soft)] border border-[var(--border)] transition-all cursor-pointer ml-auto shrink-0"
                   >
                     <Pencil size={12} />
                     <span>{isBn ? "এডিট" : "Edit"}</span>
@@ -1261,7 +1261,7 @@ export default function SettingsPage() {
                             value={profileForm.fullName}
                             onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
                             placeholder="e.g. Alex Morgan"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                           />
                           {profileErrors.fullName && (
                             <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.fullName}</p>
@@ -1303,7 +1303,7 @@ export default function SettingsPage() {
                             value={profileForm.displayName}
                             onChange={(e) => setProfileForm({ ...profileForm, displayName: e.target.value })}
                             placeholder="e.g. alexmorgan"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                           />
                           {profileErrors.displayName && (
                             <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.displayName}</p>
@@ -1374,7 +1374,7 @@ export default function SettingsPage() {
                             value={profileForm.phone}
                             onChange={(e) => setProfileForm({ ...profileForm, phone: sanitizePhone(e.target.value) })}
                             placeholder="e.g. +1 555 123 4567"
-                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                            className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                           />
                           {profileErrors.phone && (
                             <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.phone}</p>
@@ -1497,7 +1497,7 @@ export default function SettingsPage() {
                           value={profileForm.country}
                           onChange={(e) => setProfileForm({ ...profileForm, country: e.target.value })}
                           placeholder="e.g. United States"
-                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                         />
                       ) : (
                         <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -1533,7 +1533,7 @@ export default function SettingsPage() {
                           value={profileForm.city}
                           onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
                           placeholder="e.g. New York"
-                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors"
+                          className="w-full mt-1 px-3 py-1.5 rounded-xl text-sm sm:text-base font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors"
                         />
                       ) : (
                         <p className="text-sm sm:text-base font-semibold text-[var(--text)] truncate">
@@ -1578,7 +1578,7 @@ export default function SettingsPage() {
                             value={profileForm.bio}
                             onChange={(e) => setProfileForm({ ...profileForm, bio: e.target.value })}
                             placeholder={isBn ? "নিজের সম্পর্কে সংক্ষেপে কিছু লিখুন..." : "Tell us a short summary about yourself..."}
-                            className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors resize-none"
+                            className="w-full mt-1.5 px-3 py-2 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors resize-none"
                           />
                           {profileErrors.bio && (
                             <p className="text-xs text-[var(--danger)] mt-1">{profileErrors.bio}</p>
@@ -1672,7 +1672,7 @@ export default function SettingsPage() {
                         setForgotEmailError("");
                         setResetSentSuccess(false);
                       }}
-                      className="p-1.5 -ml-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer"
+                      className="p-1.5 -ml-1.5 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface)] border border-transparent transition-colors cursor-pointer"
                       aria-label="Back"
                     >
                       <ArrowLeft size={16} />
@@ -1743,8 +1743,8 @@ export default function SettingsPage() {
                           placeholder="Enter your email address"
                           className={`w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                             forgotEmailError
-                              ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
-                              : "border-[var(--border)] focus:border-[var(--secondary)]"
+                              ? "border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                              : "border-[var(--border)]"
                           } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                         />
                         {forgotEmailError && (
@@ -1807,8 +1807,8 @@ export default function SettingsPage() {
                         placeholder="Enter current password"
                         className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.current
-                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
-                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                            ? "border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)]"
                         } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
@@ -1854,8 +1854,8 @@ export default function SettingsPage() {
                         placeholder="Enter new password (min. 6 characters)"
                         className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.new
-                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
-                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                            ? "border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)]"
                         } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
@@ -1887,8 +1887,8 @@ export default function SettingsPage() {
                         placeholder="Re-enter new password"
                         className={`w-full pl-3.5 pr-10 py-2.5 rounded-xl text-sm bg-[var(--surface)] border ${
                           passwordErrors.confirm
-                            ? "border-[var(--danger)] focus:border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
-                            : "border-[var(--border)] focus:border-[var(--secondary)]"
+                            ? "border-[var(--danger)] ring-1 ring-[var(--danger)]/20"
+                            : "border-[var(--border)]"
                         } text-[var(--text)] focus:outline-none transition-colors min-h-[44px]`}
                       />
                       <button
@@ -2221,7 +2221,7 @@ export default function SettingsPage() {
                 className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "en"
                     ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
                 }`}
               >
                 <span className="text-sm font-medium">{t.settings.preferences.langEn}</span>
@@ -2235,7 +2235,7 @@ export default function SettingsPage() {
                 className={`flex items-center justify-between p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[56px] ${
                   state.lang === "bn"
                     ? "border-[var(--secondary)] bg-[var(--secondary-soft)] text-[var(--secondary-ink)] font-semibold"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
                 }`}
               >
                 <span className="text-sm font-medium">{t.settings.preferences.langBn}</span>
@@ -2274,7 +2274,7 @@ export default function SettingsPage() {
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isDark
                     ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
-                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
@@ -2303,7 +2303,7 @@ export default function SettingsPage() {
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isLight
                     ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
-                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
@@ -2332,7 +2332,7 @@ export default function SettingsPage() {
                 className={`p-5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   isSystem
                     ? "border-[var(--secondary)] bg-[var(--secondary-soft)] ring-1 ring-[var(--secondary)]"
-                    : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
+                    : "border-[var(--border)] bg-[var(--surface)]"
                 }`}
               >
                 <div className="flex items-center justify-between mb-3">
@@ -2641,7 +2641,7 @@ export default function SettingsPage() {
                     value={reportTitle}
                     onChange={(e) => setReportTitle(e.target.value)}
                     placeholder={t.settings.support.reportTitlePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors min-h-[44px]"
                   />
                   {reportErrors.title && (
                     <p className="text-xs text-[var(--danger)] mt-1">{reportErrors.title}</p>
@@ -2659,7 +2659,7 @@ export default function SettingsPage() {
                     value={reportDesc}
                     onChange={(e) => setReportDesc(e.target.value)}
                     placeholder={t.settings.support.reportDetailsPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors resize-none"
                   />
                   {reportErrors.desc && (
                     <p className="text-xs text-[var(--danger)] mt-1">{reportErrors.desc}</p>
@@ -2750,7 +2750,7 @@ export default function SettingsPage() {
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
                       placeholder="Your name"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors min-h-[44px]"
                     />
                   </div>
 
@@ -2764,7 +2764,7 @@ export default function SettingsPage() {
                       value={contactEmail}
                       onChange={(e) => setContactEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors min-h-[44px]"
                     />
                     {contactErrors.email && (
                       <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.email}</p>
@@ -2782,7 +2782,7 @@ export default function SettingsPage() {
                     value={contactSubject}
                     onChange={(e) => setContactSubject(e.target.value)}
                     placeholder={t.settings.support.contactSubjectPlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors min-h-[44px]"
                   />
                   {contactErrors.subject && (
                     <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.subject}</p>
@@ -2799,7 +2799,7 @@ export default function SettingsPage() {
                     value={contactMessage}
                     onChange={(e) => setContactMessage(e.target.value)}
                     placeholder={t.settings.support.contactMessagePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors resize-none"
                   />
                   {contactErrors.message && (
                     <p className="text-xs text-[var(--danger)] mt-1">{contactErrors.message}</p>
@@ -2868,7 +2868,7 @@ export default function SettingsPage() {
                     value={feedbackMessage}
                     onChange={(e) => setFeedbackMessage(e.target.value)}
                     placeholder={t.settings.support.feedbackMessagePlaceholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors resize-none"
                   />
                   {feedbackError && (
                     <p className="text-xs text-[var(--danger)] mt-1">{feedbackError}</p>
@@ -3480,7 +3480,7 @@ export default function SettingsPage() {
                       if (deleteError) setDeleteError("");
                     }}
                     placeholder="DELETE"
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] font-mono uppercase focus:outline-none focus:border-[var(--danger)] transition-colors min-h-[44px]"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] font-mono uppercase focus:outline-none transition-colors min-h-[44px]"
                   />
                 </div>
 
@@ -3497,7 +3497,7 @@ export default function SettingsPage() {
                           setDeletePassword(e.target.value);
                           if (deleteError) setDeleteError("");
                         }}
-                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none focus:border-[var(--danger)] transition-colors min-h-[44px]"
+                        className="w-full px-3.5 py-2.5 pr-10 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] focus:outline-none transition-colors min-h-[44px]"
                       />
                       <button
                         type="button"
