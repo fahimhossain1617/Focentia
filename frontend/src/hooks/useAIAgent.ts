@@ -569,9 +569,10 @@ export function useAIAgent(
   const send = useCallback(async (
     content: string, 
     language: AIAgentLanguage = "auto",
-    model: AIAgentModel = "smart"
+    model: AIAgentModel = "smart",
+    attachments?: GloryAttachmentInput[]
   ) => {
-    if (!content.trim()) { 
+    if (!content.trim() && (!attachments || attachments.length === 0)) { 
       setError(language === "bn" ? "প্রথমে তোমার প্রশ্ন বা টাস্ক লেখো।" : "Tell Focentia what you need help with first."); 
       return; 
     }
@@ -802,6 +803,7 @@ export function useAIAgent(
             lang: resolvedMsgLang,
             mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
             round,
+            ...(round === 1 && attachments && attachments.length > 0 ? { attachments } : {}),
             ...(pendingToolResults ? { toolResults: pendingToolResults } : {}),
           },
           (ev) => {

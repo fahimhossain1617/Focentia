@@ -43,6 +43,12 @@ import { AIChatAnimatedTypingInput } from "./AIChatAnimatedTypingInput";
 import AIConsentModal from "../ai/AIConsentModal";
 import GloryBeam from "../ui/GloryBeam";
 import MessageActionBar, { type MessageVote } from "../ui/MessageActionBar";
+import {
+  fetchDriveLinkAttachment,
+  preparePdfAttachment,
+  resizeImageMax1600,
+} from "@/lib/ai/gloryAttachments";
+import type { GloryAttachmentInput } from "@/types/glory";
 import GloryMarkdown from "../ui/GloryMarkdown";
 import ThoughtLine from "../ui/ThoughtLine";
 import LatticeLoader from "../ui/LatticeLoader";
@@ -93,7 +99,16 @@ export function AIAgentPage() {
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [drivePromptOpen, setDrivePromptOpen] = useState(false);
   const [driveUrlInput, setDriveUrlInput] = useState("");
-  const [attachments, setAttachments] = useState<Array<{ id: string; kind: "image" | "pdf" | "drive"; name: string }>>([]);
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [attachments, setAttachments] = useState<
+    Array<{
+      id: string;
+      kind: "image" | "pdf" | "drive";
+      name: string;
+      loading?: boolean;
+      payload?: GloryAttachmentInput;
+    }>
+  >([]);
   const [votes, setVotes] = useState<Record<string, MessageVote>>({});
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "single"; id: string; title: string } | { type: "all" } | null>(null);
 
@@ -1115,13 +1130,23 @@ export function AIAgentPage() {
     if (isVoiceListening) {
       stopVoiceListening();
     }
-    if (!value.trim() || guestLimitExceeded || isThinking || isTyping) return;
+    const readyAttachments = attachments.map((a) => a.payload).filter((p): p is GloryAttachmentInput => Boolean(p));
+    const hasUploading = attachments.some((a) => a.loading);
+    if (hasUploading) {
+      showToast(isSystemBn ? "ফাইল এখনো প্রস্তুত হচ্ছে, একটু অপেক্ষা করো।" : "Attachment is still preparing, please wait.", "info");
+      return;
+    }
+    if ((!value.trim() && readyAttachments.length === 0) || guestLimitExceeded || isThinking || isTyping) return;
     setInput("");
+    setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
     try {
-      const aiMsg = await send(value, "auto", aiModel);
+      const effectiveText =
+        value.trim() ||
+        (isSystemBn ? "সংযুক্ত ফাইলটি বিশ্লেষণ করে সংক্ষেপে বুঝিয়ে দাও।" : "Please analyze and summarize the attached file.");
+      const aiMsg = await send(effectiveText, "auto", aiModel, readyAttachments);
       if (aiMsg) {
         trackMeaningfulAction?.("ai_agent_interaction");
       }
@@ -1655,14 +1680,26 @@ export function AIAgentPage() {
             <input
               ref={imageInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) {
-                  setAttachments((prev) => [...prev, { id: `img_${Date.now()}`, kind: "image", name: file.name }]);
-                }
                 e.target.value = "";
+                if (!file) return;
+                const chipId = `img_${Date.now()}`;
+                setAttachments((prev) => [...prev, { id: chipId, kind: "image", name: file.name, loading: true }]);
+                try {
+                  const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare image."),
+                    "info"
+                  );
+                }
               }}
             />
             <input
@@ -1670,12 +1707,26 @@ export function AIAgentPage() {
               type="file"
               accept="application/pdf"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) {
-                  setAttachments((prev) => [...prev, { id: `pdf_${Date.now()}`, kind: "pdf", name: file.name }]);
-                }
                 e.target.value = "";
+                if (!file) return;
+                const chipId = `pdf_${Date.now()}`;
+                setAttachments((prev) => [...prev, { id: chipId, kind: "pdf", name: file.name, loading: true }]);
+                try {
+                  const prepared = await preparePdfAttachment(file, {
+                    lang: isSystemBn ? "bn" : "en",
+                  });
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "PDF প্রস্তুত করা যায়নি।" : "Could not prepare PDF."),
+                    "info"
+                  );
+                }
               }}
             />
 
@@ -1689,27 +1740,51 @@ export function AIAgentPage() {
                   onChange={(e) => setDriveUrlInput(e.target.value)}
                   placeholder="https://drive.google.com/..."
                   className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]"
+                  disabled={driveLoading}
                 />
                 <button
                   type="button"
-                  className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium"
-                  onClick={() => {
+                  disabled={driveLoading}
+                  className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium disabled:opacity-60"
+                  onClick={async () => {
                     const url = driveUrlInput.trim();
-                    if (/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) {
-                      setAttachments((prev) => [...prev, { id: `drv_${Date.now()}`, kind: "drive", name: "Drive link" }]);
-                      setDriveUrlInput("");
-                      setDrivePromptOpen(false);
-                    } else {
+                    if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) {
                       showToast(
                         isSystemBn
-                          ? "শুধু drive.google.com বা docs.google.com লিংক দিন"
+                          ? "শুধু drive.google.com বা docs.google.com লিংক দাও"
                           : "Only drive.google.com or docs.google.com links are allowed",
                         "info"
                       );
+                      return;
+                    }
+                    setDriveLoading(true);
+                    try {
+                      const prepared = await fetchDriveLinkAttachment(url, {
+                        lang: isSystemBn ? "bn" : "en",
+                      });
+                      setAttachments((prev) => [
+                        ...prev,
+                        {
+                          id: `drv_${Date.now()}`,
+                          kind: prepared.kind === "image" ? "image" : "drive",
+                          name: prepared.name || "Drive file",
+                          loading: false,
+                          payload: prepared,
+                        },
+                      ]);
+                      setDriveUrlInput("");
+                      setDrivePromptOpen(false);
+                    } catch (err: any) {
+                      showToast(
+                        err?.message || (isSystemBn ? "Drive ফাইল লোড করা যায়নি।" : "Could not load Drive file."),
+                        "info"
+                      );
+                    } finally {
+                      setDriveLoading(false);
                     }
                   }}
                 >
-                  {isSystemBn ? "যোগ" : "Add"}
+                  {driveLoading ? (isSystemBn ? "লোড…" : "Loading…") : isSystemBn ? "যোগ" : "Add"}
                 </button>
                 <button
                   type="button"
@@ -1730,7 +1805,15 @@ export function AIAgentPage() {
                     key={att.id}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
                   >
-                    {att.kind === "image" ? <ImageIcon size={12} /> : att.kind === "pdf" ? <FileText size={12} /> : <Link2 size={12} />}
+                    {att.loading ? (
+                      <Spinner size={12} />
+                    ) : att.kind === "image" ? (
+                      <ImageIcon size={12} />
+                    ) : att.kind === "pdf" ? (
+                      <FileText size={12} />
+                    ) : (
+                      <Link2 size={12} />
+                    )}
                     <span className="max-w-[140px] truncate">{att.name}</span>
                     <button
                       type="button"
