@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useLayoutEffect, useRef } from "react";
+import { useMemo, useState, useLayoutEffect, useRef, useEffect, useCallback, type ReactNode } from "react";
 import {
   Check,
   Clock,
@@ -15,12 +15,16 @@ import {
   Sun,
   Bell,
   Folder,
+  FileText,
 } from "lucide-react";
 
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { useNotificationCenter } from "../../hooks/useNotificationCenter";
 import { getLocalDateString } from "../../services/taskService";
+import { syncService } from "../../services/syncService";
+import { studyPagesService } from "../../features/study-pages/studyPagesService";
+import type { StudyNoteRecord } from "../../features/study-pages/types";
 import { formatTimeRange } from "../../utils/timeUtils";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { resolveIsLightTheme } from "../../utils/resolveTheme";
@@ -94,6 +98,43 @@ function greetingText(rawName: string, lang?: string) {
   else timeGreeting = "Good Night";
 
   return `${timeGreeting}, ${nickname}`;
+}
+
+interface HomeListCardProps {
+  title: string;
+  subtitle: string;
+  addTitle: string;
+  onAdd: () => void;
+  children: ReactNode;
+}
+
+function HomeListCard({ title, subtitle, addTitle, onAdd, children }: HomeListCardProps) {
+  return (
+    <section className={styles.card}>
+      <div>
+        <div className="flex items-start justify-between gap-3 pb-3">
+          <div className="min-w-0">
+            <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--text)] tracking-tight">
+              {title}
+            </h2>
+            <p className="text-[13px] text-[var(--text-muted)] mt-0.5 font-normal">
+              {subtitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
+            title={addTitle}
+            aria-label={addTitle}
+          >
+            <Plus size={20} strokeWidth={2.2} />
+          </button>
+        </div>
+        <div className="mt-1 space-y-2">{children}</div>
+      </div>
+    </section>
+  );
 }
 
 export default function DashboardPage() {
@@ -242,6 +283,48 @@ export default function DashboardPage() {
         return (a?.id || 0) - (b?.id || 0);
       });
   }, [state.notes]);
+
+  const pdfUserId = user?.id ?? null;
+  const [pdfNotes, setPdfNotes] = useState<StudyNoteRecord[]>(
+    () => studyPagesService.getCachedAllNotes(pdfUserId) ?? []
+  );
+  const [pdfHasLoaded, setPdfHasLoaded] = useState<boolean>(
+    () => studyPagesService.getCachedAllNotes(pdfUserId) !== null
+  );
+
+  const loadPdfNotes = useCallback(async () => {
+    const cached = studyPagesService.getCachedAllNotes(pdfUserId);
+    if (cached) {
+      setPdfNotes(cached);
+      setPdfHasLoaded(true);
+    }
+    const list = await studyPagesService.listAllNotes(pdfUserId);
+    setPdfNotes(list);
+    setPdfHasLoaded(true);
+  }, [pdfUserId]);
+
+  useEffect(() => {
+    void loadPdfNotes();
+  }, [loadPdfNotes]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onStudyNotesChanged = () => {
+      void loadPdfNotes();
+    };
+    window.addEventListener("focusforge:study_notes_changed", onStudyNotesChanged);
+    const unsubPull = syncService.onPull((pulledCount) => {
+      if (pulledCount > 0) {
+        void loadPdfNotes();
+      }
+    });
+    return () => {
+      window.removeEventListener("focusforge:study_notes_changed", onStudyNotesChanged);
+      unsubPull();
+    };
+  }, [loadPdfNotes]);
+
+  const latestFivePdfs = useMemo(() => pdfNotes.slice(0, 5), [pdfNotes]);
 
   const fullGreeting = greetingText(userName, lang);
   const greetingRef = useRef<HTMLHeadingElement>(null);
@@ -453,77 +536,130 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* 2. Notes & Files Card (moved directly under Today's Tasks) */}
-        <section className={styles.card}>
-          <div>
-            <div className="flex items-start justify-between gap-3 pb-3">
-              <div className="min-w-0">
-                <h2 className="text-[16px] md:text-[17px] font-semibold text-[var(--text)] tracking-tight">
-                  {lang === "bn" ? "নোটস ও ফাইলস" : "Notes & Files"}
-                </h2>
-                <p className="text-[13px] text-[var(--text-muted)] mt-0.5 font-normal">
-                  {lang === "bn"
-                    ? "নির্বাচিত ফোল্ডারগুলো দ্রুত খুলুন"
-                    : "Quick access to your selected folders"}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigateTo("tasks")}
-                className="w-11 h-11 -mr-2 -mt-2 rounded-xl flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-colors cursor-pointer shrink-0"
-                title={lang === "bn" ? "নোটস ও ফাইলস খুলুন" : "Open Notes & Files"}
-                aria-label={lang === "bn" ? "নোটস ও ফাইলস খুলুন" : "Open Notes & Files"}
-              >
-                <Plus size={20} strokeWidth={2.2} />
-              </button>
-            </div>
-
-            <div className="mt-1 space-y-2">
-              {dashboardNotes.length > 0 ? (
-                dashboardNotes.map((note) => (
+        {/* 2. PDF Files Card (directly after Today's Tasks) */}
+        <HomeListCard
+          title={lang === "bn" ? "PDF ফাইলস" : "PDF Files"}
+          subtitle={
+            lang === "bn"
+              ? "সেভ করা পিডিএফগুলো দ্রুত খুলুন"
+              : "Quick access to your saved PDFs"
+          }
+          addTitle={lang === "bn" ? "নতুন PDF তৈরি করুন" : "Create new PDF"}
+          onAdd={() => {
+            if (typeof window !== "undefined") {
+              sessionStorage.setItem("focusforge_pdf_open_create", "true");
+              window.dispatchEvent(new CustomEvent("focusforge:open_pdf_create"));
+            }
+            navigateTo("pdf");
+          }}
+        >
+          {!pdfHasLoaded ? null : latestFivePdfs.length > 0 ? (
+            <>
+              {latestFivePdfs.map((pdf) => {
+                const titleText =
+                  pdf.title || (lang === "bn" ? "শিরোনামহীন PDF" : "Untitled PDF");
+                return (
                   <div
-                    key={note.id}
+                    key={pdf.id}
                     onClick={() => {
                       if (typeof window !== "undefined") {
-                        sessionStorage.setItem("focusforge_workspace_open_note", String(note.id));
+                        sessionStorage.setItem("focusforge_pdf_open_note", pdf.id);
                         window.dispatchEvent(
-                          new CustomEvent("focusforge:open_workspace_note", {
-                            detail: { noteId: note.id },
+                          new CustomEvent("focusforge:open_pdf_note", {
+                            detail: { noteId: pdf.id },
                           })
                         );
                       }
-                      navigateTo("tasks");
+                      navigateTo("pdf");
                     }}
                     className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
                   >
-                    <Folder size={16} className="text-[var(--secondary-ink)] shrink-0" />
+                    <FileText size={16} className="text-[var(--secondary-ink)] shrink-0" />
                     <span
                       className="text-[13px] font-medium text-[var(--text)] truncate flex-1"
-                      title={note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
+                      title={titleText}
                     >
-                      {note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
+                      {titleText}
                     </span>
                   </div>
-                ))
-              ) : (
-                <div className="py-7 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center">
-                  <Folder size={22} className="text-[var(--text-muted)] mb-2 opacity-75" />
-                  <p className="font-semibold text-[var(--text)] m-0">
-                    {lang === "bn"
-                      ? "এখনো কোনো ফোল্ডার বাছাই করা হয়নি"
-                      : "No folders selected yet"}
-                  </p>
-                  <p className="text-[13px] text-[var(--text-muted)] mt-1 m-0">
-                    {lang === "bn"
-                      ? "নোটস ও ফাইলস থেকে যেকোনো ফোল্ডারে টিক দিলে এখানে দেখাবে"
-                      : "Select any folder in Notes & Files to display it here"}
-                  </p>
+                );
+              })}
+              {pdfNotes.length > 5 && (
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo("pdf")}
+                    className="text-[12px] font-semibold text-[var(--secondary-ink)] hover:underline cursor-pointer bg-transparent border-none p-0"
+                  >
+                    {lang === "bn" ? "সব দেখুন" : "View all"}
+                  </button>
                 </div>
               )}
+            </>
+          ) : (
+            <div className="py-7 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center">
+              <FileText size={22} className="text-[var(--text-muted)] mb-2 opacity-75" />
+              <p className="font-semibold text-[var(--text)] m-0">
+                {lang === "bn" ? "এখনো কোনো PDF সেভ করা নেই" : "No PDFs saved yet"}
+              </p>
             </div>
-          </div>
-        </section>
+          )}
+        </HomeListCard>
       </div>
+
+      {/* 3. Notes & Files Card */}
+      <HomeListCard
+        title={lang === "bn" ? "নোটস ও ফাইলস" : "Notes & Files"}
+        subtitle={
+          lang === "bn"
+            ? "নির্বাচিত ফোল্ডারগুলো দ্রুত খুলুন"
+            : "Quick access to your selected folders"
+        }
+        addTitle={lang === "bn" ? "নোটস ও ফাইলস খুলুন" : "Open Notes & Files"}
+        onAdd={() => navigateTo("tasks")}
+      >
+        {dashboardNotes.length > 0 ? (
+          dashboardNotes.map((note) => (
+            <div
+              key={note.id}
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  sessionStorage.setItem("focusforge_workspace_open_note", String(note.id));
+                  window.dispatchEvent(
+                    new CustomEvent("focusforge:open_workspace_note", {
+                      detail: { noteId: note.id },
+                    })
+                  );
+                }
+                navigateTo("tasks");
+              }}
+              className="flex items-center gap-2.5 py-2.5 px-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] transition-colors cursor-pointer"
+            >
+              <Folder size={16} className="text-[var(--secondary-ink)] shrink-0" />
+              <span
+                className="text-[13px] font-medium text-[var(--text)] truncate flex-1"
+                title={note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
+              >
+                {note.title || (lang === "bn" ? "শিরোনামহীন নোট" : "Untitled Note")}
+              </span>
+            </div>
+          ))
+        ) : (
+          <div className="py-7 text-center text-[var(--text-muted)] text-[13px] flex flex-col items-center">
+            <Folder size={22} className="text-[var(--text-muted)] mb-2 opacity-75" />
+            <p className="font-semibold text-[var(--text)] m-0">
+              {lang === "bn"
+                ? "এখনো কোনো ফোল্ডার বাছাই করা হয়নি"
+                : "No folders selected yet"}
+            </p>
+            <p className="text-[13px] text-[var(--text-muted)] mt-1 m-0">
+              {lang === "bn"
+                ? "নোটস ও ফাইলস থেকে যেকোনো ফোল্ডারে টিক দিলে এখানে দেখাবে"
+                : "Select any folder in Notes & Files to display it here"}
+            </p>
+          </div>
+        )}
+      </HomeListCard>
 
       {/* 3. Time Log Card (directly after Notes & Files, unchanged in content) */}
       <section className={styles.card}>

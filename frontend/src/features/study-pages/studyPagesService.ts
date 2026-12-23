@@ -47,6 +47,11 @@ function pageCacheKey(uid: string, noteId: string): string {
 function invalidateUserSummaryCache(uid: string): void {
   allNotesCache.delete(uid);
   allSummariesCache.delete(uid);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("focusforge:study_notes_changed", { detail: { userId: uid } })
+    );
+  }
 }
 
 export function isQuotaExceededError(err: unknown): boolean {

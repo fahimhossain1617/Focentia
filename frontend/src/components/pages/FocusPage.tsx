@@ -9,10 +9,6 @@ import { HourglassTimer } from "../ui/HourglassTimer";
 import confetti from "canvas-confetti";
 import { 
   Smartphone, 
-  Globe, 
-  MessageCircle, 
-  Video, 
-  MessageSquare, 
   History, 
   Trash2, 
   X, 
@@ -63,7 +59,6 @@ export default function FocusPage() {
     endFocusSession, 
     discardFocusSession,
     addBreakTime,
-    addDistraction, 
     showToast, 
     navigateTo, 
     activeFocusSession,
@@ -99,8 +94,6 @@ export default function FocusPage() {
   const selectedBreakDurationRef = useRef<number>(5);
   selectedBreakDurationRef.current = selectedBreakDuration;
 
-  const [showDistraction, setShowDistraction] = useState(false);
-  const [distractionText, setDistractionText] = useState("");
   const [isDeepFocus, setIsDeepFocus] = useState(false);
   const [showDurationError, setShowDurationError] = useState(false);
   const [showBlockerSettings, setShowBlockerSettings] = useState(false);
@@ -116,6 +109,12 @@ export default function FocusPage() {
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
   const reconciledNativeSessionRef = useRef<string | null>(null);
+
+  const isBlockerFullyEnabled =
+    blocker.isAndroidSupported &&
+    blocker.permissions.usageAccess &&
+    blocker.permissions.overlay &&
+    blocker.config.enabled;
 
   const armedStatusText = blocker.isFocusBlockingReady
     ? formatFocusChipBlocked(blocker.config.focusApps.length, bLang)
@@ -875,8 +874,6 @@ export default function FocusPage() {
         setPauseConfirmIntent(null);
       } else if (isDeepFocus) {
         setIsDeepFocus(false);
-      } else if (showDistraction) {
-        setShowDistraction(false);
       } else if (sessionPhase === "focus_active" || sessionPhase === "break_active") {
         navigateTo("today", true);
       } else {
@@ -1006,14 +1003,6 @@ export default function FocusPage() {
     setSessionPhase("setup");
   };
 
-  const handleLogDistraction = () => {
-    if (!distractionText.trim() || !activeSessionId) return;
-    addDistraction(activeSessionId, distractionText.trim());
-    setDistractionText("");
-    setShowDistraction(false);
-    showToast("Distraction logged. Stay focused.", "info");
-  };
-
   // --- BREAK WORKFLOW CONTROLS ---
   const handleSelectBreak = (durationMins: number) => {
     setSelectedBreakDuration(durationMins);
@@ -1089,32 +1078,6 @@ export default function FocusPage() {
     setCompletedSessionData(null);
   };
 
-  // Current session distractions
-  const currentSession = activeSessionId
-    ? state.focusSessions.find((s) => s.id === activeSessionId)
-    : null;
-  const sessionDistractions = currentSession?.distractions || [];
-
-  const renderDistractionTag = (distraction: { id: string; content: string }) => {
-    const text = distraction.content.toLowerCase();
-    let Icon = Globe;
-    if (text.includes("facebook") || text.includes("fb")) Icon = MessageCircle;
-    else if (text.includes("instagram") || text.includes("ig")) Icon = Smartphone;
-    else if (text.includes("youtube") || text.includes("yt")) Icon = Video;
-    else if (text.includes("twitter") || text.includes(" x ") || text.match(/^x$/i)) Icon = MessageSquare;
-    else if (text.includes("reddit") || text.includes("tiktok") || text.includes("phone")) Icon = Smartphone;
-
-    return (
-      <div
-        key={distraction.id}
-        className="text-xs px-3 py-2 rounded-lg flex items-center gap-2 border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)]"
-      >
-        <Icon className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
-        <span>{distraction.content}</span>
-      </div>
-    );
-  };
-
   // ============================================================
   // DEEP FOCUS FULLSCREEN IMMERSIVE VIEW
   // ============================================================
@@ -1168,12 +1131,21 @@ export default function FocusPage() {
             trackColor="var(--secondary-soft)"
           />
 
-          {/* Controls Row (Play/Pause + Distraction Pill) */}
+          {/* Controls Row (Reset | Play/Pause | Cancel) */}
           <div className="flex flex-col items-center justify-center my-6 relative z-10 w-full max-w-sm">
-            <div className="flex items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3 w-full">
+              <button
+                type="button"
+                onClick={handleResetFocusSession}
+                className="w-[96px] sm:w-[104px] h-11 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border border-[var(--border)] transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
+              </button>
+
               <button
                 onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
-                className="w-20 h-12 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all flex items-center justify-center shadow-none cursor-pointer"
+                className="w-20 h-12 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] transition-all flex items-center justify-center shadow-none shrink-0 cursor-pointer"
                 title={timer.isRunning ? t.focus.pause : t.focus.resume}
                 aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
               >
@@ -1186,97 +1158,13 @@ export default function FocusPage() {
 
               <button
                 type="button"
-                onClick={() => setShowDistraction((prev) => !prev)}
-                className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
-                  showDistraction
-                    ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-none"
-                    : "bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
-                }`}
-                title={t.focus.distracted}
-              >
-                <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-[var(--on-primary)]" : "text-[var(--secondary-ink)]"}`} />
-                <span>{t.focus.distracted}</span>
-                {sessionDistractions.length > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-[10px] font-bold">
-                    {sessionDistractions.length}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {/* Subtle inline Reset / Cancel controls */}
-            <div className="flex items-center justify-center gap-2 mt-3">
-              <button
-                type="button"
-                onClick={handleResetFocusSession}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
-              </button>
-              <button
-                type="button"
                 onClick={timer.isRunning ? handleStopAttempt : handleCancelFocusSession}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="w-[96px] sm:w-[104px] h-11 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] hover:text-[var(--danger)] border border-[var(--border)] transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-3.5 h-3.5 shrink-0" />
                 <span>{state.lang === "bn" ? "বাতিল" : "Cancel"}</span>
               </button>
             </div>
-
-            {/* Distraction capture inline popover in Deep Focus */}
-            {showDistraction && (
-              <div className="mt-4 w-full p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none text-left">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
-                    {t.focus.whatDistracted}
-                  </span>
-                  {sessionDistractions.length > 0 && (
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                      {sessionDistractions.length} {t.focus.logged}
-                    </span>
-                  )}
-                </div>
-
-                <input
-                  type="text"
-                  value={distractionText}
-                  onChange={(e) => setDistractionText(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
-                  placeholder={t.focus.whatDistracted}
-                  className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none mb-3 transition-colors"
-                  autoFocus
-                />
-
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowDistraction(false);
-                      setDistractionText("");
-                    }}
-                    className="py-2 px-3.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-medium border border-[var(--border)] transition-colors cursor-pointer"
-                  >
-                    {t.focus.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLogDistraction}
-                    disabled={!distractionText.trim()}
-                    className="py-2 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--on-primary)] text-xs font-semibold transition-all shadow-none cursor-pointer"
-                  >
-                    {t.focus.saveReturn}
-                  </button>
-                </div>
-
-                {sessionDistractions.length > 0 && (
-                  <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex flex-col gap-1.5">
-                    {sessionDistractions.map(renderDistractionTag)}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </div>
 
@@ -1836,26 +1724,28 @@ export default function FocusPage() {
                     </p>
                   )}
 
-                  {blocker.isAndroidSupported && (
+                  {blocker.isAndroidSupported && !blocker.isLoading && (
                     <div className="mt-3 flex justify-center">
-                      {blocker.isFocusBlockingReady ? (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[var(--surface)] border border-[var(--border)] text-[var(--text-muted)]">
-                          {formatFocusChipBlocked(blocker.config.focusApps.length, bLang)}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isBlockerFullyEnabled) {
+                            setOpenBlockerSetupOnMount(false);
+                          } else {
                             setOpenBlockerSetupOnMount(
                               !blocker.permissions.usageAccess || !blocker.permissions.overlay
                             );
-                            setShowBlockerSettings(true);
-                          }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--secondary-ink)] transition-colors cursor-pointer"
-                        >
-                          <span>{blockerS.focusChipEnableBlocker}</span>
-                        </button>
-                      )}
+                          }
+                          setShowBlockerSettings(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--secondary-ink)] transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {isBlockerFullyEnabled
+                            ? blockerS.focusChipManageBlocker
+                            : blockerS.focusChipEnableBlocker}
+                        </span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -1924,12 +1814,21 @@ export default function FocusPage() {
                 />
               </div>
 
-              {/* Controls Row (Play/Pause Button + Compact Distraction Button) */}
+              {/* Controls Row (Reset | Play/Pause | Cancel) */}
               <div className="flex flex-col items-center justify-center mt-5 mb-2 relative z-10 w-full max-w-sm">
-                <div className="flex items-center justify-center gap-3">
+                <div className="flex items-center justify-center gap-2.5 sm:gap-3 w-full">
+                  <button
+                    type="button"
+                    onClick={handleResetFocusSession}
+                    className="w-[96px] sm:w-[104px] h-11 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border border-[var(--border)] transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                    <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
+                  </button>
+
                   <button
                     onClick={timer.isRunning ? handlePauseAttempt : handleResumeFocus}
-                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer shadow-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--primary)]"
+                    className="w-20 h-12 rounded-full font-bold text-sm flex items-center justify-center transition-all cursor-pointer shadow-none shrink-0 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] border border-[var(--primary)]"
                     title={timer.isRunning ? t.focus.pause : t.focus.resume}
                     aria-label={timer.isRunning ? t.focus.pause : t.focus.resume}
                   >
@@ -1942,108 +1841,23 @@ export default function FocusPage() {
 
                   <button
                     type="button"
-                    onClick={() => setShowDistraction((prev) => !prev)}
-                    className={`h-12 px-4 rounded-full border transition-all flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-none ${
-                      showDistraction
-                        ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] shadow-none"
-                        : "bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
-                    }`}
-                    title={t.focus.distracted}
-                  >
-                    <MessageSquare className={`w-4 h-4 ${showDistraction ? "text-[var(--on-primary)]" : "text-[var(--secondary-ink)]"}`} />
-                    <span>{t.focus.distracted}</span>
-                    {sessionDistractions.length > 0 && (
-                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[var(--secondary-soft)] text-[var(--secondary-ink)] text-[10px] font-bold">
-                        {sessionDistractions.length}
-                      </span>
-                    )}
-                  </button>
-                </div>
-
-                {/* Subtle inline Reset / Cancel controls */}
-                <div className="flex items-center justify-center gap-2 mt-3">
-                  <button
-                    type="button"
-                    onClick={handleResetFocusSession}
-                    className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{state.lang === "bn" ? "রিসেট" : "Reset"}</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={handleCancelFocusSession}
-                    className="px-3.5 py-1.5 rounded-full text-xs font-medium text-[var(--text-muted)] hover:text-[var(--danger)] bg-transparent hover:bg-[var(--surface-muted)] transition-colors flex items-center gap-1.5 cursor-pointer"
+                    className="w-[96px] sm:w-[104px] h-11 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] hover:text-[var(--danger)] border border-[var(--border)] transition-colors flex items-center justify-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3.5 h-3.5 shrink-0" />
                     <span>{state.lang === "bn" ? "বাতিল" : "Cancel"}</span>
                   </button>
                 </div>
 
-                {/* Inline Distraction Input Box (Expands inline below controls) */}
-                {showDistraction && (
-                  <div className="mt-4 w-full p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-none text-left">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-semibold text-[var(--text)] flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
-                        {t.focus.whatDistracted}
-                      </span>
-                      {sessionDistractions.length > 0 && (
-                        <span className="text-[11px] text-[var(--text-muted)]">
-                          {sessionDistractions.length} {t.focus.logged}
-                        </span>
-                      )}
-                    </div>
-
-                    <input
-                      type="text"
-                      value={distractionText}
-                      onChange={(e) => setDistractionText(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
-                      placeholder={t.focus.whatDistracted}
-                      className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none mb-3 transition-colors"
-                      autoFocus
-                    />
-
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowDistraction(false);
-                          setDistractionText("");
-                        }}
-                        className="py-2 px-3.5 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)] text-xs font-medium border border-[var(--border)] transition-colors cursor-pointer"
-                      >
-                        {t.focus.cancel}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleLogDistraction}
-                        disabled={!distractionText.trim()}
-                        className="py-2 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] disabled:opacity-40 text-[var(--on-primary)] text-xs font-semibold transition-all shadow-none cursor-pointer"
-                      >
-                        {t.focus.saveReturn}
-                      </button>
-                    </div>
-
-                    {sessionDistractions.length > 0 && (
-                      <div className="mt-3 pt-2.5 border-t border-[var(--border)] flex flex-col gap-1.5">
-                        {sessionDistractions.map(renderDistractionTag)}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {armedStatusText ? (
-                  <p className="mt-4 text-xs font-semibold text-[var(--text-muted)] text-center">
-                    {armedStatusText}
-                  </p>
-                ) : blocker.isAndroidSupported ? (
+                {blocker.isAndroidSupported && !blocker.isLoading && (
                   <div className="mt-4 flex justify-center">
                     <button
                       type="button"
                       onClick={() => {
-                        if (!blocker.permissions.usageAccess || !blocker.permissions.overlay) {
+                        if (isBlockerFullyEnabled) {
+                          setOpenBlockerSetupOnMount(false);
+                          setShowBlockerSettings(true);
+                        } else if (!blocker.permissions.usageAccess || !blocker.permissions.overlay) {
                           setInlineSetupOpen(true);
                         } else {
                           setInlinePickerOpen(true);
@@ -2051,10 +1865,14 @@ export default function FocusPage() {
                       }}
                       className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-xs font-semibold bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--secondary-ink)] transition-colors cursor-pointer"
                     >
-                      <span>{blockerS.focusChipEnableBlocker}</span>
+                      <span>
+                        {isBlockerFullyEnabled
+                          ? blockerS.focusChipManageBlocker
+                          : blockerS.focusChipEnableBlocker}
+                      </span>
                     </button>
                   </div>
-                ) : null}
+                )}
               </div>
             </div>
           </div>

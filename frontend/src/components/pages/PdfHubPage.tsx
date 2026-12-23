@@ -107,6 +107,52 @@ export default function PdfHubPage() {
     loadDocuments();
   }, [loadDocuments]);
 
+  // Handle deep-link from Home PDF card (open specific PDF or create dialog)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const consumeOpenIntent = async () => {
+      const targetId = sessionStorage.getItem("focusforge_pdf_open_note");
+      if (targetId) {
+        sessionStorage.removeItem("focusforge_pdf_open_note");
+        const list = await studyPagesService.listAllNotes(userId);
+        const match = list.find((n) => n.id === targetId);
+        if (match) setActiveNote(match);
+        return;
+      }
+      if (sessionStorage.getItem("focusforge_pdf_open_create") === "true") {
+        sessionStorage.removeItem("focusforge_pdf_open_create");
+        setNewTitle(isBn ? `ডকুমেন্ট ${notes.length + 1}` : `Document ${notes.length + 1}`);
+        setIsCreateOpen(true);
+      }
+    };
+
+    void consumeOpenIntent();
+
+    const onOpenNote = (ev: Event) => {
+      const noteId = (ev as CustomEvent<{ noteId?: string }>)?.detail?.noteId;
+      if (!noteId) return;
+      sessionStorage.removeItem("focusforge_pdf_open_note");
+      void studyPagesService.listAllNotes(userId).then((list) => {
+        const match = list.find((n) => n.id === noteId);
+        if (match) setActiveNote(match);
+      });
+    };
+
+    const onOpenCreate = () => {
+      sessionStorage.removeItem("focusforge_pdf_open_create");
+      setNewTitle(isBn ? `ডকুমেন্ট ${notes.length + 1}` : `Document ${notes.length + 1}`);
+      setIsCreateOpen(true);
+    };
+
+    window.addEventListener("focusforge:open_pdf_note", onOpenNote);
+    window.addEventListener("focusforge:open_pdf_create", onOpenCreate);
+    return () => {
+      window.removeEventListener("focusforge:open_pdf_note", onOpenNote);
+      window.removeEventListener("focusforge:open_pdf_create", onOpenCreate);
+    };
+  }, [userId, isBn, notes.length]);
+
   // Hide MobileHeader when inside an opened document so there is no double header
   useEffect(() => {
     setSubViewActive(Boolean(activeNote));
@@ -511,7 +557,7 @@ export default function PdfHubPage() {
                       e.stopPropagation();
                       setActiveNote(note);
                     }}
-                    className="flex-1 h-8 rounded-full bg-[var(--primary-soft)] hover:bg-[var(--secondary-soft)] text-[var(--text)] text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+                    className="pdf-view-btn flex-1 h-8 rounded-full bg-[var(--primary-soft)] text-[var(--text)] text-xs font-semibold flex items-center justify-center cursor-pointer"
                   >
                     {isBn ? "দেখুন" : "View"}
                   </button>

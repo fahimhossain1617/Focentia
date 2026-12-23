@@ -2212,7 +2212,8 @@ h1.compact-page-heading {
   color: var(--on-primary) !important;
   box-shadow: none !important;
 }
-.planner-day-cell.is-selected > div.relative > div:first-child { color: var(--secondary-ink) !important; }
+.planner-day-cell.is-selected > div.relative > div:first-child { color: var(--on-primary) !important; }
+.planner-day-cell.is-selected > div.relative > div:first-child span { color: var(--on-primary) !important; }
 .planner-day-cell > div.relative button:hover { color: var(--secondary-ink) !important; background: var(--secondary-soft) !important; }
 .planner-day-cell .space-y-1\.5 > div {
   background: var(--surface-muted) !important;
@@ -2227,6 +2228,23 @@ h1.compact-page-heading {
   border: 1px solid var(--border) !important;
   border-radius: var(--r-lg) !important;
   box-shadow: none !important;
+}
+
+.pdf-view-btn {
+  background: var(--primary-soft);
+  color: var(--text);
+  transition: background-color 150ms ease, color 150ms ease;
+  outline: none;
+}
+@media (hover: hover) {
+  .pdf-view-btn:hover {
+    background: var(--secondary);
+    color: var(--on-secondary);
+  }
+}
+.pdf-view-btn:active {
+  background: var(--primary);
+  color: var(--on-primary);
 }
 .planner-highlight-card:hover { background: var(--surface) !important; }
 .planner-highlight-card .text-purple-300\/70, .planner-highlight-card .text-purple-500\/80 { color: var(--secondary-ink) !important; }

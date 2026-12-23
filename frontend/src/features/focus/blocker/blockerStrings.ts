@@ -233,6 +233,7 @@ export interface BlockerStringsSet {
   scheduleDefaultLabel: string;
 
   focusChipEnableBlocker: string;
+  focusChipManageBlocker: string;
 }
 
 const BLOCKER_STRINGS_EN: BlockerStringsSet = {
@@ -345,6 +346,7 @@ const BLOCKER_STRINGS_EN: BlockerStringsSet = {
   scheduleDefaultLabel: "Schedule",
 
   focusChipEnableBlocker: "Enable Distraction Blocker ›",
+  focusChipManageBlocker: "Manage Blocked Apps ›",
 };
 
 const BLOCKER_STRINGS_BN: BlockerStringsSet = {
@@ -457,6 +459,7 @@ const BLOCKER_STRINGS_BN: BlockerStringsSet = {
   scheduleDefaultLabel: "শিডিউল",
 
   focusChipEnableBlocker: "ডিস্ট্র্যাকশন ব্লক চালু করো ›",
+  focusChipManageBlocker: "ব্লক করা অ্যাপ ম্যানেজ করো ›",
 };
 
 export function getBlockerStrings(lang: BlockerLang = "en"): BlockerStringsSet {
