@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, { useEffect, useId, useRef, useState, useMemo } from "react";
 import type { OrbMood } from "./useOrbMood";
 import { getOrbStatusLabel } from "./useOrbMood";
 import type { OrbState } from "@/types/aiAgent";
@@ -25,6 +25,7 @@ export interface AIOrbFaceProps {
   isTypingStream?: boolean;
   sizePx?: number;
   interactive?: boolean;
+  cursorTrackingEnabled?: boolean;
 }
 
 export const AIOrbFace = React.memo(function AIOrbFace({
@@ -46,7 +47,16 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   isTypingStream = false,
   sizePx,
   interactive = true,
+  cursorTrackingEnabled = true,
 }: AIOrbFaceProps) {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const cursorTrackingEnabledRef = useRef(cursorTrackingEnabled);
+  useEffect(() => {
+    cursorTrackingEnabledRef.current = cursorTrackingEnabled;
+    if (!cursorTrackingEnabled) {
+      targetRef.current.active = false;
+    }
+  }, [cursorTrackingEnabled]);
   const stageRef = useRef<HTMLDivElement>(null);
   const headGroupRef = useRef<SVGGElement>(null);
   const specularRef = useRef<SVGGElement>(null);
@@ -256,7 +266,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
       let targetX = moodBiasX;
       let targetY = moodBiasY;
 
-      if (allowCursorTracking && targetRef.current.active) {
+      if (allowCursorTracking && cursorTrackingEnabledRef.current && targetRef.current.active) {
         targetX = targetRef.current.x * 0.92 + moodBiasX * 0.15;
         targetY = targetRef.current.y * 0.92 + moodBiasY * 0.15;
         const mag = Math.hypot(targetX, targetY);
@@ -266,10 +276,10 @@ export const AIOrbFace = React.memo(function AIOrbFace({
         }
       }
 
-      // Multi-rate organic LERP
-      const headSpeed = 0.088;
-      const faceSpeed = 0.115;
-      const pupilSpeed = 0.165;
+      // Multi-rate organic LERP (silky smooth easing)
+      const headSpeed = 0.055;
+      const faceSpeed = 0.075;
+      const pupilSpeed = 0.11;
 
       const head = currentHeadRef.current;
       head.x = lerp(head.x, targetX * 13.5, headSpeed);
@@ -288,12 +298,12 @@ export const AIOrbFace = React.memo(function AIOrbFace({
 
       const last = lastRenderedRef.current;
       const needsRender =
-        Math.abs(head.x - last.headX) > 0.01 ||
-        Math.abs(head.y - last.headY) > 0.01 ||
-        Math.abs(face.x - last.faceX) > 0.01 ||
-        Math.abs(face.y - last.faceY) > 0.01 ||
-        Math.abs(pupil.x - last.pupilX) > 0.01 ||
-        Math.abs(pupil.y - last.pupilY) > 0.01;
+        Math.abs(head.x - last.headX) > 0.005 ||
+        Math.abs(head.y - last.headY) > 0.005 ||
+        Math.abs(face.x - last.faceX) > 0.005 ||
+        Math.abs(face.y - last.faceY) > 0.005 ||
+        Math.abs(pupil.x - last.pupilX) > 0.005 ||
+        Math.abs(pupil.y - last.pupilY) > 0.005;
 
       if (needsRender) {
         last.headX = head.x;
@@ -409,6 +419,10 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   // 3. Pointer Move, Touch, & Window Blur Listeners
   useEffect(() => {
     const updateTargetFromCoords = (clientX: number, clientY: number) => {
+      if (!cursorTrackingEnabledRef.current) {
+        targetRef.current.active = false;
+        return;
+      }
       const stage = stageRef.current;
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
@@ -506,6 +520,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   return (
     <div
       className={`${styles.orbContainer} ${speechSide === "left" ? styles.orbContainerSideLeft : ""} ${className}`.trim()}
+      style={sizePx ? { margin: 0, width: `${sizePx}px`, height: `${sizePx}px`, flexShrink: 0 } : undefined}
       data-theme={isLight ? "light" : "dark"}
     >
 
@@ -624,27 +639,27 @@ export const AIOrbFace = React.memo(function AIOrbFace({
           }}
         >
           <svg
-            viewBox="0 0 280 260"
+            viewBox={sizePx ? "56 42 168 168" : "0 0 280 260"}
             className={styles.orbSvg}
             style={sizePx ? { filter: "none" } : undefined}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
               {/* Ambient Shadow Glow */}
-              <radialGradient id="sphereAuraDark" cx="50%" cy="50%" r="50%">
+              <radialGradient id={`${uid}_sphereAuraDark`} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#2563eb" stopOpacity="0.25" />
                 <stop offset="65%" stopColor="#1e3a8a" stopOpacity="0.08" />
                 <stop offset="100%" stopColor="#020617" stopOpacity="0" />
               </radialGradient>
 
-              <radialGradient id="sphereAuraLight" cx="50%" cy="50%" r="50%">
+              <radialGradient id={`${uid}_sphereAuraLight`} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#94a3b8" stopOpacity="0.18" />
                 <stop offset="70%" stopColor="#cbd5e1" stopOpacity="0.06" />
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </radialGradient>
 
               {/* Vibrant Cobalt 3D Sphere Body - Dark Mode */}
-              <radialGradient id="vibrantCobaltDark" cx="36%" cy="26%" r="74%">
+              <radialGradient id={`${uid}_vibrantCobaltDark`} cx="36%" cy="26%" r="74%">
                 <stop offset="0%" stopColor="#3b82f6" stopOpacity="1" />
                 <stop offset="38%" stopColor="#1d4ed8" stopOpacity="1" />
                 <stop offset="78%" stopColor="#1e3a8a" stopOpacity="1" />
@@ -652,7 +667,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
               </radialGradient>
 
               {/* Silky Pearl Sphere Body - Light Mode (Clean neutral pearl with soft slate depth) */}
-              <radialGradient id="vibrantCobaltLight" cx="36%" cy="26%" r="74%">
+              <radialGradient id={`${uid}_vibrantCobaltLight`} cx="36%" cy="26%" r="74%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
                 <stop offset="40%" stopColor="#f8fafc" stopOpacity="1" />
                 <stop offset="82%" stopColor="#e2e8f0" stopOpacity="1" />
@@ -660,118 +675,122 @@ export const AIOrbFace = React.memo(function AIOrbFace({
               </radialGradient>
 
               {/* Hand Gradient - Dark Mode */}
-              <radialGradient id="cuteHandGradDark" cx="35%" cy="30%" r="70%">
+              <radialGradient id={`${uid}_cuteHandGradDark`} cx="35%" cy="30%" r="70%">
                 <stop offset="0%" stopColor="#38bdf8" />
                 <stop offset="65%" stopColor="#1d4ed8" />
                 <stop offset="100%" stopColor="#0f172a" />
               </radialGradient>
 
               {/* Hand Gradient - Light Mode (Neutral white pearl with subtle depth, no blue tint) */}
-              <radialGradient id="cuteHandGradLight" cx="35%" cy="30%" r="70%">
+              <radialGradient id={`${uid}_cuteHandGradLight`} cx="35%" cy="30%" r="70%">
                 <stop offset="0%" stopColor="#ffffff" />
                 <stop offset="50%" stopColor="#f1f5f9" />
                 <stop offset="100%" stopColor="#cbd5e1" />
               </radialGradient>
 
               {/* Elegant Soft Top-Left Specular Shine - Dark Mode */}
-              <linearGradient id="softSpecularDark" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_softSpecularDark`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
                 <stop offset="45%" stopColor="#93c5fd" stopOpacity="0.28" />
                 <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
               </linearGradient>
 
               {/* Elegant Soft Top-Left Specular Shine - Light Mode (Pure clean white shine) */}
-              <linearGradient id="softSpecularLight" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_softSpecularLight`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
                 <stop offset="45%" stopColor="#ffffff" stopOpacity="0.35" />
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
 
               {/* Soft, Light Pastel Pink Cheek Blush */}
-              <radialGradient id="softPinkBlush" cx="50%" cy="50%" r="50%">
+              <radialGradient id={`${uid}_softPinkBlush`} cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#ff3366" stopOpacity="0.48" />
                 <stop offset="60%" stopColor="#ff4d79" stopOpacity="0.18" />
                 <stop offset="100%" stopColor="#ff4d79" stopOpacity="0" />
               </radialGradient>
 
               {/* 3D Glowing Pink/Coral Heart for Caring */}
-              <radialGradient id="cute3DHeart" cx="35%" cy="30%" r="70%">
+              <radialGradient id={`${uid}_cute3DHeart`} cx="35%" cy="30%" r="70%">
                 <stop offset="0%" stopColor="#ff7597" />
                 <stop offset="50%" stopColor="#ff2d60" />
                 <stop offset="100%" stopColor="#be123c" />
               </radialGradient>
 
               {/* Glowing Golden Sparkle Star for Proud */}
-              <linearGradient id="goldStarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_goldStarGrad`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fef08a" />
                 <stop offset="45%" stopColor="#facc15" />
                 <stop offset="100%" stopColor="#ca8a04" />
               </linearGradient>
 
               {/* Deep Glossy Eye Gradient */}
-              <radialGradient id="cuteEyeGrad" cx="35%" cy="30%" r="65%">
+              <radialGradient id={`${uid}_cuteEyeGrad`} cx="35%" cy="30%" r="65%">
                 <stop offset="0%" stopColor="#1e293b" />
                 <stop offset="70%" stopColor="#080d1a" />
                 <stop offset="100%" stopColor="#020617" />
               </radialGradient>
 
               {/* Miniature Laptop Lid - Vibrant Cobalt/Sky Blue (Image 3) */}
-              <linearGradient id="cuteBlueLaptopLid" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_cuteBlueLaptopLid`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#4f86f7" />
                 <stop offset="50%" stopColor="#3b82f6" />
                 <stop offset="100%" stopColor="#1d4ed8" />
               </linearGradient>
 
               {/* Miniature Laptop Base - Modern Blue */}
-              <linearGradient id="cuteBlueLaptopBase" x1="0%" y1="0%" x2="0%" y2="100%">
+              <linearGradient id={`${uid}_cuteBlueLaptopBase`} x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stopColor="#2563eb" />
                 <stop offset="100%" stopColor="#1e3a8a" />
               </linearGradient>
 
               {/* Miniature Laptop Lid - Dark Mode */}
-              <linearGradient id="cuteLaptopLidDark" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_cuteLaptopLidDark`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#0284c7" stopOpacity="0.9" />
                 <stop offset="100%" stopColor="#0f172a" stopOpacity="0.95" />
               </linearGradient>
 
               {/* Miniature Laptop Lid - Light Mode */}
-              <linearGradient id="cuteLaptopLidLight" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={`${uid}_cuteLaptopLidLight`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0.95" />
               </linearGradient>
 
               {/* Soft Glow Filter */}
-              <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <filter id={`${uid}_softGlow`} x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="2" result="blur" />
                 <feComposite in="SourceGraphic" in2="blur" operator="over" />
               </filter>
 
               {/* Clip path for Sulky eyelid */}
-              <clipPath id="sulkyLidClipL">
+              <clipPath id={`${uid}_sulkyLidClipL`}>
                 <rect x="94" y="107" width="36" height="24" />
               </clipPath>
-              <clipPath id="sulkyLidClipR">
+              <clipPath id={`${uid}_sulkyLidClipR`}>
                 <rect x="150" y="107" width="36" height="24" />
               </clipPath>
             </defs>
 
             {/* 1. Floor Drop Shadow */}
-            <ellipse
-              ref={dropShadowRef}
-              cx="140"
-              cy="214"
-              rx="64"
-              ry="9"
-              fill="rgba(100, 116, 139, 0.22)"
-            />
+            {!sizePx && (
+              <ellipse
+                ref={dropShadowRef}
+                cx="140"
+                cy="214"
+                rx="64"
+                ry="9"
+                fill="rgba(100, 116, 139, 0.22)"
+              />
+            )}
 
             {/* 2. Soft Ambient Halo Glow */}
-            <circle
-              cx="140"
-              cy="126"
-              r="105"
-              fill="url(#sphereAuraLight)"
-            />
+            {!sizePx && (
+              <circle
+                cx="140"
+                cy="126"
+                r="105"
+                fill={`url(#${uid}_sphereAuraLight)`}
+              />
+            )}
 
             {/* Processing Orbital Rings (Only shown when mood === 'processing') */}
             {mood === "processing" && (
@@ -814,7 +833,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 cx="140"
                 cy="126"
                 r="78"
-                fill="url(#vibrantCobaltLight)"
+                fill={`url(#${uid}_vibrantCobaltLight)`}
                 stroke="rgba(148, 163, 184, 0.45)"
                 strokeWidth="1.5"
               />
@@ -823,24 +842,24 @@ export const AIOrbFace = React.memo(function AIOrbFace({
               <g ref={specularRef} transform="translate(0, 0)">
                 <path
                   d="M 88 78 C 100 54, 140 48, 184 62 C 148 55, 108 62, 88 78 Z"
-                  fill="url(#softSpecularLight)"
+                  fill={`url(#${uid}_softSpecularLight)`}
                 />
                 <ellipse
                   cx="106"
                   cy="78"
                   rx="16"
                   ry="10"
-                  fill="url(#softSpecularLight)"
+                  fill={`url(#${uid}_softSpecularLight)`}
                   transform="rotate(-28, 106, 78)"
                 />
-                <circle cx="102" cy="74" r="5" fill="#ffffff" opacity="0.7" filter="url(#softGlow)" />
+                <circle cx="102" cy="74" r="5" fill="#ffffff" opacity="0.7" filter={`url(#${uid}_softGlow)`} />
               </g>
 
               {/* 4. FACIAL FEATURES WRAPPER */}
               <g ref={faceFeaturesRef} transform="translate(0, 0)">
                 {/* Cheek Blushes */}
-                <ellipse cx="92" cy="130" rx="12" ry="7" fill="url(#softPinkBlush)" filter="url(#softGlow)" className={styles.faceFeaturesGroup} />
-                <ellipse cx="188" cy="130" rx="12" ry="7" fill="url(#softPinkBlush)" filter="url(#softGlow)" className={styles.faceFeaturesGroup} />
+                <ellipse cx="92" cy="130" rx="12" ry="7" fill={`url(#${uid}_softPinkBlush)`} filter={`url(#${uid}_softGlow)`} className={styles.faceFeaturesGroup} />
+                <ellipse cx="188" cy="130" rx="12" ry="7" fill={`url(#${uid}_softPinkBlush)`} filter={`url(#${uid}_softGlow)`} className={styles.faceFeaturesGroup} />
 
                 {/* REALISTIC EYEBROWS */}
                 <g
@@ -948,11 +967,11 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   /* Playful Pout (Image 1 bottom-right): Left Eye Open Shiny Anime Eye, Right Eye Sweet Winking Curved Line */
                   <g className={isBlinking ? styles.eyeLidClosed : styles.eyeLidOpen}>
                     <g>
-                      <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                      <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                       <ellipse cx="112" cy="116" rx="9" ry="5" fill="#0284c7" opacity="0.35" />
                       <g ref={pupilLeftRef} transform="translate(0, 0)">
                         <circle cx="112" cy="112" r="7.5" fill="#0369a1" opacity="0.4" />
-                        <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                        <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                         <circle cx="108.5" cy="115" r="1.8" fill="#ffffff" opacity="0.85" />
                       </g>
                     </g>
@@ -968,9 +987,9 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 ) : mood === "playful" || isGiggling ? (
                   /* A. Playful / Tickle: Left Eye Open, Right Eye Winking */
                   <g>
-                    <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                    <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                     <ellipse cx="112" cy="116" rx="9" ry="5" fill="#0284c7" opacity="0.38" />
-                    <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                    <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                     <circle cx="108.5" cy="115" r="1.8" fill="#ffffff" opacity="0.85" />
 
                     <path
@@ -1024,34 +1043,34 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 ) : mood === "sulky" ? (
                   /* D. Sulky / Bombastic: Half-lidded Side-Glance */
                   <g>
-                    <ellipse cx="112" cy="112" rx="13.5" ry="15" fill="url(#cuteEyeGrad)" clipPath="url(#sulkyLidClipL)" />
+                    <ellipse cx="112" cy="112" rx="13.5" ry="15" fill={`url(#${uid}_cuteEyeGrad)`} clipPath={`url(#${uid}_sulkyLidClipL)`} />
                     <line x1="97" y1="107" x2="127" y2="107" stroke="#0f172a" strokeWidth="2.4" />
                     <circle cx="116" cy="113" r="5" fill="#0284c7" />
-                    <circle cx="118" cy="111" r="2.8" fill="#ffffff" filter="url(#softGlow)" />
+                    <circle cx="118" cy="111" r="2.8" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
 
-                    <ellipse cx="168" cy="112" rx="13.5" ry="15" fill="url(#cuteEyeGrad)" clipPath="url(#sulkyLidClipR)" />
+                    <ellipse cx="168" cy="112" rx="13.5" ry="15" fill={`url(#${uid}_cuteEyeGrad)`} clipPath={`url(#${uid}_sulkyLidClipR)`} />
                     <line x1="153" y1="107" x2="183" y2="107" stroke="#0f172a" strokeWidth="2.4" />
                     <circle cx="172" cy="113" r="5" fill="#0284c7" />
-                    <circle cx="174" cy="111" r="2.8" fill="#ffffff" filter="url(#softGlow)" />
+                    <circle cx="174" cy="111" r="2.8" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                   </g>
                 ) : mood === "sad" || mood === "error" ? (
                   /* E. Sad / Error: Pleading Teary Eyes with Glistening Glints */
                   <g className={isBlinking ? styles.eyeLidClosed : styles.eyeLidOpen}>
                     <g>
-                      <ellipse cx="112" cy="113" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                      <ellipse cx="112" cy="113" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                       <ellipse cx="112" cy="118" rx="10" ry="6" fill="#0284c7" opacity="0.45" />
                       <g ref={sadPupilLeftRef} transform="translate(0, 0)">
-                        <circle cx="114.5" cy="108.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                        <circle cx="114.5" cy="108.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                         <circle cx="108" cy="116" r="2.2" fill="#ffffff" opacity="0.9" />
                         <circle cx="113.5" cy="119.5" r="1.4" fill="#ffffff" opacity="0.8" />
                       </g>
                     </g>
 
                     <g>
-                      <ellipse cx="168" cy="113" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                      <ellipse cx="168" cy="113" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                       <ellipse cx="168" cy="118" rx="10" ry="6" fill="#0284c7" opacity="0.45" />
                       <g ref={sadPupilRightRef} transform="translate(0, 0)">
-                        <circle cx="170.5" cy="108.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                        <circle cx="170.5" cy="108.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                         <circle cx="164" cy="116" r="2.2" fill="#ffffff" opacity="0.9" />
                         <circle cx="169.5" cy="119.5" r="1.4" fill="#ffffff" opacity="0.8" />
                       </g>
@@ -1061,21 +1080,21 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   /* F. Open Anime Eyes with Gaze Tracking */
                   <g className={isBlinking ? styles.eyeLidClosed : styles.eyeLidOpen}>
                     <g>
-                      <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                      <ellipse cx="112" cy="112" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                       <ellipse cx="112" cy="116" rx="9" ry="5" fill="#0284c7" opacity="0.35" />
                       <g ref={pupilLeftRef} transform="translate(0, 0)">
                         <circle cx="112" cy="112" r="7.5" fill="#0369a1" opacity="0.4" />
-                        <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                        <circle cx="115.5" cy="107.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                         <circle cx="108.5" cy="115" r="1.8" fill="#ffffff" opacity="0.85" />
                       </g>
                     </g>
 
                     <g>
-                      <ellipse cx="168" cy="112" rx="13.5" ry="15.5" fill="url(#cuteEyeGrad)" />
+                      <ellipse cx="168" cy="112" rx="13.5" ry="15.5" fill={`url(#${uid}_cuteEyeGrad)`} />
                       <ellipse cx="168" cy="116" rx="9" ry="5" fill="#0284c7" opacity="0.35" />
                       <g ref={pupilRightRef} transform="translate(0, 0)">
                         <circle cx="168" cy="112" r="7.5" fill="#0369a1" opacity="0.4" />
-                        <circle cx="171.5" cy="107.5" r="4.3" fill="#ffffff" filter="url(#softGlow)" />
+                        <circle cx="171.5" cy="107.5" r="4.3" fill="#ffffff" filter={`url(#${uid}_softGlow)`} />
                         <circle cx="164.5" cy="115" r="1.8" fill="#ffffff" opacity="0.85" />
                       </g>
                     </g>
@@ -1205,7 +1224,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                         strokeWidth="2.4"
                         strokeLinecap="round"
                       />
-                      <ellipse cx="178" cy="125" rx="3" ry="4.5" fill="#38bdf8" opacity="0.9" filter="url(#softGlow)" />
+                      <ellipse cx="178" cy="125" rx="3" ry="4.5" fill="#38bdf8" opacity="0.9" filter={`url(#${uid}_softGlow)`} />
                       <circle cx="177" cy="124" r="1.2" fill="#ffffff" />
                     </g>
                   ) : (
@@ -1223,7 +1242,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 {/* ACCESSORIES & EMOTION SYMBOLS */}
                 {/* Attentive (Image 1 top-left): Three Radiating Energy Shine Lines */}
                 {mood === "attentive" && (
-                  <g stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" filter="url(#softGlow)">
+                  <g stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" filter={`url(#${uid}_softGlow)`}>
                     <line x1="188" y1="64" x2="198" y2="48" />
                     <line x1="202" y1="68" x2="216" y2="56" />
                     <line x1="210" y1="76" x2="226" y2="70" />
@@ -1232,7 +1251,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
 
                 {/* Focused (Image 1 top-right): 4 Glowing Corner Scanner Brackets */}
                 {mood === "focused" && (
-                  <g stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" filter="url(#softGlow)">
+                  <g stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" filter={`url(#${uid}_softGlow)`}>
                     {/* Top-Left */}
                     <path d="M 64 82 L 64 64 L 82 64" />
                     {/* Top-Right */}
@@ -1252,17 +1271,17 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                       fill="none"
                       stroke="#38bdf8"
                       strokeWidth="2.4"
-                      filter="url(#softGlow)"
+                      filter={`url(#${uid}_softGlow)`}
                       transform="rotate(16)"
                     />
-                    <line x1="14" y1="10" x2="22" y2="8" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" filter="url(#softGlow)" />
-                    <line x1="12" y1="17" x2="19" y2="19" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" filter="url(#softGlow)" />
+                    <line x1="14" y1="10" x2="22" y2="8" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" filter={`url(#${uid}_softGlow)`} />
+                    <line x1="12" y1="17" x2="19" y2="19" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" filter={`url(#${uid}_softGlow)`} />
                   </g>
                 )}
 
                 {/* Serious / Protective: Glowing Protective Shield Badge 🛡️ */}
                 {(mood === "serious" || mood === "protective") && (
-                  <g transform="translate(196, 50)" filter="url(#softGlow)">
+                  <g transform="translate(196, 50)" filter={`url(#${uid}_softGlow)`}>
                     <path
                       d="M 0 0 L 8 -4 L 16 0 C 16 8 8 16 8 16 C 8 16 0 8 0 0 Z"
                       fill="#2563eb"
@@ -1288,7 +1307,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                       fontSize="26"
                       fontWeight="bold"
                       fontFamily="system-ui, sans-serif"
-                      filter="url(#softGlow)"
+                      filter={`url(#${uid}_softGlow)`}
                     >
                       ?
                     </text>
@@ -1308,7 +1327,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     stroke="#0284c7"
                     strokeWidth="3.2"
                     strokeLinecap="round"
-                    filter="url(#softGlow)"
+                    filter={`url(#${uid}_softGlow)`}
                   >
                     <line x1="68" y1="62" x2="56" y2="52" />
                     <line x1="62" y1="84" x2="48" y2="82" />
@@ -1337,14 +1356,14 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   <g transform="translate(196, 50)">
                     <path
                       d="M 0 -13 Q 1.5 -2 11 0 Q 1.5 2 0 13 Q -1.5 2 -11 0 Q -1.5 -2 0 -13 Z"
-                      fill="url(#goldStarGrad)"
-                      filter="url(#softGlow)"
+                      fill={`url(#${uid}_goldStarGrad)`}
+                      filter={`url(#${uid}_softGlow)`}
                       className={styles.proudStar1}
                     />
                     <path
                       d="M 0 -8 Q 1 -1.5 7 0 Q 1 1.5 0 8 Q -1 1.5 -7 0 Q -1 -1.5 0 -8 Z"
-                      fill="url(#goldStarGrad)"
-                      filter="url(#softGlow)"
+                      fill={`url(#${uid}_goldStarGrad)`}
+                      filter={`url(#${uid}_softGlow)`}
                       className={styles.proudStar2}
                       transform="translate(-6, 20)"
                     />
@@ -1357,14 +1376,14 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     <path
                       d="M 0 -4 C -2 -11 -12 -10 -12 -3 C -12 4 -4 8 0 13 C 4 8 12 4 12 -3 C 12 -10 2 -11 0 -4 Z"
                       fill="#ff3b7a"
-                      filter="url(#softGlow)"
+                      filter={`url(#${uid}_softGlow)`}
                       className={styles.floatingHeart1}
                       transform="rotate(14) scale(0.9)"
                     />
                     <path
                       d="M 0 -4 C -2 -11 -12 -10 -12 -3 C -12 4 -4 8 0 13 C 4 8 12 4 12 -3 C 12 -10 2 -11 0 -4 Z"
                       fill="#ff4d79"
-                      filter="url(#softGlow)"
+                      filter={`url(#${uid}_softGlow)`}
                       className={styles.floatingHeart2}
                       transform="translate(10, 20) rotate(22) scale(0.62)"
                     />
@@ -1379,7 +1398,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                       fill="#2563eb"
                       stroke="#60a5fa"
                       strokeWidth="1.5"
-                      filter="url(#softGlow)"
+                      filter={`url(#${uid}_softGlow)`}
                     />
                     <path
                       d="M -3 1 L -1 3 L 4 -2"
@@ -1401,10 +1420,10 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   <path
                     d="M -12 28 C -22 18, -18 6, -8 0"
                     fill="none"
-                    stroke="url(#cuteHandGradLight)"
+                    stroke={`url(#${uid}_cuteHandGradLight)`}
                     strokeWidth="14"
                     strokeLinecap="round"
-                    filter="url(#softGlow)"
+                    filter={`url(#${uid}_softGlow)`}
                   />
                   <path
                     d="M -12 28 C -22 18, -18 6, -8 0"
@@ -1419,10 +1438,10 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     cx="-6"
                     cy="0"
                     r="12"
-                    fill="url(#cuteHandGradLight)"
+                    fill={`url(#${uid}_cuteHandGradLight)`}
                     stroke="#94a3b8"
                     strokeWidth="1.6"
-                    filter="url(#softGlow)"
+                    filter={`url(#${uid}_softGlow)`}
                   />
                   {/* Paw knuckle creases */}
                   <path d="M -11 -4 Q -6 -7 -1 -4" fill="none" stroke="#94a3b8" strokeWidth="1.4" strokeLinecap="round" />
@@ -1436,12 +1455,12 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   <g className={styles.pulsingHeart}>
                     <path
                       d="M 0 -7 C -3 -18 -20 -16 -20 -5 C -20 6 -7 13 0 20 C 7 13 20 6 20 -5 C 20 -16 3 -18 0 -7 Z"
-                      fill="url(#cute3DHeart)"
-                      filter="url(#softGlow)"
+                      fill={`url(#${uid}_cute3DHeart)`}
+                      filter={`url(#${uid}_softGlow)`}
                     />
                     <ellipse cx="-6" cy="-7" rx="4.5" ry="2.6" fill="#ffffff" opacity="0.65" transform="rotate(-30, -6, -7)" />
-                    <circle cx="-16" cy="3" r="8" fill="url(#cuteHandGradLight)" stroke="#94a3b8" strokeWidth="1.4" />
-                    <circle cx="16" cy="3" r="8" fill="url(#cuteHandGradLight)" stroke="#94a3b8" strokeWidth="1.4" />
+                    <circle cx="-16" cy="3" r="8" fill={`url(#${uid}_cuteHandGradLight)`} stroke="#94a3b8" strokeWidth="1.4" />
+                    <circle cx="16" cy="3" r="8" fill={`url(#${uid}_cuteHandGradLight)`} stroke="#94a3b8" strokeWidth="1.4" />
                   </g>
                 </g>
               )}
@@ -1460,11 +1479,11 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   stroke="#38bdf8"
                   strokeWidth="1.5"
                   opacity="0.35"
-                  filter="url(#softGlow)"
+                  filter={`url(#${uid}_softGlow)`}
                 />
 
                 {/* Glowing Typing Sparks on Right of Laptop Screen (Image 3) */}
-                <g stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" filter="url(#softGlow)">
+                <g stroke="#38bdf8" strokeWidth="3.2" strokeLinecap="round" filter={`url(#${uid}_softGlow)`}>
                   <line x1="184" y1="152" x2="194" y2="144" />
                   <line x1="190" y1="160" x2="202" y2="156" />
                 </g>
@@ -1477,7 +1496,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     width="84"
                     height="46"
                     rx="8"
-                    fill="url(#cuteBlueLaptopLid)"
+                    fill={`url(#${uid}_cuteBlueLaptopLid)`}
                     stroke="#60a5fa"
                     strokeWidth="1.8"
                   />
@@ -1509,7 +1528,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 {/* Laptop Base / Keyboard (Image 3) */}
                 <path
                   d="M 88 204 L 192 204 L 182 212 L 98 212 Z"
-                  fill="url(#cuteBlueLaptopBase)"
+                  fill={`url(#${uid}_cuteBlueLaptopBase)`}
                   stroke="#3b82f6"
                   strokeWidth="1.4"
                 />
@@ -1529,7 +1548,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   cx="96"
                   cy="172"
                   r="9.5"
-                  fill="url(#cuteHandGradLight)"
+                  fill={`url(#${uid}_cuteHandGradLight)`}
                   stroke="#94a3b8"
                   strokeWidth="1.6"
                   className={styles.pawLeft}
@@ -1548,7 +1567,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   cx="184"
                   cy="172"
                   r="9.5"
-                  fill="url(#cuteHandGradLight)"
+                  fill={`url(#${uid}_cuteHandGradLight)`}
                   stroke="#94a3b8"
                   strokeWidth="1.6"
                   className={styles.pawRight}

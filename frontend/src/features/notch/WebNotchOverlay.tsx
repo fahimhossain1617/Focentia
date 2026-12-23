@@ -71,12 +71,16 @@ const GLORY_GENTLE_MESSAGES_EN = [
   "Drink a sip of water.",
   "You're doing great — keep going!",
   "Check one small task off today.",
+  "Stay calm and finish one thing.",
+  "Ready for a quick focus sprint?",
 ];
 const GLORY_GENTLE_MESSAGES_BN = [
   "মাত্র পাঁচ মিনিট মনোযোগ দাও।",
-  "একটু পানি খেয়ে নাও।",
-  "দারুণ করছো — এগিয়ে যাও!",
+  "একটু পানি খেয়ে নাও।",
+  "দারুণ করছো — এগিয়ে যাও!",
   "আজকের একটি ছোট কাজ শেষ করো।",
+  "শান্ত থাকো, একটা কাজ আগে শেষ করো।",
+  "একটা ছোট ফোকাস সেশন শুরু করবে?",
 ];
 
 function formatHomeDateInfo(date: Date, isBn: boolean) {
@@ -369,21 +373,24 @@ export function WebNotchOverlay() {
     return () => clearInterval(id);
   }, [isAndroid, mounted, focusRunning, focusPresetMin, timerRunning, timerMode, timerPresetMin, isBn]);
 
-  // Periodic gentle Glory message (same 6s hold)
+  // Periodic gentle Glory message (replaces clock while shown, same 6s hold)
   useEffect(() => {
     if (isAndroid || !mounted || !config.enabled) return;
     let idx = 0;
-    const id = setInterval(() => {
+    const showNext = () => {
       if (expanded || isDragging) return;
       const pool = isBn ? GLORY_GENTLE_MESSAGES_BN : GLORY_GENTLE_MESSAGES_EN;
       const text = pool[idx % pool.length];
       idx += 1;
-      setActiveMessage({ text, mood: idx % 2 === 0 ? "caring" : "side_text" });
+      setActiveMessage({ text, mood: idx % 3 === 0 ? "happy" : idx % 2 === 0 ? "caring" : "side_text" });
       setIsFaded(false);
       if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
       msgTimerRef.current = setTimeout(() => setActiveMessage(null), 6000);
-    }, 90_000);
+    };
+    const initialTimer = setTimeout(showNext, 18_000);
+    const id = setInterval(showNext, 55_000);
     return () => {
+      clearTimeout(initialTimer);
       clearInterval(id);
       if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
     };
@@ -1239,6 +1246,7 @@ export function WebNotchOverlay() {
               mood={currentOrbMood}
               compact
               interactive={false}
+              cursorTrackingEnabled={state.activePage !== "ai-agent"}
               sizePx={glorySize}
               isLight={!isDark}
               language={isBn ? "bn" : "en"}
@@ -1264,15 +1272,15 @@ export function WebNotchOverlay() {
   // =========================================================================
   const collapsedText = activeMessage?.text || activeTimerText;
   const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
-  const topNotchH = Math.round(36 + sizeT * 14);          // 36px..50px
-  const topBaseW = Math.round(176 + sizeT * 96);          // 176px..272px
+  const topNotchH = Math.round(36 + sizeT * 10);          // 36px..46px
+  const topBaseW = Math.round(138 + sizeT * 64);          // 138px..202px
+  const topGlorySz = Math.round(26 + sizeT * 8);          // 26px..34px (fills ~93% of box)
   const topNotchW = collapsedText
-    ? Math.max(topBaseW + 84, Math.min(380, topBaseW + collapsedText.length * 6.5))
+    ? Math.max(topBaseW + 96, Math.min(440, topGlorySz + 52 + Math.round(collapsedText.length * 7.0)))
     : topBaseW;
-  const topGlorySz = Math.round(26 + sizeT * 10);         // 26px..36px
-  const topFontPx = +(12 + sizeT * 2).toFixed(1);         // 12px..14px
-  const topEar = 16;
-  const topCornerR = Math.round(14 + sizeT * 4);
+  const topFontPx = +(13 + sizeT * 1.5).toFixed(1);       // 13px..14.5px
+  const topEar = 14;
+  const topCornerR = Math.round(14 + sizeT * 3);
   const topNotchBg = isDark ? "#111827" : "#FFFFFF";
   const topNotchText = isDark ? "#F5F7FA" : "#111827";
   const topNotchSubText = isDark ? "#94A3B8" : "#52627A";
@@ -1339,12 +1347,13 @@ export function WebNotchOverlay() {
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") setExpanded(true);
           }}
-          className="w-full h-full flex items-center justify-center gap-2.5 px-3 cursor-pointer"
+          className="w-full h-full flex items-center justify-center gap-3 px-4 cursor-pointer"
         >
           <AIOrbFace
             mood={currentOrbMood}
             compact
             interactive={false}
+            cursorTrackingEnabled={state.activePage !== "ai-agent"}
             sizePx={topGlorySz}
             isLight={!isDark}
             language={isBn ? "bn" : "en"}
@@ -1354,8 +1363,8 @@ export function WebNotchOverlay() {
               className="font-medium whitespace-nowrap truncate"
               style={{
                 color: topNotchText,
-                fontSize: `${topFontPx}px`,
-                maxWidth: `${topNotchW - topGlorySz - 36}px`,
+                fontSize: `${Math.max(12.5, topFontPx - 1)}px`,
+                maxWidth: `${topNotchW - topGlorySz - 48}px`,
               }}
             >
               {collapsedText}
