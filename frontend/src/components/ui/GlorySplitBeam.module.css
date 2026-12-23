@@ -1,0 +1,116 @@
+.card {
+  width: 100%;
+  max-width: 346px;
+  border-radius: 16px;
+  padding: 12px 14px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.caption {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.trunkPulse {
+  stroke-dasharray: 24 120;
+  stroke-dashoffset: 24;
+  animation: trunk 2.4s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+
+.junctionFlare {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flare 2.4s ease-out infinite;
+}
+
+.branchPulse {
+  stroke-dasharray: 34 190;
+  stroke-dashoffset: 34;
+  animation: split 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+.targetGlow {
+  animation: receive 2.4s ease-out infinite;
+}
+
+@keyframes trunk {
+  0% {
+    stroke-dashoffset: 24;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  38% {
+    stroke-dashoffset: -74;
+    opacity: 1;
+  }
+  42%,
+  100% {
+    stroke-dashoffset: -80;
+    opacity: 0;
+  }
+}
+
+@keyframes flare {
+  0%,
+  31% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+  39% {
+    opacity: 1;
+    transform: scale(1.65);
+  }
+  54%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.75);
+  }
+}
+
+@keyframes split {
+  0%,
+  35% {
+    stroke-dashoffset: 34;
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  82% {
+    stroke-dashoffset: -135;
+    opacity: 1;
+  }
+  90%,
+  100% {
+    stroke-dashoffset: -150;
+    opacity: 0;
+  }
+}
+
+@keyframes receive {
+  0%,
+  68% {
+    stroke-opacity: 0.25;
+  }
+  80% {
+    stroke-opacity: 0.95;
+  }
+  96%,
+  100% {
+    stroke-opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trunkPulse,
+  .junctionFlare,
+  .branchPulse,
+  .targetGlow {
+    animation: none;
+  }
+}

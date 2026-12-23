@@ -1,0 +1,85 @@
+.lattice-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--ll-font);
+  font-weight: 500;
+  line-height: 1;
+}
+.lattice-loader__grid {
+  display: grid;
+  flex: none;
+}
+.lattice-loader__layer {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-columns: repeat(var(--ll-n), var(--ll-cell));
+  gap: var(--ll-gap);
+}
+.lattice-loader__cell {
+  width: var(--ll-cell);
+  height: var(--ll-cell);
+  border-radius: 50%;
+  background: var(--ll-color);
+  opacity: 0.16;
+}
+.lattice-loader__run {
+  transition: opacity 200ms ease;
+}
+.lattice-loader[data-fading] .lattice-loader__run {
+  opacity: 0.25;
+}
+.lattice-loader__run .lattice-loader__cell {
+  animation: lattice-on var(--ll-cycle) cubic-bezier(0.4, 0, 0.3, 1) infinite;
+}
+.lattice-loader__run .lattice-loader__cell[data-hole] {
+  animation: none;
+  opacity: 0.08;
+}
+.lattice-loader__mark {
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.lattice-loader__mark .lattice-loader__cell[data-on] {
+  background: var(--ll-mark);
+  opacity: 1;
+}
+.lattice-loader:not([data-status='working']) .lattice-loader__run {
+  opacity: 0;
+}
+.lattice-loader:not([data-status='working']) .lattice-loader__mark {
+  opacity: 1;
+  transform: none;
+}
+.lattice-loader__timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: calc(var(--ll-font) * 0.84);
+  font-variant-numeric: tabular-nums;
+  padding: 0.28em 0.48em;
+  border-radius: 6px;
+  opacity: 0.75;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+@keyframes lattice-on {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.78);
+  }
+  18%,
+  42% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  62% {
+    opacity: 0.16;
+    transform: scale(0.78);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lattice-loader__run .lattice-loader__cell {
+    animation: none;
+    opacity: 0.7;
+  }
+}
