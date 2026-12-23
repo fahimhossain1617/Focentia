@@ -130,7 +130,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
                 if (error) setError("");
               }}
               placeholder="https://drive.google.com/... or youtube.com/..."
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--secondary)] transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none transition-colors"
               autoFocus
             />
             {error && <p className="text-xs text-[var(--danger)] mt-1">{error}</p>}
@@ -148,7 +148,7 @@ export default function LinkInsertModal({ isOpen, onClose, onAddLink }: LinkInse
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={isBn ? "যেমন: পদার্থবিজ্ঞান অধ্যায় ৩ স্লাইড" : "e.g. Physics Chapter 3 Slides"}
-              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none focus:border-[var(--secondary)] transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] outline-none transition-colors"
             />
           </div>
 

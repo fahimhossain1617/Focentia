@@ -107,7 +107,7 @@ export default function Error({
         <div className="flex flex-col sm:flex-row gap-3 w-full">
           <button
             onClick={handleTryAgain}
-            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer shadow-none hover:border-[var(--secondary)]"
+            className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-[var(--text)] bg-[var(--surface-muted)] border border-[var(--border)] transition-all cursor-pointer shadow-none"
           >
             <RefreshCcw size={16} />
             <span>{isBn ? "পুনরায় চেষ্টা করুন" : "Try again"}</span>

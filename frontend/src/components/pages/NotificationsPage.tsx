@@ -291,7 +291,7 @@ export default function NotificationsPage() {
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               filterMode === "all"
                 ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
+                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
             }`}
           >
             <span>{isBn ? "সকল" : "All"} ({notifications.length})</span>
@@ -303,7 +303,7 @@ export default function NotificationsPage() {
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
               filterMode === "unread"
                 ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--secondary)]"
+                : "bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
             }`}
           >
             <span>{isBn ? "অপঠিত" : "Unread"} ({unreadCount})</span>
@@ -565,7 +565,7 @@ function NotificationCard({
         isSelected
           ? "bg-[var(--secondary-soft)] border-[var(--secondary)] ring-1 ring-[var(--secondary)]"
           : isUnread
-          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm hover:border-[var(--secondary)]"
+          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm"
           : "bg-[var(--surface-muted)] border-[var(--border)] opacity-85 hover:opacity-100"
       }`}
     >
@@ -580,7 +580,7 @@ function NotificationCard({
           className={`w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-[6px] border flex items-center justify-center transition-all ${
             isSelected
               ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
-              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
+              : "border-[var(--border)] bg-[var(--surface)]"
           }`}
         >
           {isSelected && <Check size={12} strokeWidth={3} />}

@@ -248,7 +248,7 @@ export function OverviewSection() {
                     <Link
                       key={feat.featureName}
                       href={`/admin/analytics?feature=${encodeURIComponent(feat.featureName)}`}
-                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent hover:border-[var(--border)] transition-all text-xs group cursor-pointer"
+                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent transition-all text-xs group cursor-pointer"
                       title={`Inspect ${feat.featureName} analytics`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -295,7 +295,7 @@ export function OverviewSection() {
                     <Link
                       key={feat.featureName}
                       href={`/admin/analytics?feature=${encodeURIComponent(feat.featureName)}`}
-                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent hover:border-[var(--border)] transition-all text-xs group cursor-pointer"
+                      className="flex items-center justify-between p-2 rounded-xl hover:bg-[var(--surface-muted)] border border-transparent transition-all text-xs group cursor-pointer"
                       title={`Inspect ${feat.featureName} analytics`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -346,7 +346,7 @@ function MetricCardLink({
   return (
     <Link
       href={href}
-      className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--secondary)] hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer block"
+      className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] hover:shadow-md transition-all flex flex-col justify-between group cursor-pointer block"
       title={`Open ${title} section`}
     >
       <div className="flex items-center justify-between">
@@ -412,7 +412,7 @@ function HealthItemLink({
   return (
     <Link
       href={href}
-      className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--secondary)] hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer block"
+      className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] hover:shadow-sm transition-all flex flex-col items-center text-center group cursor-pointer block"
       title={`Inspect ${label}`}
     >
       <Icon size={16} className={`${color} mb-1 group-hover:scale-110 transition-transform`} />

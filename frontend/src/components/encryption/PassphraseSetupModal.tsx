@@ -169,7 +169,7 @@ export default function PassphraseSetupModal({
                     type="checkbox"
                     checked={confirmedWarning}
                     onChange={(e) => setConfirmedWarning(e.target.checked)}
-                    className="rounded border-[var(--border)] text-[var(--primary)] focus:ring-[var(--secondary)]"
+                    className="rounded border-[var(--border)] text-[var(--primary)]"
                   />
                   <span>
                     {isBn

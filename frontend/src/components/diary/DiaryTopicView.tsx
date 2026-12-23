@@ -120,7 +120,7 @@ export default function DiaryTopicView({
             <button
               type="button"
               onClick={() => setMode("edit")}
-              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
+              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent transition-colors cursor-pointer shrink-0"
               title={t.diary?.edit || "Edit"}
               aria-label={t.diary?.edit || "Edit"}
             >
@@ -130,7 +130,7 @@ export default function DiaryTopicView({
             <button
               type="button"
               onClick={() => setMode("read")}
-              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
+              className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent transition-colors cursor-pointer shrink-0"
               title={t.diary?.readMode || "Read"}
               aria-label={t.diary?.readMode || "Read"}
             >
@@ -142,7 +142,7 @@ export default function DiaryTopicView({
           <button
             type="button"
             onClick={() => setIsEditModalOpen(true)}
-            className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent hover:border-[var(--border)] transition-colors cursor-pointer shrink-0"
+            className="p-1.5 sm:p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--secondary-ink)] hover:bg-[var(--secondary-soft)] border border-transparent transition-colors cursor-pointer shrink-0"
             title={t.diary?.editTopic || "Edit Topic Details"}
             aria-label={t.diary?.editTopic || "Edit Topic Details"}
           >

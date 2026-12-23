@@ -136,7 +136,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'mind' 
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.freeFlow || "Free Flow"}
@@ -147,7 +147,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'idea' 
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.captureAnIdea || "Idea Vault"}
@@ -158,7 +158,7 @@ export default function MindHome({ navigate, setActiveThoughtId }: MindHomeProps
             className={`px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-semibold rounded-xl border transition-all shadow-none cursor-pointer shrink-0 ${
               activeMode === 'problem' 
                 ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]' 
-                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--secondary)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--secondary-soft)]'
             }`}
           >
             {t.myMind.problemSolver || "Problem Solver"}

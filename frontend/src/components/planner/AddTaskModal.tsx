@@ -220,7 +220,7 @@ export default function AddTaskModal({
                 setTitle(e.target.value);
                 if (error) setError(null);
               }}
-              className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 outline-none transition-colors text-sm text-[var(--text)] focus:border-[var(--secondary)] placeholder:text-[var(--text-muted)]"
+              className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 outline-none transition-colors text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
               required
               autoFocus
             />

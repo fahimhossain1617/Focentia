@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, ShieldPlus, Smartphone } from "lucide-react";
 import { useAppContext } from "../../context/AppContext";
+import { TRANSLATIONS } from "../../i18n/translations";
 import {
   formatDurationMinutes,
   formatPeriodLabel,
@@ -244,7 +245,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
         {/* Phone Time, Social Time Circles, Other Apps, Blocked Apps */}
         {!flags.nativeAvailable ? (
           <p className="text-[13px] text-[var(--text-muted)] m-0 py-1">
-            {lang === "bn" ? "অ্যান্ড্রয়েডে উপলব্ধ" : "Available on Android"}
+            {TRANSLATIONS[lang].dashboard.androidOnlyBlockingNote}
           </p>
         ) : (
           <div className="flex flex-col gap-5">

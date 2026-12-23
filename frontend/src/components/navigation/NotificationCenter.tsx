@@ -467,7 +467,7 @@ function NotificationItem({
         isSelected
           ? "bg-[var(--secondary-soft)] border-[var(--secondary)] ring-1 ring-[var(--secondary)]"
           : isUnread
-          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm hover:border-[var(--secondary)]"
+          ? "bg-[var(--surface)] border-[var(--border)] shadow-sm"
           : "bg-[var(--surface-muted)] border-[var(--border)] opacity-85 hover:opacity-100"
       }`}
     >
@@ -482,7 +482,7 @@ function NotificationItem({
           className={`w-4 h-4 rounded-[5px] border flex items-center justify-center transition-all ${
             isSelected
               ? "bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]"
-              : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--secondary)]"
+              : "border-[var(--border)] bg-[var(--surface)]"
           }`}
         >
           {isSelected && <Check size={11} strokeWidth={3} />}

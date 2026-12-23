@@ -117,7 +117,7 @@ export function FeedbackDetailSection({ ticketId }: { ticketId: string }) {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Add private staff notes, resolution summary, or triage logs..."
-                className="w-full p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-[var(--secondary)]"
+                className="w-full p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none"
               />
               <div className="flex justify-end">
                 <button

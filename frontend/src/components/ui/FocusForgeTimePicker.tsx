@@ -268,8 +268,8 @@ export default function FocusForgeTimePicker({
         aria-expanded={isOpen}
         className={`group flex items-center justify-between w-full min-h-[48px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors outline-none cursor-pointer border shadow-none ${
           isLight
-            ? "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[#4A6C9B] text-[#111827] bg-[#FFFFFF]"
-            : "bg-[#111827] border-[#1F2937] hover:border-[#8AAEE0] text-[#F5F7FA]"
+            ? "bg-[#FFFFFF] border-[#DCE5F0] text-[#111827] bg-[#FFFFFF]"
+            : "bg-[#111827] border-[#1F2937] text-[#F5F7FA]"
         } ${
           disabled ? "opacity-50 cursor-not-allowed" : ""
         } ${
@@ -460,8 +460,8 @@ export default function FocusForgeTimePicker({
                     onChange={(e) => setTypedHour(e.target.value)}
                     className={`w-10 h-8 text-sm text-center font-bold rounded-lg border focus:outline-none ${
                       isLight
-                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827] focus:border-[#4A6C9B]"
-                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA] focus:border-[#8AAEE0]"
+                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827]"
+                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA]"
                     }`}
                   />
                   <span className={`text-[9px] font-semibold ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>Hour</span>
@@ -476,8 +476,8 @@ export default function FocusForgeTimePicker({
                     onChange={(e) => setTypedMinute(e.target.value)}
                     className={`w-10 h-8 text-sm text-center font-bold rounded-lg border focus:outline-none ${
                       isLight
-                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827] focus:border-[#4A6C9B]"
-                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA] focus:border-[#8AAEE0]"
+                        ? "border-[#DCE5F0] bg-[#F7FAFE] text-[#111827]"
+                        : "border-[#1F2937] bg-[#111827] text-[#F5F7FA]"
                     }`}
                   />
                   <span className={`text-[9px] font-semibold ${isLight ? "text-[#52627A]" : "text-[var(--text-muted)]"}`}>Min</span>

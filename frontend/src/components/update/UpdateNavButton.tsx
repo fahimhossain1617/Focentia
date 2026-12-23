@@ -29,7 +29,7 @@ export default function UpdateNavButton({
       onClick={openAndStartFromNavbar}
       aria-label={isBn ? "আপডেট উপলব্ধ" : "Update available"}
       title={isBn ? `আপডেট উপলব্ধ (v${manifest.version})` : `Update available (v${manifest.version})`}
-      className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent border-none shadow-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] transition-colors text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] ${
+      className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent border-none shadow-none outline-none transition-colors text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] ${
         compact ? "px-2" : "px-3 gap-2"
       } ${className}`}
     >

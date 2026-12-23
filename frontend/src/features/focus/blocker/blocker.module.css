@@ -17,10 +17,10 @@
   }
 }
 
-/* Restore accessible keyboard focus indicator cleanly using existing focus token */
+/* Keyboard-only focus indicator using soft primary-soft background tint */
 .focusRing:focus-visible {
-  outline: 2px solid var(--secondary) !important;
-  outline-offset: 2px !important;
+  outline: none !important;
+  box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--primary-soft) 55%, transparent) !important;
 }
 
 .banglaBody {

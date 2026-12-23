@@ -584,7 +584,7 @@ export const StopwatchTimer = memo(function StopwatchTimer({
                           ? "টাস্ক বা পড়ার বিষয়ের নাম লিখুন..."
                           : "Enter your task or topic..."
                       }
-                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] shadow-none font-medium"
+                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none shadow-none font-medium"
                     />
                     {topicName && (
                       <button

@@ -137,7 +137,7 @@ export default function NotificationsDemoPage() {
             type="button"
             onClick={() => setLang(lang === "bn" ? "en" : "bn")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer border ${
-              isDark ? "bg-[#111827] border-[#1F2937] text-[#F5F7FA] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] text-[#111827] hover:border-[var(--secondary)]"
+              isDark ? "bg-[#111827] border-[#1F2937] text-[#F5F7FA]" : "bg-[#FFFFFF] border-[#DCE5F0] text-[#111827]"
             }`}
           >
             <Languages size={15} className="text-[var(--secondary-ink)]" />
@@ -268,7 +268,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("daily_plan")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
@@ -290,7 +290,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("focus_reminder")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
@@ -312,7 +312,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("task_start", isBn ? "টাস্ক শুরু করার সময় হয়েছে" : "Study Session Starting")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
@@ -334,7 +334,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("task_pre_reminder", isBn ? "টাস্কের ৩০ মিনিট বাকি" : "Due in 30 minutes")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
@@ -356,7 +356,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("inactivity")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">
@@ -378,7 +378,7 @@ export default function NotificationsDemoPage() {
               type="button"
               onClick={() => triggerNotification("streak_milestone", isBn ? "৭ দিনের ফোকাস স্ট্রিক!" : "7-Day Focus Streak!")}
               className={`p-5 rounded-2xl border text-left flex items-start gap-4 transition-all hover:scale-[1.02] cursor-pointer group ${
-                isDark ? "bg-[#111827] border-[#1F2937] hover:border-[var(--secondary)]" : "bg-[#FFFFFF] border-[#DCE5F0] hover:border-[var(--secondary)] shadow-sm"
+                isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0] shadow-sm"
               }`}
             >
               <div className="w-12 h-12 rounded-xl bg-[var(--secondary-soft)] text-[var(--secondary-ink)] flex items-center justify-center shrink-0 group-hover:bg-[var(--primary)] group-hover:text-[var(--on-primary)] transition-colors">

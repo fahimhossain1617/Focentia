@@ -2,36 +2,35 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen,
-  Brain,
-  Calendar,
   Check,
   CloudSun,
   ExternalLink,
-  FileText,
-  GraduationCap,
   Home,
   Pause,
   Play,
   Plus,
   RotateCcw,
-  ShieldBan,
-  Sparkles,
   Target,
   Timer,
 } from "lucide-react";
+import { AIOrbFace } from "@/components/ai-agent/AIOrbFace";
+import type { OrbMood } from "@/components/ai-agent/useOrbMood";
+import { APP_NAV_ITEMS, SIDEBAR_TRANSLATION_KEYS } from "@/config/appNavigation";
 import { useAppContext } from "@/context/AppContext";
 import { useTimer } from "@/context/TimerContext";
 import { getFocusPauseMotivation } from "@/features/focus/focusPauseMotivation";
+import { useTranslation } from "@/hooks/useTranslation";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
-import { GloryFaceSvg, type GloryFaceMood } from "./GloryFaceSvg";
+import { type GloryFaceMood } from "./GloryFaceSvg";
 import {
+  getLastWebFocusState,
   isAndroidNotchSupported,
   loadWebNotchConfig,
   readLiveAccentHex,
   resolveNotchAppearanceTheme,
   saveWebNotchConfig,
   WEB_NOTCH_CONFIG_EVENT,
+  WEB_NOTCH_FOCUS_STATE_EVENT,
   WEB_NOTCH_PREVIEW_EVENT,
 } from "./notchBridge";
 import {
@@ -39,6 +38,7 @@ import {
   notchScaleFromSizeDp,
   type NotchBallEdge,
   type NotchConfig,
+  type NotchFocusState,
 } from "./types";
 import {
   fetchWebWeather,
@@ -71,12 +71,16 @@ const GLORY_GENTLE_MESSAGES_EN = [
   "Drink a sip of water.",
   "You're doing great — keep going!",
   "Check one small task off today.",
+  "Stay calm and finish one thing.",
+  "Ready for a quick focus sprint?",
 ];
 const GLORY_GENTLE_MESSAGES_BN = [
   "মাত্র পাঁচ মিনিট মনোযোগ দাও।",
-  "একটু পানি খেয়ে নাও।",
-  "দারুণ করছো — এগিয়ে যাও!",
+  "একটু পানি খেয়ে নাও।",
+  "দারুণ করছো — এগিয়ে যাও!",
   "আজকের একটি ছোট কাজ শেষ করো।",
+  "শান্ত থাকো, একটা কাজ আগে শেষ করো।",
+  "একটা ছোট ফোকাস সেশন শুরু করবে?",
 ];
 
 function formatHomeDateInfo(date: Date, isBn: boolean) {
@@ -193,6 +197,7 @@ function resolveNearestEdge(
 
 export function WebNotchOverlay() {
   const { state, addTask, updateTask, startFocusSession, navigateTo } = useAppContext();
+  const { t } = useTranslation();
   const sharedTimer = useTimer();
   const isBn = state.lang === "bn";
   const isAndroid = isAndroidNotchSupported();
@@ -205,6 +210,11 @@ export function WebNotchOverlay() {
   const [now, setNow] = useState<Date>(() => new Date());
   const [previewHighlight, setPreviewHighlight] = useState(false);
   const [weather, setWeather] = useState<WebWeatherSnapshot | null>(null);
+  const [externalFocusState, setExternalFocusState] = useState<NotchFocusState | null>(() =>
+    getLastWebFocusState()
+  );
+  const openPanelContentRef = useRef<HTMLDivElement | null>(null);
+  const [measuredPanelHeight, setMeasuredPanelHeight] = useState(380);
 
   // Quick Focus & Timer state inside PC notch (Stopwatch reads single TimerContext store)
   const [focusPresetMin, setFocusPresetMin] = useState(25);
@@ -298,13 +308,35 @@ export function WebNotchOverlay() {
         setActiveMessage(null);
       }, ms);
     };
+    const onFocusState = (ev: Event) => {
+      const detail = (ev as CustomEvent<NotchFocusState>).detail;
+      if (detail) setExternalFocusState(detail);
+    };
     window.addEventListener(WEB_NOTCH_CONFIG_EVENT, onCfg);
     window.addEventListener(WEB_NOTCH_PREVIEW_EVENT, onPreview);
+    window.addEventListener(WEB_NOTCH_FOCUS_STATE_EVENT, onFocusState);
     return () => {
       window.removeEventListener(WEB_NOTCH_CONFIG_EVENT, onCfg);
       window.removeEventListener(WEB_NOTCH_PREVIEW_EVENT, onPreview);
+      window.removeEventListener(WEB_NOTCH_FOCUS_STATE_EVENT, onFocusState);
     };
   }, [isAndroid, isBn]);
+
+  // Measure open panel height for smooth continuous morph animation
+  const todayTasks = useMemo(() => getTodayTasks(state.tasks || []), [state.tasks]);
+
+  useEffect(() => {
+    const el = openPanelContentRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const updateHeight = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 80) setMeasuredPanelHeight(h);
+    };
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [expanded, activeTab, addTaskOpen, todayTasks.length]);
 
   // Clock + active focus/timer tick
   useEffect(() => {
@@ -341,21 +373,24 @@ export function WebNotchOverlay() {
     return () => clearInterval(id);
   }, [isAndroid, mounted, focusRunning, focusPresetMin, timerRunning, timerMode, timerPresetMin, isBn]);
 
-  // Periodic gentle Glory message (same 6s hold)
+  // Periodic gentle Glory message (replaces clock while shown, same 6s hold)
   useEffect(() => {
     if (isAndroid || !mounted || !config.enabled) return;
     let idx = 0;
-    const id = setInterval(() => {
+    const showNext = () => {
       if (expanded || isDragging) return;
       const pool = isBn ? GLORY_GENTLE_MESSAGES_BN : GLORY_GENTLE_MESSAGES_EN;
       const text = pool[idx % pool.length];
       idx += 1;
-      setActiveMessage({ text, mood: idx % 2 === 0 ? "caring" : "side_text" });
+      setActiveMessage({ text, mood: idx % 3 === 0 ? "happy" : idx % 2 === 0 ? "caring" : "side_text" });
       setIsFaded(false);
       if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
       msgTimerRef.current = setTimeout(() => setActiveMessage(null), 6000);
-    }, 90_000);
+    };
+    const initialTimer = setTimeout(showNext, 18_000);
+    const id = setInterval(showNext, 55_000);
     return () => {
+      clearTimeout(initialTimer);
       clearInterval(id);
       if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
     };
@@ -409,8 +444,6 @@ export function WebNotchOverlay() {
     };
   }, [expanded, addTaskOpen]);
 
-  const todayTasks = useMemo(() => getTodayTasks(state.tasks || []), [state.tasks]);
-
   if (isAndroid || !mounted || (!config.enabled && !previewHighlight)) {
     return null;
   }
@@ -446,25 +479,53 @@ export function WebNotchOverlay() {
   const dayIndex = now.getDate() % DAILY_MOTIVATIONS_EN.length;
   const dailyMotivation = isBn ? DAILY_MOTIVATIONS_BN[dayIndex] : DAILY_MOTIVATIONS_EN[dayIndex];
 
+  const externalFocusRunning = Boolean(
+    externalFocusState &&
+      externalFocusState.mode !== "idle" &&
+      externalFocusState.running
+  );
+  const externalRemainingSec =
+    externalFocusRunning && externalFocusState
+      ? externalFocusState.mode === "timer_stopwatch"
+        ? Math.max(
+            0,
+            Math.floor(
+              (now.getTime() -
+                externalFocusState.startedAtWallMs -
+                externalFocusState.accumulatedPausedMs) /
+                1000
+            )
+          )
+        : Math.max(0, Math.ceil((externalFocusState.endsAtWallMs - now.getTime()) / 1000))
+      : 0;
+
   const activeTimerText = focusRunning
     ? formatMmSs(focusRemainingSec, isBn)
-    : sharedTimer.status === "running"
-      ? sharedTimer.formattedTime
-      : timerRunning && timerMode === "countdown"
-        ? formatMmSs(timerSec, isBn)
-        : "";
+    : externalFocusRunning && externalRemainingSec > 0
+      ? formatMmSs(externalRemainingSec, isBn)
+      : sharedTimer.status === "running"
+        ? localizeDigits(sharedTimer.formattedTime, isBn)
+        : timerRunning && timerMode === "countdown"
+          ? formatMmSs(timerSec, isBn)
+          : "";
 
-  const currentMood: GloryFaceMood = activeMessage
-    ? activeMessage.mood
-    : focusRunning
-      ? "focus"
-      : timerRunning
-        ? "timer"
+  const currentOrbMood: OrbMood = activeMessage
+    ? activeMessage.mood === "happy"
+      ? "happy"
+      : activeMessage.mood === "caring"
+        ? "caring"
+        : activeMessage.mood === "side_text"
+          ? "curious"
+          : activeMessage.mood === "focus"
+            ? "focused"
+            : activeMessage.mood === "timer"
+              ? "working"
+              : "idle"
+    : focusRunning || externalFocusRunning
+      ? "focused"
+      : timerRunning || sharedTimer.status === "running"
+        ? "working"
         : "idle";
-
-  const focusProgress = focusRunning
-    ? 1 - focusRemainingSec / Math.max(1, focusPresetMin * 60)
-    : 0.66;
 
   const handleAddTaskSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -488,30 +549,53 @@ export function WebNotchOverlay() {
   // =========================================================================
   // SHARED IMAGE 7 OPENED PANEL (used identically by PC Top Notch & PC Side Ball)
   // =========================================================================
-  const quickAccessItems = [
-    { route: "planner", label: isBn ? "প্ল্যানার" : "Planner", Icon: Calendar },
-    { route: "tasks", label: isBn ? "নোটস" : "Notes", Icon: FileText },
-    { route: "mind", label: isBn ? "মাইন্ড" : "Mind", Icon: Brain },
-    { route: "diary", label: isBn ? "ডায়েরি" : "Diary", Icon: BookOpen },
-    { route: "learning", label: isBn ? "লার্ন" : "Learn", Icon: GraduationCap },
-    { route: "ai-agent", label: "Glory", Icon: Sparkles },
-    { route: "focus", label: isBn ? "ব্লক" : "Block", Icon: ShieldBan },
-  ];
+  const quickAccessIds = new Set([
+    "planner",
+    "tasks",
+    "mind",
+    "diary",
+    "learning",
+    "ai-agent",
+    "pdf",
+  ]);
+  const quickAccessItems = APP_NAV_ITEMS.filter((item) => quickAccessIds.has(item.id)).map(
+    (item) => {
+      const keys = SIDEBAR_TRANSLATION_KEYS[item.id];
+      const translatedLabel =
+        keys?.label && t.sidebar[keys.label as keyof typeof t.sidebar]
+          ? t.sidebar[keys.label as keyof typeof t.sidebar]
+          : item.id === "pdf"
+            ? isBn
+              ? "পিডিএফ"
+              : "PDF"
+            : item.label;
+      return {
+        route: item.id,
+        label: translatedLabel,
+        Icon: item.icon,
+      };
+    }
+  );
 
-  const renderImage7Panel = () => (
+  const renderImage7Panel = (continuousTopNotch = false) => (
     <div
-      style={{
-        width: "min(350px, calc(100vw - 24px))",
-        background: panelGlassBg,
-        border: `1px solid ${glassBorder}`,
-        backdropFilter: "blur(26px) saturate(165%)",
-        WebkitBackdropFilter: "blur(26px) saturate(165%)",
-        boxShadow: isDark
-          ? "0 18px 42px rgba(0, 0, 0, 0.48)"
-          : "0 16px 38px rgba(15, 23, 42, 0.16)",
-        borderRadius: "20px",
-        transition: `transform 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
-      }}
+      ref={continuousTopNotch ? openPanelContentRef : undefined}
+      style={
+        continuousTopNotch
+          ? { width: "100%" }
+          : {
+              width: "min(350px, calc(100vw - 24px))",
+              background: panelGlassBg,
+              border: `1px solid ${glassBorder}`,
+              backdropFilter: "blur(26px) saturate(165%)",
+              WebkitBackdropFilter: "blur(26px) saturate(165%)",
+              boxShadow: isDark
+                ? "0 18px 42px rgba(0, 0, 0, 0.48)"
+                : "0 16px 38px rgba(15, 23, 42, 0.16)",
+              borderRadius: "20px",
+              transition: `transform 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
+            }
+      }
       className="flex overflow-hidden select-none"
     >
       {/* Left Vertical Rail: icon-only tabs (Home, Focus, Timer), NO Glory face */}
@@ -676,12 +760,13 @@ export function WebNotchOverlay() {
                   className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-[11px]"
                   style={{ background: innerCardBg, color: textSecondary }}
                 >
-                  <GloryFaceSvg
-                    sizePx={18}
-                    accentHex="#5B8DEF"
-                    isDarkSurface={isDark}
-                    movementEnabled={false}
+                  <AIOrbFace
                     mood="idle"
+                    compact
+                    interactive={false}
+                    sizePx={22}
+                    isLight={!isDark}
+                    language={isBn ? "bn" : "en"}
                   />
                   <span>{isBn ? "সব কাজ শেষ — শান্ত থাকুন" : "All clear — enjoy the calm"}</span>
                 </div>
@@ -994,8 +1079,8 @@ export function WebNotchOverlay() {
   // RENDER 1: PC SIDE BALL (Perfect round circle, 4-edge snap, lengthwise message pill)
   // =========================================================================
   if (isSide) {
-    const ballSize = sizeScale; // 40..64 px
-    const glorySize = Math.round(ballSize * 0.72);
+    const ballSize = Math.max(46, sizeScale); // 46..64 px
+    const glorySize = Math.round(ballSize * 0.78);
     const docked = resolveBallPosition(
       config.ballEdge,
       config.ballOffsetPercent,
@@ -1157,15 +1242,14 @@ export function WebNotchOverlay() {
               growLeft && isStretched ? "flex-row-reverse" : "flex-row"
             }`}
           >
-            <GloryFaceSvg
+            <AIOrbFace
+              mood={currentOrbMood}
+              compact
+              interactive={false}
+              cursorTrackingEnabled={state.activePage !== "ai-agent"}
               sizePx={glorySize}
-              accentHex="#5B8DEF"
-              isDarkSurface={isDark}
-              movementEnabled={true}
-              mood={currentMood}
-              showRing={focusRunning}
-              progressFraction={focusProgress}
-              resting={isFaded}
+              isLight={!isDark}
+              language={isBn ? "bn" : "en"}
             />
             {isStretched && (
               <span
@@ -1184,31 +1268,77 @@ export function WebNotchOverlay() {
   }
 
   // =========================================================================
-  // RENDER 2: PC TOP NOTCH (Single-path seamless concave notch -> click only)
+  // RENDER 2: PC TOP NOTCH (Single continuous element: closed <-> open morph)
   // =========================================================================
   const collapsedText = activeMessage?.text || activeTimerText;
   const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
-  const topNotchH = Math.round(26 + sizeT * 12);          // 26px..38px (sleek, not chunky)
-  const topBaseW = Math.round(136 + sizeT * 96);          // 136px..232px (clean wide shape)
+  const topNotchH = Math.round(36 + sizeT * 10);          // 36px..46px
+  const topBaseW = Math.round(138 + sizeT * 64);          // 138px..202px
+  const topGlorySz = Math.round(26 + sizeT * 8);          // 26px..34px (fills ~93% of box)
   const topNotchW = collapsedText
-    ? Math.max(topBaseW + 76, Math.min(360, topBaseW + collapsedText.length * 6))
+    ? Math.max(topBaseW + 96, Math.min(440, topGlorySz + 52 + Math.round(collapsedText.length * 7.0)))
     : topBaseW;
-  const topGlorySz = Math.round(18 + sizeT * 8);          // 18px..26px
-  const topFontPx = +(10.5 + sizeT * 2.5).toFixed(1);     // 10.5px..13px
+  const topFontPx = +(13 + sizeT * 1.5).toFixed(1);       // 13px..14.5px
   const topEar = 14;
-  const topCornerR = Math.round(12 + sizeT * 3);
-  const svgW = topNotchW + topEar * 2;
+  const topCornerR = Math.round(14 + sizeT * 3);
   const topNotchBg = isDark ? "#111827" : "#FFFFFF";
   const topNotchText = isDark ? "#F5F7FA" : "#111827";
   const topNotchSubText = isDark ? "#94A3B8" : "#52627A";
-  const topNotchPath = `M 0 0 L ${svgW} 0 Q ${svgW - topEar} 0 ${svgW - topEar} ${topEar} L ${svgW - topEar} ${topNotchH - topCornerR} Q ${svgW - topEar} ${topNotchH} ${svgW - topEar - topCornerR} ${topNotchH} L ${topEar + topCornerR} ${topNotchH} Q ${topEar} ${topNotchH} ${topEar} ${topNotchH - topCornerR} L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`;
+  const openWidthExpr = "min(356px, calc(100vw - 24px))";
 
   return (
     <div
       ref={containerRef}
-      className="hidden md:flex fixed top-0 left-1/2 -translate-x-1/2 z-[70] flex-col items-center"
+      style={{
+        width: expanded ? openWidthExpr : `${topNotchW}px`,
+        height: expanded ? `${measuredPanelHeight}px` : `${topNotchH}px`,
+        borderBottomLeftRadius: expanded ? "22px" : `${topCornerR}px`,
+        borderBottomRightRadius: expanded ? "22px" : `${topCornerR}px`,
+        background: expanded ? panelGlassBg : topNotchBg,
+        backdropFilter: expanded ? "blur(26px) saturate(165%)" : "none",
+        WebkitBackdropFilter: expanded ? "blur(26px) saturate(165%)" : "none",
+        boxShadow: expanded
+          ? isDark
+            ? "0 18px 42px rgba(0, 0, 0, 0.48)"
+            : "0 16px 38px rgba(15, 23, 42, 0.16)"
+          : isDark
+            ? "0 6px 14px rgba(0, 0, 0, 0.32)"
+            : "0 4px 12px rgba(15, 23, 42, 0.14)",
+        transition:
+          "width 250ms ease-out, height 250ms ease-out, border-radius 250ms ease-out, background-color 250ms ease-out",
+      }}
+      className="hidden md:block fixed top-0 left-1/2 -translate-x-1/2 z-[70] select-none"
     >
-      {!expanded ? (
+      {/* Left & Right curved shoulder corners attached seamlessly to top edge */}
+      <svg
+        width={topEar}
+        height={topEar}
+        viewBox={`0 0 ${topEar} ${topEar}`}
+        className="absolute top-0 pointer-events-none"
+        style={{ left: `-${topEar}px` }}
+        aria-hidden="true"
+      >
+        <path
+          d={`M 0 0 L ${topEar} 0 L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`}
+          fill={expanded ? panelGlassBg : topNotchBg}
+        />
+      </svg>
+      <svg
+        width={topEar}
+        height={topEar}
+        viewBox={`0 0 ${topEar} ${topEar}`}
+        className="absolute top-0 pointer-events-none"
+        style={{ right: `-${topEar}px` }}
+        aria-hidden="true"
+      >
+        <path
+          d={`M 0 0 L ${topEar} 0 Q 0 0 0 ${topEar} Z`}
+          fill={expanded ? panelGlassBg : topNotchBg}
+        />
+      </svg>
+
+      {/* Closed state trigger */}
+      {!expanded && (
         <div
           role="button"
           tabIndex={0}
@@ -1217,61 +1347,52 @@ export function WebNotchOverlay() {
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") setExpanded(true);
           }}
-          style={{
-            width: `${svgW}px`,
-            height: `${topNotchH}px`,
-            transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}`,
-            filter: isDark
-              ? "drop-shadow(0 6px 14px rgba(0, 0, 0, 0.32))"
-              : "drop-shadow(0 4px 12px rgba(15, 23, 42, 0.14))",
-          }}
-          className="relative flex items-center justify-center cursor-pointer select-none"
+          className="w-full h-full flex items-center justify-center gap-3 px-4 cursor-pointer"
         >
-          {/* Single seamless SVG path — zero vertical seams or borders */}
-          <svg
-            width={svgW}
-            height={topNotchH}
-            viewBox={`0 0 ${svgW} ${topNotchH}`}
-            className="absolute inset-0 pointer-events-none"
-            style={{ transition: `width 260ms ${EASE_CURVE}, height 260ms ${EASE_CURVE}` }}
-            aria-hidden="true"
-          >
-            <path d={topNotchPath} fill={topNotchBg} />
-          </svg>
-
-          <div
-            className="relative z-10 flex items-center justify-center gap-2"
-            style={{ paddingLeft: `${topEar + 12}px`, paddingRight: `${topEar + 12}px`, maxWidth: "100%" }}
-          >
-            <GloryFaceSvg
-              sizePx={topGlorySz}
-              accentHex="#5B8DEF"
-              isDarkSurface={isDark}
-              movementEnabled={true}
-              mood={currentMood}
-              showRing={focusRunning}
-              progressFraction={focusProgress}
-            />
-            {collapsedText ? (
-              <span
-                className="font-medium whitespace-nowrap truncate"
-                style={{ color: topNotchText, fontSize: `${topFontPx}px`, maxWidth: `${topNotchW - topGlorySz - 36}px` }}
-              >
-                {collapsedText}
-              </span>
-            ) : (
-              <span
-                className="font-semibold tabular-nums whitespace-nowrap"
-                style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
-              >
-                {clockDigits}
-              </span>
-            )}
-          </div>
+          <AIOrbFace
+            mood={currentOrbMood}
+            compact
+            interactive={false}
+            cursorTrackingEnabled={state.activePage !== "ai-agent"}
+            sizePx={topGlorySz}
+            isLight={!isDark}
+            language={isBn ? "bn" : "en"}
+          />
+          {collapsedText ? (
+            <span
+              className="font-medium whitespace-nowrap truncate"
+              style={{
+                color: topNotchText,
+                fontSize: `${Math.max(12.5, topFontPx - 1)}px`,
+                maxWidth: `${topNotchW - topGlorySz - 48}px`,
+              }}
+            >
+              {collapsedText}
+            </span>
+          ) : (
+            <span
+              className="font-semibold tabular-nums whitespace-nowrap"
+              style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
+            >
+              {clockDigits}
+            </span>
+          )}
         </div>
-      ) : (
-        <div className="pt-2">{renderImage7Panel()}</div>
       )}
+
+      {/* Open state content (fades in after shape starts growing) */}
+      <div
+        className="w-full overflow-hidden"
+        style={{
+          opacity: expanded ? 1 : 0,
+          pointerEvents: expanded ? "auto" : "none",
+          transition: expanded ? "opacity 180ms ease-out 70ms" : "opacity 90ms ease-out",
+          borderBottomLeftRadius: "22px",
+          borderBottomRightRadius: "22px",
+        }}
+      >
+        {expanded && renderImage7Panel(true)}
+      </div>
     </div>
   );
 }

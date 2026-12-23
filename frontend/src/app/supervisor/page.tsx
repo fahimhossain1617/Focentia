@@ -705,7 +705,7 @@ export default function SupervisorPortal() {
                     value={internalNotesText}
                     onChange={(e) => setInternalNotesText(e.target.value)}
                     placeholder="Add internal notes visible only to supervisors..."
-                    className="w-full p-3 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] focus:outline-none focus:border-[var(--secondary)]"
+                    className="w-full p-3 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] focus:outline-none"
                   />
                 </div>
 
@@ -758,7 +758,7 @@ export default function SupervisorPortal() {
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
                       placeholder="Type your response to the customer..."
-                      className="w-full p-3 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] focus:outline-none focus:border-[var(--secondary)] transition-colors"
+                      className="w-full p-3 text-sm rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] focus:outline-none transition-colors"
                       required
                     />
                     <div className="flex justify-end">
@@ -828,7 +828,7 @@ export default function SupervisorPortal() {
               {filteredUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] flex flex-col justify-between gap-4 shadow-none transition hover:border-[var(--secondary)]"
+                  className="p-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] flex flex-col justify-between gap-4 shadow-none transition"
                 >
                   <div className="flex items-start gap-4">
                     {/* Avatar / Initial */}

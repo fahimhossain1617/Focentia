@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.42",
-  "latestVersionCode": 10142,
-  "latestVersion": "1.1.42",
-  "version": "1.1.42",
-  "versionName": "1.1.42",
-  "versionCode": 10142,
-  "buildNumber": 10142,
-  "minSupportedVersionCode": 10142,
-  "minNativeVersion": "1.1.42",
-  "apkFileName": "Focentia-1.1.42.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.42.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.42.apk",
+  "latestVersionName": "1.1.43",
+  "latestVersionCode": 10143,
+  "latestVersion": "1.1.43",
+  "version": "1.1.43",
+  "versionName": "1.1.43",
+  "versionCode": 10143,
+  "buildNumber": 10143,
+  "minSupportedVersionCode": 10143,
+  "minNativeVersion": "1.1.43",
+  "apkFileName": "Focentia-1.1.43.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.43.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.43.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.42.apk",
-  "sha256": "b61e6414bb701d08c0dd624623914a3b51c17241aaa612b0007830064875586f",
-  "sizeBytes": 15662796,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.43.apk",
+  "sha256": "4662d5e2683e5205886d5f627dd54eef3693be5aadc4632f8b803b5e702e4345",
+  "sizeBytes": 15661910,
   "sizeMB": 14.94,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-22",
+  "releaseDate": "2026-12-23",
   "changelog": [
-    "3D glassy silk ribbon LivingTimerRing on phone Timer; Timer state machine, Focus pause confirmation, Diary ruled lines, and A4 typed study pages"
+    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
   ],
   "releaseNotes": [
-    "3D glassy silk ribbon LivingTimerRing on phone Timer; Timer state machine, Focus pause confirmation, Diary ruled lines, and A4 typed study pages"
+    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
   ]
 }

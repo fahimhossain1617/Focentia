@@ -30,6 +30,7 @@ import {
 import { MindSpaceIcon } from "./icons/MindSpaceIcon";
 import { PdfNavIcon } from "./icons/PdfNavIcon";
 import UpdateNavButton from "./update/UpdateNavButton";
+import { APP_NAV_ITEMS, SIDEBAR_TRANSLATION_KEYS, type AppNavItem } from "../config/appNavigation";
 import { GloryOrbIcon } from "./icons/GloryOrbIcon";
 import { useAuth } from "../context/AuthContext";
 import { useAnimateExit } from "../hooks/useAnimateExit";
@@ -41,17 +42,7 @@ interface NavItem {
   icon: React.ElementType;
 }
 
-const navItems: NavItem[] = [
-  { id: "today", label: "Dashboard", tagline: "Your day at a glance", icon: LayoutDashboard },
-  { id: "ai-agent", label: "Glory AI", tagline: "Productivity AI copilot", icon: GloryOrbIcon },
-  { id: "tasks", label: "Notes & files", tagline: "Your notes, docs, and attachments", icon: Files },
-  { id: "planner", label: "Planner", tagline: "Plan your day and week", icon: CalendarDays },
-  { id: "mind", label: "Mind Space", tagline: "Capture, solve, and reflect", icon: MindSpaceIcon },
-  { id: "diary", label: "My Diary", tagline: "Your private journal", icon: BookOpenText },
-  { id: "learning", label: "Time Log", tagline: "Track your study, teaching & practice hours", icon: Clock },
-  { id: "pdf", label: "PDF", tagline: "Scan, read & convert study documents", icon: PdfNavIcon },
-  { id: "focus", label: "Focus", tagline: "Start a focus session", icon: Target },
-];
+const navItems: AppNavItem[] = APP_NAV_ITEMS;
 
 interface SidebarProps {
   isOpen: boolean;
@@ -224,7 +215,7 @@ export default function Sidebar({
                 handleNav("today");
               }
             }}
-            className={`flex items-center gap-2.5 cursor-pointer rounded-xl p-1 transition-colors hover:bg-[var(--surface-muted)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] border-none text-left ${
+            className={`flex items-center gap-2.5 cursor-pointer rounded-xl p-1 transition-colors hover:bg-[var(--surface-muted)] outline-none border-none text-left ${
               isCollapsed ? "md:w-full md:justify-center" : ""
             }`}
             title={isCollapsed ? "Expand sidebar (Focentia)" : "Collapse sidebar (Focentia)"}
@@ -258,7 +249,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onToggleCollapse}
-              className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
+              className={`hidden md:flex items-center justify-center w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none ${
                 isCollapsed ? "mx-auto mt-1 mb-1" : ""
               }`}
               aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -318,7 +309,7 @@ export default function Sidebar({
                     data-tour={`tour-${item.id}`}
                     id={`nav-${item.id}`}
                     onClick={() => handleNav(item.id)}
-                    className={`sidebar-nav-btn relative flex items-center rounded-xl text-left transition-colors duration-150 ease-out cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
+                    className={`sidebar-nav-btn relative flex items-center rounded-xl text-left transition-colors duration-150 ease-out cursor-pointer outline-none ${
                       isCollapsed 
                         ? "md:justify-center md:w-10 md:h-10 md:mx-auto md:px-0 md:min-h-0 md:gap-0" 
                         : "w-full md:w-full md:gap-3 md:px-3 md:min-h-[40px] px-3.5 min-h-[44px]"
@@ -504,7 +495,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-              className="flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] group"
+              className="flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer text-left outline-none group"
               aria-label="User Profile Menu"
               title={userName}
             >
@@ -515,7 +506,7 @@ export default function Sidebar({
                   <img 
                     src={effectiveAvatar} 
                     alt={userName} 
-                    className="w-9 h-9 rounded-full object-cover ring-1 ring-[var(--border)] group-hover:ring-[var(--secondary)] transition-all shadow-none" 
+                    className="w-9 h-9 rounded-full object-cover ring-1 ring-[var(--border)] group- transition-all shadow-none" 
                   />
                 ) : userName && userName !== "Guest User" && userName !== "গেস্ট ইউজার" ? (
                   <div className="w-9 h-9 rounded-full flex items-center justify-center bg-[var(--primary)] text-[var(--on-primary)] font-bold text-sm shadow-none transition-all uppercase">
@@ -551,7 +542,7 @@ export default function Sidebar({
                 e.stopPropagation();
                 handleNav("settings");
               }}
-              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
+              className="p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors shrink-0 cursor-pointer outline-none"
               aria-label={t.sidebar.settings || "Settings"}
               title={t.sidebar.settings || "Settings"}
             >
@@ -571,7 +562,7 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                    className="relative flex items-center justify-center w-10 h-10 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
+                    className="relative flex items-center justify-center w-10 h-10 rounded-xl hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none"
                     aria-label="Profile Menu"
                   >
                     <div className="relative flex items-center justify-center">
@@ -639,7 +630,7 @@ export default function Sidebar({
                   <button
                     type="button"
                     onClick={() => handleNav("settings")}
-                    className={`flex items-center justify-center w-10 h-10 rounded-xl transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
+                    className={`flex items-center justify-center w-10 h-10 rounded-xl transition-colors cursor-pointer outline-none ${
                       state.activePage === "settings"
                         ? "text-[var(--secondary-ink)] bg-[var(--primary-soft)]"
                         : "text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)]"

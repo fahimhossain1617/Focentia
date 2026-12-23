@@ -611,6 +611,17 @@ class FocentiaBlockerService : Service() {
         }
     }
 
+    private val timeLeftAlertRouter = com.focentia.app.blocker.TimeLeftAlertRouter()
+
+    private fun isCardDisplayAllowed(): Boolean {
+        if (!InstalledAppsProvider.hasOverlayPermission(this)) return false
+        val pm = getSystemService(POWER_SERVICE) as? android.os.PowerManager
+        if (pm != null && !pm.isInteractive) return false
+        val km = getSystemService(KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        if (km != null && km.isKeyguardLocked) return false
+        return true
+    }
+
     private fun triggerTempPassWarning(
         pkg: String,
         appLabel: String,
@@ -620,28 +631,28 @@ class FocentiaBlockerService : Service() {
         nowWallMs: Long,
         minutesLeft: Int = 2,
     ) {
-        store.markTempPassWarningShown(pkg, endsAtElapsedMs, nowElapsedMs, nowWallMs, minutesLeft)
-        Log.d(TAG, "pass warning shown (${minutesLeft}m left): pkg=$pkg endsAtElapsed=$endsAtElapsedMs")
-        val safeApp = appLabel.ifBlank { if (cfg.language == "bn") "অ্যাপ" else "app" }
-        val notchMsg = if (cfg.language == "bn") {
-            if (minutesLeft <= 1) "আর ১ মিনিট বাকি ($safeApp)।" else "আর ২ মিনিট বাকি ($safeApp)।"
-        } else {
-            if (minutesLeft <= 1) "1 min left for $safeApp — wrap up soon." else "2 min left for $safeApp."
-        }
-        NotchService.showTempPassNotice(
-            id = "temp_pass_warn_${minutesLeft}m_$pkg",
-            message = notchMsg,
-            mood = NotchGloryMood.CARING,
-            category = NotchMessageQueue.Category.WARNING,
-            durationMs = 5000L,
-        )
-        showWarningBanner(pkg, appLabel, cfg, minutesLeft = minutesLeft, isGoodbye = false)
-        FocusNotificationHelper.showTempPassWarning(
-            context = this,
+        val outcome = timeLeftAlertRouter.dispatch(
             packageName = pkg,
-            appLabel = appLabel,
-            isBn = cfg.language == "bn"
+            endsAtElapsedMs = endsAtElapsedMs,
+            minutesLeft = minutesLeft,
+            canShowCard = isCardDisplayAllowed(),
+            showCard = {
+                showWarningBanner(pkg, appLabel, cfg, minutesLeft = minutesLeft, isGoodbye = false)
+            },
+            showNotification = {
+                FocusNotificationHelper.showTempPassWarning(
+                    context = this,
+                    packageName = pkg,
+                    appLabel = appLabel,
+                    isBn = cfg.language == "bn"
+                )
+                true
+            }
         )
+        if (outcome != com.focentia.app.blocker.TimeLeftAlertRouter.Outcome.SUPPRESSED_DUPLICATE) {
+            store.markTempPassWarningShown(pkg, endsAtElapsedMs, nowElapsedMs, nowWallMs, minutesLeft)
+            Log.d(TAG, "pass warning ($outcome, ${minutesLeft}m left): pkg=$pkg endsAtElapsed=$endsAtElapsedMs")
+        }
     }
 
     private fun showGoodbyeBanner(appLabel: String, cfg: BlockerConfig) {
@@ -673,9 +684,9 @@ class FocentiaBlockerService : Service() {
         cfg: BlockerConfig,
         minutesLeft: Int = 2,
         isGoodbye: Boolean = false,
-    ) {
-        if (!InstalledAppsProvider.hasOverlayPermission(this)) return
-        val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return
+    ): Boolean {
+        if (!InstalledAppsProvider.hasOverlayPermission(this)) return false
+        val wm = getSystemService(WINDOW_SERVICE) as? WindowManager ?: return false
         removeWarningBanner()
 
         val banner = BlockScreenViewFactory.createWarningBanner(
@@ -686,6 +697,7 @@ class FocentiaBlockerService : Service() {
                 val nowElapsed = SystemClock.elapsedRealtime()
                 val nowWall = System.currentTimeMillis()
                 val extended = store.extendTempPass(pkg, nowElapsed, nowWall)
+                timeLeftAlertRouter.resetForPackage(pkg)
                 Log.d(TAG, "pass extended (+5m): pkg=$pkg newEndsAtElapsed=${extended?.endsAtElapsedMs}")
                 removeWarningBanner()
                 FocusNotificationHelper.cancelTempPassWarning(this)
@@ -721,14 +733,16 @@ class FocentiaBlockerService : Service() {
             }
         }
 
-        try {
+        return try {
             wm.addView(banner, params)
             warningBannerView = banner
             warningBannerPkg = pkg
             mainHandler.removeCallbacks(warningBannerAutoHideRunnable)
             mainHandler.postDelayed(warningBannerAutoHideRunnable, WARNING_BANNER_AUTO_HIDE_MS)
+            true
         } catch (err: Throwable) {
             Log.w(TAG, "warning banner add failed: ${err.message}")
+            false
         }
     }
 

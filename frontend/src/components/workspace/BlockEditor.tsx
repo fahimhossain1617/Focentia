@@ -1234,7 +1234,7 @@ function MathBlockItem({
           {...input}
           rows={1}
           placeholder="x^2 + y^2 = z^2 (Shift+Enter for new block)"
-          className="w-full px-3.5 py-2 rounded-xl bg-black/25 dark:bg-black/30 border border-white/10 outline-none font-mono text-xs sm:text-sm text-zinc-200 placeholder:text-zinc-500 focus:border-purple-500/50 transition-colors"
+          className="w-full px-3.5 py-2 rounded-xl bg-black/25 dark:bg-black/30 border border-white/10 outline-none font-mono text-xs sm:text-sm text-zinc-200 placeholder:text-zinc-500 transition-colors"
         />
       </div>
     </div>
@@ -1473,7 +1473,7 @@ function ImageBlockItem({
           value={captionValue}
           onChange={(e) => onUpdateColor({ caption: e.target.value })}
           placeholder="Add an image caption..."
-          className="editor-image-caption-input text-xs text-zinc-300 placeholder-zinc-500 bg-black/20 dark:bg-white/5 border border-white/10 rounded-xl outline-none py-2.5 px-4 focus:border-blue-500/50 transition-colors w-full"
+          className="editor-image-caption-input text-xs text-zinc-300 placeholder-zinc-500 bg-black/20 dark:bg-white/5 border border-white/10 rounded-xl outline-none py-2.5 px-4 transition-colors w-full"
         />
         <div className="flex items-center gap-2 shrink-0 justify-between sm:justify-end my-1">
           <div className="flex items-center bg-white/5 p-1 rounded-lg border border-white/10">
@@ -1978,7 +1978,7 @@ function EditorBlock({
     };
 
     return (
-      <div className="editor-block editor-block--file my-3.5 p-4 rounded-2xl border border-white/10 bg-white/[0.03] hover:border-white/20 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group" onClick={onActivate}>
+      <div className="editor-block editor-block--file my-3.5 p-4 rounded-2xl border border-white/10 bg-white/[0.03] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group" onClick={onActivate}>
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="p-2.5 rounded-xl shrink-0 bg-blue-500/10 text-blue-400 border border-blue-500/20">
             <FileText size={22} />
@@ -2031,7 +2031,7 @@ function EditorBlock({
   // ── Link Preview Card Block ──
   if (block.type === "link") {
     return (
-      <div className="editor-block editor-block--link my-3 p-4 rounded-2xl border border-white/10 bg-black/20 hover:border-blue-500/40 transition-all flex items-center justify-between gap-4 group" onClick={onActivate}>
+      <div className="editor-block editor-block--link my-3 p-4 rounded-2xl border border-white/10 bg-black/20 transition-all flex items-center justify-between gap-4 group" onClick={onActivate}>
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="p-3 rounded-xl shrink-0 bg-blue-500/10 text-blue-400 border border-blue-500/20 group-hover:scale-105 transition-transform">
             <Link2 size={22} />

@@ -89,7 +89,7 @@ export default function AccountSwitcherModal({
                 className={`group flex items-center justify-between gap-3 p-3 rounded-2xl border transition-all ${
                   isActive
                     ? "bg-[var(--primary-soft)] border-[var(--secondary)]"
-                    : "bg-[var(--surface-muted)] border-[var(--border)] hover:border-[var(--secondary)]"
+                    : "bg-[var(--surface-muted)] border-[var(--border)]"
                 }`}
               >
                 <button

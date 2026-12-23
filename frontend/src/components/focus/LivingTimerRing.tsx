@@ -25,6 +25,7 @@ const VERTEX_SHADER_SRC = `
   uniform float uDir;
   uniform float uPhaseOffset;
   uniform vec2 uTilt;
+  uniform float uSpin;
 
   varying vec3 vNormal;
   varying vec2 vUv;
@@ -83,6 +84,9 @@ const VERTEX_SHADER_SRC = `
     // Gentle perspective projection scaled cleanly to fill the ring frame
     float persp = 1.0 / (2.35 - pos.z * 0.65);
     vec2 proj = pos.xy * persp * 2.54;
+    float cs = cos(uSpin);
+    float sn = sin(uSpin);
+    proj = mat2(cs, -sn, sn, cs) * proj;
 
     vNormal = n;
     vUv = vec2(u / 6.2831853, v);
@@ -292,7 +296,7 @@ export function LivingTimerRing({
   const animStateRef = useRef({
     phase: 2.4, // pleasing sculptural starting pose
     speedFactor: status === 'running' ? 1 : 0,
-    presence: status === 'idle' ? 0.16 : 1,
+    presence: status === 'idle' ? 0 : 1,
     lastTime: 0,
     reducedMotion: false,
   });
@@ -360,6 +364,7 @@ export function LivingTimerRing({
       dir: gl.getUniformLocation(program, 'uDir'),
       phaseOffset: gl.getUniformLocation(program, 'uPhaseOffset'),
       tilt: gl.getUniformLocation(program, 'uTilt'),
+      spin: gl.getUniformLocation(program, 'uSpin'),
       presence: gl.getUniformLocation(program, 'uPresence'),
       intensity: gl.getUniformLocation(program, 'uIntensity'),
       isDark: gl.getUniformLocation(program, 'uIsDark'),
@@ -395,9 +400,11 @@ export function LivingTimerRing({
       const targetSpeed = st === 'running' && !state.reducedMotion ? 1 : 0;
       state.speedFactor += (targetSpeed - state.speedFactor) * Math.min(1, dt * 3.5);
 
-      // Smooth 600ms fade-in from faint idle ring (0.16) -> full active (1.0)
-      const targetPresence = st === 'idle' ? 0.16 : 1;
-      state.presence += (targetPresence - state.presence) * Math.min(1, dt * 4.0);
+      if (st === 'idle') {
+        state.presence = Math.max(0, state.presence - dt / 0.7);   // fades out in 0.7 s on Reset or Save
+      } else {
+        state.presence = Math.min(1, state.presence + dt / 2.5);   // grows in over 2.5 s on Start
+      }
 
       state.phase += dt * state.speedFactor;
 
@@ -429,8 +436,10 @@ export function LivingTimerRing({
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
 
         gl.uniform1f(u.time, state.phase);
+        gl.uniform1f(u.spin, state.phase * 0.262);   // one full turn in about 24 seconds
         gl.uniform1f(u.breath, breath);
-        gl.uniform1f(u.presence, state.presence);
+        const p = state.presence;
+        gl.uniform1f(u.presence, p * p * (3 - 2 * p));
         gl.uniform1f(u.intensity, intensity);
         gl.uniform1f(u.isDark, isDark ? 1.0 : 0.0);
         gl.uniform1f(u.dimmed, isDimmed ? 1.0 : 0.0);

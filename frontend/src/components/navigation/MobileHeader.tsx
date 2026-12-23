@@ -139,7 +139,7 @@ export default function MobileHeader() {
         <button
           type="button"
           onClick={() => navigateTo("today")}
-          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] border-none text-left min-h-[40px] sm:min-h-[44px]"
+          className="flex items-center gap-2 sm:gap-2.5 cursor-pointer rounded-xl p-1 -ml-1 transition-transform outline-none border-none text-left min-h-[40px] sm:min-h-[44px]"
           aria-label="Focentia Home"
           title="Focentia Home"
         >
@@ -258,7 +258,7 @@ export default function MobileHeader() {
                         }
                       }}
                       className={`p-2.5 rounded-xl border flex items-center gap-2.5 bg-[var(--surface-muted)] border-[var(--border)] ${
-                        isGuestMode ? "cursor-pointer hover:border-[var(--secondary)] transition-colors" : ""
+                        isGuestMode ? "cursor-pointer transition-colors" : ""
                       }`}
                     >
                       <div className="relative flex items-center justify-center shrink-0">

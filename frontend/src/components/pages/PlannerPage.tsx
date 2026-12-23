@@ -516,7 +516,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => changeMonth(-1)} 
-              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--secondary)]"
+              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none"
               aria-label="Previous Month"
               title="Previous Month"
             >
@@ -547,7 +547,7 @@ export default function PlannerPage() {
             <button 
               type="button"
               onClick={() => changeMonth(1)} 
-              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none focus:ring-2 focus:ring-[var(--secondary)]"
+              className="w-8 h-8 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] transition-all cursor-pointer shadow-none focus:outline-none"
               aria-label="Next Month"
               title="Next Month"
             >
@@ -586,7 +586,7 @@ export default function PlannerPage() {
                   onClick={() => { setSelectedDateStr(day.dateStr); setDrawerDateStr(day.dateStr); }}
                 >
                   {/* Subtle Border Outline */}
-                  <div className={`absolute inset-0 border border-transparent group-hover:border-[var(--secondary)] opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 ${isSelected ? 'border-[var(--primary)] opacity-100' : ''}`}></div>
+                  <div className={`absolute inset-0 border border-transparent group- opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 ${isSelected ? 'border-[var(--primary)] opacity-100' : ''}`}></div>
                   
                   {/* Header */}
                   <div className="flex items-center justify-between relative z-10 mb-0.5 sm:mb-3">
@@ -677,7 +677,7 @@ export default function PlannerPage() {
         </div>
 
         {/* HIGHLIGHTS SECTION (BOTTOM - VERTICAL PORTRAIT LINE-BY-LINE LIST WITH GLORY AI CHECK ICON) */}
-        <div className="fade-in w-full max-w-full sm:max-w-2xl md:max-w-xl lg:max-w-[620px]">
+        <div className={`fade-in w-full ${selectedDayItems.length > 0 ? "max-w-full sm:max-w-2xl md:max-w-xl lg:max-w-[620px]" : ""}`}>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-2 h-2 rounded-full bg-[var(--secondary)]"></div>
@@ -764,10 +764,12 @@ export default function PlannerPage() {
               })}
             </div>
           ) : (
-            <div className="w-full bg-[var(--surface)] border border-[var(--border)] border-dashed rounded-2xl py-8 px-4 sm:py-10 flex flex-col items-center justify-center text-center transition-all">
-              <PlannerEmptyIllustration className="w-24 h-20 sm:w-28 sm:h-24 mb-3" />
-              <p className="text-xs sm:text-sm font-semibold text-[var(--text-muted)] tracking-tight">
-                {t.planner.noHighlights || "No highlights for this date."}
+            <div className="w-full py-10 px-4 sm:py-14 flex flex-col items-center justify-center text-center">
+              <PlannerEmptyIllustration className="w-24 h-20 sm:w-28 sm:h-24 mb-3.5" />
+              <p className="text-sm sm:text-base font-semibold text-[var(--text-muted)] tracking-tight">
+                {selectedDateStr === formatLocalDate(new Date())
+                  ? (t.planner.noHighlightsToday || "No highlights for today.")
+                  : (t.planner.noHighlights || "No highlights for this date.")}
               </p>
             </div>
           )}

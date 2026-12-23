@@ -320,7 +320,7 @@ export const AIActionCard = React.memo(function AIActionCard({
                     checked={isChecked}
                     disabled={!isPending}
                     onChange={() => toggleItem(item.id)}
-                    className="rounded border-border text-primary focus:ring-primary w-3.5 h-3.5 shrink-0"
+                    className="rounded border-border text-primary w-3.5 h-3.5 shrink-0"
                   />
                   <div className="flex-1 min-w-0">
                     <div className="truncate font-medium">{item.title}</div>

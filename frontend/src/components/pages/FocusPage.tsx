@@ -1245,7 +1245,7 @@ export default function FocusPage() {
                   onChange={(e) => setDistractionText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
                   placeholder={t.focus.whatDistracted}
-                  className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] mb-3 transition-colors"
+                  className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none mb-3 transition-colors"
                   autoFocus
                 />
 
@@ -1515,7 +1515,7 @@ export default function FocusPage() {
                         }
                       }}
                       placeholder={t.focus.orCustomTask}
-                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] shadow-none font-medium"
+                      className="w-full py-3 px-4 text-sm rounded-xl transition-all border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none shadow-none font-medium"
                     />
                     {selectedTask.name && (
                       <button
@@ -2001,7 +2001,7 @@ export default function FocusPage() {
                       onChange={(e) => setDistractionText(e.target.value)}
                       onKeyDown={(e) => e.key === "Enter" && handleLogDistraction()}
                       placeholder={t.focus.whatDistracted}
-                      className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--secondary)] mb-3 transition-colors"
+                      className="w-full text-xs py-2.5 px-3 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] placeholder:text-[var(--text-muted)] focus:outline-none mb-3 transition-colors"
                       autoFocus
                     />
 
@@ -2105,7 +2105,7 @@ export default function FocusPage() {
                   <button
                     key={mins}
                     onClick={() => handleSelectBreak(mins)}
-                    className="group relative p-3 rounded-xl border border-[var(--border)] hover:border-[var(--secondary)] bg-[var(--surface)] hover:bg-[var(--secondary-soft)] text-center transition-all hover:scale-[1.03] focus:outline-none cursor-pointer shadow-none"
+                    className="group relative p-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--secondary-soft)] text-center transition-all hover:scale-[1.03] focus:outline-none cursor-pointer shadow-none"
                   >
                     <div className="text-lg font-bold text-[var(--text)] group-hover:text-[var(--secondary-ink)] transition-colors">
                       {mins}

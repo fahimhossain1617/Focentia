@@ -126,8 +126,8 @@
 }
 
 .dateChip:focus-visible {
-  outline: 2px solid var(--secondary);
-  outline-offset: 1px;
+  outline: none;
+  background: var(--primary-soft);
 }
 
 .dateChipActive {
@@ -193,8 +193,8 @@
 }
 
 .dotsButton:focus-visible {
-  outline: 2px solid var(--secondary-ink);
-  outline-offset: 2px;
+  outline: none;
+  background: var(--primary-soft);
 }
 
 .dotsButtonHidden {
@@ -254,8 +254,8 @@
 }
 
 .modeOption:focus-visible {
-  outline: 2px solid var(--secondary);
-  outline-offset: -2px;
+  outline: none;
+  background: color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }
 
 .modeOptionActive {

@@ -83,7 +83,7 @@ export function AdminSidebar({
           onClick={() => {
             if (pathname !== "/admin/overview") setPendingHref("/admin/overview");
           }}
-          className="flex items-center gap-2.5 rounded-xl p-1 text-left group outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
+          className="flex items-center gap-2.5 rounded-xl p-1 text-left group outline-none"
           title="Focentia Admin Control Center"
         >
           <div className="w-8 h-8 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] flex items-center justify-center shrink-0 shadow-none">
@@ -104,7 +104,7 @@ export function AdminSidebar({
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] flex items-center justify-center transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)]"
+          className="w-7 h-7 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] flex items-center justify-center transition-colors cursor-pointer outline-none"
           aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -131,7 +131,7 @@ export function AdminSidebar({
                 }
                 setPendingHref(item.href);
               }}
-              className={`flex items-center rounded-xl text-left transition-colors duration-150 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
+              className={`flex items-center rounded-xl text-left transition-colors duration-150 cursor-pointer outline-none ${
                 isCollapsed
                   ? "w-10 h-10 mx-auto justify-center"
                   : "w-full px-3 py-2 gap-2.5"
@@ -165,7 +165,7 @@ export function AdminSidebar({
           href="/"
           prefetch={true}
           onClick={() => setPendingHref("/")}
-          className={`flex items-center rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--secondary)] ${
+          className={`flex items-center rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] transition-colors cursor-pointer outline-none ${
             isCollapsed
               ? "w-10 h-10 mx-auto justify-center"
               : "w-full px-3 py-2.5 gap-2.5"

@@ -482,7 +482,7 @@ export default function RoutineLibraryModal({
                     setFormTitle(e.target.value);
                     if (formError) setFormError(null);
                   }}
-                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 outline-none transition-colors text-xs text-[var(--text)] focus:border-[var(--secondary)] placeholder:text-[var(--text-muted)]"
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2.5 outline-none transition-colors text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]"
                   required
                   autoFocus
                 />
@@ -514,7 +514,7 @@ export default function RoutineLibraryModal({
                   placeholder="Additional instructions or checklists..."
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2 outline-none transition-colors text-xs text-[var(--text)] focus:border-[var(--secondary)] resize-none placeholder:text-[var(--text-muted)]"
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-xl px-3.5 py-2 outline-none transition-colors text-xs text-[var(--text)] resize-none placeholder:text-[var(--text-muted)]"
                 />
               </div>
             </form>
@@ -527,7 +527,7 @@ export default function RoutineLibraryModal({
                 return (
                   <div
                     key={task.id}
-                    className="group relative p-3 sm:p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-[var(--secondary)] shadow-none"
+                    className="group relative p-3 sm:p-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-none"
                   >
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
                       {/* Reorder Buttons (Desktop + Mobile) */}

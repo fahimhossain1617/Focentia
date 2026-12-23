@@ -111,7 +111,7 @@ export default function PinCodeInput({
                   ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--danger)]"
                   : isFilled
                   ? "border-[var(--secondary)] bg-[var(--surface)] text-[var(--text)]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:border-[var(--secondary)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
               }
             `}
             aria-label={`PIN digit ${idx + 1}`}

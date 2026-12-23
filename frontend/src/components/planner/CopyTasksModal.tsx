@@ -631,7 +631,7 @@ export default function CopyTasksModal({
                     className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center gap-2.5 ${
                       isSelected
                         ? "bg-[var(--secondary-soft)] border-[var(--secondary)]"
-                        : "bg-[var(--surface-muted)] border-[var(--border)] hover:border-[var(--border)]"
+                        : "bg-[var(--surface-muted)] border-[var(--border)]"
                     }`}
                   >
                     <div
@@ -689,7 +689,7 @@ export default function CopyTasksModal({
                     className={`h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
                       active
                         ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
-                        : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+                        : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
                     }`}
                   >
                     {chip.label}
@@ -703,7 +703,7 @@ export default function CopyTasksModal({
                 className={`h-8 px-2.5 rounded-full text-xs font-semibold transition-all cursor-pointer border flex items-center gap-1 ${
                   !quickTargetChips.some((c) => c.dateStr === toDate)
                     ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
-                    : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)] hover:border-[var(--secondary)]"
+                    : "bg-[var(--surface)] text-[var(--text)] border-[var(--border)]"
                 }`}
                 aria-label="Pick a date"
               >

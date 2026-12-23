@@ -54,7 +54,7 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => openAuth('login')}
-              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)] group"
+              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none group"
               title={state.lang === 'bn' ? "গেস্ট মোড - লগইন করতে ক্লিক করুন" : "Guest Mode - Click to Sign In"}
             >
               <div className="w-8 h-8 rounded-full bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-xs font-bold text-[var(--secondary-ink)] uppercase shadow-none shrink-0 transition-colors">
@@ -81,7 +81,7 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => openAuth('login')}
-              className="user-menu-guest-btn flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
+              className="user-menu-guest-btn flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none"
             >
               <div className="w-5 h-5 rounded-full bg-[var(--secondary-soft)] flex items-center justify-center text-[var(--secondary-ink)]">
                 <UserIcon size={12} />
@@ -101,7 +101,7 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
+              className="user-menu-sidebar-btn w-full flex items-center gap-2.5 p-2 rounded-xl text-left border transition-all duration-200 cursor-pointer shadow-none"
             >
               {user?.avatarUrl ? (
                 <img 
@@ -143,7 +143,7 @@ export default function UserMenu({ variant = "sidebar" }: UserMenuProps) {
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="user-menu-sidebar-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none hover:border-[var(--secondary)]"
+              className="user-menu-sidebar-btn flex items-center gap-2.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all duration-200 cursor-pointer shadow-none"
             >
               {user?.avatarUrl ? (
                 <img 

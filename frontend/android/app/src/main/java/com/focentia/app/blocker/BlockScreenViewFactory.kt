@@ -1116,6 +1116,8 @@ object BlockScreenViewFactory {
             )
         }
 
+        val actionHandled = java.util.concurrent.atomic.AtomicBoolean(false)
+
         val okBtn = Button(context).apply {
             isAllCaps = false
             minHeight = dp(38)
@@ -1136,7 +1138,12 @@ object BlockScreenViewFactory {
             ).apply {
                 marginEnd = dp(8)
             }
-            setOnClickListener { onDismiss() }
+            setOnClickListener {
+                if (actionHandled.compareAndSet(false, true)) {
+                    isEnabled = false
+                    onDismiss()
+                }
+            }
         }
 
         val plusFiveBtn = Button(context).apply {
@@ -1157,7 +1164,12 @@ object BlockScreenViewFactory {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            setOnClickListener { onExtendFiveMinutes() }
+            setOnClickListener {
+                if (actionHandled.compareAndSet(false, true)) {
+                    isEnabled = false
+                    onExtendFiveMinutes()
+                }
+            }
         }
 
         if (!isGoodbye) {

@@ -234,7 +234,7 @@ export default function ResetSyncCodeModal({
                   value={accountPassword}
                   onChange={(e) => setAccountPassword(e.target.value)}
                   placeholder={isBn ? "আপনার লগইন পাসওয়ার্ড লিখুন..." : "Enter your account password..."}
-                  className="w-full h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-3.5 text-[14px] placeholder:text-[var(--text-muted)] focus:border-[var(--secondary)] focus:outline-none transition-colors disabled:opacity-50"
+                  className="w-full h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-3.5 text-[14px] placeholder:text-[var(--text-muted)] focus:outline-none transition-colors disabled:opacity-50"
                   style={{ boxShadow: "none" }}
                 />
               </div>

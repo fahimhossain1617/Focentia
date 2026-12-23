@@ -360,7 +360,7 @@ export default function FocusForgeDatePicker({
         aria-required={required}
         aria-expanded={isOpen}
         className={`group flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 outline-none cursor-pointer border bg-[var(--surface)] border-[var(--border)] text-[var(--text)] ${
-          disabled ? "opacity-50 cursor-not-allowed" : "hover:border-[var(--secondary)]"
+          disabled ? "opacity-50 cursor-not-allowed" : ""
         } ${isOpen ? "ring-2 ring-[#8AAEE0]/20 border-[#8AAEE0]" : ""}`}
       >
         <div className="flex items-center gap-2.5 truncate">

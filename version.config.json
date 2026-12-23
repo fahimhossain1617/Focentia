@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.42",
-  "versionCode": 10142,
-  "minNativeVersion": "1.1.42",
+  "versionName": "1.1.43",
+  "versionCode": 10143,
+  "minNativeVersion": "1.1.43",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "3D glassy silk ribbon LivingTimerRing on phone Timer; Timer state machine, Focus pause confirmation, Diary ruled lines, and A4 typed study pages"
+    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
   ]
 }

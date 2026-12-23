@@ -346,7 +346,7 @@ export function UsersSection() {
                 value={suspendReason}
                 onChange={(e) => setSuspendReason(e.target.value)}
                 placeholder="e.g., Abuse of API rate limits, malicious behavior..."
-                className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none focus:border-[var(--danger)]"
+                className="w-full p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-xs text-[var(--text)] outline-none"
               />
             </div>
 

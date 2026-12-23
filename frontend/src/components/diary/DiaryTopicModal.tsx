@@ -110,7 +110,7 @@ export default function DiaryTopicModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={t.diary?.topicTitlePlaceholder || "e.g. Personal Thoughts, Daily Reflections..."}
-              className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:border-[var(--secondary)] transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none transition-colors"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border)",
@@ -132,7 +132,7 @@ export default function DiaryTopicModal({
                 type="button"
                 onClick={() => setTheme("auto")}
                 className={`flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all cursor-pointer ${
-                  theme === "auto" ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)] hover:border-[var(--secondary)]"
+                  theme === "auto" ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)]"
                 }`}
                 title="Auto-assign theme"
               >
@@ -146,7 +146,7 @@ export default function DiaryTopicModal({
                   type="button"
                   onClick={() => setTheme(tDef.id)}
                   className={`flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all cursor-pointer ${
-                    theme === tDef.id ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)] hover:border-[var(--secondary)]"
+                    theme === tDef.id ? "border-[var(--secondary)] ring-2 ring-[var(--primary-soft)]" : "border-[var(--border)]"
                   }`}
                   title={tDef.name}
                 >
