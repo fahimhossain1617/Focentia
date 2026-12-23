@@ -82,19 +82,6 @@ function sanitizePayloadForGemini(payload: any): any {
             contentPreview: typeof n.contentPreview === 'string' ? n.contentPreview.slice(0, 200) : '',
           }))
         : [],
-      diarySummary: Array.isArray(ctx.diarySummary)
-        ? ctx.diarySummary.slice(0, isFast ? 12 : 20).map((d: any) => ({
-            title: typeof d.title === 'string' ? d.title.slice(0, 80) : '',
-            entryCount: typeof d.entryCount === 'number' ? d.entryCount : (Array.isArray(d.entries) ? d.entries.length : 0),
-            entries: Array.isArray(d.entries)
-              ? d.entries.slice(-5).map((e: any) => ({
-                  title: typeof e.title === 'string' ? e.title.slice(0, 80) : '',
-                  date: typeof e.date === 'string' ? e.date.slice(0, 20) : '',
-                  contentPreview: typeof e.contentPreview === 'string' ? e.contentPreview.slice(0, 200) : '',
-                }))
-              : [],
-          }))
-        : [],
       mindSummary: Array.isArray(ctx.mindSummary)
         ? ctx.mindSummary.slice(0, isFast ? 12 : 20).map((m: any) => ({
             title: typeof m.title === 'string' ? m.title.slice(0, 80) : '',
@@ -152,7 +139,7 @@ export function buildAgentChatPrompt(
     `WORKSPACE & FOLDER INSPECTION (CRITICAL — READ FROM context):`,
     `- Always inspect the provided context object before answering questions about the user's app data:`,
     `  1. Mind Space (context.mindSummary): Contains saved thoughts ("free" = Free Flow), ideas ("idea" = Idea Vault), and problems ("problem" = Problem Solver) with their "title" and "contentPreview". When asked if Mind Space has any folders/entries or what is written inside one, report accurately from context.mindSummary and include action "open_mind".`,
-    `  2. My Diary (context.diarySummary): Contains diary folders/chapters ("title", "entryCount") and their "entries" ("title", "date", "contentPreview"). When asked if Diary has any folders/chapters or what is written inside a folder/entry, report accurately from context.diarySummary and include action "open_diary".`,
+    `  2. My Diary (PRIVATE / OFF-LIMITS): You cannot read, search, summarize, or write diary entries. If asked about diary content, politely say the diary is private and offer ONLY the "open_diary" button.`,
     `  3. Time Log (context.learningTopics): Contains learning folders ("name", "loggedMinutes", "importantTopics", "weakTopics", "notes"). When asked how many folders exist in Time Log or what important/weak topics are inside a specific folder, report accurately from context.learningTopics and include action "open_learning".`,
     `  4. Notes & Files (context.notesSummary, context.notesCount): Contains saved notes ("title", "category", "contentPreview"). When asked about Notes & Files or what is written inside a note, report accurately from context.notesSummary and include action "open_notes".`,
     `  5. Dashboard & Performance (context.productivityScore, context.focusMinutesToday, context.focusSessionsCount, context.completedTasksCount, context.tasks): Report verified score, focus minutes, completed vs remaining tasks, and include action "open_dashboard".`,

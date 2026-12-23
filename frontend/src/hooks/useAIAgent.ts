@@ -26,8 +26,9 @@ import { useAuth } from "@/context/AuthContext";
 import { aiConsentService } from "@/services/aiConsentService";
 import { connectivityService } from "@/services/connectivityService";
 import { routeUserMessage, normalizeInput } from "@/lib/ai/router";
-import { getProgressiveStages } from "@/services/aiStatusEvents";
 import { localDb } from "@/services/localDbService";
+import { fetchGloryQuota, streamGloryChatClient } from "@/services/gloryClient";
+import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase } from "@/types/glory";
 
 let memoryMessages: AgentMessage[] | null = null;
 let memoryActiveSessionId: string | null = null;
@@ -119,6 +120,10 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
   });
 
   const [tokenStatus, setTokenStatus] = useState<TokenStatus | null>(null);
+  const [limitLeftPercent, setLimitLeftPercent] = useState<number>(100);
+  const [gloryPhase, setGloryPhase] = useState<GloryStatusPhase | null>(null);
+  const [gloryErrorCode, setGloryErrorCode] = useState<GloryErrorCode | null>(null);
+  const [thoughtSummary, setThoughtSummary] = useState<string>("");
   const [isThinking, setIsThinking] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [streamingText, setStreamingText] = useState("");
@@ -156,7 +161,7 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     // No-op - disappearing mode removed per user request
   }, []);
 
-  const stopGeneration = useCallback((customLang?: string) => {
+  const stopGeneration = useCallback(() => {
     if (abortControllerRef.current) {
       try {
         abortControllerRef.current.abort();
@@ -173,23 +178,11 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     }
     setIsThinking(false);
     setIsTyping(false);
+    setGloryPhase(null);
     setStreamingText("");
     setThoughtText(null);
     setOrbState("idle");
-
-    const isBn = (customLang || initialLang) === "bn";
-    const failedText = isBn ? "মেসেজ ফেইলড টু সেন্ড" : "Message failed to send";
-    setError(failedText);
-
-    const failedMsg: AgentMessage = {
-      id: "failed_" + Date.now(),
-      role: "assistant",
-      intent: "FAILED_TO_SEND",
-      content: failedText,
-      createdAt: new Date(),
-    };
-    setMessages((items) => [...items, failedMsg]);
-  }, [initialLang]);
+  }, []);
   
   const loadedSessionRef = useRef<string | null>(activeSessionId);
   const prevUserIdRef = useRef<string | null>(currentUserId);
@@ -239,11 +232,25 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     return () => clearTimeout(timer);
   }, [messages, activeSessionId, guestCount, isGuest, user, currentUserId, isPrivateMode]);
 
-  // Refresh token status
+  // Refresh token status & real Glory quota percentage
   const refreshTokenStatus = useCallback(async (lang: string = initialLang) => {
     try {
-      const status = await getAITokenStatus(lang);
-      setTokenStatus(status);
+      const [status, gloryQuota] = await Promise.all([
+        getAITokenStatus(lang),
+        fetchGloryQuota(lang === 'en' ? 'en' : 'bn'),
+      ]);
+      if (gloryQuota) {
+        setLimitLeftPercent(gloryQuota.limitLeftPercent);
+        setTokenStatus({
+          total: gloryQuota.isGuest ? 4000 : 30000,
+          used: 0,
+          remaining: gloryQuota.isExhausted ? 0 : 1,
+          resetAt: gloryQuota.resetAtIso,
+          isExhausted: gloryQuota.isExhausted,
+        });
+      } else {
+        setTokenStatus(status);
+      }
     } catch (err) {
       console.warn("Could not refresh token status:", err);
     }
@@ -267,12 +274,23 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
           prevUserIdRef.current = currentUserId;
         }
 
-        const [sessionsData, tokensData] = await Promise.all([
+        const [sessionsData, tokensData, gloryQuota] = await Promise.all([
           getChatSessions(),
-          getAITokenStatus(initialLang)
+          getAITokenStatus(initialLang),
+          fetchGloryQuota(initialLang === 'en' ? 'en' : 'bn'),
         ]);
 
         if (isCancelled) return;
+        if (gloryQuota) {
+          setLimitLeftPercent(gloryQuota.limitLeftPercent);
+          setTokenStatus({
+            total: gloryQuota.isGuest ? 4000 : 30000,
+            used: 0,
+            remaining: gloryQuota.isExhausted ? 0 : 1,
+            resetAt: gloryQuota.resetAtIso,
+            isExhausted: gloryQuota.isExhausted,
+          });
+        }
 
         let resolvedSessions: ChatSession[] = [];
         if (Array.isArray(sessionsData) && sessionsData.length > 0) {
@@ -632,8 +650,7 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
       });
     }
 
-    // 2. INSTANT LOCAL-FIRST PATH (Online only: Canned greetings, identity, local tools, planner, diary, timer navigation)
-    // Runs with delightful, snappy micro-animation (thinking -> laptop typing paws -> delivery), 0 token cost!
+    // 2. INSTANT LOCAL-FIRST PATH (0 tokens, 0 fake delay)
     if (!localResolution.shouldCallGemini) {
       const localAiMessage: AgentMessage = {
         id: crypto.randomUUID(),
@@ -647,53 +664,11 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
         createdAt: new Date()
       };
 
-      // Step A: Trigger lively thinking pose
-      setIsThinking(true);
-      setOrbState("thinking");
-      setThoughtText("Thinking…");
-
-      // Brief lively thinking pause (~180ms)
-      await new Promise<void>((resolve) => setTimeout(resolve, 180));
-
-      // Step B: Pull up miniature laptop and type with paws
       setIsThinking(false);
-      setIsTyping(true);
-      setOrbState("typing");
-      setThoughtText("Typing…");
-
-      // Snappy live streaming reveal (~220ms)
-      const fullText = localAiMessage.content || "";
-      if (fullText.length > 0) {
-        const tokens = fullText.match(/\S+|\s+/g) || [fullText];
-        setStreamingText("");
-
-        await new Promise<void>((resolve) => {
-          let tokenIndex = 0;
-          const totalDuration = Math.min(320, Math.max(160, tokens.length * 12));
-          const intervalMs = 32;
-          const totalTicks = Math.max(1, Math.round(totalDuration / intervalMs));
-          const step = Math.max(1, Math.ceil(tokens.length / totalTicks));
-
-          typingIntervalRef.current = setInterval(() => {
-            tokenIndex += step;
-            if (tokenIndex >= tokens.length) {
-              if (typingIntervalRef.current) {
-                clearInterval(typingIntervalRef.current);
-                typingIntervalRef.current = null;
-              }
-              setIsTyping(false);
-              setStreamingText("");
-              setThoughtText(null);
-              resolve();
-            } else {
-              setStreamingText(tokens.slice(0, tokenIndex).join(''));
-            }
-          }, intervalMs);
-        });
-      } else {
-        setIsTyping(false);
-        setThoughtText(null);
-      }
+      setIsTyping(false);
+      setGloryPhase(null);
+      setStreamingText("");
+      setThoughtText(null);
 
       // Step C: Deliver assistant response into conversation and persist immediately
       setMessages((items) => {
@@ -724,7 +699,7 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
         return nextList;
       });
 
-      // Step D: Expressive response emotion on Warbie/Glory face
+      // Step D: Expressive response emotion on Glory face
       const emo = localAiMessage.emotion;
       let nextOrbState: OrbState = "idle";
       if (emo === "laughing" || emo === "playful") nextOrbState = "laughing";
@@ -737,216 +712,173 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
 
       setOrbState(nextOrbState);
       if (nextOrbState !== "idle") {
-        setTimeout(() => setOrbState("idle"), 4000);
+        setTimeout(() => setOrbState("idle"), 3200);
       }
       return localAiMessage;
     }
 
-    // 3. DYNAMIC GEMINI API QUERY (Online)
+    // 3. REAL STREAMING GEMINI QUERY (/api/glory/chat)
     setIsThinking(true);
-
-    const stages = getProgressiveStages(content, model, false);
-    const stageTimers: NodeJS.Timeout[] = [];
-    stages.forEach((st) => {
-      if (st.delayMs === 0) {
-        setThoughtText(st.text);
-        setOrbState(st.orbMood);
-      } else {
-        stageTimers.push(
-          setTimeout(() => {
-            setThoughtText(st.text);
-            setOrbState(st.orbMood);
-          }, st.delayMs)
-        );
-      }
-    });
+    setIsTyping(false);
+    setGloryPhase("thinking");
+    setGloryErrorCode(null);
+    setStreamingText("");
+    setThoughtSummary("");
+    setThoughtText(langParam === "bn" ? "ভাবছি…" : "Thinking…");
+    setOrbState("thinking");
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
 
+    const deviceDate = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Dhaka";
+
+    let streamedText = "";
+    let streamedThoughts = "";
+    let streamErrorCode: GloryErrorCode | null = null;
+    let streamErrorMsg: string | null = null;
+
+    const resolvedMsgLang: "bn" | "en" =
+      langParam === "en" ? "en" : langParam === "bn" ? "bn" : normalizeInput(content).detectedLang === "bn" ? "bn" : "en";
+
     try {
-      const result = await sendAgentMessage(
-        content,
-        context,
-        currentSessionId,
-        history,
-        langParam,
-        model,
-        abortController.signal,
-        privacyMode
+      await streamGloryChatClient(
+        {
+          message: content,
+          history: history.map((h) => ({
+            role: h.role === "assistant" ? "assistant" : "user",
+            content: h.content,
+          })),
+          deviceDate,
+          timeZone,
+          lang: resolvedMsgLang,
+          mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
+        },
+        (ev) => {
+          if (ev.type === "status") {
+            setGloryPhase(ev.phase);
+            if (ev.phase === "thinking") {
+              setOrbState("thinking");
+              setThoughtText(langParam === "bn" ? "ভাবছি…" : "Thinking…");
+            } else if (ev.phase === "reading" || ev.phase === "acting") {
+              setOrbState("focused");
+              setThoughtText(
+                ev.phase === "reading"
+                  ? langParam === "bn"
+                    ? "পড়ছি…"
+                    : "Reading…"
+                  : langParam === "bn"
+                  ? "কাজ করছি…"
+                  : "Acting…"
+              );
+            } else if (ev.phase === "writing") {
+              setIsThinking(false);
+              setIsTyping(true);
+              setOrbState("working");
+              setThoughtText(null);
+            }
+          } else if (ev.type === "thought_summary") {
+            streamedThoughts += ev.delta;
+            setThoughtSummary(streamedThoughts);
+          } else if (ev.type === "text") {
+            if (!streamedText) {
+              setIsThinking(false);
+              setIsTyping(true);
+              setOrbState("working");
+              setThoughtText(null);
+            }
+            streamedText += ev.delta;
+            setStreamingText(streamedText);
+          } else if (ev.type === "usage") {
+            setLimitLeftPercent(ev.limitLeftPercent);
+            if (ev.limitLeftPercent <= 0) {
+              setTokenStatus((prev) => ({
+                total: prev?.total || (isGuestUser ? 4000 : 30000),
+                used: prev?.total || (isGuestUser ? 4000 : 30000),
+                remaining: 0,
+                resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
+                isExhausted: true,
+              }));
+            }
+          } else if (ev.type === "error") {
+            streamErrorCode = ev.code;
+            streamErrorMsg = ev.message || null;
+            setGloryErrorCode(ev.code);
+            if (ev.code === "QUOTA_EXCEEDED") {
+              setLimitLeftPercent(0);
+              setTokenStatus((prev) => ({
+                total: prev?.total || (isGuestUser ? 4000 : 30000),
+                used: prev?.total || (isGuestUser ? 4000 : 30000),
+                remaining: 0,
+                resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
+                isExhausted: true,
+              }));
+            }
+          }
+        },
+        abortController.signal
       );
 
-      stageTimers.forEach((t) => clearTimeout(t));
+      setIsThinking(false);
+      setIsTyping(false);
+      setGloryPhase(null);
+      setStreamingText("");
+      setThoughtText(null);
 
-      if (result.tokenStatus) {
-        setTokenStatus(result.tokenStatus);
-      }
-
-      if (privacyMode === "improvement" && result.sessionId && !activeSessionId) {
-        setActiveSessionId(result.sessionId);
-        loadedSessionRef.current = result.sessionId;
-        memoryActiveSessionId = result.sessionId;
-        const returnedTitle = result.sessionTitle || content.substring(0, 30);
-        setSessions((prevSessions) => {
-          const updated = [
-            { id: result.sessionId!, title: returnedTitle, updated_at: new Date().toISOString() },
-            ...prevSessions.filter(s => s.id !== result.sessionId)
-          ];
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(updated));
-            } catch {}
-          }
-          return updated;
-        });
+      if (streamErrorCode) {
+        setOrbState("sad");
+        setTimeout(() => setOrbState("idle"), 3000);
+        const friendlyErr =
+          streamErrorCode === "NO_KEY"
+            ? langParam === "bn"
+              ? "GLORY_GEMINI_API_KEY সার্ভারে সেট করা নেই।"
+              : "GLORY_GEMINI_API_KEY is missing on the server."
+            : streamErrorCode === "QUOTA_EXCEEDED"
+            ? langParam === "bn"
+              ? "আজকের Glory AI লিমিট শেষ হয়ে গেছে। রাত ১২:০০টায় (Asia/Dhaka) রিসেট হবে।"
+              : "Daily Glory AI limit reached. Resets at 12:00 AM Asia/Dhaka."
+            : streamErrorCode === "RATE_LIMIT"
+            ? langParam === "bn"
+              ? "একসাথে অনেকগুলো অনুরোধ গেছে। একটু অপেক্ষা করে আবার চেষ্টা করো।"
+              : "Too many requests right now. Please wait a moment and try again."
+            : streamErrorMsg ||
+              (langParam === "bn"
+                ? "AI-এর সাথে সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করো।"
+                : "Could not reach Glory AI. Please try again.");
+        setError(friendlyErr);
+        const errMsg: AgentMessage = {
+          id: "err_" + Date.now(),
+          role: "assistant",
+          content: friendlyErr,
+          createdAt: new Date(),
+        };
+        setMessages((items) => [...items, errMsg]);
+        return errMsg;
       }
 
       const normalizedAiMessage: AgentMessage = {
-        id: result.aiMessage.id,
-        role: result.aiMessage.role,
-        content: result.aiMessage.content,
-        intent: result.aiMessage.intent,
-        payload: (result.aiMessage as any).payload || (result.aiMessage as any).payload_json,
-        roadmap: (result.aiMessage as any).roadmap || (result.aiMessage as any).structuredResponse?.roadmap || ((result.aiMessage as any).payload && (result.aiMessage as any).payload.stages ? (result.aiMessage as any).payload : null),
-        actions: result.aiMessage.actions || [],
-        emotion: result.aiMessage.emotion,
-        reaction: result.aiMessage.reaction,
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: streamedText.trim() || (langParam === "bn" ? "বুঝতে পেরেছি।" : "Got it."),
+        intent: "GREETING_OR_GENERAL",
+        actions: [],
+        emotion: "proud",
         privacyMode,
-        createdAt: new Date((result.aiMessage as any).created_at || result.aiMessage.createdAt || Date.now())
+        createdAt: new Date(),
       };
 
-      setIsThinking(false);
-      setOrbState("typing");
-      setIsTyping(true);
-      setThoughtText("Typing…");
-
-      // Short natural typing transition
-      await new Promise<void>((resolve) => setTimeout(resolve, 80));
-
-      // Fast, Token-safe and delightful streaming
-      const fullText = normalizedAiMessage.content || "";
-      if (fullText.length > 0) {
-        const tokens = fullText.match(/\S+|\s+/g) || [fullText];
-        setStreamingText("");
-
-        await new Promise<void>((resolve) => {
-          let tokenIndex = 0;
-          const totalDuration = Math.min(650, Math.max(260, tokens.length * 12));
-          const intervalMs = 32;
-          const totalTicks = Math.max(1, Math.round(totalDuration / intervalMs));
-          const step = Math.max(1, Math.ceil(tokens.length / totalTicks));
-
-          typingIntervalRef.current = setInterval(() => {
-            tokenIndex += step;
-            if (tokenIndex >= tokens.length) {
-              if (typingIntervalRef.current) {
-                clearInterval(typingIntervalRef.current);
-                typingIntervalRef.current = null;
-              }
-              setIsTyping(false);
-              setStreamingText("");
-              setThoughtText(null);
-              resolve();
-            } else {
-              setStreamingText(tokens.slice(0, tokenIndex).join(''));
-            }
-          }, intervalMs);
-        });
-      } else {
-        setIsTyping(false);
-        setThoughtText(null);
-      }
-
-      // Transition Orb state after response output
-      if (orbResetTimerRef.current) {
-        clearTimeout(orbResetTimerRef.current);
+      setOrbState("proud");
+      orbResetTimerRef.current = setTimeout(() => {
+        setOrbState("idle");
         orbResetTimerRef.current = null;
-      }
-
-      const hasPendingAction = normalizedAiMessage.actions && normalizedAiMessage.actions.some(
-        a => a.status === 'pending' && a.confirmationRequired
-      );
-
-      if (hasPendingAction) {
-        setOrbState("waiting_confirmation");
-      } else {
-        const emo = normalizedAiMessage.emotion;
-        let nextOrbState: OrbState = "idle";
-        let durationMs = 4500;
-
-        if (emo === "serious" || emo === "protective") {
-          nextOrbState = "serious";
-          durationMs = 5000;
-        } else if (emo === "laughing" || emo === "playful") {
-          nextOrbState = emo;
-          durationMs = 4500;
-        } else if (emo === "empathetic" || emo === "supportive" || emo === "caring") {
-          nextOrbState = "empathetic";
-          durationMs = 5000;
-        } else if (emo === "encouraging") {
-          nextOrbState = "encouraging";
-          durationMs = 4500;
-        } else if (emo === "proud" || emo === "celebrating" || emo === "celebratory") {
-          nextOrbState = "proud";
-          durationMs = 5000;
-        } else if (emo === "curious") {
-          nextOrbState = "curious";
-          durationMs = 4200;
-        } else if (emo === "focused") {
-          nextOrbState = "focused";
-          durationMs = 4200;
-        } else if (emo === "sad" || emo === "concerned" || emo === "stressed") {
-          nextOrbState = "sad";
-          durationMs = 5000;
-        } else if (emo === "happy") {
-          nextOrbState = "happy";
-          durationMs = 4500;
-        } else if (emo === "sulky") {
-          nextOrbState = "sulky";
-          durationMs = 6000;
-        } else if (emo === "angry") {
-          nextOrbState = "angry";
-          durationMs = 4500;
-        } else if (emo === "excited") {
-          nextOrbState = "excited";
-          durationMs = 4500;
-        } else if (emo === "sleepy" || emo === "resting") {
-          nextOrbState = "sleepy";
-          durationMs = 6000;
-        } else {
-          nextOrbState = "idle";
-        }
-
-        setOrbState(nextOrbState);
-        if (nextOrbState !== "idle") {
-          orbResetTimerRef.current = setTimeout(() => {
-            setOrbState("idle");
-            orbResetTimerRef.current = null;
-          }, durationMs);
-        }
-      }
-
-      // Append assistant message to active chat list
-      const appender = (items: AgentMessage[]) => {
-        const updated = [...items, normalizedAiMessage];
-        if (result.tokenStatus && result.tokenStatus.remaining <= 0 && isGuestUser) {
-          const loginRequirementMsg: AgentMessage = {
-            id: 'guest_lockout_' + Date.now(),
-            role: 'assistant',
-            intent: 'REQUIRE_LOGIN',
-            content: langParam === 'bn'
-              ? "আমি তোমাকে সাহায্য করতে পছন্দ করি। তবে তুমি তো এখনও লগইন করোনি আর তোমার গেস্ট লিমিট শেষ হয়ে গেছে। একটু লগইন করে নিলে আমি আবার জেগে তোমাকে সাহায্য করতে পারব। ততক্ষণ আমি একটু বিশ্রাম নিই।"
-              : "I'd love to help you! However, you haven't logged in yet and your guest limit is reached. Please log in so I can wake up and help you. Until then, I'll take a quick rest.",
-            payload: { requireLogin: true },
-            createdAt: new Date()
-          };
-          return [...updated, loginRequirementMsg];
-        }
-        return updated;
-      };
+      }, 2800);
 
       setMessages((items) => {
-        const nextList = appender(items);
+        const nextList = [...items, normalizedAiMessage];
         if (!isPrivateMode && currentSessionId) {
           try {
             const targetUserId = currentUserId || "guest";
@@ -965,7 +897,9 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
                 content: m.content,
                 intent: m.intent || null,
                 payload: m.payload || null,
-                createdAt: (m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt) || new Date().toISOString(),
+                createdAt:
+                  (m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt) ||
+                  new Date().toISOString(),
               } as any).catch(() => {});
             });
           } catch {}
@@ -975,49 +909,27 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
 
       return normalizedAiMessage;
     } catch (err: any) {
-      stageTimers.forEach((t) => clearTimeout(t));
+      setIsThinking(false);
+      setIsTyping(false);
+      setGloryPhase(null);
+      setStreamingText("");
       setThoughtText(null);
       if (err?.name === 'AbortError' || abortController.signal.aborted) {
         setOrbState("idle");
         return;
       }
 
-      console.error("AI send error:", err);
-      setOrbState("error");
+      setOrbState("sad");
       setTimeout(() => setOrbState("idle"), 3000);
-
-      if (err.tokenStatus) {
-        setTokenStatus(err.tokenStatus);
-      }
-
-      let errorMsg = err.message;
-      const isTokensExhausted = err.code === 'TOKENS_EXHAUSTED' || err.message?.includes('AI_TOKENS_EXHAUSTED') || err.requireLogin;
-
-      if (isTokensExhausted && isGuestUser) {
-        const guestLockoutMsg: AgentMessage = {
-          id: 'err_lockout_' + Date.now(),
-          role: "assistant",
-          intent: 'REQUIRE_LOGIN',
-          content: langParam === "bn"
-            ? "আমি তোমাকে সাহায্য করতে পছন্দ করি। তবে তুমি তো এখনও লগইন করোনি আর তোমার গেস্ট লিমিট শেষ হয়ে গেছে। একটু লগইন করে নিলে আমি আবার জেগে তোমাকে সাহায্য করতে পারব। ততক্ষণ আমি একটু বিশ্রাম নিই।"
-            : "I'd love to help you! However, you haven't logged in yet and your guest limit is reached. Please log in so I can wake up and help you. Until then, I'll take a quick rest.",
-          payload: { requireLogin: true },
-          createdAt: new Date()
-        };
-        setError(guestLockoutMsg.content);
-        setMessages((items) => [...items, guestLockoutMsg]);
-        return;
-      } else if (!errorMsg || errorMsg === "Failed to process chat message") {
-        errorMsg = langParam === "bn"
-          ? "AI-এর সাথে সংযোগে একটু সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।"
-          : "Something went wrong while connecting to the AI. Please try again.";
-      }
-
-      setError(errorMsg); 
+      const fallbackMsg =
+        langParam === "bn"
+          ? "সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।"
+          : "Connection error. Please try again.";
+      setError(fallbackMsg);
       const errorResponse: AgentMessage = {
         id: 'err_' + Date.now(),
         role: "assistant",
-        content: errorMsg,
+        content: fallbackMsg,
         createdAt: new Date()
       };
       setMessages((items) => [...items, errorResponse]);
@@ -1044,6 +956,10 @@ export function useAIAgent(context: WorkspaceContext, initialLang: string = "bn"
     sessions,
     activeSessionId,
     tokenStatus,
+    limitLeftPercent,
+    gloryPhase,
+    gloryErrorCode,
+    thoughtSummary,
     refreshTokenStatus,
     isThinking,
     isTyping,

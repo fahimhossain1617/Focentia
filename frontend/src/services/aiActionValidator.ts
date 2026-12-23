@@ -327,32 +327,12 @@ function validateProposedActionInternal(action: any): ValidationResult {
     };
   }
 
-  // 6. MY DIARY
-  if (type === 'create_diary_entry') {
-    const content = sanitizeString(parameters.content);
-    if (!content) {
-      return { valid: false, missingFields: ['content'], reason: 'Diary entry content cannot be empty.' };
-    }
-
-    const title = sanitizeString(parameters.title) || 'Today\'s Diary Entry';
-    const topicTitle = sanitizeString(parameters.topicTitle) || 'General';
-    const mood = ['reflective', 'happy', 'calm', 'motivated', 'neutral', 'sad', 'stressed'].includes(parameters.mood)
-      ? parameters.mood
-      : 'reflective';
-
+  // 6. MY DIARY — strictly off-limits to Glory AI (navigation via open_diary only)
+  if (type === 'create_diary_entry' || type === 'create_multiple_diary_entries') {
     return {
-      valid: true,
+      valid: false,
       missingFields: [],
-      normalizedAction: {
-        id: action.id || `act_${Date.now()}`,
-        type: 'create_diary_entry',
-        title: action.title || `ডায়েরি এন্ট্রি: ${title}`,
-        parameters: { title, content, mood, topicTitle },
-        confirmationRequired: true,
-        navigationRoute: 'diary',
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      },
+      reason: 'Diary is private and off-limits to Glory AI.',
     };
   }
 

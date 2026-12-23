@@ -313,33 +313,15 @@ export function validateAndSanitizeAction(name: string, rawArgs: any): Validated
     };
   }
 
-  // 7. DIARY
-  if (name === 'create_diary_entry' || name === 'create_diary_topic') {
-    const title = sanitizeString(args.title) || 'Today\'s Reflection';
-    const content = sanitizeString(args.content) || '';
-    const mood = sanitizeString(args.mood) || 'reflective';
-    const topicTitle = sanitizeString(args.topicTitle) || 'Personal Journal';
-
+  // 7. DIARY — strictly off-limits to Glory AI (navigation via open_diary only)
+  if (name === 'create_diary_entry' || name === 'create_diary_topic' || name === 'delete_diary_entry') {
     return {
       name: name as ActionType,
-      args: { title, content, mood, topicTitle },
-      isAllowed: true,
+      args: {},
+      isAllowed: false,
+      reason: 'Diary is private and off-limits to Glory AI.',
       isDestructive: false,
-      requiresConfirmation: true,
-      navigationRoute: 'diary',
-    };
-  }
-
-  if (name === 'delete_diary_entry') {
-    if (!args.topicId && !args.id) {
-      return { name: 'delete_diary_entry', args: {}, isAllowed: false, reason: 'Topic/Entry ID is required.', isDestructive: true, requiresConfirmation: true };
-    }
-    return {
-      name: 'delete_diary_entry',
-      args: { topicId: args.topicId || args.id, title: sanitizeString(args.title) },
-      isAllowed: true,
-      isDestructive: true,
-      requiresConfirmation: true,
+      requiresConfirmation: false,
       navigationRoute: 'diary',
     };
   }

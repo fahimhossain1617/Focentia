@@ -8,10 +8,14 @@ import {
   Plus,
   ArrowUp,
   Mic,
+  Image as ImageIcon,
+  FileText,
+  Link2,
+  Phone,
+  X,
   Calendar,
   CircleHelp,
   Lightbulb,
-  FileText,
   BookOpen,
   ChevronRight,
   Trash2,
@@ -21,9 +25,6 @@ import {
   Compass,
   CheckCircle2,
   Clock,
-  Smile,
-  ChevronDown,
-  Check
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
@@ -33,32 +34,23 @@ import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
 import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { AIOrbFace } from "./AIOrbFace";
-import { useOrbMood, getOrbStatusLabel, type OrbMood } from "./useOrbMood";
+import { useOrbMood } from "./useOrbMood";
 import { AIActionCard } from "./AIActionCard";
 import { AIRoadmapCard } from "./AIRoadmapCard";
 import { roadmapService } from "@/services/roadmapService";
 import styles from "./ai-agent.module.css";
 import { AIChatAnimatedTypingInput } from "./AIChatAnimatedTypingInput";
 import AIConsentModal from "../ai/AIConsentModal";
-import BorderBeam from "../ui/BorderBeam";
+import GloryBeam from "../ui/GloryBeam";
+import MessageActionBar, { type MessageVote } from "../ui/MessageActionBar";
+import GloryMarkdown from "../ui/GloryMarkdown";
+import AIConversation from "@/components/smoothui/ai-conversation";
+import AIMessage from "@/components/smoothui/ai-message";
+import AIResponse from "@/components/smoothui/ai-response";
+import { buildGloryQuickChips } from "@/lib/ai/glorySuggestions";
+import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
-
-const moodList: { id: OrbMood; labelBn: string; labelEn: string }[] = [
-  { id: "happy", labelBn: "হ্যাপি", labelEn: "Happy" },
-  { id: "attentive", labelBn: "মনোযোগী", labelEn: "Attentive" },
-  { id: "thinking", labelBn: "চিন্তাশীল", labelEn: "Thinking" },
-  { id: "focused", labelBn: "ফোকাসড", labelEn: "Focused" },
-  { id: "excited", labelBn: "উচ্ছ্বসিত", labelEn: "Excited" },
-  { id: "playful", labelBn: "প্লেফুল", labelEn: "Playful" },
-  { id: "proud", labelBn: "প্রাউড", labelEn: "Proud" },
-  { id: "caring", labelBn: "কেয়ারিং", labelEn: "Caring" },
-  { id: "curious", labelBn: "কৌতূহলী", labelEn: "Curious" },
-  { id: "sulky", labelBn: "অভিমানী", labelEn: "Sulky" },
-  { id: "angry", labelBn: "প্লেফুল পাউট", labelEn: "Playful Pout" },
-  { id: "sad", labelBn: "স্যাড", labelEn: "Sad" },
-  { id: "sleepy", labelBn: "ঘুমন্ত", labelEn: "Sleepy" },
-];
 
 export function AIAgentPage() {
   const { 
@@ -74,7 +66,6 @@ export function AIAgentPage() {
     deleteNote,
     addLearningFolder,
     addLearningLog,
-    saveDiaryTopic,
     isOnline, 
     trackMeaningfulAction 
   } = useAppContext();
@@ -82,14 +73,17 @@ export function AIAgentPage() {
   const isSystemBn = state?.lang === "bn";
 
   // Model & Language State
-  const [modelMode, setModelMode] = useState<"fast" | "deep">("fast");
+  const [modelMode] = useState<"fast" | "deep">("fast");
   const aiModel: AIAgentModel = modelMode === "deep" ? "focentia-pro" : "focentia-2.1";
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [language, setLanguage] = useState<AIAgentLanguage>(() => (state?.lang === "bn" ? "bn" : "en"));
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [drivePromptOpen, setDrivePromptOpen] = useState(false);
+  const [driveUrlInput, setDriveUrlInput] = useState("");
+  const [attachments, setAttachments] = useState<Array<{ id: string; kind: "image" | "pdf" | "drive"; name: string }>>([]);
+  const [votes, setVotes] = useState<Record<string, MessageVote>>({});
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "single"; id: string; title: string } | { type: "all" } | null>(null);
-  const [moodMenuOpen, setMoodMenuOpen] = useState(false);
 
   // Keep chat language in sync whenever global Settings language changes
   useEffect(() => {
@@ -131,8 +125,9 @@ export function AIAgentPage() {
 
   const chatAreaRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const moodMenuRef = useRef<HTMLDivElement>(null);
-  const modelMenuRef = useRef<HTMLDivElement>(null);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -140,18 +135,15 @@ export function AIAgentPage() {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
-      if (moodMenuRef.current && !moodMenuRef.current.contains(e.target as Node)) {
-        setMoodMenuOpen(false);
-      }
-      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
-        setModelMenuOpen(false);
+      if (plusMenuRef.current && !plusMenuRef.current.contains(e.target as Node)) {
+        setPlusMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenuOpen(false);
-        setMoodMenuOpen(false);
-        setModelMenuOpen(false);
+        setPlusMenuOpen(false);
+        setDrivePromptOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -161,6 +153,17 @@ export function AIAgentPage() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  // Load persisted Like/Dislike votes from Dexie
+  useEffect(() => {
+    let active = true;
+    loadGloryVotesFromDexie(user?.id).then((loaded) => {
+      if (active) setVotes(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // In-app navigation preserves ongoing chat state so switching to Planner/Dashboard
   // does not wipe the active conversation. New session is explicitly triggered via createNewSession.
@@ -256,23 +259,6 @@ export function AIAgentPage() {
       };
     });
 
-    const diarySummary = (state.diaryTopics || []).slice(-20).map((d: any) => {
-      const entries = Array.isArray(d.entries) ? d.entries : [];
-      return {
-        title: d.title || (state.lang === "bn" ? "ডায়েরি অধ্যায়" : "Diary Chapter"),
-        entryCount: entries.length,
-        entries: entries.slice(-8).map((e: any) => ({
-          title: e.title || "",
-          date: e.date || "",
-          contentPreview: String(e.content || "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 220)
-        }))
-      };
-    });
-
     const mindSummary = (state.mindItems || []).slice(-20).map((m: any) => {
       const parts = [
         m.content,
@@ -306,7 +292,6 @@ export function AIAgentPage() {
       focusSessionsCount: todaySessions.length,
       learningTopics,
       notesSummary,
-      diarySummary,
       mindSummary,
       isGuest: Boolean(isGuest || !user?.id)
     };
@@ -319,7 +304,6 @@ export function AIAgentPage() {
     state.focusSessions,
     state.learningFolders,
     state.learningLogs,
-    state.diaryTopics,
     state.lang,
     isGuest,
     user?.id
@@ -334,6 +318,7 @@ export function AIAgentPage() {
     isTyping,
     streamingText,
     thoughtText: agentThoughtText,
+    limitLeftPercent,
     stopGeneration,
     error,
     send,
@@ -350,6 +335,11 @@ export function AIAgentPage() {
     isPrivateMode,
     togglePrivateMode
   } = useAIAgent(context, language);
+
+  const quickChips = useMemo(
+    () => buildGloryQuickChips(state, isSystemBn ? "bn" : "en", false),
+    [state, isSystemBn]
+  );
 
   // Cleanly extract user's display name without awkward fallbacks like "there"
   const rawName = user?.displayName || user?.fullName || "";
@@ -517,7 +507,8 @@ export function AIAgentPage() {
     }
     appliedPayloadsRef.current.clear();
     setMenuOpen(false);
-    setMoodMenuOpen(false);
+    setPlusMenuOpen(false);
+    setAttachments([]);
   }, [createNewSession, resetVoiceTranscript]);
 
   // Smoothly scroll chat area to bottom when new messages arrive or when AI is typing
@@ -610,10 +601,8 @@ export function AIAgentPage() {
       }
       showToast(isSystemBn ? `'${folderName}' টাইম লগে যুক্ত হয়েছে!` : `'${folderName}' added to Time Log!`, "success");
     } else if (intent === "MY_DIARY" || intent === "DIARY_ENTRY") {
-      const diaryTitle = payload.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary Entry");
-      const diaryContent = payload.content || "";
-      saveDiaryTopic(diaryTitle, diaryContent);
-      showToast(isSystemBn ? "ডায়েরি এন্ট্রি সফলভাবে সংরক্ষণ করা হয়েছে!" : "Diary entry saved to My Diary!", "success");
+      navigateTo("diary");
+      showToast(isSystemBn ? "তোমার ডায়েরি সম্পূর্ণ ব্যক্তিগত—মাই ডায়েরি খোলা হচ্ছে।" : "Your Diary is private—opening My Diary.", "info");
     } else if (intent === "FOCUS_SESSION") {
       const mins = payload.durationMinutes || 25;
       const taskName = payload.goal || (isSystemBn ? "ডিপ ওয়ার্ক সেশন" : "Deep Work Session");
@@ -629,7 +618,7 @@ export function AIAgentPage() {
       );
       showToast(isSystemBn ? `${mins} মিনিটের ফোকাস সেশন প্রস্তুত হয়েছে!` : `${mins}m Focus session ready!`, "success");
     }
-  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, saveDiaryTopic, showToast, isSystemBn]);
+  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, navigateTo, showToast, isSystemBn]);
 
   const handleConfirmAction = useCallback(async (msgId: string, action: ActionRequest) => {
     updateActionStatus(msgId, action.id, "executing");
@@ -756,23 +745,6 @@ export function AIAgentPage() {
             category: p.category || "AI Generated"
           });
           showToast(isSystemBn ? "নোট সেভ করা হয়েছে!" : "Note saved to Notes & Files!", "success");
-          break;
-        }
-
-        case "create_diary_entry": {
-          const diaryTitle = p.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary Entry");
-          const diaryContent = p.content || "";
-          saveDiaryTopic(diaryTitle, diaryContent);
-          showToast(isSystemBn ? "ডায়েরি এন্ট্রি সেভ করা হয়েছে!" : "Diary entry saved to My Diary!", "success");
-          break;
-        }
-
-        case "create_multiple_diary_entries": {
-          const entries = Array.isArray(p.entries) ? p.entries : [];
-          entries.forEach((e: any) => {
-            saveDiaryTopic(e.title || "Diary Entry", e.content || "");
-          });
-          showToast(isSystemBn ? `${entries.length}টি ডায়েরি এন্ট্রি সেভ করা হয়েছে!` : `${entries.length} diary entries saved!`, "success");
           break;
         }
 
@@ -973,7 +945,7 @@ export function AIAgentPage() {
       setTimeout(() => setOrbState("idle"), 3000);
       showToast(isSystemBn ? "কাজটি সম্পন্ন করতে সমস্যা হয়েছে।" : "Failed to execute action.", "error");
     }
-  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, saveDiaryTopic, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
+  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
 
   const handleCancelAction = useCallback((msgId: string, action: ActionRequest) => {
     updateActionStatus(msgId, action.id, "cancelled");
@@ -1032,11 +1004,11 @@ export function AIAgentPage() {
     }
   }, [addTask, addTimeBlock, showToast, isSystemBn, updateActionStatus, setOrbState]);
 
-  // Dynamically auto-growing textarea: 16px text * 1.6 line-height (~26px single line), grows up to ~6 lines (~160px), then scrolls cleanly
+  // Dynamically auto-growing textarea: 1-5 lines (~26px -> 128px), then scrolls
   const adjustTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
-    const singleLineHeight = 28;
+    const singleLineHeight = 26;
     if (!el.value || (!el.value.includes("\n") && el.value.length < 40)) {
       if (el.style.height !== `${singleLineHeight}px`) {
         el.style.height = `${singleLineHeight}px`;
@@ -1045,7 +1017,7 @@ export function AIAgentPage() {
       return;
     }
     el.style.height = "auto";
-    const maxHeight = 160;
+    const maxHeight = 128;
     const nextHeight = Math.max(singleLineHeight, el.scrollHeight);
     if (nextHeight >= maxHeight) {
       el.style.height = `${maxHeight}px`;
@@ -1109,16 +1081,37 @@ export function AIAgentPage() {
     await stopVoiceListening();
   };
 
-  const renderedConversation = useMemo(() => {
-    let lastAiMessageId: string | null = null;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role !== "user" && messages[i].intent !== "FAILED_TO_SEND") {
-        lastAiMessageId = messages[i].id;
+  const handleCopyMessage = useCallback(async (text: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(isSystemBn ? "কপি করা হয়েছে" : "Copied", "success");
+    } catch {}
+  }, [isSystemBn, showToast]);
+
+  const handleVoteMessage = useCallback((messageId: string, nextVote: MessageVote) => {
+    setVotes((prev) => ({ ...prev, [messageId]: nextVote }));
+    void saveGloryVote({
+      messageId,
+      vote: nextVote,
+      userId: user?.id,
+      lang: isSystemBn ? "bn" : "en",
+    });
+  }, [user?.id, isSystemBn]);
+
+  const handleRetryMessage = useCallback((assistantIndex: number) => {
+    if (isThinking || isTyping) return;
+    for (let i = assistantIndex - 1; i >= 0; i--) {
+      if (messages[i]?.role === "user" && messages[i]?.content?.trim()) {
+        // Re-run prompt cleanly without repeating any already executed write action
+        void send(messages[i].content, "auto", aiModel);
         break;
       }
     }
+  }, [isThinking, isTyping, messages, send, aiModel]);
 
-    return messages.map((message) => {
+  const renderedConversation = useMemo(() => {
+    return messages.map((message, idx) => {
       const isUser = message.role === "user";
       const isFailed = message.intent === "FAILED_TO_SEND" || message.id?.startsWith("failed_");
 
@@ -1136,310 +1129,121 @@ export function AIAgentPage() {
         );
       }
 
-      const isLatestAiMessage = !isUser && message.id === lastAiMessageId;
+      if (isUser) {
+        return (
+          <div key={message.id} className={`${styles.messageRow} ${styles.messageRowUser}`}>
+            <AIMessage from="user" bubble={false}>
+              <div
+                className={styles.userBubble}
+                style={{ maxWidth: "100%" }}
+                lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
+              >
+                {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
+              </div>
+            </AIMessage>
+          </div>
+        );
+      }
+
       return (
         <div
           key={message.id}
-          className={`${styles.messageRow} ${isUser ? styles.messageRowUser : styles.messageRowAssistant}`}
+          className={`${styles.messageRow} ${styles.messageRowAssistant}`}
         >
-          <div
-            className={isUser ? styles.userBubble : styles.assistantBubble}
-            lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
-          >
-            {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
+          <AIMessage from="assistant" bubble={false}>
+            <div
+              className="w-full max-w-[min(620px,100%)] text-left"
+              lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
+            >
+              <GloryMarkdown content={typeof message.content === "string" ? message.content : ""} />
 
-            {/* Interactive Learning Roadmap Card */}
-            {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
-              <div className="w-full mt-2.5">
-                <AIRoadmapCard
-                  roadmap={(message.roadmap || (message.payload?.stages ? message.payload : message.structuredResponse?.roadmap)) as any}
-                  isBn={isSystemBn}
-                  onSave={(savedRoadmap) => {
-                    const topicName = (savedRoadmap as any)?.subject || (savedRoadmap as any)?.title || (isSystemBn ? "লার্নিং রোডম্যাপ" : "Learning Roadmap");
-                    let targetFolderId = savedRoadmap.folderId;
-                    if (!targetFolderId) {
-                      targetFolderId = addLearningFolder(topicName);
-                      savedRoadmap.folderId = targetFolderId;
-                    }
-                    roadmapService.saveRoadmap(savedRoadmap, user?.id);
-                    showToast(
-                      isSystemBn
-                        ? `'${topicName}' রোডম্যাপ সংরক্ষিত ও টাইম লগে যুক্ত হয়েছে!`
-                        : `'${topicName}' roadmap saved to Time Log!`,
-                      "success"
-                    );
-                  }}
-                  onNavigate={(route) => navigateTo(route as any)}
-                />
-              </div>
-            )}
-
-            {/* Interactive Production Action Cards */}
-            {message.actions && message.actions.length > 0 && (
-              <div className="flex flex-col gap-2.5 mt-2.5 w-full">
-                {message.actions.map((action) => (
-                  <AIActionCard
-                    key={action.id}
-                    action={action}
-                    onConfirm={(_actionId, selectedItemIds, updatedItemsOrAction) => {
-                      if (updatedItemsOrAction && Array.isArray(updatedItemsOrAction)) {
-                        handleExecutePartialAction(message.id, action, updatedItemsOrAction);
-                      } else if (updatedItemsOrAction && typeof updatedItemsOrAction === "object" && updatedItemsOrAction.type) {
-                        handleConfirmAction(message.id, updatedItemsOrAction);
-                      } else if (selectedItemIds && selectedItemIds.length > 0 && action.items && action.items.length > 0) {
-                        const selectedItems = action.items.filter((item) => selectedItemIds.includes(item.id));
-                        handleExecutePartialAction(message.id, action, selectedItems);
-                      } else {
-                        handleConfirmAction(message.id, action);
-                      }
-                    }}
-                    onCancel={() => handleCancelAction(message.id, action)}
-                    onNavigate={(route) => navigateTo(route as any)}
+              {/* Interactive Learning Roadmap Card */}
+              {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
+                <div className="w-full mt-2.5">
+                  <AIRoadmapCard
+                    roadmap={(message.roadmap || (message.payload?.stages ? message.payload : message.structuredResponse?.roadmap)) as any}
                     isBn={isSystemBn}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Fallback proposal cards for legacy historical messages without structured actions */}
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "PLANNER_CREATE" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "প্ল্যানার সাজেশন" : "Planner Schedule"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "স্টাডি / টাস্ক প্ল্যান" : "Planner Schedule"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {Array.isArray(message.payload.tasks)
-                    ? `${message.payload.tasks.length} ${isSystemBn ? "টি টাস্ক শিডিউল করা হয়েছে" : "tasks scheduled"}`
-                    : message.payload.title || "Study Task"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("planner");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "প্ল্যানার দেখুন" : "View Planner"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "PROBLEM_SOLVER" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "মাইন্ড স্পেস সাজেশন" : "Mind Space"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "সমস্যা সমাধান" : "Problem Solver"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.problem || "Action plan ready"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাইন্ড স্পেস খুলুন" : "Open Mind Space"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "IDEA_CAPTURE" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "আইডিয়া সাজেশন" : "Idea Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "আইডিয়া বক্স" : "Idea Box"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.idea || "Captured note"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাইন্ড স্পেস দেখুন" : "View Mind Space"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) &&
-              message.payload &&
-              !message.roadmap &&
-              !message.structuredResponse?.roadmap &&
-              !(message.payload && message.payload.stages) &&
-              (message.intent === "LEARNING_HUB" || message.intent === "SKILL_BUILDER") && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "টাইম লগ সাজেশন" : "Time Log"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.folderName ||
-                    message.payload.skillName ||
-                    message.payload.topic ||
-                    message.payload.subject ||
-                    message.payload.title ||
-                    (isSystemBn ? "লার্নিং টপিক" : "Learning Topic")}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.targetHours ? `${message.payload.targetHours}h Target • ` : ""}
-                  {Array.isArray(message.payload.roadmapSteps) ? `${message.payload.roadmapSteps.length} ${isSystemBn ? "টি মাইলস্টোন ধাপ" : "milestone steps"}` : (isSystemBn ? "রোডম্যাপ প্রস্তুত" : "Roadmap Ready")}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("learning");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "টাইম লগ খুলুন" : "Open Time Log"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && (message.intent === "MY_DIARY" || message.intent === "DIARY_ENTRY") && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "ডায়েরি সাজেশন" : "Diary Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary")}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.topicTitle || (isSystemBn ? "ব্যক্তিগত অনুভূতি ও স্মৃতি" : "Personal Reflections")}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাই ডায়েরি খুলুন" : "Open My Diary"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "NOTES_FILES" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "নোট সাজেশন" : "Note Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.title || "New Note"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("tasks");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "নোটস খুলুন" : "Open Notes"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "FOCUS_SESSION" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "ফোকাস সেশন প্রস্তুত" : "Focus Session Ready"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.durationMinutes || 25} min • {message.payload.goal || "Deep Work"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalPrimaryBtn}
-                    onClick={() => {
-                      const mins = message.payload.durationMinutes || 25;
-                      const taskName = message.payload.goal || (isSystemBn ? "ডিপ ওয়ার্ক সেশন" : "Deep Work Session");
-                      localStorage.setItem(
-                        "focusforge_pending_focus_launch",
-                        JSON.stringify({
-                          taskName,
-                          category: "Study",
-                          durationMinutes: mins,
-                          autoStart: true,
-                          timestamp: Date.now()
-                        })
+                    onSave={(savedRoadmap) => {
+                      const topicName = (savedRoadmap as any)?.subject || (savedRoadmap as any)?.title || (isSystemBn ? "লার্নিং রোডম্যাপ" : "Learning Roadmap");
+                      let targetFolderId = savedRoadmap.folderId;
+                      if (!targetFolderId) {
+                        targetFolderId = addLearningFolder(topicName);
+                        savedRoadmap.folderId = targetFolderId;
+                      }
+                      roadmapService.saveRoadmap(savedRoadmap, user?.id);
+                      showToast(
+                        isSystemBn
+                          ? `'${topicName}' রোডম্যাপ সংরক্ষিত ও টাইম লগে যুক্ত হয়েছে!`
+                          : `'${topicName}' roadmap saved to Time Log!`,
+                        "success"
                       );
-                      navigateTo("focus");
                     }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "সেশন শুরু করুন" : "Start Focus"}</span>
-                  </button>
+                    onNavigate={(route) => navigateTo(route as any)}
+                  />
                 </div>
-              </div>
-            )}
+              )}
 
-            {(message.intent === "REQUIRE_LOGIN" || message.payload?.requireLogin) && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "লগইন প্রয়োজন" : "Login Required"}
+              {/* Interactive Production Action Cards */}
+              {message.actions && message.actions.length > 0 && (
+                <div className="flex flex-col gap-2.5 mt-2.5 w-full">
+                  {message.actions.map((action) => (
+                    <AIActionCard
+                      key={action.id}
+                      action={action}
+                      onConfirm={(_actionId, selectedItemIds, updatedItemsOrAction) => {
+                        if (updatedItemsOrAction && Array.isArray(updatedItemsOrAction)) {
+                          handleExecutePartialAction(message.id, action, updatedItemsOrAction);
+                        } else if (updatedItemsOrAction && typeof updatedItemsOrAction === "object" && updatedItemsOrAction.type) {
+                          handleConfirmAction(message.id, updatedItemsOrAction);
+                        } else if (selectedItemIds && selectedItemIds.length > 0 && action.items && action.items.length > 0) {
+                          const selectedItems = action.items.filter((item) => selectedItemIds.includes(item.id));
+                          handleExecutePartialAction(message.id, action, selectedItems);
+                        } else {
+                          handleConfirmAction(message.id, action);
+                        }
+                      }}
+                      onCancel={() => handleCancelAction(message.id, action)}
+                      onNavigate={(route) => navigateTo(route as any)}
+                      isBn={isSystemBn}
+                    />
+                  ))}
                 </div>
-                <div className={styles.proposalDesc}>
-                  {isSystemBn
-                    ? "লগইন করলে AI জেগে উঠবে এবং আনলিমিটেড ব্যবহার ও ক্লাউড সেভ সুবিধা পাবেন।"
-                    : "Log in to wake up AI and enjoy full conversations and cloud sync."}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalPrimaryBtn}
-                    onClick={() => openAuth("initial")}
-                  >
-                    <LogIn size={14} />
-                    <span>{isSystemBn ? "লগইন করুন" : "Log In"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* AI accuracy disclaimer placed OUTSIDE the message bubble, and ONLY under the latest AI response */}
-          {isLatestAiMessage && (
-            <div className="text-[11px] text-[var(--text-muted)] mt-1 pl-1 select-none">
-              {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
+              {(message.intent === "REQUIRE_LOGIN" || message.payload?.requireLogin) && (
+                <div className={styles.proposalCard}>
+                  <div className={styles.proposalTitle}>
+                    {isSystemBn ? "লগইন প্রয়োজন" : "Login Required"}
+                  </div>
+                  <div className={styles.proposalDesc}>
+                    {isSystemBn
+                      ? "লগইন করলে AI জেগে উঠবে এবং আনলিমিটেড ব্যবহার ও ক্লাউড সেভ সুবিধা পাবেন।"
+                      : "Log in to wake up AI and enjoy full conversations and cloud sync."}
+                  </div>
+                  <div className={styles.proposalActions}>
+                    <button
+                      type="button"
+                      className={styles.proposalPrimaryBtn}
+                      onClick={() => openAuth("initial")}
+                    >
+                      <LogIn size={14} />
+                      <span>{isSystemBn ? "লগইন করুন" : "Log In"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Icon-only action bar under every assistant reply (Copy, Retry, Like, Dislike + % limit left) */}
+              <MessageActionBar
+                vote={votes[message.id] ?? null}
+                onVote={(next) => handleVoteMessage(message.id, next)}
+                onCopy={() => void handleCopyMessage(message.content || "")}
+                onRetry={() => handleRetryMessage(idx)}
+                limitLeftPercent={limitLeftPercent}
+                lang={isSystemBn ? "bn" : "en"}
+              />
             </div>
-          )}
+          </AIMessage>
         </div>
       );
     });
@@ -1447,6 +1251,8 @@ export function AIAgentPage() {
     messages,
     isSystemBn,
     user?.id,
+    votes,
+    limitLeftPercent,
     addLearningFolder,
     showToast,
     navigateTo,
@@ -1454,6 +1260,9 @@ export function AIAgentPage() {
     handleExecutePartialAction,
     handleConfirmAction,
     handleCancelAction,
+    handleCopyMessage,
+    handleVoteMessage,
+    handleRetryMessage,
   ]);
 
   return (
@@ -1468,6 +1277,13 @@ export function AIAgentPage() {
         </div>
 
         <div className={styles.topBarRight} ref={menuRef}>
+          {/* Remaining daily limit percentage pill (no raw token counts) */}
+          <span className={styles.quotaPill}>
+            {isSystemBn
+              ? `${Math.max(0, Math.min(100, Math.round(limitLeftPercent)))}% লিমিট বাকি`
+              : `${Math.max(0, Math.min(100, Math.round(limitLeftPercent)))}% limit left`}
+          </span>
+
           {/* New Chat Button */}
           <button
             type="button"
@@ -1580,10 +1396,30 @@ export function AIAgentPage() {
 
       {/* CENTERED LAYOUT CONTAINER */}
       <div className={styles.layoutContainer}>
+        {/* Pinned Upper-Middle 64px Orb during active conversation (glides 450ms ease-out, never covers chat) */}
+        {(messages.length > 0 || isThinking || isTyping) && (
+          <div className={styles.orbPinnedHeader}>
+            <AIOrbFace
+              mood={mood}
+              orbState={orbState}
+              thoughtText={isThinking ? (agentThoughtText || thoughtText) : null}
+              speechSide="left"
+              isThinking={isThinking}
+              isTypingStream={isTyping}
+              isGiggling={isGiggling}
+              isEnjoying={isEnjoying}
+              isLight={isLight}
+              language={language}
+              sizePx={64}
+              onTap={triggerGiggle}
+            />
+          </div>
+        )}
+
         {/* MAIN CONTENT / CHAT AREA */}
-        <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
-          {messages.length === 0 && !isThinking && !isTyping ? (
-            /* HOME (EMPTY STATE): Centerpiece AI ORB Face with Top Greeting Bubble */
+        {messages.length === 0 && !isThinking && !isTyping ? (
+          <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
+            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px) with Greeting */}
             <div className={styles.homeContainer}>
               <div className={styles.orbHeroWrapper}>
                 <AIOrbFace
@@ -1596,42 +1432,69 @@ export function AIAgentPage() {
                   isEnjoying={isEnjoying}
                   isLight={isLight}
                   language={language}
+                  sizePx={96}
                   onTap={triggerGiggle}
                 />
               </div>
             </div>
-          ) : (
-            /* CONVERSATION THREAD + BOTTOM INTERACTIVE ORB STAGE */
-            <>
-              <div className={styles.conversation} aria-live="polite">
-                {renderedConversation}
-              </div>
+          </div>
+        ) : (
+          <AIConversation
+            className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`}
+            contentKey={messages.length + streamingText.length}
+          >
+            <div className={styles.conversation} aria-live="polite" ref={chatAreaRef}>
+              {renderedConversation}
 
-              {/* BOTTOM INTERACTIVE ORB: Displays Thinking Reaction (hand on chin + thought cloud) or Typing (mini laptop + live typewriter) */}
-              <div className={styles.bottomOrbStageWrapper}>
-                <div className={styles.bottomOrbInner}>
-                  <AIOrbFace
-                    mood={mood}
-                    orbState={orbState}
-                    thoughtText={isThinking ? (agentThoughtText || thoughtText) : (isTyping ? streamingText : null)}
-                    speechSide="left"
-                    isThinking={isThinking}
-                    isTypingStream={isTyping}
-                    isGiggling={isGiggling}
-                    isEnjoying={isEnjoying}
-                    isLight={isLight}
-                    language={language}
-                    onTap={triggerGiggle}
-                  />
+              {/* Real streaming assistant response (no fake typewriter timer) */}
+              {isThinking && !streamingText && (
+                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                  <AIMessage from="assistant" bubble={false}>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {agentThoughtText || (isSystemBn ? "ভাবছি…" : "Thinking…")}
+                    </span>
+                  </AIMessage>
                 </div>
-              </div>
-            </>
-          )}
-        </div>
+              )}
+
+              {isTyping && streamingText && (
+                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                  <AIMessage from="assistant" bubble={false}>
+                    <div className="w-full max-w-[min(620px,100%)] text-left">
+                      <AIResponse text={streamingText} isStreaming />
+                    </div>
+                  </AIMessage>
+                </div>
+              )}
+            </div>
+          </AIConversation>
+        )}
 
         {/* COMPOSER (Fixed at the bottom) */}
         <div className={`${styles.composerWrapper} ${isKeyboardOpen ? styles.composerWrapperKeyboardOpen : ""}`}>
           <div className={styles.composerContainer}>
+            {/* Bottom-Left Frosted Glass Quick Suggestion Chips (0 tokens, empty state only) */}
+            {messages.length === 0 && !isThinking && !isTyping && (
+              <div className={styles.quickChipsStack}>
+                {quickChips.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    className={styles.quickChip}
+                    onClick={() => {
+                      setInput(chip.label);
+                      requestAnimationFrame(() => {
+                        adjustTextareaHeight();
+                        textareaRef.current?.focus();
+                      });
+                    }}
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Sticky Token Limit Banner with Live Countdown */}
             {isLimitExhausted && (
               <div className={styles.tokenBanner}>
@@ -1658,345 +1521,312 @@ export function AIAgentPage() {
               </div>
             )}
 
-            {/* Main Compact Composer Box (Reference Image 3 default state, expands upward as in Reference Image 2) */}
-            <div
-              className={`${styles.composerPillBox} composer-pill-box`}
-              onClick={(e) => {
-                if ((e.target as HTMLElement).tagName !== "BUTTON" && !(e.target as HTMLElement).closest("button")) {
-                  textareaRef.current?.focus();
+            {/* Hidden file inputs for + Attachment Menu */}
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  setAttachments((prev) => [...prev, { id: `img_${Date.now()}`, kind: "image", name: file.name }]);
                 }
+                e.target.value = "";
               }}
-            >
-              {/* Border Beam around the composer box (hidden while voice is active) */}
-              {!isVoiceListening && (
-                <BorderBeam
-                  borderWidth={1.5}
-                  duration={12}
-                  beamPercentage={25}
-                  colorFrom="var(--secondary)"
-                  colorTo="var(--secondary)"
-                  borderRadius={24}
+            />
+            <input
+              ref={pdfInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  setAttachments((prev) => [...prev, { id: `pdf_${Date.now()}`, kind: "pdf", name: file.name }]);
+                }
+                e.target.value = "";
+              }}
+            />
+
+            {/* Optional Drive link input bar */}
+            {drivePromptOpen && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <Link2 size={15} className="text-[var(--secondary-ink)] shrink-0" />
+                <input
+                  type="url"
+                  value={driveUrlInput}
+                  onChange={(e) => setDriveUrlInput(e.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]"
                 />
-              )}
-
-              {/* Upper Region: Center Input Textarea or Centered Voice Waveform when active */}
-              <div className={styles.composerTextRegion}>
-                {hasVoiceError && (
-                  <div className="mb-1.5">
-                    <VoiceStatusStrip
-                      voiceState={voiceState}
-                      error={voiceError}
-                      errorKind={voiceErrorKind}
-                      canRetry={canRetryVoice}
-                      isBn={isSystemBn}
-                      onRetry={() => void retryVoiceTranscription()}
-                      onDismissError={dismissVoiceError}
-                      onOpenSettings={() => void openMicPermissionSettings()}
-                    />
-                  </div>
-                )}
-                {isVoiceListening ? (
-                  <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
-                    <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
-                  </div>
-                ) : (
-                  <AIChatAnimatedTypingInput
-                    ref={textareaRef}
-                    value={input}
-                    lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
-                    disabled={isThinking || isLimitExhausted}
-                    onChange={(e) => {
-                      if (isLimitExhausted) return;
-                      const val = e.target.value;
-                      setInput(val);
-                      throttledResetInactivity();
-                      requestAnimationFrame(adjustTextareaHeight);
-                    }}
-                    onKeyDown={(e) => {
-                      if (isLimitExhausted) return;
-                      throttledResetInactivity();
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        submit();
-                      }
-                    }}
-                    placeholder={
-                      isLimitExhausted
-                        ? isSystemBn
-                          ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "রিসেট হওয়া পর্যন্ত অপেক্ষা করুন..."}`
-                          : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait for reset..."}`
-                        : messages && messages.length > 0
-                        ? isSystemBn
-                          ? "গ্লোরিকে উত্তর দিন..."
-                          : "Reply to Glory..."
-                        : isSystemBn
-                        ? "গ্লোরির সাথে চ্যাট করুন..."
-                        : "Chat with Glory..."
+                <button
+                  type="button"
+                  className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium"
+                  onClick={() => {
+                    const url = driveUrlInput.trim();
+                    if (/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) {
+                      setAttachments((prev) => [...prev, { id: `drv_${Date.now()}`, kind: "drive", name: "Drive link" }]);
+                      setDriveUrlInput("");
+                      setDrivePromptOpen(false);
+                    } else {
+                      showToast(
+                        isSystemBn
+                          ? "শুধু drive.google.com বা docs.google.com লিংক দিন"
+                          : "Only drive.google.com or docs.google.com links are allowed",
+                        "info"
+                      );
                     }
-                    rows={1}
-                    className={`${styles.pillTextarea} composer-pill-textarea`}
-                    aria-label={
-                      isLimitExhausted
-                        ? "Limit Reached"
-                        : messages && messages.length > 0
-                        ? "Reply to Glory"
-                        : "Chat with Glory"
-                    }
-                  />
-                )}
+                  }}
+                >
+                  {isSystemBn ? "যোগ" : "Add"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => setDrivePromptOpen(false)}
+                  className="text-[var(--text-muted)] p-1"
+                >
+                  <X size={14} />
+                </button>
               </div>
+            )}
 
-              {/* Bottom Action Row: Fixed Controls pinned to bottom */}
-              <div className={styles.composerActionRow}>
-                {/* Left Side: Mood + Model Selector */}
-                <div className={styles.composerActionsLeft}>
-                  {/* Left Companion Emoji / Mood Button */}
-                  <div className={styles.moodMenuWrapper} ref={moodMenuRef}>
+            {/* Removable attachment chips */}
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {attachments.map((att) => (
+                  <span
+                    key={att.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+                  >
+                    {att.kind === "image" ? <ImageIcon size={12} /> : att.kind === "pdf" ? <FileText size={12} /> : <Link2 size={12} />}
+                    <span className="max-w-[140px] truncate">{att.name}</span>
                     <button
                       type="button"
-                      className={`${styles.pillMoodBtn} ${moodMenuOpen ? styles.pillMoodBtnActive : ""}`}
-                      onClick={() => setMoodMenuOpen((prev) => !prev)}
-                      aria-label="Companion mood"
-                      aria-haspopup="true"
-                      aria-expanded={moodMenuOpen}
-                      title={isSystemBn ? "কম্প্যানিয়ন মুড" : "Companion Mood"}
+                      aria-label="Remove attachment"
+                      onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                      className="text-[var(--text-muted)] hover:text-[var(--text)]"
                     >
-                      <Smile size={18} strokeWidth={1.8} />
+                      <X size={12} />
                     </button>
+                  </span>
+                ))}
+              </div>
+            )}
 
-                    {moodMenuOpen && (
-                      <div className={styles.moodPopoverBottom} role="dialog" aria-label="Companion moods">
-                        {!isOnline && (
-                          <div className="px-3 py-1.5 mb-1.5 text-[11px] font-medium text-[var(--warning)] bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg text-center">
-                            {isSystemBn ? "তুমি এখন অফলাইনে আছো" : "You are currently offline"}
-                          </div>
-                        )}
-                        <div className={styles.moodGrid}>
-                          <button
-                            type="button"
-                            className={`${styles.moodItem} ${mood === "idle" ? styles.moodItemActive : ""}`}
-                            onClick={() => {
-                              if (!isOnline) {
-                                showToast(
-                                  isSystemBn 
-                                    ? "তুমি এখন অফলাইনে আছো। অফলাইনে মুড ব্যবহার করা যাবে না।" 
-                                    : "You are currently offline. Cannot use moods while offline.",
-                                  "info"
-                                );
-                                setMoodMenuOpen(false);
-                                return;
-                              }
-                              setManualMood(null);
-                              setMoodMenuOpen(false);
-                            }}
-                          >
-                            <span className={styles.moodLabel}>
-                              {isSystemBn ? "অটো" : "Auto"}
-                            </span>
-                          </button>
-                          {moodList.map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              className={`${styles.moodItem} ${mood === opt.id ? styles.moodItemActive : ""}`}
-                              onClick={() => {
-                                if (!isOnline) {
-                                  showToast(
-                                    isSystemBn 
-                                      ? "তুমি এখন অফলাইনে আছো। অফলাইনে মুড ব্যবহার করা যাবে না।" 
-                                      : "You are currently offline. Cannot use moods while offline.",
-                                    "info"
-                                  );
-                                  setMoodMenuOpen(false);
-                                  return;
-                                }
-                                setManualMood(opt.id);
-                                setMoodMenuOpen(false);
-                              }}
-                            >
-                              <span className={styles.moodLabel}>
-                                {isSystemBn ? opt.labelBn : opt.labelEn}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Model Selector Pill with choose menu */}
-                  <div className={styles.modelMenuWrapper} ref={modelMenuRef}>
-                    <button
-                      type="button"
-                      className={`${styles.pillModelBtn} ${modelMenuOpen ? styles.pillModelBtnActive : ""}`}
-                      onClick={() => setModelMenuOpen((prev) => !prev)}
-                      aria-label="Select AI Model"
-                      aria-haspopup="true"
-                      aria-expanded={modelMenuOpen}
-                      title={
-                        modelMode === "fast"
-                          ? isSystemBn ? "মডেল: Focentia 2.1 (দ্রুত প্রতিক্রিয়া)" : "Select AI model (Current: Focentia 2.1)"
-                          : isSystemBn ? "মডেল: Focentia Pro (গভীর গবেষণা ও পরিকল্পনা)" : "Select AI model (Current: Focentia Pro)"
-                      }
-                    >
-                      <span>{modelMode === "fast" ? "Focentia 2.1" : "Focentia Pro"}</span>
-                      <ChevronDown size={13} className={`${styles.modelChevron} ${modelMenuOpen ? styles.modelChevronOpen : ""}`} />
-                    </button>
-
-                    {modelMenuOpen && (
-                      <div className={styles.modelPopover} role="menu" aria-label="AI Model Selection">
-                        <div className={styles.modelPopoverHeader}>
-                          <span>{isSystemBn ? "এআই মডেল নির্বাচন" : "Select AI Model"}</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={`${styles.modelMenuItem} ${modelMode === "fast" ? styles.modelMenuItemActive : ""}`}
-                          onClick={() => {
-                            if (!isOnline) {
-                              showToast(
-                                isSystemBn 
-                                  ? "তুমি এখন অফলাইনে আছো। অফলাইনে মডেল পরিবর্তন করা যাবে না।" 
-                                  : "You are currently offline. Cannot change AI models while offline.",
-                                "info"
-                              );
-                              setModelMenuOpen(false);
-                              return;
-                            }
-                            setModelMode("fast");
-                            setModelMenuOpen(false);
-                          }}
-                        >
-                          <div className={styles.modelMenuInfo}>
-                            <div className={styles.modelMenuTitleRow}>
-                              <span className={styles.modelMenuName}>Focentia 2.1</span>
-                              <span className={styles.modelMenuBadge}>Speed</span>
-                            </div>
-                            <span className={styles.modelMenuDesc}>
-                              {isSystemBn ? "দ্রুত প্রতিক্রিয়া ও ছোট ছোট দৈনন্দিন কাজ" : "Fast response & everyday tasks"}
-                            </span>
-                          </div>
-                          {modelMode === "fast" && (
-                            <div className={styles.modelCheckIcon}>
-                              <Check size={14} />
-                            </div>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={`${styles.modelMenuItem} ${modelMode === "deep" ? styles.modelMenuItemActive : ""}`}
-                          onClick={() => {
-                            if (!isOnline) {
-                              showToast(
-                                isSystemBn 
-                                  ? "তুমি এখন অফলাইনে আছো। অফলাইনে মডেল পরিবর্তন করা যাবে না।" 
-                                  : "You are currently offline. Cannot change AI models while offline.",
-                                "info"
-                              );
-                              setModelMenuOpen(false);
-                              return;
-                            }
-                            setModelMode("deep");
-                            setModelMenuOpen(false);
-                          }}
-                        >
-                          <div className={styles.modelMenuInfo}>
-                            <div className={styles.modelMenuTitleRow}>
-                              <span className={styles.modelMenuName}>Focentia Pro</span>
-                              <span className={styles.modelMenuBadgeDeep}>Research</span>
-                            </div>
-                            <span className={styles.modelMenuDesc}>
-                              {isSystemBn ? "গভীর গবেষণা, বিস্তারিত বিশ্লেষণ ও বড় কাজ" : "Deep research, detailed reasoning & big projects"}
-                            </span>
-                          </div>
-                          {modelMode === "deep" && (
-                            <div className={styles.modelCheckIcon}>
-                              <Check size={14} />
-                            </div>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Right Side Controls: Mic + Send/Stop */}
-                <div className={styles.composerActionsRight}>
-                  {/* Mic / Stop / Transcribing Spinner Button */}
+            {/* Composer Outer (holds + popover OUTSIDE GloryBeam's overflow:hidden wrapper so it never clips) */}
+            <div className={styles.composerOuter} ref={plusMenuRef}>
+              {plusMenuOpen && (
+                <div className={styles.plusPopover} role="menu" aria-label="Attachments">
                   <button
                     type="button"
-                    className={`${styles.pillIconBtn} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
+                    role="menuitem"
+                    className={styles.plusPopoverItem}
                     onClick={() => {
-                      if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
-                      if (isVoiceListening) {
-                        void stopVoice();
-                      } else {
-                        void startVoice();
-                      }
+                      setPlusMenuOpen(false);
+                      imageInputRef.current?.click();
                     }}
-                    disabled={isThinking || tokenStatus?.isExhausted}
-                    aria-busy={isVoiceTranscribing}
-                    aria-label={
-                      isVoiceTranscribing
-                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
-                        : isVoiceListening
-                        ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
-                        : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
-                    }
-                    title={
-                      !isOnline
-                        ? (isSystemBn ? "অফলাইনে ভয়েস ইনপুট কাজ করবে না" : "Voice input requires internet")
-                        : isVoiceTranscribing
-                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে..." : "Transcribing...")
-                        : isVoiceListening
-                        ? (isSystemBn ? "ভয়েস চালু আছে (ক্লিক করে থামান)" : "Listening... Click to stop")
-                        : (isSystemBn ? "ভয়েস ইনপুট" : "Voice input")
-                    }
                   >
-                    {isVoiceTranscribing ? (
-                      <Spinner size={20} tone="current" label="Transcribing" />
-                    ) : isVoiceListening ? (
-                      <Square size={13} fill="currentColor" />
-                    ) : (
-                      <Mic size={17} strokeWidth={1.8} />
-                    )}
+                    <ImageIcon size={16} className="text-[var(--secondary-ink)]" />
+                    <span>{isSystemBn ? "ছবি / ক্যামেরা" : "Photo / Camera"}</span>
                   </button>
-
-                  {/* Send / Stop Action Button */}
-                  {isThinking ? (
-                    <button
-                      type="button"
-                      className={styles.pillSendBtn}
-                      onClick={() => stopGeneration(isSystemBn ? "bn" : "en")}
-                      aria-label="Stop generation"
-                      title="Stop"
-                    >
-                      <Square size={13} fill="currentColor" />
-                    </button>
-                  ) : input.trim() ? (
-                    <button
-                      type="button"
-                      className={styles.pillSendBtn}
-                      onClick={() => submit()}
-                      aria-label="Send message"
-                      title="Send"
-                    >
-                      <ArrowUp size={18} strokeWidth={2.2} />
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.plusPopoverItem}
+                    onClick={() => {
+                      setPlusMenuOpen(false);
+                      pdfInputRef.current?.click();
+                    }}
+                  >
+                    <FileText size={16} className="text-[var(--secondary-ink)]" />
+                    <span>{isSystemBn ? "PDF ফাইল" : "PDF"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={styles.plusPopoverItem}
+                    onClick={() => {
+                      setPlusMenuOpen(false);
+                      setDrivePromptOpen(true);
+                    }}
+                  >
+                    <Link2 size={16} className="text-[var(--secondary-ink)]" />
+                    <span>{isSystemBn ? "Drive লিংক" : "Drive link"}</span>
+                  </button>
                 </div>
-              </div>
+              )}
+
+              <GloryBeam
+                active={!input.trim() && attachments.length === 0 && !isThinking && !isTyping && !isVoiceListening}
+              >
+                <div
+                  className={`${styles.composerPillBox} composer-pill-box`}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).tagName !== "BUTTON" && !(e.target as HTMLElement).closest("button")) {
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                >
+                  {/* Upper Region: Textarea or Voice Waveform */}
+                  <div className={styles.composerTextRegion}>
+                    {hasVoiceError && (
+                      <div className="mb-1.5">
+                        <VoiceStatusStrip
+                          voiceState={voiceState}
+                          error={voiceError}
+                          errorKind={voiceErrorKind}
+                          canRetry={canRetryVoice}
+                          isBn={isSystemBn}
+                          onRetry={() => void retryVoiceTranscription()}
+                          onDismissError={dismissVoiceError}
+                          onOpenSettings={() => void openMicPermissionSettings()}
+                        />
+                      </div>
+                    )}
+                    {isVoiceListening ? (
+                      <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
+                        <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
+                      </div>
+                    ) : (
+                      <AIChatAnimatedTypingInput
+                        ref={textareaRef}
+                        value={input}
+                        lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
+                        disabled={isThinking || isLimitExhausted}
+                        onChange={(e) => {
+                          if (isLimitExhausted) return;
+                          const val = e.target.value;
+                          setInput(val);
+                          throttledResetInactivity();
+                          requestAnimationFrame(adjustTextareaHeight);
+                        }}
+                        onKeyDown={(e) => {
+                          if (isLimitExhausted) return;
+                          throttledResetInactivity();
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            submit();
+                          }
+                        }}
+                        placeholder={
+                          isLimitExhausted
+                            ? isSystemBn
+                              ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "রিসেট হওয়া পর্যন্ত অপেক্ষা করুন..."}`
+                              : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait for reset..."}`
+                            : isSystemBn
+                            ? "গ্লোরিকে যেকোনো কিছু জিজ্ঞাসা করো..."
+                            : "Ask Glory anything..."
+                        }
+                        rows={1}
+                        className={`${styles.pillTextarea} composer-pill-textarea`}
+                        aria-label="Ask Glory anything"
+                      />
+                    )}
+                  </div>
+
+                  {/* Bottom Row: +, Mic, Voice Call, Send / Stop */}
+                  <div className={styles.composerActionRow}>
+                    <div className={styles.composerActionsLeft}>
+                      <button
+                        type="button"
+                        className={`${styles.pillIconBtn} ${plusMenuOpen ? styles.pillIconBtnActive : ""}`}
+                        onClick={() => setPlusMenuOpen((prev) => !prev)}
+                        aria-label={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
+                        aria-expanded={plusMenuOpen}
+                        title={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
+                      >
+                        <Plus size={18} strokeWidth={2} />
+                      </button>
+                    </div>
+
+                    <div className={styles.composerActionsRight}>
+                      {/* Existing Voice Typing Mic (unchanged) */}
+                      <button
+                        type="button"
+                        className={`${styles.pillIconBtn} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
+                        onClick={() => {
+                          if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
+                          if (isVoiceListening) {
+                            void stopVoice();
+                          } else {
+                            void startVoice();
+                          }
+                        }}
+                        disabled={isThinking || tokenStatus?.isExhausted}
+                        aria-busy={isVoiceTranscribing}
+                        aria-label={
+                          isVoiceTranscribing
+                            ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
+                            : isVoiceListening
+                            ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
+                            : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
+                        }
+                        title={isSystemBn ? "ভয়েস ইনপুট" : "Voice input"}
+                      >
+                        {isVoiceTranscribing ? (
+                          <Spinner size={20} tone="current" label="Transcribing" />
+                        ) : isVoiceListening ? (
+                          <Square size={13} fill="currentColor" />
+                        ) : (
+                          <Mic size={17} strokeWidth={1.8} />
+                        )}
+                      </button>
+
+                      {/* Voice Call button (wired to live call in Phase 7) */}
+                      <button
+                        type="button"
+                        className={styles.pillIconBtn}
+                        onClick={() => {
+                          showToast(
+                            isSystemBn
+                              ? "ভয়েস কল Phase 7-এ যুক্ত হবে।"
+                              : "Voice call will be enabled in Phase 7.",
+                            "info"
+                          );
+                        }}
+                        aria-label={isSystemBn ? "ভয়েস কল" : "Voice call"}
+                        title={isSystemBn ? "ভয়েস কল" : "Voice call"}
+                      >
+                        <Phone size={16} strokeWidth={1.8} />
+                      </button>
+
+                      {/* Send / Stop button */}
+                      {isThinking || isTyping ? (
+                        <button
+                          type="button"
+                          className={styles.pillSendBtn}
+                          onClick={() => stopGeneration()}
+                          aria-label={isSystemBn ? "থামান" : "Stop"}
+                          title={isSystemBn ? "থামান" : "Stop"}
+                        >
+                          <Square size={13} fill="currentColor" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={styles.pillSendBtn}
+                          onClick={() => submit()}
+                          disabled={!input.trim() || isLimitExhausted}
+                          aria-label={isSystemBn ? "পাঠান" : "Send message"}
+                          title={isSystemBn ? "পাঠান" : "Send"}
+                        >
+                          <ArrowUp size={18} strokeWidth={2.2} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </GloryBeam>
             </div>
 
-            {/* Below it, centered 11.5px muted text only when chat is fresh/empty */}
-            {messages.length === 0 && (
-              <p className={styles.disclaimerText}>
-                {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
-              </p>
-            )}
+            {/* Privacy note (Section 7): messages and attached files go to Google's Gemini API */}
+            <p className={styles.disclaimerText}>
+              {isSystemBn
+                ? "বার্তা ও সংযুক্ত ফাইল প্রসেসিংয়ের জন্য Google-এর Gemini API-তে পাঠানো হয়।"
+                : "Messages and attached files are sent to Google's Gemini API for processing."}
+            </p>
           </div>
         </div>
 

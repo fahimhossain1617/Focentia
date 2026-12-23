@@ -634,12 +634,7 @@ export function convertIntentPayloadToActions(intent?: string, payload?: any, is
     }, isBn ? "নতুন নোট তৈরি করবেন?" : "Create this note?");
     if (act) actions.push(act);
   } else if (intent === "MY_DIARY" || intent === "DIARY_ENTRY") {
-    const act = buildActionRequest("create_diary_entry", {
-      title: payload.title || (isBn ? "আজকের ডায়েরি" : "Today's Diary Entry"),
-      content: payload.content || "",
-      mood: payload.mood || "reflective",
-      topicTitle: payload.topicTitle || "General"
-    }, isBn ? "ডায়েরি এন্ট্রি সেভ করবেন?" : "Save diary entry?");
+    const act = buildActionRequest("open_diary", {}, isBn ? "মাই ডায়েরি খুলুন" : "Open My Diary");
     if (act) actions.push(act);
   }
 
