@@ -8,10 +8,12 @@ import {
   Plus,
   ArrowUp,
   Mic,
+  MicOff,
   Image as ImageIcon,
   FileText,
   Link2,
   Phone,
+  PhoneOff,
   X,
   Calendar,
   CircleHelp,
@@ -48,6 +50,10 @@ import {
   preparePdfAttachment,
   resizeImageMax1600,
 } from "@/lib/ai/gloryAttachments";
+import {
+  GloryVoiceCallSession,
+  type GloryVoiceCallState,
+} from "@/lib/ai/gloryVoiceCall";
 import type { GloryAttachmentInput } from "@/types/glory";
 import GloryMarkdown from "../ui/GloryMarkdown";
 import ThoughtLine from "../ui/ThoughtLine";
@@ -100,6 +106,9 @@ export function AIAgentPage() {
   const [drivePromptOpen, setDrivePromptOpen] = useState(false);
   const [driveUrlInput, setDriveUrlInput] = useState("");
   const [driveLoading, setDriveLoading] = useState(false);
+  const [voiceCallState, setVoiceCallState] = useState<GloryVoiceCallState>("idle");
+  const [voiceCallMuted, setVoiceCallMuted] = useState(false);
+  const voiceCallRef = useRef<GloryVoiceCallSession | null>(null);
   const [attachments, setAttachments] = useState<
     Array<{
       id: string;
@@ -1174,6 +1183,73 @@ export function AIAgentPage() {
     await stopVoiceListening();
   };
 
+  useEffect(() => {
+    return () => {
+      if (voiceCallRef.current) {
+        void voiceCallRef.current.end("user_ended");
+      }
+    };
+  }, []);
+
+  const handleToggleVoiceCall = useCallback(async () => {
+    if (voiceCallRef.current && voiceCallState !== "idle" && voiceCallState !== "ended") {
+      await voiceCallRef.current.end("user_ended");
+      return;
+    }
+    if (!isOnline) {
+      showToast(
+        isSystemBn
+          ? "তুমি এখন অফলাইনে আছো। ভয়েস কল করতে ইন্টারনেট সংযোগ প্রয়োজন।"
+          : "You are currently offline. Voice call requires an internet connection.",
+        "info"
+      );
+      return;
+    }
+    if (isLimitExhausted || guestLimitExceeded) {
+      showToast(
+        isSystemBn ? "আজকের গ্লোরি লিমিট শেষ হয়েছে।" : "Today's Glory limit is reached.",
+        "info"
+      );
+      return;
+    }
+
+    const session = new GloryVoiceCallSession(isSystemBn ? "bn" : "en", {
+      onStateChange: (st, detail) => {
+        setVoiceCallState(st);
+        if (st === "connecting") setOrbState("thinking");
+        else if (st === "listening") setOrbState("listening");
+        else if (st === "speaking") setOrbState("composing");
+        else if (st === "muted") setOrbState("attentive");
+        else if (st === "error") {
+          setOrbState("error");
+          if (detail) showToast(detail, "info");
+        } else {
+          setOrbState("idle");
+        }
+      },
+      onEnded: (reason) => {
+        voiceCallRef.current = null;
+        setVoiceCallMuted(false);
+        setVoiceCallState("idle");
+        setOrbState("idle");
+        if (reason === "silence_timeout") {
+          showToast(
+            isSystemBn ? "৬০ সেকেন্ড নীরবতার কারণে ভয়েস কল শেষ হয়েছে।" : "Voice call ended after 60s of silence.",
+            "info"
+          );
+        } else if (reason === "backgrounded") {
+          showToast(
+            isSystemBn ? "অ্যাপ ব্যাকগ্রাউন্ডে যাওয়ায় ভয়েস কল শেষ হয়েছে।" : "Voice call ended because the app moved to background.",
+            "info"
+          );
+        }
+      },
+    });
+    voiceCallRef.current = session;
+    setVoiceCallMuted(false);
+    await session.start();
+  }, [voiceCallState, isOnline, isLimitExhausted, guestLimitExceeded, isSystemBn, showToast, setOrbState]);
+
   const handleCopyMessage = useCallback(async (text: string) => {
     if (!text) return;
     try {
@@ -1828,6 +1904,56 @@ export function AIAgentPage() {
               </div>
             )}
 
+            {/* Live Voice Call Bar (Phase 7) */}
+            {voiceCallState !== "idle" && voiceCallState !== "ended" && (
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span className="text-xs font-medium text-[var(--text)] truncate">
+                    {voiceCallState === "connecting"
+                      ? isSystemBn
+                        ? "ভয়েস কল যুক্ত হচ্ছে…"
+                        : "Connecting voice call…"
+                      : voiceCallState === "speaking"
+                      ? isSystemBn
+                        ? "গ্লোরি কথা বলছে…"
+                        : "Glory is speaking…"
+                      : voiceCallState === "muted"
+                      ? isSystemBn
+                        ? "মাইক মিউট করা আছে"
+                        : "Microphone muted"
+                      : isSystemBn
+                      ? "লাইভ ভয়েস কল চলছে — কথা বলো"
+                      : "Live voice call — listening"}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !voiceCallMuted;
+                      setVoiceCallMuted(next);
+                      voiceCallRef.current?.setMuted(next);
+                    }}
+                    className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--text)] inline-flex items-center gap-1"
+                    aria-label={voiceCallMuted ? (isSystemBn ? "আনমিউট" : "Unmute") : isSystemBn ? "মিউট" : "Mute"}
+                  >
+                    {voiceCallMuted ? <MicOff size={13} /> : <Mic size={13} />}
+                    <span>{voiceCallMuted ? (isSystemBn ? "আনমিউট" : "Unmute") : isSystemBn ? "মিউট" : "Mute"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void voiceCallRef.current?.end("user_ended")}
+                    className="px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1"
+                    aria-label={isSystemBn ? "কল শেষ করুন" : "End call"}
+                  >
+                    <PhoneOff size={13} />
+                    <span>{isSystemBn ? "শেষ" : "End"}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Composer Outer (holds + popover OUTSIDE GloryBeam's overflow:hidden wrapper so it never clips) */}
             <div className={styles.composerOuter} ref={plusMenuRef}>
               {plusMenuOpen && (
@@ -1987,22 +2113,20 @@ export function AIAgentPage() {
                         )}
                       </button>
 
-                      {/* Voice Call button (wired to live call in Phase 7) */}
+                      {/* Voice Call button (Phase 7 live call) */}
                       <button
                         type="button"
                         className={styles.pillIconBtn}
-                        onClick={() => {
-                          showToast(
-                            isSystemBn
-                              ? "ভয়েস কল Phase 7-এ যুক্ত হবে।"
-                              : "Voice call will be enabled in Phase 7.",
-                            "info"
-                          );
-                        }}
+                        onClick={() => void handleToggleVoiceCall()}
+                        disabled={isLimitExhausted}
                         aria-label={isSystemBn ? "ভয়েস কল" : "Voice call"}
                         title={isSystemBn ? "ভয়েস কল" : "Voice call"}
                       >
-                        <Phone size={16} strokeWidth={1.8} />
+                        {voiceCallState !== "idle" && voiceCallState !== "ended" ? (
+                          <PhoneOff size={16} strokeWidth={1.8} className="text-red-500" />
+                        ) : (
+                          <Phone size={16} strokeWidth={1.8} />
+                        )}
                       </button>
 
                       {/* Send / Stop button */}
@@ -2021,7 +2145,7 @@ export function AIAgentPage() {
                           type="button"
                           className={styles.pillSendBtn}
                           onClick={() => submit()}
-                          disabled={!input.trim() || isLimitExhausted}
+                          disabled={(!input.trim() && attachments.length === 0) || isLimitExhausted}
                           aria-label={isSystemBn ? "পাঠান" : "Send message"}
                           title={isSystemBn ? "পাঠান" : "Send"}
                         >

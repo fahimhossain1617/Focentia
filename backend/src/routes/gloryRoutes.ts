@@ -1,7 +1,9 @@
 import express from 'express';
-import { getGloryQuotaStatus, resolveGlorySubject } from '../services/gloryQuotaService';
+import { checkGloryRateLimit, getGloryQuotaStatus, resolveGlorySubject } from '../services/gloryQuotaService';
 import { saveGloryFeedback, type GloryVote } from '../services/gloryFeedbackService';
 import { streamGloryChat } from '../services/gloryChatService';
+import { fetchGoogleDriveAttachment, uploadGloryFileToGemini } from '../services/gloryAttachmentService';
+import { mintGloryVoiceToken } from '../services/gloryVoiceService';
 import type { GloryChatRequest } from '../types/glory';
 
 const router = express.Router();
@@ -113,6 +115,123 @@ router.post('/chat', async (req, res) => {
     if (!res.writableEnded) {
       res.end();
     }
+  }
+});
+
+router.post('/upload', express.raw({ type: '*/*', limit: '16mb' }), async (req, res) => {
+  const isEn = req.headers['x-app-lang'] === 'en';
+  try {
+    const subject = await resolveGlorySubject({
+      authHeader: req.headers.authorization ? String(req.headers.authorization) : undefined,
+      guestIdHeader: req.headers['x-guest-id'] ? String(req.headers['x-guest-id']) : undefined,
+      clientIp: extractClientIp(req),
+    });
+
+    const rate = await checkGloryRateLimit(subject.subjectKey);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: isEn ? 'Too many uploads. Please wait a moment.' : 'খুব দ্রুত চেষ্টা করছো, একটু পরে আবার দাও।',
+      });
+    }
+
+    const bodyBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (bodyBuf.byteLength === 0) {
+      return res.status(400).json({ error: isEn ? 'Empty upload payload.' : 'কোনো ফাইল পাওয়া যায়নি।' });
+    }
+
+    const request = new Request('http://localhost/api/glory/upload', {
+      method: 'POST',
+      headers: req.headers as Record<string, string>,
+      body: new Uint8Array(bodyBuf),
+    });
+    const formData = await request.formData();
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      return res.status(400).json({ error: isEn ? 'Missing file in form data.' : 'কোনো ফাইল পাওয়া যায়নি।' });
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await uploadGloryFileToGemini({
+      bytes,
+      mimeType: file.type || 'application/pdf',
+      displayName: file.name,
+    });
+
+    return res.status(200).json({
+      fileUri: result.fileUri,
+      mimeType: result.mimeType,
+      name: file.name,
+      sizeBytes: file.size,
+    });
+  } catch (err: any) {
+    const code = err instanceof Error ? err.message : 'UPLOAD_FAILED';
+    const status = code === 'BAD_FILE_SIZE' ? 413 : code === 'BAD_FILE_TYPE' ? 415 : 500;
+    return res.status(status).json({ error: code, code });
+  }
+});
+
+router.post('/drive-fetch', async (req, res) => {
+  const isEn = req.headers['x-app-lang'] === 'en';
+  try {
+    const subject = await resolveGlorySubject({
+      authHeader: req.headers.authorization ? String(req.headers.authorization) : undefined,
+      guestIdHeader: req.headers['x-guest-id'] ? String(req.headers['x-guest-id']) : undefined,
+      clientIp: extractClientIp(req),
+    });
+
+    const rate = await checkGloryRateLimit(subject.subjectKey);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        error: isEn ? 'Too many requests. Please wait a moment.' : 'খুব দ্রুত চেষ্টা করছো, একটু পরে আবার দাও।',
+      });
+    }
+
+    const url = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+    if (!url) {
+      return res.status(400).json({ error: isEn ? 'Missing Drive URL.' : 'Google Drive লিংক দাও।' });
+    }
+
+    const attachment = await fetchGoogleDriveAttachment(url);
+    return res.status(200).json(attachment);
+  } catch (err: any) {
+    const code = err instanceof Error ? err.message : 'DRIVE_FETCH_FAILED';
+    const status =
+      code === 'PRIVATE_DRIVE_FILE'
+        ? 403
+        : code === 'BAD_FILE_SIZE'
+        ? 413
+        : code === 'BAD_FILE_TYPE'
+        ? 415
+        : code === 'INVALID_DRIVE_LINK' || code === 'FOLDER_NOT_SUPPORTED' || code.startsWith('BLOCKED_')
+        ? 400
+        : 502;
+    return res.status(status).json({ error: code, code });
+  }
+});
+
+router.post('/voice-token', async (req, res) => {
+  try {
+    const subject = await resolveGlorySubject({
+      authHeader: req.headers.authorization ? String(req.headers.authorization) : undefined,
+      guestIdHeader: req.headers['x-guest-id'] ? String(req.headers['x-guest-id']) : undefined,
+      clientIp: extractClientIp(req),
+    });
+
+    const result = await mintGloryVoiceToken(subject);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(result);
+  } catch (err: any) {
+    const code = err instanceof Error ? err.message : 'EPHEMERAL_TOKEN_FAILED';
+    const status =
+      code === 'RATE_LIMITED' ||
+      code === 'QUOTA_EXHAUSTED' ||
+      code === 'VOICE_SESSION_LIMIT_REACHED' ||
+      code === 'VOICE_IP_LIMIT_REACHED'
+        ? 429
+        : code.startsWith('NO_KEY')
+        ? 503
+        : 500;
+    return res.status(status).json({ error: code, code });
   }
 });
 
