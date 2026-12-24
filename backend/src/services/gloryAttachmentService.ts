@@ -50,11 +50,22 @@ export async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
+export async function countPdfPages(bytes: Uint8Array): Promise<number> {
+  try {
+    const raw = Buffer.from(bytes).toString('latin1');
+    const matches = raw.match(/\/Type\s*\/Page\b(?!s)/g);
+    return matches && matches.length > 0 ? matches.length : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export async function uploadGloryFileToGemini(params: {
   bytes: Uint8Array;
   mimeType: string;
   displayName?: string;
-}): Promise<{ fileUri: string; mimeType: string }> {
+  maxPdfPages?: number;
+}): Promise<{ fileUri: string; mimeType: string; pageCount?: number }> {
   const apiKey = getGloryApiKey();
   if (!apiKey) throw new Error('NO_KEY:GLORY_GEMINI_API_KEY');
   if (params.bytes.byteLength === 0 || params.bytes.byteLength > MAX_FILE_BYTES) {
@@ -62,6 +73,14 @@ export async function uploadGloryFileToGemini(params: {
   }
   const allowed = /^(image\/(jpeg|jpg|png|webp)|application\/pdf)$/i.test(params.mimeType);
   if (!allowed) throw new Error('BAD_FILE_TYPE');
+
+  let pageCount: number | undefined;
+  if (/^application\/pdf$/i.test(params.mimeType)) {
+    pageCount = await countPdfPages(params.bytes);
+    if (params.maxPdfPages && params.maxPdfPages > 0 && pageCount > params.maxPdfPages) {
+      throw new Error(`PDF_PAGE_LIMIT:${pageCount}:${params.maxPdfPages}`);
+    }
+  }
 
   const ai = new GoogleGenAI({ apiKey });
   const copy = new Uint8Array(params.bytes.byteLength);
@@ -79,6 +98,7 @@ export async function uploadGloryFileToGemini(params: {
   return {
     fileUri: uploaded.uri,
     mimeType: uploaded.mimeType || params.mimeType,
+    ...(pageCount !== undefined ? { pageCount } : {}),
   };
 }
 

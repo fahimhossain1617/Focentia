@@ -40,12 +40,38 @@ serve(async (req: Request) => {
     const supabaseServiceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY') || '';
     const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
 
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+    const cronSecret = Deno.env.get('CRON_SECRET') || '';
+    const isInternalService =
+      (Boolean(supabaseServiceRoleKey) && token === supabaseServiceRoleKey) ||
+      (Boolean(cronSecret) && token === cronSecret);
+
+    let verifiedUserId: string | null = null;
+    if (!isInternalService) {
+      if (!token) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: { user }, error: authErr } = await supabase.auth.getUser(token);
+      if (authErr || !user) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      verifiedUserId = user.id;
+    }
+
     const body = await req.json();
     const { userId, payload } = body;
+    const targetUserId = isInternalService ? userId : verifiedUserId;
 
-    if (!userId || !payload) {
-      return new Response(JSON.stringify({ error: 'Missing userId or payload' }), {
-        status: 400,
+    if (!targetUserId || !payload || (verifiedUserId && userId && userId !== verifiedUserId)) {
+      return new Response(JSON.stringify({ error: 'Missing or unauthorized userId/payload' }), {
+        status: isInternalService ? 400 : 403,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
@@ -54,7 +80,7 @@ serve(async (req: Request) => {
     const { data: subscriptions, error: dbError } = await supabase
       .from('push_subscriptions')
       .select('id, endpoint, p256dh, auth')
-      .eq('user_id', userId);
+      .eq('user_id', targetUserId);
 
     if (dbError) {
       return new Response(JSON.stringify({ error: dbError.message }), {

@@ -84,6 +84,8 @@ export function clearExecutedToolIdsForTest(): void {
   }
 }
 
+export const clearExecutedToolIdsCache = clearExecutedToolIdsForTest;
+
 /**
  * Resolves a date input (YYYY-MM-DD, "today", "tomorrow", or bare day number like "12th" / "১২")
  * relative to deviceToday (never guessed by the model).
@@ -164,6 +166,9 @@ export function toolCallNeedsConfirmation(call: GloryToolCallInput): boolean {
   if (name === 'notes_save' && args?.operation === 'overwrite') {
     return true;
   }
+  if (name === 'notes_organize_tree') {
+    return true;
+  }
   if (name === 'learning_create_roadmap' && args?.replace) {
     return true;
   }
@@ -235,15 +240,20 @@ export function buildActionCardFromToolCall(
 
   if (name === 'planner_add_tasks') {
     const rawTasks = Array.isArray(args?.tasks) ? args.tasks : [];
-    const normalizedTasks = rawTasks.map((t: any, idx: number) => ({
-      id: `item_${idx}`,
-      title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
-      targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
-      time: typeof t?.time === 'string' && t.time ? t.time : '10:00',
-      estimatedMinutes: Number(t?.estimatedMinutes) || 30,
-      priority: ['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium',
-      category: String(t?.category || 'Study'),
-    }));
+    const normalizedTasks = rawTasks.map((t: any, idx: number) => {
+      const startTime = typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : undefined;
+      const endTime = typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : undefined;
+      return {
+        id: `item_${idx}`,
+        title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
+        targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
+        ...(startTime ? { time: startTime } : {}),
+        ...(endTime ? { endTime } : {}),
+        estimatedMinutes: Number(t?.estimatedMinutes) || 30,
+        priority: ['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium',
+        category: String(t?.category || 'Study'),
+      };
+    });
     return {
       id,
       type: 'create_tasks',
@@ -302,7 +312,92 @@ export function buildActionCardFromToolCall(
     };
   }
 
+  if (name === 'notes_organize_tree') {
+    const rawFolders = Array.isArray(args?.folders) ? args.folders : [];
+    const previewItems: Array<{ id: string; title: string; category: string }> = [];
+    let totalNotes = 0;
+    for (let fi = 0; fi < rawFolders.length; fi++) {
+      const folder = rawFolders[fi];
+      const folderName = String(folder?.name || 'AI Organized').trim();
+      const notes = Array.isArray(folder?.notes) ? folder.notes : [];
+      for (let ni = 0; ni < notes.length; ni++) {
+        const note = notes[ni];
+        totalNotes++;
+        const blocksCount = Array.isArray(note?.blocks) ? note.blocks.length : 0;
+        previewItems.push({
+          id: `tree_${fi}_${ni}`,
+          title: `[${folderName}] ${String(note?.title || 'Note')} (${blocksCount})`,
+          category: folderName,
+        });
+      }
+    }
+    return {
+      id,
+      type: 'create_notes_tree',
+      title: isBn
+        ? `${rawFolders.length}টি ফোল্ডারে ${totalNotes}টি নোট সংরক্ষণ করবেন?`
+        : `Save ${totalNotes} notes across ${rawFolders.length} folder(s)?`,
+      parameters: { folders: rawFolders, toolCallId: id },
+      items: previewItems as any,
+      confirmationRequired: true,
+      navigationRoute: 'tasks',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
   return null;
+}
+
+export function executeNotesOrganizeTree(
+  rawFolders: any[],
+  repos: Pick<GloryRepositories, 'state' | 'addNote' | 'deleteNote'>,
+  toolCallId: string,
+  isBn: boolean
+): { createdIds: number[]; undoRecord: GloryUndoRecord } {
+  const createdIds: number[] = [];
+  const folders = Array.isArray(rawFolders) ? rawFolders : [];
+  for (const folder of folders) {
+    const category = findMatchingNoteCategory(repos.state.notes || [], folder?.name);
+    const notes = Array.isArray(folder?.notes) ? folder.notes : [];
+    for (const note of notes) {
+      const title = String(note?.title || (isBn ? 'সংরক্ষিত নোট' : 'Saved Note')).trim();
+      const rawBlocks = Array.isArray(note?.blocks) ? note.blocks : [];
+      const blocks: NoteBlock[] = rawBlocks.map((b: any, idx: number) => ({
+        id: `blk_${Date.now()}_${createdIds.length}_${idx}`,
+        type:
+          b?.type === 'heading'
+            ? 'h2'
+            : b?.type === 'checklist'
+            ? 'todo'
+            : b?.type === 'code'
+            ? 'code'
+            : b?.type === 'math'
+            ? 'math'
+            : 'paragraph',
+        content: String(b?.content || ''),
+        checked: b?.type === 'checklist' ? false : undefined,
+      }));
+      const created = repos.addNote({
+        title,
+        category,
+        blocks: blocks.length > 0 ? blocks : [{ id: `blk_${Date.now()}_${createdIds.length}`, type: 'paragraph', content: '' }],
+      });
+      createdIds.push(created.id);
+    }
+  }
+  markToolIdExecuted(toolCallId);
+  return {
+    createdIds,
+    undoRecord: {
+      id: toolCallId,
+      labelEn: `Saved ${createdIds.length} organized note(s)`,
+      labelBn: `${createdIds.length}টি সাজানো নোট সেভ হয়েছে`,
+      undo: () => {
+        createdIds.forEach((nid) => repos.deleteNote(nid));
+      },
+    },
+  };
 }
 
 export function executeGloryToolCall(
@@ -322,11 +417,14 @@ export function executeGloryToolCall(
   // Read-only tools (never mutate, never tracked as duplicate writes)
   if (name === 'planner_list_tasks') {
     const dateFilter = args?.date ? resolveTargetDate(args.date, deviceToday) : null;
+    const monthFilter = typeof args?.month === 'string' && /^\d{4}-\d{2}$/.test(args.month.trim()) ? args.month.trim() : null;
     const statusFilter = typeof args?.status === 'string' ? args.status : null;
     const tasks = (repos.state.tasks || [])
       .filter((t) => (!dateFilter || (t.targetDate || t.date) === dateFilter))
+      .filter((t) => (!monthFilter || String(t.targetDate || t.date || '').startsWith(monthFilter)))
       .filter((t) => (!statusFilter || t.status === statusFilter))
-      .slice(0, 30)
+      .sort((a, b) => String(a.targetDate || a.date || '').localeCompare(String(b.targetDate || b.date || '')))
+      .slice(0, monthFilter || !dateFilter ? 100 : 30)
       .map((t) => ({
         id: t.id,
         title: t.title || t.name,
@@ -339,11 +437,20 @@ export function executeGloryToolCall(
   }
 
   if (name === 'timelog_list_subjects') {
-    const folders = (repos.state.learningFolders || []).map((f) => ({
-      id: f.id,
-      name: f.name,
-    }));
-    return { executed: true, result: { subjects: folders } };
+    const logs = repos.state.learningLogs || [];
+    const folders = (repos.state.learningFolders || []).map((f: any) => {
+      const folderLogs = logs.filter((l: any) => l.folderId === f.id);
+      const loggedMinutes = folderLogs.reduce((sum: number, l: any) => sum + (l.durationMinutes || (l.watchMinutes || 0) + (l.practiceMinutes || 0) || 0), 0);
+      return {
+        id: f.id,
+        name: f.name,
+        targetHours: f.targetHours || 0,
+        loggedMinutes,
+        importantTopics: f.importantTopics || undefined,
+        weakTopics: f.weakTopics || undefined,
+      };
+    });
+    return { executed: true, result: { subjects: folders, count: folders.length } };
   }
 
   if (name === 'notes_search') {
@@ -384,7 +491,8 @@ export function executeGloryToolCall(
       const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
       const taskDate = resolveTargetDate(t?.targetDate || t?.date, deviceToday);
       const title = String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim();
-      const time = typeof t?.time === 'string' && t.time ? t.time : '10:00';
+      const time = typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : '';
+      const endTime = typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : '';
       const mins = Number(t?.estimatedMinutes) || 30;
       repos.addTask({
         id: taskId,
@@ -396,6 +504,7 @@ export function executeGloryToolCall(
         targetDate: taskDate,
         date: taskDate,
         time,
+        endTime,
         category: String(t?.category || 'Study'),
         status: 'not_started',
         tier: 'now',
@@ -403,7 +512,7 @@ export function executeGloryToolCall(
       repos.addTimeBlock({
         date: taskDate,
         startTime: time,
-        endTime: time,
+        endTime,
         label: title,
         category: String(t?.category || 'Study'),
         isBreak: false,

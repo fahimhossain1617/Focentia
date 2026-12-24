@@ -2,6 +2,7 @@ package com.focentia.app.notch
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.focentia.app.NativeOwnerScope
 import com.focentia.app.FocentiaBlockerService
 import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
@@ -50,10 +51,11 @@ class NotchStore @JvmOverloads constructor(
     private val cipher: NotchCipher = AndroidKeystoreNotchCipher(),
 ) {
     private val appContext = context.applicationContext
-    private val prefs: SharedPreferences = appContext.getSharedPreferences(
-        PREFS_NAME,
-        Context.MODE_PRIVATE
-    )
+    private val prefs: SharedPreferences
+        get() = appContext.getSharedPreferences(
+            NativeOwnerScope.prefsNameForOwner(PREFS_NAME, NativeOwnerScope.getActiveOwnerId(appContext)),
+            Context.MODE_PRIVATE
+        )
     private val blockerStore by lazy { BlockerStore(appContext) }
 
     @Synchronized
@@ -286,11 +288,16 @@ class NotchStore @JvmOverloads constructor(
     fun clearUserScopedData() {
         val idle = NotchFocusState(mode = NotchFocusState.MODE_IDLE, updatedAtWallMs = System.currentTimeMillis())
         prefs.edit()
+            .remove(KEY_CONFIG_JSON)
             .remove(KEY_TASKS_ENC)
             .remove(KEY_TASKS_DATE)
             .remove(KEY_HISTORY_ENC)
             .remove(KEY_HISTORY_DATE)
             .remove(KEY_ACTIONS_ENC)
+            .remove(KEY_WEATHER_JSON)
+            .remove(KEY_GREETING_STATE_JSON)
+            .remove(KEY_SIDE_TEXT_STATE_JSON)
+            .remove(KEY_PENDING_ROUTE)
             .remove(KEY_LAST_COMPLETION_CELEBRATION_MS)
             .remove(KEY_LAST_DONE_SESSION_KEY)
             .putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(idle).toString())

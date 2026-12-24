@@ -1,3 +1,4 @@
+import { PDFDocument } from 'pdf-lib';
 import { resolveApiUrl } from '@/lib/backendUrl';
 import { supabase } from '@/lib/supabaseClient';
 import type { GloryAttachmentInput } from '@/types/glory';
@@ -19,6 +20,7 @@ async function buildUploadHeaders(lang: 'bn' | 'en', guestId?: string): Promise<
 
 const MAX_IMAGE_DIM = 1600;
 const INLINE_THRESHOLD_BYTES = 3 * 1024 * 1024; // 3 MB
+const MAX_VERCEL_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB Vercel serverless safe body ceiling
 const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB
 
 const uploadedFileUriCache = new Map<
@@ -110,7 +112,7 @@ export async function resizeImageMax1600(
 
 export async function preparePdfAttachment(
   file: File,
-  options?: { lang?: 'bn' | 'en'; guestId?: string }
+  options?: { lang?: 'bn' | 'en'; guestId?: string; maxPdfPages?: number }
 ): Promise<GloryAttachmentInput> {
   const lang = options?.lang || 'bn';
   if (file.type && file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
@@ -125,20 +127,33 @@ export async function preparePdfAttachment(
         : 'PDF ফাইলের সাইজ ১ বাইট থেকে ১৫ MB-এর মধ্যে হতে হবে।'
     );
   }
-
-  // Small PDFs (<= 3 MB): send inline base64 directly.
-  if (file.size <= INLINE_THRESHOLD_BYTES) {
-    const buffer = await file.arrayBuffer();
-    return {
-      kind: 'pdf',
-      mimeType: 'application/pdf',
-      name: file.name,
-      inlineBase64: arrayBufferToBase64(buffer),
-      sizeBytes: file.size,
-    };
+  if (file.size > MAX_VERCEL_UPLOAD_BYTES) {
+    throw new Error(
+      lang === 'en'
+        ? 'PDFs larger than 4 MB cannot be uploaded directly. Please use a PDF under 4 MB or share a Google Drive link.'
+        : 'ওয়েব/অ্যাপ আপলোডে ৪ MB-এর বেশি PDF সরাসরি পাঠানো যায় না। অনুগ্রহ করে ৪ MB-এর ছোট PDF দাও অথবা Google Drive লিংক শেয়ার করো।'
+    );
   }
 
-  // Larger PDFs (> 3 MB): reuse cached Gemini Files API URI if still valid.
+  // Count PDF pages on-device before uploading
+  let pageCount = 1;
+  try {
+    const buffer = await file.arrayBuffer();
+    const doc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    pageCount = Math.max(1, doc.getPageCount());
+  } catch {
+    // Let server count if client pdf-lib cannot parse
+  }
+
+  if (options?.maxPdfPages && options.maxPdfPages > 0 && pageCount > options.maxPdfPages) {
+    throw new Error(
+      lang === 'en'
+        ? `Guests can upload PDFs up to ${options.maxPdfPages} pages (this file has ${pageCount} pages). Log in for unlimited pages.`
+        : `গেস্ট হিসেবে সর্বোচ্চ ${options.maxPdfPages} পৃষ্ঠার PDF দেওয়া যায় (তোমার ফাইলে ${pageCount} পৃষ্ঠা আছে)। আরও বড় PDF-এর জন্য লগইন করো।`
+    );
+  }
+
+  // Reuse cached Gemini Files API URI if still valid (47h TTL)
   const fp = getFileFingerprint(file);
   const cached = uploadedFileUriCache.get(fp);
   if (cached && cached.expiresAt > Date.now()) {
@@ -147,6 +162,8 @@ export async function preparePdfAttachment(
       mimeType: cached.mimeType,
       name: file.name,
       fileUri: cached.fileUri,
+      expiresAt: cached.expiresAt,
+      pageCount,
       sizeBytes: file.size,
     };
   }
@@ -166,14 +183,15 @@ export async function preparePdfAttachment(
   if (!res.ok || !payload?.fileUri) {
     throw new Error(
       payload?.error ||
-        (lang === 'en' ? 'Failed to upload large PDF.' : 'বড় PDF আপলোড করা যায়নি।')
+        (lang === 'en' ? 'Failed to upload PDF.' : 'PDF আপলোড করা যায়নি।')
     );
   }
 
+  const expiresAt = Date.now() + 47 * 60 * 60 * 1000;
   uploadedFileUriCache.set(fp, {
     fileUri: payload.fileUri,
     mimeType: payload.mimeType || 'application/pdf',
-    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+    expiresAt,
   });
 
   return {
@@ -181,6 +199,8 @@ export async function preparePdfAttachment(
     mimeType: payload.mimeType || 'application/pdf',
     name: file.name,
     fileUri: payload.fileUri,
+    expiresAt,
+    pageCount: typeof payload.pageCount === 'number' ? payload.pageCount : pageCount,
     sizeBytes: file.size,
   };
 }

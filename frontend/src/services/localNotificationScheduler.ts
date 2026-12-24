@@ -722,6 +722,51 @@ class LocalNotificationScheduler {
       this.checkDueReminders();
     }, 10000);
   }
+
+  /**
+   * Cancels all pending scheduled reminders & clears local reminder stores (logout / account switch).
+   */
+  public async clearAllScheduledReminders(): Promise<void> {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+    this.activeReminders = [];
+
+    if (typeof localStorage !== "undefined") {
+      try {
+        localStorage.removeItem(LOCAL_REMINDERS_DB_KEY);
+      } catch {}
+    }
+
+    if (typeof window !== "undefined" && typeof indexedDB !== "undefined") {
+      try {
+        const req = indexedDB.open("focentia_reminders_db", 1);
+        req.onsuccess = (e: any) => {
+          try {
+            const db = e.target.result;
+            if (db.objectStoreNames.contains("reminders")) {
+              const tx = db.transaction("reminders", "readwrite");
+              tx.objectStore("reminders").clear();
+            }
+          } catch {}
+        };
+      } catch {}
+    }
+
+    try {
+      const cap = typeof window !== "undefined" ? (window as any).Capacitor : null;
+      const localNotifications = cap?.Plugins?.LocalNotifications;
+      if (localNotifications?.getPending && localNotifications?.cancel) {
+        const pending = await localNotifications.getPending();
+        if (pending?.notifications?.length > 0) {
+          await localNotifications.cancel({
+            notifications: pending.notifications.map((n: any) => ({ id: n.id })),
+          });
+        }
+      }
+    } catch {}
+  }
 }
 
 export const localNotificationScheduler = new LocalNotificationScheduler();

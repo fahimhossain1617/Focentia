@@ -1,26 +1,21 @@
 import { resolveApiUrl } from '@/lib/backendUrl';
 import { supabase } from '@/lib/supabaseClient';
 import { localDb } from '@/services/localDbService';
+import { getOrCreateGuestId, resolveOwnerId } from '@/lib/guestId';
 import type { GloryChatRequest, GloryEvent } from '@/types/glory';
 import type { MessageVote } from '@/components/ui/MessageActionBar';
 
 export interface GloryQuotaClientStatus {
   limitLeftPercent: number;
   isExhausted: boolean;
+  isUnlimited?: boolean;
+  maxPdfPages?: number;
   quotaDate: string;
   resetAtIso: string;
   isGuest: boolean;
 }
 
-function getOrCreateGuestId(): string {
-  if (typeof window === 'undefined') return 'guest_ssr';
-  let gid = localStorage.getItem('focusforge_guest_id');
-  if (!gid) {
-    gid = `guest_${crypto.randomUUID().slice(0, 12)}`;
-    localStorage.setItem('focusforge_guest_id', gid);
-  }
-  return gid;
-}
+// Uses shared getOrCreateGuestId from @/lib/guestId
 
 async function getAuthHeaders(lang: 'bn' | 'en'): Promise<Record<string, string>> {
   let token = '';
@@ -128,7 +123,7 @@ export async function streamGloryChatClient(
 export async function loadGloryVotesFromDexie(
   userId?: string | null
 ): Promise<Record<string, MessageVote>> {
-  const effectiveUser = userId?.trim() || 'guest';
+  const effectiveUser = resolveOwnerId(userId);
   try {
     const rows = await localDb.getAllForUser<any>('ai_memory', effectiveUser, false);
     const map: Record<string, MessageVote> = {};
@@ -149,7 +144,7 @@ export async function saveGloryVote(params: {
   userId?: string | null;
   lang?: 'bn' | 'en';
 }): Promise<void> {
-  const effectiveUser = params.userId?.trim() || 'guest';
+  const effectiveUser = resolveOwnerId(params.userId);
   const recordId = `glory_vote_${params.messageId}`;
 
   // 1. Save locally in Dexie (keyed by message ID)

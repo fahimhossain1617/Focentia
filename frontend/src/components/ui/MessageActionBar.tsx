@@ -10,6 +10,7 @@ export default function MessageActionBar({
   onCopy,
   onRetry,
   limitLeftPercent,
+  showLimitLeft = true,
   lang = 'en',
 }: {
   vote: MessageVote;
@@ -17,6 +18,7 @@ export default function MessageActionBar({
   onCopy: () => void;
   onRetry: () => void;
   limitLeftPercent: number;
+  showLimitLeft?: boolean;
   lang?: 'en' | 'bn';
 }) {
   const safePercent = Math.max(0, Math.min(100, Math.round(limitLeftPercent)));
@@ -59,9 +61,11 @@ export default function MessageActionBar({
       >
         <ThumbsDown size={14} fill={vote === 'down' ? 'currentColor' : 'none'} />
       </button>
-      <span style={{ marginLeft: 8, fontSize: 10.5, color: 'var(--text-muted)', opacity: 0.85 }}>
-        {label}
-      </span>
+      {showLimitLeft && (
+        <span style={{ marginLeft: 8, fontSize: 10.5, color: 'var(--text-muted)', opacity: 0.85 }}>
+          {label}
+        </span>
+      )}
     </div>
   );
 }

@@ -49,12 +49,20 @@ function mapVoiceError(code: string, isEn: boolean): { status: number; message: 
         status: 429,
         message: isEn ? 'Daily Glory limit reached.' : 'আজকের গ্লোরি লিমিট শেষ হয়ে গেছে।',
       };
+    case 'VOICE_SESSION_ACTIVE':
+      return {
+        status: 409,
+        message: isEn
+          ? 'A voice call is already active on your account.'
+          : 'তোমার অ্যাকাউন্টে ইতিমধ্যে একটি ভয়েস কল চালু আছে।',
+      };
+    case 'VOICE_LIMIT_REACHED':
     case 'VOICE_SESSION_LIMIT_REACHED':
       return {
         status: 429,
         message: isEn
-          ? 'Daily voice call limit reached. You can still use text chat.'
-          : 'আজকের ভয়েস কলের সীমা শেষ হয়েছে। টেক্সট চ্যাটে কথা বলতে পারো।',
+          ? 'Daily voice limit reached. You can still use text chat.'
+          : 'আজকের ভয়েস ব্যবহারের সীমা শেষ হয়েছে। টেক্সট চ্যাটে কথা বলতে পারো।',
       };
     case 'VOICE_IP_LIMIT_REACHED':
       return {

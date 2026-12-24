@@ -3,25 +3,86 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
+import { Calendar, Clock, ListPlus, PenLine, Shield } from 'lucide-react';
+import LatticeLoader from './LatticeLoader';
 import './ThoughtLine.css';
+
+const THINKING_GLYPH_POOL = ['sparkle', 'orbit', 'ripple', 'spiral', 'snake', 'arrow'];
 
 const fmt = (ds) =>
   ds < 600
     ? `${(ds / 10).toFixed(1)}s`
     : `${Math.floor(ds / 600)}m ${((ds % 600) / 10).toFixed(1)}s`;
 
+function renderGlyph(kind) {
+  switch (kind) {
+    case 'reading':
+      return <Calendar size={14} strokeWidth={2} />;
+    case 'adding':
+      return <ListPlus size={14} strokeWidth={2} />;
+    case 'notes':
+      return <PenLine size={14} strokeWidth={2} />;
+    case 'blocker':
+      return <Shield size={14} strokeWidth={2} />;
+    case 'timer':
+      return <Clock size={14} strokeWidth={2} />;
+    case 'thinking':
+    default:
+      return <HugeiconsIcon icon={SparklesIcon} size={14} strokeWidth={2} />;
+  }
+}
+
 export default function ThoughtLine({
   label = 'Thinking…',
   doneLabel = 'Thought for',
   steps = /** @type {string[]} */ ([]),
   working = true,
+  kind = 'thinking',
   collapsible = true,
   collapseOnSettle = true,
   showTimer = true,
 }) {
   const [open, setOpen] = useState(true);
+  const [glyphMode, setGlyphMode] = useState('sparkle');
+  const [glyphFading, setGlyphFading] = useState(false);
+  const [paused, setPaused] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
   const timerRef = useRef(null);
   const hasTrace = steps.length > 0;
+
+  useEffect(() => {
+    const onVis = () => setPaused(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
+  useEffect(() => {
+    if (!working || kind !== 'thinking') {
+      setGlyphMode('sparkle');
+      setGlyphFading(false);
+      return undefined;
+    }
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
+    let fadeTimer = null;
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      setGlyphFading(true);
+      fadeTimer = setTimeout(() => {
+        setGlyphMode((prev) => {
+          const others = THINKING_GLYPH_POOL.filter((item) => item !== prev);
+          return others[Math.floor(Math.random() * others.length)];
+        });
+        setGlyphFading(false);
+      }, 180);
+    }, 2400);
+    return () => {
+      clearInterval(id);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
+  }, [working, kind]);
 
   useEffect(() => {
     if (working || !collapsible) setOpen(true);
@@ -44,6 +105,7 @@ export default function ThoughtLine({
     <div
       className="thought-line"
       data-working={working ? '' : undefined}
+      data-paused={paused ? '' : undefined}
       data-open={open && hasTrace ? '' : undefined}
     >
       <button
@@ -51,8 +113,23 @@ export default function ThoughtLine({
         className="thought-line__head"
         onClick={() => hasTrace && collapsible && setOpen((v) => !v)}
       >
-        <span className="thought-line__glyph">
-          <HugeiconsIcon icon={SparklesIcon} size={14} strokeWidth={2} />
+        <span
+          className="thought-line__glyph"
+          data-kind={kind === 'thinking' && glyphMode !== 'sparkle' ? 'lattice' : kind}
+          data-fading={glyphFading ? '' : undefined}
+        >
+          {kind === 'thinking' && glyphMode !== 'sparkle' ? (
+            <LatticeLoader
+              iconOnly
+              pattern={glyphMode}
+              autoShuffle={false}
+              showTimer={false}
+              cellSize={4}
+              gap={1}
+            />
+          ) : (
+            renderGlyph(kind)
+          )}
         </span>
         <span className={working ? 'thought-line__shimmer' : 'thought-line__done'}>
           {working ? label : doneLabel}

@@ -123,7 +123,15 @@ async function extractAuth(request: NextRequest) {
   const authHeader = request.headers.get('authorization') || '';
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
   const guestHeader = request.headers.get('x-guest-id');
-  const guestId = guestHeader && guestHeader !== 'guest' ? guestHeader : (clientIp || 'guest');
+  const hasValidGuestHeader = Boolean(
+    guestHeader &&
+      guestHeader !== 'guest' &&
+      guestHeader !== 'anonymous' &&
+      guestHeader !== 'guest_ssr_ephemeral'
+  );
+  // Keep rate-limit & AI quota key stable per IP when x-guest-id is missing/invalid
+  // so guests cannot bypass limits, while never storing user data under clientIp.
+  const guestId = hasValidGuestHeader ? guestHeader! : `ip_${clientIp}`;
 
   let userId: string | null = null;
   let isGuest = true;
@@ -365,11 +373,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   if (pathStr === 'notifications/cron') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = request.headers.get('authorization');
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      const isVercelCron = request.headers.get('x-vercel-cron') === '1';
-      if (!isVercelCron && (!userId || isGuest)) {
-        return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
-      }
+    const isValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+    const isVercelCron = request.headers.get('x-vercel-cron') === '1' && Boolean(process.env.VERCEL);
+    if (!isValidCronSecret && !isVercelCron) {
+      return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
     try {
       const cycleResult = await runNotificationSchedulerCycle();
@@ -1471,26 +1478,24 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
   // 4. Push Subscriptions: POST /api/notifications/subscribe & unsubscribe
   if (pathStr === 'notifications/subscribe') {
-    const targetUserId = userId || (body.userId && body.userId !== 'guest' ? body.userId : null) || request.headers.get('x-user-id');
-    if (!targetUserId || targetUserId === 'guest') {
+    if (!userId || isGuest) {
       return NextResponse.json({ success: false, guest: true, error: 'Authentication required to save push subscription' }, { status: 401 });
     }
     try {
       const userAgent = request.headers.get('user-agent') || '';
-      await dbSavePushSubscription(targetUserId, body.subscription, userAgent);
-      return NextResponse.json({ success: true, saved: true, userId: targetUserId, endpoint: body.subscription?.endpoint });
+      await dbSavePushSubscription(userId, body.subscription, userAgent);
+      return NextResponse.json({ success: true, saved: true, userId, endpoint: body.subscription?.endpoint });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Subscription failed' }, { status: 500 });
     }
   }
 
   if (pathStr === 'notifications/unsubscribe') {
-    const targetUserId = userId || request.headers.get('x-user-id');
-    if (!targetUserId || targetUserId === 'guest') {
+    if (!userId || isGuest) {
       return NextResponse.json({ success: true });
     }
     try {
-      await dbRemovePushSubscription(targetUserId, body.endpoint);
+      await dbRemovePushSubscription(userId, body.endpoint);
       return NextResponse.json({ success: true });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Unsubscribe failed' }, { status: 500 });
@@ -1527,13 +1532,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
   // 4.3. Trigger Web Push Notification: POST /api/notifications/send-push
   if (pathStr === 'notifications/send-push') {
-    const targetUserId = userId || (body.userId && body.userId !== 'guest' ? body.userId : null) || request.headers.get('x-user-id');
-    if (!targetUserId || targetUserId === 'guest') {
+    if (!userId || isGuest) {
       return NextResponse.json({ success: true, guest: true, sentCount: 0 });
     }
     try {
       const pushPayload = body.payload || body;
-      const pushResult = await sendWebPushToUser(targetUserId, pushPayload);
+      const pushResult = await sendWebPushToUser(userId, pushPayload);
       return NextResponse.json({ success: true, ...pushResult });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Failed to dispatch push notification' }, { status: 500 });
@@ -1542,13 +1546,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
   // 4.3.1. Scheduled Reminders Sync: POST /api/notifications/reminders/sync or /api/reminders/sync
   if (pathStr === 'notifications/reminders/sync' || pathStr === 'reminders/sync') {
-    const targetUserId = userId || (body.userId && body.userId !== 'guest' ? body.userId : null) || request.headers.get('x-user-id');
-    if (!targetUserId || targetUserId === 'guest') {
+    if (!userId || isGuest) {
       return NextResponse.json({ success: true, guest: true, syncedCount: 0 });
     }
     try {
       const { reminders = [], cancelledIds = [], completedTaskIds = [] } = body;
-      const result = await dbSyncScheduledReminders(targetUserId, reminders, cancelledIds, completedTaskIds);
+      const result = await dbSyncScheduledReminders(userId, reminders, cancelledIds, completedTaskIds);
       return NextResponse.json({ ...result });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Failed to sync scheduled reminders' }, { status: 500 });
@@ -1557,13 +1560,12 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
   // 4.3.2. Scheduled Reminders Cancellation: POST /api/notifications/reminders/cancel
   if (pathStr === 'notifications/reminders/cancel' || pathStr === 'reminders/cancel') {
-    const targetUserId = userId || (body.userId && body.userId !== 'guest' ? body.userId : null) || request.headers.get('x-user-id');
-    if (!targetUserId || targetUserId === 'guest') {
+    if (!userId || isGuest) {
       return NextResponse.json({ success: true, guest: true });
     }
     try {
       const { ids = [], taskIds = [] } = body;
-      const result = await dbSyncScheduledReminders(targetUserId, [], ids, taskIds);
+      const result = await dbSyncScheduledReminders(userId, [], ids, taskIds);
       return NextResponse.json({ ...result });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Failed to cancel scheduled reminders' }, { status: 500 });
@@ -1574,11 +1576,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
   if (pathStr === 'notifications/cron') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = request.headers.get('authorization');
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      const isVercelCron = request.headers.get('x-vercel-cron') === '1';
-      if (!isVercelCron && (!userId || isGuest)) {
-        return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
-      }
+    const isValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+    const isVercelCron = request.headers.get('x-vercel-cron') === '1' && Boolean(process.env.VERCEL);
+    if (!isValidCronSecret && !isVercelCron) {
+      return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
     try {
       const cycleResult = await runNotificationSchedulerCycle();
@@ -1602,9 +1603,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
     };
 
     let pushResult = { sentCount: 0, failedCount: 0, removedExpired: 0 };
-    const targetUserId = userId || (body.userId && body.userId !== 'guest' ? body.userId : null) || request.headers.get('x-user-id');
-    if (targetUserId && targetUserId !== 'guest') {
-      pushResult = await sendWebPushToUser(targetUserId, testPayload);
+    if (userId && !isGuest) {
+      pushResult = await sendWebPushToUser(userId, testPayload);
     }
     return NextResponse.json({ success: true, payload: testPayload, pushResult });
   }
@@ -2596,7 +2596,6 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   }
 
   const { userId, isGuest, userEmail, authProvider } = await extractAuth(request);
-  const guestId = request.headers.get('x-guest-id') || 'guest';
 
   // Suspension check
   if (userId && !isGuest) {
@@ -2611,8 +2610,11 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   // 1. AI Chat Sessions: DELETE /api/ai/sessions & /api/ai/sessions/:id
   if (pathStr === 'ai/sessions' || pathStr === 'ai/agent/sessions') {
+    if (!userId || isGuest) {
+      return NextResponse.json({ success: true });
+    }
     try {
-      await clearAllChatSessions(userId || guestId);
+      await clearAllChatSessions(userId);
       return NextResponse.json({ success: true });
     } catch (err: any) {
       return NextResponse.json({ error: err.message || 'Failed to clear chat sessions' }, { status: 500 });
@@ -2620,11 +2622,14 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   }
 
   if (pathStr.startsWith('ai/sessions/') || pathStr.startsWith('ai/agent/sessions/')) {
+    if (!userId || isGuest) {
+      return NextResponse.json({ success: true });
+    }
     try {
       const parts = pathStr.split('/');
       const sessionId = parts[parts.length - 1];
       if (sessionId) {
-        await deleteChatSession(sessionId, userId || guestId);
+        await deleteChatSession(sessionId, userId);
       }
       return NextResponse.json({ success: true });
     } catch (err: any) {

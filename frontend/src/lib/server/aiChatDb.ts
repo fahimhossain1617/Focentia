@@ -76,19 +76,20 @@ export function isValidUuid(str: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(str);
 }
 
-export async function getChatMessages(sessionId: string): Promise<ChatMessageRow[]> {
+export async function getChatMessages(sessionId: string, userId: string): Promise<ChatMessageRow[]> {
   try {
-    if (!sessionId) {
+    if (!sessionId || !userId) {
       return [];
     }
     const res = await pool.query(
       `
-      SELECT id, session_id, role, content, intent, payload_json, created_at
-      FROM ai_chat_messages
-      WHERE session_id::text = $1
-      ORDER BY created_at ASC
+      SELECT m.id, m.session_id, m.role, m.content, m.intent, m.payload_json, m.created_at
+      FROM ai_chat_messages m
+      INNER JOIN ai_chat_sessions s ON s.id = m.session_id
+      WHERE m.session_id::text = $1 AND s.user_id = $2
+      ORDER BY m.created_at ASC
       `,
-      [sessionId]
+      [sessionId, userId]
     );
 
     return res.rows.map(row => {
@@ -113,6 +114,9 @@ export async function getChatMessages(sessionId: string): Promise<ChatMessageRow
 }
 
 export async function createChatSession(userId: string | null, title: string = 'New Conversation', customId?: string): Promise<ChatSessionRow> {
+  if (!userId) {
+    throw new Error('Authentication required for server chat sessions');
+  }
   try {
     const isCustomUuid = customId && isValidUuid(customId);
     let res;
@@ -122,10 +126,14 @@ export async function createChatSession(userId: string | null, title: string = '
         INSERT INTO ai_chat_sessions (id, user_id, title, created_at, updated_at)
         VALUES ($1::uuid, $2, $3, NOW(), NOW())
         ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, updated_at = NOW()
+        WHERE ai_chat_sessions.user_id = $2
         RETURNING id, user_id, title, created_at, updated_at
         `,
-        [customId, userId || null, title]
+        [customId, userId, title]
       );
+      if (res.rows.length === 0) {
+        throw new Error('Session ID conflict or unauthorized');
+      }
     } else {
       res = await pool.query(
         `
@@ -133,7 +141,7 @@ export async function createChatSession(userId: string | null, title: string = '
         VALUES (gen_random_uuid(), $1, $2, NOW(), NOW())
         RETURNING id, user_id, title, created_at, updated_at
         `,
-        [userId || null, title]
+        [userId, title]
       );
     }
 
@@ -151,17 +159,17 @@ export async function createChatSession(userId: string | null, title: string = '
   }
 }
 
-export async function updateChatSessionTitle(sessionId: string, title: string): Promise<ChatSessionRow | null> {
+export async function updateChatSessionTitle(sessionId: string, title: string, userId: string): Promise<ChatSessionRow | null> {
   try {
-    if (!sessionId) return null;
+    if (!sessionId || !userId) return null;
     const res = await pool.query(
       `
       UPDATE ai_chat_sessions
       SET title = $1, updated_at = NOW()
-      WHERE id::text = $2
+      WHERE id::text = $2 AND user_id = $3
       RETURNING id, user_id, title, created_at, updated_at
       `,
-      [title, sessionId]
+      [title, sessionId, userId]
     );
 
     if (res.rows.length === 0) return null;
@@ -184,19 +192,22 @@ export async function addChatMessage(
   role: 'user' | 'assistant',
   content: string,
   intent?: string | null,
-  payload_json?: any
+  payload_json?: any,
+  userId?: string | null
 ): Promise<ChatMessageRow> {
+  if (!userId) {
+    throw new Error('Authentication required for server chat messages');
+  }
   try {
-    // Ensure parent session exists to avoid foreign key violation
+    // Ensure parent session exists for this user to avoid foreign key violation
     if (isValidUuid(sessionId)) {
-      await pool.query(
-        `
-        INSERT INTO ai_chat_sessions (id, user_id, title, created_at, updated_at)
-        VALUES ($1::uuid, NULL, 'New Conversation', NOW(), NOW())
-        ON CONFLICT (id) DO NOTHING
-        `,
-        [sessionId]
-      ).catch(() => {});
+      const existing = await pool.query(
+        'SELECT id FROM ai_chat_sessions WHERE id::text = $1 AND user_id = $2',
+        [sessionId, userId]
+      );
+      if (existing.rows.length === 0) {
+        await createChatSession(userId, 'New Conversation', sessionId);
+      }
     }
 
     const payloadStr = payload_json ? (typeof payload_json === 'string' ? payload_json : JSON.stringify(payload_json)) : null;
@@ -230,14 +241,17 @@ export async function addChatMessage(
   }
 }
 
-export async function deleteChatSession(sessionId: string): Promise<boolean> {
+export async function deleteChatSession(sessionId: string, userId: string): Promise<boolean> {
   try {
-    if (!sessionId) {
-      return true;
+    if (!sessionId || !userId) {
+      return false;
     }
-    // Delete messages first, then session permanently from database
-    await pool.query('DELETE FROM ai_chat_messages WHERE session_id::text = $1', [sessionId]);
-    await pool.query('DELETE FROM ai_chat_sessions WHERE id::text = $1', [sessionId]);
+    // Delete messages first, then session permanently from database (owner-scoped)
+    await pool.query(
+      'DELETE FROM ai_chat_messages WHERE session_id::text = $1 AND session_id IN (SELECT id FROM ai_chat_sessions WHERE user_id = $2)',
+      [sessionId, userId]
+    );
+    await pool.query('DELETE FROM ai_chat_sessions WHERE id::text = $1 AND user_id = $2', [sessionId, userId]);
     return true;
   } catch (err) {
     console.error('[aiChatDb] deleteChatSession exception:', err);

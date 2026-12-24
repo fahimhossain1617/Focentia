@@ -77,6 +77,7 @@ export class GloryVoiceCallSession {
   private silenceTimer: ReturnType<typeof setInterval> | null = null;
   private maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
   private visibilityHandler: (() => void) | null = null;
+  private sessionStartedAt: number | null = null;
 
   constructor(lang: 'bn' | 'en', callbacks: GloryVoiceCallCallbacks) {
     this.lang = lang;
@@ -160,6 +161,7 @@ export class GloryVoiceCallSession {
         callbacks: {
           onopen: () => {
             if (this.ended) return;
+            this.sessionStartedAt = Date.now();
             this.lastActivityAt = Date.now();
             this.callbacks.onStateChange('listening');
           },
@@ -258,7 +260,7 @@ export class GloryVoiceCallSession {
         }
       }, 1000);
 
-      const maxMs = Math.max(60_000, Number(tokenPayload.maxSessionSeconds || 600) * 1000);
+      const maxMs = Math.max(1_000, Number(tokenPayload.maxSessionSeconds || 600) * 1000);
       this.maxDurationTimer = setTimeout(() => {
         if (!this.ended) {
           void this.end('max_duration');
@@ -304,6 +306,23 @@ export class GloryVoiceCallSession {
 
     if (this.silenceTimer) clearInterval(this.silenceTimer);
     if (this.maxDurationTimer) clearTimeout(this.maxDurationTimer);
+
+    if (this.sessionStartedAt) {
+      const elapsedSeconds = Math.max(1, Math.round((Date.now() - this.sessionStartedAt) / 1000));
+      this.sessionStartedAt = null;
+      try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
+        const gid = typeof window !== 'undefined' ? localStorage.getItem('focusforge_guest_id') || '' : '';
+        if (gid) headers['x-guest-id'] = gid;
+        await fetch(resolveApiUrl('/api/glory/voice-usage'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ elapsedSeconds }),
+        });
+      } catch {}
+    }
     if (this.visibilityHandler && typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.visibilityHandler);
     }

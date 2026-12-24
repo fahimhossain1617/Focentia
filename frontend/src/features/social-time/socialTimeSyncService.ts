@@ -1,4 +1,5 @@
 import { db, type DexieSocialDailyUsage, type DexieSocialPlatformStats } from "../../lib/db";
+import { isGuestOwnerId, resolveOwnerId } from "../../lib/guestId";
 import { localDb } from "../../services/localDbService";
 import { getDeviceId, syncService } from "../../services/syncService";
 import { socialTimeBridge } from "./socialTimeBridge";
@@ -315,16 +316,16 @@ export const socialTimeSyncService = {
     isGuest: boolean
   ): Promise<boolean> {
     await socialTimeBridge.deleteAllData();
-    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : "guest";
+    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : resolveOwnerId(null);
 
     const existingRecords = await db.reels_daily_usage
       .where("userId")
       .equals(cleanUserId)
       .toArray();
 
-    if (cleanUserId === "guest") {
+    if (isGuestOwnerId(cleanUserId)) {
       for (const rec of existingRecords) {
-        await localDb.hardDelete("reels_daily_usage", "guest", rec.id);
+        await localDb.hardDelete("reels_daily_usage", cleanUserId, rec.id);
       }
       return true;
     }

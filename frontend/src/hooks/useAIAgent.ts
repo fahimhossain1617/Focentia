@@ -27,6 +27,32 @@ import { aiConsentService } from "@/services/aiConsentService";
 import { connectivityService } from "@/services/connectivityService";
 import { routeUserMessage, normalizeInput } from "@/lib/ai/router";
 import { localDb } from "@/services/localDbService";
+import { syncService } from "@/services/syncService";
+import {
+  buildLocalChatTitle,
+  clearAllConversationFileRefs,
+  clearAllConversationsLocal,
+  deleteConversationLocal,
+  isMessageRelatedToFile,
+  isPlaceholderTitle,
+  loadConversationFileRef,
+  loadConversationsLocal,
+  loadDeletedConversationIdsLocal,
+  loadMessagesLocal,
+  saveConversationFileRef,
+  saveConversationLocal,
+  saveMessageLocal,
+} from "@/lib/ai/gloryChatHistory";
+
+function stripTitleTag(text: string, isStreaming: boolean): string {
+  let cleaned = (text || "").replace(/\s*\[TITLE:\s*[^\]]*\]\s*/gi, "");
+  if (isStreaming) {
+    cleaned = cleaned.replace(/\s*\[(?:T(?:I(?:T(?:L(?:E(?::[^\]]*)?)?)?)?)?)?$/i, "");
+  } else {
+    cleaned = cleaned.replace(/\s*\[TITLE:\s*[^\]]*\]?\s*/gi, "");
+  }
+  return cleaned.trim();
+}
 import { fetchGloryQuota, streamGloryChatClient } from "@/services/gloryClient";
 import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase, GloryToolResultInput } from "@/types/glory";
 import {
@@ -52,6 +78,7 @@ export function clearAIGlobals() {
 export interface ChatSession {
   id: string;
   title: string;
+  titleSource?: "fallback" | "ai" | "user";
   updated_at: string;
 }
 
@@ -78,6 +105,7 @@ export function useAIAgent(
   // Reset in-memory cache if user changed
   if (memoryUserId !== currentUserId) {
     clearAIGlobals();
+    if (memoryUserId !== null) clearAllConversationFileRefs();
     memoryUserId = currentUserId;
   }
 
@@ -132,11 +160,14 @@ export function useAIAgent(
 
   const [tokenStatus, setTokenStatus] = useState<TokenStatus | null>(null);
   const [limitLeftPercent, setLimitLeftPercent] = useState<number>(100);
+  const [maxPdfPages, setMaxPdfPages] = useState<number>(() => (isGuest ? 10 : 0));
   const [gloryPhase, setGloryPhase] = useState<GloryStatusPhase | null>(null);
   const [gloryErrorCode, setGloryErrorCode] = useState<GloryErrorCode | null>(null);
   const [thoughtSummary, setThoughtSummary] = useState<string>("");
   const [toolSteps, setToolSteps] = useState<string[]>([]);
   const [activeToolsCount, setActiveToolsCount] = useState<number>(0);
+  const [completedToolsCount, setCompletedToolsCount] = useState<number>(0);
+  const [activeToolKind, setActiveToolKind] = useState<'thinking' | 'reading' | 'adding' | 'notes' | 'blocker' | 'timer'>('thinking');
   const [requestStartedAt, setRequestStartedAt] = useState<number | null>(null);
   const [usedFeatures, setUsedFeatures] = useState<Array<"planner" | "notes" | "blocker">>([]);
   const [lastUndo, setLastUndo] = useState<GloryUndoRecord | null>(null);
@@ -149,6 +180,10 @@ export function useAIAgent(
   const abortControllerRef = useRef<AbortController | null>(null);
   const typingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const orbResetTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const partialStreamRef = useRef<{ text: string; sessionId: string | null }>({
+    text: "",
+    sessionId: null,
+  });
 
   // Privacy & Improvement Modes: "improvement" (default) | "private"
   const [privacyMode, setPrivacyModeState] = useState<PrivacyMode>(() => {
@@ -158,7 +193,8 @@ export function useAIAgent(
   const [isMemoryModalOpen, setIsMemoryModalOpen] = useState<boolean>(false);
 
   const isDisappearing = false;
-  const isPrivateMode = privacyMode === "private";
+  // Keep local on-device chat history enabled even when AI improvement consent is "private".
+  const isPrivateMode = isDisappearing;
 
   const setPrivacyMode = useCallback((mode: PrivacyMode) => {
     setPrivacyModeState(mode);
@@ -192,19 +228,71 @@ export function useAIAgent(
       clearTimeout(orbResetTimerRef.current);
       orbResetTimerRef.current = null;
     }
+    const partial = stripTitleTag(partialStreamRef.current.text, true);
+    const partialSessId = partialStreamRef.current.sessionId;
+    partialStreamRef.current = { text: "", sessionId: null };
+    if (partial && partialSessId && !isPrivateMode) {
+      const partialMsg: AgentMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: partial,
+        intent: "GREETING_OR_GENERAL",
+        privacyMode,
+        createdAt: new Date(),
+      };
+      setMessages((prev) => [...prev, partialMsg]);
+      void saveMessageLocal({
+        userId: currentUserId,
+        conversationId: partialSessId,
+        message: partialMsg,
+        source: "gemini",
+      });
+    }
     setIsThinking(false);
     setIsTyping(false);
     setGloryPhase(null);
     setToolSteps([]);
     setActiveToolsCount(0);
+    setCompletedToolsCount(0);
+    setActiveToolKind("thinking");
     setRequestStartedAt(null);
     setStreamingText("");
     setThoughtText(null);
     setOrbState("idle");
-  }, []);
+  }, [currentUserId, isPrivateMode, privacyMode]);
   
   const loadedSessionRef = useRef<string | null>(activeSessionId);
   const prevUserIdRef = useRef<string | null>(currentUserId);
+  const activeOwnerRef = useRef<string | null>(currentUserId);
+
+  // Immediately abort any in-flight AI stream and clear state whenever account/guest changes
+  useEffect(() => {
+    if (activeOwnerRef.current !== currentUserId) {
+      activeOwnerRef.current = currentUserId;
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch {}
+        abortControllerRef.current = null;
+      }
+      if (typingIntervalRef.current) {
+        clearInterval(typingIntervalRef.current);
+        typingIntervalRef.current = null;
+      }
+      partialStreamRef.current = { text: "", sessionId: null };
+      setMessages([]);
+      setActiveSessionId(null);
+      loadedSessionRef.current = null;
+      setStreamingText("");
+      setThoughtText(null);
+      setThoughtSummary("");
+      setIsThinking(false);
+      setIsTyping(false);
+      setOrbState("idle");
+      clearAIGlobals();
+      memoryUserId = currentUserId;
+    }
+  }, [currentUserId]);
 
   // Persist current active messages & activeSessionId to memory / session safely scoped by user ID
   useEffect(() => {
@@ -224,20 +312,6 @@ export function useAIAgent(
             const serialized = JSON.stringify(messages);
             sessionStorage.setItem(msgKey, serialized);
             localStorage.setItem(msgKey, serialized);
-            // Mirror recent messages into Dexie without re-writing entire history on every tick
-            const targetUserId = currentUserId || "guest";
-            messages.slice(-2).forEach((m) => {
-              localDb.put("ai_messages", {
-                id: m.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                sessionId: activeSessionId,
-                userId: targetUserId,
-                role: m.role,
-                content: m.content,
-                intent: m.intent || null,
-                payload: m.payload || null,
-                createdAt: (m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt) || new Date().toISOString(),
-              } as any).catch(() => {});
-            });
           }
         } else if (!activeSessionId) {
           // Explicitly clear active session cache in new chat mode
@@ -260,8 +334,9 @@ export function useAIAgent(
       ]);
       if (gloryQuota) {
         setLimitLeftPercent(gloryQuota.limitLeftPercent);
+        if (typeof gloryQuota.maxPdfPages === "number") setMaxPdfPages(gloryQuota.maxPdfPages);
         setTokenStatus({
-          total: gloryQuota.isGuest ? 4000 : 30000,
+          total: gloryQuota.isGuest ? 10000 : 0,
           used: 0,
           remaining: gloryQuota.isExhausted ? 0 : 1,
           resetAt: gloryQuota.resetAtIso,
@@ -281,20 +356,26 @@ export function useAIAgent(
 
     const fetchInitialData = async () => {
       try {
-        // Reset state ONLY when user actually switches (e.g. login/logout) from an existing loaded user
-        if (prevUserIdRef.current !== null && prevUserIdRef.current !== currentUserId) {
+        // Reset state whenever user switches (guest -> user, user -> guest, or userA -> userB)
+        if (prevUserIdRef.current !== currentUserId) {
           prevUserIdRef.current = currentUserId;
           setMessages([]);
           setActiveSessionId(null);
           loadedSessionRef.current = null;
           clearAIGlobals();
           memoryUserId = currentUserId;
-        } else {
-          prevUserIdRef.current = currentUserId;
         }
 
-        const [sessionsData, tokensData, gloryQuota] = await Promise.all([
-          getChatSessions(),
+        const isGuestSession = isGuest || !currentUserId;
+        const [localConvs, deletedIds, sessionsData, tokensData, gloryQuota] = await Promise.all([
+          loadConversationsLocal(currentUserId),
+          loadDeletedConversationIdsLocal(currentUserId),
+          isGuestSession
+            ? Promise.resolve([])
+            : getChatSessions().catch((err) => {
+                console.warn("[useAIAgent] Server sessions fetch failed:", err);
+                return [];
+              }),
           getAITokenStatus(initialLang),
           fetchGloryQuota(initialLang === 'en' ? 'en' : 'bn'),
         ]);
@@ -302,8 +383,9 @@ export function useAIAgent(
         if (isCancelled) return;
         if (gloryQuota) {
           setLimitLeftPercent(gloryQuota.limitLeftPercent);
+          if (typeof gloryQuota.maxPdfPages === "number") setMaxPdfPages(gloryQuota.maxPdfPages);
           setTokenStatus({
-            total: gloryQuota.isGuest ? 4000 : 30000,
+            total: gloryQuota.isGuest ? 10000 : 0,
             used: 0,
             remaining: gloryQuota.isExhausted ? 0 : 1,
             resetAt: gloryQuota.resetAtIso,
@@ -311,33 +393,32 @@ export function useAIAgent(
           });
         }
 
-        let resolvedSessions: ChatSession[] = [];
-        if (Array.isArray(sessionsData) && sessionsData.length > 0) {
-          resolvedSessions = sessionsData;
-          setSessions(sessionsData);
+        // Merge Dexie local-first conversations with any legacy server sessions (newest first), excluding tombstones
+        const mergedMap = new Map<string, ChatSession>();
+        for (const s of [...(Array.isArray(sessionsData) ? sessionsData : []), ...localConvs]) {
+          if (!s?.id || deletedIds.has(String(s.id))) continue;
+          const prev = mergedMap.get(s.id);
+          if (!prev || new Date(s.updated_at || 0).getTime() >= new Date(prev.updated_at || 0).getTime()) {
+            mergedMap.set(s.id, {
+              id: s.id,
+              title: s.title || "New Chat",
+              titleSource: (s as any).titleSource || prev?.titleSource,
+              updated_at: s.updated_at || new Date().toISOString(),
+            });
+          }
+        }
+        const resolvedSessions = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+        );
+        if (resolvedSessions.length > 0) {
+          setSessions(resolvedSessions);
           if (typeof window !== "undefined") {
             try {
-              const key = getSessionsCacheKey(currentUserId);
-              localStorage.setItem(key, JSON.stringify(sessionsData));
+              localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(resolvedSessions));
             } catch {}
           }
-        } else if (typeof window !== "undefined") {
-          // Local scoped cache fallback
-          try {
-            const key = getSessionsCacheKey(currentUserId);
-            const sessionsRaw = localStorage.getItem(key) || (currentUserId ? null : sessionStorage.getItem("focusforge_guest_sessions_list"));
-            if (sessionsRaw) {
-              const parsedSessions = JSON.parse(sessionsRaw);
-              if (Array.isArray(parsedSessions)) {
-                resolvedSessions = parsedSessions;
-                setSessions(parsedSessions);
-              }
-            } else {
-              setSessions([]);
-            }
-          } catch {
-            setSessions([]);
-          }
+        } else {
+          setSessions([]);
         }
 
         // Sessions list is populated for history menu.
@@ -357,8 +438,41 @@ export function useAIAgent(
 
     fetchInitialData();
 
+    const unsubPull = syncService.onPull(() => {
+      if (isCancelled || isGuest || !currentUserId) return;
+      void Promise.all([
+        loadConversationsLocal(currentUserId),
+        loadDeletedConversationIdsLocal(currentUserId),
+      ]).then(([convs, deletedIds]) => {
+        if (isCancelled) return;
+        const mapped = convs
+          .filter((c) => !deletedIds.has(String(c.id)))
+          .map((c) => ({ id: c.id, title: c.title, titleSource: c.titleSource, updated_at: c.updated_at }));
+        setSessions(mapped);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(mapped));
+            const liveIds = new Set(mapped.map((m) => m.id));
+            const prefix = currentUserId ? `focusforge_ai_msg_${currentUserId}_` : "focusforge_guest_msg_";
+            Object.keys(localStorage).forEach((k) => {
+              if (k.startsWith(prefix)) {
+                const sid = k.slice(prefix.length);
+                if (!liveIds.has(sid)) {
+                  localStorage.removeItem(k);
+                }
+              }
+            });
+          } catch {}
+        }
+        if (activeSessionId && !mapped.some((m) => m.id === activeSessionId)) {
+          createNewSession();
+        }
+      });
+    });
+
     return () => {
       isCancelled = true;
+      unsubPull();
     };
   }, [initialLang, currentUserId]);
 
@@ -440,51 +554,42 @@ export function useAIAgent(
       } catch {}
     }
 
-    if (!foundInCache && messages.length === 0) {
+    if (!foundInCache) {
+      setMessages([]);
+      memoryMessages = [];
       setIsThinking(true);
     }
 
-    // 2. Fetch latest synced history from backend database and smart-merge
+    // 2. Load from Dexie local-first E2EE store (and legacy server messages only when authenticated)
     try {
-      const data = await getChatMessages(sessionId);
+      const isGuestSession = isGuest || !currentUserId;
+      const [localMsgs, serverData] = await Promise.all([
+        loadMessagesLocal(currentUserId, sessionId),
+        isGuestSession ? Promise.resolve([]) : getChatMessages(sessionId).catch(() => []),
+      ]);
+      const data = localMsgs.length > 0 ? localMsgs : serverData;
       if (Array.isArray(data) && data.length > 0) {
         const normalized = data.map((m: any) => ({
           ...m,
           createdAt: new Date(m.created_at || m.createdAt || Date.now()),
           payload: m.payload || m.payload_json,
         }));
-        
-        setMessages((current) => {
-          if (!current || current.length === 0) {
-            memoryMessages = normalized;
-            return normalized;
-          }
-          const serverIds = new Set(normalized.map(m => m.id));
-          const localOnly = current.filter(m => !serverIds.has(m.id));
-          const merged = [...normalized, ...localOnly].sort((a, b) => {
-            const timeA = new Date(a.createdAt).getTime();
-            const timeB = new Date(b.createdAt).getTime();
-            return timeA - timeB;
-          });
-          memoryMessages = merged;
-          return merged;
-        });
+
+        memoryMessages = normalized;
+        setMessages(normalized);
 
         if (typeof window !== "undefined") {
           try {
             const msgKey = getMsgCacheKey(currentUserId, sessionId);
-            localStorage.setItem(msgKey, JSON.stringify(memoryMessages || normalized));
+            localStorage.setItem(msgKey, JSON.stringify(normalized));
             if (isGuest || !user) {
-              sessionStorage.setItem(msgKey, JSON.stringify(memoryMessages || normalized));
+              sessionStorage.setItem(msgKey, JSON.stringify(normalized));
             }
           } catch {}
         }
       } else if (!foundInCache) {
-        setMessages((current) => {
-          if (current && current.length > 0) return current;
-          memoryMessages = [];
-          return [];
-        });
+        memoryMessages = [];
+        setMessages([]);
       }
     } catch (err) {
       console.error("Failed to load messages", err);
@@ -524,13 +629,17 @@ export function useAIAgent(
       } catch {}
     }
 
-    // 3. Delete from backend/database asynchronously
+    // 3. Delete from Dexie (with E2EE sync) + legacy backend only when authenticated
     try {
-      await deleteChatSession(sessionId);
+      const tasks: Promise<unknown>[] = [deleteConversationLocal(currentUserId, sessionId)];
+      if (!isGuest && currentUserId) {
+        tasks.push(deleteChatSession(sessionId).catch(() => {}));
+      }
+      await Promise.all(tasks);
     } catch (err) {
-      console.warn("Failed to delete session on backend:", err);
+      console.warn("Failed to delete session:", err);
     }
-  }, [activeSessionId, createNewSession, currentUserId]);
+  }, [activeSessionId, createNewSession, currentUserId, isGuest]);
 
   const clearAllSessions = useCallback(async () => {
     // 1. Immediately clear UI
@@ -558,19 +667,24 @@ export function useAIAgent(
       } catch {}
     }
 
-    // 3. Clear from backend/database asynchronously
+    // 3. Clear from Dexie (with E2EE sync) + legacy backend only when authenticated
     try {
-      await clearAllChatSessions();
+      const tasks: Promise<unknown>[] = [clearAllConversationsLocal(currentUserId)];
+      if (!isGuest && currentUserId) {
+        tasks.push(clearAllChatSessions().catch(() => {}));
+      }
+      await Promise.all(tasks);
     } catch (err) {
-      console.warn("Failed to clear all sessions on backend:", err);
+      console.warn("Failed to clear all sessions:", err);
     }
-  }, [createNewSession, currentUserId]);
+  }, [createNewSession, currentUserId, isGuest]);
 
   const send = useCallback(async (
     content: string, 
     language: AIAgentLanguage = "auto",
     model: AIAgentModel = "smart",
-    attachments?: GloryAttachmentInput[]
+    attachments?: GloryAttachmentInput[],
+    options?: { forceDifferentVariant?: boolean; appContext?: any }
   ) => {
     if (!content.trim() && (!attachments || attachments.length === 0)) { 
       setError(language === "bn" ? "প্রথমে তোমার প্রশ্ন বা টাস্ক লেখো।" : "Tell Focentia what you need help with first."); 
@@ -584,10 +698,25 @@ export function useAIAgent(
     const isBn = langParam === "bn";
     const isGuestUser = isGuest || !user;
 
+    const attachmentMetadata =
+      Array.isArray(attachments) && attachments.length > 0
+        ? attachments.map((a) => ({
+            kind: a.kind,
+            name: a.name || a.mimeType,
+            mimeType: a.mimeType,
+            ...(typeof a.sizeBytes === "number" ? { sizeBytes: a.sizeBytes } : {}),
+            ...(typeof a.pageCount === "number" ? { pageCount: a.pageCount } : {}),
+            ...(a.kind === "image" && a.inlineBase64
+              ? { thumbnailUrl: `data:${a.mimeType};base64,${a.inlineBase64}` }
+              : {}),
+          }))
+        : undefined;
+
     const userMsg: AgentMessage = { 
       id: crypto.randomUUID(), 
       role: "user", 
       content: content.trim(), 
+      ...(attachmentMetadata ? { payload: { attachmentMetadata } } : {}),
       createdAt: new Date() 
     };
 
@@ -597,8 +726,118 @@ export function useAIAgent(
     setOrbState("attentive");
     setThoughtText(isBn ? "ভাবছি…" : "Thinking…");
 
-    // 1. OFFLINE GUARD (AI will not run offline - all messages require an active internet connection)
-    if (!connectivityService.isOnline()) {
+    // Ensure activeSessionId is a stable, standard UUID so conversations are cleanly persisted without duplicate sessions
+    const isCurrentUuid = Boolean(activeSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeSessionId));
+    const currentSessionId = isCurrentUuid ? (activeSessionId as string) : crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    const existingSess = sessions.find((s) => s.id === currentSessionId);
+    const localTitle = buildLocalChatTitle(content);
+    const fallbackTitle = isBn ? "নতুন চ্যাট" : "New Chat";
+    const isUserTitle = existingSess?.titleSource === "user";
+    const hasAiTitle = existingSess?.titleSource === "ai" && !isPlaceholderTitle(existingSess?.title);
+    const nextTitle =
+      isUserTitle || hasAiTitle
+        ? existingSess!.title
+        : !existingSess || isPlaceholderTitle(existingSess.title)
+        ? localTitle || existingSess?.title || fallbackTitle
+        : existingSess.title;
+    const nextTitleSource: "fallback" | "ai" | "user" =
+      isUserTitle ? "user" : hasAiTitle ? "ai" : "fallback";
+    const needsTitle = !isUserTitle && !hasAiTitle;
+
+    if (!activeSessionId || !isCurrentUuid) {
+      setActiveSessionId(currentSessionId);
+      memoryActiveSessionId = currentSessionId;
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
+        } catch {}
+      }
+    }
+
+    const persistConversationSafe = async (titleToSave: string, titleSourceToSave: "fallback" | "ai" | "user", updatedAtIso: string) => {
+      if (isPrivateMode) return;
+      try {
+        await saveConversationLocal({
+          userId: currentUserId,
+          conversationId: currentSessionId,
+          title: titleToSave,
+          titleSource: titleSourceToSave,
+          createdAt: existingSess ? undefined : nowIso,
+          updatedAt: updatedAtIso,
+        });
+      } catch (saveErr) {
+        console.error("[useAIAgent] Failed to save conversation locally:", saveErr);
+        setError(isBn ? "চ্যাট হিস্ট্রি সেভ করা যায়নি। আবার চেষ্টা করো।" : "Failed to save chat history locally.");
+      }
+    };
+
+    const persistMessageSafe = async (msgToSave: AgentMessage, source?: "local" | "gemini") => {
+      if (isPrivateMode) return;
+      try {
+        await saveMessageLocal({
+          userId: currentUserId,
+          conversationId: currentSessionId,
+          message: msgToSave,
+          attachments: msgToSave.id === userMsg.id ? attachments : undefined,
+          source,
+        });
+      } catch (saveErr) {
+        console.error("[useAIAgent] Failed to save message locally:", saveErr);
+        setError(isBn ? "মেসেজ সেভ করা যায়নি।" : "Failed to save message locally.");
+      }
+    };
+
+    if (!isPrivateMode) {
+      const updatedSess: ChatSession = {
+        id: currentSessionId,
+        title: nextTitle,
+        titleSource: nextTitleSource,
+        updated_at: nowIso,
+      };
+      setSessions((prev) => {
+        const updated = [updatedSess, ...prev.filter((s) => s.id !== currentSessionId)];
+        if (typeof window !== "undefined") {
+          try {
+            const key = getSessionsCacheKey(currentUserId);
+            localStorage.setItem(key, JSON.stringify(updated));
+            if (!currentUserId) {
+              localStorage.setItem("focusforge_guest_sessions_list", JSON.stringify(updated));
+            }
+          } catch {}
+        }
+        return updated;
+      });
+      void persistConversationSafe(nextTitle, nextTitleSource, nowIso);
+      void persistMessageSafe(userMsg, "local");
+    }
+
+    // 1. Run Local Router FIRST (works offline & even when daily quota is used up)
+    const userName = user?.displayName || user?.fullName || '';
+    const recentMsgs = messages.slice(-4);
+    const history = recentMsgs.map((m) => ({
+      role: m.role,
+      content: m.role === 'assistant' ? (m.content || '').slice(0, 600) : (m.content || '').slice(0, 1200),
+    }));
+    const olderMsgs = messages.length > 4 ? messages.slice(0, -4).slice(-6) : [];
+    const rollingSummary = olderMsgs.length > 0
+      ? olderMsgs
+          .map((m) => `${m.role === 'user' ? 'U' : 'A'}: ${(m.content || '').replace(/\s+/g, ' ').slice(0, 90)}`)
+          .join(' | ')
+          .slice(0, 550)
+      : undefined;
+    const localResolution = await routeUserMessage(content, context, history, Boolean(user?.id), userName, {
+      hasAttachments: Boolean(attachments && attachments.length > 0),
+      forceDifferentVariant: options?.forceDifferentVariant,
+      appContext: {
+        ...(options?.appContext || {}),
+        limitLeftPercent,
+        lang: langParam,
+      },
+    });
+
+    // 2. OFFLINE GUARD (Only blocks Gemini calls; local instant replies & commands work offline!)
+    if (localResolution.shouldCallGemini && !connectivityService.isOnline()) {
       const offlineMsg: AgentMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
@@ -611,7 +850,19 @@ export function useAIAgent(
         privacyMode,
         createdAt: new Date()
       };
-      setMessages((items) => [...items, offlineMsg]);
+      setMessages((items) => {
+        const nextList = [...items, offlineMsg];
+        if (!isPrivateMode && currentSessionId) {
+          try {
+            const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+            localStorage.setItem(msgKey, JSON.stringify(nextList));
+            if (!currentUserId) sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+          } catch {}
+        }
+        return nextList;
+      });
+      void persistMessageSafe(offlineMsg, "local");
+      void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
       setIsThinking(false);
       setIsTyping(false);
       setStreamingText("");
@@ -621,56 +872,7 @@ export function useAIAgent(
       return offlineMsg;
     }
 
-    // Fast local routing check (Online only)
-    const userName = user?.displayName || user?.fullName || '';
-    const history = messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
-    const localResolution = await routeUserMessage(content, context, history, Boolean(user?.id), userName);
-
-    // Ensure activeSessionId is a stable, standard UUID so conversations are cleanly persisted without duplicate sessions
-    const isCurrentUuid = Boolean(activeSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeSessionId));
-    const currentSessionId = isCurrentUuid ? (activeSessionId as string) : crypto.randomUUID();
-    if (!activeSessionId || !isCurrentUuid) {
-      setActiveSessionId(currentSessionId);
-      memoryActiveSessionId = currentSessionId;
-      const targetUserId = currentUserId || "guest";
-      const titleSnippet = await generateSmartTitle(content);
-      const newSess: ChatSession = {
-        id: currentSessionId,
-        title: titleSnippet,
-        updated_at: new Date().toISOString(),
-      };
-
-      // Save new session into Dexie localDb
-      localDb.put("ai_sessions", {
-        id: currentSessionId,
-        title: titleSnippet,
-        userId: targetUserId,
-        createdAt: newSess.updated_at,
-        updatedAt: newSess.updated_at,
-      } as any).catch(() => {});
-
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
-        } catch {}
-      }
-
-      setSessions((prev) => {
-        const updated = [newSess, ...prev.filter((s) => s.id !== currentSessionId)];
-        if (typeof window !== "undefined") {
-          try {
-            const key = getSessionsCacheKey(currentUserId);
-            localStorage.setItem(key, JSON.stringify(updated));
-            if (!currentUserId) {
-              localStorage.setItem("focusforge_guest_sessions_list", JSON.stringify(updated));
-            }
-          } catch {}
-        }
-        return updated;
-      });
-    }
-
-    // 2. INSTANT LOCAL-FIRST PATH (0 tokens, 0 fake delay)
+    // 2. INSTANT LOCAL-FIRST PATH (0 tokens; smooth Thinking -> AIResponse presentation for instant replies)
     if (!localResolution.shouldCallGemini) {
       const localAiMessage: AgentMessage = {
         id: crypto.randomUUID(),
@@ -680,9 +882,38 @@ export function useAIAgent(
         actions: localResolution.actions || [],
         roadmap: localResolution.roadmap || null,
         emotion: localResolution.orbEmotion || "idle",
+        payload: { source: "local" },
         privacyMode,
         createdAt: new Date()
       };
+
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (localResolution.isInstantReply && !reducedMotion) {
+        const thinkMs = localResolution.buttonOnly ? 280 : 380;
+        setOrbState("thinking");
+        await new Promise((r) => setTimeout(r, thinkMs));
+
+        const fullText = localResolution.message || "";
+        const words = fullText.split(/(\s+)/);
+        if (words.length > 1) {
+          setIsThinking(false);
+          setIsTyping(true);
+          setOrbState("working");
+          setThoughtText(null);
+          const stepMs = Math.max(25, Math.min(70, Math.floor(900 / words.length)));
+          let acc = "";
+          for (let i = 0; i < words.length; i++) {
+            acc += words[i];
+            setStreamingText(acc);
+            if (i < words.length - 1 && words[i].trim()) {
+              await new Promise((r) => setTimeout(r, stepMs));
+            }
+          }
+        }
+      }
 
       setIsThinking(false);
       setIsTyping(false);
@@ -695,25 +926,14 @@ export function useAIAgent(
         const nextList = [...items, localAiMessage];
         if (!isPrivateMode && currentSessionId) {
           try {
-            const targetUserId = currentUserId || "guest";
             const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
             localStorage.setItem(msgKey, JSON.stringify(nextList));
             localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
             if (!currentUserId) {
               sessionStorage.setItem(msgKey, JSON.stringify(nextList));
             }
-            [userMsg, localAiMessage].forEach((m) => {
-              localDb.put("ai_messages", {
-                id: m.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                sessionId: currentSessionId,
-                userId: targetUserId,
-                role: m.role,
-                content: m.content,
-                intent: m.intent || null,
-                payload: m.payload || null,
-                createdAt: (m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt) || new Date().toISOString(),
-              } as any).catch(() => {});
-            });
+            void persistMessageSafe(localAiMessage, "local");
+            void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
           } catch {}
         }
         return nextList;
@@ -744,6 +964,8 @@ export function useAIAgent(
     setGloryErrorCode(null);
     setToolSteps([]);
     setActiveToolsCount(0);
+    setCompletedToolsCount(0);
+    setActiveToolKind("thinking");
     setUsedFeatures([]);
     setRequestStartedAt(Date.now());
     setStreamingText("");
@@ -773,6 +995,52 @@ export function useAIAgent(
       langParam === "en" ? "en" : langParam === "bn" ? "bn" : normalizeInput(content).detectedLang === "bn" ? "bn" : "en";
     const isTurnBn = resolvedMsgLang === "bn";
 
+    // Persist or reuse Gemini Files API URI for PDF follow-up questions (never resend base64)
+    let effectiveAttachments: GloryAttachmentInput[] | undefined =
+      attachments && attachments.length > 0 ? attachments : undefined;
+    if (effectiveAttachments) {
+      const pdfWithUri = effectiveAttachments.find((a) => a.fileUri);
+      if (pdfWithUri?.fileUri && currentSessionId) {
+        saveConversationFileRef(currentUserId, currentSessionId, {
+          kind: pdfWithUri.kind,
+          fileUri: pdfWithUri.fileUri,
+          mimeType: pdfWithUri.mimeType,
+          name: pdfWithUri.name,
+          pageCount: pdfWithUri.pageCount,
+          expiresAt: pdfWithUri.expiresAt || Date.now() + 47 * 60 * 60 * 1000,
+        });
+      }
+    } else if (currentSessionId && isMessageRelatedToFile(content)) {
+      const storedFile = loadConversationFileRef(currentUserId, currentSessionId);
+      if (storedFile) {
+        if (!storedFile.fileUri || Date.now() >= storedFile.expiresAt) {
+          const expiredMsg: AgentMessage = {
+            id: `msg_file_expired_${Date.now()}`,
+            role: "assistant",
+            content: isTurnBn
+              ? "আগের PDF ফাইলটির মেয়াদ শেষ হয়ে গেছে বা আর পাওয়া যাচ্ছে না। অনুগ্রহ করে ফাইলটি আবার অ্যাটাচ করো।"
+              : "The previous PDF file has expired or is no longer available. Please attach it again.",
+            createdAt: new Date(),
+          };
+          setIsThinking(false);
+          setIsTyping(false);
+          setOrbState("idle");
+          setThoughtText(null);
+          setMessages((prev) => [...prev, expiredMsg]);
+          return expiredMsg;
+        }
+        effectiveAttachments = [
+          {
+            kind: storedFile.kind,
+            mimeType: storedFile.mimeType,
+            name: storedFile.name,
+            fileUri: storedFile.fileUri,
+            pageCount: storedFile.pageCount,
+          },
+        ];
+      }
+    }
+
     const formatToolStepLabel = (toolName: string): string => {
       if (toolName.startsWith("planner_")) return isTurnBn ? "প্ল্যানার চেক করছি" : "Checking your planner";
       if (toolName.startsWith("notes_")) return isTurnBn ? "নোটস গুছিয়ে নিচ্ছি" : "Organizing notes";
@@ -785,11 +1053,14 @@ export function useAIAgent(
     };
 
     try {
+      const turnOwnerId = currentUserId;
       let round = 1;
       let pendingToolResults: GloryToolResultInput[] | undefined = undefined;
+      let pendingModelParts: unknown[] | undefined = undefined;
 
-      while (round <= 6 && !abortController.signal.aborted) {
+      while (round <= 6 && !abortController.signal.aborted && activeOwnerRef.current === turnOwnerId) {
         const roundToolCalls: Array<{ id: string; name: string; args: Record<string, any> }> = [];
+        let roundModelParts: unknown[] | undefined = undefined;
 
         await streamGloryChatClient(
           {
@@ -798,15 +1069,23 @@ export function useAIAgent(
               role: h.role === "assistant" ? "assistant" : "user",
               content: h.content,
             })),
+            ...(rollingSummary ? { summary: rollingSummary } : {}),
             deviceDate,
             timeZone,
             lang: resolvedMsgLang,
             mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
             round,
-            ...(round === 1 && attachments && attachments.length > 0 ? { attachments } : {}),
+            needsTitle,
+            ...(round === 1 && effectiveAttachments && effectiveAttachments.length > 0
+              ? { attachments: effectiveAttachments }
+              : {}),
             ...(pendingToolResults ? { toolResults: pendingToolResults } : {}),
+            ...(pendingModelParts ? { modelParts: pendingModelParts } : {}),
           },
           (ev) => {
+            if (abortController.signal.aborted || activeOwnerRef.current !== turnOwnerId) {
+              return;
+            }
             if (ev.type === "status") {
               setGloryPhase(ev.phase);
               if (ev.phase === "thinking") {
@@ -832,11 +1111,19 @@ export function useAIAgent(
             } else if (ev.type === "thought_summary") {
               streamedThoughts += ev.delta;
               setThoughtSummary(streamedThoughts);
+            } else if (ev.type === "model_parts") {
+              roundModelParts = ev.parts;
             } else if (ev.type === "tool_call") {
               const argsObj = (ev.args && typeof ev.args === "object" ? ev.args : {}) as Record<string, any>;
               roundToolCalls.push({ id: ev.id, name: ev.name, args: argsObj });
               setActiveToolsCount((c) => c + 1);
               setToolSteps((prev) => [...prev, formatToolStepLabel(ev.name)]);
+              if (ev.name.includes("add") || ev.name.includes("create")) setActiveToolKind("adding");
+              else if (ev.name.startsWith("notes_")) setActiveToolKind("notes");
+              else if (ev.name.startsWith("blocker_")) setActiveToolKind("blocker");
+              else if (ev.name.startsWith("focus_") || ev.name.startsWith("timelog_")) setActiveToolKind("timer");
+              else if (ev.name.startsWith("planner_")) setActiveToolKind("reading");
+              else setActiveToolKind("thinking");
               if (ev.name.startsWith("planner_")) turnFeatures.add("planner");
               if (ev.name.startsWith("notes_")) turnFeatures.add("notes");
               if (ev.name.startsWith("blocker_")) turnFeatures.add("blocker");
@@ -849,13 +1136,14 @@ export function useAIAgent(
                 setThoughtText(null);
               }
               streamedText += ev.delta;
-              setStreamingText(streamedText);
+              partialStreamRef.current = { text: streamedText, sessionId: currentSessionId };
+              setStreamingText(stripTitleTag(streamedText, true));
             } else if (ev.type === "usage") {
               setLimitLeftPercent(ev.limitLeftPercent);
-              if (ev.limitLeftPercent <= 0) {
+              if (isGuestUser && ev.limitLeftPercent <= 0) {
                 setTokenStatus((prev) => ({
-                  total: prev?.total || (isGuestUser ? 4000 : 30000),
-                  used: prev?.total || (isGuestUser ? 4000 : 30000),
+                  total: prev?.total || 10000,
+                  used: prev?.total || 10000,
                   remaining: 0,
                   resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
                   isExhausted: true,
@@ -865,11 +1153,11 @@ export function useAIAgent(
               streamErrorCode = ev.code;
               streamErrorMsg = ev.message || null;
               setGloryErrorCode(ev.code);
-              if (ev.code === "QUOTA_EXCEEDED") {
+              if (isGuestUser && ev.code === "QUOTA_EXCEEDED") {
                 setLimitLeftPercent(0);
                 setTokenStatus((prev) => ({
-                  total: prev?.total || (isGuestUser ? 4000 : 30000),
-                  used: prev?.total || (isGuestUser ? 4000 : 30000),
+                  total: prev?.total || 10000,
+                  used: prev?.total || 10000,
                   remaining: 0,
                   resetAt: prev?.resetAt || new Date(Date.now() + 3600000).toISOString(),
                   isExhausted: true,
@@ -880,6 +1168,9 @@ export function useAIAgent(
           abortController.signal
         );
 
+        if (abortController.signal.aborted || activeOwnerRef.current !== turnOwnerId) {
+          return;
+        }
         if (streamErrorCode || roundToolCalls.length === 0) {
           break;
         }
@@ -913,6 +1204,7 @@ export function useAIAgent(
 
           if (repos) {
             const execRes = executeGloryToolCall(tc, repos, deviceDate, isTurnBn);
+            setCompletedToolsCount((c) => c + 1);
             if (execRes.undoRecord) {
               setLastUndo(execRes.undoRecord);
             }
@@ -926,18 +1218,55 @@ export function useAIAgent(
           }
         }
 
-        // If Gemini only asked for confirmation / UI buttons and already wrote text, stop looping.
+        // If Gemini only asked for confirmation / UI buttons, stop looping and show review-ready text.
         const onlyUiCards = roundToolCalls.every(
           (tc) => tc.name === "open_page" || tc.name === "blocker_open_picker" || toolCallNeedsConfirmation(tc)
         );
-        if (onlyUiCards && streamedText.trim().length > 0) {
+        if (onlyUiCards) {
+          if (!streamedText.trim()) {
+            const addTasksTc = roundToolCalls.find((tc) => tc.name === "planner_add_tasks");
+            if (addTasksTc) {
+              const count = Array.isArray(addTasksTc.args?.tasks) ? addTasksTc.args.tasks.length : 1;
+              streamedText = isTurnBn
+                ? `${count}টি টাস্ক রিভিউয়ের জন্য প্রস্তুত। প্ল্যানারে যোগ করতে নিচে কনফার্ম করো।`
+                : `Ready to review ${count} task${count > 1 ? "s" : ""}. Tap Add Selected to save to your Planner.`;
+            }
+          }
+          if (streamedText.trim().length > 0) {
+            break;
+          }
+        }
+
+        // For simple successful single-round writes (no confirmation needed), skip extra round-2 model call.
+        const SIMPLE_WRITE_TOOLS = new Set(["focus_start", "timelog_log_minutes"]);
+        const allSimpleWritesOk =
+          round === 1 &&
+          roundToolCalls.length > 0 &&
+          roundToolCalls.every((tc) => SIMPLE_WRITE_TOOLS.has(tc.name)) &&
+          nextRoundResults.every((r) => !(r.result as any)?.error);
+
+        if (allSimpleWritesOk) {
+          if (!streamedText.trim()) {
+            const firstTc = roundToolCalls[0];
+            if (firstTc.name === "focus_start") {
+              streamedText = isTurnBn
+                ? "ফোকাস টাইমার শুরু করা হয়েছে। মনোযোগ দিয়ে শুরু করো!"
+                : "Focus timer started. Stay focused!";
+            } else if (firstTc.name === "timelog_log_minutes") {
+              streamedText = isTurnBn
+                ? "পড়ার সময় টাইম লগে যোগ করা হয়েছে।"
+                : "Study time logged to Time Log.";
+            }
+          }
           break;
         }
 
         pendingToolResults = nextRoundResults;
+        pendingModelParts = roundModelParts;
         round++;
       }
 
+      partialStreamRef.current = { text: "", sessionId: null };
       setIsThinking(false);
       setIsTyping(false);
       setGloryPhase(null);
@@ -946,6 +1275,19 @@ export function useAIAgent(
       setThoughtText(null);
 
       if (streamErrorCode) {
+        const cleanPartialOnErr = stripTitleTag(streamedText, true);
+        if (cleanPartialOnErr && !isPrivateMode) {
+          const partialMsg: AgentMessage = {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: cleanPartialOnErr,
+            intent: "GREETING_OR_GENERAL",
+            privacyMode,
+            createdAt: new Date(),
+          };
+          setMessages((items) => [...items, partialMsg]);
+          void persistMessageSafe(partialMsg, "gemini");
+        }
         setOrbState("sad");
         setTimeout(() => setOrbState("idle"), 3000);
         const friendlyErr =
@@ -973,13 +1315,45 @@ export function useAIAgent(
           createdAt: new Date(),
         };
         setMessages((items) => [...items, errMsg]);
+        void persistMessageSafe(errMsg, "gemini");
+        void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
         return errMsg;
+      }
+
+      const titleMatch = streamedText.match(/\[TITLE:\s*([^\]]+)\]/i);
+      const aiGeneratedTitle = titleMatch ? titleMatch[1].trim().slice(0, 60) : "";
+      const cleanFinalText = stripTitleTag(streamedText, false);
+      let effectiveTitle = nextTitle;
+      let effectiveTitleSource = nextTitleSource;
+
+      if (aiGeneratedTitle && !isPrivateMode && currentSessionId && !isUserTitle) {
+        effectiveTitle = aiGeneratedTitle;
+        effectiveTitleSource = "ai";
+        const titleNowIso = new Date().toISOString();
+        setSessions((prev) => {
+          const updated = prev.map((s) =>
+            s.id === currentSessionId
+              ? { ...s, title: aiGeneratedTitle, titleSource: "ai" as const, updated_at: titleNowIso }
+              : s
+          );
+          if (typeof window !== "undefined") {
+            try {
+              const key = getSessionsCacheKey(currentUserId);
+              localStorage.setItem(key, JSON.stringify(updated));
+              if (!currentUserId) {
+                localStorage.setItem("focusforge_guest_sessions_list", JSON.stringify(updated));
+              }
+            } catch {}
+          }
+          return updated;
+        });
+        void persistConversationSafe(aiGeneratedTitle, "ai", titleNowIso);
       }
 
       const normalizedAiMessage: AgentMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: streamedText.trim() || (langParam === "bn" ? "বুঝতে পেরেছি।" : "Got it."),
+        content: cleanFinalText || (langParam === "bn" ? "বুঝতে পেরেছি।" : "Got it."),
         intent: "GREETING_OR_GENERAL",
         actions: collectedActions,
         payload: {
@@ -1002,27 +1376,14 @@ export function useAIAgent(
         const nextList = [...items, normalizedAiMessage];
         if (!isPrivateMode && currentSessionId) {
           try {
-            const targetUserId = currentUserId || "guest";
             const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
             localStorage.setItem(msgKey, JSON.stringify(nextList));
             localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
             if (!currentUserId) {
               sessionStorage.setItem(msgKey, JSON.stringify(nextList));
             }
-            [userMsg, normalizedAiMessage].forEach((m) => {
-              localDb.put("ai_messages", {
-                id: m.id || `msg_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-                sessionId: currentSessionId,
-                userId: targetUserId,
-                role: m.role,
-                content: m.content,
-                intent: m.intent || null,
-                payload: m.payload || null,
-                createdAt:
-                  (m.createdAt instanceof Date ? m.createdAt.toISOString() : m.createdAt) ||
-                  new Date().toISOString(),
-              } as any).catch(() => {});
-            });
+            void persistMessageSafe(normalizedAiMessage, "gemini");
+            void persistConversationSafe(effectiveTitle, effectiveTitleSource, new Date().toISOString());
           } catch {}
         }
         return nextList;
@@ -1054,21 +1415,45 @@ export function useAIAgent(
         createdAt: new Date()
       };
       setMessages((items) => [...items, errorResponse]);
+      void persistMessageSafe(errorResponse, "gemini");
+      void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
     } finally {
       setIsThinking(false);
       abortControllerRef.current = null;
     }
-  }, [context, activeSessionId, messages, tokenStatus, isGuest, user, currentUserId, privacyMode]);
+  }, [context, activeSessionId, messages, sessions, tokenStatus, isGuest, user, currentUserId, privacyMode, isPrivateMode, repos, limitLeftPercent]);
 
-  const updateActionStatus = useCallback((messageId: string, actionId: string, status: ActionStatus, updates?: Partial<ActionRequest>) => {
-    setMessages((prev) => prev.map((msg) => {
-      if (msg.id !== messageId || !msg.actions) return msg;
-      return {
-        ...msg,
-        actions: msg.actions.map((act) => act.id === actionId ? { ...act, status, ...updates } : act)
-      };
-    }));
-  }, []);
+  const updateActionStatus = useCallback((messageId: string, actionId: string, status: ActionStatus, updates?: Partial<ActionRequest>, nextContent?: string) => {
+    setMessages((prev) => {
+      let updatedMsg: AgentMessage | null = null;
+      const nextList = prev.map((msg) => {
+        if (msg.id !== messageId || !msg.actions) return msg;
+        updatedMsg = {
+          ...msg,
+          ...(typeof nextContent === "string" ? { content: nextContent } : {}),
+          actions: msg.actions.map((act) => act.id === actionId ? { ...act, status, ...updates } : act)
+        };
+        return updatedMsg;
+      });
+      if (updatedMsg && !isPrivateMode && activeSessionId) {
+        try {
+          const msgKey = getMsgCacheKey(currentUserId, activeSessionId);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(msgKey, JSON.stringify(nextList));
+            if (!currentUserId) {
+              sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+            }
+          }
+          void saveMessageLocal({
+            userId: currentUserId,
+            conversationId: activeSessionId,
+            message: updatedMsg,
+          });
+        } catch {}
+      }
+      return nextList;
+    });
+  }, [activeSessionId, currentUserId, isPrivateMode]);
 
   const guestLimitExceeded = Boolean((isGuest || !user) && (tokenStatus?.isExhausted || (tokenStatus && tokenStatus.remaining <= 0)));
 
@@ -1084,11 +1469,14 @@ export function useAIAgent(
     activeSessionId,
     tokenStatus,
     limitLeftPercent,
+    maxPdfPages,
     gloryPhase,
     gloryErrorCode,
     thoughtSummary,
     toolSteps,
     activeToolsCount,
+    completedToolsCount,
+    activeToolKind,
     requestStartedAt,
     usedFeatures,
     lastUndo,

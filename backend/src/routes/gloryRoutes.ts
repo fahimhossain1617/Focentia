@@ -1,9 +1,9 @@
 import express from 'express';
-import { checkGloryRateLimit, getGloryQuotaStatus, resolveGlorySubject } from '../services/gloryQuotaService';
+import { checkGloryRateLimit, getGloryQuotaStatus, getPdfMaxPages, resolveGlorySubject } from '../services/gloryQuotaService';
 import { saveGloryFeedback, type GloryVote } from '../services/gloryFeedbackService';
 import { streamGloryChat } from '../services/gloryChatService';
 import { fetchGoogleDriveAttachment, uploadGloryFileToGemini } from '../services/gloryAttachmentService';
-import { mintGloryVoiceToken } from '../services/gloryVoiceService';
+import { mintGloryVoiceToken, recordGloryVoiceSeconds } from '../services/gloryVoiceService';
 import type { GloryChatRequest } from '../types/glory';
 
 const router = express.Router();
@@ -26,6 +26,8 @@ router.get('/quota', async (req, res) => {
     return res.status(200).json({
       limitLeftPercent: status.limitLeftPercent,
       isExhausted: status.isExhausted,
+      isUnlimited: Boolean(status.isUnlimited),
+      maxPdfPages: getPdfMaxPages(subject.isGuest),
       quotaDate: status.quotaDate,
       resetAtIso: status.resetAtIso,
       isGuest: status.isGuest,
@@ -155,6 +157,7 @@ router.post('/upload', express.raw({ type: '*/*', limit: '16mb' }), async (req, 
       bytes,
       mimeType: file.type || 'application/pdf',
       displayName: file.name,
+      maxPdfPages: getPdfMaxPages(subject.isGuest),
     });
 
     return res.status(200).json({
@@ -162,9 +165,19 @@ router.post('/upload', express.raw({ type: '*/*', limit: '16mb' }), async (req, 
       mimeType: result.mimeType,
       name: file.name,
       sizeBytes: file.size,
+      ...(result.pageCount !== undefined ? { pageCount: result.pageCount } : {}),
     });
   } catch (err: any) {
     const code = err instanceof Error ? err.message : 'UPLOAD_FAILED';
+    if (code.startsWith('PDF_PAGE_LIMIT:')) {
+      const [, actual, max] = code.split(':');
+      return res.status(400).json({
+        code,
+        error: isEn
+          ? `Guests can upload PDFs up to ${max} pages (this file has ${actual} pages). Log in for unlimited pages.`
+          : `গেস্ট হিসেবে সর্বোচ্চ ${max} পৃষ্ঠার PDF দেওয়া যায় (তোমার ফাইলে ${actual} পৃষ্ঠা আছে)। আরও বড় PDF-এর জন্য লগইন করো।`,
+      });
+    }
     const status = code === 'BAD_FILE_SIZE' ? 413 : code === 'BAD_FILE_TYPE' ? 415 : 500;
     return res.status(status).json({ error: code, code });
   }
@@ -225,6 +238,7 @@ router.post('/voice-token', async (req, res) => {
     const status =
       code === 'RATE_LIMITED' ||
       code === 'QUOTA_EXHAUSTED' ||
+      code === 'VOICE_LIMIT_REACHED' ||
       code === 'VOICE_SESSION_LIMIT_REACHED' ||
       code === 'VOICE_IP_LIMIT_REACHED'
         ? 429
@@ -232,6 +246,21 @@ router.post('/voice-token', async (req, res) => {
         ? 503
         : 500;
     return res.status(status).json({ error: code, code });
+  }
+});
+
+router.post('/voice-usage', async (req, res) => {
+  try {
+    const subject = await resolveGlorySubject({
+      authHeader: req.headers.authorization ? String(req.headers.authorization) : undefined,
+      guestIdHeader: req.headers['x-guest-id'] ? String(req.headers['x-guest-id']) : undefined,
+      clientIp: extractClientIp(req),
+    });
+    const elapsedSeconds = Number(req.body?.elapsedSeconds || 0);
+    const updated = recordGloryVoiceSeconds(subject, elapsedSeconds);
+    return res.status(200).json(updated);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'VOICE_USAGE_FAILED' });
   }
 });
 

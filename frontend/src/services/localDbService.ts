@@ -7,6 +7,7 @@
  */
 
 import { db, type DexieBaseRecord } from "../lib/db";
+import { getOrCreateGuestId, isGuestOwnerId, resolveOwnerId, rotateGuestId } from "../lib/guestId";
 
 export const LOCAL_DB_NAME = "focentia_e2ee_db_v1";
 export const LOCAL_DB_VERSION = 1;
@@ -35,6 +36,8 @@ export type StoreName =
   | "learning_logs"
   | "ai_sessions"
   | "ai_messages"
+  | "conversations"
+  | "messages"
   | "ai_memory"
   | "app_preferences"
   | "app_state"
@@ -59,7 +62,7 @@ class LocalDatabaseManager {
    * Puts a record into the specified Dexie store, enforcing userId scoping.
    */
   public async put<T extends BaseRecord>(storeName: StoreName, record: T): Promise<T> {
-    const cleanUserId = record.userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(record.userId);
     const now = new Date().toISOString();
     const id = record.id;
     const localKey = db.makeLocalKey(cleanUserId, id);
@@ -102,7 +105,7 @@ class LocalDatabaseManager {
     const now = new Date().toISOString();
 
     const enrichedList = records.map((record) => {
-      const cleanUserId = record.userId?.trim() || "guest";
+      const cleanUserId = resolveOwnerId(record.userId);
       return {
         ...record,
         userId: cleanUserId,
@@ -143,7 +146,7 @@ class LocalDatabaseManager {
     userId: string,
     recordId: string | number
   ): Promise<T | null> {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     const localKey = db.makeLocalKey(cleanUserId, recordId);
 
     const table = (db as any)[storeName];
@@ -162,7 +165,7 @@ class LocalDatabaseManager {
     userId: string,
     includeDeleted = false
   ): Promise<T[]> {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     const table = (db as any)[storeName];
     if (!table) return [];
 
@@ -177,7 +180,7 @@ class LocalDatabaseManager {
    * Soft-deletes a record by creating a tombstone so deletions propagate across devices.
    */
   public async softDelete(storeName: StoreName, userId: string, recordId: string | number): Promise<void> {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     const localKey = db.makeLocalKey(cleanUserId, recordId);
     const now = new Date().toISOString();
 
@@ -213,7 +216,7 @@ class LocalDatabaseManager {
    * Permanently hard-deletes a record from Dexie storage.
    */
   public async hardDelete(storeName: StoreName, userId: string, recordId: string | number): Promise<void> {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     const localKey = db.makeLocalKey(cleanUserId, recordId);
     const queueKey = db.makeSyncQueueKey(cleanUserId, storeName, recordId);
 
@@ -246,6 +249,8 @@ class LocalDatabaseManager {
       "study_pages",
       "ai_sessions",
       "ai_messages",
+      "conversations",
+      "messages",
       "ai_memory",
       "app_preferences",
       "app_state",
@@ -275,7 +280,35 @@ class LocalDatabaseManager {
     if (!userId || userId === "guest") {
       return { migratedCount: 0, success: false, failedStores: [] };
     }
+    if (!userId || isGuestOwnerId(userId)) {
+      return { migratedCount: 0, success: false, failedStores: [] };
+    }
     const cleanUserId = userId.trim();
+    const currentGuestId = getOrCreateGuestId();
+    const CLAIM_LOCK_KEY = "focentia_guest_claim_lock";
+
+    // Prevent a second account from claiming an interrupted migration belonging to another account
+    if (typeof window !== "undefined") {
+      try {
+        const rawLock = window.localStorage.getItem(CLAIM_LOCK_KEY);
+        if (rawLock) {
+          const parsed = JSON.parse(rawLock);
+          if (parsed?.status === "in_progress" && parsed?.targetUserId && parsed.targetUserId !== cleanUserId) {
+            return { migratedCount: 0, success: true, failedStores: [] };
+          }
+          if (parsed?.status === "done" && parsed?.guestId === currentGuestId) {
+            return { migratedCount: 0, success: true, failedStores: [] };
+          }
+        }
+        window.localStorage.setItem(
+          CLAIM_LOCK_KEY,
+          JSON.stringify({ targetUserId: cleanUserId, guestId: currentGuestId, status: "in_progress" })
+        );
+      } catch {
+        /* ignore lock storage error */
+      }
+    }
+
     let migratedCount = 0;
     const failedStores: string[] = [];
 
@@ -291,31 +324,50 @@ class LocalDatabaseManager {
       "learning_logs",
       "study_notes",
       "study_pages",
+      "attachments",
       "ai_sessions",
       "ai_messages",
+      "conversations",
+      "messages",
       "ai_memory",
+      "app_preferences",
+      "app_state",
+      "reels_daily_usage",
       "blocked_daily_usage",
     ];
+
+    const guestOwnersToClaim = currentGuestId !== "guest" ? [currentGuestId, "guest"] : ["guest"];
 
     for (const storeName of stores) {
       const table = (db as any)[storeName];
       if (!table) continue;
 
       try {
-        const guestRecords = await table.where("userId").equals("guest").toArray();
-        if (guestRecords && guestRecords.length > 0) {
-          for (const record of guestRecords) {
-            await this.put(storeName, {
-              ...record,
-              userId: cleanUserId,
-            });
-            await table.delete(record.localKey);
-            migratedCount++;
+        for (const guestOwner of guestOwnersToClaim) {
+          const guestRecords = await table.where("userId").equals(guestOwner).toArray();
+          if (guestRecords && guestRecords.length > 0) {
+            for (const record of guestRecords) {
+              await this.put(storeName, {
+                ...record,
+                userId: cleanUserId,
+              });
+              await table.delete(record.localKey);
+              migratedCount++;
+            }
           }
         }
       } catch (err) {
         failedStores.push(storeName);
         console.warn(`[localDb] Failed to migrate guest records for ${storeName}:`, err);
+      }
+    }
+
+    if (failedStores.length === 0 && typeof window !== "undefined") {
+      try {
+        rotateGuestId();
+        window.localStorage.removeItem(CLAIM_LOCK_KEY);
+      } catch {
+        /* ignore */
       }
     }
 
@@ -350,6 +402,8 @@ class LocalDatabaseManager {
       "study_pages",
       "ai_sessions",
       "ai_messages",
+      "conversations",
+      "messages",
       "ai_memory",
       "app_preferences",
     ];
@@ -386,7 +440,7 @@ class LocalDatabaseManager {
    * Pulls pending dirty records from sync queue for E2EE push.
    */
   public async getPendingSyncQueue(userId: string): Promise<any[]> {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     return await db.sync_queue.where("userId").equals(cleanUserId).toArray();
   }
 
@@ -394,8 +448,11 @@ class LocalDatabaseManager {
    * Clears synced items from the queue after successful server confirmation.
    */
   public async acknowledgeSyncQueue(userId: string, localKeys: string[]): Promise<void> {
-    if (!localKeys || localKeys.length === 0) return;
-    await db.sync_queue.bulkDelete(localKeys);
+    if (!localKeys || localKeys.length === 0 || !userId) return;
+    const prefix = `${userId.trim()}::`;
+    const ownedKeys = localKeys.filter((k) => typeof k === "string" && k.startsWith(prefix));
+    if (ownedKeys.length === 0) return;
+    await db.sync_queue.bulkDelete(ownedKeys);
   }
 }
 

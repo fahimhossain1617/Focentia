@@ -30,6 +30,10 @@ const BOTTOM_THRESHOLD_PX = 48;
 export interface AIConversationProps {
   children: ReactNode;
   className?: string;
+  viewportClassName?: string;
+  jumpButtonClassName?: string;
+  hideJumpButton?: boolean;
+  onJumpStateChange?: (state: { show: boolean; jumpToLatest: () => void }) => void;
   /**
    * Changes whenever content grows — message count, or streamed text length.
    * Used to decide when to follow the bottom.
@@ -48,6 +52,10 @@ export interface AIConversationProps {
 const AIConversation = ({
   children,
   className,
+  viewportClassName,
+  jumpButtonClassName,
+  hideJumpButton = false,
+  onJumpStateChange,
   contentKey,
 }: AIConversationProps) => {
   const shouldReduceMotion = useHydrationSafeReducedMotion();
@@ -88,6 +96,14 @@ const AIConversation = ({
     }
   }, [contentKey, isPinned, scrollToBottom, shouldReduceMotion]);
 
+  const jumpToLatest = useCallback(() => {
+    scrollToBottom(shouldReduceMotion ? "auto" : "smooth");
+  }, [scrollToBottom, shouldReduceMotion]);
+
+  useEffect(() => {
+    onJumpStateChange?.({ show: !isPinned, jumpToLatest });
+  }, [isPinned, jumpToLatest, onJumpStateChange]);
+
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) {
@@ -105,7 +121,7 @@ const AIConversation = ({
   return (
     <div className={cn("relative min-h-0 w-full", className)}>
       <div
-        className="h-full overflow-y-auto overscroll-contain"
+        className={cn("h-full overflow-y-auto overscroll-contain", viewportClassName)}
         onScroll={measure}
         ref={viewportRef}
       >
@@ -113,10 +129,10 @@ const AIConversation = ({
       </div>
 
       <AnimatePresence initial={false}>
-        {!isPinned && (
+        {!hideJumpButton && !isPinned && (
           <motion.div
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="absolute inset-x-0 bottom-3 mx-auto w-fit"
+            className={cn("absolute inset-x-0 bottom-3 z-25 mx-auto w-fit", jumpButtonClassName)}
             exit={
               shouldReduceMotion
                 ? { opacity: 0, transition: { duration: 0 } }
@@ -131,17 +147,14 @@ const AIConversation = ({
           >
             <SmoothButton
               aria-label="Jump to latest"
-              className="border border-border bg-background/90 py-1.5 pr-3 pl-2.5 text-xs shadow-sm backdrop-blur"
-              onClick={() =>
-                scrollToBottom(shouldReduceMotion ? "auto" : "smooth")
-              }
+              className="h-10 w-10 rounded-full border border-border bg-background/95 p-0 shadow-md backdrop-blur flex items-center justify-center"
+              onClick={jumpToLatest}
               shape="pill"
-              size="xs"
+              size="icon"
               type="button"
               variant="outline"
             >
-              <ArrowDown aria-hidden="true" size={13} />
-              Jump to latest
+              <ArrowDown aria-hidden="true" size={20} />
             </SmoothButton>
           </motion.div>
         )}

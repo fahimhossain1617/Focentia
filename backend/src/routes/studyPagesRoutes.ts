@@ -1,7 +1,9 @@
 import express from "express";
 import { GoogleGenAI, MediaResolution, Type, type Schema } from "@google/genai";
+import { requireAuth } from "../middleware/auth";
 
 const router = express.Router();
+router.use(requireAuth);
 
 const OCR_DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
 const GEMINI_FALLBACK_MODELS = [

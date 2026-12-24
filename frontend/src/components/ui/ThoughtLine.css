@@ -23,7 +23,39 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
   color: var(--secondary);
+  transform-origin: center;
+  will-change: transform, opacity;
+  transition: opacity 180ms ease;
+}
+.thought-line__glyph[data-fading] {
+  opacity: 0.2;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='thinking'] {
+  animation: thought-glyph-thinking 2.8s linear infinite;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='reading'] {
+  animation: thought-glyph-reading 1.5s ease-in-out infinite;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='adding'] {
+  animation: thought-glyph-adding 1.3s ease-in-out infinite;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='notes'] {
+  animation: thought-glyph-notes 1.4s ease-in-out infinite;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='blocker'] {
+  animation: thought-glyph-blocker 1.6s ease-in-out infinite;
+}
+.thought-line[data-working] .thought-line__glyph[data-kind='timer'] {
+  animation: thought-glyph-timer 2.4s linear infinite;
+}
+.thought-line[data-paused] .thought-line__glyph,
+.thought-line[data-paused] .thought-line__shimmer,
+.thought-line[data-paused] .thought-line__pulse {
+  animation-play-state: paused;
 }
 .thought-line__shimmer {
   background: linear-gradient(90deg, var(--text-muted) 30%, var(--text) 50%, var(--text-muted) 70%);
@@ -102,6 +134,72 @@
     background-position: 0 0;
   }
 }
+@keyframes thought-glyph-thinking {
+  0% {
+    opacity: 0.82;
+    transform: rotate(0deg) scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    opacity: 0.82;
+    transform: rotate(360deg) scale(0.92);
+  }
+}
+@keyframes thought-glyph-reading {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: translateY(-1px) scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.05);
+  }
+}
+@keyframes thought-glyph-adding {
+  0% {
+    opacity: 0.55;
+    transform: translateY(-2.5px) scale(0.9);
+  }
+  55%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes thought-glyph-notes {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: translateX(-1.5px) rotate(-6deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(1.5px) rotate(4deg);
+  }
+}
+@keyframes thought-glyph-blocker {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@keyframes thought-glyph-timer {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
 @keyframes thought-pulse {
   0%,
   100% {
@@ -114,6 +212,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .thought-line__glyph {
+    animation: none !important;
+  }
   .thought-line__shimmer {
     animation: none;
     color: var(--text-muted);

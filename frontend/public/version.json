@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.43",
-  "latestVersionCode": 10143,
-  "latestVersion": "1.1.43",
-  "version": "1.1.43",
-  "versionName": "1.1.43",
-  "versionCode": 10143,
-  "buildNumber": 10143,
-  "minSupportedVersionCode": 10143,
-  "minNativeVersion": "1.1.43",
-  "apkFileName": "Focentia-1.1.43.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.43.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.43.apk",
+  "latestVersionName": "1.1.44",
+  "latestVersionCode": 10144,
+  "latestVersion": "1.1.44",
+  "version": "1.1.44",
+  "versionName": "1.1.44",
+  "versionCode": 10144,
+  "buildNumber": 10144,
+  "minSupportedVersionCode": 10144,
+  "minNativeVersion": "1.1.44",
+  "apkFileName": "Focentia-1.1.44.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.44.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.44.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.43.apk",
-  "sha256": "4662d5e2683e5205886d5f627dd54eef3693be5aadc4632f8b803b5e702e4345",
-  "sizeBytes": 15661910,
-  "sizeMB": 14.94,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.44.apk",
+  "sha256": "583b604b5e2682cfcddd537c31005e1fb173da6704a27676c287540e46e987f6",
+  "sizeBytes": 15966335,
+  "sizeMB": 15.23,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-23",
+  "releaseDate": "2026-12-24",
   "changelog": [
-    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
+    "Strict multi-user and guest data isolation across local storage, Android native stores, sync, and API routes"
   ],
   "releaseNotes": [
-    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
+    "Strict multi-user and guest data isolation across local storage, Android native stores, sync, and API routes"
   ]
 }

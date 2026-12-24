@@ -25,6 +25,8 @@ export default function LatticeLoader({
   status = 'working',
   autoShuffle = true,
   shuffleIntervalMs = 2400,
+  pattern = /** @type {string | undefined} */ (undefined),
+  iconOnly = false,
   color = 'var(--secondary)',
   doneColor = 'var(--primary)',
   errorColor = '#ef4444',
@@ -34,9 +36,24 @@ export default function LatticeLoader({
   showTimer = true,
   className = '',
 }) {
-  const [patName, setPatName] = useState('orbit');
+  const [patName, setPatName] = useState(pattern && PATTERNS[pattern] ? pattern : 'orbit');
   const [fading, setFading] = useState(false);
+  const [paused, setPaused] = useState(
+    () => typeof document !== 'undefined' && document.hidden
+  );
+
+  useEffect(() => {
+    if (pattern && PATTERNS[pattern]) {
+      setPatName(pattern);
+    }
+  }, [pattern]);
   const timerRef = useRef(null);
+
+  useEffect(() => {
+    const onVis = () => setPaused(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   useEffect(() => {
     if (!autoShuffle || status !== 'working') return undefined;
@@ -74,9 +91,11 @@ export default function LatticeLoader({
 
   return (
     <span
-      role="status"
+      role={iconOnly ? undefined : 'status'}
+      aria-hidden={iconOnly ? 'true' : undefined}
       className={`lattice-loader${className ? ` ${className}` : ''}`}
       data-status={status}
+      data-paused={paused ? '' : undefined}
       data-fading={fading ? '' : undefined}
       style={{
         '--ll-n': 3,
@@ -113,10 +132,12 @@ export default function LatticeLoader({
           ))}
         </span>
       </span>
-      <span className="lattice-loader__label">
-        {status === 'working' ? label : status === 'done' ? doneLabel : errorLabel}
-      </span>
-      {showTimer ? (
+      {!iconOnly ? (
+        <span className="lattice-loader__label">
+          {status === 'working' ? label : status === 'done' ? doneLabel : errorLabel}
+        </span>
+      ) : null}
+      {!iconOnly && showTimer ? (
         <span ref={timerRef} className="lattice-loader__timer">
           0.0s
         </span>

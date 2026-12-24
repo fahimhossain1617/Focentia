@@ -20,6 +20,7 @@ type Props = {
   step?: 1 | 2 | 3 | 4;
   cellSize?: number;
   gap?: number;
+  onReachedFull?: () => void;
 };
 
 export default function TetrisLoader({
@@ -29,18 +30,24 @@ export default function TetrisLoader({
   step,
   cellSize = 3,
   gap = 1,
+  onReachedFull,
 }: Props) {
   const [view, setView] = useState<Board>(emptyBoard);
   const boardRef = useRef<Board>(emptyBoard());
   const nextIdxRef = useRef(0);
+  const fullNotifiedRef = useRef(false);
 
   const targetPieces = resolveTargetPieces(progress, step);
 
   useEffect(() => {
+    if (typeof console !== 'undefined') {
+      console.info('[TetrisLoader] progress update', { progress, step, targetPieces });
+    }
     // If a brand-new job restarts below the current stack, reset cleanly.
     if (targetPieces < nextIdxRef.current) {
       boardRef.current = emptyBoard();
       nextIdxRef.current = 0;
+      fullNotifiedRef.current = false;
     }
 
     const reduced =
@@ -56,6 +63,10 @@ export default function TetrisLoader({
       boardRef.current = b;
       nextIdxRef.current = targetPieces;
       setView(b);
+      if (targetPieces >= BUILDING_PLAN.length && !fullNotifiedRef.current) {
+        fullNotifiedRef.current = true;
+        onReachedFull?.();
+      }
       return;
     }
 
@@ -64,23 +75,30 @@ export default function TetrisLoader({
     const next = (fn: () => void, ms: number) => {
       timer = setTimeout(fn, ms);
     };
+    const isFinalDrop = targetPieces >= BUILDING_PLAN.length;
+    const stepDelay = isFinalDrop ? 22 : 48;
+    const brickDelay = isFinalDrop ? 40 : 85;
 
     const tick = () => {
-      if (typeof document !== 'undefined' && document.hidden) return next(tick, 350);
+      if (typeof document !== 'undefined' && document.hidden) return next(tick, 200);
       if (nextIdxRef.current >= targetPieces) {
         setView(boardRef.current);
+        if (isFinalDrop && !fullNotifiedRef.current) {
+          fullNotifiedRef.current = true;
+          onReachedFull?.();
+        }
         return; // Hold stacked bricks permanently in place
       }
       const cur = BUILDING_PLAN[nextIdxRef.current];
       setView(stamp(boardRef.current, cur.shape, cur.x, y, cur.id));
       if (y < cur.landY) {
         y++;
-        return next(tick, 48);
+        return next(tick, stepDelay);
       }
       boardRef.current = stamp(boardRef.current, cur.shape, cur.x, cur.landY, cur.id);
       nextIdxRef.current++;
       y = 0;
-      next(tick, 85);
+      next(tick, brickDelay);
     };
 
     tick();

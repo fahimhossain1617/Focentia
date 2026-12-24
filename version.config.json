@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.43",
-  "versionCode": 10143,
-  "minNativeVersion": "1.1.43",
+  "versionName": "1.1.44",
+  "versionCode": 10144,
+  "minNativeVersion": "1.1.44",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "UI fix round: global focus/hover cleanup, bottom-right delete icons, clean empty highlights state, Android-only Performance text, 3D Glory desktop notch morphing & Quick Access sync, and single time-left alert"
+    "Strict multi-user and guest data isolation across local storage, Android native stores, sync, and API routes"
   ]
 }

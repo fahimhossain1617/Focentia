@@ -4,9 +4,11 @@ import { pool } from './db';
 import { checkRateLimitAsync } from './rateLimiter';
 import type { GloryQuotaStatus } from '@/types/glory';
 
-const DEFAULT_USER_DAILY_LIMIT = 30000;
-const DEFAULT_GUEST_DAILY_LIMIT = 4000;
-const DEFAULT_GUEST_IP_DAILY_LIMIT = 40000;
+const DEFAULT_USER_DAILY_LIMIT = 0;
+const DEFAULT_GUEST_DAILY_LIMIT = 10000;
+const DEFAULT_GUEST_IP_DAILY_LIMIT = 50000;
+const DEFAULT_GUEST_PDF_MAX_PAGES = 10;
+const DEFAULT_USER_PDF_MAX_PAGES = 0;
 const DHAKA_TZ = 'Asia/Dhaka';
 const RATE_LIMIT_MAX_PER_MIN = 15;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -25,12 +27,7 @@ let supabaseServerClient: SupabaseClient | null = null;
 function getSupabaseServerClient(): SupabaseClient | null {
   if (supabaseServerClient) return supabaseServerClient;
   const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
-  const key = (
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.SUPABASE_ANON_KEY ||
-    ''
-  ).trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!url || !key) return null;
   supabaseServerClient = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -38,23 +35,29 @@ function getSupabaseServerClient(): SupabaseClient | null {
   return supabaseServerClient;
 }
 
-function getEnvPositiveInt(name: string, fallback: number): number {
+function getEnvNonNegativeInt(name: string, fallback: number): number {
   const raw = process.env[name];
-  if (!raw) return fallback;
+  if (raw === undefined || raw === null || raw.trim() === '') return fallback;
   const parsed = Number.parseInt(raw.trim(), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 export function getUserDailyLimit(): number {
-  return getEnvPositiveInt('GLORY_USER_DAILY_TOKEN_LIMIT', DEFAULT_USER_DAILY_LIMIT);
+  return getEnvNonNegativeInt('GLORY_USER_DAILY_TOKEN_LIMIT', DEFAULT_USER_DAILY_LIMIT);
 }
 
 export function getGuestDailyLimit(): number {
-  return getEnvPositiveInt('GLORY_GUEST_DAILY_TOKEN_LIMIT', DEFAULT_GUEST_DAILY_LIMIT);
+  return getEnvNonNegativeInt('GLORY_GUEST_DAILY_TOKEN_LIMIT', DEFAULT_GUEST_DAILY_LIMIT);
 }
 
 export function getGuestIpDailyLimit(): number {
-  return getEnvPositiveInt('GLORY_GUEST_IP_DAILY_TOKEN_LIMIT', DEFAULT_GUEST_IP_DAILY_LIMIT);
+  return getEnvNonNegativeInt('GLORY_GUEST_IP_DAILY_TOKEN_LIMIT', DEFAULT_GUEST_IP_DAILY_LIMIT);
+}
+
+export function getPdfMaxPages(isGuest: boolean): number {
+  return isGuest
+    ? getEnvNonNegativeInt('GLORY_GUEST_PDF_MAX_PAGES', DEFAULT_GUEST_PDF_MAX_PAGES)
+    : getEnvNonNegativeInt('GLORY_USER_PDF_MAX_PAGES', DEFAULT_USER_PDF_MAX_PAGES);
 }
 
 export function getDhakaQuotaDate(now: Date = new Date()): string {
@@ -75,7 +78,7 @@ export function getNextDhakaResetIso(now: Date = new Date()): string {
 }
 
 export function computeLimitLeftPercent(limit: number, used: number): number {
-  if (!Number.isFinite(limit) || limit <= 0) return 0;
+  if (!Number.isFinite(limit) || limit <= 0) return 100;
   const safeUsed = Number.isFinite(used) && used > 0 ? used : 0;
   return Math.max(0, Math.round(((limit - safeUsed) / limit) * 100));
 }
@@ -167,15 +170,18 @@ export async function getGloryQuotaStatus(subject: GlorySubject): Promise<GloryQ
     }
   }
 
-  const deviceRemaining = Math.max(0, subject.limit - deviceUsed);
-  const ipExceeded = Boolean(subject.isGuest && subject.ipSubjectKey && ipUsed >= ipLimit);
-  const limitLeftPercent = ipExceeded ? 0 : computeLimitLeftPercent(subject.limit, deviceUsed);
+  const isUnlimited = subject.limit === 0;
+  const deviceRemaining = isUnlimited ? Number.MAX_SAFE_INTEGER : Math.max(0, subject.limit - deviceUsed);
+  const ipExceeded = Boolean(subject.isGuest && subject.ipSubjectKey && ipLimit > 0 && ipUsed >= ipLimit);
+  const isExhausted = (!isUnlimited && deviceRemaining <= 0) || ipExceeded;
+  const limitLeftPercent = isUnlimited ? 100 : ipExceeded ? 0 : computeLimitLeftPercent(subject.limit, deviceUsed);
   return {
     limit: subject.limit,
     used: deviceUsed,
     remaining: ipExceeded ? 0 : deviceRemaining,
     limitLeftPercent,
-    isExhausted: deviceRemaining <= 0 || ipExceeded,
+    isExhausted,
+    isUnlimited,
     quotaDate,
     resetAtIso,
     isGuest: subject.isGuest,

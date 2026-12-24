@@ -128,9 +128,13 @@ export async function createChatSession(userId: string | null | undefined, title
       `INSERT INTO ai_chat_sessions (id, user_id, title, created_at, updated_at)
        VALUES ($1, $2, $3, NOW(), NOW())
        ON CONFLICT (id) DO UPDATE SET updated_at = NOW()
+       WHERE ai_chat_sessions.user_id = $2
        RETURNING *`,
       [customId, cleanId, title]
     );
+    if (res.rows.length === 0) {
+      throw new Error('Session ID conflict or unauthorized');
+    }
   } else {
     res = await pool.query(
       'INSERT INTO ai_chat_sessions (user_id, title) VALUES ($1, $2) RETURNING *',

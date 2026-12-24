@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from '@/lib/server/rateLimiter';
-import { getGloryQuotaStatus, resolveGlorySubject } from '@/lib/server/gloryQuotaService';
+import { getGloryQuotaStatus, getPdfMaxPages, resolveGlorySubject } from '@/lib/server/gloryQuotaService';
 
 export const runtime = 'nodejs';
 
@@ -50,6 +50,8 @@ export async function GET(req: NextRequest) {
     {
       limitLeftPercent: status.limitLeftPercent,
       isExhausted: status.isExhausted,
+      isUnlimited: Boolean(status.isUnlimited),
+      maxPdfPages: getPdfMaxPages(subject.isGuest),
       quotaDate: status.quotaDate,
       resetAtIso: status.resetAtIso,
       isGuest: status.isGuest,

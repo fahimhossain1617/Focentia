@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { db } from "@/lib/db";
+import { resolveOwnerId } from "@/lib/guestId";
 import { useAppContext } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -41,7 +42,7 @@ export function useBlocker(options?: UseBlockerOptions) {
   const { state } = useAppContext();
   const { user } = useAuth();
 
-  const cleanUserId = user?.id?.trim() || "guest";
+  const cleanUserId = resolveOwnerId(user?.id);
   const themeMode = state?.theme?.mode || "light";
   const appLang: "en" | "bn" = state?.lang === "bn" ? "bn" : "en";
   const isAndroidSupported = isAppBlockerSupported();

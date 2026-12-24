@@ -1,5 +1,10 @@
 import { Server as HttpServer } from 'http';
 import WebSocket, { WebSocketServer } from 'ws';
+import { createClient } from '@supabase/supabase-js';
+
+const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 interface StreamState {
   text: string;
@@ -13,9 +18,28 @@ interface StreamState {
 export function setupWebSocketServer(server: HttpServer) {
   const wss = new WebSocketServer({ server, path: '/api/ai/transcribe-stream' });
 
-  wss.on('connection', (ws: WebSocket, req) => {
+  wss.on('connection', async (ws: WebSocket, req) => {
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const languageHint = (url.searchParams.get('language') || 'auto').toLowerCase();
+    const authHeader = (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+    const queryToken = (url.searchParams.get('token') || '').trim();
+    const token = authHeader || queryToken;
+    const guestId = (url.searchParams.get('guestId') || '').trim();
+
+    if (token && token !== 'guest') {
+      if (!supabase) {
+        ws.close(1008, 'Auth unavailable');
+        return;
+      }
+      const { data, error } = await supabase.auth.getUser(token);
+      if (error || !data?.user) {
+        ws.close(1008, 'Unauthorized');
+        return;
+      }
+    } else if (!guestId || guestId === 'guest' || guestId === 'anonymous') {
+      ws.close(1008, 'Authentication or valid guestId required');
+      return;
+    }
 
     const deepgramApiKey = process.env.DEEPGRAM_API_KEY;
     if (!deepgramApiKey) {

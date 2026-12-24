@@ -25,6 +25,30 @@ interface AIActionCardProps {
   onNavigate?: (route: string) => void;
 }
 
+function format12hParts(hhmm: string): { text: string; period: string } | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((hhmm || "").trim());
+  if (!m) return null;
+  const h24 = parseInt(m[1], 10);
+  const mins = m[2];
+  if (h24 < 0 || h24 > 23) return null;
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return { text: `${h12}:${mins}`, period };
+}
+
+function formatTimeRangeChip(startTime?: string, endTime?: string): string {
+  const s = startTime ? format12hParts(startTime) : null;
+  const e = endTime ? format12hParts(endTime) : null;
+  if (s && e) {
+    return s.period === e.period
+      ? `${s.text} - ${e.text} ${e.period}`
+      : `${s.text} ${s.period} - ${e.text} ${e.period}`;
+  }
+  if (s) return `${s.text} ${s.period}`;
+  if (e) return `- ${e.text} ${e.period}`;
+  return "";
+}
+
 export const AIActionCard = React.memo(function AIActionCard({
   action,
   isBn = false,
@@ -40,34 +64,37 @@ export const AIActionCard = React.memo(function AIActionCard({
     return [];
   });
 
-  // Track editable study times per item
-  const [itemTimes, setItemTimes] = useState<Record<string, string>>(() => {
-    const map: Record<string, string> = {};
+  // Track optional start and end times per item (never invent defaults)
+  const [itemTimes, setItemTimes] = useState<Record<string, { start?: string; end?: string }>>(() => {
+    const map: Record<string, { start?: string; end?: string }> = {};
     if (action.items && action.items.length > 0) {
-      action.items.forEach((item, idx) => {
-        const startHour = 10 + idx * 2;
-        map[item.id] = (item as any).time || item.payload?.time || `${String(startHour).padStart(2, "0")}:00`;
+      action.items.forEach((item) => {
+        const start = (item as any).time || item.payload?.time || "";
+        const end = (item as any).endTime || item.payload?.endTime || "";
+        if (start || end) {
+          map[item.id] = { start: start || undefined, end: end || undefined };
+        }
       });
     }
     return map;
   });
 
-  // Track single task date, start time and end time
+  const [openPickerRowId, setOpenPickerRowId] = useState<string | null>(null);
+
+  // Track single task date, optional start time and optional end time
   const [singleTaskDate, setSingleTaskDate] = useState<string>(() => {
     return action.parameters?.targetDate || new Date().toISOString().split("T")[0];
   });
 
   const [singleTaskTime, setSingleTaskTime] = useState<string>(() => {
-    return action.parameters?.time || "10:00";
+    return action.parameters?.time || action.parameters?.startTime || "";
   });
 
   const [singleTaskEndTime, setSingleTaskEndTime] = useState<string>(() => {
-    if (action.parameters?.endTime) return action.parameters.endTime;
-    const startTime = action.parameters?.time || "10:00";
-    const [h, m] = startTime.split(":").map(Number);
-    const endH = ((h || 10) + 1) % 24;
-    return `${String(endH).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`;
+    return action.parameters?.endTime || "";
   });
+
+  const [singlePickerOpen, setSinglePickerOpen] = useState(false);
 
   const toggleItem = (id: string) => {
     setSelectedIds((prev) =>
@@ -89,6 +116,7 @@ export const AIActionCard = React.memo(function AIActionCard({
       case "copy_tasks_to_date":
         return <Calendar className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_note":
+      case "create_notes_tree":
       case "delete_note":
         return <FileText className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "create_diary_entry":
@@ -257,97 +285,227 @@ export const AIActionCard = React.memo(function AIActionCard({
             />
           </div>
 
-          {/* Interactive Start and End Time Selectors */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 bg-muted/40 px-3.5 py-2.5 rounded-xl border border-border/40">
-            <Clock className="w-4 h-4 text-[var(--secondary-ink)] shrink-0 mr-0.5" />
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] text-muted-foreground font-mono uppercase whitespace-nowrap shrink-0">
-                Start:
-              </span>
-              <input
-                type="time"
-                value={singleTaskTime}
-                disabled={!isPending}
-                onChange={(e) => {
-                  const newStart = e.target.value;
-                  setSingleTaskTime(newStart);
-                  if (newStart) {
-                    const [h, m] = newStart.split(":").map(Number);
-                    const endH = ((h || 10) + 1) % 24;
-                    setSingleTaskEndTime(`${String(endH).padStart(2, "0")}:${String(m || 0).padStart(2, "0")}`);
-                  }
-                }}
-                className="!w-auto min-w-[96px] bg-transparent text-[12px] font-mono text-foreground focus:outline-none cursor-pointer"
-                title={isBn ? "শুরুর সময়" : "Start time"}
-              />
+          {/* Optional Time Chip / Compact Clock Picker */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              {singleTaskTime || singleTaskEndTime ? (
+                <div className="inline-flex items-center gap-1.5 bg-muted/40 px-2.5 py-1 rounded-full border border-border/50 text-[11px] font-medium text-foreground">
+                  <button
+                    type="button"
+                    disabled={!isPending}
+                    onClick={() => isPending && setSinglePickerOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-default"
+                    title={isBn ? "সময় পরিবর্তন করুন" : "Edit time"}
+                  >
+                    <Clock className="w-3 h-3 text-[var(--secondary-ink)]" />
+                    <span>{formatTimeRangeChip(singleTaskTime, singleTaskEndTime)}</span>
+                  </button>
+                  {isPending && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSingleTaskTime("");
+                        setSingleTaskEndTime("");
+                        setSinglePickerOpen(false);
+                      }}
+                      className="text-muted-foreground hover:text-foreground cursor-pointer ml-0.5"
+                      aria-label={isBn ? "সময় মুছুন" : "Clear time"}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              ) : isPending ? (
+                <button
+                  type="button"
+                  onClick={() => setSinglePickerOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border/50 bg-muted/30 hover:bg-muted/50 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                  aria-label={isBn ? "সময় যোগ করুন" : "Add time"}
+                  title={isBn ? "সময় যোগ করুন" : "Add time"}
+                >
+                  <Clock className="w-3.5 h-3.5 text-[var(--secondary-ink)]" />
+                  <span>{isBn ? "সময় যোগ করুন" : "Add time"}</span>
+                </button>
+              ) : null}
             </div>
-            <span className="text-muted-foreground text-xs shrink-0">—</span>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] text-muted-foreground font-mono uppercase whitespace-nowrap shrink-0">
-                End:
-              </span>
-              <input
-                type="time"
-                value={singleTaskEndTime}
-                disabled={!isPending}
-                onChange={(e) => setSingleTaskEndTime(e.target.value)}
-                className="!w-auto min-w-[96px] bg-transparent text-[12px] font-mono text-foreground focus:outline-none cursor-pointer"
-                title={isBn ? "শেষের সময়" : "End time"}
-              />
-            </div>
+
+            {isPending && singlePickerOpen && (
+              <div className="flex flex-wrap items-center gap-2 bg-muted/40 px-3 py-2 rounded-xl border border-border/40 text-[11px]">
+                <label className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground">{isBn ? "শুরু" : "Start"}</span>
+                  <input
+                    type="time"
+                    value={singleTaskTime}
+                    onChange={(e) => setSingleTaskTime(e.target.value)}
+                    className="bg-background/80 px-1.5 py-0.5 rounded border border-border/50 text-[11px] font-mono text-foreground focus:outline-none"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5">
+                  <span className="text-muted-foreground">{isBn ? "শেষ" : "End"}</span>
+                  <input
+                    type="time"
+                    value={singleTaskEndTime}
+                    onChange={(e) => setSingleTaskEndTime(e.target.value)}
+                    className="bg-background/80 px-1.5 py-0.5 rounded border border-border/50 text-[11px] font-mono text-foreground focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setSinglePickerOpen(false)}
+                  className="ml-auto px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--on-primary)] text-[10px] font-semibold cursor-pointer"
+                >
+                  {isBn ? "ঠিক আছে" : "Done"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Multi-Task Planning List with Checkboxes & Interactive Time Selectors */}
+      {/* Multi-Task Planning List with Checkboxes & Compact Optional Time Pickers (grows naturally) */}
       {action.type === "create_tasks" && action.items && action.items.length > 0 && (
-        <div className="space-y-1.5 my-2.5 bg-muted/20 p-2 rounded-xl border border-border/40 max-h-56 overflow-y-auto">
+        <div className="space-y-1 my-2 bg-muted/20 p-1.5 rounded-xl border border-border/40">
           {action.items.map((item: ActionItem) => {
             const isChecked = selectedIds.includes(item.id);
-            const currentTime = itemTimes[item.id] || "10:00";
+            const rowTime = itemTimes[item.id] || {};
+            const chipLabel = formatTimeRangeChip(rowTime.start, rowTime.end);
+            const isPickerOpen = openPickerRowId === item.id;
             return (
               <div
                 key={item.id}
-                className={`flex items-center justify-between gap-2 p-2 rounded-lg text-xs transition-colors ${
+                className={`rounded-lg text-xs transition-colors ${
                   isChecked
                     ? "bg-primary/10 border border-primary/30 text-foreground font-medium"
-                    : "bg-background/40 hover:bg-muted/30 text-muted-foreground"
+                    : "bg-background/40 hover:bg-muted/30 text-muted-foreground border border-transparent"
                 }`}
               >
-                <label className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    disabled={!isPending}
-                    onChange={() => toggleItem(item.id)}
-                    className="rounded border-border text-primary w-3.5 h-3.5 shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="truncate font-medium">{item.title}</div>
-                    {item.subtitle && (
-                      <div className="text-[10px] text-muted-foreground truncate">{item.subtitle}</div>
-                    )}
-                  </div>
-                </label>
+                <div className="flex items-center justify-between gap-2 px-2 py-1.5">
+                  <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      disabled={!isPending}
+                      onChange={() => toggleItem(item.id)}
+                      className="rounded border-border text-primary w-3.5 h-3.5 shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate font-medium leading-snug">{item.title}</div>
+                      {item.subtitle && (
+                        <div className="text-[10px] text-muted-foreground truncate leading-tight">{item.subtitle}</div>
+                      )}
+                    </div>
+                  </label>
 
-                {/* Interactive Time Selector */}
-                <div
-                  className="flex items-center gap-1 shrink-0 bg-background/80 px-1.5 py-0.5 rounded border border-border/50"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Clock className="w-3 h-3 text-[var(--text-muted)]" />
-                  <input
-                    type="time"
-                    value={currentTime}
-                    disabled={!isPending}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setItemTimes((prev) => ({ ...prev, [item.id]: val }));
-                    }}
-                    className="bg-transparent text-[11px] font-mono text-foreground focus:outline-none cursor-pointer"
-                    title={isBn ? "পড়ার সময় নির্বাচন করুন" : "Select study time"}
-                  />
+                  {/* Compact Clock Chip or Small Clock Icon Button */}
+                  <div className="flex items-center shrink-0" onClick={(e) => e.stopPropagation()}>
+                    {chipLabel ? (
+                      <div className="inline-flex items-center gap-1 bg-background/85 px-2 py-0.5 rounded-full border border-border/50 text-[10.5px] font-medium text-foreground">
+                        <button
+                          type="button"
+                          disabled={!isPending}
+                          onClick={() => isPending && setOpenPickerRowId(isPickerOpen ? null : item.id)}
+                          className="inline-flex items-center gap-1 cursor-pointer disabled:cursor-default"
+                          title={isBn ? "সময় পরিবর্তন করুন" : "Edit time"}
+                        >
+                          <Clock className="w-3 h-3 text-[var(--secondary-ink)] shrink-0" />
+                          <span className="whitespace-nowrap">{chipLabel}</span>
+                        </button>
+                        {isPending && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setItemTimes((prev) => {
+                                const next = { ...prev };
+                                delete next[item.id];
+                                return next;
+                              });
+                              if (isPickerOpen) setOpenPickerRowId(null);
+                            }}
+                            className="text-muted-foreground hover:text-foreground cursor-pointer"
+                            aria-label={isBn ? "সময় মুছুন" : "Clear time"}
+                            title={isBn ? "সময় মুছুন" : "Clear time"}
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    ) : isPending ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpenPickerRowId(isPickerOpen ? null : item.id)}
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                          isPickerOpen
+                            ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                            : "hover:bg-background/80 text-[var(--text-muted)] hover:text-foreground"
+                        }`}
+                        aria-label={isBn ? "সময় সেট করুন" : "Set time"}
+                        title={isBn ? "সময় সেট করুন" : "Set time"}
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
+
+                {/* Compact inline Start/End picker */}
+                {isPending && isPickerOpen && (
+                  <div
+                    className="flex flex-wrap items-center gap-2 px-2.5 pb-2 pt-1 border-t border-border/30 text-[11px]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <label className="flex items-center gap-1">
+                      <span className="text-muted-foreground">{isBn ? "শুরু" : "Start"}</span>
+                      <input
+                        type="time"
+                        value={rowTime.start || ""}
+                        onChange={(e) => {
+                          const val = e.target.value || undefined;
+                          setItemTimes((prev) => ({
+                            ...prev,
+                            [item.id]: { ...prev[item.id], start: val },
+                          }));
+                        }}
+                        className="bg-background/90 px-1.5 py-0.5 rounded border border-border/50 text-[11px] font-mono text-foreground focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex items-center gap-1">
+                      <span className="text-muted-foreground">{isBn ? "শেষ" : "End"}</span>
+                      <input
+                        type="time"
+                        value={rowTime.end || ""}
+                        onChange={(e) => {
+                          const val = e.target.value || undefined;
+                          setItemTimes((prev) => ({
+                            ...prev,
+                            [item.id]: { ...prev[item.id], end: val },
+                          }));
+                        }}
+                        className="bg-background/90 px-1.5 py-0.5 rounded border border-border/50 text-[11px] font-mono text-foreground focus:outline-none"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setItemTimes((prev) => {
+                          const next = { ...prev };
+                          delete next[item.id];
+                          return next;
+                        });
+                        setOpenPickerRowId(null);
+                      }}
+                      className="text-[10.5px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+                    >
+                      {isBn ? "মুছুন" : "Clear"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOpenPickerRowId(null)}
+                      className="ml-auto px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--on-primary)] text-[10.5px] font-semibold cursor-pointer"
+                    >
+                      {isBn ? "ঠিক আছে" : "Done"}
+                    </button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -457,14 +615,21 @@ export const AIActionCard = React.memo(function AIActionCard({
             disabled={isExecuting || (action.type === "create_tasks" && selectedIds.length === 0)}
             onClick={() => {
               if (action.type === "create_tasks" && action.items) {
-                const updatedItems = action.items.map((item) => ({
-                  ...item,
-                  time: itemTimes[item.id] || (item as any).time || "10:00",
-                  payload: {
-                    ...(item.payload || {}),
-                    time: itemTimes[item.id] || item.payload?.time || "10:00",
-                  },
-                }));
+                const updatedItems = action.items.map((item) => {
+                  const rowTime = itemTimes[item.id];
+                  const start = rowTime?.start || (item as any).time || item.payload?.time || "";
+                  const end = rowTime?.end || (item as any).endTime || item.payload?.endTime || "";
+                  return {
+                    ...item,
+                    time: start || undefined,
+                    endTime: end || undefined,
+                    payload: {
+                      ...(item.payload || {}),
+                      time: start || undefined,
+                      endTime: end || undefined,
+                    },
+                  };
+                });
                 onConfirm(action.id, selectedIds, updatedItems);
               } else if (action.type === "create_task") {
                 const updatedAction = {
@@ -472,9 +637,9 @@ export const AIActionCard = React.memo(function AIActionCard({
                   parameters: {
                     ...action.parameters,
                     targetDate: singleTaskDate,
-                    time: singleTaskTime,
-                    startTime: singleTaskTime,
-                    endTime: singleTaskEndTime,
+                    time: singleTaskTime || undefined,
+                    startTime: singleTaskTime || undefined,
+                    endTime: singleTaskEndTime || undefined,
                   },
                 };
                 onConfirm(action.id, undefined, updatedAction);

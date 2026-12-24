@@ -385,6 +385,11 @@ router.post('/reminders/cancel', async (req: AuthenticatedRequest, res: Response
  * Manual or automated cron trigger to evaluate background notification delivery
  */
 router.all('/cron', async (req: AuthenticatedRequest, res: Response) => {
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = req.headers.authorization || '';
+  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ error: 'Unauthorized cron invocation' });
+  }
   try {
     const result = await runNotificationSchedulerCycle();
     res.json({ success: true, ...result, timestamp: new Date().toISOString() });

@@ -132,6 +132,41 @@ const FOLDER_QUERY_REGEX = /(?:\b(?:what\s*folders\s*do\s*i\s*have|how\s*many\s*
 // 8. Big Task / Roadmap Patterns (Gemini Allowed)
 const ROADMAP_REGEX = /\b(roadmap|complete\s*(.*)\s*roadmap|30\s*day\s*plan|study\s*timetable\s*generation|goal\s*breakdown|রোডম্যাপ|৩০\s*দিনের\s*প্ল্যান|লার্নিং\s*রোডম্যাপ)\b/i;
 
+export function isMultiRequestMessage(text: string, raw: string): boolean {
+  const clean = (text || '').trim();
+  if (!clean) return false;
+
+  // 2+ question marks -> almost always multiple questions
+  const qCount = (raw.match(/[?？]/g) || []).length;
+  if (qCount >= 2) return true;
+
+  // Explicit multi-request connectors (English, Bangla, Banglish)
+  const hasMultiConnector =
+    /(?:^|\s)(?:and\s+also|and\s+then|also|plus|as\s+well\s+as|এবং|আর|তাছাড়া|তাছাড়া|সাথে|এন্ড\s+অলসো|অলসো|এন্ড)(?:\s|$)/i.test(
+      clean
+    );
+
+  // Distinct domain signals appearing together in one message
+  let domainHits = 0;
+  if (/\b(?:time\s*log|timelog|skill|skills)\b|টাইম\s*লগ|স্কিল/i.test(clean)) domainHits++;
+  if (/\b(?:planner|task|tasks|schedule|routine)\b|প্ল্যানার|টাস্ক|রুটিন|শিডিউল/i.test(clean)) domainHits++;
+  if (/\b(?:note|notes)\b|নোট/i.test(clean)) domainHits++;
+  if (/\b(?:focus|timer|pomodoro)\b|ফোকাস|টাইমার/i.test(clean)) domainHits++;
+  if (/\b(?:mind\s*space|idea|ideas)\b|মাইন্ড|আইডিয়া|আইডিয়া/i.test(clean)) domainHits++;
+  if (/\b(?:diary|journal)\b|ডায়েরি|ডায়েরি|ডায়ারি/i.test(clean)) domainHits++;
+  if (/\b(?:block|blocker)\b|ব্লক|ব্লকার/i.test(clean)) domainHits++;
+  if (domainHits >= 2) return true;
+
+  // Multiple sentences/clauses with a connector or comma/semicolon/newline
+  const clauses = raw
+    .split(/[।;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4);
+  if (clauses.length >= 2 && (hasMultiConnector || qCount >= 1)) return true;
+
+  return false;
+}
+
 export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
   const text = norm.clean;
   const words = text.split(/\s+/).filter(Boolean);
@@ -146,7 +181,29 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
     };
   }
 
-  // 1.1 Direct high-priority productivity & inspection queries (Zero token, immediate local response)
+  // COMPLEXITY & MULTI-REQUEST GUARD:
+  // If the user's message has multiple requests, dates, slashes, or complex natural language,
+  // STRICTLY route to Gemini API. Never hijack with a single-intent local template!
+  const hasDatesOrYears = /\b(?:202\d|\d{1,2}(?:st|nd|rd|th)?\s*(?:তারিখ|তারিখে|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)?)\b|[০-৯]{1,2}\s*তারিখ/i.test(text);
+  const hasSlashesOrTags = /[#/\\_{}[\]]/.test(norm.raw);
+  const hasManualIntent = /(?:manually|manual|ম্যানুয়াল|ম্যানুয়ালি|নিজে\s*করব|নিজে\s*করতে\s*চাই)/i.test(text);
+  const hasMultiClause = /(?:^|\s)(?:এবং|আর|ও|also|then|and\s+also|এন্ড|এন্ড\s+অলসো)(?:\s|$)|,/i.test(text);
+  const hasSubjectStudy = /(?:^|\s)(?:java|python|react|math|physics|chemistry|biology|ম্যাথ|জাভা|গণিত|পদার্থ|রসায়ন)(?:\s|$)/i.test(text);
+
+  if (
+    isMultiRequestMessage(text, norm.raw) ||
+    hasManualIntent ||
+    hasSlashesOrTags ||
+    (wordCount > 4 && (hasDatesOrYears || hasMultiClause || hasSubjectStudy))
+  ) {
+    return {
+      intent: 'UNKNOWN',
+      confidence: 0.1,
+      isBigTask: true,
+    };
+  }
+
+  // 1.1 Direct single-intent productivity & inspection queries (Zero token, immediate local response)
   if (FOCUS_SESSION_ACTION_REGEX.test(text)) {
     return { intent: 'FOCUS_SESSION_ACTION', confidence: 0.95, isBigTask: false };
   }
@@ -167,24 +224,6 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
   }
   if (STATS_PROGRESS_REGEX.test(text) && wordCount <= 10) {
     return { intent: 'STATS_PROGRESS', confidence: 0.95, isBigTask: false };
-  }
-
-  // COMPLEXITY & NATURAL LANGUAGE GUARD:
-  // If the user's message is complex (contains dates, slashes, numbers,
-  // multi-task instructions, or natural instructions like "আমি ম্যানুয়ালি করতে চাই"):
-  // STRICTLY route to Gemini API. Never hijack complex natural language with rigid local templates!
-  const hasDatesOrYears = /\b(?:202\d|\d{1,2}(?:st|nd|rd|th)?\s*(?:তারিখ|তারিখে|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)?)\b|[০-৯]{1,2}\s*তারিখ/i.test(text);
-  const hasSlashesOrTags = /[#/\\_{}[\]]/.test(norm.raw);
-  const hasManualIntent = /(?:manually|manual|ম্যানুয়াল|ম্যানুয়ালি|নিজে\s*করব|নিজে\s*করতে\s*চাই)/i.test(text);
-  const hasMultiClause = /(?:^|\s)(?:এবং|আর|ও|also|then|and\s+also)(?:\s|$)|,/i.test(text);
-  const hasSubjectStudy = /(?:^|\s)(?:java|python|react|math|physics|chemistry|biology|ম্যাথ|জাভা|গণিত|পদার্থ|রসায়ন)(?:\s|$)/i.test(text);
-
-  if (hasManualIntent || hasSlashesOrTags || (wordCount > 4 && (hasDatesOrYears || hasMultiClause || hasSubjectStudy))) {
-    return {
-      intent: 'UNKNOWN',
-      confidence: 0.1,
-      isBigTask: true,
-    };
   }
 
   // 2. Direct Feature Navigation (Only when user explicitly asks to open/navigate or short query <= 5 words)

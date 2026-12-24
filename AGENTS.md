@@ -16,6 +16,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 **MANDATORY APK & UPDATE RULE:** Before ANY task, update, or git push, read `APK_DISTRIBUTION_RULES.md` fully and follow every rule in it. These rules are permanent. If a rule ever needs to be broken, obtain explicit permission from the owner first.
 
+**MANDATORY DATA ISOLATION RULE:** Every future task touching user data, including every AI feature update, must read `FOCENTIA_DATA_ISOLATION_RULES.md` first, follow it, and report which rules it affects.
+
 From this point forward, every AI agent working on this codebase MUST operate using:
 `AGENTS.md` + `APK_DISTRIBUTION_RULES.md` + `PROJECT_RULES.md` + `.agent/*` + `.agents/*`
 as the authoritative, permanent project-control system.

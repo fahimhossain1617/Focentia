@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getClientIp } from '@/lib/server/rateLimiter';
-import { checkGloryRateLimit, resolveGlorySubject } from '@/lib/server/gloryQuotaService';
+import { checkGloryRateLimit, getPdfMaxPages, resolveGlorySubject } from '@/lib/server/gloryQuotaService';
 import { uploadGloryFileToGemini } from '@/lib/server/gloryAttachmentService';
 
 export const runtime = 'nodejs';
@@ -36,6 +36,15 @@ function buildCorsHeaders(req: NextRequest): Record<string, string> {
 }
 
 function localizedError(code: string, isEn: boolean): { status: number; message: string } {
+  if (code.startsWith('PDF_PAGE_LIMIT:')) {
+    const [, actual, max] = code.split(':');
+    return {
+      status: 400,
+      message: isEn
+        ? `Guests can upload PDFs up to ${max} pages (this file has ${actual} pages). Log in for unlimited pages.`
+        : `গেস্ট হিসেবে সর্বোচ্চ ${max} পৃষ্ঠার PDF দেওয়া যায় (তোমার ফাইলে ${actual} পৃষ্ঠা আছে)। আরও বড় PDF-এর জন্য লগইন করো।`,
+    };
+  }
   switch (code) {
     case 'NO_KEY:GLORY_GEMINI_API_KEY':
       return {
@@ -128,6 +137,7 @@ export async function POST(req: NextRequest) {
       bytes,
       mimeType,
       displayName: file.name,
+      maxPdfPages: getPdfMaxPages(subject.isGuest),
     });
 
     return NextResponse.json(
@@ -136,6 +146,7 @@ export async function POST(req: NextRequest) {
         mimeType: result.mimeType,
         name: file.name,
         sizeBytes: file.size,
+        ...(result.pageCount !== undefined ? { pageCount: result.pageCount } : {}),
       },
       { status: 200, headers: corsHeaders }
     );

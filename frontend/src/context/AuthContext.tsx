@@ -2,6 +2,12 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { clearAllConversationFileRefs } from "@/lib/ai/gloryChatHistory";
+import { clearExecutedToolIdsCache } from "@/lib/ai/gloryToolExecutor";
+import { getOrCreateGuestId, rotateGuestId } from "../lib/guestId";
+import { syncEngine } from "../lib/sync";
+import { unsubscribeUserFromPush } from "../utils/pushSubscription";
+import { localNotificationScheduler } from "../services/localNotificationScheduler";
 import { User, AuthModalView } from "../types";
 import { authService } from "../services/authService";
 import { userService } from "../services/userService";
@@ -155,6 +161,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsGuestModeDisabled(accountManager.isGuestModePermanentlyDisabled());
     }
   }, []);
+
+  // Keep Android native SharedPreferences stores scoped to the active owner
+  useEffect(() => {
+    if (lifecycle === "AUTHENTICATED" && user?.id) {
+      void appBlocker.setActiveOwner(user.id);
+    } else if (lifecycle === "GUEST") {
+      void appBlocker.setActiveOwner(getOrCreateGuestId());
+    } else if (lifecycle === "UNAUTHENTICATED") {
+      void appBlocker.setActiveOwner(null);
+    }
+  }, [lifecycle, user?.id]);
 
   // Central Auth Session Initialization & Single Event Listener
   useEffect(() => {
@@ -581,16 +598,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLogoutConfirmOpen(false);
   }, []);
 
+  const cleanupClientUserSession = useCallback(async (rotateGuest: boolean) => {
+    syncEngine.cancelAndReset();
+    cryptoSession.lockVault();
+    clearAllConversationFileRefs();
+    clearExecutedToolIdsCache();
+
+    try {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("focentia:account-changed"));
+      }
+    } catch {}
+    try {
+      await unsubscribeUserFromPush();
+    } catch {}
+    try {
+      await localNotificationScheduler.clearAllScheduledReminders();
+    } catch {}
+    try {
+      if (typeof window !== "undefined") {
+        const keysToClear = [
+          "timer_task_history",
+          "focusforge_guest_profile",
+          "focusforge_pending_focus_launch",
+          "focusforge_focus_initial_tab",
+          "focusforge_custom_focus_minutes",
+          "focusforge_active_page",
+          "focusforge_guest_sessions_list",
+        ];
+        for (const k of keysToClear) {
+          window.localStorage.removeItem(k);
+        }
+      }
+    } catch {}
+
+    const nextNativeOwner = rotateGuest ? rotateGuestId() : null;
+    try {
+      void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
+      void appBlocker.setActiveOwner(nextNativeOwner);
+    } catch {}
+  }, []);
+
   // Safe Logout Transaction
   const confirmLogout = useCallback(async () => {
     setLifecycle("SIGNING_OUT");
     setLogoutConfirmOpen(false);
 
     try {
-      cryptoSession.lockVault();
+      await cleanupClientUserSession(true);
       await authService.clearSession();
-      void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
-      void notchBridge.clearUserData();
     } catch (err) {
       console.warn("[AuthContext] Logout clear session warning:", err);
     }
@@ -602,7 +658,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     showToast(t.auth.loggedOutToast, "info");
     router.push("/login");
-  }, [showToast, t, router]);
+  }, [cleanupClientUserSession, showToast, t, router]);
 
   const logout = useCallback(() => {
     promptLogout();
@@ -615,9 +671,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccountSwitcherOpen(false);
 
       try {
-        cryptoSession.lockVault();
+        await cleanupClientUserSession(false);
         await authService.clearSession();
-        void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
       } catch (err) {
         console.warn("[AuthContext] Switch account sign out warning:", err);
       }
@@ -631,7 +686,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.push("/login");
       }
     },
-    [router]
+    [cleanupClientUserSession, router]
   );
 
   const updateUserProfile = useCallback(

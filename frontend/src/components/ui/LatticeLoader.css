@@ -32,6 +32,9 @@
 .lattice-loader__run .lattice-loader__cell {
   animation: lattice-on var(--ll-cycle) cubic-bezier(0.4, 0, 0.3, 1) infinite;
 }
+.lattice-loader[data-paused] .lattice-loader__cell {
+  animation-play-state: paused;
+}
 .lattice-loader__run .lattice-loader__cell[data-hole] {
   animation: none;
   opacity: 0.08;

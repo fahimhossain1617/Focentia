@@ -4,6 +4,8 @@
  * Eliminates cross-account data leakage and isolates guest data from authenticated data.
  */
 
+import { resolveOwnerId } from '../lib/guestId';
+
 const DB_NAME = "focusforge_db";
 const DB_VERSION = 2;
 const STORE_NAME = "app_state";
@@ -60,7 +62,7 @@ export async function loadStateFromIndexedDB(userId?: string | null): Promise<an
   if (typeof window === "undefined" || !window.indexedDB) return null;
   try {
     const db = await openDB();
-    const key = userId ? `state_${userId}` : 'state_guest';
+    const key = `state_${resolveOwnerId(userId)}`;
     const result = await new Promise<any>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readonly");
       const store = tx.objectStore(STORE_NAME);
@@ -69,25 +71,7 @@ export async function loadStateFromIndexedDB(userId?: string | null): Promise<an
       req.onerror = () => reject(req.error);
     });
 
-    if (result) return result;
-
-    // Backward compatibility fallback for pre-migration state
-    if (!userId) {
-      const legacyResult = await new Promise<any>((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, "readonly");
-          const store = tx.objectStore(STORE_NAME);
-          const req = store.get('state');
-          req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
-        } catch {
-          resolve(null);
-        }
-      });
-      return legacyResult;
-    }
-
-    return null;
+    return result;
   } catch {
     return null;
   }

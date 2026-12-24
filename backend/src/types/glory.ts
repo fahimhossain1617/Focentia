@@ -13,6 +13,7 @@ export type GloryStatusPhase = 'thinking' | 'reading' | 'acting' | 'writing';
 export type GloryEvent =
   | { type: 'status'; phase: GloryStatusPhase }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
+  | { type: 'model_parts'; parts: unknown[] }
   | { type: 'text'; delta: string }
   | { type: 'thought_summary'; delta: string }
   | { type: 'usage'; inputTokens: number; outputTokens: number; limitLeftPercent: number }
@@ -47,6 +48,8 @@ export interface GloryAttachmentInput {
   name?: string;
   inlineBase64?: string;
   fileUri?: string;
+  expiresAt?: number;
+  pageCount?: number;
   sizeBytes?: number;
 }
 
@@ -60,6 +63,7 @@ export interface GloryChatRequest {
   mode?: 'default' | 'deep';
   round?: number;
   toolResults?: GloryToolResultInput[];
+  modelParts?: unknown[];
   attachments?: GloryAttachmentInput[];
   requestedDomains?: GloryToolDomain[];
 }
@@ -70,6 +74,7 @@ export interface GloryQuotaStatus {
   remaining: number;
   limitLeftPercent: number;
   isExhausted: boolean;
+  isUnlimited?: boolean;
   quotaDate: string;
   resetAtIso: string;
   isGuest: boolean;
@@ -101,7 +106,8 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
               properties: {
                 title: { type: Type.STRING },
                 targetDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
-                time: { type: Type.STRING, description: 'Optional HH:MM (24h)' },
+                time: { type: Type.STRING, description: 'Optional HH:MM (24h). Omit if the user did not state a time.' },
+                endTime: { type: Type.STRING, description: 'Optional HH:MM (24h). Omit unless the user explicitly stated an end time.' },
                 estimatedMinutes: { type: Type.INTEGER },
                 priority: { type: Type.STRING, description: 'low | medium | high | urgent' },
                 category: { type: Type.STRING },
@@ -282,6 +288,52 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
       },
     },
     {
+      name: 'notes_organize_tree',
+      description:
+        'Organize pasted or messy text into a complete tree of folders, notes, and structured blocks in ONE single call. Preserves every detail verbatim without dropping or inventing anything.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          folders: {
+            type: Type.ARRAY,
+            description: 'Folders (categories) containing organized notes',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING, description: 'Folder/category name' },
+                notes: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      blocks: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            type: {
+                              type: Type.STRING,
+                              description: 'heading | paragraph | checklist | code | math',
+                            },
+                            content: { type: Type.STRING },
+                          },
+                          required: ['type', 'content'],
+                        },
+                      },
+                    },
+                    required: ['title', 'blocks'],
+                  },
+                },
+              },
+              required: ['name', 'notes'],
+            },
+          },
+        },
+        required: ['folders'],
+      },
+    },
+    {
       name: 'notes_delete',
       description: 'Delete a note (requires confirmation).',
       parameters: {
@@ -409,42 +461,79 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
   ],
 };
 
-const DOMAIN_PATTERNS: Array<{ domain: GloryToolDomain; pattern: RegExp }> = [
+function tokenizeBangla(text: string): string[] {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .split(/[\s,.;:!?।'"()[\]{}<>/\\|~`@#$%^&*+=_-]+/)
+    .filter(Boolean);
+}
+
+const BN_SUFFIXES = ['গুলো', 'গুলা', 'টা', 'টি', 'তে', 'কে', 'রা', 'ের', 'র', 'ে', 'ও'];
+
+function hasBanglaToken(tokens: string[], targets: string[]): boolean {
+  for (const raw of tokens) {
+    if (!/[\u0980-\u09FF]/.test(raw)) continue;
+    if (targets.includes(raw)) return true;
+    for (const suf of BN_SUFFIXES) {
+      if (raw.length > suf.length + 1 && raw.endsWith(suf)) {
+        const stem = raw.slice(0, -suf.length);
+        if (targets.includes(stem)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const DOMAIN_RULES: Array<{
+  domain: GloryToolDomain;
+  enPattern: RegExp;
+  bnTokens: string[];
+}> = [
   {
     domain: 'planner',
-    pattern: /\b(plan|planner|task|tasks|schedule|routine|todo|due|priority|reschedule)\b|প্ল্যান|রুটিন|টাস্ক|তারিখ|কাজ\s*(যোগ|মুছ|সরা|বদল|শেষ)|আজকের\s*কাজ|আগামীকালের\s*কাজ/i,
+    enPattern: /\b(plan|planner|task|tasks|schedule|routine|todo|due|priority|reschedule)\b/i,
+    bnTokens: ['প্ল্যান', 'প্ল্যানার', 'রুটিন', 'টাস্ক', 'তারিখ', 'শিডিউল', 'কাজ'],
   },
   {
     domain: 'focus',
-    pattern: /\b(focus|pomodoro|timer|stopwatch|pause|deep work|minute|min)\b|ফোকাস|টাইমার|পোমোডোরো|স্টপওয়াচ|মিনিট/i,
+    enPattern: /\b(focus|pomodoro|timer|stopwatch|pause|deep\s+work)\b/i,
+    bnTokens: ['ফোকাস', 'টাইমার', 'পোমোডোরো', 'স্টপওয়াচ', 'স্টপওয়াচ'],
   },
   {
     domain: 'timelog',
-    pattern: /\b(time\s*log|timelog|log\s+\d+|log\s+(?:min|minute|minutes|hour|hours|practice|video|study)|logged\s+(?:time|minutes)|add\s+subject|list\s+subjects)\b|টাইম\s*লগ|মিনিট\s*লগ|লগ\s*কর|সাবজেক্ট\s*যোগ/i,
+    enPattern: /\b(time\s*log|timelog|log\s+\d+|log\s+(?:min|mins|minute|minutes|hour|hours|practice|video|study)|logged\s+(?:time|minutes)|add\s+subject|list\s+subjects)\b/i,
+    bnTokens: ['টাইমলগ', 'লগ', 'সাবজেক্ট'],
   },
   {
     domain: 'notes',
-    pattern: /\b(note|notes|notes\s*&\s*files|folder|save\s+this|save\s+to\s+notes|organi[sz]e\s+this|checklist|append|rename\s+note)\b|নোট|ফোল্ডার|নোটস|সেভ\s*কর|সংরক্ষণ\s*কর|গুছিয়ে\s*রাখ|গুছিয়ে\s*রাখ|চেকলিস্ট/i,
+    enPattern: /\b(note|notes|notes\s*&\s*files|folder|folders|save\s+this|save\s+to\s+notes|organi[sz]e|structure\s+this|categorize|sort\s+this|checklist|append|rename\s+note)\b/i,
+    bnTokens: ['নোট', 'নোটস', 'ফোল্ডার', 'সংরক্ষণ', 'চেকলিস্ট', 'গুছিয়ে', 'গুছিয়ে', 'সাজিয়ে', 'সাজিয়ে', 'আলাদা'],
   },
   {
     domain: 'mind',
-    pattern: /\b(mind|brain dump|idea|ideas|problem|breakdown|cluster|thought)\b|মাইন্ড|আইডিয়া|আইডিয়া|সমস্যা|ব্রেইন\s*ডাম্প|চিন্তা/i,
+    enPattern: /\b(mind\s*space|brain\s*dump|idea|ideas|problem\s*breakdown|cluster\s+ideas)\b/i,
+    bnTokens: ['মাইন্ড', 'আইডিয়া', 'আইডিয়া', 'ব্রেইনডাম্প'],
   },
   {
     domain: 'learning',
-    pattern: /\b(roadmap|milestone|learn|learning|syllabus|curriculum|study plan|deep research)\b|রোডম্যাপ|শেখ|সিলেবাস|লার্নিং|রিসার্চ/i,
+    enPattern: /\b(roadmap|milestone|milestones|syllabus|curriculum|study\s+plan|deep\s+research)\b/i,
+    bnTokens: ['রোডম্যাপ', 'সিলেবাস', 'লার্নিং'],
   },
   {
     domain: 'reminders',
-    pattern: /\b(remind|reminder|reminders|alarm|notify|notification)\b|রিমাইন্ডার|মনে\s*করি|নোটিফিকেশন|অ্যালার্ম/i,
+    enPattern: /\b(remind|reminder|reminders|alarm|notification|notifications)\b/i,
+    bnTokens: ['রিমাইন্ডার', 'নোটিফিকেশন', 'অ্যালার্ম'],
   },
   {
     domain: 'blocker',
-    pattern: /\b(block|blocker|unblock|youtube|facebook|instagram|tiktok|distract|apps?)\b|ব্লক|আনব্লক|ইউটিউব|ফেসবুক|ইনস্টাগ্রাম|অ্যাপ/i,
+    enPattern: /\b(block|blocker|unblock|youtube|facebook|instagram|tiktok|distract|distracting|app|apps)\b/i,
+    bnTokens: ['ব্লক', 'আনব্লক', 'ব্লকার', 'ইউটিউব', 'ফেসবুক', 'ইনস্টাগ্রাম', 'অ্যাপ'],
   },
   {
     domain: 'settings',
-    pattern: /\b(dark\s*mode|light\s*mode|theme|switch\s+language|change\s+language|open\s+(?:planner|focus|notes|mind|diary|learning|settings|dashboard|blocker|time\s*log)|settings|diary|journal|logout|delete\s+account)\b|থিম|ডার্ক|লাইট|ভাষা\s*বদল|খুল|খোল|সেটিংস|ডায়ারি|ডায়েরি|ডায়েরি|অ্যাকাউন্ট|লগআউট/i,
+    enPattern: /\b(dark\s*mode|light\s*mode|theme|switch\s+language|change\s+language|open\s+(?:planner|focus|notes|mind|diary|learning|settings|dashboard|blocker|time\s*log)|settings|diary|journal|logout|delete\s+account)\b/i,
+    bnTokens: ['থিম', 'ডার্ক', 'লাইট', 'সেটিংস', 'ডায়ারি', 'ডায়েরি', 'ডায়েরি', 'অ্যাকাউন্ট', 'লগআউট'],
   },
 ];
 
@@ -459,25 +548,47 @@ export function selectRelevantGloryDomains(
     }
   }
   const text = (message || '').trim();
-  for (const { domain, pattern } of DOMAIN_PATTERNS) {
-    if (pattern.test(text)) {
-      selected.add(domain);
+  const bnTokens = tokenizeBangla(text);
+
+  for (const rule of DOMAIN_RULES) {
+    if (rule.enPattern.test(text) || hasBanglaToken(bnTokens, rule.bnTokens)) {
+      selected.add(rule.domain);
     }
   }
-  if (/\b\d{1,2}(?:st|nd|rd|th)\b|[০-৯]{1,2}\s*তারিখ/i.test(text)) {
+  if (/\b\d{1,2}(?:st|nd|rd|th)\b/i.test(text) || /[০-৯]{1,2}\s*তারিখ/.test(text)) {
     selected.add('planner');
   }
-  if (/diary|journal|ডায়ারি|ডায়েরি|ডায়েরি/i.test(text)) {
+  if (/\b(diary|journal)\b/i.test(text) || hasBanglaToken(bnTokens, ['ডায়ারি', 'ডায়েরি', 'ডায়েরি'])) {
     selected.add('settings');
   }
   return Array.from(selected);
 }
 
-export function getToolDeclarationsForDomains(domains: GloryToolDomain[]): FunctionDeclaration[] {
+export function getToolDeclarationsForDomains(
+  domains: GloryToolDomain[],
+  message?: string
+): FunctionDeclaration[] {
   const out: FunctionDeclaration[] = [];
   const seen = new Set<string>();
+  const text = (message || '').toLowerCase();
+
   for (const domain of domains) {
-    const list = TOOL_DECLARATIONS_BY_DOMAIN[domain] || [];
+    let list = TOOL_DECLARATIONS_BY_DOMAIN[domain] || [];
+
+    if (text && domain === 'planner') {
+      const wantsDelete = /\b(delete|remove|cancel)\b|মুছ|ডিলিট|বাদ/.test(text);
+      const wantsUpdate = /\b(edit|move|reschedule|complete|done|finish|mark)\b|বদল|সরা|শেষ|সম্পন্ন/.test(text);
+      const wantsRoutine = /\b(routine|template|daily)\b|রুটিন/.test(text);
+      if (!wantsDelete && !wantsUpdate && !wantsRoutine) {
+        list = list.filter((f) => f.name === 'planner_add_tasks' || f.name === 'planner_list_tasks');
+      }
+    } else if (text && domain === 'focus') {
+      const wantsStop = /\b(stop|end|pause|status|check)\b|থাম|বন্ধ|অবস্থা/.test(text);
+      if (!wantsStop) {
+        list = list.filter((f) => f.name === 'focus_start' || f.name === 'focus_status');
+      }
+    }
+
     for (const fn of list) {
       if (fn.name && !seen.has(fn.name)) {
         seen.add(fn.name);

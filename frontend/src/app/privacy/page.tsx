@@ -43,8 +43,9 @@ export default function PrivacyPage() {
           </section>
 
           <section className="space-y-1.5">
-            <h2 className="text-base font-semibold text-white">4. Third-Party Services</h2>
+            <h2 className="text-base font-semibold text-white">4. Third-Party Services &amp; Glory AI</h2>
             <p>We do not sell, rent, or monetize your personal data. We only utilize trusted infrastructure providers (such as Supabase for database &amp; auth, Google OAuth, and secure email relay providers).</p>
+            <p>When you use Glory AI, messages and attached files you send are transmitted to Google&apos;s Gemini API for processing. Your personal Diary remains strictly private and is never sent to Glory AI.</p>
           </section>
 
           <section className="space-y-1.5">

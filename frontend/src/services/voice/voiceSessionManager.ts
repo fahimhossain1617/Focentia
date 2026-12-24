@@ -118,22 +118,14 @@ function extFromActualMime(mimeType: string, fallbackExt: string): { mimeType: s
   return { mimeType: mimeType || "audio/webm", ext: fallbackExt || "webm" };
 }
 
+import { getOrCreateGuestId } from "../../lib/guestId";
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function getGuestId(): string {
-  if (typeof window === "undefined") return "guest";
-  try {
-    let gid = localStorage.getItem("focusforge_guest_id");
-    if (!gid) {
-      gid = "guest_" + Math.random().toString(36).substring(2, 10);
-      localStorage.setItem("focusforge_guest_id", gid);
-    }
-    return gid;
-  } catch {
-    return "guest";
-  }
+  return getOrCreateGuestId();
 }
 
 async function getAccessToken(): Promise<string> {
