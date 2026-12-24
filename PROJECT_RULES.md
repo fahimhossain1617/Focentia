@@ -6,7 +6,8 @@
 **Platform Strategy:** **APP-ONLY** (Public web app is shut down; public site serves only landing page, `/download`, and legal pages).
 
 **Companion lightweight policy:** Read [`LIGHTWEIGHT_RULES.md`](./LIGHTWEIGHT_RULES.md) before every task that changes Android packaging, dependencies, bundled assets, background work, timers, notifications, or animations.  
-**Color standard (MANDATORY before ANY UI work):** Read [`COLOR_SYSTEM.md`](./COLOR_SYSTEM.md) before ANY UI work — all future features and updates must use the defined Light/Dark tokens with no new hard-coded colors, no gradients, and no new color family without explicit owner approval.
+**Color standard (MANDATORY before ANY UI work):** Read [`COLOR_SYSTEM.md`](./COLOR_SYSTEM.md) before ANY UI work — all future features and updates must use the defined Light/Dark tokens with no new hard-coded colors, no gradients, and no new color family without explicit owner approval.  
+**Data isolation standard (MANDATORY before ANY task touching user data):** Read [`FOCENTIA_DATA_ISOLATION_RULES.md`](./FOCENTIA_DATA_ISOLATION_RULES.md) first before every task touching user data (including every AI feature update), follow every rule in it, and report which rules it affects.
 
 ---
 

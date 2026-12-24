@@ -33,6 +33,8 @@ export interface ChatSession {
 
 const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+import { getOrCreateGuestId } from "../lib/guestId";
+
 async function getToken(): Promise<string> {
   try {
     const { data: { session } } = await supabase.auth.getSession();
@@ -43,13 +45,7 @@ async function getToken(): Promise<string> {
 }
 
 function getGuestId(): string {
-  if (typeof window === "undefined") return "guest";
-  let gid = localStorage.getItem("focusforge_guest_id");
-  if (!gid) {
-    gid = "guest_" + Math.random().toString(36).substring(2, 10);
-    localStorage.setItem("focusforge_guest_id", gid);
-  }
-  return gid;
+  return getOrCreateGuestId();
 }
 
 import { getBackendUrl } from "../lib/backendUrl";
@@ -266,13 +262,16 @@ export async function getChatSessions(): Promise<ChatSession[]> {
     console.warn("[aiAgentService] Error reading local sessions:", err);
   }
 
-  // 3. Fallback to cache / guest storage
+  // 3. Fallback to cache / guest storage ONLY for guest sessions
   if (typeof window !== "undefined") {
     try {
-      const guestStored = localStorage.getItem("focusforge_guest_sessions_list") || sessionStorage.getItem("focusforge_guest_sessions_list");
-      if (guestStored) {
-        const parsed = JSON.parse(guestStored);
-        if (Array.isArray(parsed)) return parsed;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) {
+        const guestStored = localStorage.getItem("focusforge_guest_sessions_list") || sessionStorage.getItem("focusforge_guest_sessions_list");
+        if (guestStored) {
+          const parsed = JSON.parse(guestStored);
+          if (Array.isArray(parsed)) return parsed;
+        }
       }
     } catch {}
   }
@@ -333,7 +332,8 @@ export async function deleteChatSession(sessionId: string): Promise<{ success: b
   // 2. Delete in localDb
   try {
     const { data: { user } } = await supabase.auth.getUser();
-    const targetUserId = user?.id || guestId || 'guest';
+    const targetUserId = user?.id || 'guest';
+    await localDb.softDelete("conversations", targetUserId, sessionId);
     await localDb.softDelete("ai_sessions", targetUserId, sessionId);
     const allMsgs = await localDb.getAllForUser<any>("ai_messages", targetUserId, false);
     for (const m of allMsgs) {
@@ -634,12 +634,7 @@ export function convertIntentPayloadToActions(intent?: string, payload?: any, is
     }, isBn ? "নতুন নোট তৈরি করবেন?" : "Create this note?");
     if (act) actions.push(act);
   } else if (intent === "MY_DIARY" || intent === "DIARY_ENTRY") {
-    const act = buildActionRequest("create_diary_entry", {
-      title: payload.title || (isBn ? "আজকের ডায়েরি" : "Today's Diary Entry"),
-      content: payload.content || "",
-      mood: payload.mood || "reflective",
-      topicTitle: payload.topicTitle || "General"
-    }, isBn ? "ডায়েরি এন্ট্রি সেভ করবেন?" : "Save diary entry?");
+    const act = buildActionRequest("open_diary", {}, isBn ? "মাই ডায়েরি খুলুন" : "Open My Diary");
     if (act) actions.push(act);
   }
 

@@ -6,6 +6,7 @@
  */
 
 import Dexie, { type EntityTable } from "dexie";
+import { resolveOwnerId } from "./guestId";
 import type {
   Task,
   Note,
@@ -62,6 +63,27 @@ export interface DexieAIMessage extends DexieBaseRecord {
   content: string;
   action?: string;
   actionPayload?: any;
+}
+
+export interface DexieConversation extends DexieBaseRecord {
+  guestId?: string;
+  title: string;
+  titleSource?: "fallback" | "ai" | "user";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DexieGloryMessage extends DexieBaseRecord {
+  conversationId: string;
+  role: "user" | "assistant" | "system";
+  text: string;
+  attachmentMetadata?: Array<{ kind: string; name: string; mimeType?: string }>;
+  createdAt: string;
+  vote?: "up" | "down" | null;
+  source?: "local" | "gemini";
+  intent?: string;
+  actions?: any[];
+  payload?: any;
 }
 
 export interface DexieAIMemory extends DexieBaseRecord {
@@ -178,6 +200,8 @@ export class FocentiaDatabase extends Dexie {
   attachments!: EntityTable<DexieAttachment, "localKey">;
   ai_sessions!: EntityTable<DexieAISession, "localKey">;
   ai_messages!: EntityTable<DexieAIMessage, "localKey">;
+  conversations!: EntityTable<DexieConversation, "localKey">;
+  messages!: EntityTable<DexieGloryMessage, "localKey">;
   ai_memory!: EntityTable<DexieAIMemory, "localKey">;
   app_preferences!: EntityTable<DexieAppPreferences, "localKey">;
   app_state!: EntityTable<DexieAppStateBackup, "localKey">;
@@ -285,6 +309,34 @@ export class FocentiaDatabase extends Dexie {
       sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",
       crypto_metadata: "userId, keyVersion, updatedAt",
     });
+
+    // Version 5: Strictly additive upgrade adding `conversations` and `messages`
+    // for Glory AI chat history & E2EE sync without touching existing v1-v4 data.
+    this.version(5).stores({
+      tasks: "localKey, id, userId, targetDate, status, tier, [userId+targetDate], [userId+updatedAt], isDeleted",
+      routine_templates: "localKey, id, userId, weekday, [userId+updatedAt], isDeleted",
+      notes: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      diary_topics: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      diary_entries: "localKey, id, userId, topicId, date, [userId+topicId], [userId+date], [userId+updatedAt], isDeleted",
+      focus_sessions: "localKey, id, userId, startTime, [userId+startTime], [userId+updatedAt], isDeleted",
+      learning_folders: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      learning_logs: "localKey, id, userId, folderId, date, [userId+folderId], [userId+updatedAt], isDeleted",
+      mind_items: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      attachments: "localKey, id, userId, fileType, [userId+updatedAt], isDeleted",
+      ai_sessions: "localKey, id, userId, [userId+updatedAt], isDeleted",
+      ai_messages: "localKey, id, userId, sessionId, [userId+sessionId], [userId+updatedAt], isDeleted",
+      conversations: "localKey, id, userId, guestId, [userId+updatedAt], isDeleted",
+      messages: "localKey, id, userId, conversationId, [userId+conversationId], [userId+updatedAt], isDeleted",
+      ai_memory: "localKey, id, userId, category, [userId+category], [userId+updatedAt], isDeleted",
+      app_preferences: "localKey, userId, updatedAt",
+      app_state: "localKey, userId, updatedAt",
+      reels_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
+      blocked_daily_usage: "localKey, id, userId, date, deviceId, [userId+date], [userId+updatedAt], isDeleted",
+      study_notes: "localKey, id, userId, folderId, [userId+folderId], [userId+updatedAt], isDeleted",
+      study_pages: "localKey, id, userId, folderId, noteId, pageOrder, [userId+noteId], [userId+folderId], [userId+updatedAt], isDeleted",
+      sync_queue: "localKey, userId, storeName, [userId+storeName], updatedAt, isDeleted",
+      crypto_metadata: "userId, keyVersion, updatedAt",
+    });
   }
 
   /**
@@ -292,7 +344,7 @@ export class FocentiaDatabase extends Dexie {
    * `${userId}::${recordId}`
    */
   makeLocalKey(userId: string | null | undefined, recordId: string | number): string {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     return `${cleanUserId}::${recordId}`;
   }
 
@@ -301,7 +353,7 @@ export class FocentiaDatabase extends Dexie {
    * `${userId}::${storeName}::${recordId}`
    */
   makeSyncQueueKey(userId: string | null | undefined, storeName: string, recordId: string | number): string {
-    const cleanUserId = userId?.trim() || "guest";
+    const cleanUserId = resolveOwnerId(userId);
     return `${cleanUserId}::${storeName}::${recordId}`;
   }
 }

@@ -1,0 +1,65 @@
+.inlineRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 3px 0;
+  background: transparent;
+  border: none;
+}
+
+.board {
+  display: grid;
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.cell {
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+.cell[data-v='2'] {
+  background: #2f4c7a;
+}
+.cell[data-v='3'] {
+  background: #3a67b0;
+}
+.cell[data-v='4'] {
+  background: #4a6c9b;
+}
+.cell[data-v='5'] {
+  background: #6287c4;
+}
+.cell[data-v='6'] {
+  background: #8aaee0;
+}
+.cell[data-v='7'] {
+  background: #b7cdec;
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.sub {
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.doneSub {
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--secondary);
+  font-weight: 500;
+}

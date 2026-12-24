@@ -497,6 +497,7 @@ export async function dbUpsertFocusSession(userId: string, body: any) {
     ON CONFLICT (id) DO UPDATE SET
       task_name = EXCLUDED.task_name,
       category = EXCLUDED.category
+    WHERE focus_sessions.user_id = $2
     RETURNING *;
     `,
     [sessionId, userId, taskId || null, taskName.trim(), category, startedAt || new Date(), targetMinutes]
@@ -1901,6 +1902,7 @@ export async function dbSaveSharedNote(
       attachments = EXCLUDED.attachments,
       links = EXCLUDED.links,
       updated_at = NOW()
+    WHERE public.shared_notes.author_id = $7
     RETURNING id, title, category, blocks, attachments, links, created_at, updated_at;
   `;
   const res = await pool.query(query, [

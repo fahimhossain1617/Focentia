@@ -113,17 +113,6 @@ export function sanitizeContextForGemini(context?: WorkspaceContext): any {
       category: n.category || 'General',
       contentPreview: (n.contentPreview || '').slice(0, 200),
     })),
-    diarySummary: (context.diarySummary || []).slice(-20).map((d: any) => ({
-      title: d.title || 'Diary Chapter',
-      entryCount: d.entryCount || 0,
-      entries: Array.isArray(d.entries)
-        ? d.entries.slice(-6).map((e: any) => ({
-            title: e.title || '',
-            date: e.date || '',
-            contentPreview: (e.contentPreview || '').slice(0, 200),
-          }))
-        : [],
-    })),
     mindSummary: (context.mindSummary || []).slice(-20).map((m: any) => ({
       title: m.title || 'Untitled',
       type: m.type || 'free',

@@ -1,0 +1,605 @@
+import { Type, type FunctionDeclaration } from '@google/genai';
+
+export type GloryErrorCode =
+  | 'NO_KEY'
+  | 'RATE_LIMIT'
+  | 'QUOTA_EXCEEDED'
+  | 'OFFLINE'
+  | 'BAD_FILE'
+  | 'UNKNOWN';
+
+export type GloryStatusPhase = 'thinking' | 'reading' | 'acting' | 'writing';
+
+export type GloryEvent =
+  | { type: 'status'; phase: GloryStatusPhase }
+  | { type: 'tool_call'; id: string; name: string; args: unknown }
+  | { type: 'model_parts'; parts: unknown[] }
+  | { type: 'text'; delta: string }
+  | { type: 'thought_summary'; delta: string }
+  | { type: 'usage'; inputTokens: number; outputTokens: number; limitLeftPercent: number }
+  | { type: 'error'; code: GloryErrorCode; message?: string; missingEnv?: string }
+  | { type: 'done' };
+
+export type GloryToolDomain =
+  | 'planner'
+  | 'focus'
+  | 'timelog'
+  | 'notes'
+  | 'mind'
+  | 'learning'
+  | 'reminders'
+  | 'blocker'
+  | 'settings';
+
+export interface GloryHistoryTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface GloryToolResultInput {
+  id: string;
+  name: string;
+  result: unknown;
+}
+
+export interface GloryAttachmentInput {
+  kind: 'image' | 'pdf' | 'drive';
+  mimeType: string;
+  name?: string;
+  inlineBase64?: string;
+  fileUri?: string;
+  expiresAt?: number;
+  pageCount?: number;
+  sizeBytes?: number;
+}
+
+export interface GloryChatRequest {
+  message: string;
+  history?: GloryHistoryTurn[];
+  summary?: string;
+  deviceDate?: string; // YYYY-MM-DD from device
+  timeZone?: string; // defaults to Asia/Dhaka
+  lang?: 'bn' | 'en';
+  mode?: 'default' | 'deep';
+  round?: number; // 1..6
+  toolResults?: GloryToolResultInput[];
+  modelParts?: unknown[];
+  attachments?: GloryAttachmentInput[];
+  requestedDomains?: GloryToolDomain[];
+  needsTitle?: boolean;
+}
+
+export interface GloryQuotaStatus {
+  limit: number;
+  used: number;
+  remaining: number;
+  limitLeftPercent: number;
+  isExhausted: boolean;
+  isUnlimited?: boolean;
+  quotaDate: string;
+  resetAtIso: string;
+  isGuest: boolean;
+}
+
+const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]> = {
+  planner: [
+    {
+      name: 'planner_list_tasks',
+      description: 'List user planner tasks optionally filtered by date (YYYY-MM-DD), month (YYYY-MM), or status.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          date: { type: Type.STRING, description: 'Optional YYYY-MM-DD date filter' },
+          month: { type: Type.STRING, description: 'Optional YYYY-MM month filter for full-month queries' },
+          status: { type: Type.STRING, description: 'Optional status filter: not_started, in_progress, completed' },
+        },
+      },
+    },
+    {
+      name: 'planner_add_tasks',
+      description: 'Add one or more tasks to the Planner. Each task must use its own stated YYYY-MM-DD date.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          tasks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                targetDate: { type: Type.STRING, description: 'YYYY-MM-DD' },
+                time: { type: Type.STRING, description: 'Optional HH:MM (24h). Omit if the user did not state a time.' },
+                endTime: { type: Type.STRING, description: 'Optional HH:MM (24h). Omit unless the user explicitly stated an end time.' },
+                estimatedMinutes: { type: Type.INTEGER },
+                priority: { type: Type.STRING, description: 'low | medium | high | urgent' },
+                category: { type: Type.STRING },
+              },
+              required: ['title', 'targetDate'],
+            },
+          },
+        },
+        required: ['tasks'],
+      },
+    },
+    {
+      name: 'planner_update_task',
+      description: 'Edit, move, or mark a planner task completed.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          taskId: { type: Type.STRING },
+          title: { type: Type.STRING },
+          targetDate: { type: Type.STRING },
+          time: { type: Type.STRING },
+          status: { type: Type.STRING, description: 'not_started | in_progress | completed' },
+          priority: { type: Type.STRING },
+        },
+      },
+    },
+    {
+      name: 'planner_delete_task',
+      description: 'Delete a planner task (always requires user confirmation on device).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          taskId: { type: Type.STRING },
+          title: { type: Type.STRING },
+        },
+      },
+    },
+    {
+      name: 'planner_save_routine_template',
+      description: 'Create or update a weekday routine template in Planner.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          weekday: { type: Type.INTEGER, description: '0 (Sun) - 6 (Sat)' },
+          tasks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                time: { type: Type.STRING },
+                estimatedMinutes: { type: Type.INTEGER },
+              },
+              required: ['title'],
+            },
+          },
+        },
+        required: ['name', 'tasks'],
+      },
+    },
+  ],
+  focus: [
+    {
+      name: 'focus_start',
+      description: 'Start a Pomodoro, stopwatch, or custom focus timer session.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          mode: { type: Type.STRING, description: 'pomodoro | stopwatch | custom' },
+          durationMinutes: { type: Type.INTEGER },
+          goal: { type: Type.STRING },
+        },
+      },
+    },
+    {
+      name: 'focus_control',
+      description: 'Pause, stop (requires confirmation), or check status of the focus timer.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          action: { type: Type.STRING, description: 'pause | stop | status' },
+        },
+        required: ['action'],
+      },
+    },
+  ],
+  timelog: [
+    {
+      name: 'timelog_list_subjects',
+      description: 'List subjects/folders in Time Log.',
+      parameters: { type: Type.OBJECT, properties: {} },
+    },
+    {
+      name: 'timelog_log_minutes',
+      description: 'Log video/watch or practice minutes for a subject in Time Log.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          subject: { type: Type.STRING },
+          practiceMinutes: { type: Type.INTEGER },
+          watchMinutes: { type: Type.INTEGER },
+          notes: { type: Type.STRING },
+        },
+        required: ['subject'],
+      },
+    },
+    {
+      name: 'timelog_add_subject',
+      description: 'Add a new subject folder in Time Log.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          targetHours: { type: Type.NUMBER },
+        },
+        required: ['name'],
+      },
+    },
+    {
+      name: 'timelog_delete_log',
+      description: 'Delete a time log entry (requires confirmation).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          logId: { type: Type.STRING },
+          subject: { type: Type.STRING },
+        },
+      },
+    },
+  ],
+  notes: [
+    {
+      name: 'notes_search',
+      description: 'Search Notes & Files by keyword or category (never searches diary).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          query: { type: Type.STRING },
+          category: { type: Type.STRING },
+        },
+      },
+    },
+    {
+      name: 'notes_create_folder',
+      description: 'Create or reuse a folder/category in Notes & Files.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+        },
+        required: ['name'],
+      },
+    },
+    {
+      name: 'notes_save',
+      description: 'Create, append, move, or rename a note in Notes & Files using structured blocks.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          operation: { type: Type.STRING, description: 'create | append | move | rename | overwrite' },
+          noteId: { type: Type.STRING },
+          title: { type: Type.STRING },
+          category: { type: Type.STRING },
+          blocks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING, description: 'heading | paragraph | checklist | code | math' },
+                content: { type: Type.STRING },
+              },
+              required: ['type', 'content'],
+            },
+          },
+        },
+        required: ['operation', 'title'],
+      },
+    },
+    {
+      name: 'notes_organize_tree',
+      description:
+        'Organize pasted or messy text into a complete tree of folders, notes, and structured blocks in ONE single call. Preserves every detail verbatim without dropping or inventing anything.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          folders: {
+            type: Type.ARRAY,
+            description: 'Folders (categories) containing organized notes',
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                name: { type: Type.STRING, description: 'Folder/category name' },
+                notes: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      title: { type: Type.STRING },
+                      blocks: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            type: {
+                              type: Type.STRING,
+                              description: 'heading | paragraph | checklist | code | math',
+                            },
+                            content: { type: Type.STRING },
+                          },
+                          required: ['type', 'content'],
+                        },
+                      },
+                    },
+                    required: ['title', 'blocks'],
+                  },
+                },
+              },
+              required: ['name', 'notes'],
+            },
+          },
+        },
+        required: ['folders'],
+      },
+    },
+    {
+      name: 'notes_delete',
+      description: 'Delete a note (requires confirmation).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          noteId: { type: Type.STRING },
+          title: { type: Type.STRING },
+        },
+      },
+    },
+  ],
+  mind: [
+    {
+      name: 'mind_add_item',
+      description: 'Add a brain dump, problem breakdown, or clustered idea to My Mind.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          kind: { type: Type.STRING, description: 'free | idea | problem' },
+          title: { type: Type.STRING },
+          content: { type: Type.STRING },
+          steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ['kind', 'content'],
+      },
+    },
+    {
+      name: 'mind_delete_item',
+      description: 'Delete an item from My Mind (requires confirmation).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          itemId: { type: Type.STRING },
+          title: { type: Type.STRING },
+        },
+      },
+    },
+  ],
+  learning: [
+    {
+      name: 'learning_create_roadmap',
+      description: 'Create a structured learning roadmap with stages and milestones in Learning Hub.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING },
+          subject: { type: Type.STRING },
+          targetLevel: { type: Type.STRING },
+          milestones: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                description: { type: Type.STRING },
+                steps: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['title'],
+            },
+          },
+        },
+        required: ['title', 'milestones'],
+      },
+    },
+  ],
+  reminders: [
+    {
+      name: 'reminders_manage',
+      description: 'Create, list, or cancel (requires confirmation) reminders.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          action: { type: Type.STRING, description: 'create | list | cancel' },
+          reminderId: { type: Type.STRING },
+          title: { type: Type.STRING },
+          date: { type: Type.STRING, description: 'YYYY-MM-DD' },
+          time: { type: Type.STRING, description: 'HH:MM' },
+        },
+        required: ['action'],
+      },
+    },
+  ],
+  blocker: [
+    {
+      name: 'blocker_open_picker',
+      description: 'Show the in-chat Android App Blocker picker or show blocker status. Never blocks silently.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          action: { type: Type.STRING, description: 'pick | status | unblock_request' },
+          suggestedApps: { type: Type.ARRAY, items: { type: Type.STRING } },
+          mode: { type: Type.STRING, description: 'always | schedule | focus' },
+        },
+        required: ['action'],
+      },
+    },
+  ],
+  settings: [
+    {
+      name: 'settings_update',
+      description: 'Change app theme or language.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          theme: { type: Type.STRING, description: 'light | dark | system' },
+          language: { type: Type.STRING, description: 'en | bn' },
+        },
+      },
+    },
+    {
+      name: 'open_page',
+      description: 'Offer a button or navigate to an app page (including diary for "Open Diary" button only).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          page: {
+            type: Type.STRING,
+            description: 'today | planner | focus | tasks | mind | diary | learning | blocker | settings',
+          },
+          label: { type: Type.STRING },
+        },
+        required: ['page'],
+      },
+    },
+  ],
+};
+
+function tokenizeBangla(text: string): string[] {
+  return text
+    .normalize('NFC')
+    .toLowerCase()
+    .split(/[\s,.;:!?।'"()[\]{}<>/\\|~`@#$%^&*+=_-]+/)
+    .filter(Boolean);
+}
+
+const BN_SUFFIXES = ['গুলো', 'গুলা', 'টা', 'টি', 'তে', 'কে', 'রা', 'ের', 'র', 'ে', 'ও'];
+
+function hasBanglaToken(tokens: string[], targets: string[]): boolean {
+  for (const raw of tokens) {
+    if (!/[\u0980-\u09FF]/.test(raw)) continue;
+    if (targets.includes(raw)) return true;
+    for (const suf of BN_SUFFIXES) {
+      if (raw.length > suf.length + 1 && raw.endsWith(suf)) {
+        const stem = raw.slice(0, -suf.length);
+        if (targets.includes(stem)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+const DOMAIN_RULES: Array<{
+  domain: GloryToolDomain;
+  enPattern: RegExp;
+  bnTokens: string[];
+}> = [
+  {
+    domain: 'planner',
+    enPattern: /\b(plan|planner|task|tasks|schedule|routine|todo|due|priority|reschedule)\b/i,
+    bnTokens: ['প্ল্যান', 'প্ল্যানার', 'রুটিন', 'টাস্ক', 'তারিখ', 'শিডিউল', 'কাজ'],
+  },
+  {
+    domain: 'focus',
+    enPattern: /\b(focus|pomodoro|timer|stopwatch|pause|deep\s+work)\b/i,
+    bnTokens: ['ফোকাস', 'টাইমার', 'পোমোডোরো', 'স্টপওয়াচ', 'স্টপওয়াচ'],
+  },
+  {
+    domain: 'timelog',
+    enPattern: /\b(time\s*log|timelog|skill|skills|log\s+\d+|log\s+(?:min|mins|minute|minutes|hour|hours|practice|video|study)|logged\s+(?:time|minutes)|add\s+subject|list\s+subjects)\b/i,
+    bnTokens: ['টাইমলগ', 'লগ', 'সাবজেক্ট', 'স্কিল', 'স্কিলস'],
+  },
+  {
+    domain: 'notes',
+    enPattern: /\b(note|notes|notes\s*&\s*files|folder|folders|save\s+this|save\s+to\s+notes|organi[sz]e|structure\s+this|categorize|sort\s+this|checklist|append|rename\s+note)\b/i,
+    bnTokens: ['নোট', 'নোটস', 'ফোল্ডার', 'সংরক্ষণ', 'চেকলিস্ট', 'গুছিয়ে', 'গুছিয়ে', 'সাজিয়ে', 'সাজিয়ে', 'আলাদা'],
+  },
+  {
+    domain: 'mind',
+    enPattern: /\b(mind\s*space|brain\s*dump|idea|ideas|problem\s*breakdown|cluster\s+ideas)\b/i,
+    bnTokens: ['মাইন্ড', 'আইডিয়া', 'আইডিয়া', 'ব্রেইনডাম্প'],
+  },
+  {
+    domain: 'learning',
+    enPattern: /\b(roadmap|milestone|milestones|syllabus|curriculum|study\s+plan|deep\s+research)\b/i,
+    bnTokens: ['রোডম্যাপ', 'সিলেবাস', 'লার্নিং'],
+  },
+  {
+    domain: 'reminders',
+    enPattern: /\b(remind|reminder|reminders|alarm|notification|notifications)\b/i,
+    bnTokens: ['রিমাইন্ডার', 'নোটিফিকেশন', 'অ্যালার্ম'],
+  },
+  {
+    domain: 'blocker',
+    enPattern: /\b(block|blocker|unblock|youtube|facebook|instagram|tiktok|distract|distracting|app|apps)\b/i,
+    bnTokens: ['ব্লক', 'আনব্লক', 'ব্লকার', 'ইউটিউব', 'ফেসবুক', 'ইনস্টাগ্রাম', 'অ্যাপ'],
+  },
+  {
+    domain: 'settings',
+    enPattern: /\b(dark\s*mode|light\s*mode|theme|switch\s+language|change\s+language|open\s+(?:planner|focus|notes|mind|diary|learning|settings|dashboard|blocker|time\s*log)|settings|diary|journal|logout|delete\s+account)\b/i,
+    bnTokens: ['থিম', 'ডার্ক', 'লাইট', 'সেটিংস', 'ডায়ারি', 'ডায়েরি', 'ডায়েরি', 'অ্যাকাউন্ট', 'লগআউট'],
+  },
+];
+
+export function selectRelevantGloryDomains(
+  message: string,
+  explicit?: GloryToolDomain[]
+): GloryToolDomain[] {
+  const selected = new Set<GloryToolDomain>();
+  if (Array.isArray(explicit)) {
+    for (const d of explicit) {
+      if (d in TOOL_DECLARATIONS_BY_DOMAIN) selected.add(d);
+    }
+  }
+  const text = (message || '').trim();
+  const bnTokens = tokenizeBangla(text);
+
+  for (const rule of DOMAIN_RULES) {
+    if (rule.enPattern.test(text) || hasBanglaToken(bnTokens, rule.bnTokens)) {
+      selected.add(rule.domain);
+    }
+  }
+  // If user mentions a bare date number (e.g. "12th", "১২ তারিখ"), include planner.
+  if (/\b\d{1,2}(?:st|nd|rd|th)\b/i.test(text) || /[০-৯]{1,2}\s*তারিখ/.test(text)) {
+    selected.add('planner');
+  }
+  // Always keep open_page available if user asks about diary so Glory can offer "Open Diary".
+  if (/\b(diary|journal)\b/i.test(text) || hasBanglaToken(bnTokens, ['ডায়ারি', 'ডায়েরি', 'ডায়েরি'])) {
+    selected.add('settings');
+  }
+  return Array.from(selected);
+}
+
+export function getToolDeclarationsForDomains(
+  domains: GloryToolDomain[],
+  message?: string
+): FunctionDeclaration[] {
+  const out: FunctionDeclaration[] = [];
+  const seen = new Set<string>();
+  const text = (message || '').toLowerCase();
+
+  for (const domain of domains) {
+    let list = TOOL_DECLARATIONS_BY_DOMAIN[domain] || [];
+
+    // Narrow down within domain when intent is clearly specific (saves prompt tokens)
+    if (text && domain === 'planner') {
+      const wantsDelete = /\b(delete|remove|cancel)\b|মুছ|ডিলিট|বাদ/.test(text);
+      const wantsUpdate = /\b(edit|move|reschedule|complete|done|finish|mark)\b|বদল|সরা|শেষ|সম্পন্ন/.test(text);
+      const wantsRoutine = /\b(routine|template|daily)\b|রুটিন/.test(text);
+      if (!wantsDelete && !wantsUpdate && !wantsRoutine) {
+        list = list.filter((f) => f.name === 'planner_add_tasks' || f.name === 'planner_list_tasks');
+      }
+    } else if (text && domain === 'focus') {
+      const wantsStop = /\b(stop|end|pause|status|check)\b|থাম|বন্ধ|অবস্থা/.test(text);
+      if (!wantsStop) {
+        list = list.filter((f) => f.name === 'focus_start' || f.name === 'focus_status');
+      }
+    }
+
+    for (const fn of list) {
+      if (fn.name && !seen.has(fn.name)) {
+        seen.add(fn.name);
+        out.push(fn);
+      }
+    }
+  }
+  return out;
+}

@@ -275,6 +275,28 @@ export const appBlocker = {
     }
   },
 
+  async setActiveOwner(ownerId: string | null): Promise<void> {
+    cachedApps = null;
+    cachedIcons.clear();
+    if (!isAppBlockerSupported()) return;
+    try {
+      await (FocentiaNative as any).setActiveOwner?.({ ownerId: ownerId || "" });
+    } catch (err) {
+      console.warn("[appBlocker] setActiveOwner failed:", err);
+    }
+  },
+
+  async clearUserData(): Promise<void> {
+    cachedApps = null;
+    cachedIcons.clear();
+    if (!isAppBlockerSupported()) return;
+    try {
+      await (FocentiaNative as any).clearUserData?.();
+    } catch (err) {
+      console.warn("[appBlocker] clearUserData failed:", err);
+    }
+  },
+
   async addPermissionListener(
     cb: (status: PermissionStatus) => void
   ): Promise<PluginListenerHandle | null> {

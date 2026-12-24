@@ -813,32 +813,11 @@ export function handleLocalIntent(
 
     // 7. Diary Actions
     case 'DIARY_ACTION': {
-      // Extract short topic or mood
-      let topic = 'আজকের অনুভূতি';
-      let topicEn = 'Today\'s Reflection';
+      const openAct = buildActionRequest('open_diary', {}, isBn ? 'মাই ডায়েরি খুলুন' : 'Open Diary');
+      const actions: ActionRequest[] = openAct ? [openAct] : [];
 
-      if (text.includes('exam') || text.includes('পরীক্ষা')) {
-        topic = 'পরীক্ষার চিন্তা ও অনুভূতি';
-        topicEn = 'Exam Reflections';
-      } else if (text.includes('bad') || text.includes('খারাপ') || text.includes('sad')) {
-        topic = 'মন খারাপের কথা';
-        topicEn = 'Difficult Day';
-      }
-
-      const actions: ActionRequest[] = [];
-      const createAct = buildActionRequest('create_diary_entry', {
-        title: isBn ? topic : topicEn,
-        topicTitle: isBn ? topic : topicEn,
-        content: '',
-        mood: 'reflective',
-      }, isBn ? `ডায়েরিতে ফোল্ডার খুলুন: ${topic}` : `Create Diary Chapter: ${topicEn}`);
-
-      const openAct = buildActionRequest('open_diary', {}, isBn ? 'মাই ডায়েরি খুলুন' : 'Open My Diary');
-      if (createAct) actions.push(createAct);
-      if (openAct) actions.push(openAct);
-
-      const replyBn = `তোমার My Diary সম্পূর্ণ ব্যক্তিগত ও নিরাপদ। ডায়েরিতে '${topic}' এন্ট্রি যোগ করার কার্ড এবং ডায়েরি খোলার বাটন নিচে প্রস্তুত।`;
-      const replyEn = `Your Diary is strictly private to you. Here is the action card to set up '${topicEn}' in My Diary.`;
+      const replyBn = 'তোমার ডায়েরি সম্পূর্ণ ব্যক্তিগত এবং আমি সেটি পড়তে বা লিখতে পারি না। তুমি নিচের বাটন থেকে সরাসরি মাই ডায়েরি খুলতে পারো।';
+      const replyEn = 'Your diary is completely private, so I cannot read or write in it. You can open it directly using the button below.';
 
       return {
         message: prefix + (isBn ? replyBn : replyEn),
@@ -1161,83 +1140,18 @@ export function handleLocalIntent(
       };
     }
 
-    // 13. Diary Inspection Query
+    // 13. Diary Inspection Query — Diary is strictly off-limits
     case 'DIARY_QUERY': {
-      const diaryTopics = context?.diarySummary || [];
-      const openDiaryAct = buildActionRequest('open_diary', {}, isBn ? 'মাই ডায়েরি খুলুন' : 'Open My Diary');
+      const openDiaryAct = buildActionRequest('open_diary', {}, isBn ? 'মাই ডায়েরি খুলুন' : 'Open Diary');
       const actions: ActionRequest[] = openDiaryAct ? [openDiaryAct] : [];
 
-      if (diaryTopics.length === 0) {
-        const emptyBn = 'আমি তোমার My Diary চেক করে দেখেছি। এই মুহূর্তে তোমার ডায়েরিতে কোনো ফোল্ডার (অধ্যায়) বা এন্ট্রি বানানো নেই। তুমি চাইলে নিচে ট্যাপ করে নতুন একটি ডায়েরি ফোল্ডার বা এন্ট্রি লিখে রাখতে পারো!';
-        const emptyEn = 'I checked your My Diary. You currently have no folders (chapters) or entries created yet. Tap below to open My Diary and create your first entry!';
-        return {
-          message: prefix + (isBn ? emptyBn : emptyEn),
-          intent: 'MY_DIARY',
-          actions,
-          orbEmotion: 'caring',
-          navigationRoute: 'diary',
-          handledLocally: true,
-          tokenCost: 0,
-        };
-      }
-
-      const lowerText = text.toLowerCase();
-      const matchedTopic = diaryTopics.find(d => {
-        const t = (d.title || '').toLowerCase().trim();
-        return t && t.length > 1 && lowerText.includes(t);
-      });
-
-      if (matchedTopic) {
-        const entries = Array.isArray(matchedTopic.entries) ? matchedTopic.entries : [];
-        let detailBn = `তোমার My Diary-র **"${matchedTopic.title}"** ফোল্ডারে মোট ${matchedTopic.entryCount ?? entries.length}টি এন্ট্রি রয়েছে:\n\n`;
-        let detailEn = `Your My Diary folder **"${matchedTopic.title}"** has ${matchedTopic.entryCount ?? entries.length} entry(s):\n\n`;
-        if (entries.length > 0) {
-          entries.forEach((e, idx) => {
-            const eTitle = e.title || (isBn ? `এন্ট্রি ${idx + 1}` : `Entry ${idx + 1}`);
-            const preview = e.contentPreview ? ` — "${e.contentPreview}"` : '';
-            detailBn += `${idx + 1}. **${eTitle}**${e.date ? ` (${e.date})` : ''}${preview}\n`;
-            detailEn += `${idx + 1}. **${eTitle}**${e.date ? ` (${e.date})` : ''}${preview}\n`;
-          });
-        }
-        return {
-          message: prefix + (isBn ? detailBn : detailEn),
-          intent: 'MY_DIARY',
-          actions,
-          orbEmotion: 'happy',
-          navigationRoute: 'diary',
-          handledLocally: true,
-          tokenCost: 0,
-        };
-      }
-
-      const totalEntries = diaryTopics.reduce((sum, d) => sum + (typeof d.entryCount === 'number' ? d.entryCount : 0), 0);
-      const chaptersListBn = diaryTopics
-        .map(d => {
-          const entries = Array.isArray(d.entries) ? d.entries : [];
-          const latestPreview = entries.length > 0 && entries[entries.length - 1]?.contentPreview
-            ? `\n  ↳ সর্বশেষ লেখা: "${entries[entries.length - 1].contentPreview}"`
-            : '';
-          return `• **${d.title || 'Untitled'}** (${d.entryCount ?? entries.length}টি এন্ট্রি)${latestPreview}`;
-        })
-        .join('\n');
-      const chaptersListEn = diaryTopics
-        .map(d => {
-          const entries = Array.isArray(d.entries) ? d.entries : [];
-          const latestPreview = entries.length > 0 && entries[entries.length - 1]?.contentPreview
-            ? `\n  ↳ Latest entry: "${entries[entries.length - 1].contentPreview}"`
-            : '';
-          return `• **${d.title || 'Untitled'}** (${d.entryCount ?? entries.length} entries)${latestPreview}`;
-        })
-        .join('\n');
-
-      const foundBn = `আমি তোমার My Diary চেক করে দেখেছি। তোমার ডায়েরিতে মোট **${diaryTopics.length}টি ফোল্ডার (অধ্যায়)** এবং **${totalEntries}টি এন্ট্রি** সংরক্ষিত রয়েছে:\n\n${chaptersListBn}\n\nতুমি চাইলে যেকোনো ফোল্ডার খুলতে নিচে ট্যাপ করতে পারো!`;
-      const foundEn = `I checked your My Diary. You have **${diaryTopics.length} folder(s) (chapters)** with **${totalEntries} total entries** saved:\n\n${chaptersListEn}\n\nTap below to open My Diary!`;
-
       return {
-        message: prefix + (isBn ? foundBn : foundEn),
+        message: prefix + (isBn
+          ? 'তোমার ডায়েরি সম্পূর্ণ ব্যক্তিগত, তাই আমি ডায়েরির কোনো লেখা দেখতে পারি না। নিচের বাটনে ট্যাপ করে সরাসরি মাই ডায়েরি খুলতে পারো।'
+          : 'Your diary is completely private, so I cannot see anything inside it. You can open it directly using the button below.'),
         intent: 'MY_DIARY',
         actions,
-        orbEmotion: 'happy',
+        orbEmotion: 'caring',
         navigationRoute: 'diary',
         handledLocally: true,
         tokenCost: 0,
@@ -1340,7 +1254,6 @@ export function handleLocalIntent(
     // 14. Workspace Folders Summary Query
     case 'FOLDER_QUERY': {
       const learningFolders = context?.learningTopics || [];
-      const diaryFolders = context?.diarySummary || [];
       const notesFolders = context?.notesSummary || [];
       const mindEntries = context?.mindSummary || [];
 
@@ -1386,12 +1299,8 @@ export function handleLocalIntent(
         replyBn += `\n📝 **Notes & Files:** কোনো নোট এখনও সেভ করা হয়নি।\n`;
       }
 
-      // 4. Diary Chapters
-      if (diaryFolders.length > 0) {
-        replyBn += `\n📖 **My Diary অধ্যায় (${diaryFolders.length}টি):** ${diaryFolders.map(d => `${d.title || 'Untitled'} (${d.entryCount || 0}টি এন্ট্রি)`).join(', ')}\n`;
-      } else {
-        replyBn += `\n📖 **My Diary:** কোনো ডায়েরি অধ্যায় এখনও তৈরি করা হয়নি।\n`;
-      }
+      // 4. Diary (strictly private)
+      replyBn += `\n**My Diary:** ব্যক্তিগত ও গোপনীয় (এআই দেখতে পারে না)।\n`;
 
       replyBn += `\nতুমি যেকোনো ফোল্ডার খুলতে নিচে ট্যাপ করতে পারো!`;
 
@@ -1422,11 +1331,7 @@ export function handleLocalIntent(
         replyEn += `\n📝 **Notes:** None saved yet.\n`;
       }
 
-      if (diaryFolders.length > 0) {
-        replyEn += `\n📖 **Diary Chapters (${diaryFolders.length}):** ${diaryFolders.map(d => `${d.title || 'Untitled'} (${d.entryCount || 0} entries)`).join(', ')}\n`;
-      } else {
-        replyEn += `\n📖 **My Diary:** No chapters created yet.\n`;
-      }
+      replyEn += `\n**My Diary:** Private and confidential (AI cannot access it).\n`;
 
       return {
         message: prefix + (isBn ? replyBn : replyEn),

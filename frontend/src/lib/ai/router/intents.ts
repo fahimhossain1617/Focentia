@@ -124,13 +124,48 @@ const TIMELOG_TOPIC_QUERY_REGEX = /(?:\b(?:(?:important|weak|learning|study)\s*(
 const PLANNER_DATE_QUERY_REGEX = /(?:\b(what\s*(is|was)\s*my\s*(routine|schedule|task|plan)|routine\s*on|schedule\s*on|tasks\s*on|what\s*did\s*i\s*have\s*on)\b|রুটিন\s*ছিল|কী\s*রুটিন|কি\s*রুটিন|টাস্ক\s*ছিল|কী\s*টাস্ক|কি\s*টাস্ক|কী\s*কী\s*কাজ|শিডিউল\s*ছিল|কী\s*শিডিউল|কি\s*শিডিউল|কী\s*প্ল্যান|কি\s*প্ল্যান|কাজের\s*তালিকা|(?:\d{1,2}|[০-৯]{1,2})\s*তারিখ[এের]*\s*(?:কী|কি|কেমন|রুটিন|কাজ|টাস্ক|ছিল|আছে)|রুটিন\s*(?:বলো|দেখাও|কী|কি|ছিল|আছে))/i;
 
 // 7.5. Diary, Mind Space, Notes & Folder Inspection Queries
-const DIARY_QUERY_REGEX = /(?:\b(?:check\s*(?:out\s*)?(?:my\s*)?diary|any\s*(?:folders?|files?|entries|entry|notes?|chapters?)\s*(?:in|inside|on)?\s*(?:my\s*)?diary|diary.*(?:any\s*folder|folder\s*is\s*creat|what\s*is\s*writ|what's\s*inside|entries|chapters?)|do\s*i\s*have\s*(?:any\s*)?(?:files?|diary|entries|folders?\s*in\s*diary)|what(?:'s|\s*is)\s*(?:written\s*)?(?:in|inside)\s*(?:my\s*)?diary)\b|ডায়েরি(?:তে|র)?\s*(?:এই\s*মুহূর্তে\s*)?(?:কোনো\s*|কয়টা\s*|কয়টা\s*|কী\s*|কি\s*)?(?:ফোল্ডার|ফাইল|এন্ট্রি|অধ্যায়|কিছু|লেখা|ডায়েরি)|ডায়েরি\s*(?:চেক|বানানো|লেখা)\s*(?:আছে|করো|নাকি)|আমার\s*ডায়েরি\s*(?:দেখো|চেক))/i;
+const DIARY_QUERY_REGEX = /(?:\b(?:check\s*(?:out\s*)?(?:my\s*)?diary|any\s*(?:folders?|files?|entries|entry|notes?|chapters?)\s*(?:in|inside|on)?\s*(?:my\s*)?diary|diary.*(?:any\s*folder|folder\s*is\s*creat|what\s*is\s*writ|what's\s*inside|entries|chapters?)|do\s*i\s*have\s*(?:any\s*)?(?:files?|diary|entries|folders?\s*in\s*diary)|what(?:'s|\s*is)\s*(?:written\s*)?(?:in|inside)\s*(?:my\s*)?diary)\b|(?:ডায়েরি|ডায়েরি)(?:তে|র)?\s*(?:এই\s*মুহূর্তে\s*)?(?:কোনো\s*|কয়টা\s*|কয়টা\s*|কী\s*|কি\s*)?(?:ফোল্ডার|ফাইল|এন্ট্রি|অধ্যায়|অধ্যায়|কিছু|লেখা|লিখেছি|লিখেছিলাম|আছে|ডায়েরি|ডায়েরি)|(?:ডায়েরি|ডায়েরি)\s*(?:চেক|বানানো|লেখা)\s*(?:আছে|করো|নাকি)|আমার\s*(?:ডায়েরি|ডায়েরি)\s*(?:দেখো|চেক))/i;
 const MIND_QUERY_REGEX = /(?:\b(?:check\s*(?:out\s*)?(?:my\s*)?mind\s*space|any\s*(?:folders?|files?|entries|entry|items?|thoughts?|ideas?|problems?)\s*(?:in|inside|on)?\s*(?:my\s*)?mind\s*space|mind\s*space.*(?:any\s*folder|folder\s*is\s*creat|what\s*is\s*writ|what's\s*inside|entries|items?)|what(?:'s|\s*is)\s*(?:written\s*)?(?:in|inside)\s*(?:my\s*)?mind\s*space)\b|(?:মাইন্ড\s*স্পেস|মাইন্ডস্পেস)[েের]*\s*(?:কোনো\s*|কয়টা\s*|কয়টা\s*|কী\s*|কি\s*)?(?:ফোল্ডার|ফাইল|এন্ট্রি|আইডিয়া|সমস্যা|কিছু|লেখা|আছে|চেক)|(?:মাইন্ড\s*স্পেস|মাইন্ডস্পেস)\s*(?:চেক|দেখো))/i;
 const NOTES_QUERY_REGEX = /(?:\b(?:check\s*(?:out\s*)?(?:my\s*)?notes?|any\s*(?:folders?|files?|notes?)\s*(?:in|inside|on)?\s*(?:my\s*)?notes?|what(?:'s|\s*is)\s*(?:written\s*)?(?:in|inside)\s*(?:my\s*)?notes?)\b|নোটস?[েের]*\s*(?:কোনো\s*|কয়টা\s*|কয়টা\s*|কী\s*|কি\s*)?(?:ফোল্ডার|ফাইল|নোট|লেখা|আছে|চেক)|আমার\s*নোটস?\s*(?:দেখো|চেক))/i;
 const FOLDER_QUERY_REGEX = /(?:\b(?:what\s*folders\s*do\s*i\s*have|how\s*many\s*folders|show\s*my\s*folders|list\s*my\s*folders|check\s*(?:all\s*)?(?:my\s*)?folders)\b|কয়টা\s*ফোল্ডার|কয়টা\s*ফোল্ডার|কোন\s*ফোল্ডার|ফোল্ডারগুলো\s*দেখাও|ফোল্ডার\s*গুলো\s*দেখাও|আমার\s*ফোল্ডার|ফোল্ডার\s*আছে\s*নাকি|কোথায়\s*কোন\s*ফোল্ডার)/i;
 
 // 8. Big Task / Roadmap Patterns (Gemini Allowed)
 const ROADMAP_REGEX = /\b(roadmap|complete\s*(.*)\s*roadmap|30\s*day\s*plan|study\s*timetable\s*generation|goal\s*breakdown|রোডম্যাপ|৩০\s*দিনের\s*প্ল্যান|লার্নিং\s*রোডম্যাপ)\b/i;
+
+export function isMultiRequestMessage(text: string, raw: string): boolean {
+  const clean = (text || '').trim();
+  if (!clean) return false;
+
+  // 2+ question marks -> almost always multiple questions
+  const qCount = (raw.match(/[?？]/g) || []).length;
+  if (qCount >= 2) return true;
+
+  // Explicit multi-request connectors (English, Bangla, Banglish)
+  const hasMultiConnector =
+    /(?:^|\s)(?:and\s+also|and\s+then|also|plus|as\s+well\s+as|এবং|আর|তাছাড়া|তাছাড়া|সাথে|এন্ড\s+অলসো|অলসো|এন্ড)(?:\s|$)/i.test(
+      clean
+    );
+
+  // Distinct domain signals appearing together in one message
+  let domainHits = 0;
+  if (/\b(?:time\s*log|timelog|skill|skills)\b|টাইম\s*লগ|স্কিল/i.test(clean)) domainHits++;
+  if (/\b(?:planner|task|tasks|schedule|routine)\b|প্ল্যানার|টাস্ক|রুটিন|শিডিউল/i.test(clean)) domainHits++;
+  if (/\b(?:note|notes)\b|নোট/i.test(clean)) domainHits++;
+  if (/\b(?:focus|timer|pomodoro)\b|ফোকাস|টাইমার/i.test(clean)) domainHits++;
+  if (/\b(?:mind\s*space|idea|ideas)\b|মাইন্ড|আইডিয়া|আইডিয়া/i.test(clean)) domainHits++;
+  if (/\b(?:diary|journal)\b|ডায়েরি|ডায়েরি|ডায়ারি/i.test(clean)) domainHits++;
+  if (/\b(?:block|blocker)\b|ব্লক|ব্লকার/i.test(clean)) domainHits++;
+  if (domainHits >= 2) return true;
+
+  // Multiple sentences/clauses with a connector or comma/semicolon/newline
+  const clauses = raw
+    .split(/[।;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4);
+  if (clauses.length >= 2 && (hasMultiConnector || qCount >= 1)) return true;
+
+  return false;
+}
 
 export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
   const text = norm.clean;
@@ -146,7 +181,29 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
     };
   }
 
-  // 1.1 Direct high-priority productivity & inspection queries (Zero token, immediate local response)
+  // COMPLEXITY & MULTI-REQUEST GUARD:
+  // If the user's message has multiple requests, dates, slashes, or complex natural language,
+  // STRICTLY route to Gemini API. Never hijack with a single-intent local template!
+  const hasDatesOrYears = /\b(?:202\d|\d{1,2}(?:st|nd|rd|th)?\s*(?:তারিখ|তারিখে|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)?)\b|[০-৯]{1,2}\s*তারিখ/i.test(text);
+  const hasSlashesOrTags = /[#/\\_{}[\]]/.test(norm.raw);
+  const hasManualIntent = /(?:manually|manual|ম্যানুয়াল|ম্যানুয়ালি|নিজে\s*করব|নিজে\s*করতে\s*চাই)/i.test(text);
+  const hasMultiClause = /(?:^|\s)(?:এবং|আর|ও|also|then|and\s+also|এন্ড|এন্ড\s+অলসো)(?:\s|$)|,/i.test(text);
+  const hasSubjectStudy = /(?:^|\s)(?:java|python|react|math|physics|chemistry|biology|ম্যাথ|জাভা|গণিত|পদার্থ|রসায়ন)(?:\s|$)/i.test(text);
+
+  if (
+    isMultiRequestMessage(text, norm.raw) ||
+    hasManualIntent ||
+    hasSlashesOrTags ||
+    (wordCount > 4 && (hasDatesOrYears || hasMultiClause || hasSubjectStudy))
+  ) {
+    return {
+      intent: 'UNKNOWN',
+      confidence: 0.1,
+      isBigTask: true,
+    };
+  }
+
+  // 1.1 Direct single-intent productivity & inspection queries (Zero token, immediate local response)
   if (FOCUS_SESSION_ACTION_REGEX.test(text)) {
     return { intent: 'FOCUS_SESSION_ACTION', confidence: 0.95, isBigTask: false };
   }
@@ -167,24 +224,6 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
   }
   if (STATS_PROGRESS_REGEX.test(text) && wordCount <= 10) {
     return { intent: 'STATS_PROGRESS', confidence: 0.95, isBigTask: false };
-  }
-
-  // COMPLEXITY & NATURAL LANGUAGE GUARD:
-  // If the user's message is complex (contains dates, slashes, numbers,
-  // multi-task instructions, or natural instructions like "আমি ম্যানুয়ালি করতে চাই"):
-  // STRICTLY route to Gemini API. Never hijack complex natural language with rigid local templates!
-  const hasDatesOrYears = /\b(?:202\d|\d{1,2}(?:st|nd|rd|th)?\s*(?:তারিখ|তারিখে|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)?)\b|[০-৯]{1,2}\s*তারিখ/i.test(text);
-  const hasSlashesOrTags = /[#/\\_{}[\]]/.test(norm.raw);
-  const hasManualIntent = /(?:manually|manual|ম্যানুয়াল|ম্যানুয়ালি|নিজে\s*করব|নিজে\s*করতে\s*চাই)/i.test(text);
-  const hasMultiClause = /(?:^|\s)(?:এবং|আর|ও|also|then|and\s+also)(?:\s|$)|,/i.test(text);
-  const hasSubjectStudy = /(?:^|\s)(?:java|python|react|math|physics|chemistry|biology|ম্যাথ|জাভা|গণিত|পদার্থ|রসায়ন)(?:\s|$)/i.test(text);
-
-  if (hasManualIntent || hasSlashesOrTags || (wordCount > 4 && (hasDatesOrYears || hasMultiClause || hasSubjectStudy))) {
-    return {
-      intent: 'UNKNOWN',
-      confidence: 0.1,
-      isBigTask: true,
-    };
   }
 
   // 2. Direct Feature Navigation (Only when user explicitly asks to open/navigate or short query <= 5 words)

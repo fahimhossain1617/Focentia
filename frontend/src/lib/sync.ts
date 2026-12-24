@@ -14,6 +14,8 @@
 
 import { db, type DexieSyncQueueItem } from "./db";
 import { encryptPayload, decryptPayload, cryptoSession, SyncError } from "./crypto";
+import { isGuestOwnerId } from "./guestId";
+import { supabase } from "./supabaseClient";
 import { fetchBackend } from "./apiClient";
 import { connectivityService } from "../services/connectivityService";
 
@@ -115,10 +117,28 @@ class SyncEngine {
   }
 
   /**
+   * Cancels all pending sync timers and resets in-memory sync state (used on logout / account switch).
+   */
+  public cancelAndReset(): void {
+    if (this.debounceTimer) {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = null;
+    }
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    this.retryAttempt = 0;
+    this.activeUserId = null;
+    this.isSyncing = false;
+    this.setStatus("saved_locally");
+  }
+
+  /**
    * Schedules a debounced sync pass (e.g. after a local mutation).
    */
   public scheduleSync(userId: string, delayMs = 2500): void {
-    if (!userId || userId === "guest") return;
+    if (!userId || isGuestOwnerId(userId)) return;
     this.activeUserId = userId;
 
     if (this.debounceTimer) {
@@ -157,9 +177,20 @@ class SyncEngine {
    */
   public async syncNow(userId: string): Promise<SyncEngineResult> {
     const cleanUserId = userId?.trim();
-    if (!cleanUserId || cleanUserId === "guest") {
+    if (!cleanUserId || isGuestOwnerId(cleanUserId)) {
       this.setStatus("saved_locally");
       return { success: true, pushedCount: 0, pulledCount: 0, status: "saved_locally" };
+    }
+
+    // Verify authenticated Supabase session matches cleanUserId before pushing or pulling
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user?.id || session.user.id !== cleanUserId) {
+        this.setStatus("saved_locally");
+        return { success: false, pushedCount: 0, pulledCount: 0, status: "saved_locally" };
+      }
+    } catch {
+      return { success: false, pushedCount: 0, pulledCount: 0, status: "saved_locally" };
     }
 
     this.activeUserId = cleanUserId;

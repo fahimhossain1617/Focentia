@@ -35,6 +35,8 @@ import com.focentia.app.blocker.BlockerJsonCodec
 import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
 import com.focentia.app.blocker.InstalledAppsProvider
+import com.focentia.app.notch.NotchService
+import com.focentia.app.usage.SocialUsageEngine
 import com.focentia.app.ota.ApkUpdateInstaller
 import com.focentia.app.ota.OtaException
 import com.focentia.app.ota.OtaInfo
@@ -234,6 +236,54 @@ class FocentiaNativePlugin : Plugin() {
     // =========================================================================
     // Distraction Blocker Plugin API
     // =========================================================================
+
+    @PluginMethod
+    fun setActiveOwner(call: PluginCall) {
+        try {
+            val ownerId = call.getString("ownerId")
+            val prevOwner = NativeOwnerScope.getActiveOwnerId(context)
+            val nextOwner = NativeOwnerScope.sanitizeOwnerId(ownerId)
+            NativeOwnerScope.setActiveOwnerId(context, ownerId)
+            if (prevOwner != nextOwner) {
+                SocialUsageEngine.onDataCleared(context)
+                FocusNotificationHelper.cancel(context)
+                FocusNotificationHelper.cancelTempPassWarning(context)
+                try {
+                    File(context.cacheDir, "study-pages").deleteRecursively()
+                } catch (_: Throwable) {
+                }
+                mainHandler.post {
+                    try {
+                        NotchService.instance?.refreshOverlay(previewMode = false)
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+            call.resolve(JSObject().put("ownerId", nextOwner))
+        } catch (err: Throwable) {
+            call.reject("ERR_SET_ACTIVE_OWNER", err.message ?: "Failed to set active owner")
+        }
+    }
+
+    @PluginMethod
+    fun clearUserData(call: PluginCall) {
+        try {
+            store.clearUserData()
+            FocusNotificationHelper.cancel(context)
+            FocusNotificationHelper.cancelTempPassWarning(context)
+            try {
+                context.stopService(Intent(context, FocentiaBlockerService::class.java))
+            } catch (_: Throwable) {
+            }
+            try {
+                File(context.cacheDir, "study-pages").deleteRecursively()
+            } catch (_: Throwable) {
+            }
+            call.resolve(JSObject().put("cleared", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_CLEAR_USER_DATA", err.message ?: "Failed to clear native user data")
+        }
+    }
 
     @PluginMethod
     fun getPermissionStatus(call: PluginCall) {

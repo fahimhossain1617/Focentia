@@ -1,4 +1,5 @@
 import { db, type DexieBlockedDailyUsage } from "../db";
+import { resolveOwnerId } from "../guestId";
 import { localDb } from "../../services/localDbService";
 import { getDeviceId, syncService } from "../../services/syncService";
 import { PERFORMANCE_RETENTION } from "./constants";
@@ -79,7 +80,7 @@ export const blockedTimeStore = {
       apps: Record<string, { label: string; minutes: number; usedPassMinutes?: number }>;
     }>
   ): Promise<DailyBlockedAppRecord[]> {
-    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : "guest";
+    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : resolveOwnerId(null);
     const deviceId = getDeviceId();
     const todayKey = toLocalDateKey();
     const cutoffDate = addLocalDays(todayKey, -PERFORMANCE_RETENTION.PRUNE_AFTER_DAYS);
@@ -149,7 +150,7 @@ export const blockedTimeStore = {
     userId: string | null | undefined,
     isGuest: boolean
   ): Promise<DailyBlockedAppRecord[]> {
-    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : "guest";
+    const cleanUserId = !isGuest && userId?.trim() ? userId.trim() : resolveOwnerId(null);
     const allForUser = await db.blocked_daily_usage
       .where("userId")
       .equals(cleanUserId)

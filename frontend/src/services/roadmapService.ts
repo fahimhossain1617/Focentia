@@ -4,10 +4,10 @@
  */
 
 import { LearningRoadmap, calculateRoadmapProgress } from '@/types/roadmap';
+import { resolveOwnerId } from '@/lib/guestId';
 
 function getRoadmapStorageKey(userId?: string | null): string {
-  if (userId && userId !== 'guest') return `focusforge_saved_roadmaps_${userId}`;
-  return 'focusforge_saved_roadmaps_v1';
+  return `focusforge_saved_roadmaps_${resolveOwnerId(userId)}`;
 }
 
 export const roadmapService = {
@@ -18,11 +18,7 @@ export const roadmapService = {
     if (typeof window === 'undefined') return [];
     try {
       const key = getRoadmapStorageKey(userId);
-      let raw = localStorage.getItem(key);
-      if (!raw && userId) {
-        // Migration fallback: check legacy key
-        raw = localStorage.getItem('focusforge_saved_roadmaps_v1');
-      }
+      const raw = localStorage.getItem(key);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];

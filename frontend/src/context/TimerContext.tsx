@@ -23,6 +23,8 @@ import {
   type TimerStatus,
 } from "../lib/timer/timerEngine";
 
+import { resolveOwnerId } from "../lib/guestId";
+
 const TIMER_STORE_KEY_PREFIX = "focentia_timer_store_v2::";
 const LEGACY_STOPWATCH_KEY_PREFIX = "focentia_active_stopwatch_v1::";
 const TIMER_HISTORY_KEY = "timer_task_history";
@@ -150,7 +152,7 @@ function pushToNativeNotchAndBlocker(state: TimerState): void {
   void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 }).catch(() => {});
 }
 
-function recordLocalTimerHistory(name: string, addedSeconds: number, lang: string): void {
+function recordLocalTimerHistory(name: string, addedSeconds: number, lang: string, ownerId: string): void {
   if (typeof window === "undefined" || !name.trim() || addedSeconds <= 0) return;
   try {
     const cleanName = name.trim();
@@ -158,7 +160,8 @@ function recordLocalTimerHistory(name: string, addedSeconds: number, lang: strin
       month: "short",
       day: "numeric",
     });
-    const raw = localStorage.getItem(TIMER_HISTORY_KEY);
+    const historyKey = `${TIMER_HISTORY_KEY}::${ownerId}`;
+    const raw = localStorage.getItem(historyKey);
     const prev = raw ? JSON.parse(raw) : [];
     const list = Array.isArray(prev) ? prev : [];
     const existing = list.find((item: { name?: string; totalSeconds?: number }) => item?.name === cleanName);
@@ -167,7 +170,7 @@ function recordLocalTimerHistory(name: string, addedSeconds: number, lang: strin
       { name: cleanName, totalSeconds: updatedTotal, lastDate: today, lastTimestamp: Date.now() },
       ...list.filter((item: { name?: string }) => item?.name !== cleanName),
     ].slice(0, 50);
-    localStorage.setItem(TIMER_HISTORY_KEY, JSON.stringify(updated));
+    localStorage.setItem(historyKey, JSON.stringify(updated));
   } catch {}
 }
 
@@ -178,7 +181,7 @@ function recordLocalTimerHistory(name: string, addedSeconds: number, lang: strin
 export function TimerProvider({ children }: { children: React.ReactNode }) {
   const { state: appState, updateState, showToast, setActiveStopwatchSession } = useAppContext();
   const { user } = useAuth();
-  const userId = user?.id || "guest";
+  const userId = resolveOwnerId(user?.id);
   const userIdRef = useRef<string>(userId);
   const langRef = useRef(appState.lang);
   langRef.current = appState.lang;
@@ -446,7 +449,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       });
 
       savedSessionIdsRef.current.add(sid);
-      recordLocalTimerHistory(finalTaskName, elapsedSeconds, lang);
+      recordLocalTimerHistory(finalTaskName, elapsedSeconds, lang, userIdRef.current);
 
       updateState({
         focusSessions: [

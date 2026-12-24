@@ -14,6 +14,7 @@ import userRoutes from './routes/userRoutes';
 import notificationRoutes from './routes/notificationRoutes';
 import reviewRoutes from './routes/reviewRoutes';
 import supervisorRoutes from './routes/supervisorRoutes';
+import gloryRoutes from './routes/gloryRoutes';
 import syncRoutes from './routes/syncRoutes';
 import transcribeRoutes from './routes/transcribeRoutes';
 import studyPagesRoutes, { validateExpressOcrEnvOnStartup } from './routes/studyPagesRoutes';
@@ -91,6 +92,7 @@ app.use('/api/user', userRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/supervisor', supervisorRoutes);
+app.use('/api/glory', gloryRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

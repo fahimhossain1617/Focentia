@@ -612,12 +612,13 @@ class NotchGloryView(context: Context) : View(context) {
     }
 
     /**
-     * Very low-cost subtle breathing scale + micro-float so Glory never looks frozen.
+     * Very low-cost subtle breathing scale (gentle forward/backward depth in place)
+     * with ZERO vertical floating so Glory stays grounded instead of drifting like zero gravity.
      * Paused immediately when screen is off or view is detached.
      */
     private fun startSubtleBreathingLoop() {
         if (breathAnimator?.isRunning == true) return
-        val maxFloatPx = (height.takeIf { it > 0 } ?: 72) * 0.018f
+        floatOffsetPx = 0f
         breathAnimator = ValueAnimator.ofFloat(0f, (Math.PI * 2.0).toFloat()).apply {
             duration = 3_800L
             repeatCount = ValueAnimator.INFINITE
@@ -626,7 +627,6 @@ class NotchGloryView(context: Context) : View(context) {
                 val phase = anim.animatedValue as Float
                 val s = sin(phase.toDouble()).toFloat()
                 breathScale = 1f + s * 0.022f
-                floatOffsetPx = s * maxFloatPx
                 if (mood == NotchGloryMood.SLEEPY && activePlayMood == null) {
                     // Gentle, calm left-right head sway while sleeping peacefully
                     headTiltDeg = s * 3.8f
@@ -827,10 +827,8 @@ class NotchGloryView(context: Context) : View(context) {
     private fun triggerPeekOverEdge(durationMs: Long) {
         if (!canAnimate()) return
         activePlayMood = NotchGloryMood.PEEKING
-        val dropPx = (height.takeIf { it > 0 } ?: 72) * 0.16f
         animateGazeTo(0f, -0.45f)
         scheduleHeadFollowTilt(4.5f)
-        animate().translationY(dropPx).setDuration(420L).setInterpolator(easeInOut).start()
         startPlayLoop(durationMs)
         animHandler.removeCallbacks(clearPlayMoodRunnable)
         animHandler.postDelayed(clearPlayMoodRunnable, durationMs)
@@ -991,7 +989,7 @@ class NotchGloryView(context: Context) : View(context) {
         if (w <= 2f || h <= 2f) return
 
         val cx = w / 2f
-        val cy = h / 2f + bounceOffsetPx + (if (movementEnabled) floatOffsetPx else 0f)
+        val cy = h / 2f + bounceOffsetPx
         val minDim = min(w, h)
         val ringStroke = (minDim * 0.085f).coerceIn(2f, 5f)
         val orbRadius = if (showProgressRing) {

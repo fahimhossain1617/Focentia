@@ -1,6 +1,8 @@
 package com.focentia.app.usage
 
 import android.content.Context
+import android.content.SharedPreferences
+import com.focentia.app.NativeOwnerScope
 import org.json.JSONObject
 
 /**
@@ -13,7 +15,12 @@ import org.json.JSONObject
  */
 class UsageStore(context: Context) {
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences
+        get() = appContext.getSharedPreferences(
+            NativeOwnerScope.prefsNameForOwner(PREFS_NAME, NativeOwnerScope.getActiveOwnerId(appContext)),
+            Context.MODE_PRIVATE
+        )
 
     fun loadSettings(): SocialTimeSettings {
         val enabled = if (prefs.contains(KEY_SOCIAL_TIME_ENABLED)) {

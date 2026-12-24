@@ -148,14 +148,8 @@ async function resolveRequesterIdentity(params: {
         };
       }
     } catch {
-      /* fallback below */
+      /* fallback to guest/IP rate limit below */
     }
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
-    return {
-      rateKey: `voice:tok:${tokenHash}`,
-      dailyKey: `tok:${tokenHash}`,
-      isGuest: false,
-    };
   }
 
   const guestRaw = (params.guestIdHeader || params.userIdHeader || '').trim();

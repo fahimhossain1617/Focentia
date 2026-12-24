@@ -591,13 +591,13 @@ export default function PlannerPage() {
                   {/* Header */}
                   <div className="flex items-center justify-between relative z-10 mb-0.5 sm:mb-3">
                     <div className={`w-5 h-5 sm:w-7 sm:h-7 flex items-center justify-center rounded-full text-[11px] sm:text-xs font-semibold transition-all ${
-                      isToday 
-                        ? 'is-today-badge bg-[var(--primary-soft)] border border-[var(--secondary)] text-[var(--text)] font-bold shadow-none' 
-                        : isSelected 
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold' 
+                      isSelected
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold'
+                        : isToday
+                        ? 'is-today-badge bg-[var(--primary-soft)] border border-[var(--secondary)] text-[var(--text)] font-bold shadow-none'
                         : 'text-[var(--text-muted)] group-hover:text-[var(--text)]'
                     }`}>
-                      <span className={isToday ? 'text-[var(--text)] font-bold' : ''}>
+                      <span className={isSelected ? 'text-[var(--on-primary)] font-bold' : isToday ? 'text-[var(--text)] font-bold' : ''}>
                         {day.dayNum}
                       </span>
                     </div>

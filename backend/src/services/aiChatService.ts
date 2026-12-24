@@ -44,19 +44,13 @@ export function sanitizeUserId(userId?: string | null): string | null {
 }
 
 export async function getChatSessions(userId: string) {
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
-  let res;
-  if (cleanId) {
-    res = await pool.query(
-      'SELECT * FROM ai_chat_sessions WHERE user_id = $1 ORDER BY updated_at DESC',
-      [cleanId]
-    );
-  } else {
-    res = await pool.query(
-      'SELECT * FROM ai_chat_sessions WHERE user_id IS NULL ORDER BY updated_at DESC'
-    );
-  }
+  if (!cleanId) return [];
+  await ensureAiChatTablesExist();
+  const res = await pool.query(
+    'SELECT * FROM ai_chat_sessions WHERE user_id = $1 ORDER BY updated_at DESC',
+    [cleanId]
+  );
   return res.rows.map((row: any) => ({
     id: row.id,
     user_id: row.user_id,
@@ -68,21 +62,16 @@ export async function getChatSessions(userId: string) {
 
 export async function getChatMessages(userId: string, sessionId: string) {
   if (!isValidUuid(sessionId)) return [];
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
-  // Verify ownership first
-  let sessionRes;
-  if (cleanId) {
-    sessionRes = await pool.query(
-      'SELECT id FROM ai_chat_sessions WHERE id = $1 AND user_id = $2',
-      [sessionId, cleanId]
-    );
-  } else {
-    sessionRes = await pool.query(
-      'SELECT id FROM ai_chat_sessions WHERE id = $1 AND user_id IS NULL',
-      [sessionId]
-    );
+  if (!cleanId) {
+    throw new Error('Session not found or unauthorized');
   }
+  await ensureAiChatTablesExist();
+  // Verify ownership first
+  const sessionRes = await pool.query(
+    'SELECT id FROM ai_chat_sessions WHERE id = $1 AND user_id = $2',
+    [sessionId, cleanId]
+  );
 
   if (sessionRes.rows.length === 0) {
     throw new Error('Session not found or unauthorized');
@@ -113,9 +102,12 @@ export async function getChatMessages(userId: string, sessionId: string) {
 }
 
 export async function createChatSession(userId: string | null, title: string = 'New Conversation', customId?: string) {
+  const cleanId = sanitizeUserId(userId);
+  if (!cleanId) {
+    throw new Error('Authentication required for server chat sessions');
+  }
   await ensureAiChatTablesExist();
   const isCustomUuid = customId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(customId);
-  const cleanId = sanitizeUserId(userId);
   
   let res;
   if (isCustomUuid) {
@@ -123,9 +115,13 @@ export async function createChatSession(userId: string | null, title: string = '
       `INSERT INTO ai_chat_sessions (id, user_id, title, created_at, updated_at)
        VALUES ($1, $2, $3, NOW(), NOW())
        ON CONFLICT (id) DO UPDATE SET updated_at = NOW()
+       WHERE ai_chat_sessions.user_id = $2
        RETURNING *`,
       [customId, cleanId, title]
     );
+    if (res.rows.length === 0) {
+      throw new Error('Session ID conflict or unauthorized');
+    }
   } else {
     res = await pool.query(
       'INSERT INTO ai_chat_sessions (user_id, title) VALUES ($1, $2) RETURNING *',
@@ -144,21 +140,14 @@ export async function createChatSession(userId: string | null, title: string = '
 
 export async function updateChatSessionTitle(sessionId: string, userId: string | null, title: string) {
   if (!isValidUuid(sessionId)) return null;
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
-  let res;
-  if (cleanId) {
-    res = await pool.query(
-      'UPDATE ai_chat_sessions SET title = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3 RETURNING *',
-      [title, sessionId, cleanId]
-    );
-  } else {
-    res = await pool.query(
-      'UPDATE ai_chat_sessions SET title = $1, updated_at = NOW() WHERE id = $2 RETURNING *',
-      [title, sessionId]
-    );
-  }
-  return res.rows[0];
+  if (!cleanId) return null;
+  await ensureAiChatTablesExist();
+  const res = await pool.query(
+    'UPDATE ai_chat_sessions SET title = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3 RETURNING *',
+    [title, sessionId, cleanId]
+  );
+  return res.rows[0] || null;
 }
 
 export async function addChatMessage(
@@ -170,21 +159,14 @@ export async function addChatMessage(
   payload_json?: any
 ) {
   if (!isValidUuid(sessionId)) return null;
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
+  if (!cleanId) return null;
+  await ensureAiChatTablesExist();
   // First, verify session ownership or auto-create if missing
-  let sessionRes;
-  if (cleanId) {
-    sessionRes = await pool.query(
-      'SELECT id FROM ai_chat_sessions WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)',
-      [sessionId, cleanId]
-    );
-  } else {
-    sessionRes = await pool.query(
-      'SELECT id FROM ai_chat_sessions WHERE id = $1',
-      [sessionId]
-    );
-  }
+  const sessionRes = await pool.query(
+    'SELECT id FROM ai_chat_sessions WHERE id = $1 AND user_id = $2',
+    [sessionId, cleanId]
+  );
 
   if (sessionRes.rows.length === 0) {
     await createChatSession(cleanId, 'New Conversation', sessionId);
@@ -215,34 +197,28 @@ export async function addChatMessage(
 
 export async function deleteChatSession(sessionId: string, userId?: string | null) {
   if (!isValidUuid(sessionId)) return { success: true };
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
-  await pool.query('DELETE FROM ai_chat_messages WHERE session_id = $1', [sessionId]);
-  if (cleanId) {
-    await pool.query(
-      'DELETE FROM ai_chat_sessions WHERE id = $1 AND (user_id = $2 OR user_id IS NULL)',
-      [sessionId, cleanId]
-    );
-  } else {
-    await pool.query('DELETE FROM ai_chat_sessions WHERE id = $1', [sessionId]);
-  }
+  if (!cleanId) return { success: true };
+  await ensureAiChatTablesExist();
+  await pool.query(
+    'DELETE FROM ai_chat_messages WHERE session_id = $1 AND session_id IN (SELECT id FROM ai_chat_sessions WHERE user_id = $2)',
+    [sessionId, cleanId]
+  );
+  await pool.query(
+    'DELETE FROM ai_chat_sessions WHERE id = $1 AND user_id = $2',
+    [sessionId, cleanId]
+  );
   return { success: true };
 }
 
 export async function clearAllChatSessions(userId?: string | null) {
-  await ensureAiChatTablesExist();
   const cleanId = sanitizeUserId(userId);
-  if (cleanId) {
-    await pool.query(
-      'DELETE FROM ai_chat_messages WHERE session_id IN (SELECT id FROM ai_chat_sessions WHERE user_id = $1)',
-      [cleanId]
-    );
-    await pool.query('DELETE FROM ai_chat_sessions WHERE user_id = $1', [cleanId]);
-  } else {
-    await pool.query(
-      'DELETE FROM ai_chat_messages WHERE session_id IN (SELECT id FROM ai_chat_sessions WHERE user_id IS NULL)'
-    );
-    await pool.query('DELETE FROM ai_chat_sessions WHERE user_id IS NULL');
-  }
+  if (!cleanId) return { success: true };
+  await ensureAiChatTablesExist();
+  await pool.query(
+    'DELETE FROM ai_chat_messages WHERE session_id IN (SELECT id FROM ai_chat_sessions WHERE user_id = $1)',
+    [cleanId]
+  );
+  await pool.query('DELETE FROM ai_chat_sessions WHERE user_id = $1', [cleanId]);
   return { success: true };
 }

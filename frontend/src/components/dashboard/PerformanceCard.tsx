@@ -24,7 +24,6 @@ interface PerformanceCardProps {
   lang: "en" | "bn";
 }
 
-const DEFAULT_DISTRACTION_LIMIT = 5;
 const DEFAULT_OTHER_APPS_LIMIT = 5;
 
 /**
@@ -36,7 +35,6 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
   const { navigateTo } = useAppContext();
   const [mode, setMode] = useState<PerformanceMode>("today");
   const [anchorDate, setAnchorDate] = useState<string | undefined>(undefined);
-  const [showAllDistractions, setShowAllDistractions] = useState(false);
   const [showAllOtherApps, setShowAllOtherApps] = useState(false);
 
   const stats = usePerformanceStats(mode, mode === "today" ? undefined : anchorDate);
@@ -46,15 +44,6 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
   const isCurrentPeriod = stats.range.endDate >= todayKey;
 
   const isDaily = mode === "today";
-  const pendingCount = Math.max(0, stats.tasks.total - stats.tasks.done);
-
-  const visibleDistractions = showAllDistractions
-    ? stats.distractions.items
-    : stats.distractions.items.slice(0, DEFAULT_DISTRACTION_LIMIT);
-  const hiddenDistractionsCount = Math.max(
-    0,
-    stats.distractions.items.length - DEFAULT_DISTRACTION_LIMIT
-  );
 
   const visibleOtherApps = showAllOtherApps
     ? stats.phoneTime.otherApps
@@ -67,7 +56,6 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
   const handleModeChange = (next: PerformanceMode) => {
     setMode(next);
     setAnchorDate(undefined);
-    setShowAllDistractions(false);
     setShowAllOtherApps(false);
   };
 
@@ -144,7 +132,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
       </div>
 
       <div className={styles.perfBody}>
-        {/* Focus scalloped badge (unchanged) + Dense Task blocks + Pending/Missed & Distractions */}
+        {/* Focus scalloped badge (unchanged) + Dense Task blocks */}
         <div className={styles.heroRow}>
           <div className={`${styles.innerSurface} ${styles.focusAndTasksBox}`}>
             <FocusScallopedBadge
@@ -161,71 +149,7 @@ export default function PerformanceCard({ lang }: PerformanceCardProps) {
               lang={lang}
             />
           </div>
-
-          <div className={styles.statTilesGrid}>
-            <div className={styles.statTile}>
-              <span className={styles.statTileLabel}>
-                {isDaily
-                  ? lang === "bn"
-                    ? "বাকি"
-                    : "Pending"
-                  : lang === "bn"
-                  ? "মিস হওয়া কাজ"
-                  : "Missed"}
-              </span>
-              <span
-                className={`${styles.statTileNumber} ${
-                  !isDaily && stats.tasks.missed > 0 ? styles.statTileDangerNumber : ""
-                }`}
-              >
-                {isDaily
-                  ? lang === "bn"
-                    ? toBanglaDigits(pendingCount)
-                    : pendingCount
-                  : lang === "bn"
-                  ? toBanglaDigits(stats.tasks.missed)
-                  : stats.tasks.missed}
-              </span>
-            </div>
-
-            <div className={styles.statTile}>
-              <span className={styles.statTileLabel}>
-                {lang === "bn" ? "বিক্ষেপ" : "Distractions"}
-              </span>
-              <span className={styles.statTileNumber}>
-                {lang === "bn"
-                  ? toBanglaDigits(stats.distractions.count)
-                  : stats.distractions.count}
-              </span>
-            </div>
-          </div>
         </div>
-
-        {/* Distraction logged text list */}
-        {stats.distractions.items.length > 0 && (
-          <div className={styles.plainList}>
-            {visibleDistractions.map((item) => (
-              <div key={item.id} className={styles.plainListRow}>
-                {item.content}
-              </div>
-            ))}
-            {hiddenDistractionsCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowAllDistractions((prev) => !prev)}
-                className={styles.textBtn}
-              >
-                {showAllDistractions
-                  ? lang === "bn"
-                    ? "কম দেখান"
-                    : "Show less"
-                  : lang === "bn"
-                  ? `+${toBanglaDigits(hiddenDistractionsCount)}টি আরও`
-                  : `+${hiddenDistractionsCount} more`}
-              </button>
-            )}
-          </div>
-        )}
 
         {/* Overall Performance Graph (Weekly & Monthly only) */}
         {(mode === "weekly" || mode === "monthly") && (

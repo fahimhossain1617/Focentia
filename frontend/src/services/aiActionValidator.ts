@@ -182,12 +182,12 @@ function validateProposedActionInternal(action: any): ValidationResult {
   if (type === 'create_task' || type === 'create_planner_task') {
     const title = sanitizeString(parameters.title || parameters.name);
     const targetDate = sanitizeString(parameters.targetDate || parameters.date);
-    const time = sanitizeString(parameters.time);
+    const time = sanitizeString(parameters.time || parameters.startTime);
+    const endTime = sanitizeString(parameters.endTime);
 
     const missingFields: string[] = [];
     if (!title) missingFields.push('title');
     if (!targetDate) missingFields.push('targetDate');
-    if (!time) missingFields.push('time');
 
     if (missingFields.length > 0) {
       return { valid: false, missingFields, reason: `Missing mandatory task fields: ${missingFields.join(', ')}` };
@@ -198,9 +198,12 @@ function validateProposedActionInternal(action: any): ValidationResult {
       return { valid: false, missingFields: ['targetDate'], reason: 'Invalid targetDate format. Expected YYYY-MM-DD.' };
     }
 
-    // Validate Time HH:MM
-    if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    // Validate optional Time HH:MM
+    if (time && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
       return { valid: false, missingFields: ['time'], reason: 'Invalid time format. Expected HH:MM (24-hour).' };
+    }
+    if (endTime && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime)) {
+      return { valid: false, missingFields: ['endTime'], reason: 'Invalid endTime format. Expected HH:MM (24-hour).' };
     }
 
     const totalMins = Number(parameters.estimatedMinutes) || 30;
@@ -216,7 +219,8 @@ function validateProposedActionInternal(action: any): ValidationResult {
         parameters: {
           title,
           targetDate,
-          time,
+          ...(time ? { time, startTime: time } : {}),
+          ...(endTime ? { endTime } : {}),
           estimatedMinutes: Math.min(Math.max(totalMins, 5), 480),
           priority,
           category: sanitizeString(parameters.category) || 'Study',
@@ -242,7 +246,8 @@ function validateProposedActionInternal(action: any): ValidationResult {
       const t = rawTasks[i];
       const tTitle = sanitizeString(t.title || t.name);
       const tDate = sanitizeString(t.targetDate || t.date || parameters.targetDate);
-      const tTime = sanitizeString(t.time || parameters.time || '10:00');
+      const tTime = sanitizeString(t.time || t.startTime || parameters.time);
+      const tEndTime = sanitizeString(t.endTime || parameters.endTime);
 
       if (!tTitle || !tDate) {
         return { valid: false, missingFields: [`tasks[${i}].title`, `tasks[${i}].targetDate`], reason: `Task at index ${i} is missing title or date.` };
@@ -251,7 +256,8 @@ function validateProposedActionInternal(action: any): ValidationResult {
       validatedTasks.push({
         title: tTitle,
         targetDate: tDate,
-        time: tTime,
+        ...(tTime ? { time: tTime } : {}),
+        ...(tEndTime ? { endTime: tEndTime } : {}),
         estimatedMinutes: Number(t.estimatedMinutes) || 30,
         priority: ['low', 'medium', 'high', 'urgent'].includes(t.priority) ? t.priority : 'medium',
       });
@@ -327,32 +333,12 @@ function validateProposedActionInternal(action: any): ValidationResult {
     };
   }
 
-  // 6. MY DIARY
-  if (type === 'create_diary_entry') {
-    const content = sanitizeString(parameters.content);
-    if (!content) {
-      return { valid: false, missingFields: ['content'], reason: 'Diary entry content cannot be empty.' };
-    }
-
-    const title = sanitizeString(parameters.title) || 'Today\'s Diary Entry';
-    const topicTitle = sanitizeString(parameters.topicTitle) || 'General';
-    const mood = ['reflective', 'happy', 'calm', 'motivated', 'neutral', 'sad', 'stressed'].includes(parameters.mood)
-      ? parameters.mood
-      : 'reflective';
-
+  // 6. MY DIARY — strictly off-limits to Glory AI (navigation via open_diary only)
+  if (type === 'create_diary_entry' || type === 'create_multiple_diary_entries') {
     return {
-      valid: true,
+      valid: false,
       missingFields: [],
-      normalizedAction: {
-        id: action.id || `act_${Date.now()}`,
-        type: 'create_diary_entry',
-        title: action.title || `ডায়েরি এন্ট্রি: ${title}`,
-        parameters: { title, content, mood, topicTitle },
-        confirmationRequired: true,
-        navigationRoute: 'diary',
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      },
+      reason: 'Diary is private and off-limits to Glory AI.',
     };
   }
 

@@ -87,7 +87,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  max-width: 440px;
+  max-width: min(320px, calc(100vw - 32px));
   width: max-content;
   z-index: 15;
   margin-right: -4px;
@@ -380,13 +380,13 @@
 
 @keyframes orbHover {
   0% {
-    transform: translateY(0px) rotate(0deg);
+    transform: scale(1) rotate(0deg);
   }
   50% {
-    transform: translateY(-6px) rotate(0.8deg);
+    transform: scale(1.02) rotate(0.8deg);
   }
   100% {
-    transform: translateY(2px) rotate(-0.8deg);
+    transform: scale(0.99) rotate(-0.8deg);
   }
 }
 
@@ -446,10 +446,10 @@
 
 @keyframes thinkingSway {
   0% {
-    transform: translateY(0px) rotate(2deg);
+    transform: rotate(2deg);
   }
   100% {
-    transform: translateY(-5px) rotate(5deg);
+    transform: rotate(5deg);
   }
 }
 
@@ -460,10 +460,10 @@
 
 @keyframes typingJitter {
   0% {
-    transform: translateY(0px) scale(1);
+    transform: scale(1);
   }
   100% {
-    transform: translateY(-1.5px) scale(1.01);
+    transform: scale(1.015);
   }
 }
 
@@ -474,13 +474,13 @@
 
 @keyframes sleepyBreathing {
   0% {
-    transform: translateY(0px) scale(1, 1);
+    transform: scale(1, 1);
   }
   50% {
-    transform: translateY(2px) scale(0.99, 1.01);
+    transform: scale(0.99, 1.01);
   }
   100% {
-    transform: translateY(3.5px) scale(1.01, 0.99);
+    transform: scale(1.01, 0.99);
   }
 }
 

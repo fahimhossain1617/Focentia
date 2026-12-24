@@ -1,19 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Capacitor } from "@capacitor/core";
 import { resolveIsLightTheme } from "@/utils/resolveTheme";
 import {
   MoreVertical,
   SquarePen,
   Plus,
   ArrowUp,
+  ArrowDown,
+  AudioLines,
+  Camera,
   Mic,
+  MicOff,
+  Image as ImageIcon,
+  FileText,
+  Link2,
+  X,
   Calendar,
   CircleHelp,
   Lightbulb,
-  FileText,
   BookOpen,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Trash2,
   Square,
   AlertCircle,
@@ -21,9 +32,12 @@ import {
   Compass,
   CheckCircle2,
   Clock,
-  Smile,
-  ChevronDown,
-  Check
+  ListTodo,
+  Timer,
+  Pencil,
+  Bell,
+  Shield,
+  Layers,
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
@@ -33,36 +47,52 @@ import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
 import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
 import { useVoiceInput } from "@/hooks/useVoiceInput";
 import { AIOrbFace } from "./AIOrbFace";
-import { useOrbMood, getOrbStatusLabel, type OrbMood } from "./useOrbMood";
+import { useOrbMood } from "./useOrbMood";
 import { AIActionCard } from "./AIActionCard";
 import { AIRoadmapCard } from "./AIRoadmapCard";
 import { roadmapService } from "@/services/roadmapService";
 import styles from "./ai-agent.module.css";
 import { AIChatAnimatedTypingInput } from "./AIChatAnimatedTypingInput";
 import AIConsentModal from "../ai/AIConsentModal";
-import BorderBeam from "../ui/BorderBeam";
+import GloryBeam from "../ui/GloryBeam";
+import MessageActionBar, { type MessageVote } from "../ui/MessageActionBar";
+import {
+  fetchDriveLinkAttachment,
+  preparePdfAttachment,
+  resizeImageMax1600,
+} from "@/lib/ai/gloryAttachments";
+import {
+  GloryVoiceCallSession,
+  type GloryVoiceCallState,
+} from "@/lib/ai/gloryVoiceCall";
+import type { GloryAttachmentInput } from "@/types/glory";
+import GloryMarkdown from "../ui/GloryMarkdown";
+import ThoughtLine from "../ui/ThoughtLine";
+import LatticeLoader from "../ui/LatticeLoader";
+import TetrisLoader from "../ui/TetrisLoader";
+import GlorySplitBeam from "../ui/GlorySplitBeam";
+import InChatBlockerPicker from "./InChatBlockerPicker";
+import AIReasoning from "@/components/smoothui/ai-reasoning";
+import AIConversation from "@/components/smoothui/ai-conversation";
+import AIMessage from "@/components/smoothui/ai-message";
+import AIResponse from "@/components/smoothui/ai-response";
+import { buildAllGlorySuggestions, buildGloryQuickChips } from "@/lib/ai/glorySuggestions";
+import { backNavigationStack } from "@/lib/backNavigationStack";
+import { captureCameraPhotoNative } from "@/features/study-pages/studyPagesCapture";
+import {
+  executeNotesOrganizeTree,
+  hasExecutedToolId,
+  markToolIdExecuted,
+  type GloryRepositories,
+} from "@/lib/ai/gloryToolExecutor";
+import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
-
-const moodList: { id: OrbMood; labelBn: string; labelEn: string }[] = [
-  { id: "happy", labelBn: "হ্যাপি", labelEn: "Happy" },
-  { id: "attentive", labelBn: "মনোযোগী", labelEn: "Attentive" },
-  { id: "thinking", labelBn: "চিন্তাশীল", labelEn: "Thinking" },
-  { id: "focused", labelBn: "ফোকাসড", labelEn: "Focused" },
-  { id: "excited", labelBn: "উচ্ছ্বসিত", labelEn: "Excited" },
-  { id: "playful", labelBn: "প্লেফুল", labelEn: "Playful" },
-  { id: "proud", labelBn: "প্রাউড", labelEn: "Proud" },
-  { id: "caring", labelBn: "কেয়ারিং", labelEn: "Caring" },
-  { id: "curious", labelBn: "কৌতূহলী", labelEn: "Curious" },
-  { id: "sulky", labelBn: "অভিমানী", labelEn: "Sulky" },
-  { id: "angry", labelBn: "প্লেফুল পাউট", labelEn: "Playful Pout" },
-  { id: "sad", labelBn: "স্যাড", labelEn: "Sad" },
-  { id: "sleepy", labelBn: "ঘুমন্ত", labelEn: "Sleepy" },
-];
 
 export function AIAgentPage() {
   const { 
     state, 
+    updateState,
     showToast, 
     navigateTo, 
     addTask, 
@@ -70,11 +100,14 @@ export function AIAgentPage() {
     deleteTask,
     addTimeBlock, 
     addMindItem, 
+    deleteMindItem,
     addNote, 
+    updateNote,
     deleteNote,
     addLearningFolder,
     addLearningLog,
-    saveDiaryTopic,
+    deleteLearningLog,
+    saveRoutineTemplate,
     isOnline, 
     trackMeaningfulAction 
   } = useAppContext();
@@ -82,14 +115,39 @@ export function AIAgentPage() {
   const isSystemBn = state?.lang === "bn";
 
   // Model & Language State
-  const [modelMode, setModelMode] = useState<"fast" | "deep">("fast");
+  const [modelMode] = useState<"fast" | "deep">("fast");
   const aiModel: AIAgentModel = modelMode === "deep" ? "focentia-pro" : "focentia-2.1";
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [language, setLanguage] = useState<AIAgentLanguage>(() => (state?.lang === "bn" ? "bn" : "en"));
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [drivePromptOpen, setDrivePromptOpen] = useState(false);
+  const [driveUrlInput, setDriveUrlInput] = useState("");
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [jumpState, setJumpState] = useState<{ show: boolean; jumpToLatest: () => void }>({
+    show: false,
+    jumpToLatest: () => {},
+  });
+  const handleJumpStateChange = useCallback(
+    (next: { show: boolean; jumpToLatest: () => void }) => {
+      setJumpState(next);
+    },
+    []
+  );
+  const [voiceCallState, setVoiceCallState] = useState<GloryVoiceCallState>("idle");
+  const [voiceCallMuted, setVoiceCallMuted] = useState(false);
+  const voiceCallRef = useRef<GloryVoiceCallSession | null>(null);
+  const [attachments, setAttachments] = useState<
+    Array<{
+      id: string;
+      kind: "image" | "pdf" | "drive";
+      name: string;
+      loading?: boolean;
+      payload?: GloryAttachmentInput;
+    }>
+  >([]);
+  const [votes, setVotes] = useState<Record<string, MessageVote>>({});
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "single"; id: string; title: string } | { type: "all" } | null>(null);
-  const [moodMenuOpen, setMoodMenuOpen] = useState(false);
 
   // Keep chat language in sync whenever global Settings language changes
   useEffect(() => {
@@ -98,6 +156,7 @@ export function AIAgentPage() {
 
   const baseInputRef = useRef<string>("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const quickChipsRef = useRef<HTMLDivElement>(null);
 
   const {
     voiceState,
@@ -122,7 +181,6 @@ export function AIAgentPage() {
     onValueChange: (newText) => {
       setInput(newText);
       throttledResetInactivity();
-      requestAnimationFrame(adjustTextareaHeight);
     },
   });
   const resetVoiceTranscript = useCallback(() => {
@@ -131,8 +189,87 @@ export function AIAgentPage() {
 
   const chatAreaRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const moodMenuRef = useRef<HTMLDivElement>(null);
-  const modelMenuRef = useRef<HTMLDivElement>(null);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
+  const plusBtnRef = useRef<HTMLButtonElement>(null);
+  const plusPopoverRef = useRef<HTMLDivElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const [allSuggestionsOpen, setAllSuggestionsOpen] = useState(false);
+  const [plusPopoverPos, setPlusPopoverPos] = useState<{ bottom: number; left: number } | null>(null);
+  const [canUseCamera, setCanUseCamera] = useState(false);
+  const [showCompletedBlocks, setShowCompletedBlocks] = useState(false);
+  const wasTetrisActiveRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isNative = Capacitor.isNativePlatform();
+    const isCoarseOrTouch =
+      window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+    setCanUseCamera(isNative || isCoarseOrTouch);
+  }, []);
+
+  // Close expanded suggestions on outside pointerdown or Escape key
+  useEffect(() => {
+    if (!allSuggestionsOpen) return;
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      if (quickChipsRef.current && !quickChipsRef.current.contains(e.target as Node)) {
+        setAllSuggestionsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAllSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [allSuggestionsOpen]);
+
+  useEffect(() => {
+    if (!allSuggestionsOpen) return;
+    const token = backNavigationStack.push({
+      subViewName: "glory-all-suggestions",
+      onBack: () => setAllSuggestionsOpen(false),
+    });
+    return () => {
+      backNavigationStack.remove(token);
+    };
+  }, [allSuggestionsOpen]);
+
+  // Anchor + menu directly to the + button (bottom = button top - 8px, left edges aligned)
+  const updatePlusPopoverPosition = useCallback(() => {
+    const btn = plusBtnRef.current;
+    if (!btn || typeof window === "undefined") return;
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = 196;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - menuWidth - 12));
+    const bottom = Math.max(12, window.innerHeight - rect.top + 8);
+    setPlusPopoverPos({ bottom, left });
+  }, []);
+
+  useEffect(() => {
+    if (!plusMenuOpen) {
+      setPlusPopoverPos(null);
+      return;
+    }
+    updatePlusPopoverPosition();
+    const vv = window.visualViewport;
+    window.addEventListener("resize", updatePlusPopoverPosition);
+    window.addEventListener("scroll", updatePlusPopoverPosition, true);
+    vv?.addEventListener("resize", updatePlusPopoverPosition);
+    vv?.addEventListener("scroll", updatePlusPopoverPosition);
+    return () => {
+      window.removeEventListener("resize", updatePlusPopoverPosition);
+      window.removeEventListener("scroll", updatePlusPopoverPosition, true);
+      vv?.removeEventListener("resize", updatePlusPopoverPosition);
+      vv?.removeEventListener("scroll", updatePlusPopoverPosition);
+    };
+  }, [plusMenuOpen, updatePlusPopoverPosition]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -140,18 +277,19 @@ export function AIAgentPage() {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
-      if (moodMenuRef.current && !moodMenuRef.current.contains(e.target as Node)) {
-        setMoodMenuOpen(false);
-      }
-      if (modelMenuRef.current && !modelMenuRef.current.contains(e.target as Node)) {
-        setModelMenuOpen(false);
+      const target = e.target as Node;
+      const inBtn = plusBtnRef.current?.contains(target);
+      const inPopover = plusPopoverRef.current?.contains(target);
+      if (!inBtn && !inPopover) {
+        setPlusMenuOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setMenuOpen(false);
-        setMoodMenuOpen(false);
-        setModelMenuOpen(false);
+        setPlusMenuOpen(false);
+        setAllSuggestionsOpen(false);
+        setDrivePromptOpen(false);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -161,6 +299,17 @@ export function AIAgentPage() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
+
+  // Load persisted Like/Dislike votes from Dexie
+  useEffect(() => {
+    let active = true;
+    loadGloryVotesFromDexie(user?.id).then((loaded) => {
+      if (active) setVotes(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   // In-app navigation preserves ongoing chat state so switching to Planner/Dashboard
   // does not wipe the active conversation. New session is explicitly triggered via createNewSession.
@@ -256,23 +405,6 @@ export function AIAgentPage() {
       };
     });
 
-    const diarySummary = (state.diaryTopics || []).slice(-20).map((d: any) => {
-      const entries = Array.isArray(d.entries) ? d.entries : [];
-      return {
-        title: d.title || (state.lang === "bn" ? "ডায়েরি অধ্যায়" : "Diary Chapter"),
-        entryCount: entries.length,
-        entries: entries.slice(-8).map((e: any) => ({
-          title: e.title || "",
-          date: e.date || "",
-          contentPreview: String(e.content || "")
-            .replace(/<[^>]+>/g, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .slice(0, 220)
-        }))
-      };
-    });
-
     const mindSummary = (state.mindItems || []).slice(-20).map((m: any) => {
       const parts = [
         m.content,
@@ -306,7 +438,6 @@ export function AIAgentPage() {
       focusSessionsCount: todaySessions.length,
       learningTopics,
       notesSummary,
-      diarySummary,
       mindSummary,
       isGuest: Boolean(isGuest || !user?.id)
     };
@@ -319,11 +450,54 @@ export function AIAgentPage() {
     state.focusSessions,
     state.learningFolders,
     state.learningLogs,
-    state.diaryTopics,
     state.lang,
     isGuest,
     user?.id
   ]);
+
+  const gloryRepos: GloryRepositories = useMemo(
+    () => ({
+      state,
+      userId: user?.id,
+      addTask,
+      updateTask,
+      deleteTask,
+      addTimeBlock,
+      addNote,
+      updateNote,
+      deleteNote,
+      addMindItem,
+      deleteMindItem,
+      addLearningFolder,
+      addLearningLog,
+      deleteLearningLog,
+      saveRoutineTemplate,
+      setThemeMode: (mode) => updateState({ theme: { ...state.theme, mode } }),
+      setLanguage: (lang) => updateState({ lang }),
+      navigateTo,
+      showToast,
+    }),
+    [
+      state,
+      user?.id,
+      addTask,
+      updateTask,
+      deleteTask,
+      addTimeBlock,
+      addNote,
+      updateNote,
+      deleteNote,
+      addMindItem,
+      deleteMindItem,
+      addLearningFolder,
+      addLearningLog,
+      deleteLearningLog,
+      saveRoutineTemplate,
+      updateState,
+      navigateTo,
+      showToast,
+    ]
+  );
 
   const {
     messages,
@@ -334,6 +508,16 @@ export function AIAgentPage() {
     isTyping,
     streamingText,
     thoughtText: agentThoughtText,
+    limitLeftPercent,
+    maxPdfPages,
+    gloryPhase,
+    toolSteps,
+    activeToolsCount,
+    completedToolsCount,
+    activeToolKind,
+    requestStartedAt,
+    lastUndo,
+    undoLastBatch,
     stopGeneration,
     error,
     send,
@@ -349,7 +533,30 @@ export function AIAgentPage() {
     setIsConsentOpen,
     isPrivateMode,
     togglePrivateMode
-  } = useAIAgent(context, language);
+  } = useAIAgent(context, language, gloryRepos);
+
+  useEffect(() => {
+    if ((!isThinking || Boolean(streamingText)) && wasTetrisActiveRef.current) {
+      wasTetrisActiveRef.current = false;
+      setShowCompletedBlocks(true);
+    }
+  }, [isThinking, streamingText]);
+
+  useEffect(() => {
+    if (!showCompletedBlocks) return;
+    const safety = setTimeout(() => setShowCompletedBlocks(false), 1600);
+    return () => clearTimeout(safety);
+  }, [showCompletedBlocks]);
+
+  const quickChips = useMemo(
+    () => buildGloryQuickChips(state, isSystemBn ? "bn" : "en", false),
+    [state, isSystemBn]
+  );
+
+  const allSuggestions = useMemo(
+    () => buildAllGlorySuggestions(state, isSystemBn ? "bn" : "en", false),
+    [state, isSystemBn]
+  );
 
   // Cleanly extract user's display name without awkward fallbacks like "there"
   const rawName = user?.displayName || user?.fullName || "";
@@ -517,7 +724,8 @@ export function AIAgentPage() {
     }
     appliedPayloadsRef.current.clear();
     setMenuOpen(false);
-    setMoodMenuOpen(false);
+    setPlusMenuOpen(false);
+    setAttachments([]);
   }, [createNewSession, resetVoiceTranscript]);
 
   // Smoothly scroll chat area to bottom when new messages arrive or when AI is typing
@@ -549,10 +757,8 @@ export function AIAgentPage() {
         const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
         const taskDate = t.targetDate || fallbackDate;
         const taskTitle = t.title || (isSystemBn ? "নতুন স্টাডি টাস্ক" : "New Study Task");
-        const startHour = 10 + idx * 2;
-        const startTime = t.time || `${String(startHour).padStart(2, "0")}:00`;
-        const endHour = startHour + Math.max(1, Math.ceil(totalMins / 60));
-        const endTime = `${String(endHour).padStart(2, "0")}:00`;
+        const startTime = t.time || t.startTime || "";
+        const endTime = t.endTime || "";
 
         addTask({
           id: taskId,
@@ -564,6 +770,7 @@ export function AIAgentPage() {
           targetDate: taskDate,
           date: taskDate,
           time: startTime,
+          endTime: endTime,
           category: "Study",
           status: "not_started",
           notes: t.enableNotification ? "[Notification Reminders: ON]" : "",
@@ -610,10 +817,8 @@ export function AIAgentPage() {
       }
       showToast(isSystemBn ? `'${folderName}' টাইম লগে যুক্ত হয়েছে!` : `'${folderName}' added to Time Log!`, "success");
     } else if (intent === "MY_DIARY" || intent === "DIARY_ENTRY") {
-      const diaryTitle = payload.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary Entry");
-      const diaryContent = payload.content || "";
-      saveDiaryTopic(diaryTitle, diaryContent);
-      showToast(isSystemBn ? "ডায়েরি এন্ট্রি সফলভাবে সংরক্ষণ করা হয়েছে!" : "Diary entry saved to My Diary!", "success");
+      navigateTo("diary");
+      showToast(isSystemBn ? "তোমার ডায়েরি সম্পূর্ণ ব্যক্তিগত—মাই ডায়েরি খোলা হচ্ছে।" : "Your Diary is private—opening My Diary.", "info");
     } else if (intent === "FOCUS_SESSION") {
       const mins = payload.durationMinutes || 25;
       const taskName = payload.goal || (isSystemBn ? "ডিপ ওয়ার্ক সেশন" : "Deep Work Session");
@@ -629,9 +834,13 @@ export function AIAgentPage() {
       );
       showToast(isSystemBn ? `${mins} মিনিটের ফোকাস সেশন প্রস্তুত হয়েছে!` : `${mins}m Focus session ready!`, "success");
     }
-  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, saveDiaryTopic, showToast, isSystemBn]);
+  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, navigateTo, showToast, isSystemBn]);
 
   const handleConfirmAction = useCallback(async (msgId: string, action: ActionRequest) => {
+    if (action.confirmationRequired && hasExecutedToolId(action.id)) {
+      updateActionStatus(msgId, action.id, "completed");
+      return;
+    }
     updateActionStatus(msgId, action.id, "executing");
     setOrbState("working");
 
@@ -645,12 +854,8 @@ export function AIAgentPage() {
           const taskId = Date.now() + Math.floor(Math.random() * 1000);
           const taskDate = p.targetDate || new Date().toISOString().split("T")[0];
           const taskTitle = p.title || (isSystemBn ? "নতুন স্টাডি টাস্ক" : "New Task");
-          const startTime = p.time || p.startTime || "10:00";
-          const endTime = p.endTime || (() => {
-            const startHour = parseInt(startTime.split(":")[0], 10) || 10;
-            const endHour = (startHour + 1) % 24;
-            return `${String(endHour).padStart(2, "0")}:00`;
-          })();
+          const startTime = p.time || p.startTime || "";
+          const endTime = p.endTime || "";
 
           addTask({
             id: taskId,
@@ -678,22 +883,31 @@ export function AIAgentPage() {
           });
 
           showToast(isSystemBn ? "টাস্কটি প্ল্যানারে যোগ করা হয়েছে!" : "Task added to Planner!", "success");
-          break;
+          markToolIdExecuted(action.id);
+          updateActionStatus(
+            msgId,
+            action.id,
+            "completed",
+            undefined,
+            isSystemBn ? "১টি টাস্ক প্ল্যানারে যোগ করা হয়েছে। আর কিছু?" : "Added 1 task to your Planner. Anything else?"
+          );
+          setOrbState("success");
+          setTimeout(() => setOrbState("idle"), 3500);
+          return;
         }
 
         case "create_tasks":
         case "create_multiple_tasks": {
           const tasks = Array.isArray(p.tasks) ? p.tasks : (action.items || []);
+          let addedCount = 0;
           tasks.forEach((t: any, idx: number) => {
             const totalMins = t.estimatedMinutes || 45;
             const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
             const taskDate = t.targetDate || new Date().toISOString().split("T")[0];
             const rawTitle = t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
             const taskTitle = rawTitle.replace(/^[\s/#\\-]+|[\s/#\\-]+$/g, '').replace(/\/\/\s*\d{4}[^\n]*/g, '').trim() || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
-            const startHour = 10 + idx * 2;
-            const startTime = t.time || `${String(startHour).padStart(2, "0")}:00`;
-            const endHour = startHour + Math.max(1, Math.ceil(totalMins / 60));
-            const endTime = `${String(endHour).padStart(2, "0")}:00`;
+            const startTime = t.time || t.startTime || "";
+            const endTime = t.endTime || "";
 
             addTask({
               id: taskId,
@@ -705,6 +919,7 @@ export function AIAgentPage() {
               targetDate: taskDate,
               date: taskDate,
               time: startTime,
+              endTime: endTime,
               category: "Study",
               status: "not_started",
               tier: "now"
@@ -719,10 +934,23 @@ export function AIAgentPage() {
               isBreak: false,
               taskId
             });
+            addedCount++;
           });
 
-          showToast(isSystemBn ? `${tasks.length}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে!` : `${tasks.length} tasks added to Planner!`, "success");
-          break;
+          showToast(isSystemBn ? `${addedCount}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে!` : `${addedCount} tasks added to Planner!`, "success");
+          markToolIdExecuted(action.id);
+          updateActionStatus(
+            msgId,
+            action.id,
+            "completed",
+            undefined,
+            isSystemBn
+              ? `${addedCount}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে। আর কিছু?`
+              : `Added ${addedCount} task${addedCount !== 1 ? "s" : ""} to your Planner. Anything else?`
+          );
+          setOrbState("success");
+          setTimeout(() => setOrbState("idle"), 3500);
+          return;
         }
 
         case "create_focus_session": {
@@ -759,20 +987,19 @@ export function AIAgentPage() {
           break;
         }
 
-        case "create_diary_entry": {
-          const diaryTitle = p.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary Entry");
-          const diaryContent = p.content || "";
-          saveDiaryTopic(diaryTitle, diaryContent);
-          showToast(isSystemBn ? "ডায়েরি এন্ট্রি সেভ করা হয়েছে!" : "Diary entry saved to My Diary!", "success");
-          break;
-        }
-
-        case "create_multiple_diary_entries": {
-          const entries = Array.isArray(p.entries) ? p.entries : [];
-          entries.forEach((e: any) => {
-            saveDiaryTopic(e.title || "Diary Entry", e.content || "");
-          });
-          showToast(isSystemBn ? `${entries.length}টি ডায়েরি এন্ট্রি সেভ করা হয়েছে!` : `${entries.length} diary entries saved!`, "success");
+        case "create_notes_tree": {
+          const { createdIds } = executeNotesOrganizeTree(
+            Array.isArray(p.folders) ? p.folders : [],
+            { state, addNote, deleteNote },
+            String(p.toolCallId || action.id),
+            isSystemBn
+          );
+          showToast(
+            isSystemBn
+              ? `${createdIds.length}টি নোট সংরক্ষণ করা হয়েছে!`
+              : `Saved ${createdIds.length} organized note(s)!`,
+            "success"
+          );
           break;
         }
 
@@ -955,6 +1182,30 @@ export function AIAgentPage() {
         case "open_settings":
           navigateTo("settings");
           break;
+        case "open_blocker":
+          if (typeof window !== "undefined") {
+            localStorage.setItem("focusforge_focus_initial_tab", "blocker");
+          }
+          navigateTo("focus");
+          break;
+        case "change_theme": {
+          const isCurrentlyLight = resolveIsLightTheme(state?.theme?.mode);
+          updateState({
+            theme: {
+              ...(state?.theme || {}),
+              mode: isCurrentlyLight ? "dark" : "light",
+            } as any,
+          });
+          break;
+        }
+        case "change_language": {
+          const nextLang = state?.lang === "bn" ? "en" : "bn";
+          updateState({ lang: nextLang });
+          break;
+        }
+        case "new_chat":
+          createNewSession();
+          break;
         case "open_profile":
           navigateTo("profile");
           break;
@@ -963,37 +1214,49 @@ export function AIAgentPage() {
           break;
       }
 
+      markToolIdExecuted(action.id);
       updateActionStatus(msgId, action.id, "completed");
       setOrbState("success");
       setTimeout(() => setOrbState("idle"), 3500);
     } catch (err: any) {
       console.error("Action execution error:", err);
-      updateActionStatus(msgId, action.id, "failed");
+      updateActionStatus(
+        msgId,
+        action.id,
+        "failed",
+        undefined,
+        isSystemBn ? "কাজটি সম্পন্ন করতে সমস্যা হয়েছে — আবার চেষ্টা করো।" : "Failed to save changes — please try again."
+      );
       setOrbState("error");
       setTimeout(() => setOrbState("idle"), 3000);
       showToast(isSystemBn ? "কাজটি সম্পন্ন করতে সমস্যা হয়েছে।" : "Failed to execute action.", "error");
     }
-  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, saveDiaryTopic, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
+  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
 
   const handleCancelAction = useCallback((msgId: string, action: ActionRequest) => {
-    updateActionStatus(msgId, action.id, "cancelled");
+    updateActionStatus(
+      msgId,
+      action.id,
+      "cancelled",
+      undefined,
+      isSystemBn ? "বাতিল করা হয়েছে — কিছু যোগ করা হয়নি।" : "Cancelled — no changes were saved."
+    );
     setOrbState("idle");
-  }, [updateActionStatus, setOrbState]);
+  }, [updateActionStatus, setOrbState, isSystemBn]);
 
   const handleExecutePartialAction = useCallback(async (msgId: string, action: ActionRequest, selectedItems: ActionItem[]) => {
     updateActionStatus(msgId, action.id, "executing");
     setOrbState("working");
 
     try {
+      let addedCount = 0;
       selectedItems.forEach((t: any, idx: number) => {
         const totalMins = t.estimatedMinutes || 45;
         const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
         const taskDate = t.targetDate || new Date().toISOString().split("T")[0];
         const taskTitle = t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
-        const startHour = 10 + idx * 2;
-        const startTime = t.time || `${String(startHour).padStart(2, "0")}:00`;
-        const endHour = startHour + Math.max(1, Math.ceil(totalMins / 60));
-        const endTime = `${String(endHour).padStart(2, "0")}:00`;
+        const startTime = t.time || t.startTime || "";
+        const endTime = t.endTime || "";
 
         addTask({
           id: taskId,
@@ -1005,6 +1268,7 @@ export function AIAgentPage() {
           targetDate: taskDate,
           date: taskDate,
           time: startTime,
+          endTime: endTime,
           category: "Study",
           status: "not_started",
           tier: "now"
@@ -1019,35 +1283,44 @@ export function AIAgentPage() {
           isBreak: false,
           taskId
         });
+        addedCount++;
       });
 
-      showToast(isSystemBn ? `${selectedItems.length}টি টাস্ক যোগ করা হয়েছে!` : `${selectedItems.length} tasks added!`, "success");
-      updateActionStatus(msgId, action.id, "completed");
+      showToast(isSystemBn ? `${addedCount}টি টাস্ক যোগ করা হয়েছে!` : `${addedCount} tasks added!`, "success");
+      markToolIdExecuted(action.id);
+      updateActionStatus(
+        msgId,
+        action.id,
+        "completed",
+        undefined,
+        isSystemBn
+          ? `${addedCount}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে। আর কিছু?`
+          : `Added ${addedCount} task${addedCount !== 1 ? "s" : ""} to your Planner. Anything else?`
+      );
       setOrbState("success");
       setTimeout(() => setOrbState("idle"), 3500);
     } catch (err) {
-      updateActionStatus(msgId, action.id, "failed");
+      updateActionStatus(
+        msgId,
+        action.id,
+        "failed",
+        undefined,
+        isSystemBn ? "টাস্ক যোগ করতে সমস্যা হয়েছে — আবার চেষ্টা করো।" : "Failed to add tasks — please try again."
+      );
       setOrbState("error");
       setTimeout(() => setOrbState("idle"), 3000);
     }
   }, [addTask, addTimeBlock, showToast, isSystemBn, updateActionStatus, setOrbState]);
 
-  // Dynamically auto-growing textarea: 16px text * 1.6 line-height (~26px single line), grows up to ~6 lines (~160px), then scrolls cleanly
+  // Dynamically auto-growing textarea: 1-5 lines (~26px -> 128px), then scrolls
   const adjustTextareaHeight = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
-    const singleLineHeight = 28;
-    if (!el.value || (!el.value.includes("\n") && el.value.length < 40)) {
-      if (el.style.height !== `${singleLineHeight}px`) {
-        el.style.height = `${singleLineHeight}px`;
-        el.style.overflowY = "hidden";
-      }
-      return;
-    }
+    const singleLineHeight = 26;
+    const maxHeight = 128;
     el.style.height = "auto";
-    const maxHeight = 160;
     const nextHeight = Math.max(singleLineHeight, el.scrollHeight);
-    if (nextHeight >= maxHeight) {
+    if (nextHeight > maxHeight) {
       el.style.height = `${maxHeight}px`;
       el.style.overflowY = "auto";
     } else {
@@ -1055,6 +1328,28 @@ export function AIAgentPage() {
       el.style.overflowY = "hidden";
     }
   }, []);
+
+  const wasVoiceListeningRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (isVoiceListening) {
+      wasVoiceListeningRef.current = true;
+      return;
+    }
+    adjustTextareaHeight();
+    if (wasVoiceListeningRef.current) {
+      wasVoiceListeningRef.current = false;
+      const el = textareaRef.current;
+      if (el) {
+        const len = el.value.length;
+        el.focus();
+        try {
+          el.setSelectionRange(len, len);
+        } catch {}
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [input, isVoiceListening, adjustTextareaHeight]);
 
   const lastInactivityResetRef = useRef<number>(0);
   const throttledResetInactivity = useCallback(() => {
@@ -1075,13 +1370,28 @@ export function AIAgentPage() {
     if (isVoiceListening) {
       stopVoiceListening();
     }
-    if (!value.trim() || guestLimitExceeded || isThinking || isTyping) return;
+    const readyAttachments = attachments.map((a) => a.payload).filter((p): p is GloryAttachmentInput => Boolean(p));
+    const hasUploading = attachments.some((a) => a.loading);
+    if (hasUploading) {
+      showToast(isSystemBn ? "ফাইল এখনো প্রস্তুত হচ্ছে, একটু অপেক্ষা করো।" : "Attachment is still preparing, please wait.", "info");
+      return;
+    }
+    if ((!value.trim() && readyAttachments.length === 0) || guestLimitExceeded || isThinking || isTyping) return;
     setInput("");
+    setAttachments([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
     try {
-      const aiMsg = await send(value, "auto", aiModel);
+      const effectiveText =
+        value.trim() ||
+        (isSystemBn ? "সংযুক্ত ফাইলটি বিশ্লেষণ করে সংক্ষেপে বুঝিয়ে দাও।" : "Please analyze and summarize the attached file.");
+      const aiMsg = await send(effectiveText, "auto", aiModel, readyAttachments, {
+        appContext: {
+          state,
+          isNativeAndroid: Capacitor.isNativePlatform(),
+        },
+      });
       if (aiMsg) {
         trackMeaningfulAction?.("ai_agent_interaction");
       }
@@ -1109,16 +1419,115 @@ export function AIAgentPage() {
     await stopVoiceListening();
   };
 
-  const renderedConversation = useMemo(() => {
-    let lastAiMessageId: string | null = null;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role !== "user" && messages[i].intent !== "FAILED_TO_SEND") {
-        lastAiMessageId = messages[i].id;
+  useEffect(() => {
+    return () => {
+      if (voiceCallRef.current) {
+        void voiceCallRef.current.end("user_ended");
+      }
+    };
+  }, []);
+
+  const handleToggleVoiceCall = useCallback(async () => {
+    if (voiceCallRef.current && voiceCallState !== "idle" && voiceCallState !== "ended") {
+      await voiceCallRef.current.end("user_ended");
+      return;
+    }
+    if (!isOnline) {
+      showToast(
+        isSystemBn
+          ? "তুমি এখন অফলাইনে আছো। ভয়েস কল করতে ইন্টারনেট সংযোগ প্রয়োজন।"
+          : "You are currently offline. Voice call requires an internet connection.",
+        "info"
+      );
+      return;
+    }
+    if (isLimitExhausted || guestLimitExceeded) {
+      showToast(
+        isSystemBn ? "আজকের গ্লোরি লিমিট শেষ হয়েছে।" : "Today's Glory limit is reached.",
+        "info"
+      );
+      return;
+    }
+
+    const session = new GloryVoiceCallSession(isSystemBn ? "bn" : "en", {
+      onStateChange: (st, detail) => {
+        setVoiceCallState(st);
+        if (st === "connecting") setOrbState("thinking");
+        else if (st === "listening") setOrbState("listening");
+        else if (st === "speaking") setOrbState("composing");
+        else if (st === "muted") setOrbState("attentive");
+        else if (st === "error") {
+          setOrbState("error");
+          if (detail) showToast(detail, "info");
+        } else {
+          setOrbState("idle");
+        }
+      },
+      onEnded: (reason) => {
+        voiceCallRef.current = null;
+        setVoiceCallMuted(false);
+        setVoiceCallState("idle");
+        setOrbState("idle");
+        if (reason === "silence_timeout") {
+          showToast(
+            isSystemBn ? "৬০ সেকেন্ড নীরবতার কারণে কথা শেষ হয়েছে।" : "Talk with Glory ended after 60s of silence.",
+            "info"
+          );
+        } else if (reason === "backgrounded") {
+          showToast(
+            isSystemBn ? "অ্যাপ ব্যাকগ্রাউন্ডে যাওয়ায় কথা শেষ হয়েছে।" : "Talk with Glory ended because the app moved to background.",
+            "info"
+          );
+        } else if (reason === "max_duration") {
+          showToast(
+            isSystemBn ? "আজকের ভয়েস ব্যবহারের সীমা শেষ হয়েছে।" : "Today's voice limit has been reached.",
+            "info"
+          );
+        }
+      },
+    });
+    voiceCallRef.current = session;
+    setVoiceCallMuted(false);
+    await session.start();
+  }, [voiceCallState, isOnline, isLimitExhausted, guestLimitExceeded, isSystemBn, showToast, setOrbState]);
+
+  const handleCopyMessage = useCallback(async (text: string) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(isSystemBn ? "কপি করা হয়েছে" : "Copied", "success");
+    } catch {}
+  }, [isSystemBn, showToast]);
+
+  const handleVoteMessage = useCallback((messageId: string, nextVote: MessageVote) => {
+    setVotes((prev) => ({ ...prev, [messageId]: nextVote }));
+    void saveGloryVote({
+      messageId,
+      vote: nextVote,
+      userId: user?.id,
+      lang: isSystemBn ? "bn" : "en",
+    });
+  }, [user?.id, isSystemBn]);
+
+  const handleRetryMessage = useCallback((assistantIndex: number) => {
+    if (isThinking || isTyping) return;
+    for (let i = assistantIndex - 1; i >= 0; i--) {
+      if (messages[i]?.role === "user" && messages[i]?.content?.trim()) {
+        // Re-run prompt cleanly without repeating any already executed write action
+        void send(messages[i].content, "auto", aiModel, undefined, {
+          forceDifferentVariant: true,
+          appContext: {
+            state,
+            isNativeAndroid: Capacitor.isNativePlatform(),
+          },
+        });
         break;
       }
     }
+  }, [isThinking, isTyping, messages, send, aiModel, state]);
 
-    return messages.map((message) => {
+  const renderedConversation = useMemo(() => {
+    return messages.map((message, idx) => {
       const isUser = message.role === "user";
       const isFailed = message.intent === "FAILED_TO_SEND" || message.id?.startsWith("failed_");
 
@@ -1136,310 +1545,257 @@ export function AIAgentPage() {
         );
       }
 
-      const isLatestAiMessage = !isUser && message.id === lastAiMessageId;
+      if (isUser) {
+        const metaList: Array<{
+          kind: string;
+          name?: string;
+          mimeType?: string;
+          sizeBytes?: number;
+          pageCount?: number;
+          thumbnailUrl?: string;
+        }> = Array.isArray((message.payload as any)?.attachmentMetadata)
+          ? (message.payload as any).attachmentMetadata
+          : [];
+
+        const rawText = typeof message.content === "string" ? message.content : "";
+        const detectedUrls = Array.from(new Set(rawText.match(/https?:\/\/[^\s<>()]+/gi) || [])).slice(0, 3);
+        const linkChips = detectedUrls.filter(
+          (url) => !metaList.some((m) => m.kind === "drive" && m.name && url.includes(m.name))
+        );
+
+        const formatBytesShort = (bytes?: number) => {
+          if (!bytes || bytes <= 0) return "";
+          if (bytes < 1024) return `${bytes} B`;
+          if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+          return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        };
+
+        return (
+          <div key={message.id} className={`${styles.messageRow} ${styles.messageRowUser}`}>
+            <AIMessage from="user" bubble={false}>
+              <div className="flex flex-col items-end max-w-full">
+                {(metaList.length > 0 || linkChips.length > 0) && (
+                  <div className="flex flex-wrap justify-end gap-1.5 mb-1.5 max-w-full">
+                    {metaList.map((att, aIdx) => {
+                      const sizeLabel = formatBytesShort(att.sizeBytes);
+                      const typeLabel =
+                        att.kind === "pdf"
+                          ? "PDF"
+                          : att.kind === "drive"
+                          ? "Drive"
+                          : att.mimeType?.split("/")[1]?.toUpperCase() || "IMG";
+                      const subLabel = [typeLabel, sizeLabel].filter(Boolean).join(" • ");
+                      return (
+                        <div
+                          key={`${message.id}_att_${aIdx}`}
+                          className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-xs max-w-[240px]"
+                        >
+                          {att.kind === "image" && att.thumbnailUrl ? (
+                            <img
+                              src={att.thumbnailUrl}
+                              alt={att.name || "Image"}
+                              className="w-6 h-6 rounded object-cover shrink-0 border border-[var(--border)]"
+                            />
+                          ) : att.kind === "pdf" ? (
+                            <FileText size={14} className="shrink-0 text-[var(--secondary-ink)]" />
+                          ) : att.kind === "drive" ? (
+                            <Link2 size={14} className="shrink-0 text-[var(--secondary-ink)]" />
+                          ) : (
+                            <ImageIcon size={14} className="shrink-0 text-[var(--secondary-ink)]" />
+                          )}
+                          <div className="min-w-0 flex flex-col">
+                            <span className="truncate font-medium text-[11.5px] leading-tight">
+                              {att.name || typeLabel}
+                            </span>
+                            {subLabel && (
+                              <span className="text-[10px] text-[var(--text-muted)] leading-tight">
+                                {subLabel}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {linkChips.map((url, lIdx) => {
+                      let domain = url;
+                      try {
+                        domain = new URL(url).hostname.replace(/^www\./, "");
+                      } catch {}
+                      return (
+                        <div
+                          key={`${message.id}_lnk_${lIdx}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-[11.5px] max-w-[220px]"
+                        >
+                          <Link2 size={13} className="shrink-0 text-[var(--secondary-ink)]" />
+                          <span className="truncate font-medium">{domain}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div
+                  className={styles.userBubble}
+                  style={{ maxWidth: "100%" }}
+                  lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
+                >
+                  {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
+                </div>
+              </div>
+            </AIMessage>
+          </div>
+        );
+      }
+
       return (
         <div
           key={message.id}
-          className={`${styles.messageRow} ${isUser ? styles.messageRowUser : styles.messageRowAssistant}`}
+          className={`${styles.messageRow} ${styles.messageRowAssistant}`}
         >
-          <div
-            className={isUser ? styles.userBubble : styles.assistantBubble}
-            lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
-          >
-            {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
+          <AIMessage from="assistant" bubble={false}>
+            <div
+              className="w-full max-w-[min(620px,100%)] text-left"
+              lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
+            >
+              {typeof message.payload?.thoughtSummary === "string" && message.payload.thoughtSummary.trim().length > 0 && (
+                <div className="mb-2">
+                  <AIReasoning isStreaming={false} collapseWhenDone>
+                    {message.payload.thoughtSummary}
+                  </AIReasoning>
+                </div>
+              )}
 
-            {/* Interactive Learning Roadmap Card */}
-            {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
-              <div className="w-full mt-2.5">
-                <AIRoadmapCard
-                  roadmap={(message.roadmap || (message.payload?.stages ? message.payload : message.structuredResponse?.roadmap)) as any}
-                  isBn={isSystemBn}
-                  onSave={(savedRoadmap) => {
-                    const topicName = (savedRoadmap as any)?.subject || (savedRoadmap as any)?.title || (isSystemBn ? "লার্নিং রোডম্যাপ" : "Learning Roadmap");
-                    let targetFolderId = savedRoadmap.folderId;
-                    if (!targetFolderId) {
-                      targetFolderId = addLearningFolder(topicName);
-                      savedRoadmap.folderId = targetFolderId;
-                    }
-                    roadmapService.saveRoadmap(savedRoadmap, user?.id);
-                    showToast(
-                      isSystemBn
-                        ? `'${topicName}' রোডম্যাপ সংরক্ষিত ও টাইম লগে যুক্ত হয়েছে!`
-                        : `'${topicName}' roadmap saved to Time Log!`,
-                      "success"
-                    );
-                  }}
-                  onNavigate={(route) => navigateTo(route as any)}
-                />
-              </div>
-            )}
+              <GloryMarkdown content={typeof message.content === "string" ? message.content : ""} />
 
-            {/* Interactive Production Action Cards */}
-            {message.actions && message.actions.length > 0 && (
-              <div className="flex flex-col gap-2.5 mt-2.5 w-full">
-                {message.actions.map((action) => (
-                  <AIActionCard
-                    key={action.id}
-                    action={action}
-                    onConfirm={(_actionId, selectedItemIds, updatedItemsOrAction) => {
-                      if (updatedItemsOrAction && Array.isArray(updatedItemsOrAction)) {
-                        handleExecutePartialAction(message.id, action, updatedItemsOrAction);
-                      } else if (updatedItemsOrAction && typeof updatedItemsOrAction === "object" && updatedItemsOrAction.type) {
-                        handleConfirmAction(message.id, updatedItemsOrAction);
-                      } else if (selectedItemIds && selectedItemIds.length > 0 && action.items && action.items.length > 0) {
-                        const selectedItems = action.items.filter((item) => selectedItemIds.includes(item.id));
-                        handleExecutePartialAction(message.id, action, selectedItems);
-                      } else {
-                        handleConfirmAction(message.id, action);
-                      }
-                    }}
-                    onCancel={() => handleCancelAction(message.id, action)}
-                    onNavigate={(route) => navigateTo(route as any)}
-                    isBn={isSystemBn}
+              {Array.isArray(message.payload?.usedFeatures) && (
+                <div className="mt-2.5">
+                  <GlorySplitBeam
+                    caption={isSystemBn ? "প্ল্যানার, নোটস এবং ব্লকার সমন্বয়" : "Coordinating Planner, Notes & Blocker"}
+                    usedFeatures={message.payload.usedFeatures as string[]}
                   />
-                ))}
-              </div>
-            )}
+                </div>
+              )}
 
-            {/* Fallback proposal cards for legacy historical messages without structured actions */}
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "PLANNER_CREATE" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "প্ল্যানার সাজেশন" : "Planner Schedule"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "স্টাডি / টাস্ক প্ল্যান" : "Planner Schedule"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {Array.isArray(message.payload.tasks)
-                    ? `${message.payload.tasks.length} ${isSystemBn ? "টি টাস্ক শিডিউল করা হয়েছে" : "tasks scheduled"}`
-                    : message.payload.title || "Study Task"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("planner");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "প্ল্যানার দেখুন" : "View Planner"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
+              {message.payload?.blockerPicker && (
+                <InChatBlockerPicker
+                  suggestedApps={message.payload.blockerPicker.suggestedApps}
+                  defaultMode={message.payload.blockerPicker.defaultMode}
+                  isBn={isSystemBn}
+                />
+              )}
 
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "PROBLEM_SOLVER" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "মাইন্ড স্পেস সাজেশন" : "Mind Space"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "সমস্যা সমাধান" : "Problem Solver"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.problem || "Action plan ready"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাইন্ড স্পেস খুলুন" : "Open Mind Space"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "IDEA_CAPTURE" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "আইডিয়া সাজেশন" : "Idea Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "আইডিয়া বক্স" : "Idea Box"}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.idea || "Captured note"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাইন্ড স্পেস দেখুন" : "View Mind Space"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) &&
-              message.payload &&
-              !message.roadmap &&
-              !message.structuredResponse?.roadmap &&
-              !(message.payload && message.payload.stages) &&
-              (message.intent === "LEARNING_HUB" || message.intent === "SKILL_BUILDER") && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "টাইম লগ সাজেশন" : "Time Log"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.folderName ||
-                    message.payload.skillName ||
-                    message.payload.topic ||
-                    message.payload.subject ||
-                    message.payload.title ||
-                    (isSystemBn ? "লার্নিং টপিক" : "Learning Topic")}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.targetHours ? `${message.payload.targetHours}h Target • ` : ""}
-                  {Array.isArray(message.payload.roadmapSteps) ? `${message.payload.roadmapSteps.length} ${isSystemBn ? "টি মাইলস্টোন ধাপ" : "milestone steps"}` : (isSystemBn ? "রোডম্যাপ প্রস্তুত" : "Roadmap Ready")}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("learning");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "টাইম লগ খুলুন" : "Open Time Log"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && (message.intent === "MY_DIARY" || message.intent === "DIARY_ENTRY") && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "ডায়েরি সাজেশন" : "Diary Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.title || (isSystemBn ? "আজকের ডায়েরি" : "Today's Diary")}
-                </div>
-                <div className={styles.proposalDesc}>
-                  {message.payload.topicTitle || (isSystemBn ? "ব্যক্তিগত অনুভূতি ও স্মৃতি" : "Personal Reflections")}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("mind");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "মাই ডায়েরি খুলুন" : "Open My Diary"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "NOTES_FILES" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "নোট সাজেশন" : "Note Suggestion"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.title || "New Note"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalBtn}
-                    onClick={() => {
-                      navigateTo("tasks");
-                    }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "নোটস খুলুন" : "Open Notes"}</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(!message.actions || message.actions.length === 0) && message.payload && message.intent === "FOCUS_SESSION" && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalBadge}>
-                  <CheckCircle2 size={13} />
-                  <span>{isSystemBn ? "ফোকাস সেশন প্রস্তুত" : "Focus Session Ready"}</span>
-                </div>
-                <div className={styles.proposalTitle}>
-                  {message.payload.durationMinutes || 25} min • {message.payload.goal || "Deep Work"}
-                </div>
-                <div className={styles.proposalActions}>
-                  <button
-                    type="button"
-                    className={styles.proposalPrimaryBtn}
-                    onClick={() => {
-                      const mins = message.payload.durationMinutes || 25;
-                      const taskName = message.payload.goal || (isSystemBn ? "ডিপ ওয়ার্ক সেশন" : "Deep Work Session");
-                      localStorage.setItem(
-                        "focusforge_pending_focus_launch",
-                        JSON.stringify({
-                          taskName,
-                          category: "Study",
-                          durationMinutes: mins,
-                          autoStart: true,
-                          timestamp: Date.now()
-                        })
+              {/* Interactive Learning Roadmap Card */}
+              {(message.roadmap || (message.payload && message.payload.stages) || (message.structuredResponse && message.structuredResponse.roadmap)) && (
+                <div className="w-full mt-2.5">
+                  <AIRoadmapCard
+                    roadmap={(message.roadmap || (message.payload?.stages ? message.payload : message.structuredResponse?.roadmap)) as any}
+                    isBn={isSystemBn}
+                    onSave={(savedRoadmap) => {
+                      const topicName = (savedRoadmap as any)?.subject || (savedRoadmap as any)?.title || (isSystemBn ? "লার্নিং রোডম্যাপ" : "Learning Roadmap");
+                      let targetFolderId = savedRoadmap.folderId;
+                      if (!targetFolderId) {
+                        targetFolderId = addLearningFolder(topicName);
+                        savedRoadmap.folderId = targetFolderId;
+                      }
+                      roadmapService.saveRoadmap(savedRoadmap, user?.id);
+                      showToast(
+                        isSystemBn
+                          ? `'${topicName}' রোডম্যাপ সংরক্ষিত ও টাইম লগে যুক্ত হয়েছে!`
+                          : `'${topicName}' roadmap saved to Time Log!`,
+                        "success"
                       );
-                      navigateTo("focus");
                     }}
-                  >
-                    <Compass size={14} />
-                    <span>{isSystemBn ? "সেশন শুরু করুন" : "Start Focus"}</span>
-                  </button>
+                    onNavigate={(route) => navigateTo(route as any)}
+                  />
                 </div>
-              </div>
-            )}
+              )}
 
-            {(message.intent === "REQUIRE_LOGIN" || message.payload?.requireLogin) && (
-              <div className={styles.proposalCard}>
-                <div className={styles.proposalTitle}>
-                  {isSystemBn ? "লগইন প্রয়োজন" : "Login Required"}
+              {/* Interactive Production Action Cards */}
+              {message.actions && message.actions.length > 0 && (
+                <div className="flex flex-col gap-2.5 mt-2.5 w-full">
+                  {message.actions.map((action) => (
+                    <AIActionCard
+                      key={action.id}
+                      action={action}
+                      onConfirm={(_actionId, selectedItemIds, updatedItemsOrAction) => {
+                        if (updatedItemsOrAction && Array.isArray(updatedItemsOrAction)) {
+                          handleExecutePartialAction(message.id, action, updatedItemsOrAction);
+                        } else if (updatedItemsOrAction && typeof updatedItemsOrAction === "object" && updatedItemsOrAction.type) {
+                          handleConfirmAction(message.id, updatedItemsOrAction);
+                        } else if (selectedItemIds && selectedItemIds.length > 0 && action.items && action.items.length > 0) {
+                          const selectedItems = action.items.filter((item) => selectedItemIds.includes(item.id));
+                          handleExecutePartialAction(message.id, action, selectedItems);
+                        } else {
+                          handleConfirmAction(message.id, action);
+                        }
+                      }}
+                      onCancel={() => handleCancelAction(message.id, action)}
+                      onNavigate={(route) => navigateTo(route as any)}
+                      isBn={isSystemBn}
+                    />
+                  ))}
                 </div>
-                <div className={styles.proposalDesc}>
-                  {isSystemBn
-                    ? "লগইন করলে AI জেগে উঠবে এবং আনলিমিটেড ব্যবহার ও ক্লাউড সেভ সুবিধা পাবেন।"
-                    : "Log in to wake up AI and enjoy full conversations and cloud sync."}
+              )}
+
+              {(message.intent === "REQUIRE_LOGIN" || message.payload?.requireLogin) && (
+                <div className={styles.proposalCard}>
+                  <div className={styles.proposalTitle}>
+                    {isSystemBn ? "লগইন প্রয়োজন" : "Login Required"}
+                  </div>
+                  <div className={styles.proposalDesc}>
+                    {isSystemBn
+                      ? "লগইন করলে AI জেগে উঠবে এবং আনলিমিটেড ব্যবহার ও ক্লাউড সেভ সুবিধা পাবেন।"
+                      : "Log in to wake up AI and enjoy full conversations and cloud sync."}
+                  </div>
+                  <div className={styles.proposalActions}>
+                    <button
+                      type="button"
+                      className={styles.proposalPrimaryBtn}
+                      onClick={() => openAuth("initial")}
+                    >
+                      <LogIn size={14} />
+                      <span>{isSystemBn ? "লগইন করুন" : "Log In"}</span>
+                    </button>
+                  </div>
                 </div>
-                <div className={styles.proposalActions}>
+              )}
+
+              {/* Icon-only action bar under every assistant reply (Copy, Retry, Like, Dislike + % limit left) */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <MessageActionBar
+                  vote={votes[message.id] ?? null}
+                  onVote={(next) => handleVoteMessage(message.id, next)}
+                  onCopy={() => void handleCopyMessage(message.content || "")}
+                  onRetry={() => handleRetryMessage(idx)}
+                  limitLeftPercent={limitLeftPercent}
+                  showLimitLeft={isGuest}
+                  lang={isSystemBn ? "bn" : "en"}
+                />
+                {idx === messages.length - 1 && lastUndo && (
                   <button
                     type="button"
-                    className={styles.proposalPrimaryBtn}
-                    onClick={() => openAuth("initial")}
+                    onClick={() => {
+                      undoLastBatch();
+                      showToast(
+                        isSystemBn ? "আগের অবস্থায় ফিরিয়ে আনা হয়েছে" : "Last batch undone",
+                        "info"
+                      );
+                    }}
+                    className="mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)]"
                   >
-                    <LogIn size={14} />
-                    <span>{isSystemBn ? "লগইন করুন" : "Log In"}</span>
+                    {isSystemBn ? "Undo" : "Undo"}
                   </button>
-                </div>
+                )}
               </div>
-            )}
-          </div>
-
-          {/* AI accuracy disclaimer placed OUTSIDE the message bubble, and ONLY under the latest AI response */}
-          {isLatestAiMessage && (
-            <div className="text-[11px] text-[var(--text-muted)] mt-1 pl-1 select-none">
-              {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
+              {idx === messages.length - 1 && (
+                <p className={styles.mobileReplyDisclaimer}>
+                  {isSystemBn
+                    ? "Glory একটি AI, তাই ভুল হতে পারে।"
+                    : "Glory is AI and it can make mistakes."}
+                </p>
+              )}
             </div>
-          )}
+          </AIMessage>
         </div>
       );
     });
@@ -1447,6 +1803,10 @@ export function AIAgentPage() {
     messages,
     isSystemBn,
     user?.id,
+    votes,
+    limitLeftPercent,
+    lastUndo,
+    undoLastBatch,
     addLearningFolder,
     showToast,
     navigateTo,
@@ -1454,6 +1814,9 @@ export function AIAgentPage() {
     handleExecutePartialAction,
     handleConfirmAction,
     handleCancelAction,
+    handleCopyMessage,
+    handleVoteMessage,
+    handleRetryMessage,
   ]);
 
   return (
@@ -1468,6 +1831,15 @@ export function AIAgentPage() {
         </div>
 
         <div className={styles.topBarRight} ref={menuRef}>
+          {/* Remaining daily limit percentage pill (guests only, visible when <= 10% left) */}
+          {isGuest && Math.round(limitLeftPercent) <= 10 && (
+            <span className={styles.quotaPill}>
+              {isSystemBn
+                ? `${Math.max(0, Math.min(10, Math.round(limitLeftPercent)))}% লিমিট বাকি`
+                : `${Math.max(0, Math.min(10, Math.round(limitLeftPercent)))}% limit left`}
+            </span>
+          )}
+
           {/* New Chat Button */}
           <button
             type="button"
@@ -1580,10 +1952,30 @@ export function AIAgentPage() {
 
       {/* CENTERED LAYOUT CONTAINER */}
       <div className={styles.layoutContainer}>
+        {/* Pinned Upper-Middle 64px Orb during active conversation (glides 450ms ease-out, never covers chat) */}
+        {(messages.length > 0 || isThinking || isTyping) && (
+          <div className={styles.orbPinnedHeader}>
+            <AIOrbFace
+              mood={mood}
+              orbState={orbState}
+              thoughtText={isThinking ? (agentThoughtText || thoughtText) : null}
+              speechSide="left"
+              isThinking={isThinking}
+              isTypingStream={isTyping}
+              isGiggling={isGiggling}
+              isEnjoying={isEnjoying}
+              isLight={isLight}
+              language={language}
+              sizePx={64}
+              onTap={triggerGiggle}
+            />
+          </div>
+        )}
+
         {/* MAIN CONTENT / CHAT AREA */}
-        <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
-          {messages.length === 0 && !isThinking && !isTyping ? (
-            /* HOME (EMPTY STATE): Centerpiece AI ORB Face with Top Greeting Bubble */
+        {messages.length === 0 && !isThinking && !isTyping ? (
+          <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
+            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px) with Greeting */}
             <div className={styles.homeContainer}>
               <div className={styles.orbHeroWrapper}>
                 <AIOrbFace
@@ -1596,42 +1988,218 @@ export function AIAgentPage() {
                   isEnjoying={isEnjoying}
                   isLight={isLight}
                   language={language}
+                  sizePx={96}
                   onTap={triggerGiggle}
                 />
               </div>
             </div>
-          ) : (
-            /* CONVERSATION THREAD + BOTTOM INTERACTIVE ORB STAGE */
-            <>
-              <div className={styles.conversation} aria-live="polite">
-                {renderedConversation}
-              </div>
+          </div>
+        ) : (
+          <AIConversation
+            className={styles.chatAreaActive}
+            viewportClassName={`${styles.chatViewport} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`}
+            hideJumpButton
+            onJumpStateChange={handleJumpStateChange}
+            contentKey={messages.length + streamingText.length}
+          >
+            <div className={styles.conversation} aria-live="polite" ref={chatAreaRef}>
+              {renderedConversation}
 
-              {/* BOTTOM INTERACTIVE ORB: Displays Thinking Reaction (hand on chin + thought cloud) or Typing (mini laptop + live typewriter) */}
-              <div className={styles.bottomOrbStageWrapper}>
-                <div className={styles.bottomOrbInner}>
-                  <AIOrbFace
-                    mood={mood}
-                    orbState={orbState}
-                    thoughtText={isThinking ? (agentThoughtText || thoughtText) : (isTyping ? streamingText : null)}
-                    speechSide="left"
-                    isThinking={isThinking}
-                    isTypingStream={isTyping}
-                    isGiggling={isGiggling}
-                    isEnjoying={isEnjoying}
-                    isLight={isLight}
-                    language={language}
-                    onTap={triggerGiggle}
-                  />
+              {/* Real-event single activity indicator (only one visible at a time) */}
+              {isThinking && !streamingText ? (
+                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                  <AIMessage from="assistant" bubble={false}>
+                    {gloryPhase === "reading" || activeToolsCount >= 3 || (requestStartedAt !== null && Date.now() - requestStartedAt > 4000) ? (
+                      (() => {
+                        wasTetrisActiveRef.current = true;
+                        return (
+                          <TetrisLoader
+                            title={isSystemBn ? "গ্লোরি কাজ সাজাচ্ছে" : "Building your plan"}
+                            stepText={toolSteps[toolSteps.length - 1] || (isSystemBn ? "ধাপগুলো গুছিয়ে নিচ্ছি…" : "Processing steps…")}
+                            progress={Math.min(
+                              0.75,
+                              Math.max(0.25, (completedToolsCount || 0) / Math.max(activeToolsCount, 3))
+                            )}
+                          />
+                        );
+                      })()
+                    ) : activeToolsCount === 1 ? (
+                      <LatticeLoader
+                        label={toolSteps[0] || (isSystemBn ? "চেক করছি…" : "Checking…")}
+                        doneLabel={isSystemBn ? "সম্পন্ন" : "Done in"}
+                        errorLabel={isSystemBn ? "ব্যর্থ" : "Failed after"}
+                        doneColor="var(--primary)"
+                      />
+                    ) : (
+                      <ThoughtLine
+                        label={isSystemBn ? "ভাবছি…" : "Thinking…"}
+                        doneLabel={isSystemBn ? "ভেবেছি" : "Thought for"}
+                        steps={toolSteps}
+                        kind={activeToolKind}
+                        working={true}
+                      />
+                    )}
+                  </AIMessage>
                 </div>
-              </div>
-            </>
-          )}
-        </div>
+              ) : showCompletedBlocks ? (
+                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                  <AIMessage from="assistant" bubble={false}>
+                    <TetrisLoader
+                      title={isSystemBn ? "গ্লোরি কাজ সাজাচ্ছে" : "Building your plan"}
+                      stepText={isSystemBn ? "সব ধাপ সম্পন্ন" : "All steps ready"}
+                      progress={1}
+                      step={4}
+                      onReachedFull={() => {
+                        setTimeout(() => setShowCompletedBlocks(false), 350);
+                      }}
+                    />
+                  </AIMessage>
+                </div>
+              ) : null}
+
+              {isTyping && streamingText && (
+                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                  <AIMessage from="assistant" bubble={false}>
+                    <div className="w-full max-w-[min(620px,100%)] text-left">
+                      <AIResponse text={streamingText} isStreaming />
+                    </div>
+                  </AIMessage>
+                </div>
+              )}
+            </div>
+          </AIConversation>
+        )}
 
         {/* COMPOSER (Fixed at the bottom) */}
         <div className={`${styles.composerWrapper} ${isKeyboardOpen ? styles.composerWrapperKeyboardOpen : ""}`}>
           <div className={styles.composerContainer}>
+            {/* Plain-row Quick Suggestion Rows + quiet "More ideas" / "Less" toggle */}
+            {messages.length === 0 && !isThinking && !isTyping && (
+              <div className={styles.quickChipsStack} ref={quickChipsRef}>
+                <div
+                  className={allSuggestionsOpen ? styles.quickChipsExpandedList : styles.quickChipsCollapsedList}
+                  role={allSuggestionsOpen ? "list" : undefined}
+                  aria-label={allSuggestionsOpen ? (isSystemBn ? "সকল সাজেশন" : "All suggestions") : undefined}
+                >
+                  {(allSuggestionsOpen ? allSuggestions : quickChips).map((chip) => {
+                    const iconProps = {
+                      size: 18,
+                      strokeWidth: 1.75,
+                      className: styles.quickChipIcon,
+                      "aria-hidden": true as const,
+                    };
+                    let iconNode;
+                    switch (chip.id) {
+                      case "plan_today":
+                      case "plan_tomorrow":
+                        iconNode = <Calendar {...iconProps} />;
+                        break;
+                      case "pending_today":
+                      case "pending_all":
+                        iconNode = <ListTodo {...iconProps} />;
+                        break;
+                      case "start_focus_25":
+                      case "focus_status":
+                        iconNode = <Timer {...iconProps} />;
+                        break;
+                      case "log_study_time":
+                        iconNode = <Clock {...iconProps} />;
+                        break;
+                      case "make_note":
+                      case "make_note_subject":
+                        iconNode = <Pencil {...iconProps} />;
+                        break;
+                      case "organise_notes":
+                        iconNode = <BookOpen {...iconProps} />;
+                        break;
+                      case "brain_dump":
+                        iconNode = <Lightbulb {...iconProps} />;
+                        break;
+                      case "break_down_problem":
+                        iconNode = <Layers {...iconProps} />;
+                        break;
+                      case "learning_roadmap":
+                        iconNode = <Compass {...iconProps} />;
+                        break;
+                      case "set_reminder":
+                        iconNode = <Bell {...iconProps} />;
+                        break;
+                      case "block_apps":
+                        iconNode = <Shield {...iconProps} />;
+                        break;
+                      case "summarise_pdf":
+                        iconNode = <FileText {...iconProps} />;
+                        break;
+                      default:
+                        switch (chip.category) {
+                          case "planner":
+                            iconNode = <Calendar {...iconProps} />;
+                            break;
+                          case "focus":
+                            iconNode = <Timer {...iconProps} />;
+                            break;
+                          case "notes":
+                            iconNode = <Pencil {...iconProps} />;
+                            break;
+                          case "mind":
+                            iconNode = <Lightbulb {...iconProps} />;
+                            break;
+                          case "learning":
+                            iconNode = <Compass {...iconProps} />;
+                            break;
+                          case "blocker":
+                            iconNode = <Shield {...iconProps} />;
+                            break;
+                          default:
+                            iconNode = <Lightbulb {...iconProps} />;
+                            break;
+                        }
+                    }
+
+                    return (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        className={styles.quickChip}
+                        onClick={() => {
+                          setInput(chip.label);
+                          setAllSuggestionsOpen(false);
+                          requestAnimationFrame(() => {
+                            adjustTextareaHeight();
+                            textareaRef.current?.focus();
+                          });
+                        }}
+                      >
+                        {iconNode}
+                        <span className={styles.quickChipLabel}>{chip.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  className={styles.viewAllChipsBtn}
+                  onClick={() => setAllSuggestionsOpen((prev) => !prev)}
+                  aria-expanded={allSuggestionsOpen}
+                >
+                  {allSuggestionsOpen ? (
+                    <ChevronUp size={18} strokeWidth={1.75} className={styles.quickChipIcon} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={18} strokeWidth={1.75} className={styles.quickChipIcon} aria-hidden="true" />
+                  )}
+                  <span className={styles.quickChipLabel}>
+                    {allSuggestionsOpen
+                      ? isSystemBn
+                        ? "কম দেখাও"
+                        : "Less"
+                      : isSystemBn
+                      ? "আরও আইডিয়া"
+                      : "More ideas"}
+                  </span>
+                </button>
+              </div>
+            )}
+
             {/* Sticky Token Limit Banner with Live Countdown */}
             {isLimitExhausted && (
               <div className={styles.tokenBanner}>
@@ -1658,345 +2226,510 @@ export function AIAgentPage() {
               </div>
             )}
 
-            {/* Main Compact Composer Box (Reference Image 3 default state, expands upward as in Reference Image 2) */}
-            <div
-              className={`${styles.composerPillBox} composer-pill-box`}
-              onClick={(e) => {
-                if ((e.target as HTMLElement).tagName !== "BUTTON" && !(e.target as HTMLElement).closest("button")) {
-                  textareaRef.current?.focus();
+            {/* Hidden file inputs for + Attachment Menu */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const chipId = `cam_${Date.now()}`;
+                setAttachments((prev) => [...prev, { id: chipId, kind: "image", name: file.name || "camera.jpg", loading: true }]);
+                try {
+                  const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare photo."),
+                    "info"
+                  );
                 }
               }}
-            >
-              {/* Border Beam around the composer box (hidden while voice is active) */}
-              {!isVoiceListening && (
-                <BorderBeam
-                  borderWidth={1.5}
-                  duration={12}
-                  beamPercentage={25}
-                  colorFrom="var(--secondary)"
-                  colorTo="var(--secondary)"
-                  borderRadius={24}
+            />
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const chipId = `img_${Date.now()}`;
+                setAttachments((prev) => [...prev, { id: chipId, kind: "image", name: file.name, loading: true }]);
+                try {
+                  const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare image."),
+                    "info"
+                  );
+                }
+              }}
+            />
+            <input
+              ref={pdfInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const chipId = `pdf_${Date.now()}`;
+                setAttachments((prev) => [...prev, { id: chipId, kind: "pdf", name: file.name, loading: true }]);
+                try {
+                  const prepared = await preparePdfAttachment(file, {
+                    lang: isSystemBn ? "bn" : "en",
+                    maxPdfPages,
+                  });
+                  setAttachments((prev) =>
+                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "PDF প্রস্তুত করা যায়নি।" : "Could not prepare PDF."),
+                    "info"
+                  );
+                }
+              }}
+            />
+
+            {/* Optional Drive link input bar */}
+            {drivePromptOpen && (
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+                <Link2 size={15} className="text-[var(--secondary-ink)] shrink-0" />
+                <input
+                  type="url"
+                  value={driveUrlInput}
+                  onChange={(e) => setDriveUrlInput(e.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]"
+                  disabled={driveLoading}
                 />
-              )}
-
-              {/* Upper Region: Center Input Textarea or Centered Voice Waveform when active */}
-              <div className={styles.composerTextRegion}>
-                {hasVoiceError && (
-                  <div className="mb-1.5">
-                    <VoiceStatusStrip
-                      voiceState={voiceState}
-                      error={voiceError}
-                      errorKind={voiceErrorKind}
-                      canRetry={canRetryVoice}
-                      isBn={isSystemBn}
-                      onRetry={() => void retryVoiceTranscription()}
-                      onDismissError={dismissVoiceError}
-                      onOpenSettings={() => void openMicPermissionSettings()}
-                    />
-                  </div>
-                )}
-                {isVoiceListening ? (
-                  <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
-                    <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
-                  </div>
-                ) : (
-                  <AIChatAnimatedTypingInput
-                    ref={textareaRef}
-                    value={input}
-                    lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
-                    disabled={isThinking || isLimitExhausted}
-                    onChange={(e) => {
-                      if (isLimitExhausted) return;
-                      const val = e.target.value;
-                      setInput(val);
-                      throttledResetInactivity();
-                      requestAnimationFrame(adjustTextareaHeight);
-                    }}
-                    onKeyDown={(e) => {
-                      if (isLimitExhausted) return;
-                      throttledResetInactivity();
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        submit();
-                      }
-                    }}
-                    placeholder={
-                      isLimitExhausted
-                        ? isSystemBn
-                          ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "রিসেট হওয়া পর্যন্ত অপেক্ষা করুন..."}`
-                          : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait for reset..."}`
-                        : messages && messages.length > 0
-                        ? isSystemBn
-                          ? "গ্লোরিকে উত্তর দিন..."
-                          : "Reply to Glory..."
-                        : isSystemBn
-                        ? "গ্লোরির সাথে চ্যাট করুন..."
-                        : "Chat with Glory..."
+                <button
+                  type="button"
+                  disabled={driveLoading}
+                  className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium disabled:opacity-60"
+                  onClick={async () => {
+                    const url = driveUrlInput.trim();
+                    if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) {
+                      showToast(
+                        isSystemBn
+                          ? "শুধু drive.google.com বা docs.google.com লিংক দাও"
+                          : "Only drive.google.com or docs.google.com links are allowed",
+                        "info"
+                      );
+                      return;
                     }
-                    rows={1}
-                    className={`${styles.pillTextarea} composer-pill-textarea`}
-                    aria-label={
-                      isLimitExhausted
-                        ? "Limit Reached"
-                        : messages && messages.length > 0
-                        ? "Reply to Glory"
-                        : "Chat with Glory"
+                    setDriveLoading(true);
+                    try {
+                      const prepared = await fetchDriveLinkAttachment(url, {
+                        lang: isSystemBn ? "bn" : "en",
+                      });
+                      setAttachments((prev) => [
+                        ...prev,
+                        {
+                          id: `drv_${Date.now()}`,
+                          kind: prepared.kind === "image" ? "image" : "drive",
+                          name: prepared.name || "Drive file",
+                          loading: false,
+                          payload: prepared,
+                        },
+                      ]);
+                      setDriveUrlInput("");
+                      setDrivePromptOpen(false);
+                    } catch (err: any) {
+                      showToast(
+                        err?.message || (isSystemBn ? "Drive ফাইল লোড করা যায়নি।" : "Could not load Drive file."),
+                        "info"
+                      );
+                    } finally {
+                      setDriveLoading(false);
                     }
-                  />
-                )}
+                  }}
+                >
+                  {driveLoading ? (isSystemBn ? "লোড…" : "Loading…") : isSystemBn ? "যোগ" : "Add"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => setDrivePromptOpen(false)}
+                  className="text-[var(--text-muted)] p-1"
+                >
+                  <X size={14} />
+                </button>
               </div>
+            )}
 
-              {/* Bottom Action Row: Fixed Controls pinned to bottom */}
-              <div className={styles.composerActionRow}>
-                {/* Left Side: Mood + Model Selector */}
-                <div className={styles.composerActionsLeft}>
-                  {/* Left Companion Emoji / Mood Button */}
-                  <div className={styles.moodMenuWrapper} ref={moodMenuRef}>
+            {/* Removable attachment chips */}
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {attachments.map((att) => (
+                  <span
+                    key={att.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+                  >
+                    {att.loading ? (
+                      <Spinner size={12} />
+                    ) : att.kind === "image" ? (
+                      <ImageIcon size={12} />
+                    ) : att.kind === "pdf" ? (
+                      <FileText size={12} />
+                    ) : (
+                      <Link2 size={12} />
+                    )}
+                    <span className="max-w-[140px] truncate">{att.name}</span>
                     <button
                       type="button"
-                      className={`${styles.pillMoodBtn} ${moodMenuOpen ? styles.pillMoodBtnActive : ""}`}
-                      onClick={() => setMoodMenuOpen((prev) => !prev)}
-                      aria-label="Companion mood"
-                      aria-haspopup="true"
-                      aria-expanded={moodMenuOpen}
-                      title={isSystemBn ? "কম্প্যানিয়ন মুড" : "Companion Mood"}
+                      aria-label="Remove attachment"
+                      onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
+                      className="text-[var(--text-muted)] hover:text-[var(--text)]"
                     >
-                      <Smile size={18} strokeWidth={1.8} />
+                      <X size={12} />
                     </button>
+                  </span>
+                ))}
+              </div>
+            )}
 
-                    {moodMenuOpen && (
-                      <div className={styles.moodPopoverBottom} role="dialog" aria-label="Companion moods">
-                        {!isOnline && (
-                          <div className="px-3 py-1.5 mb-1.5 text-[11px] font-medium text-[var(--warning)] bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg text-center">
-                            {isSystemBn ? "তুমি এখন অফলাইনে আছো" : "You are currently offline"}
-                          </div>
-                        )}
-                        <div className={styles.moodGrid}>
-                          <button
-                            type="button"
-                            className={`${styles.moodItem} ${mood === "idle" ? styles.moodItemActive : ""}`}
-                            onClick={() => {
-                              if (!isOnline) {
-                                showToast(
-                                  isSystemBn 
-                                    ? "তুমি এখন অফলাইনে আছো। অফলাইনে মুড ব্যবহার করা যাবে না।" 
-                                    : "You are currently offline. Cannot use moods while offline.",
-                                  "info"
-                                );
-                                setMoodMenuOpen(false);
-                                return;
-                              }
-                              setManualMood(null);
-                              setMoodMenuOpen(false);
-                            }}
-                          >
-                            <span className={styles.moodLabel}>
-                              {isSystemBn ? "অটো" : "Auto"}
-                            </span>
-                          </button>
-                          {moodList.map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              className={`${styles.moodItem} ${mood === opt.id ? styles.moodItemActive : ""}`}
-                              onClick={() => {
-                                if (!isOnline) {
-                                  showToast(
-                                    isSystemBn 
-                                      ? "তুমি এখন অফলাইনে আছো। অফলাইনে মুড ব্যবহার করা যাবে না।" 
-                                      : "You are currently offline. Cannot use moods while offline.",
-                                    "info"
-                                  );
-                                  setMoodMenuOpen(false);
-                                  return;
-                                }
-                                setManualMood(opt.id);
-                                setMoodMenuOpen(false);
-                              }}
-                            >
-                              <span className={styles.moodLabel}>
-                                {isSystemBn ? opt.labelBn : opt.labelEn}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Model Selector Pill with choose menu */}
-                  <div className={styles.modelMenuWrapper} ref={modelMenuRef}>
-                    <button
-                      type="button"
-                      className={`${styles.pillModelBtn} ${modelMenuOpen ? styles.pillModelBtnActive : ""}`}
-                      onClick={() => setModelMenuOpen((prev) => !prev)}
-                      aria-label="Select AI Model"
-                      aria-haspopup="true"
-                      aria-expanded={modelMenuOpen}
-                      title={
-                        modelMode === "fast"
-                          ? isSystemBn ? "মডেল: Focentia 2.1 (দ্রুত প্রতিক্রিয়া)" : "Select AI model (Current: Focentia 2.1)"
-                          : isSystemBn ? "মডেল: Focentia Pro (গভীর গবেষণা ও পরিকল্পনা)" : "Select AI model (Current: Focentia Pro)"
-                      }
-                    >
-                      <span>{modelMode === "fast" ? "Focentia 2.1" : "Focentia Pro"}</span>
-                      <ChevronDown size={13} className={`${styles.modelChevron} ${modelMenuOpen ? styles.modelChevronOpen : ""}`} />
-                    </button>
-
-                    {modelMenuOpen && (
-                      <div className={styles.modelPopover} role="menu" aria-label="AI Model Selection">
-                        <div className={styles.modelPopoverHeader}>
-                          <span>{isSystemBn ? "এআই মডেল নির্বাচন" : "Select AI Model"}</span>
-                        </div>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={`${styles.modelMenuItem} ${modelMode === "fast" ? styles.modelMenuItemActive : ""}`}
-                          onClick={() => {
-                            if (!isOnline) {
-                              showToast(
-                                isSystemBn 
-                                  ? "তুমি এখন অফলাইনে আছো। অফলাইনে মডেল পরিবর্তন করা যাবে না।" 
-                                  : "You are currently offline. Cannot change AI models while offline.",
-                                "info"
-                              );
-                              setModelMenuOpen(false);
-                              return;
-                            }
-                            setModelMode("fast");
-                            setModelMenuOpen(false);
-                          }}
-                        >
-                          <div className={styles.modelMenuInfo}>
-                            <div className={styles.modelMenuTitleRow}>
-                              <span className={styles.modelMenuName}>Focentia 2.1</span>
-                              <span className={styles.modelMenuBadge}>Speed</span>
-                            </div>
-                            <span className={styles.modelMenuDesc}>
-                              {isSystemBn ? "দ্রুত প্রতিক্রিয়া ও ছোট ছোট দৈনন্দিন কাজ" : "Fast response & everyday tasks"}
-                            </span>
-                          </div>
-                          {modelMode === "fast" && (
-                            <div className={styles.modelCheckIcon}>
-                              <Check size={14} />
-                            </div>
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={`${styles.modelMenuItem} ${modelMode === "deep" ? styles.modelMenuItemActive : ""}`}
-                          onClick={() => {
-                            if (!isOnline) {
-                              showToast(
-                                isSystemBn 
-                                  ? "তুমি এখন অফলাইনে আছো। অফলাইনে মডেল পরিবর্তন করা যাবে না।" 
-                                  : "You are currently offline. Cannot change AI models while offline.",
-                                "info"
-                              );
-                              setModelMenuOpen(false);
-                              return;
-                            }
-                            setModelMode("deep");
-                            setModelMenuOpen(false);
-                          }}
-                        >
-                          <div className={styles.modelMenuInfo}>
-                            <div className={styles.modelMenuTitleRow}>
-                              <span className={styles.modelMenuName}>Focentia Pro</span>
-                              <span className={styles.modelMenuBadgeDeep}>Research</span>
-                            </div>
-                            <span className={styles.modelMenuDesc}>
-                              {isSystemBn ? "গভীর গবেষণা, বিস্তারিত বিশ্লেষণ ও বড় কাজ" : "Deep research, detailed reasoning & big projects"}
-                            </span>
-                          </div>
-                          {modelMode === "deep" && (
-                            <div className={styles.modelCheckIcon}>
-                              <Check size={14} />
-                            </div>
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
+            {/* Talk with Glory Live Voice Bar */}
+            {voiceCallState !== "idle" && voiceCallState !== "ended" && (
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] shadow-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)] animate-pulse shrink-0" />
+                  <span className="text-xs font-medium text-[var(--text)] truncate">
+                    {voiceCallState === "connecting"
+                      ? isSystemBn
+                        ? "Glory-র সাথে যুক্ত হচ্ছে…"
+                        : "Connecting to Talk with Glory…"
+                      : voiceCallState === "speaking"
+                      ? isSystemBn
+                        ? "Glory কথা বলছে…"
+                        : "Glory is speaking…"
+                      : voiceCallState === "muted"
+                      ? isSystemBn
+                        ? "মাইক মিউট করা আছে"
+                        : "Microphone muted"
+                      : isSystemBn
+                      ? "Glory-র সাথে কথা বলো — শুনছি"
+                      : "Talk with Glory — listening"}
+                  </span>
                 </div>
-
-                {/* Right Side Controls: Mic + Send/Stop */}
-                <div className={styles.composerActionsRight}>
-                  {/* Mic / Stop / Transcribing Spinner Button */}
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    className={`${styles.pillIconBtn} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
                     onClick={() => {
-                      if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
-                      if (isVoiceListening) {
-                        void stopVoice();
-                      } else {
-                        void startVoice();
-                      }
+                      const next = !voiceCallMuted;
+                      setVoiceCallMuted(next);
+                      voiceCallRef.current?.setMuted(next);
                     }}
-                    disabled={isThinking || tokenStatus?.isExhausted}
-                    aria-busy={isVoiceTranscribing}
-                    aria-label={
-                      isVoiceTranscribing
-                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
-                        : isVoiceListening
-                        ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
-                        : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
-                    }
-                    title={
-                      !isOnline
-                        ? (isSystemBn ? "অফলাইনে ভয়েস ইনপুট কাজ করবে না" : "Voice input requires internet")
-                        : isVoiceTranscribing
-                        ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে..." : "Transcribing...")
-                        : isVoiceListening
-                        ? (isSystemBn ? "ভয়েস চালু আছে (ক্লিক করে থামান)" : "Listening... Click to stop")
-                        : (isSystemBn ? "ভয়েস ইনপুট" : "Voice input")
-                    }
+                    className="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--text)] inline-flex items-center gap-1"
+                    aria-label={voiceCallMuted ? (isSystemBn ? "আনমিউট" : "Unmute") : isSystemBn ? "মিউট" : "Mute"}
                   >
-                    {isVoiceTranscribing ? (
-                      <Spinner size={20} tone="current" label="Transcribing" />
-                    ) : isVoiceListening ? (
-                      <Square size={13} fill="currentColor" />
-                    ) : (
-                      <Mic size={17} strokeWidth={1.8} />
-                    )}
+                    {voiceCallMuted ? <MicOff size={13} /> : <Mic size={13} />}
+                    <span>{voiceCallMuted ? (isSystemBn ? "আনমিউট" : "Unmute") : isSystemBn ? "মিউট" : "Mute"}</span>
                   </button>
-
-                  {/* Send / Stop Action Button */}
-                  {isThinking ? (
-                    <button
-                      type="button"
-                      className={styles.pillSendBtn}
-                      onClick={() => stopGeneration(isSystemBn ? "bn" : "en")}
-                      aria-label="Stop generation"
-                      title="Stop"
-                    >
-                      <Square size={13} fill="currentColor" />
-                    </button>
-                  ) : input.trim() ? (
-                    <button
-                      type="button"
-                      className={styles.pillSendBtn}
-                      onClick={() => submit()}
-                      aria-label="Send message"
-                      title="Send"
-                    >
-                      <ArrowUp size={18} strokeWidth={2.2} />
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    onClick={() => void voiceCallRef.current?.end("user_ended")}
+                    className="px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-medium inline-flex items-center gap-1"
+                    aria-label={isSystemBn ? "শেষ করো" : "End"}
+                  >
+                    <X size={13} />
+                    <span>{isSystemBn ? "শেষ" : "End"}</span>
+                  </button>
                 </div>
               </div>
+            )}
+
+            {/* Composer Outer (holds + popover via Portal anchored to + button) */}
+            <div className={styles.composerOuter} ref={plusMenuRef}>
+              {jumpState.show && messages.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Jump to latest"
+                  className={styles.jumpToLatestBtn}
+                  onClick={jumpState.jumpToLatest}
+                >
+                  <ArrowDown size={20} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
+              {plusMenuOpen && plusPopoverPos && typeof document !== "undefined" &&
+                createPortal(
+                  <div
+                    ref={plusPopoverRef}
+                    className={styles.plusPopover}
+                    style={{ bottom: plusPopoverPos.bottom, left: plusPopoverPos.left }}
+                    role="menu"
+                    aria-label="Attachments"
+                  >
+                    {canUseCamera && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.plusPopoverItem}
+                        onClick={async () => {
+                          setPlusMenuOpen(false);
+                          if (Capacitor.isNativePlatform()) {
+                            const res = await captureCameraPhotoNative();
+                            if (res.status === "ok" && res.blobs?.[0]) {
+                              const blob = res.blobs[0];
+                              const file = new File([blob], `camera_${Date.now()}.jpg`, {
+                                type: blob.type || "image/jpeg",
+                              });
+                              const chipId = `cam_${Date.now()}`;
+                              setAttachments((prev) => [
+                                ...prev,
+                                { id: chipId, kind: "image", name: file.name, loading: true },
+                              ]);
+                              try {
+                                const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
+                                setAttachments((prev) =>
+                                  prev.map((a) =>
+                                    a.id === chipId ? { ...a, loading: false, payload: prepared } : a
+                                  )
+                                );
+                              } catch (err: any) {
+                                setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                                showToast(
+                                  err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare photo."),
+                                  "info"
+                                );
+                              }
+                            } else if (res.status === "denied") {
+                              showToast(
+                                isSystemBn ? "ক্যামেরা পারমিশন প্রয়োজন।" : "Camera permission is required.",
+                                "info"
+                              );
+                            }
+                          } else {
+                            cameraInputRef.current?.click();
+                          }
+                        }}
+                      >
+                        <Camera size={16} className="text-[var(--secondary-ink)]" />
+                        <span>{isSystemBn ? "ক্যামেরা" : "Camera"}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.plusPopoverItem}
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        imageInputRef.current?.click();
+                      }}
+                    >
+                      <ImageIcon size={16} className="text-[var(--secondary-ink)]" />
+                      <span>{isSystemBn ? "ছবি" : "Photos"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.plusPopoverItem}
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        pdfInputRef.current?.click();
+                      }}
+                    >
+                      <FileText size={16} className="text-[var(--secondary-ink)]" />
+                      <span>{isSystemBn ? "PDF ফাইল" : "PDF"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={styles.plusPopoverItem}
+                      onClick={() => {
+                        setPlusMenuOpen(false);
+                        setDrivePromptOpen(true);
+                      }}
+                    >
+                      <Link2 size={16} className="text-[var(--secondary-ink)]" />
+                      <span>{isSystemBn ? "Drive লিংক" : "Drive link"}</span>
+                    </button>
+                  </div>,
+                  document.body
+                )}
+
+              <GloryBeam
+                active={!input.trim() && attachments.length === 0 && !isThinking && !isTyping && !isVoiceListening}
+              >
+                <div
+                  className={`${styles.composerPillBox} composer-pill-box`}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).tagName !== "BUTTON" && !(e.target as HTMLElement).closest("button")) {
+                      textareaRef.current?.focus();
+                    }
+                  }}
+                >
+                  {/* Upper Region: Textarea or Voice Waveform */}
+                  <div className={styles.composerTextRegion}>
+                    {hasVoiceError && (
+                      <div className="mb-1.5">
+                        <VoiceStatusStrip
+                          voiceState={voiceState}
+                          error={voiceError}
+                          errorKind={voiceErrorKind}
+                          canRetry={canRetryVoice}
+                          isBn={isSystemBn}
+                          onRetry={() => void retryVoiceTranscription()}
+                          onDismissError={dismissVoiceError}
+                          onOpenSettings={() => void openMicPermissionSettings()}
+                        />
+                      </div>
+                    )}
+                    {isVoiceListening ? (
+                      <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
+                        <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
+                      </div>
+                    ) : (
+                      <AIChatAnimatedTypingInput
+                        ref={textareaRef}
+                        value={input}
+                        lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
+                        disabled={isThinking || isLimitExhausted}
+                        onChange={(e) => {
+                          if (isLimitExhausted) return;
+                          const val = e.target.value;
+                          setInput(val);
+                          throttledResetInactivity();
+                        }}
+                        onKeyDown={(e) => {
+                          if (isLimitExhausted) return;
+                          throttledResetInactivity();
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            submit();
+                          }
+                        }}
+                        placeholder={
+                          isLimitExhausted
+                            ? isSystemBn
+                              ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "রিসেট হওয়া পর্যন্ত অপেক্ষা করুন..."}`
+                              : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait for reset..."}`
+                            : isSystemBn
+                            ? "গ্লোরিকে যেকোনো কিছু জিজ্ঞাসা করো..."
+                            : "Ask Glory anything..."
+                        }
+                        rows={1}
+                        className={`${styles.pillTextarea} composer-pill-textarea`}
+                        aria-label="Ask Glory anything"
+                      />
+                    )}
+                  </div>
+
+                  {/* Bottom Row: +, Mic, Shared (Voice / Send / Stop) */}
+                  <div className={styles.composerActionRow}>
+                    <div className={styles.composerActionsLeft}>
+                      <button
+                        ref={plusBtnRef}
+                        type="button"
+                        className={`${styles.pillIconBtn} ${styles.pillIconBtnTouch} ${plusMenuOpen ? styles.pillIconBtnActive : ""}`}
+                        onClick={() => setPlusMenuOpen((prev) => !prev)}
+                        aria-label={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
+                        aria-expanded={plusMenuOpen}
+                        title={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
+                      >
+                        <Plus size={18} strokeWidth={2} />
+                      </button>
+                    </div>
+
+                    <div className={styles.composerActionsRight}>
+                      {/* Existing Voice Typing Mic */}
+                      <button
+                        type="button"
+                        className={`${styles.pillIconBtn} ${styles.pillIconBtnTouch} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
+                        onClick={() => {
+                          if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
+                          if (isVoiceListening) {
+                            void stopVoice();
+                          } else {
+                            void startVoice();
+                          }
+                        }}
+                        disabled={isThinking || tokenStatus?.isExhausted}
+                        aria-busy={isVoiceTranscribing}
+                        aria-label={
+                          isVoiceTranscribing
+                            ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
+                            : isVoiceListening
+                            ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
+                            : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
+                        }
+                        title={isSystemBn ? "ভয়েস ইনপুট" : "Voice input"}
+                      >
+                        {isVoiceTranscribing ? (
+                          <Spinner size={20} tone="current" label="Transcribing" />
+                        ) : isVoiceListening ? (
+                          <Square size={13} fill="currentColor" />
+                        ) : (
+                          <Mic size={17} strokeWidth={1.8} />
+                        )}
+                      </button>
+
+                      {/* Single shared right-most slot: Stop while working, Send when text/attachment exists, Talk with Glory (Voice) when empty */}
+                      {isThinking || isTyping ? (
+                        <button
+                          type="button"
+                          className={`${styles.pillMorphBtn} ${styles.pillMorphSend}`}
+                          onClick={() => stopGeneration()}
+                          aria-label={isSystemBn ? "থামান" : "Stop"}
+                          title={isSystemBn ? "থামান" : "Stop"}
+                        >
+                          <Square size={13} fill="currentColor" />
+                        </button>
+                      ) : input.trim().length > 0 || attachments.length > 0 ? (
+                        <button
+                          type="button"
+                          className={`${styles.pillMorphBtn} ${styles.pillMorphSend}`}
+                          onClick={() => submit()}
+                          disabled={isLimitExhausted}
+                          aria-label={isSystemBn ? "পাঠান" : "Send message"}
+                          title={isSystemBn ? "পাঠান" : "Send"}
+                        >
+                          <ArrowUp size={18} strokeWidth={2.2} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${styles.pillMorphBtn} ${styles.pillMorphVoice}`}
+                          onClick={() => void handleToggleVoiceCall()}
+                          disabled={isLimitExhausted}
+                          aria-label={
+                            voiceCallState !== "idle" && voiceCallState !== "ended"
+                              ? (isSystemBn ? "Glory-র সাথে কথা শেষ করো" : "End Talk with Glory")
+                              : (isSystemBn ? "Glory-র সাথে কথা বলো" : "Talk with Glory")
+                          }
+                          title={isSystemBn ? "Glory-র সাথে কথা বলো" : "Talk with Glory"}
+                        >
+                          <AudioLines size={18} strokeWidth={2} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </GloryBeam>
             </div>
 
-            {/* Below it, centered 11.5px muted text only when chat is fresh/empty */}
-            {messages.length === 0 && (
-              <p className={styles.disclaimerText}>
-                {isSystemBn ? "এআই ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" : "AI can make mistakes. Check important details."}
-              </p>
-            )}
+            {/* Desktop footer note (hidden on phone; phone shows it under latest reply actions) */}
+            <p className={styles.disclaimerText}>
+              {isSystemBn
+                ? "Glory একটি AI, তাই ভুল হতে পারে।"
+                : "Glory is AI and it can make mistakes."}
+            </p>
           </div>
         </div>
 

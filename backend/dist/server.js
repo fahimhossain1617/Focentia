@@ -52,6 +52,7 @@ const userRoutes_1 = __importDefault(require("./routes/userRoutes"));
 const notificationRoutes_1 = __importDefault(require("./routes/notificationRoutes"));
 const reviewRoutes_1 = __importDefault(require("./routes/reviewRoutes"));
 const supervisorRoutes_1 = __importDefault(require("./routes/supervisorRoutes"));
+const gloryRoutes_1 = __importDefault(require("./routes/gloryRoutes"));
 const syncRoutes_1 = __importDefault(require("./routes/syncRoutes"));
 const transcribeRoutes_1 = __importDefault(require("./routes/transcribeRoutes"));
 const studyPagesRoutes_1 = __importStar(require("./routes/studyPagesRoutes"));
@@ -122,6 +123,7 @@ app.use('/api/user', userRoutes_1.default);
 app.use('/api/notifications', notificationRoutes_1.default);
 app.use('/api/reviews', reviewRoutes_1.default);
 app.use('/api/supervisor', supervisorRoutes_1.default);
+app.use('/api/glory', gloryRoutes_1.default);
 // Health check endpoint
 app.get('/health', (req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });

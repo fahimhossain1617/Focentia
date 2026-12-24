@@ -93,6 +93,10 @@ export type ActionType =
   | "open_settings"
   | "open_notifications"
   | "open_timer"
+  | "open_blocker"
+  | "change_theme"
+  | "change_language"
+  | "new_chat"
   // Focus
   | "create_focus_session"
   // Planner & Tasks
@@ -107,6 +111,7 @@ export type ActionType =
   | "copy_tasks_to_date"
   // Notes
   | "create_note"
+  | "create_notes_tree"
   | "delete_note"
   // Mind Space
   | "create_problem_solver"
@@ -189,12 +194,6 @@ export interface WorkspaceContext {
     notes?: string;
   }>;
   notesSummary?: Array<{ title: string; category?: string; contentPreview?: string }>;
-  diarySummary?: Array<{
-    title: string;
-    topicTitle?: string;
-    entryCount?: number;
-    entries?: Array<{ title: string; date?: string; contentPreview?: string }>;
-  }>;
   mindSummary?: Array<{
     title: string;
     type: "free" | "idea" | "problem";

@@ -2,6 +2,7 @@ package com.focentia.app.blocker
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.focentia.app.NativeOwnerScope
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
@@ -47,10 +48,16 @@ object BlockerEventBridge {
 class BlockerStore(context: Context) {
 
     private val appContext = context.applicationContext
-    private val prefs: SharedPreferences = appContext.getSharedPreferences(
-        PREFS_NAME,
-        Context.MODE_PRIVATE
-    )
+    private val prefs: SharedPreferences
+        get() = appContext.getSharedPreferences(
+            NativeOwnerScope.prefsNameForOwner(PREFS_NAME, NativeOwnerScope.getActiveOwnerId(appContext)),
+            Context.MODE_PRIVATE
+        )
+
+    @Synchronized
+    fun clearUserData() {
+        prefs.edit().clear().commit()
+    }
 
     @Synchronized
     fun loadConfig(): BlockerConfig {
