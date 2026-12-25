@@ -603,14 +603,15 @@ select option:hover {
   color: var(--text) !important;
 }
 
-html {
+html:not([data-ff-landing="true"]) {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
   overflow-x: clip;
 }
 
-html, body {
+html:not([data-ff-landing="true"]),
+html:not([data-ff-landing="true"]) body {
   height: 100%;
   height: 100dvh;
   overflow: hidden;
@@ -619,7 +620,7 @@ html, body {
   overscroll-behavior: none;
 }
 
-body {
+html:not([data-ff-landing="true"]) body {
   background: var(--background);
   background-color: var(--background);
   color: var(--text);
@@ -2029,7 +2030,7 @@ html.light textarea::placeholder,
   --r-full: 999px;
 }
 
-body {
+html:not([data-ff-landing="true"]) body {
   background: var(--background) !important;
   color: var(--text);
   font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif;
@@ -2038,12 +2039,12 @@ body {
   line-height: 1.6;
 }
 
-h1, .h1 { font-size: 44px !important; font-weight: 800 !important; line-height: 1.15 !important; letter-spacing: -0.02em !important; }
-h2, .h2 { font-size: 32px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: -0.015em !important; }
-h3, .h3 { font-size: 24px !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: normal !important; }
-h4, .h4 { font-size: 19px !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: normal !important; }
-small, .text-xs { font-size: 13px !important; font-weight: 400; line-height: 1.5; }
-.uppercase { text-transform: none !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]) h1, html:not([data-ff-landing="true"]) .h1 { font-size: 44px !important; font-weight: 800 !important; line-height: 1.15 !important; letter-spacing: -0.02em !important; }
+html:not([data-ff-landing="true"]) h2, html:not([data-ff-landing="true"]) .h2 { font-size: 32px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: -0.015em !important; }
+html:not([data-ff-landing="true"]) h3, html:not([data-ff-landing="true"]) .h3 { font-size: 24px !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]) h4, html:not([data-ff-landing="true"]) .h4 { font-size: 19px !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]) small, html:not([data-ff-landing="true"]) .text-xs { font-size: 13px !important; font-weight: 400; line-height: 1.5; }
+html:not([data-ff-landing="true"]) .uppercase { text-transform: none !important; letter-spacing: normal !important; }
 
 .card, .card-elevated,
 .note-more-menu, .note-delete-confirm > div {
@@ -2188,14 +2189,16 @@ html.light .block-box input:focus,
   box-shadow: none !important;
 }
 
-a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+html:not([data-ff-landing="true"]) a:focus-visible,
+html:not([data-ff-landing="true"]) button:focus-visible,
+html:not([data-ff-landing="true"]) [tabindex]:focus-visible {
   outline: none !important;
 }
 
 @media (max-width: 640px) {
-  h1, .h1 { font-size: 36px !important; }
-  h2, .h2 { font-size: 28px !important; }
-  h3, .h3 { font-size: 22px !important; }
+  html:not([data-ff-landing="true"]) h1, html:not([data-ff-landing="true"]) .h1 { font-size: 36px !important; }
+  html:not([data-ff-landing="true"]) h2, html:not([data-ff-landing="true"]) .h2 { font-size: 28px !important; }
+  html:not([data-ff-landing="true"]) h3, html:not([data-ff-landing="true"]) .h3 { font-size: 22px !important; }
 }
 
 /* Compact single-line Dashboard greeting override (prevents global 36px/44px h1 !important inflation) */
@@ -2707,14 +2710,13 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 }
 
 /* Base Body & Layout Styling in Light Mode - Flat solid --background with zero color grading/ambient shades */
-:root[data-theme="light"],
-:root[data-theme="light"] html,
-:root[data-theme="light"] body,
-:root[data-theme="light"] main,
-.light,
-.light html,
-.light body,
-.light main {
+:root[data-theme="light"]:not([data-ff-landing="true"]),
+:root[data-theme="light"]:not([data-ff-landing="true"]) html,
+:root[data-theme="light"]:not([data-ff-landing="true"]) body,
+:root[data-theme="light"]:not([data-ff-landing="true"]) main,
+html:not([data-ff-landing="true"]).light,
+html:not([data-ff-landing="true"]).light body,
+html:not([data-ff-landing="true"]).light main {
   background-color: var(--background) !important;
   background: var(--background) !important;
   background-image: none !important;
@@ -2747,18 +2749,18 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 /* ==========================================================================
    PHASE 5 — TYPOGRAPHY & CONTRAST HIERARCHY
    ========================================================================== */
-:root[data-theme="light"] h1,
-:root[data-theme="light"] h2,
-:root[data-theme="light"] h3,
-:root[data-theme="light"] h4,
-:root[data-theme="light"] h5,
-:root[data-theme="light"] h6,
-.light h1,
-.light h2,
-.light h3,
-.light h4,
-.light h5,
-.light h6 {
+:root[data-theme="light"]:not([data-ff-landing="true"]) h1,
+:root[data-theme="light"]:not([data-ff-landing="true"]) h2,
+:root[data-theme="light"]:not([data-ff-landing="true"]) h3,
+:root[data-theme="light"]:not([data-ff-landing="true"]) h4,
+:root[data-theme="light"]:not([data-ff-landing="true"]) h5,
+:root[data-theme="light"]:not([data-ff-landing="true"]) h6,
+html:not([data-ff-landing="true"]).light h1,
+html:not([data-ff-landing="true"]).light h2,
+html:not([data-ff-landing="true"]).light h3,
+html:not([data-ff-landing="true"]).light h4,
+html:not([data-ff-landing="true"]).light h5,
+html:not([data-ff-landing="true"]).light h6 {
   color: var(--text) !important;
   letter-spacing: -0.015em;
 }
@@ -4996,10 +4998,10 @@ html.dark input.ff-bare-input:focus,
   --tw-ring-offset-shadow: 0 0 #0000 !important;
 }
 
-button:focus-visible,
-a:focus-visible,
-[role="button"]:focus-visible,
-summary:focus-visible {
+html:not([data-ff-landing="true"]) button:focus-visible,
+html:not([data-ff-landing="true"]) a:focus-visible,
+html:not([data-ff-landing="true"]) [role="button"]:focus-visible,
+html:not([data-ff-landing="true"]) summary:focus-visible {
   outline: none !important;
   box-shadow: inset 0 0 0 9999px color-mix(in srgb, var(--primary-soft) 55%, transparent);
 }

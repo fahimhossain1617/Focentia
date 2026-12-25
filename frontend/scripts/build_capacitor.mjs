@@ -10,6 +10,12 @@ const apiDir = path.join(frontendDir, 'src', 'app', 'api');
 const apiStashDir = path.join(frontendDir, '.capacitor-api-stash');
 const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 const downloadsStashDir = path.join(frontendDir, '.capacitor-downloads-stash');
+const landingAssetsStashDir = path.join(frontendDir, '.capacitor-landing-assets-stash');
+const landingAssetRelPaths = [
+  path.join('public', 'assets', 'aistudio'),
+  path.join('public', 'logo-navy.png'),
+  path.join('public', 'logo-white.png'),
+];
 const proxyFile = path.join(frontendDir, 'src', 'proxy.ts');
 const proxyStashFile = path.join(frontendDir, '.capacitor-proxy-stash.ts');
 const demoRouteNames = [
@@ -25,6 +31,7 @@ const outDir = path.join(frontendDir, 'out');
 
 let movedApi = false;
 let movedDownloads = false;
+let movedLandingAssets = false;
 let movedProxy = false;
 let movedDemos = false;
 
@@ -38,6 +45,21 @@ function restoreStashedDirs() {
     fs.renameSync(downloadsStashDir, downloadsDir);
     movedDownloads = false;
     console.log('[Capacitor Build] Restored public/downloads');
+  }
+  if (fs.existsSync(landingAssetsStashDir)) {
+    for (const relPath of landingAssetRelPaths) {
+      const stashedPath = path.join(landingAssetsStashDir, path.basename(relPath));
+      const originalPath = path.join(frontendDir, relPath);
+      if (fs.existsSync(stashedPath) && !fs.existsSync(originalPath)) {
+        fs.mkdirSync(path.dirname(originalPath), { recursive: true });
+        fs.renameSync(stashedPath, originalPath);
+      }
+    }
+    if (fs.readdirSync(landingAssetsStashDir).length === 0) {
+      fs.rmdirSync(landingAssetsStashDir);
+    }
+    movedLandingAssets = false;
+    console.log('[Capacitor Build] Restored landing-only assets');
   }
   if (fs.existsSync(proxyStashFile) && !fs.existsSync(proxyFile)) {
     fs.renameSync(proxyStashFile, proxyFile);
@@ -93,6 +115,19 @@ try {
     fs.renameSync(downloadsDir, downloadsStashDir);
     movedDownloads = true;
     console.log('[Capacitor Build] Temporarily stashed public/downloads to exclude APK from bundle');
+  }
+
+  // Temporarily stash landing-only mascots/logos so they are never bundled into the Android APK
+  for (const relPath of landingAssetRelPaths) {
+    const srcPath = path.join(frontendDir, relPath);
+    if (fs.existsSync(srcPath)) {
+      fs.mkdirSync(landingAssetsStashDir, { recursive: true });
+      fs.renameSync(srcPath, path.join(landingAssetsStashDir, path.basename(relPath)));
+      movedLandingAssets = true;
+    }
+  }
+  if (movedLandingAssets) {
+    console.log('[Capacitor Build] Temporarily stashed landing-only assets to keep APK lightweight');
   }
 
   // Temporarily stash Next.js Proxy (web-only route blocker) so static export succeeds cleanly
@@ -159,10 +194,12 @@ try {
   if (
     movedApi ||
     movedDownloads ||
+    movedLandingAssets ||
     movedProxy ||
     movedDemos ||
     fs.existsSync(apiStashDir) ||
     fs.existsSync(downloadsStashDir) ||
+    fs.existsSync(landingAssetsStashDir) ||
     fs.existsSync(proxyStashFile) ||
     fs.existsSync(demoStashDir)
   ) {

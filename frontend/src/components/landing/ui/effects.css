@@ -1,0 +1,19 @@
+/* Border beam: three dashes that share one head, giving a fading tail */
+.ff-landing-root .beam { position: absolute; left: -1px; top: -1px; pointer-events: none; overflow: visible; z-index: 2; }
+.ff-landing-root .beam-line { fill: none; stroke: var(--secondary, #4A6C9B); stroke-linecap: round; stroke-width: 1.8; }
+.ff-landing-root .beam-0 { stroke-dasharray: 30 70; opacity: .22; animation: beam-0 4s linear infinite; }
+.ff-landing-root .beam-1 { stroke-dasharray: 18 82; opacity: .5;  animation: beam-1 4s linear infinite; }
+.ff-landing-root .beam-2 { stroke-dasharray: 8 92;  opacity: 1;   animation: beam-2 4s linear infinite; }
+@keyframes beam-0 { from { stroke-dashoffset: 30; } to { stroke-dashoffset: -70; } }
+@keyframes beam-1 { from { stroke-dashoffset: 18; } to { stroke-dashoffset: -82; } }
+@keyframes beam-2 { from { stroke-dashoffset: 8; }  to { stroke-dashoffset: -92; } }
+
+.ff-landing-root .ripple-btn { display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden; cursor: pointer; isolation: isolate; }
+.ff-landing-root .ripple-content { z-index: 1; display: inline-flex; align-items: center; gap: 10px; }
+.ff-landing-root .ripple { position: absolute; border-radius: 50%; opacity: .45; transform: scale(0); animation: ripple .65s ease-out forwards; pointer-events: none; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+.ff-landing-root .theme-toggle { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) { .ff-landing-root .beam { display: none; } .ff-landing-root .ripple { animation: none; } }

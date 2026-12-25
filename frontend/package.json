@@ -38,6 +38,7 @@
     "@types/dompurify": "^3.0.5",
     "@types/pg": "^8.23.1",
     "@types/web-push": "^3.6.4",
+    "border-beam": "^1.4.1",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "dexie": "^4.4.6",

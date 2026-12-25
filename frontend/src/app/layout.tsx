@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../utils/clientDevFixes";
 import { GeistSans } from "geist/font/sans";
+import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./theme-transition.css";
@@ -15,6 +16,20 @@ import MobilePwaZoomLock from "../components/pwa/MobilePwaZoomLock";
 import CapacitorBridge from "../components/capacitor/CapacitorBridge";
 import PreHydrationScripts from "../components/PreHydrationScripts";
 import { OG_SHARE_IMAGE, SHARED_OG_IMAGES, SITE_URL } from "../lib/siteMetadata";
+
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-body",
+  display: "swap",
+});
 
 const notoSansBengali = localFont({
   src: "../fonts/NotoSansBengali-Variable.woff2",
@@ -94,7 +109,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="light" data-theme="light" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`light ${bricolage.variable} ${instrument.variable}`}
+      data-theme="light"
+      suppressHydrationWarning
+    >
       <PreHydrationScripts />
       <body
         suppressHydrationWarning
