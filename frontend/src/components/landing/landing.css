@@ -1,0 +1,465 @@
+/* Scoped Landing Page Styles (exact copy of design-reference/landing/source/app/globals.css) */
+
+html[data-ff-landing="true"],
+.ff-landing-root {
+  --bg: #F3F6FB;
+  --surface: #FFFFFF;
+  --border: #DCE5F0;
+  --text: #111827;
+  --muted: #52627A;
+  --primary: #223A5E;
+  --on-primary: #FFFFFF;
+  --primary-soft: #D2E0F2;
+  --secondary: #4A6C9B;
+  --on-secondary: #FFFFFF;
+  --secondary-soft: #E5EDF8;
+
+  --font-heading-active: var(--font-display), system-ui, sans-serif;
+  --font-body-active: var(--font-body), system-ui, sans-serif;
+  --heading-tracking: -0.03em;
+  --heading-lh: 1.02;
+  --body-lh: 1.6;
+  --hero-size: clamp(1.75rem, 7.6vw, 2.55rem);
+  --section-title-size: clamp(1.85rem, 4vw, 3.2rem);
+}
+
+@media (min-width: 768px) {
+  html[data-ff-landing="true"],
+  .ff-landing-root {
+    --hero-size: clamp(2.35rem, 6.8vw, 5.5rem);
+  }
+}
+
+html[data-ff-landing="true"].dark,
+html[data-ff-landing="true"][data-theme="dark"],
+.dark .ff-landing-root,
+.ff-landing-root.dark {
+  --bg: #0A0E1A;
+  --surface: #111827;
+  --border: #1F2937;
+  --text: #F5F7FA;
+  --muted: #94A3B8;
+  --primary: #3A67B0;
+  --on-primary: #FFFFFF;
+  --primary-soft: #1B2A44;
+  --secondary: #8AAEE0;
+  --on-secondary: #0F1A2E;
+  --secondary-soft: #1E2A3F;
+}
+
+html[data-ff-landing="true"] {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+html[data-ff-landing="true"] body {
+  background-color: var(--bg) !important;
+  background: var(--bg) !important;
+  color: var(--text);
+  font-family: var(--font-body-active);
+  font-size: 17px;
+  line-height: var(--body-lh);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  margin: 0;
+}
+
+html[data-ff-landing="true"] #app-shell {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.ff-landing-root {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body-active);
+  font-size: 17px;
+  line-height: var(--body-lh);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100%;
+  width: 100%;
+}
+
+.ff-landing-root .font-heading {
+  font-family: var(--font-heading-active);
+  letter-spacing: var(--heading-tracking);
+  line-height: var(--heading-lh);
+}
+
+.ff-landing-root .hero-headline {
+  font-family: var(--font-heading-active);
+  font-size: var(--hero-size);
+  font-weight: 700;
+  letter-spacing: var(--heading-tracking);
+  line-height: var(--heading-lh);
+  text-wrap: balance;
+}
+
+.ff-landing-root .section-title {
+  font-family: var(--font-heading-active);
+  font-size: var(--section-title-size);
+  font-weight: 700;
+  letter-spacing: var(--heading-tracking);
+  line-height: var(--heading-lh);
+  text-wrap: balance;
+}
+
+/* Fix 5 + Responsive Rule #5: max-width 1160px, side padding 20px + safe areas */
+.ff-landing-root .container-main {
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+
+/* Fix 5: Section padding 72px desktop, 48px mobile; flush-top where background is same */
+.ff-landing-root .section-space {
+  padding-block: 48px;
+  scroll-margin-top: 90px;
+}
+
+.ff-landing-root .section-space-flush-top {
+  padding-top: 0;
+  padding-bottom: 48px;
+  scroll-margin-top: 90px;
+}
+
+@media (min-width: 768px) {
+  .ff-landing-root .section-space {
+    padding-block: 72px;
+  }
+
+  .ff-landing-root .section-space-flush-top {
+    padding-top: 0;
+    padding-bottom: 72px;
+  }
+}
+
+/* Glassmorphism recipe (Nav + Open Web App button) */
+.ff-landing-root .glass-surface {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 42%, transparent),
+    0 12px 32px -14px color-mix(in srgb, #223A5E 20%, transparent);
+}
+
+.dark .ff-landing-root .glass-surface {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent),
+    0 14px 36px -14px color-mix(in srgb, #000000 58%, transparent);
+}
+
+/* Focus outline for keyboard users */
+.ff-landing-root a:focus-visible,
+.ff-landing-root button:focus-visible,
+.ff-landing-root summary:focus-visible {
+  outline: 2px solid var(--secondary) !important;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Hero entrance: rise 16px, fade in, 700ms, 90ms stagger, once only */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ff-landing-root .hero-enter {
+  opacity: 0;
+  animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ff-landing-root .hero-delay-0 { animation-delay: 0ms; }
+.ff-landing-root .hero-delay-1 { animation-delay: 90ms; }
+.ff-landing-root .hero-delay-2 { animation-delay: 180ms; }
+
+/* Platform buttons — tactile, responsive, high-craft glass surfaces */
+.ff-landing-root .platform-btn {
+  height: 58px;
+  border-radius: 999px;
+  font-size: 16.5px;
+  font-weight: 600;
+  padding-inline: 26px;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    filter 220ms ease;
+}
+
+.ff-landing-root .platform-btn:active {
+  transform: scale(0.98);
+}
+
+.ff-landing-root .platform-btn:focus-visible {
+  outline: 2px solid var(--secondary) !important;
+  outline-offset: 3px;
+}
+
+/* Android primary CTA: Image-5 asymmetric droplet shape (rounded TL/BL/BR, crisp TR) + Image-6 glassy top sheen & Focentia blue bottom inner glow */
+.ff-landing-root .android-glass-cta {
+  position: relative;
+  color: #FFFFFF;
+  background-color: #13223A;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.06) 28%,
+      rgba(255, 255, 255, 0.0) 52%
+    ),
+    radial-gradient(
+      68% 82% at 72% 108%,
+      rgba(92, 152, 246, 0.90) 0%,
+      rgba(58, 103, 176, 0.46) 46%,
+      transparent 80%
+    ),
+    radial-gradient(
+      64% 72% at 22% 104%,
+      rgba(138, 174, 224, 0.48) 0%,
+      rgba(58, 103, 176, 0.16) 50%,
+      transparent 78%
+    ),
+    linear-gradient(180deg, rgba(28, 48, 82, 0.88) 0%, rgba(16, 30, 54, 0.94) 100%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(158, 192, 238, 0.38);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0.75px rgba(214, 232, 255, 0.78),
+    inset 0 -6px 14px -4px rgba(84, 148, 245, 0.56),
+    0 12px 28px -12px rgba(34, 58, 94, 0.48);
+}
+
+.dark .ff-landing-root .android-glass-cta {
+  background-color: rgba(11, 17, 30, 0.82);
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.05) 26%,
+      rgba(255, 255, 255, 0.0) 50%
+    ),
+    radial-gradient(
+      68% 84% at 72% 108%,
+      rgba(96, 158, 252, 0.88) 0%,
+      rgba(58, 103, 176, 0.42) 46%,
+      transparent 80%
+    ),
+    radial-gradient(
+      64% 72% at 22% 104%,
+      rgba(138, 174, 224, 0.46) 0%,
+      rgba(58, 103, 176, 0.16) 48%,
+      transparent 78%
+    ),
+    linear-gradient(180deg, rgba(22, 31, 48, 0.82) 0%, rgba(10, 15, 28, 0.90) 100%);
+  border: 1px solid rgba(156, 190, 236, 0.30);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0.75px rgba(210, 230, 255, 0.74),
+    inset 0 -6px 15px -4px rgba(88, 150, 248, 0.54),
+    0 12px 30px -10px rgba(42, 86, 162, 0.52);
+}
+
+.ff-landing-root .android-glass-cta:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.46),
+    inset 0 -1px 0.75px rgba(226, 240, 255, 0.88),
+    inset 0 -7px 16px -4px rgba(96, 158, 252, 0.66),
+    0 14px 32px -10px rgba(58, 103, 176, 0.58);
+}
+
+.ff-landing-root .platform-btn-android {
+  border-radius: 30px 9px 30px 30px;
+}
+
+.ff-landing-root .nav-btn-android {
+  border-radius: 20px 7px 20px 20px;
+}
+
+.ff-landing-root .nav-btn-android-icon {
+  border-radius: 22px 8px 22px 22px;
+}
+
+.ff-landing-root .platform-btn-web-glass {
+  border-radius: 999px;
+  color: var(--text);
+}
+
+/* Platform button click icon motions (600ms) */
+@keyframes android-arrow-drop {
+  0% { transform: translateY(-2px); opacity: 1; }
+  55% { transform: translateY(7px); opacity: 0.25; }
+  100% { transform: translateY(9px); opacity: 0; }
+}
+
+@keyframes android-check-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.ff-landing-root .anim-arrow-drop {
+  animation: android-arrow-drop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ff-landing-root .anim-check-pop {
+  animation: android-check-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes web-globe-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes web-arrow-fly {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(9px, -9px) scale(1); opacity: 0; }
+}
+
+.ff-landing-root .anim-globe-spin {
+  animation: web-globe-spin 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ff-landing-root .anim-arrow-fly {
+  animation: web-arrow-fly 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Fix 6: Feature panel — static surface, NO hover lift, border, shadow, or icon animation */
+.ff-landing-root .feature-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 24px;
+}
+
+/* Fix 8: Mascot radial glow, once-only slide-in, and slow 4px breathing motion */
+.ff-landing-root .mascot-glow {
+  background: radial-gradient(
+    circle at center,
+    var(--primary-soft) 0%,
+    transparent 70%
+  );
+}
+
+.ff-landing-root .mascot-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--primary) 22%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+.dark .ff-landing-root .mascot-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, #000000 55%, transparent) 0%,
+    transparent 72%
+  );
+}
+
+@keyframes mascot-breathe {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.ff-landing-root .mascot-breathe {
+  animation: mascot-breathe 5s ease-in-out infinite;
+}
+
+.ff-landing-root .mascot-slide {
+  transition:
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+/* Fix 11: FAQ details styling (no borders/lines) */
+.ff-landing-root details summary::-webkit-details-marker {
+  display: none;
+}
+
+.ff-landing-root details summary {
+  list-style: none;
+}
+
+/* Interactive link tap/hover feedback (Responsive Rule #3) */
+.ff-landing-root .nav-link-item {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ff-landing-root .nav-link-item:hover,
+.ff-landing-root .nav-link-item:active {
+  color: var(--text);
+}
+
+.ff-landing-root .footer-link-item {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ff-landing-root .footer-link-item:hover,
+.ff-landing-root .footer-link-item:active {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Mobile 44px minimum touch target for theme toggle (Responsive Rule #5) */
+@media (max-width: 767px) {
+  .ff-landing-root header .theme-toggle {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  html[data-ff-landing="true"] {
+    scroll-behavior: auto;
+  }
+  .ff-landing-root .hero-enter {
+    opacity: 1;
+    animation: none;
+    transform: none;
+  }
+  .ff-landing-root .mascot-breathe,
+  .ff-landing-root .anim-arrow-drop,
+  .ff-landing-root .anim-check-pop,
+  .ff-landing-root .anim-globe-spin,
+  .ff-landing-root .anim-arrow-fly {
+    animation: none !important;
+  }
+  .ff-landing-root .mascot-slide,
+  .ff-landing-root .platform-btn {
+    transition: none !important;
+  }
+}

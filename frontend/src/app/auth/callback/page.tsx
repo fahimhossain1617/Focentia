@@ -79,11 +79,11 @@ function AuthCallbackContent() {
             showToast("Successfully signed in!", "success");
           }
           onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
-          router.replace(isNativePlatform() ? "/app" : "/download");
+          router.replace("/app");
         } else {
           // If no session is found immediately, wait or redirect cleanly
           const timer = setTimeout(() => {
-            if (isMounted) router.replace(isNativePlatform() ? "/login" : "/download");
+            if (isMounted) router.replace(isNativePlatform() ? "/login" : "/app");
           }, 1500);
           return () => clearTimeout(timer);
         }

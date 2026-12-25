@@ -3,22 +3,29 @@ import type { NextRequest } from "next/server";
 
 const ALLOWED_PUBLIC_ROUTES = new Set([
   "/",
+  "/app",
   "/download",
   "/privacy",
   "/terms",
+  "/permissions",
+  "/login",
+  "/signup",
+  "/verify",
   "/auth/callback",
   "/reset-password",
 ]);
 
 const STATIC_PUBLIC_EXACT = new Set([
   "/version.json",
+  "/manifest.webmanifest",
+  "/manifest.json",
   "/sw.js",
   "/robots.txt",
   "/sitemap.xml",
 ]);
 
 const STATIC_EXT_REGEX =
-  /\.(?:png|jpe?g|webp|svg|ico|gif|woff2?|ttf|eot|css|js|map|txt|xml|apk)$/i;
+  /\.(?:png|jpe?g|webp|svg|ico|gif|woff2?|ttf|eot|css|js|map|txt|xml|apk|webmanifest)$/i;
 
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
@@ -37,12 +44,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Return 410 Gone for removed PWA web app manifests so browsers unregister PWA metadata
-  if (normalized === "/manifest.json" || normalized === "/manifest.webmanifest") {
-    return NextResponse.json({ error: "PWA disabled" }, { status: 410 });
-  }
-
-  // Forward legacy root recovery/auth query links while blocking legacy PWA web-app params
+  // Forward root recovery/auth/PWA launch query links cleanly
   if (normalized === "/") {
     if (searchParams.get("type") === "recovery") {
       const target = request.nextUrl.clone();
@@ -60,7 +62,9 @@ export function proxy(request: NextRequest) {
       searchParams.has("shared_note") ||
       searchParams.has("page")
     ) {
-      return NextResponse.redirect(new URL("/download", request.url));
+      const target = request.nextUrl.clone();
+      target.pathname = "/app";
+      return NextResponse.redirect(target);
     }
     return NextResponse.next();
   }
@@ -78,8 +82,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Redirect all web app routes (/app, /admin, /supervisor, /login, /signup, /verify, /reset-pin, demos, etc.)
-  return NextResponse.redirect(new URL("/download", request.url));
+  // Redirect unexposed routes (/admin, /supervisor, demos, etc.)
+  return NextResponse.redirect(new URL("/", request.url));
 }
 
 export const config = {

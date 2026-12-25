@@ -16,11 +16,19 @@ export default function PreHydrationScripts() {
   useServerInsertedHTML(() => {
     return (
       <>
-        {/* Theme Pre-Hydration Init Script (Runs First Before Paint) */}
+        {/* Early PWA beforeinstallprompt / appinstalled capture (never missed before React hydration) */}
+        <script
+          id="ff-pwa-install-capture"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{window.__ffDeferredInstallPrompt=null;window.__ffPwaInstalled=false;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ffDeferredInstallPrompt=e;window.dispatchEvent(new Event('ff:beforeinstallprompt-captured'));});window.addEventListener('appinstalled',function(){window.__ffDeferredInstallPrompt=null;window.__ffPwaInstalled=true;});}catch(e){}})();`,
+          }}
+        />
+
+        {/* Theme & Landing Route Pre-Hydration Init Script (Runs First Before Paint) */}
         <script
           id="ff-theme-prehydration"
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('focusforge_theme');var isDark=false;if(t){if(t==='dark'){isDark=true;}else if(t==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}else{var d=localStorage.getItem('focusforge_data');if(d){var s=JSON.parse(d);if(s&&s.theme&&s.theme.mode){if(s.theme.mode==='dark'){isDark=true;}else if(s.theme.mode==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}}}var root=document.documentElement;var savedLang=localStorage.getItem('focusforge_lang');if(savedLang==='bn'||savedLang==='en'){root.lang=savedLang;}var themeHex=isDark?'#0A0E1A':'#F3F6FB';if(isDark){root.dataset.theme='dark';root.classList.add('dark');root.classList.remove('light');root.style.colorScheme='dark';}else{root.dataset.theme='light';root.classList.remove('dark');root.classList.add('light');root.style.colorScheme='light';}var metaTheme=document.getElementById('ff-theme-color');if(metaTheme){metaTheme.setAttribute('content',themeHex);}}catch(e){}})();`,
+            __html: `(function(){try{var p=(window.location&&window.location.pathname)||'/';var normP=p==='/'?'/':p.replace(/\\/+$/,'');var isCap=${process.env.NEXT_PUBLIC_CAPACITOR_BUILD === "true" ? "true" : "false"}||Boolean(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());var isStandalone=(window.matchMedia&&(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches||window.matchMedia('(display-mode: minimal-ui)').matches||window.matchMedia('(display-mode: window-controls-overlay)').matches))||(window.navigator&&window.navigator.standalone===true)||(document.referrer&&document.referrer.indexOf('android-app://')===0);var isLandingRoute=!isCap&&!isStandalone&&(normP==='/'||normP==='/download'||normP==='/privacy'||normP==='/terms'||normP==='/permissions');var root=document.documentElement;if(isLandingRoute){root.dataset.ffLanding='true';}var t=isLandingRoute?(localStorage.getItem('theme')||localStorage.getItem('focusforge_theme')):localStorage.getItem('focusforge_theme');var isDark=false;if(t){if(t==='dark'){isDark=true;}else if(t==='system'&&!isLandingRoute){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}else if(!isLandingRoute){var d=localStorage.getItem('focusforge_data');if(d){var s=JSON.parse(d);if(s&&s.theme&&s.theme.mode){if(s.theme.mode==='dark'){isDark=true;}else if(s.theme.mode==='system'){isDark=window.matchMedia('(prefers-color-scheme: dark)').matches;}else{isDark=false;}}}}if(!isLandingRoute){var savedLang=localStorage.getItem('focusforge_lang');if(savedLang==='bn'||savedLang==='en'){root.lang=savedLang;}}var themeHex=isDark?'#0A0E1A':'#F3F6FB';if(isDark){root.dataset.theme='dark';root.classList.add('dark');root.classList.remove('light');root.style.colorScheme='dark';}else{root.dataset.theme='light';root.classList.remove('dark');root.classList.add('light');root.style.colorScheme='light';}var metaTheme=document.getElementById('ff-theme-color');if(metaTheme){metaTheme.setAttribute('content',themeHex);}}catch(e){}})();`,
           }}
         />
 
@@ -117,7 +125,7 @@ export default function PreHydrationScripts() {
       alreadyLaunched = sessionStorage.getItem('ff_launch') === '1';
     } catch(e) {}
 
-    if (!isBackForward && !alreadyLaunched) {
+    if (!isBackForward && !alreadyLaunched && document.documentElement.dataset.ffLanding !== 'true') {
       document.documentElement.classList.add('ff-launch');
       try {
         sessionStorage.setItem('ff_launch', '1');
