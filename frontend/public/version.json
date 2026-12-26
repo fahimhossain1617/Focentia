@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.45",
-  "latestVersionCode": 10145,
-  "latestVersion": "1.1.45",
-  "version": "1.1.45",
-  "versionName": "1.1.45",
-  "versionCode": 10145,
-  "buildNumber": 10145,
-  "minSupportedVersionCode": 10145,
-  "minNativeVersion": "1.1.45",
-  "apkFileName": "Focentia-1.1.45.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.45.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.45.apk",
+  "latestVersionName": "1.1.46",
+  "latestVersionCode": 10146,
+  "latestVersion": "1.1.46",
+  "version": "1.1.46",
+  "versionName": "1.1.46",
+  "versionCode": 10146,
+  "buildNumber": 10146,
+  "minSupportedVersionCode": 10146,
+  "minNativeVersion": "1.1.46",
+  "apkFileName": "Focentia-1.1.46.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.46.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.46.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.45.apk",
-  "sha256": "ac8b41f4d1773cc9f5465e62a68b594323b0accd7840afc666812bef88c17c55",
-  "sizeBytes": 15973569,
-  "sizeMB": 15.23,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.46.apk",
+  "sha256": "3fa63d59f4b1fe6f32de388f47094d54a01a68bec1f5f91ebfd27686f5fcec4b",
+  "sizeBytes": 16171853,
+  "sizeMB": 15.42,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-26",
   "changelog": [
-    "Glory AI fixes: mobile header/orb/keyboard layout, faster voice STT, calm animations, Markdown streaming & copy, verified notes/buttons, planner deduplication, dominant language"
+    "Fix missing mobile bottom navigation bar on cold start (CSS containing-block fix for v1.1.45 regression)"
   ],
   "releaseNotes": [
-    "Glory AI fixes: mobile header/orb/keyboard layout, faster voice STT, calm animations, Markdown streaming & copy, verified notes/buttons, planner deduplication, dominant language"
+    "Fix missing mobile bottom navigation bar on cold start (CSS containing-block fix for v1.1.45 regression)"
   ]
 }

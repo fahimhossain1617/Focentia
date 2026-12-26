@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.45",
-  "versionCode": 10145,
-  "minNativeVersion": "1.1.45",
+  "versionName": "1.1.46",
+  "versionCode": 10146,
+  "minNativeVersion": "1.1.46",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Glory AI fixes: mobile header/orb/keyboard layout, faster voice STT, calm animations, Markdown streaming & copy, verified notes/buttons, planner deduplication, dominant language"
+    "Fix missing mobile bottom navigation bar on cold start (CSS containing-block fix for v1.1.45 regression)"
   ]
 }

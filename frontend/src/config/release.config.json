@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.45",
-  "buildNumber": 10145,
-  "apkFileName": "Focentia-1.1.45.apk",
-  "apkUrl": "/downloads/Focentia-1.1.45.apk",
-  "sizeMB": 15.23,
-  "sizeBytes": 15973569,
+  "version": "1.1.46",
+  "buildNumber": 10146,
+  "apkFileName": "Focentia-1.1.46.apk",
+  "apkUrl": "/downloads/Focentia-1.1.46.apk",
+  "sizeMB": 15.42,
+  "sizeBytes": 16171853,
   "releaseDate": "2026-12-26",
   "minAndroid": "Android 7.0+",
-  "sha256": "ac8b41f4d1773cc9f5465e62a68b594323b0accd7840afc666812bef88c17c55",
+  "sha256": "3fa63d59f4b1fe6f32de388f47094d54a01a68bec1f5f91ebfd27686f5fcec4b",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
