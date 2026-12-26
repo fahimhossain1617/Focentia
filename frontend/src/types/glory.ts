@@ -32,6 +32,7 @@ export type GloryToolDomain =
   | 'settings';
 
 export interface GloryHistoryTurn {
+  id?: string;
   role: 'user' | 'assistant';
   content: string;
 }
@@ -67,6 +68,7 @@ export interface GloryChatRequest {
   attachments?: GloryAttachmentInput[];
   requestedDomains?: GloryToolDomain[];
   needsTitle?: boolean;
+  pendingOffer?: string;
 }
 
 export interface GloryQuotaStatus {
@@ -265,15 +267,95 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
       },
     },
     {
+      name: 'create_note',
+      description:
+        'Create a new note in Notes & Files with a clear topic title. Prefer passing sourceMessageId of the assistant message to copy its full formatted answer verbatim without shortening.',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          title: { type: Type.STRING, description: 'Clear descriptive note title (never generic like "Note")' },
+          folder: { type: Type.STRING, description: 'Optional folder/category name' },
+          category: { type: Type.STRING, description: 'Alias for folder/category name' },
+          sourceMessageId: { type: Type.STRING, description: 'ID of an earlier assistant message whose answer should be copied verbatim' },
+          content: { type: Type.STRING, description: 'Full markdown note content when not copying from sourceMessageId' },
+          blocks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING, description: 'heading | paragraph | checklist | code | math' },
+                content: { type: Type.STRING },
+              },
+              required: ['type', 'content'],
+            },
+          },
+        },
+        required: ['title'],
+      },
+    },
+    {
+      name: 'append_note',
+      description: 'Append formatted content to an existing note in Notes & Files (by noteId or title).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          noteId: { type: Type.STRING },
+          title: { type: Type.STRING },
+          sourceMessageId: { type: Type.STRING },
+          content: { type: Type.STRING },
+          blocks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING, description: 'heading | paragraph | checklist | code | math' },
+                content: { type: Type.STRING },
+              },
+              required: ['type', 'content'],
+            },
+          },
+        },
+      },
+    },
+    {
+      name: 'edit_note',
+      description: 'Edit, rename, move, or update an existing note in Notes & Files (requires confirmation if overwriting content).',
+      parameters: {
+        type: Type.OBJECT,
+        properties: {
+          noteId: { type: Type.STRING },
+          title: { type: Type.STRING },
+          newTitle: { type: Type.STRING },
+          folder: { type: Type.STRING },
+          sourceMessageId: { type: Type.STRING },
+          content: { type: Type.STRING },
+          confirmOverwrite: { type: Type.BOOLEAN },
+          blocks: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                type: { type: Type.STRING, description: 'heading | paragraph | checklist | code | math' },
+                content: { type: Type.STRING },
+              },
+              required: ['type', 'content'],
+            },
+          },
+        },
+      },
+    },
+    {
       name: 'notes_save',
       description: 'Create, append, move, or rename a note in Notes & Files using structured blocks.',
       parameters: {
         type: Type.OBJECT,
         properties: {
-          operation: { type: Type.STRING, description: 'create | append | move | rename | overwrite' },
+          operation: { type: Type.STRING, description: 'create | append | edit | move | rename | overwrite' },
           noteId: { type: Type.STRING },
           title: { type: Type.STRING },
           category: { type: Type.STRING },
+          sourceMessageId: { type: Type.STRING },
+          content: { type: Type.STRING },
           blocks: {
             type: Type.ARRAY,
             items: {
@@ -447,13 +529,13 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
     },
     {
       name: 'open_page',
-      description: 'Offer a button or navigate to an app page (including diary for "Open Diary" button only).',
+      description: 'Offer a navigation button or navigate to an app page (including diary for "Open Diary" button only).',
       parameters: {
         type: Type.OBJECT,
         properties: {
           page: {
             type: Type.STRING,
-            description: 'today | planner | focus | tasks | mind | diary | learning | blocker | settings',
+            description: 'today | planner | focus | timer | notes | note | pdf | mind | diary | learning | timelog | blocker | settings',
           },
           label: { type: Type.STRING },
         },
@@ -462,6 +544,37 @@ const TOOL_DECLARATIONS_BY_DOMAIN: Record<GloryToolDomain, FunctionDeclaration[]
     },
   ],
 };
+
+const ALWAYS_INCLUDED_TOOLS: FunctionDeclaration[] = [
+  {
+    name: 'show_action_button',
+    description:
+      'Render a tappable shortcut chip with the feature real icon inside the reply. Use whenever the user asks for a button, icon, shortcut, link, how to open/find/use a feature, or wants to open Diary. Never mutates data or starts a timer.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        target: {
+          type: Type.STRING,
+          description:
+            'planner | focus | timer | notes | note | pdf | mind | diary | timelog | learning | blocker | settings | home | performance',
+        },
+        label: {
+          type: Type.STRING,
+          description: 'Short clear button label in the same language as the user latest message',
+        },
+        noteId: {
+          type: Type.STRING,
+          description: 'Optional note ID when target is "note"',
+        },
+        title: {
+          type: Type.STRING,
+          description: 'Optional note or item title when target is "note"',
+        },
+      },
+      required: ['target', 'label'],
+    },
+  },
+];
 
 function tokenizeBangla(text: string): string[] {
   return text
@@ -509,8 +622,8 @@ const DOMAIN_RULES: Array<{
   },
   {
     domain: 'notes',
-    enPattern: /\b(note|notes|notes\s*&\s*files|folder|folders|save\s+this|save\s+to\s+notes|organi[sz]e|structure\s+this|categorize|sort\s+this|checklist|append|rename\s+note)\b/i,
-    bnTokens: ['নোট', 'নোটস', 'ফোল্ডার', 'সংরক্ষণ', 'চেকলিস্ট', 'গুছিয়ে', 'গুছিয়ে', 'সাজিয়ে', 'সাজিয়ে', 'আলাদা'],
+    enPattern: /\b(note|notes|notebook|notes\s*&\s*files|folder|folders|save\s+(?:it|this|answer|solution)|save\s+to\s+notes|write\s+(?:it|this|that)\s+(?:in|to|into)|organi[sz]e|structure\s+this|categorize|sort\s+this|checklist|append|edit\s+note|rename\s+note|did\s+you\s+save|saved)\b/i,
+    bnTokens: ['নোট', 'নোটস', 'নোটবুক', 'খাতা', 'খাতায়', 'খাতায়', 'ফোল্ডার', 'সংরক্ষণ', 'সেভ', 'চেকলিস্ট', 'গুছিয়ে', 'গুছিয়ে', 'সাজিয়ে', 'সাজিয়ে', 'আলাদা', 'লিখে', 'তুলে'],
   },
   {
     domain: 'mind',
@@ -534,14 +647,15 @@ const DOMAIN_RULES: Array<{
   },
   {
     domain: 'settings',
-    enPattern: /\b(dark\s*mode|light\s*mode|theme|switch\s+language|change\s+language|open\s+(?:planner|focus|notes|mind|diary|learning|settings|dashboard|blocker|time\s*log)|settings|diary|journal|logout|delete\s+account)\b/i,
-    bnTokens: ['থিম', 'ডার্ক', 'লাইট', 'সেটিংস', 'ডায়ারি', 'ডায়েরি', 'ডায়েরি', 'অ্যাকাউন্ট', 'লগআউট'],
+    enPattern: /\b(dark\s*mode|light\s*mode|theme|switch\s+language|change\s+language|open\s+(?:planner|focus|notes|mind|diary|learning|settings|dashboard|blocker|time\s*log|pdf)|button|icon|link|shortcut|where\s+is|settings|diary|journal|logout|delete\s+account)\b/i,
+    bnTokens: ['থিম', 'ডার্ক', 'লাইট', 'সেটিংস', 'ডায়ারি', 'ডায়েরি', 'ডায়েরি', 'বাটন', 'আইকন', 'লিংক', 'অ্যাকাউন্ট', 'লগআউট'],
   },
 ];
 
 export function selectRelevantGloryDomains(
   message: string,
-  explicit?: GloryToolDomain[]
+  explicit?: GloryToolDomain[],
+  extraContext?: string
 ): GloryToolDomain[] {
   const selected = new Set<GloryToolDomain>();
   if (Array.isArray(explicit)) {
@@ -550,19 +664,30 @@ export function selectRelevantGloryDomains(
     }
   }
   const text = (message || '').trim();
-  const bnTokens = tokenizeBangla(text);
+  const contextText = (extraContext || '').trim();
+  const combined = contextText ? `${text}\n${contextText}` : text;
+  const bnTokens = tokenizeBangla(combined);
 
   for (const rule of DOMAIN_RULES) {
-    if (rule.enPattern.test(text) || hasBanglaToken(bnTokens, rule.bnTokens)) {
+    if (rule.enPattern.test(combined) || hasBanglaToken(bnTokens, rule.bnTokens)) {
       selected.add(rule.domain);
     }
   }
+  // If user confirms or asks to verify ("Yes", "করো", "হ্যাঁ দাও", "Did you do it?"), ensure notes & planner verification tools exist.
+  if (
+    /^(?:yes|yeah|yup|ok|okay|sure|do\s*it|please\s*do|go\s*ahead|হ্যাঁ|হ্যা|হুম|হু|করো|দাও|করে\s*দাও|হ্যাঁ\s*দাও|হ্যাঁ\s*করো|ঠিক\s*আছে)\b/i.test(text) ||
+    /\b(?:did\s+you\s+(?:save|do|add)|is\s+it\s+saved|was\s+it\s+saved|check\s+if)\b|সবকিছু\s*কি|তুলে\s*দিছো|সেভ\s*হয়েছে|সেভ\s*হয়েছে|করেছো|করেছ/i.test(text)
+  ) {
+    selected.add('notes');
+    selected.add('planner');
+    selected.add('settings');
+  }
   // If user mentions a bare date number (e.g. "12th", "১২ তারিখ"), include planner.
-  if (/\b\d{1,2}(?:st|nd|rd|th)\b/i.test(text) || /[০-৯]{1,2}\s*তারিখ/.test(text)) {
+  if (/\b\d{1,2}(?:st|nd|rd|th)\b/i.test(combined) || /[০-৯]{1,2}\s*তারিখ/.test(combined)) {
     selected.add('planner');
   }
   // Always keep open_page available if user asks about diary so Glory can offer "Open Diary".
-  if (/\b(diary|journal)\b/i.test(text) || hasBanglaToken(bnTokens, ['ডায়ারি', 'ডায়েরি', 'ডায়েরি'])) {
+  if (/\b(diary|journal)\b/i.test(combined) || hasBanglaToken(bnTokens, ['ডায়ারি', 'ডায়েরি', 'ডায়েরি'])) {
     selected.add('settings');
   }
   return Array.from(selected);
@@ -575,6 +700,13 @@ export function getToolDeclarationsForDomains(
   const out: FunctionDeclaration[] = [];
   const seen = new Set<string>();
   const text = (message || '').toLowerCase();
+
+  for (const baseFn of ALWAYS_INCLUDED_TOOLS) {
+    if (baseFn.name && !seen.has(baseFn.name)) {
+      seen.add(baseFn.name);
+      out.push(baseFn);
+    }
+  }
 
   for (const domain of domains) {
     let list = TOOL_DECLARATIONS_BY_DOMAIN[domain] || [];

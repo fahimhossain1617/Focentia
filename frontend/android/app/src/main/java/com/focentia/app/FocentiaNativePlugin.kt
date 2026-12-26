@@ -3,9 +3,12 @@ package com.focentia.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.WindowManager
 import androidx.activity.result.ActivityResult
 import android.graphics.Color
 import android.net.Uri
@@ -156,6 +159,50 @@ class FocentiaNativePlugin : Plugin() {
                 call.resolve(JSObject().put("applied", true))
             } catch (_: Throwable) {
                 call.resolve(JSObject().put("applied", false))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setSoftInputMode(call: PluginCall) {
+        val mode = call.getString("mode")?.trim()?.lowercase().orEmpty()
+        val hostActivity = activity
+        if (hostActivity == null) {
+            call.resolve(JSObject().put("applied", false))
+            return
+        }
+        val flag = when (mode) {
+            "adjustnothing", "nothing" -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            else -> WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        }
+        mainHandler.post {
+            try {
+                hostActivity.window?.setSoftInputMode(flag)
+                call.resolve(JSObject().put("applied", true))
+            } catch (_: Throwable) {
+                call.resolve(JSObject().put("applied", false))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun copyToClipboard(call: PluginCall) {
+        val text = call.getString("text")
+        if (text == null) {
+            call.resolve(JSObject().put("copied", false))
+            return
+        }
+        mainHandler.post {
+            try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("Focentia", text))
+                    call.resolve(JSObject().put("copied", true))
+                } else {
+                    call.resolve(JSObject().put("copied", false))
+                }
+            } catch (_: Throwable) {
+                call.resolve(JSObject().put("copied", false))
             }
         }
     }

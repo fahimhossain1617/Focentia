@@ -5,6 +5,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, SparklesIcon, Tick02Icon } from '@hugeicons/core-free-icons';
 import { Calendar, Clock, ListPlus, PenLine, Shield } from 'lucide-react';
 import LatticeLoader from './LatticeLoader';
+import { drawFromAnimationBag } from './animationBag';
 import './ThoughtLine.css';
 
 const THINKING_GLYPH_POOL = ['sparkle', 'orbit', 'ripple', 'spiral', 'snake', 'arrow'];
@@ -43,7 +44,9 @@ export default function ThoughtLine({
   showTimer = true,
 }) {
   const [open, setOpen] = useState(true);
-  const [glyphMode, setGlyphMode] = useState('sparkle');
+  const [glyphMode, setGlyphMode] = useState(() =>
+    drawFromAnimationBag('glory-thought-glyph', THINKING_GLYPH_POOL)
+  );
   const [glyphFading, setGlyphFading] = useState(false);
   const [paused, setPaused] = useState(
     () => typeof document !== 'undefined' && document.hidden
@@ -59,25 +62,22 @@ export default function ThoughtLine({
 
   useEffect(() => {
     if (!working || kind !== 'thinking') {
-      setGlyphMode('sparkle');
       setGlyphFading(false);
       return undefined;
     }
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return undefined;
     }
+    // Keep one shuffled animation for the wait, switching calmly no sooner than every 4s
     let fadeTimer = null;
     const id = setInterval(() => {
       if (document.hidden) return;
       setGlyphFading(true);
       fadeTimer = setTimeout(() => {
-        setGlyphMode((prev) => {
-          const others = THINKING_GLYPH_POOL.filter((item) => item !== prev);
-          return others[Math.floor(Math.random() * others.length)];
-        });
+        setGlyphMode(drawFromAnimationBag('glory-thought-glyph', THINKING_GLYPH_POOL));
         setGlyphFading(false);
-      }, 180);
-    }, 2400);
+      }, 280);
+    }, 4000);
     return () => {
       clearInterval(id);
       if (fadeTimer) clearTimeout(fadeTimer);

@@ -110,26 +110,35 @@ export default function CapacitorBridge() {
       }
 
       try {
-        const onKbShow = () => {
+        const onKbShow = (info?: { keyboardHeight?: number }) => {
+          const kbHeight = Math.max(0, Math.round(info?.keyboardHeight || 0));
+          document.documentElement.style.setProperty("--ff-kb-height", `${kbHeight}px`);
           document.documentElement.classList.add("cap-keyboard-open");
-          window.dispatchEvent(new CustomEvent("focentia:keyboard", { detail: { open: true } }));
-          const active = document.activeElement as HTMLElement | null;
-          if (
-            active &&
-            (active.tagName === "INPUT" ||
-              active.tagName === "TEXTAREA" ||
-              active.isContentEditable)
-          ) {
-            setTimeout(() => {
-              try {
-                active.scrollIntoView({ block: "nearest", behavior: "smooth" });
-              } catch {}
-            }, 60);
+          window.dispatchEvent(
+            new CustomEvent("focentia:keyboard", { detail: { open: true, height: kbHeight } })
+          );
+          if (activePageRef.current !== "ai-agent") {
+            const active = document.activeElement as HTMLElement | null;
+            if (
+              active &&
+              (active.tagName === "INPUT" ||
+                active.tagName === "TEXTAREA" ||
+                active.isContentEditable)
+            ) {
+              setTimeout(() => {
+                try {
+                  active.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                } catch {}
+              }, 60);
+            }
           }
         };
         const onKbHide = () => {
+          document.documentElement.style.setProperty("--ff-kb-height", "0px");
           document.documentElement.classList.remove("cap-keyboard-open");
-          window.dispatchEvent(new CustomEvent("focentia:keyboard", { detail: { open: false } }));
+          window.dispatchEvent(
+            new CustomEvent("focentia:keyboard", { detail: { open: false, height: 0 } })
+          );
         };
         const kbWillShowHandle = await Keyboard.addListener("keyboardWillShow", onKbShow);
         const kbShowHandle = await Keyboard.addListener("keyboardDidShow", onKbShow);
@@ -181,12 +190,58 @@ export default function CapacitorBridge() {
 
     return () => {
       isDisposed = true;
+      document.documentElement.style.setProperty("--ff-kb-height", "0px");
       document.documentElement.classList.remove("cap-keyboard-open");
+      if (Capacitor.getPlatform() === "android") {
+        void import("@/plugins/focentia-native")
+          .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: "adjustResize" }))
+          .catch(() => {});
+      }
       for (const handle of listeners) {
         void handle.remove().catch(() => {});
       }
     };
   }, []);
+
+  // Use SOFT_INPUT_ADJUST_NOTHING on Glory AI so native IME doesn't snap-resize the WebView
+  // (avoids double movement and lets composer glide smoothly via GPU transform).
+  // Also re-sync on appStateChange (background/resume) and restore adjustResize on cleanup.
+  useEffect(() => {
+    if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
+    if (Capacitor.getPlatform() !== "android") return;
+
+    const syncSoftInputMode = (page: string | undefined) => {
+      const targetMode = page === "ai-agent" ? "adjustNothing" : "adjustResize";
+      void import("@/plugins/focentia-native")
+        .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: targetMode }))
+        .catch(() => {});
+    };
+
+    syncSoftInputMode(state?.activePage);
+
+    let disposed = false;
+    let resumeHandle: PluginListenerHandle | null = null;
+    void App.addListener("appStateChange", ({ isActive }) => {
+      if (isActive && !disposed) {
+        syncSoftInputMode(activePageRef.current);
+      }
+    })
+      .then((handle) => {
+        if (disposed) {
+          void handle.remove();
+        } else {
+          resumeHandle = handle;
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      disposed = true;
+      if (resumeHandle) {
+        void resumeHandle.remove().catch(() => {});
+      }
+    };
+  }, [state?.activePage]);
 
   // Sync Android StatusBar theme with app theme
   useEffect(() => {

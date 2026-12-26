@@ -1,6 +1,9 @@
 import type { AppState, LearningLog, Note, NoteBlock, RoutineTemplate, Task } from '@/types';
 import type { ActionRequest } from '@/types/aiAgent';
 import { roadmapService } from '@/services/roadmapService';
+import { noteService } from '@/services/noteService';
+import { localDb } from '@/services/localDbService';
+import { dedupePlannerTaskItems } from '@/lib/ai/plannerDedupe';
 
 const EXECUTED_IDS_STORAGE_KEY = 'glory_executed_tool_ids_v1';
 const MAX_STORED_TOOL_IDS = 200;
@@ -38,6 +41,8 @@ export interface GloryRepositories {
   setLanguage?: (lang: 'en' | 'bn') => void;
   navigateTo: (page: string) => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  getMessageById?: (id: string) => string | undefined;
+  forceNoteSaveFailure?: boolean;
 }
 
 const memoryExecutedIds = new Set<string>();
@@ -140,6 +145,191 @@ export function resolveTargetDate(raw: unknown, deviceToday: string): string {
   return todayIso;
 }
 
+export function markdownToNoteBlocks(rawMarkdown: string): NoteBlock[] {
+  const clean = (rawMarkdown || '').replace(/\r\n/g, '\n').trim();
+  if (!clean) {
+    return [{ id: `blk_${Date.now()}_0`, type: 'paragraph', content: '' }];
+  }
+
+  const lines = clean.split('\n');
+  const blocks: NoteBlock[] = [];
+  let inCode = false;
+  let codeLines: string[] = [];
+  let paraLines: string[] = [];
+  let idx = 0;
+
+  const flushPara = () => {
+    if (paraLines.length === 0) return;
+    const text = paraLines.join('\n').trim();
+    if (text) {
+      blocks.push({
+        id: `blk_${Date.now()}_${idx++}`,
+        type: 'paragraph',
+        content: text,
+      });
+    }
+    paraLines = [];
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+
+    if (/^```/.test(trimmed)) {
+      flushPara();
+      if (inCode) {
+        blocks.push({
+          id: `blk_${Date.now()}_${idx++}`,
+          type: 'code',
+          content: codeLines.join('\n'),
+        });
+        codeLines = [];
+        inCode = false;
+      } else {
+        inCode = true;
+      }
+      continue;
+    }
+
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    if (!trimmed) {
+      flushPara();
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      flushPara();
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      flushPara();
+      blocks.push({
+        id: `blk_${Date.now()}_${idx++}`,
+        type: 'h2',
+        content: headingMatch[1].trim(),
+      });
+      continue;
+    }
+
+    const todoMatch = trimmed.match(/^[-*]\s+\[( |x|X)\]\s+(.+)$/);
+    if (todoMatch) {
+      flushPara();
+      blocks.push({
+        id: `blk_${Date.now()}_${idx++}`,
+        type: 'todo',
+        content: todoMatch[2].trim(),
+        isCompleted: todoMatch[1].toLowerCase() === 'x',
+      });
+      continue;
+    }
+
+    paraLines.push(line);
+  }
+
+  if (inCode && codeLines.length > 0) {
+    blocks.push({
+      id: `blk_${Date.now()}_${idx++}`,
+      type: 'code',
+      content: codeLines.join('\n'),
+    });
+  }
+  flushPara();
+
+  return blocks.length > 0
+    ? blocks
+    : [{ id: `blk_${Date.now()}_0`, type: 'paragraph', content: clean }];
+}
+
+function shouldSimulateSaveFailure(repos: GloryRepositories): boolean {
+  if (repos.forceNoteSaveFailure) return true;
+  if (typeof window !== 'undefined') {
+    if ((window as any).__FOCENTIA_FORCE_SAVE_FAIL__ === true) return true;
+    try {
+      if (localStorage.getItem('__focentia_force_save_fail') === '1') return true;
+    } catch {}
+  }
+  return false;
+}
+
+async function persistAndVerifyNote(
+  note: Note,
+  ownerId: string,
+  repos: GloryRepositories
+): Promise<{ ok: boolean; verified?: Note; error?: string }> {
+  if (shouldSimulateSaveFailure(repos)) {
+    repos.deleteNote(note.id);
+    return { ok: false, error: 'Simulated local storage failure' };
+  }
+
+  const hasIndexedDb = typeof indexedDB !== 'undefined';
+  if (hasIndexedDb) {
+    const saveRes = await noteService.saveNote(note, ownerId);
+    if (!saveRes.success) {
+      repos.deleteNote(note.id);
+      return { ok: false, error: saveRes.error || 'Failed to persist note' };
+    }
+    const readBack = await localDb.get<Note>('notes', ownerId, note.id);
+    if (!readBack || !(readBack.title || '').trim()) {
+      repos.deleteNote(note.id);
+      return { ok: false, error: 'Note read-back verification failed' };
+    }
+    return { ok: true, verified: readBack };
+  }
+
+  return { ok: true, verified: note };
+}
+
+function resolveButtonTarget(
+  rawTarget: unknown,
+  isBn: boolean,
+  customLabel?: string,
+  extra?: { noteId?: string; title?: string }
+): {
+  type: ActionRequest['type'];
+  route: string;
+  label: string;
+  target: string;
+  params: Record<string, any>;
+} {
+  const target = String(rawTarget || 'today').toLowerCase().trim();
+  const map: Record<string, { type: ActionRequest['type']; route: string; bn: string; en: string }> = {
+    diary: { type: 'open_diary', route: 'diary', bn: 'মাই ডায়েরি খুলুন', en: 'Open Diary' },
+    planner: { type: 'open_planner', route: 'planner', bn: 'প্ল্যানার খুলুন', en: 'Open Planner' },
+    focus: { type: 'open_focus', route: 'focus', bn: 'ফোকাস খুলুন', en: 'Open Focus' },
+    timer: { type: 'open_timer', route: 'focus', bn: 'টাইমার খুলুন', en: 'Open Timer' },
+    notes: { type: 'open_notes', route: 'tasks', bn: 'নোটস ও ফাইলস খুলুন', en: 'Open Notes & Files' },
+    tasks: { type: 'open_notes', route: 'tasks', bn: 'নোটস ও ফাইলস খুলুন', en: 'Open Notes & Files' },
+    note: { type: 'open_note', route: 'tasks', bn: extra?.title ? `নোট খুলুন: ${extra.title}` : 'নোট খুলুন', en: extra?.title ? `Open Note: ${extra.title}` : 'Open Note' },
+    pdf: { type: 'open_pdf', route: 'pdf', bn: 'PDF রিডার খুলুন', en: 'Open PDF Reader' },
+    mind: { type: 'open_mind', route: 'mind', bn: 'মাইন্ড স্পেস খুলুন', en: 'Open Mind Space' },
+    learning: { type: 'open_learning', route: 'learning', bn: 'টাইম লগ ও লার্নিং খুলুন', en: 'Open Time Log' },
+    timelog: { type: 'open_timelog', route: 'learning', bn: 'টাইম লগ খুলুন', en: 'Open Time Log' },
+    settings: { type: 'open_settings', route: 'settings', bn: 'সেটিংস খুলুন', en: 'Open Settings' },
+    blocker: { type: 'open_blocker', route: 'focus', bn: 'অ্যাপ ব্লকার খুলুন', en: 'Open Blocker' },
+    today: { type: 'open_dashboard', route: 'today', bn: 'হোম খুলুন', en: 'Open Home' },
+    home: { type: 'open_dashboard', route: 'today', bn: 'হোম খুলুন', en: 'Open Home' },
+    performance: { type: 'open_dashboard', route: 'today', bn: 'পারফরম্যান্স খুলুন', en: 'Open Performance' },
+  };
+  const entry = map[target] || map.today;
+  return {
+    type: entry.type,
+    route: entry.route,
+    target,
+    label: (customLabel || '').trim() || (isBn ? entry.bn : entry.en),
+    params: {
+      route: entry.route,
+      target,
+      ...(extra?.noteId ? { noteId: extra.noteId } : {}),
+      ...(extra?.title ? { title: extra.title } : {}),
+    },
+  };
+}
+
 export function isReadOnlyGloryTool(name: string): boolean {
   return (
     name === 'planner_list_tasks' ||
@@ -164,6 +354,9 @@ export function toolCallNeedsConfirmation(call: GloryToolCallInput): boolean {
     return true;
   }
   if (name === 'notes_save' && args?.operation === 'overwrite') {
+    return true;
+  }
+  if (name === 'edit_note' && args?.confirmOverwrite === true) {
     return true;
   }
   if (name === 'notes_organize_tree') {
@@ -198,41 +391,26 @@ export function findMatchingNoteCategory(notes: Note[], proposedCategory?: strin
 export function buildActionCardFromToolCall(
   call: GloryToolCallInput,
   deviceToday: string,
-  isBn: boolean
+  isBn: boolean,
+  existingTasks: Task[] = []
 ): ActionRequest | null {
   const { id, name, args } = call;
 
-  if (name === 'open_page') {
-    const page = String(args?.page || 'today').toLowerCase();
-    const labelMap: Record<string, { bn: string; en: string }> = {
-      diary: { bn: 'মাই ডায়েরি খুলুন', en: 'Open Diary' },
-      planner: { bn: 'প্ল্যানার খুলুন', en: 'Open Planner' },
-      focus: { bn: 'ফোকাস খুলুন', en: 'Open Focus' },
-      tasks: { bn: 'নোটস ও ফাইলস খুলুন', en: 'Open Notes & Files' },
-      mind: { bn: 'মাইন্ড স্পেস খুলুন', en: 'Open Mind Space' },
-      learning: { bn: 'টাইম লগ খুলুন', en: 'Open Time Log' },
-      settings: { bn: 'সেটিংস খুলুন', en: 'Open Settings' },
-      blocker: { bn: 'অ্যাপ ব্লকার খুলুন', en: 'Open Blocker' },
-      today: { bn: 'হোম খুলুন', en: 'Open Home' },
-    };
-    const labels = labelMap[page] || labelMap.today;
-    const typeMap: Record<string, any> = {
-      diary: 'open_diary',
-      planner: 'open_planner',
-      focus: 'open_focus',
-      tasks: 'open_notes',
-      mind: 'open_mind',
-      learning: 'open_learning',
-      settings: 'open_settings',
-      today: 'open_dashboard',
-    };
+  if (name === 'show_action_button' || name === 'open_page') {
+    const rawTarget = name === 'show_action_button' ? args?.target : args?.page;
+    const resolved = resolveButtonTarget(rawTarget, isBn, args?.label, {
+      noteId: args?.noteId ? String(args.noteId) : undefined,
+      title: args?.title ? String(args.title) : undefined,
+    });
     return {
       id,
-      type: typeMap[page] || 'open_dashboard',
-      title: String(args?.label || (isBn ? labels.bn : labels.en)),
-      parameters: { route: page === 'blocker' ? 'focus' : page },
+      type: resolved.type,
+      title: resolved.label,
+      parameters: resolved.params,
       confirmationRequired: false,
-      navigationRoute: page === 'blocker' ? 'focus' : page,
+      navigationRoute: resolved.route,
+      targetId: args?.noteId ? String(args.noteId) : undefined,
+      isCompactChip: true,
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
@@ -240,28 +418,40 @@ export function buildActionCardFromToolCall(
 
   if (name === 'planner_add_tasks') {
     const rawTasks = Array.isArray(args?.tasks) ? args.tasks : [];
-    const normalizedTasks = rawTasks.map((t: any, idx: number) => {
+    const proposed = rawTasks.map((t: any, idx: number) => {
       const startTime = typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : undefined;
       const endTime = typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : undefined;
       return {
-        id: `item_${idx}`,
         title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
         targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
         ...(startTime ? { time: startTime } : {}),
         ...(endTime ? { endTime } : {}),
         estimatedMinutes: Number(t?.estimatedMinutes) || 30,
-        priority: ['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium',
+        priority: (['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium') as 'low' | 'medium' | 'high' | 'urgent',
         category: String(t?.category || 'Study'),
       };
     });
+    const deduped = dedupePlannerTaskItems(proposed, existingTasks);
+    const normalizedTasks = deduped.map((t, idx) => ({
+      id: `item_${idx}`,
+      ...t,
+    }));
+    const newCount = normalizedTasks.filter((t) => !t.alreadyAdded).length;
     return {
       id,
       type: 'create_tasks',
       title: isBn
-        ? `${normalizedTasks.length}টি কাজ প্ল্যানারে যোগ করবেন?`
-        : `Add ${normalizedTasks.length} tasks to Planner?`,
+        ? `${normalizedTasks.length}টি কাজ প্ল্যানারে যোগ করবেন?${newCount < normalizedTasks.length ? ` (${normalizedTasks.length - newCount}টি আগেই যোগ করা আছে)` : ''}`
+        : `Add ${normalizedTasks.length} task${normalizedTasks.length === 1 ? '' : 's'} to Planner?${newCount < normalizedTasks.length ? ` (${normalizedTasks.length - newCount} already added)` : ''}`,
       parameters: { tasks: normalizedTasks },
-      items: normalizedTasks,
+      items: normalizedTasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        subtitle: t.time ? `${t.targetDate} • ${t.time}` : t.targetDate,
+        selected: !t.alreadyAdded,
+        alreadyAdded: Boolean(t.alreadyAdded),
+        payload: t,
+      })),
       confirmationRequired: true,
       navigationRoute: 'planner',
       status: 'pending',
@@ -400,18 +590,20 @@ export function executeNotesOrganizeTree(
   };
 }
 
-export function executeGloryToolCall(
+export async function executeGloryToolCall(
   call: GloryToolCallInput,
   repos: GloryRepositories,
   deviceToday: string,
   isBn: boolean
-): {
+): Promise<{
   executed: boolean;
   duplicate?: boolean;
+  failed?: boolean;
   result: Record<string, unknown>;
   undoRecord?: GloryUndoRecord;
+  actionCard?: ActionRequest;
   featureUsed?: 'planner' | 'notes' | 'blocker';
-} {
+}> {
   const { id, name, args } = call;
 
   // Read-only tools (never mutate, never tracked as duplicate writes)
@@ -456,7 +648,17 @@ export function executeGloryToolCall(
   if (name === 'notes_search') {
     const q = String(args?.query || '').toLowerCase().trim();
     const cat = String(args?.category || '').toLowerCase().trim();
-    const notes = (repos.state.notes || [])
+    const ownerId = repos.userId || 'guest';
+    let sourceNotes = repos.state.notes || [];
+    if (typeof indexedDB !== 'undefined') {
+      try {
+        const dbNotes = await localDb.getAllForUser<Note>('notes', ownerId, false);
+        if (Array.isArray(dbNotes) && dbNotes.length > 0) {
+          sourceNotes = dbNotes;
+        }
+      } catch {}
+    }
+    const notes = sourceNotes
       .filter((n) => (!cat || (n.category || '').toLowerCase() === cat))
       .filter((n) => {
         if (!q) return true;
@@ -464,8 +666,27 @@ export function executeGloryToolCall(
         return text.includes(q);
       })
       .slice(0, 20)
-      .map((n) => ({ id: n.id, title: n.title, category: n.category || 'General' }));
-    return { executed: true, result: { notes, count: notes.length }, featureUsed: 'notes' };
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        category: n.category || 'General',
+        blocksCount: (n.blocks || []).length,
+        preview: (n.blocks || []).map((b) => b.content || '').join('\n').slice(0, 220),
+      }));
+    return { executed: true, result: { notes, count: notes.length, verifiedFromStorage: true }, featureUsed: 'notes' };
+  }
+
+  if (name === 'show_action_button' || name === 'open_page') {
+    const rawTarget = name === 'show_action_button' ? args?.target : args?.page;
+    const resolved = resolveButtonTarget(rawTarget, isBn, args?.label, {
+      noteId: args?.noteId ? String(args.noteId) : undefined,
+      title: args?.title ? String(args.title) : undefined,
+    });
+    return {
+      executed: true,
+      result: { buttonShown: true, target: resolved.target, label: resolved.label },
+      actionCard: buildActionCardFromToolCall(call, deviceToday, isBn, repos.state.tasks || []) || undefined,
+    };
   }
 
   if (name === 'focus_control' && args?.action === 'status') {
@@ -486,35 +707,44 @@ export function executeGloryToolCall(
 
   if (name === 'planner_add_tasks') {
     const rawTasks = Array.isArray(args?.tasks) ? args.tasks : [];
+    const proposed = rawTasks.map((t: any, idx: number) => ({
+      title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
+      targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
+      time: typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : undefined,
+      endTime: typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : undefined,
+      estimatedMinutes: Number(t?.estimatedMinutes) || 30,
+      priority: (['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium') as 'low' | 'medium' | 'high' | 'urgent',
+      category: String(t?.category || 'Study'),
+    }));
+    const deduped = dedupePlannerTaskItems(proposed, repos.state.tasks || []);
+    const toCreate = deduped.filter((item) => !item.alreadyAdded);
     const createdIds: number[] = [];
-    rawTasks.forEach((t: any, idx: number) => {
+    toCreate.forEach((t, idx) => {
       const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
-      const taskDate = resolveTargetDate(t?.targetDate || t?.date, deviceToday);
-      const title = String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim();
-      const time = typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : '';
-      const endTime = typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : '';
-      const mins = Number(t?.estimatedMinutes) || 30;
+      const mins = Number(t.estimatedMinutes) || 30;
+      const time = t.time || '';
+      const endTime = t.endTime || '';
       repos.addTask({
         id: taskId,
-        name: title,
-        title,
-        priority: ['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium',
+        name: t.title,
+        title: t.title,
+        priority: t.priority || 'medium',
         estHours: Math.floor(mins / 60),
         estMinutes: mins % 60,
-        targetDate: taskDate,
-        date: taskDate,
+        targetDate: t.targetDate,
+        date: t.targetDate,
         time,
         endTime,
-        category: String(t?.category || 'Study'),
+        category: t.category || 'Study',
         status: 'not_started',
         tier: 'now',
       });
       repos.addTimeBlock({
-        date: taskDate,
+        date: t.targetDate,
         startTime: time,
         endTime,
-        label: title,
-        category: String(t?.category || 'Study'),
+        label: t.title,
+        category: t.category || 'Study',
         isBreak: false,
         taskId,
       });
@@ -523,16 +753,20 @@ export function executeGloryToolCall(
     markToolIdExecuted(id);
     return {
       executed: true,
-      result: { createdCount: createdIds.length, taskIds: createdIds },
+      result: {
+        createdCount: createdIds.length,
+        skippedDuplicates: deduped.length - toCreate.length,
+        taskIds: createdIds,
+      },
       featureUsed: 'planner',
-      undoRecord: {
+      undoRecord: createdIds.length > 0 ? {
         id,
         labelEn: `Added ${createdIds.length} task(s)`,
         labelBn: `${createdIds.length}টি কাজ যোগ হয়েছে`,
         undo: () => {
           createdIds.forEach((tid) => repos.deleteTask(tid));
         },
-      },
+      } : undefined,
     };
   }
 
@@ -658,36 +892,201 @@ export function executeGloryToolCall(
     return { executed: true, result: { category: folder }, featureUsed: 'notes' };
   }
 
-  if (name === 'notes_save') {
-    const category = findMatchingNoteCategory(repos.state.notes || [], args?.category);
-    const title = String(args?.title || (isBn ? 'সংরক্ষিত নোট' : 'Saved Note')).trim();
+  if (name === 'create_note' || name === 'notes_save' || name === 'append_note' || name === 'edit_note') {
+    const ownerId = repos.userId || 'guest';
+    const op =
+      name === 'append_note'
+        ? 'append'
+        : name === 'edit_note'
+        ? 'edit'
+        : String(args?.operation || 'create').toLowerCase();
+
+    const rawSourceText = args?.sourceMessageId ? repos.getMessageById?.(String(args.sourceMessageId)) : undefined;
+    const rawContentText = String(args?.content || '').trim();
     const rawBlocks = Array.isArray(args?.blocks) ? args.blocks : [];
-    const blocks: NoteBlock[] = rawBlocks.map((b: any, idx: number) => ({
-      id: `blk_${Date.now()}_${idx}`,
-      type:
-        b?.type === 'heading'
-          ? 'h2'
-          : b?.type === 'checklist'
-          ? 'todo'
-          : b?.type === 'code'
-          ? 'code'
-          : b?.type === 'math'
-          ? 'math'
-          : 'paragraph',
-      content: String(b?.content || ''),
-      checked: b?.type === 'checklist' ? false : undefined,
-    }));
+
+    let incomingBlocks: NoteBlock[];
+    if (rawSourceText && rawSourceText.trim()) {
+      // Preserve complete earlier assistant message verbatim without truncation
+      incomingBlocks = markdownToNoteBlocks(rawSourceText);
+    } else if (rawBlocks.length > 0) {
+      incomingBlocks = rawBlocks.map((b: any, idx: number) => ({
+        id: `blk_${Date.now()}_${idx}`,
+        type:
+          b?.type === 'heading'
+            ? 'h2'
+            : b?.type === 'checklist'
+            ? 'todo'
+            : b?.type === 'code'
+            ? 'code'
+            : b?.type === 'math'
+            ? 'math'
+            : 'paragraph',
+        content: String(b?.content || ''),
+        checked: b?.type === 'checklist' ? false : undefined,
+      }));
+    } else if (rawContentText) {
+      incomingBlocks = markdownToNoteBlocks(rawContentText);
+    } else {
+      return {
+        executed: false,
+        failed: true,
+        result: { saved: false, error: isBn ? 'নোটের কোনো কনটেন্ট পাওয়া যায়নি।' : 'No note content was provided.' },
+      };
+    }
+
+    if (op === 'append' || op === 'edit' || op === 'rename' || op === 'move') {
+      const existingNote = (repos.state.notes || []).find(
+        (n) =>
+          (args?.noteId && String(n.id) === String(args.noteId)) ||
+          (args?.title && n.title?.toLowerCase() === String(args.title).toLowerCase())
+      );
+      if (existingNote) {
+        if (shouldSimulateSaveFailure(repos)) {
+          return {
+            executed: false,
+            failed: true,
+            result: { saved: false, error: isBn ? 'নোট আপডেট করা যায়নি।' : 'Failed to update note in storage.' },
+            actionCard: {
+              id: `retry_${id}`,
+              type: 'retry_save_note',
+              title: isBn ? `আবার চেষ্টা করুন: ${existingNote.title}` : `Retry update: ${existingNote.title}`,
+              parameters: { toolCall: call },
+              retryPayload: { toolCall: call },
+              confirmationRequired: false,
+              status: 'failed',
+              resultMessage: isBn ? 'সেভ ব্যর্থ হয়েছে।' : 'Save failed.',
+              createdAt: new Date().toISOString(),
+            },
+          };
+        }
+
+        const updatedTitle = args?.newTitle ? String(args.newTitle).trim() : existingNote.title;
+        const updatedCategory =
+          args?.folder || args?.category
+            ? findMatchingNoteCategory(repos.state.notes || [], String(args.folder || args.category))
+            : existingNote.category;
+        const nextBlocks =
+          op === 'append'
+            ? [...(existingNote.blocks || []), ...incomingBlocks]
+            : op === 'rename' || op === 'move'
+            ? existingNote.blocks || []
+            : incomingBlocks;
+
+        const updates: Partial<Note> = {
+          title: updatedTitle,
+          category: updatedCategory,
+          blocks: nextBlocks,
+        };
+        repos.updateNote(existingNote.id, updates);
+
+        if (typeof indexedDB !== 'undefined') {
+          const updRes = await noteService.updateNote(existingNote.id, updates, ownerId);
+          if (!updRes.success) {
+            return {
+              executed: false,
+              failed: true,
+              result: { saved: false, error: updRes.error || 'Failed to update note' },
+              actionCard: {
+                id: `retry_${id}`,
+                type: 'retry_save_note',
+                title: isBn ? `আবার চেষ্টা করুন: ${existingNote.title}` : `Retry: ${existingNote.title}`,
+                parameters: { toolCall: call },
+                retryPayload: { toolCall: call },
+                confirmationRequired: false,
+                status: 'failed',
+                resultMessage: updRes.error,
+                createdAt: new Date().toISOString(),
+              },
+            };
+          }
+        }
+
+        markToolIdExecuted(id);
+        return {
+          executed: true,
+          result: { saved: true, noteId: existingNote.id, title: updatedTitle, category: updatedCategory || 'General', operation: op },
+          featureUsed: 'notes',
+          actionCard: {
+            id: `saved_note_${existingNote.id}`,
+            type: 'open_note',
+            title: updatedTitle,
+            locationLabel: updatedCategory ? `Notes & Files / ${updatedCategory}` : 'Notes & Files',
+            targetId: String(existingNote.id),
+            parameters: { route: 'tasks', noteId: String(existingNote.id), title: updatedTitle },
+            confirmationRequired: false,
+            navigationRoute: 'tasks',
+            status: 'completed',
+            resultMessage: isBn ? 'নোটস ও ফাইলসে সেভ হয়েছে' : 'Saved in Notes & Files',
+            createdAt: new Date().toISOString(),
+          },
+        };
+      }
+      if (op !== 'append') {
+        return {
+          executed: false,
+          failed: true,
+          result: { saved: false, error: isBn ? 'নোটটি খুঁজে পাওয়া যায়নি।' : 'Target note not found.' },
+        };
+      }
+    }
+
+    const category = findMatchingNoteCategory(repos.state.notes || [], String(args?.folder || args?.category || ''));
+    const fallbackTitleFromBlock = (incomingBlocks.find((b) => b.content.trim())?.content || '')
+      .replace(/[*#`_]+/g, '')
+      .trim()
+      .slice(0, 60);
+    const rawTitle = String(args?.title || '').trim();
+    const title =
+      rawTitle && !/^(note|saved note|নোট)$/i.test(rawTitle)
+        ? rawTitle
+        : fallbackTitleFromBlock || (isBn ? 'সংরক্ষিত নোট' : 'Saved Note');
 
     const created = repos.addNote({
       title,
       category,
-      blocks: blocks.length > 0 ? blocks : [{ id: `blk_${Date.now()}`, type: 'paragraph', content: '' }],
+      blocks: incomingBlocks,
     });
+
+    const verify = await persistAndVerifyNote(created, ownerId, repos);
+    if (!verify.ok) {
+      return {
+        executed: false,
+        failed: true,
+        result: { saved: false, error: verify.error || (isBn ? 'নোট সেভ করা যায়নি।' : 'Failed to save note.') },
+        actionCard: {
+          id: `retry_${id}`,
+          type: 'retry_save_note',
+          title: isBn ? `আবার চেষ্টা করুন: ${title}` : `Retry save: ${title}`,
+          parameters: { toolCall: call },
+          retryPayload: { toolCall: call },
+          confirmationRequired: false,
+          status: 'failed',
+          resultMessage: verify.error,
+          createdAt: new Date().toISOString(),
+        },
+      };
+    }
+
     markToolIdExecuted(id);
+    const location = `Notes & Files / ${category}`;
     return {
       executed: true,
-      result: { noteId: created.id, title: created.title, category },
+      result: { saved: true, verified: true, noteId: created.id, title: created.title, category, location },
       featureUsed: 'notes',
+      actionCard: {
+        id: `saved_note_${created.id}`,
+        type: 'open_note',
+        title: created.title,
+        locationLabel: location,
+        targetId: String(created.id),
+        parameters: { route: 'tasks', noteId: String(created.id), title: created.title },
+        confirmationRequired: false,
+        navigationRoute: 'tasks',
+        status: 'completed',
+        resultMessage: isBn ? 'নোটস ও ফাইলসে সেভ হয়েছে' : 'Saved in Notes & Files',
+        createdAt: new Date().toISOString(),
+      },
       undoRecord: {
         id,
         labelEn: `Saved note "${title}"`,

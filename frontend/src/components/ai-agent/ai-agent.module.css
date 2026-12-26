@@ -55,11 +55,11 @@
   overflow: visible;
 }
 
-/* Top Bar: Left "FocusForge AI" text, Right 3-dots menu wrapper */
+/* Top Bar: Left "Glory AI" text, Right New Chat & 3-dots menu wrapper */
 .topBar {
-  height: 50px;
-  min-height: 50px;
-  padding: 0 16px;
+  height: auto;
+  min-height: calc(44px + var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px);
+  padding: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px) 16px 4px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -502,25 +502,23 @@
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 118px 18px 152px 18px;
+  padding: 8px 18px 152px 18px;
   box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.35) 28px, #000 72px, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.35) 28px, #000 72px, #000 100%);
 }
 
 @media (max-width: 767px) {
   .chatArea {
-    padding: 12px 16px calc(144px + 5.25rem + env(safe-area-inset-bottom, 0px)) 16px;
+    padding: 8px 16px calc(136px + 5.25rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))) 16px;
   }
   .chatViewport {
-    padding: 112px 16px calc(150px + 5.25rem + env(safe-area-inset-bottom, 0px)) 16px;
+    padding: 8px 16px calc(144px + 5.25rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))) 16px;
   }
   .chatAreaKeyboardOpen,
   :global(html.cap-keyboard-open) .chatArea,
   :global(html.cap-keyboard-open) .chatViewport {
-    padding-bottom: 152px !important;
+    padding-bottom: calc(142px + max(0px, var(--ff-kb-height, 0px))) !important;
   }
 }
 
@@ -529,7 +527,7 @@
     padding: 16px 28px 150px 28px;
   }
   .chatViewport {
-    padding: 124px 28px 158px 28px;
+    padding: 12px 28px 158px 28px;
   }
 }
 
@@ -538,7 +536,7 @@
     padding: 20px 36px 150px 36px;
   }
   .chatViewport {
-    padding: 128px 36px 158px 36px;
+    padding: 14px 36px 158px 36px;
   }
 }
 
@@ -962,10 +960,11 @@
   opacity: 0.92;
 }
 
-/* ── COMPOSER (Fixed at the bottom) ── */
+/* ── COMPOSER (Fixed at the bottom, GPU-animated with keyboard) ── */
 .composerWrapper {
+  --composer-dock-gap: calc(6.1rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
   position: absolute;
-  bottom: calc(6.1rem + env(safe-area-inset-bottom, 0px));
+  bottom: var(--composer-dock-gap);
   left: 0;
   right: 0;
   padding: 4px 12px;
@@ -975,15 +974,36 @@
   align-items: center;
   box-sizing: border-box;
   pointer-events: none;
-  transition: bottom 0.2s ease, padding-bottom 0.2s ease;
+  transform: translate3d(0, 0, 0);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
 
 @media (max-width: 767px) {
-  .composerWrapperKeyboardOpen,
   :global(html.cap-keyboard-open) .composerWrapper {
-    bottom: 0 !important;
-    padding-bottom: 8px !important;
+    transform: translate3d(
+      0,
+      min(0px, calc(var(--composer-dock-gap) - var(--ff-kb-height, 0px) - 8px)),
+      0
+    );
   }
+  :global(html:not(.cap-keyboard-open)) .composerWrapperKeyboardOpen {
+    transform: translate3d(
+      0,
+      calc(var(--composer-dock-gap) - max(8px, calc(var(--ff-kb-height, 0px) + 8px))),
+      0
+    );
+  }
+}
+
+.homeContainerKeyboardOpen {
+  padding-top: 4px;
+  padding-bottom: 12px;
+  justify-content: center;
+}
+
+.homeContainerKeyboardOpen .orbHeroWrapper {
+  margin-bottom: 4px;
 }
 
 @media (min-width: 768px) {
@@ -991,6 +1011,7 @@
     bottom: 0;
     padding: 6px 24px 12px 24px;
     padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+    transform: none;
   }
 }
 
@@ -1018,19 +1039,19 @@
 }
 
 .orbPinnedHeader {
-  position: absolute;
-  top: 28px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 0;
+  padding: 0 16px 4px 16px;
+  min-height: 50px;
   pointer-events: none;
   overflow: visible;
-  z-index: 30;
-  animation: orbGlideUp 450ms cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 450ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
+  z-index: 15;
+  animation: orbGlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
   will-change: transform;
 }
 
@@ -1041,25 +1062,35 @@
 @keyframes orbGlideUp {
   from {
     opacity: 0.7;
-    transform: translate(-50%, 36px) scale(1.12);
+    transform: translateY(24px) scale(1.08);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 @media (min-width: 768px) {
   .orbPinnedHeader {
-    top: 32px;
+    padding: 2px 28px 6px 28px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orbPinnedHeader {
+  .orbPinnedHeader,
+  .composerWrapper {
     animation: none;
     transition: none;
   }
+}
+
+.quickChipsStackHidden {
+  opacity: 0;
+  max-height: 0;
+  margin-bottom: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+  transition: opacity 160ms ease-out, max-height 220ms ease-out;
 }
 
 .quickChipsStack {

@@ -94,6 +94,12 @@ export type ActionType =
   | "open_notifications"
   | "open_timer"
   | "open_blocker"
+  | "open_pdf"
+  | "open_note"
+  | "open_timelog"
+  | "show_action_button"
+  | "save_note_verified"
+  | "retry_save_note"
   | "change_theme"
   | "change_language"
   | "new_chat"
@@ -148,6 +154,7 @@ export interface ActionItem {
   title: string;
   subtitle?: string;
   selected?: boolean;
+  alreadyAdded?: boolean;
   payload?: any;
 }
 
@@ -163,6 +170,10 @@ export interface ActionRequest {
   createdAt: string;
   resultMessage?: string;
   navigationRoute?: string;
+  locationLabel?: string;
+  targetId?: string;
+  retryPayload?: Record<string, any>;
+  isCompactChip?: boolean;
   items?: ActionItem[]; // For multi-action planning (e.g. 3 tasks)
   confirmationToken?: string;
   createdAtTimestamp?: number;

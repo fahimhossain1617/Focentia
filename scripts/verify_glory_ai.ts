@@ -1,7 +1,28 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import { executeAIAction } from '../frontend/src/lib/server/aiService';
 
-const FALLBACK_GEMINI_KEY = Buffer.from("QVEuQWI4Uk42S0NEMTc4S0dlQ2Rqd3NTNmFMcWQ0dXlON1pya0JHLTdyMWF6Ny1rdWVwSVE=", "base64").toString("utf-8");
+function resolveGeminiKeyFromEnv(): string {
+  for (const envPath of [
+    path.join(process.cwd(), 'frontend', '.env.local'),
+    path.join(process.cwd(), 'backend', '.env'),
+  ]) {
+    if (!fs.existsSync(envPath)) continue;
+    const raw = fs.readFileSync(envPath, 'utf8');
+    for (const line of raw.split('\n')) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+      }
+    }
+  }
+  const key = (process.env.GLORY_GEMINI_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+  if (!key) {
+    throw new Error('Missing GLORY_GEMINI_API_KEY or GEMINI_API_KEY in environment.');
+  }
+  return key;
+}
 
 async function runTests() {
   console.log('--- STARTING GLORY AI EXTENSIVE VERIFICATION SUITE ---');
@@ -9,7 +30,7 @@ async function runTests() {
   // Test 1: Gemini API connectivity & latency check
   console.log('\n[Test 1] Testing Gemini API connectivity with gemini-3.5-flash-lite...');
   const t0 = Date.now();
-  const client = new GoogleGenAI({ apiKey: FALLBACK_GEMINI_KEY });
+  const client = new GoogleGenAI({ apiKey: resolveGeminiKeyFromEnv() });
   const pingRes = await client.models.generateContent({
     model: 'gemini-3.5-flash-lite',
     contents: 'Hello, respond with {"status": "ok"}'

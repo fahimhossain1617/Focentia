@@ -1,8 +1,23 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
-**Document Version:** 1.0.1  
-**Last Updated:** December 22, 2026  
+**Document Version:** 1.0.2  
+**Last Updated:** December 26, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-059: Glory AI 10-Section Fix Overhaul (Layout, Keyboard, Voice Speed, Calm Loaders, Markdown Copy, Real Note/Button Tools, Planner Deduplication & Dominant Language, v1.1.45)
+
+- **Date:** December 26, 2026
+- **Status:** Implemented & verified locally (backend build, Next.js build, `tsc`, unit/live voice & Glory fix suites, signed APK `v1.1.45`); physical Android phone verification pending (no `adb` device attached; not pushed/released per owner instruction)
+- **Decision:**
+  1. **Production APK Path Confirmed:** Verified native APK calls Next.js serverless routes on `https://focentia.vercel.app` (`/api/glory/chat`, `/api/transcribe`); all tool, prompt, and transcription improvements were applied to `frontend/` AND mirrored into `backend/src/`.
+  2. **Mobile Header, Safe Area, Orb & Smooth Keyboard (Sec 1–2):** Hide `MobileHeader` on `ai-agent`; move pinned orb in-flow under `.topBar` so mascot never overlaps chat text; add native `FocentiaNative.setSoftInputMode("adjustNothing")` on Glory AI paired with `--ff-kb-height` + GPU `translate3d` composer animation and smooth fade for `BottomNav`; shrink empty-state orb cleanly when keyboard opens and scroll `AIConversation` scrollable parent.
+  3. **Fast Voice Input & Pause-Split Chunking (Sec 3):** Added 60s auth UID cache, switched Gemini Auto/BN primary path to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`) + fast zero-energy WAV silence guard and Groq EN primary to `whisper-large-v3-turbo`, removed blocking secondary LLM punctuation pass, switched `VoiceSessionManager` to Opus 32kbps `timeslice=100ms`, `STOP_TAIL_MS=130`, `OPTIONS` pre-warm on mic tap, background pause-split uploads (`2.2s` min + `420ms` silence / `8.5s` soft / `12s` hard), and per-stage `[VoiceTiming]` logs.
+  4. **Calm Animations, Live Markdown Streaming & Clean Copy (Sec 4–6):** Removed `TetrisLoader` / `"Building your plan"` popups and artificial instant-reply delays; added `animationBag.ts` Fisher-Yates bag (no back-to-back repeats) with slowed `1.8s–4.0s` transitions; rendered streaming text through `GloryMarkdown` (`prepareStreamingMarkdown`); added `formatMessageForCopy` + native `FocentiaNative.copyToClipboard` with `"Copied"` feedback.
+  5. **Real Tools, Note Read-Back Verification, Always-On Buttons, Planner Deduplication & Dominant Language (Sec 7–10):** Registered `show_action_button` across all tool domains (`ALWAYS_INCLUDED_TOOLS`) + `create_note`/`append_note`/`edit_note` with `sourceMessageId` verbatim copying and async Dexie write + read-back verification (+ rollback & Retry card on failure); added synchronous + persistent idempotency guards and `plannerDedupe.ts` (`dedupePlannerTaskItems`); updated `normalize.ts` & `gloryChatService.ts` prompts so the latest message's dominant language strictly leads replies while Diary remains strictly inaccessible (open button only).
+- **Release Artifact (`v1.1.45` / `10145`, unpushed):** Signed `Focentia-1.1.45.apk` (15.23 MB, SHA-256 `155eb9d4c7f03ed712073d5c40a3f01cda024ccf391a8991e216804d581772a5`, signer cert `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`, 15 owner-approved permissions, 0 Accessibility services).
+- **Do Not Change Without Approval:** Never push/release without explicit owner sign-off; never access Diary contents via AI tools.
 
 ---
 

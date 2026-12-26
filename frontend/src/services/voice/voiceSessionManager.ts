@@ -65,16 +65,19 @@ export interface VoiceSessionCallbacks {
 }
 
 // ── Audio Capture & Segmentation Constants ──
-const AUDIO_BITRATE_BPS = 56_000; // 56 kbps (within 48–64 kbps target)
-const STOP_TAIL_MS = 300; // Capture short 300ms tail on stop so trailing syllable isn't clipped
+const AUDIO_BITRATE_BPS = 32_000; // 32 kbps Opus mono 16kHz (~4 KB/s for fast mobile upload)
+const STOP_TAIL_MS = 130; // Short tail on stop so final syllable isn't clipped while keeping stop snappy
 const SPEECH_RMS_THRESHOLD = 0.004; // Gentle threshold purely to skip pure-silence recordings
 const MIN_SPEECH_FRAMES = 2;
-const MIN_AUDIO_BLOB_BYTES = 800;
+const MIN_AUDIO_BLOB_BYTES = 600;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB server limit
-const LONG_SEGMENT_SOFT_MS = 210_000; // 3m 30s: look for a natural pause before hard cap
-const LONG_SEGMENT_HARD_MS = 240_000; // 4m 00s: hard segment split (supports 5+ min continuous)
-const LONG_SEGMENT_SOFT_BYTES = 3_100_000; // ~3.1 MB safety threshold
-const NATURAL_PAUSE_FOR_SPLIT_MS = 450;
+// Pause-split chunking during recording so only the last short tail chunk remains at Stop
+const CHUNK_MIN_SPEECH_MS = 2_200; // Wait at least 2.2s before splitting on pause
+const CHUNK_PAUSE_SPLIT_MS = 420; // Natural pause threshold to stream completed chunk in background
+const CHUNK_SOFT_MAX_MS = 8_500; // Soft cap: split on any brief >= 180ms dip
+const CHUNK_MICRO_PAUSE_MS = 180;
+const CHUNK_HARD_MAX_MS = 12_000; // Hard cap: split every 12s even during continuous speech
+const LONG_SEGMENT_SOFT_BYTES = 2_800_000;
 const VAD_POLL_MS = 45;
 const FETCH_TIMEOUT_MS = 28_000;
 const MAX_RECORDING_MS = 600_000; // 10-minute safety cap (>= 5 min required)
@@ -222,6 +225,10 @@ export class VoiceSessionManager {
   // Held audio segments in memory until text is inserted (enables Retry without re-speaking)
   private heldSegments: HeldAudioSegment[] = [];
   private completedSegmentTexts = new Map<number, string>();
+  private backgroundChunkPromises = new Map<number, Promise<void>>();
+  private chunkMetaBySeq = new Map<number, { provider: string; detectedLanguage: string }>();
+  private cachedAuthToken: string = "";
+  private cachedGuestId: string = "";
   private nextSeq = 0;
   private activeAbortControllers = new Set<AbortController>();
   private lastErrorKind: VoiceErrorKind | null = null;
@@ -302,6 +309,8 @@ export class VoiceSessionManager {
   public discardHeldAudio(): void {
     this.heldSegments = [];
     this.completedSegmentTexts.clear();
+    this.backgroundChunkPromises.clear();
+    this.chunkMetaBySeq.clear();
     this.lastErrorKind = null;
     this.lastErrorMessage = null;
     if (this.state === "ERROR") {
@@ -353,6 +362,16 @@ export class VoiceSessionManager {
 
     this.setState("STARTING");
 
+    // Pre-warm TLS/serverless connection and resolve auth token while mic opens
+    const endpoint = resolveApiUrl("/api/transcribe");
+    if (typeof fetch === "function" && (!isNativePlatform() || /^https?:\/\//i.test(endpoint))) {
+      void fetch(endpoint, { method: "OPTIONS", keepalive: true }).catch(() => {});
+    }
+    this.cachedGuestId = getGuestId();
+    void getAccessToken().then((tok) => {
+      if (this.epoch === boundEpoch) this.cachedAuthToken = tok;
+    });
+
     try {
       const allowNoiseSuppression =
         typeof options?.noiseSuppression === "boolean"
@@ -364,6 +383,7 @@ export class VoiceSessionManager {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
+          sampleRate: 16000,
           echoCancellation: true,
           noiseSuppression: allowNoiseSuppression,
           autoGainControl: true,
@@ -432,18 +452,21 @@ export class VoiceSessionManager {
       return null;
     }
 
+    const tStop = performance.now();
     const boundEpoch = this.epoch;
     this.isStopping = true;
     this.detachInterruptionListeners();
 
-    // Capture a short 300ms tail before stopping MediaRecorder so final consonant is preserved
+    // Capture a short 130ms tail before stopping MediaRecorder so final consonant is preserved
     await sleep(STOP_TAIL_MS);
     if (this.epoch !== boundEpoch) {
       this.isStopping = false;
       return null;
     }
+    const tTailDone = performance.now();
 
     await this.stopAndCaptureActiveRecorder(boundEpoch);
+    const tRecorderStopped = performance.now();
     // Release mic & AudioContext immediately after final chunk is captured
     this.releaseHardwareResources();
 
@@ -462,7 +485,11 @@ export class VoiceSessionManager {
     }
 
     this.setState("TRANSCRIBING");
-    const result = await this.transcribeHeldSegments(boundEpoch);
+    const result = await this.transcribeHeldSegments(boundEpoch, {
+      tStop,
+      tailMs: Math.round(tTailDone - tStop),
+      recorderStopMs: Math.round(tRecorderStopped - tTailDone),
+    });
     this.isStopping = false;
     return result;
   }
@@ -549,7 +576,7 @@ export class VoiceSessionManager {
       void this.stop();
       return;
     }
-    if (now - this.segmentStartMs >= LONG_SEGMENT_HARD_MS || this.activeBytes >= LONG_SEGMENT_SOFT_BYTES) {
+    if (now - this.segmentStartMs >= CHUNK_HARD_MAX_MS || this.activeBytes >= LONG_SEGMENT_SOFT_BYTES) {
       this.rotateSegmentRecorder(boundEpoch);
     }
   }
@@ -588,10 +615,12 @@ export class VoiceSessionManager {
     const segElapsed = now - this.segmentStartMs;
     const silenceMs = this.segmentLastSpeechMs > 0 ? now - this.segmentLastSpeechMs : segElapsed;
 
-    // Only split long recordings (>= 3.5 min) at a natural pause or near 4 MB / 4 min cap
-    if (this.activeBytes >= LONG_SEGMENT_SOFT_BYTES || segElapsed >= LONG_SEGMENT_HARD_MS) {
+    // Split chunks at natural pauses during recording so earlier chunks transcribe before Stop
+    if (this.activeBytes >= LONG_SEGMENT_SOFT_BYTES || segElapsed >= CHUNK_HARD_MAX_MS) {
       this.rotateSegmentRecorder(boundEpoch);
-    } else if (segElapsed >= LONG_SEGMENT_SOFT_MS && silenceMs >= NATURAL_PAUSE_FOR_SPLIT_MS) {
+    } else if (segElapsed >= CHUNK_SOFT_MAX_MS && this.segmentHasSpeech && silenceMs >= CHUNK_MICRO_PAUSE_MS) {
+      this.rotateSegmentRecorder(boundEpoch);
+    } else if (segElapsed >= CHUNK_MIN_SPEECH_MS && this.segmentHasSpeech && silenceMs >= CHUNK_PAUSE_SPLIT_MS) {
       this.rotateSegmentRecorder(boundEpoch);
     }
   }
@@ -633,8 +662,8 @@ export class VoiceSessionManager {
     };
 
     try {
-      // 250ms timeslice ensures chunks stream reliably across Android WebView MediaRecorder
-      rec.start(250);
+      // 100ms timeslice ensures chunks flush promptly on pause split & stop
+      rec.start(100);
       return rec.state === "recording";
     } catch {
       return false;
@@ -662,14 +691,18 @@ export class VoiceSessionManager {
       if (this.epoch !== boundEpoch) return;
       const blob = new Blob(capturedChunks, { type: mimeInfo.mimeType });
       if (blob.size >= MIN_AUDIO_BLOB_BYTES && capturedHasSpeech) {
-        this.heldSegments.push({
+        const seg: HeldAudioSegment = {
           seq,
           blob,
           mimeType: mimeInfo.mimeType,
           ext: mimeInfo.ext,
           durationSec: Math.max(0.5, (Date.now() - capturedStartMs) / 1000),
           hasSpeech: capturedHasSpeech,
-        });
+        };
+        this.heldSegments.push(seg);
+        // Immediately upload and transcribe completed pause chunk while user keeps speaking
+        const bgPromise = this.uploadSegment(seg, boundEpoch, true).then(() => {});
+        this.backgroundChunkPromises.set(seq, bgPromise);
       }
     };
 
@@ -740,109 +773,217 @@ export class VoiceSessionManager {
     });
   }
 
-  private async transcribeHeldSegments(boundEpoch: number): Promise<VoiceTranscriptionMeta | null> {
+  private async uploadSegment(
+    seg: HeldAudioSegment,
+    boundEpoch: number,
+    isBackground: boolean
+  ): Promise<{
+    ok: boolean;
+    errorKind?: VoiceErrorKind;
+    errorMsg?: string;
+    uploadStartAt: number;
+    uploadEndAt: number;
+    apiResponseAt: number;
+  }> {
+    const uploadStartAt = performance.now();
+    const endpoint = resolveApiUrl("/api/transcribe");
+    if (isNativePlatform() && !/^https?:\/\//i.test(endpoint)) {
+      return {
+        ok: false,
+        errorKind: "server",
+        uploadStartAt,
+        uploadEndAt: uploadStartAt,
+        apiResponseAt: uploadStartAt,
+      };
+    }
+
+    if (seg.blob.size > MAX_UPLOAD_BYTES) {
+      return {
+        ok: false,
+        errorKind: "too_large",
+        uploadStartAt,
+        uploadEndAt: uploadStartAt,
+        apiResponseAt: uploadStartAt,
+      };
+    }
+
+    const token = this.cachedAuthToken || (await getAccessToken());
+    const guestId = this.cachedGuestId || getGuestId();
+    const controller = new AbortController();
+    this.activeAbortControllers.add(controller);
+    const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", seg.blob, `recording_${seg.seq}.${seg.ext}`);
+      formData.append("mode", this.languageMode);
+      formData.append("durationSec", seg.durationSec.toFixed(1));
+      formData.append("hasSpeech", seg.hasSpeech ? "1" : "0");
+
+      const prevText = this.completedSegmentTexts.get(seg.seq - 1);
+      if (prevText) {
+        formData.append("prompt", prevText.slice(-160));
+      }
+
+      const headers: Record<string, string> = {
+        "x-guest-id": guestId,
+        "x-app-lang": this.uiLang || "en",
+      };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const uploadEndAt = performance.now();
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: formData,
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      this.activeAbortControllers.delete(controller);
+
+      const apiResponseAt = performance.now();
+      if (this.epoch !== boundEpoch) {
+        return { ok: false, uploadStartAt, uploadEndAt, apiResponseAt };
+      }
+
+      const payload = (await res.json().catch(() => ({}))) as {
+        text?: string;
+        detectedLanguage?: string;
+        provider?: string;
+        error?: string;
+        dailyLimitReached?: boolean;
+      };
+
+      if (!res.ok) {
+        const errorKind: VoiceErrorKind =
+          res.status === 413
+            ? "too_large"
+            : res.status === 429 && payload.dailyLimitReached
+            ? "daily_limit"
+            : res.status === 429
+            ? "rate_limit"
+            : res.status === 504
+            ? "timeout"
+            : "server";
+        return { ok: false, errorKind, errorMsg: payload.error, uploadStartAt, uploadEndAt, apiResponseAt };
+      }
+
+      const segText = typeof payload.text === "string" ? payload.text.normalize("NFC").trim() : "";
+      this.completedSegmentTexts.set(seg.seq, segText);
+      this.chunkMetaBySeq.set(seg.seq, {
+        provider: payload.provider || "gemini",
+        detectedLanguage: payload.detectedLanguage || this.languageMode,
+      });
+
+      if (typeof console !== "undefined" && isBackground) {
+        console.info(
+          "[VoiceTimingChunk]",
+          JSON.stringify({
+            seq: seg.seq,
+            bytes: seg.blob.size,
+            durationSec: Number(seg.durationSec.toFixed(1)),
+            apiMs: Math.round(apiResponseAt - uploadStartAt),
+            provider: payload.provider,
+          })
+        );
+      }
+
+      return { ok: true, uploadStartAt, uploadEndAt, apiResponseAt };
+    } catch (err: unknown) {
+      clearTimeout(timeoutId);
+      this.activeAbortControllers.delete(controller);
+      const now = performance.now();
+      const errorKind: VoiceErrorKind =
+        typeof navigator !== "undefined" && navigator.onLine === false
+          ? "offline"
+          : err instanceof Error && err.name === "AbortError"
+          ? "timeout"
+          : "server";
+      return { ok: false, errorKind, uploadStartAt, uploadEndAt: now, apiResponseAt: now };
+    }
+  }
+
+  private async transcribeHeldSegments(
+    boundEpoch: number,
+    stopStages?: { tStop: number; tailMs: number; recorderStopMs: number }
+  ): Promise<VoiceTranscriptionMeta | null> {
     const endpoint = resolveApiUrl("/api/transcribe");
     if (isNativePlatform() && !/^https?:\/\//i.test(endpoint)) {
       this.emitError("server");
       return null;
     }
 
-    const token = await getAccessToken();
-    const guestId = getGuestId();
     const orderedSegments = [...this.heldSegments].sort((a, b) => a.seq - b.seq);
+    const preStartedCount = this.backgroundChunkPromises.size;
 
-    let lastProvider = "gemini";
-    let lastDetectedLang: string = this.languageMode;
+    // 1. Kick off uploads for any pending segments not already uploaded in background
+    let lastUploadTiming: {
+      uploadStartAt: number;
+      uploadEndAt: number;
+      apiResponseAt: number;
+    } | null = null;
+    let firstFailure: { kind: VoiceErrorKind; msg?: string } | null = null;
 
+    const tasks: Promise<void>[] = [];
     for (const seg of orderedSegments) {
       if (this.epoch !== boundEpoch) return null;
+      if (this.completedSegmentTexts.has(seg.seq)) continue;
 
-      if (this.completedSegmentTexts.has(seg.seq)) {
+      const existingBg = this.backgroundChunkPromises.get(seg.seq);
+      if (existingBg) {
+        tasks.push(existingBg);
         continue;
       }
 
-      if (seg.blob.size > MAX_UPLOAD_BYTES) {
-        this.emitError("too_large");
-        return null;
+      // Skip trailing pure-silence tail if prior segments already captured speech
+      if (!seg.hasSpeech && orderedSegments.some((other) => other.seq !== seg.seq && other.hasSpeech)) {
+        this.completedSegmentTexts.set(seg.seq, "");
+        continue;
       }
 
-      const controller = new AbortController();
-      this.activeAbortControllers.add(controller);
-      const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-
-      try {
-        const formData = new FormData();
-        formData.append("file", seg.blob, `recording_${seg.seq}.${seg.ext}`);
-        formData.append("mode", this.languageMode);
-        formData.append("durationSec", seg.durationSec.toFixed(1));
-        formData.append("hasSpeech", seg.hasSpeech ? "1" : "0");
-
-        const headers: Record<string, string> = {
-          "x-guest-id": guestId,
-          "x-app-lang": this.uiLang || "en",
-        };
-        if (token) {
-          headers["Authorization"] = `Bearer ${token}`;
-        }
-
-        const res = await fetch(endpoint, {
-          method: "POST",
-          headers,
-          body: formData,
-          signal: controller.signal,
-        });
-
-        clearTimeout(timeoutId);
-        this.activeAbortControllers.delete(controller);
-
-        if (this.epoch !== boundEpoch) return null;
-
-        const payload = (await res.json().catch(() => ({}))) as {
-          text?: string;
-          detectedLanguage?: string;
-          provider?: string;
-          error?: string;
-          code?: string;
-          dailyLimitReached?: boolean;
-        };
-
-        if (!res.ok) {
-          if (res.status === 413) {
-            this.emitError("too_large", payload.error);
-          } else if (res.status === 429 && payload.dailyLimitReached) {
-            this.emitError("daily_limit", payload.error);
-          } else if (res.status === 429) {
-            this.emitError("rate_limit", payload.error);
-          } else if (res.status === 504) {
-            this.emitError("timeout", payload.error);
-          } else {
-            this.emitError("server", payload.error);
+      tasks.push(
+        this.uploadSegment(seg, boundEpoch, false).then((res) => {
+          lastUploadTiming = {
+            uploadStartAt: res.uploadStartAt,
+            uploadEndAt: res.uploadEndAt,
+            apiResponseAt: res.apiResponseAt,
+          };
+          if (!res.ok && !firstFailure && res.errorKind) {
+            firstFailure = { kind: res.errorKind, msg: res.errorMsg };
           }
+        })
+      );
+    }
+
+    await Promise.all(tasks);
+    if (this.epoch !== boundEpoch) return null;
+
+    // Re-check any background chunk that finished without text in completedSegmentTexts
+    for (const seg of orderedSegments) {
+      if (!this.completedSegmentTexts.has(seg.seq)) {
+        const res = await this.uploadSegment(seg, boundEpoch, false);
+        lastUploadTiming = {
+          uploadStartAt: res.uploadStartAt,
+          uploadEndAt: res.uploadEndAt,
+          apiResponseAt: res.apiResponseAt,
+        };
+        if (!res.ok) {
+          this.emitError(res.errorKind || "server", res.errorMsg);
           return null;
         }
-
-        const segText = typeof payload.text === "string" ? payload.text.normalize("NFC").trim() : "";
-        this.completedSegmentTexts.set(seg.seq, segText);
-        if (payload.provider) lastProvider = payload.provider;
-        if (payload.detectedLanguage) lastDetectedLang = payload.detectedLanguage;
-      } catch (err: unknown) {
-        clearTimeout(timeoutId);
-        this.activeAbortControllers.delete(controller);
-        if (this.epoch !== boundEpoch) return null;
-
-        if (typeof navigator !== "undefined" && navigator.onLine === false) {
-          this.emitError("offline");
-        } else if (err instanceof Error && err.name === "AbortError") {
-          this.emitError("timeout");
-        } else {
-          this.emitError("server");
-        }
-        return null;
       }
     }
 
-    if (this.epoch !== boundEpoch) return null;
+    if (firstFailure) {
+      const fail = firstFailure as { kind: VoiceErrorKind; msg?: string };
+      this.emitError(fail.kind, fail.msg);
+      return null;
+    }
 
+    const tPostStart = performance.now();
     const combinedText = orderedSegments
       .map((s) => this.completedSegmentTexts.get(s.seq) || "")
       .filter(Boolean)
@@ -851,16 +992,43 @@ export class VoiceSessionManager {
       .trim()
       .normalize("NFC");
 
+    const lastMeta = this.chunkMetaBySeq.get(orderedSegments[orderedSegments.length - 1]?.seq ?? -1);
     const result: VoiceTranscriptionMeta = {
       text: combinedText,
-      detectedLanguage: lastDetectedLang,
-      provider: lastProvider,
+      detectedLanguage: lastMeta?.detectedLanguage || this.languageMode,
+      provider: lastMeta?.provider || "gemini",
     };
 
     // Clear held audio immediately once transcription succeeds for insertion
     this.discardHeldAudio();
     this.setState("IDLE");
     this.callbacks.onTranscriptReady?.(result);
+    const tTextShown = performance.now();
+
+    if (typeof console !== "undefined") {
+      const timingPayload = {
+        chunksTotal: orderedSegments.length,
+        chunksPreTranscribed: preStartedCount,
+        provider: result.provider,
+        detectedLanguage: result.detectedLanguage,
+        tailMs: stopStages?.tailMs ?? 0,
+        recorderStopMs: stopStages?.recorderStopMs ?? 0,
+        uploadStartOffsetMs:
+          stopStages && lastUploadTiming
+            ? Math.round(lastUploadTiming.uploadStartAt - stopStages.tStop)
+            : 0,
+        uploadPrepMs: lastUploadTiming
+          ? Math.round(lastUploadTiming.uploadEndAt - lastUploadTiming.uploadStartAt)
+          : 0,
+        speechApiResponseMs: lastUploadTiming
+          ? Math.round(lastUploadTiming.apiResponseAt - lastUploadTiming.uploadEndAt)
+          : 0,
+        postProcessingMs: Math.round(tTextShown - tPostStart),
+        totalAfterStopMs: stopStages ? Math.round(tTextShown - stopStages.tStop) : 0,
+      };
+      console.info("[VoiceTiming]", JSON.stringify(timingPayload));
+    }
+
     return result;
   }
 

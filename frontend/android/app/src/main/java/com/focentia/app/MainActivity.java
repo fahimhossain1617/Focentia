@@ -45,9 +45,22 @@ public class MainActivity extends BridgeActivity {
                 Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
+                int topPx = bars.top;
+                if (topPx <= 0) {
+                    Insets ignoring = insets.getInsetsIgnoringVisibility(
+                        WindowInsetsCompat.Type.statusBars() | WindowInsetsCompat.Type.displayCutout()
+                    );
+                    topPx = ignoring.top;
+                }
+                if (topPx <= 0 && !getWindow().getDecorView().getFitsSystemWindows()) {
+                    int resId = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                    if (resId > 0) {
+                        topPx = getResources().getDimensionPixelSize(resId);
+                    }
+                }
                 float density = getResources().getDisplayMetrics().density;
                 if (density <= 0f) density = 1f;
-                int topDp = Math.round(bars.top / density);
+                int topDp = Math.round(topPx / density);
                 int bottomDp = Math.round(bars.bottom / density);
                 String js = "try{var r=document.documentElement.style;" +
                     "r.setProperty('--ff-safe-top','" + topDp + "px');" +
@@ -57,6 +70,14 @@ public class MainActivity extends BridgeActivity {
                 return insets;
             });
             ViewCompat.requestApplyInsets(webView);
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            ViewCompat.requestApplyInsets(this.bridge.getWebView());
         }
     }
 

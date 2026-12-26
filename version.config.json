@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.44",
-  "versionCode": 10144,
-  "minNativeVersion": "1.1.44",
+  "versionName": "1.1.45",
+  "versionCode": 10145,
+  "minNativeVersion": "1.1.45",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Strict multi-user and guest data isolation across local storage, Android native stores, sync, and API routes"
+    "Glory AI fixes: mobile header/orb/keyboard layout, faster voice STT, calm animations, Markdown streaming & copy, verified notes/buttons, planner deduplication, dominant language"
   ]
 }

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
 
 export type VoiceMode = 'auto' | 'bn' | 'en';
@@ -78,6 +78,7 @@ const HALLUCINATION_PATTERNS = [
 
 const rateStore = new Map<string, number[]>();
 const dailyUsageMemory = new Map<string, { seconds: number; expiresAt: number }>();
+const verifiedTokenUidCache = new Map<string, { uid: string; expiresAt: number }>();
 
 const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -192,10 +193,23 @@ async function resolveRequesterIdentity(params: {
   const token = authHeader.replace(/^Bearer\s+/i, '').trim();
 
   if (token && token !== 'guest' && token.length > 20) {
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex').slice(0, 24);
+    const cached = verifiedTokenUidCache.get(tokenHash);
+    if (cached && cached.expiresAt > Date.now()) {
+      return {
+        rateKey: `voice:uid:${cached.uid}`,
+        dailyKey: `uid:${cached.uid}`,
+        isGuest: false,
+      };
+    }
     if (supabaseClient) {
       try {
         const { data, error } = await supabaseClient.auth.getUser(token);
         if (!error && data?.user?.id) {
+          verifiedTokenUidCache.set(tokenHash, {
+            uid: data.user.id,
+            expiresAt: Date.now() + 60_000,
+          });
           return {
             rateKey: `voice:uid:${data.user.id}`,
             dailyKey: `uid:${data.user.id}`,
@@ -206,10 +220,10 @@ async function resolveRequesterIdentity(params: {
         /* fallback */
       }
     }
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+    const shortHash = tokenHash.slice(0, 16);
     return {
-      rateKey: `voice:tok:${tokenHash}`,
-      dailyKey: `tok:${tokenHash}`,
+      rateKey: `voice:tok:${shortHash}`,
+      dailyKey: `tok:${shortHash}`,
       isGuest: false,
     };
   }
@@ -413,14 +427,76 @@ async function callGeminiTranscribe(params: {
   audioBase64: string;
   mimeType: string;
   mode: VoiceMode;
+  hasSpeech?: boolean;
   apiKey: string;
 }): Promise<{ text: string; detectedLanguage: string }> {
+  const geminiMime = normalizeMimeForGemini(params.mimeType);
+  const aiFast = new GoogleGenAI({ apiKey: params.apiKey });
+
+  const langRule =
+    params.mode === 'bn'
+      ? 'Primary language: Bangladeshi Bengali (বাংলা লিপি). Keep English technical words in English.'
+      : params.mode === 'en'
+      ? 'Primary language: English.'
+      : 'Detect spoken language automatically: use Bangladeshi Bengali script (বাংলা লিপি) for Bengali/Banglish speech (keeping English technical/brand terms in English), or English for English speech.';
+
+  const fastPrompt = [
+    'Listen carefully to the audio and transcribe ONLY clearly spoken words verbatim.',
+    langRule,
+    'Add natural punctuation (।, ?, ., ,) and end questions with ?.',
+    'App terms (only if clearly spoken): Focentia, Glory, Pomodoro.',
+    'If the audio is silent, quiet, noise-only, or has no clear human speech, output ONLY: [SILENCE]. Do NOT guess or invent words.',
+    'Output ONLY the spoken transcript or [SILENCE].',
+  ].join(' ');
+
+  try {
+    const fastResp = await Promise.race([
+      aiFast.models.generateContent({
+        model: 'gemini-3.5-flash-lite',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { inlineData: { data: params.audioBase64, mimeType: geminiMime } },
+              { text: fastPrompt },
+            ],
+          },
+        ],
+        config: {
+          temperature: 0,
+          thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+        } as Record<string, unknown>,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new ProviderError('Gemini timeout', 504, 'TIMEOUT')), UPSTREAM_TIMEOUT_MS)
+      ),
+    ]);
+
+    const rawFast = (fastResp.text || '').replace(/^["'\u201C]+|["'\u201D]+$/g, '').trim().normalize('NFC');
+    const isSilenceMarker =
+      /^\[?\s*silence\s*\]?\.?$/i.test(rawFast) ||
+      HALLUCINATION_PATTERNS.some((re) => re.test(rawFast)) ||
+      (!params.hasSpeech && /^[\s.,!?"'()[\]]*(?:silence|focentia|glory|pomodoro|thank\s*you|thanks|you|music|applause)[\s.,!?"'()[\]]*$/i.test(rawFast));
+    const fastText = isSilenceMarker ? '' : rawFast;
+    if (fastText || !params.hasSpeech) {
+      const resolvedLang = detectScriptLanguage(
+        fastText,
+        params.mode === 'auto' ? 'auto' : params.mode
+      );
+      return { text: fastText, detectedLanguage: resolvedLang };
+    }
+  } catch (fastErr: unknown) {
+    const status = (fastErr as { status?: number })?.status || (fastErr instanceof ProviderError ? fastErr.status : 500);
+    if (status === 429) {
+      throw new ProviderError('Gemini quota exceeded', 429, 'GEMINI_QUOTA');
+    }
+  }
+
   const ai = new GoogleGenAI({
     apiKey: params.apiKey,
     httpOptions: { apiVersion: 'v1beta' },
   });
 
-  const geminiMime = normalizeMimeForGemini(params.mimeType);
   const languageCodes =
     params.mode === 'bn' ? ['bn-BD'] : params.mode === 'en' ? ['en-US'] : undefined;
 
@@ -553,14 +629,18 @@ async function callGroqTranscribe(params: {
 }> {
   let lastErr: unknown = null;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const groqForm = new FormData();
-      const uploadBlob = new Blob([params.audioBytes as BlobPart], { type: params.mimeType });
-      groqForm.append('file', uploadBlob, params.fileName);
-      groqForm.append('model', 'whisper-large-v3');
-      groqForm.append('temperature', '0');
-      groqForm.append('response_format', 'verbose_json');
+  const groqModels =
+    params.mode === 'en' ? ['whisper-large-v3-turbo', 'whisper-large-v3'] : ['whisper-large-v3'];
+
+  for (const groqModel of groqModels) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const groqForm = new FormData();
+        const uploadBlob = new Blob([params.audioBytes as BlobPart], { type: params.mimeType });
+        groqForm.append('file', uploadBlob, params.fileName);
+        groqForm.append('model', groqModel);
+        groqForm.append('temperature', '0');
+        groqForm.append('response_format', 'verbose_json');
 
       if (params.mode === 'en') {
         groqForm.append('language', 'en');
@@ -590,8 +670,12 @@ async function callGroqTranscribe(params: {
 
       if (!groqRes.ok) {
         const statusOut = groqRes.status >= 400 && groqRes.status < 500 ? groqRes.status : 502;
+        if (groqRes.status === 404 && groqModels.length > 1) {
+          lastErr = new ProviderError('Groq model unavailable', 404, 'GROQ_MODEL_UNAVAILABLE');
+          break;
+        }
         if (groqRes.status >= 500 && attempt === 0) {
-          await new Promise((r) => setTimeout(r, 400));
+          await new Promise((r) => setTimeout(r, 300));
           continue;
         }
         throw new ProviderError('Groq transcription failed', statusOut, 'GROQ_ERROR');
@@ -652,14 +736,16 @@ async function callGroqTranscribe(params: {
       const isTimeout =
         err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
       if (attempt === 0 && !isTimeout) {
-        await new Promise((r) => setTimeout(r, 400));
+        await new Promise((r) => setTimeout(r, 300));
         continue;
       }
-      throw new ProviderError(
+      lastErr = new ProviderError(
         'Groq transcription failed',
         isTimeout ? 504 : 502,
         isTimeout ? 'GROQ_TIMEOUT' : 'GROQ_ERROR'
       );
+      break;
+    }
     }
   }
 
@@ -761,6 +847,19 @@ export async function handleUnifiedTranscription(
   }
 
   const durationSec = estimateAudioDurationSec(input.audioBytes.byteLength, input.durationSec);
+  let isZeroEnergyWav = false;
+  if (/audio\/wav|wave/i.test(input.mimeType) && input.audioBytes.byteLength > 44) {
+    let maxSampleAbs = 0;
+    const view = new DataView(input.audioBytes.buffer, input.audioBytes.byteOffset, input.audioBytes.byteLength);
+    for (let offset = 44; offset + 1 < input.audioBytes.byteLength; offset += 2) {
+      const sample = Math.abs(view.getInt16(offset, true));
+      if (sample > maxSampleAbs) maxSampleAbs = sample;
+      if (maxSampleAbs > 12) break;
+    }
+    if (maxSampleAbs <= 12) {
+      isZeroEnergyWav = true;
+    }
+  }
   const audioBase64 = Buffer.from(input.audioBytes).toString('base64');
   const fileName = inferAudioFilename(input.mimeType, input.originalName);
 
@@ -771,13 +870,16 @@ export async function handleUnifiedTranscription(
   let errorCode: string | undefined;
 
   try {
-    if (input.mode === 'auto' || input.mode === 'bn') {
+    if (isZeroEnergyWav) {
+      finalText = '';
+    } else if (input.mode === 'auto' || input.mode === 'bn') {
       if (geminiKey) {
         try {
           const gemRes = await callGeminiTranscribe({
             audioBase64,
             mimeType: input.mimeType,
             mode: input.mode,
+            hasSpeech: input.hasSpeech,
             apiKey: geminiKey,
           });
           finalProvider = 'gemini';
@@ -854,6 +956,7 @@ export async function handleUnifiedTranscription(
             audioBase64,
             mimeType: input.mimeType,
             mode: 'en',
+            hasSpeech: input.hasSpeech,
             apiKey: geminiKey,
           });
           finalProvider = 'gemini';
@@ -865,6 +968,7 @@ export async function handleUnifiedTranscription(
           audioBase64,
           mimeType: input.mimeType,
           mode: 'en',
+          hasSpeech: input.hasSpeech,
           apiKey: geminiKey,
         });
         finalProvider = 'gemini';
@@ -873,11 +977,11 @@ export async function handleUnifiedTranscription(
       }
     }
 
-    if (finalText && geminiKey) {
-      finalText = await applyGeminiPunctuationPass(finalText, input.mode, geminiKey);
-    } else if (finalText) {
+    const postStartMs = Date.now();
+    if (finalText) {
       finalText = cleanBasicPunctuationSpacing(finalText);
     }
+    const postProcessMs = Date.now() - postStartMs;
 
     void addDailyUsedSeconds(identity.dailyKey, durationSec);
 
@@ -889,6 +993,7 @@ export async function handleUnifiedTranscription(
         mode: input.mode,
         durationSec,
         latencyMs,
+        postProcessMs,
         success: true,
         fallbackUsed,
         ...(errorCode ? { fallbackReason: errorCode } : {}),

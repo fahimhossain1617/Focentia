@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { 
   CheckCircle2, 
   Clock, 
@@ -12,9 +12,19 @@ import {
   Compass, 
   Check, 
   X, 
-  AlertTriangle
+  AlertTriangle,
+  Timer,
+  Files,
+  BookOpenText,
+  Shield,
+  Settings,
+  Home,
+  RefreshCw,
+  ArrowUpRight,
 } from "lucide-react";
 import Spinner from "@/components/ui/Spinner";
+import { MindSpaceIcon } from "../icons/MindSpaceIcon";
+import { PdfNavIcon } from "../icons/PdfNavIcon";
 import type { ActionRequest, ActionItem } from "@/types/aiAgent";
 
 interface AIActionCardProps {
@@ -56,13 +66,14 @@ export const AIActionCard = React.memo(function AIActionCard({
   onCancel,
   onNavigate,
 }: AIActionCardProps) {
-  // For multi-action planning
+  // For multi-action planning (skip alreadyAdded items by default so user never creates duplicates)
   const [selectedIds, setSelectedIds] = useState<string[]>(() => {
     if (action.items && action.items.length > 0) {
-      return action.items.map((i) => i.id);
+      return action.items.filter((i) => !i.alreadyAdded).map((i) => i.id);
     }
     return [];
   });
+  const submitGuardRef = useRef(false);
 
   // Track optional start and end times per item (never invent defaults)
   const [itemTimes, setItemTimes] = useState<Record<string, { start?: string; end?: string }>>(() => {
@@ -105,9 +116,11 @@ export const AIActionCard = React.memo(function AIActionCard({
   const getActionIcon = () => {
     switch (action.type) {
       case "create_focus_session":
+      case "open_focus":
         return <Target className="w-4 h-4 text-[var(--secondary-ink)]" />;
       case "open_timer":
-        return <Clock className="w-4 h-4 text-[var(--secondary-ink)]" />;
+        return <Timer className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_planner":
       case "create_task":
       case "create_tasks":
       case "update_task":
@@ -115,21 +128,41 @@ export const AIActionCard = React.memo(function AIActionCard({
       case "delete_task":
       case "copy_tasks_to_date":
         return <Calendar className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_notes":
+      case "open_tasks":
+      case "open_note":
       case "create_note":
       case "create_notes_tree":
       case "delete_note":
-        return <FileText className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "retry_save_note":
+        return <Files className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_pdf":
+        return <PdfNavIcon className="w-4 h-4 text-[var(--secondary-ink)]" active />;
+      case "open_diary":
       case "create_diary_entry":
       case "create_diary_topic":
       case "delete_diary_entry":
-        return <BookOpen className="w-4 h-4 text-[var(--secondary-ink)]" />;
+        return <BookOpenText className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_mind":
+      case "open_problem_solver":
+      case "open_idea_space":
       case "create_problem_solver":
       case "create_idea":
       case "create_free_write":
-        return <Lightbulb className="w-4 h-4 text-[var(--secondary-ink)]" />;
+        return <MindSpaceIcon className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_timelog":
+      case "open_learning":
+      case "open_skill_builder":
       case "create_skill_roadmap":
       case "log_activity":
         return <Clock className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_blocker":
+        return <Shield className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_settings":
+        return <Settings className="w-4 h-4 text-[var(--secondary-ink)]" />;
+      case "open_dashboard":
+      case "open_today":
+        return <Home className="w-4 h-4 text-[var(--secondary-ink)]" />;
       default:
         return <Compass className="w-4 h-4 text-[var(--secondary-ink)]" />;
     }
@@ -178,10 +211,22 @@ export const AIActionCard = React.memo(function AIActionCard({
     if (action.type === "open_notes" || action.type === "open_tasks") {
       return isBn ? "নোটস খুলুন" : "Open Notes";
     }
+    if (action.type === "open_note") {
+      return isBn ? "নোট খুলুন" : "Open Note";
+    }
+    if (action.type === "open_pdf") {
+      return isBn ? "PDF রিডার খুলুন" : "Open PDF Reader";
+    }
+    if (action.type === "open_blocker") {
+      return isBn ? "ব্লকার খুলুন" : "Open Blocker";
+    }
+    if (action.type === "retry_save_note") {
+      return isBn ? "আবার চেষ্টা করুন" : "Retry";
+    }
     if (action.type === "open_mind" || action.type === "open_problem_solver" || action.type === "open_idea_space") {
       return isBn ? "মাইন্ড স্পেস খুলুন" : "Open Mind Space";
     }
-    if (action.type === "open_learning" || action.type === "open_skill_builder") {
+    if (action.type === "open_learning" || action.type === "open_timelog" || action.type === "open_skill_builder") {
       return isBn ? "টাইম লগ খুলুন" : "Open Time Log";
     }
     if (action.type === "open_dashboard" || action.type === "open_today") {
@@ -221,6 +266,57 @@ export const AIActionCard = React.memo(function AIActionCard({
   const isCancelled = action.status === "cancelled";
   const isFailed = action.status === "failed";
   const isPending = action.status === "pending" || action.status === "ready" || action.status === "confirmed" || !action.status;
+
+  if (!isPending && submitGuardRef.current) {
+    submitGuardRef.current = false;
+  }
+
+  // Compact tappable chip mode for `show_action_button` / feature shortcuts
+  if (action.isCompactChip && action.type.startsWith("open_")) {
+    return (
+      <button
+        type="button"
+        onClick={() => onConfirm(action.id)}
+        className="mt-1.5 inline-flex items-center gap-2 px-3.5 py-2 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] text-xs font-semibold transition-all shadow-xs w-fit max-w-full cursor-pointer"
+        aria-label={action.title}
+      >
+        {getActionIcon()}
+        <span className="truncate">{action.title}</span>
+        <ArrowUpRight className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
+      </button>
+    );
+  }
+
+  // Compact verified Saved Item Card (`open_note` after verified Dexie save)
+  if (action.type === "open_note" && isCompleted) {
+    return (
+      <div
+        className="mt-2 rounded-xl px-3.5 py-2.5 border border-[var(--border)] bg-card/90 shadow-xs max-w-md w-full flex items-center justify-between gap-3"
+        role="region"
+        aria-label={action.title}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[var(--secondary-soft)] flex items-center justify-center shrink-0">
+            <Files className="w-4 h-4 text-[var(--secondary-ink)]" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-foreground truncate">{action.title}</div>
+            <div className="text-[11px] text-muted-foreground truncate">
+              {action.locationLabel || (isBn ? "নোটস ও ফাইলস" : "Notes & Files")}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onConfirm(action.id)}
+          className="px-3 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer"
+        >
+          <span>{isBn ? "খুলুন" : "Open"}</span>
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -389,7 +485,14 @@ export const AIActionCard = React.memo(function AIActionCard({
                       className="rounded border-border text-primary w-3.5 h-3.5 shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="truncate font-medium leading-snug">{item.title}</div>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="truncate font-medium leading-snug">{item.title}</span>
+                        {item.alreadyAdded && (
+                          <span className="shrink-0 text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/50">
+                            {isBn ? "আগেই যোগ করা আছে" : "Already added"}
+                          </span>
+                        )}
+                      </div>
                       {item.subtitle && (
                         <div className="text-[10px] text-muted-foreground truncate leading-tight">{item.subtitle}</div>
                       )}
@@ -593,16 +696,21 @@ export const AIActionCard = React.memo(function AIActionCard({
         </div>
       )}
 
-      {/* STATUS = FAILED */}
+      {/* STATUS = FAILED (including retry_save_note) */}
       {isFailed && (
-        <div className="pt-1.5 flex items-center justify-between text-xs text-[var(--danger)]">
-          <span>{action.resultMessage || (isBn ? "সম্পন্ন করা যায়নি" : "Failed to execute")}</span>
+        <div className="pt-1.5 flex items-center justify-between gap-2 text-xs text-[var(--danger)] border-t border-[var(--danger)]/20">
+          <span className="min-w-0 truncate">{action.resultMessage || (isBn ? "সেভ করা যায়নি" : "Save failed")}</span>
           <button
             type="button"
-            onClick={() => onConfirm(action.id, selectedIds)}
-            className="text-[11px] underline font-medium hover:opacity-80"
+            onClick={() => {
+              if (submitGuardRef.current) return;
+              submitGuardRef.current = true;
+              onConfirm(action.id, selectedIds);
+            }}
+            className="px-2.5 py-1 rounded-lg bg-[var(--danger)] text-[var(--on-primary)] text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer hover:opacity-90"
           >
-            {isBn ? "পুনরায় চেষ্টা" : "Retry"}
+            <RefreshCw className="w-3 h-3" />
+            <span>{isBn ? "আবার চেষ্টা" : "Retry"}</span>
           </button>
         </div>
       )}
@@ -614,6 +722,8 @@ export const AIActionCard = React.memo(function AIActionCard({
             type="button"
             disabled={isExecuting || (action.type === "create_tasks" && selectedIds.length === 0)}
             onClick={() => {
+              if (submitGuardRef.current || isExecuting) return;
+              submitGuardRef.current = true;
               if (action.type === "create_tasks" && action.items) {
                 const updatedItems = action.items.map((item) => {
                   const rowTime = itemTimes[item.id];

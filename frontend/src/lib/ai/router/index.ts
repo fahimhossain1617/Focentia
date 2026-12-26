@@ -46,6 +46,7 @@ export interface RouteResolution {
 export interface RouteOptions {
   hasAttachments?: boolean;
   lastAssistantAskedQuestion?: boolean;
+  hasPendingOffer?: boolean;
   forceDifferentVariant?: boolean;
   appContext?: InstantAppContext;
 }
@@ -85,6 +86,18 @@ function mapActionIdToRequest(
       return buildActionRequest('open_notes', {}, label);
     case 'open_mind':
       return buildActionRequest('open_mind', {}, label);
+    case 'open_pdf':
+      return {
+        id: `act_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'open_pdf',
+        title: label,
+        description: '',
+        parameters: { route: 'pdf' },
+        confirmationRequired: false,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        navigationRoute: 'pdf',
+      };
     case 'open_diary':
       return buildActionRequest('open_diary', {}, label);
     case 'open_settings':
@@ -161,7 +174,11 @@ export async function routeUserMessage(
       ? [...history].reverse().find((h) => h.role === 'assistant')?.content || ''
       : '';
   const lastAssistantAskedQuestion =
-    options?.lastAssistantAskedQuestion ?? /\?\s*$/.test(lastAssistantMsg.trim());
+    Boolean(options?.hasPendingOffer) ||
+    (options?.lastAssistantAskedQuestion ??
+      (/(?:\?\s*$|\b(?:want me to|should i|would you like me to|say yes)\b|চাইলে আমি|সেভ করে দেবো|লিখে দেবো|করব কি)/i.test(
+        lastAssistantMsg.trim()
+      )));
 
   const instant = !classification.isBigTask
     ? matchInstantReply({
@@ -209,7 +226,11 @@ export async function routeUserMessage(
     };
   }
 
-  if (!classification.isBigTask && classification.intent !== 'UNKNOWN') {
+  const suppressAckForPendingOffer =
+    (Boolean(options?.hasPendingOffer) || lastAssistantAskedQuestion) &&
+    classification.intent === 'ACKNOWLEDGEMENT';
+
+  if (!classification.isBigTask && classification.intent !== 'UNKNOWN' && !suppressAckForPendingOffer) {
     const localResult = handleLocalIntent(norm, classification, context, userName);
     if (localResult.handledLocally) {
       return {

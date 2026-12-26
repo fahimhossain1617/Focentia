@@ -44,14 +44,14 @@ import {
   saveMessageLocal,
 } from "@/lib/ai/gloryChatHistory";
 
+import {
+  extractLeakedButtonCalls,
+  stripToolSyntaxFromText,
+} from "@/lib/ai/formatCopyText";
+import { dedupePlannerTaskItems } from "@/lib/ai/plannerDedupe";
+
 function stripTitleTag(text: string, isStreaming: boolean): string {
-  let cleaned = (text || "").replace(/\s*\[TITLE:\s*[^\]]*\]\s*/gi, "");
-  if (isStreaming) {
-    cleaned = cleaned.replace(/\s*\[(?:T(?:I(?:T(?:L(?:E(?::[^\]]*)?)?)?)?)?)?$/i, "");
-  } else {
-    cleaned = cleaned.replace(/\s*\[TITLE:\s*[^\]]*\]?\s*/gi, "");
-  }
-  return cleaned.trim();
+  return stripToolSyntaxFromText(text, isStreaming);
 }
 import { fetchGloryQuota, streamGloryChatClient } from "@/services/gloryClient";
 import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase, GloryToolResultInput } from "@/types/glory";
@@ -184,6 +184,7 @@ export function useAIAgent(
     text: "",
     sessionId: null,
   });
+  const pendingOfferRef = useRef<{ ownerId: string; sessionId: string; offerText: string } | null>(null);
 
   // Privacy & Improvement Modes: "improvement" (default) | "private"
   const [privacyMode, setPrivacyModeState] = useState<PrivacyMode>(() => {
@@ -280,6 +281,7 @@ export function useAIAgent(
         typingIntervalRef.current = null;
       }
       partialStreamRef.current = { text: "", sessionId: null };
+      pendingOfferRef.current = null;
       setMessages([]);
       setActiveSessionId(null);
       loadedSessionRef.current = null;
@@ -814,25 +816,50 @@ export function useAIAgent(
 
     // 1. Run Local Router FIRST (works offline & even when daily quota is used up)
     const userName = user?.displayName || user?.fullName || '';
-    const recentMsgs = messages.slice(-4);
+    const recentMsgs = messages.slice(-6);
     const history = recentMsgs.map((m) => ({
+      id: m.id,
       role: m.role,
-      content: m.role === 'assistant' ? (m.content || '').slice(0, 600) : (m.content || '').slice(0, 1200),
+      content: m.role === 'assistant' ? (m.content || '').slice(0, 1600) : (m.content || '').slice(0, 1200),
     }));
-    const olderMsgs = messages.length > 4 ? messages.slice(0, -4).slice(-6) : [];
+    const olderMsgs = messages.length > 6 ? messages.slice(0, -6).slice(-6) : [];
     const rollingSummary = olderMsgs.length > 0
       ? olderMsgs
           .map((m) => `${m.role === 'user' ? 'U' : 'A'}: ${(m.content || '').replace(/\s+/g, ' ').slice(0, 90)}`)
           .join(' | ')
           .slice(0, 550)
       : undefined;
+
+    const ownerKey = currentUserId || 'guest';
+    const lastAssistantText = [...messages].reverse().find((m) => m.role === 'assistant')?.content || '';
+    const inferredOffer =
+      pendingOfferRef.current &&
+      pendingOfferRef.current.ownerId === ownerKey &&
+      pendingOfferRef.current.sessionId === currentSessionId
+        ? pendingOfferRef.current.offerText
+        : /(?:\b(?:want\s+me\s+to|would\s+you\s+like\s+me\s+to|should\s+i|say\s+yes|shall\s+i)\b|চাইলে\s+আমি|নোটসে\s+(?:সেভ|লিখে)|সেভ\s+করে\s+দে|যোগ\s+করে\s+দে|লিখে\s+দেবো)/i.test(
+            lastAssistantText
+          )
+        ? lastAssistantText.slice(-360)
+        : undefined;
+
+    const normLatest = normalizeInput(content);
+    const hasAlphabeticOrBn = /[a-zA-Z\u0980-\u09FF]/.test(content || '');
+    const resolvedMsgLang: "bn" | "en" = hasAlphabeticOrBn
+      ? normLatest.detectedLang
+      : langParam === "en"
+      ? "en"
+      : "bn";
+    const isTurnBn = resolvedMsgLang === "bn";
+
     const localResolution = await routeUserMessage(content, context, history, Boolean(user?.id), userName, {
       hasAttachments: Boolean(attachments && attachments.length > 0),
+      hasPendingOffer: Boolean(inferredOffer),
       forceDifferentVariant: options?.forceDifferentVariant,
       appContext: {
         ...(options?.appContext || {}),
         limitLeftPercent,
-        lang: langParam,
+        lang: resolvedMsgLang,
       },
     });
 
@@ -872,7 +899,7 @@ export function useAIAgent(
       return offlineMsg;
     }
 
-    // 2. INSTANT LOCAL-FIRST PATH (0 tokens; smooth Thinking -> AIResponse presentation for instant replies)
+    // 2. INSTANT LOCAL-FIRST PATH (0 tokens; deliver immediately without artificial animation delays)
     if (!localResolution.shouldCallGemini) {
       const localAiMessage: AgentMessage = {
         id: crypto.randomUUID(),
@@ -886,34 +913,6 @@ export function useAIAgent(
         privacyMode,
         createdAt: new Date()
       };
-
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (localResolution.isInstantReply && !reducedMotion) {
-        const thinkMs = localResolution.buttonOnly ? 280 : 380;
-        setOrbState("thinking");
-        await new Promise((r) => setTimeout(r, thinkMs));
-
-        const fullText = localResolution.message || "";
-        const words = fullText.split(/(\s+)/);
-        if (words.length > 1) {
-          setIsThinking(false);
-          setIsTyping(true);
-          setOrbState("working");
-          setThoughtText(null);
-          const stepMs = Math.max(25, Math.min(70, Math.floor(900 / words.length)));
-          let acc = "";
-          for (let i = 0; i < words.length; i++) {
-            acc += words[i];
-            setStreamingText(acc);
-            if (i < words.length - 1 && words[i].trim()) {
-              await new Promise((r) => setTimeout(r, stepMs));
-            }
-          }
-        }
-      }
 
       setIsThinking(false);
       setIsTyping(false);
@@ -990,10 +989,10 @@ export function useAIAgent(
     const collectedActions: ActionRequest[] = [];
     let blockerPickerPayload: { suggestedApps?: string[]; defaultMode?: "always" | "schedule" | "focus" } | null = null;
     const turnFeatures = new Set<"planner" | "notes" | "blocker">();
-
-    const resolvedMsgLang: "bn" | "en" =
-      langParam === "en" ? "en" : langParam === "bn" ? "bn" : normalizeInput(content).detectedLang === "bn" ? "bn" : "en";
-    const isTurnBn = resolvedMsgLang === "bn";
+    let anyWriteFailed = false;
+    let anyWriteSucceeded = false;
+    let lastFailedMessage = "";
+    let lastSuccessSummary = "";
 
     // Persist or reuse Gemini Files API URI for PDF follow-up questions (never resend base64)
     let effectiveAttachments: GloryAttachmentInput[] | undefined =
@@ -1066,10 +1065,12 @@ export function useAIAgent(
           {
             message: content,
             history: history.map((h) => ({
+              id: h.id,
               role: h.role === "assistant" ? "assistant" : "user",
               content: h.content,
             })),
             ...(rollingSummary ? { summary: rollingSummary } : {}),
+            ...(inferredOffer ? { pendingOffer: inferredOffer } : {}),
             deviceDate,
             timeZone,
             lang: resolvedMsgLang,
@@ -1175,9 +1176,46 @@ export function useAIAgent(
           break;
         }
 
+        // Merge multiple planner_add_tasks tool calls in the same round into ONE deduplicated call
+        const plannerAddCalls = roundToolCalls.filter((tc) => tc.name === "planner_add_tasks");
+        let mergedRoundToolCalls = roundToolCalls;
+        if (plannerAddCalls.length > 1) {
+          const allTasks = plannerAddCalls.flatMap((tc) =>
+            Array.isArray(tc.args?.tasks) ? tc.args.tasks : []
+          );
+          const mergedTasks = dedupePlannerTaskItems(
+            allTasks.map((t: any, idx: number) => ({
+              title: String(t?.title || `Task ${idx + 1}`).trim(),
+              targetDate: String(t?.targetDate || t?.date || deviceDate),
+              time: typeof t?.time === "string" && t.time.trim() ? t.time.trim() : undefined,
+              endTime: typeof t?.endTime === "string" && t.endTime.trim() ? t.endTime.trim() : undefined,
+              estimatedMinutes: Number(t?.estimatedMinutes) || 30,
+              priority: (['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium') as any,
+              category: String(t?.category || 'Study'),
+            })),
+            repos?.state?.tasks || []
+          );
+          const primaryPlannerCall = {
+            ...plannerAddCalls[0],
+            args: { ...plannerAddCalls[0].args, tasks: mergedTasks },
+          };
+          mergedRoundToolCalls = [
+            ...roundToolCalls.filter((tc) => tc.name !== "planner_add_tasks"),
+            primaryPlannerCall,
+          ];
+        }
+
+        const effectiveRepos: GloryRepositories | undefined = repos
+          ? {
+              ...repos,
+              getMessageById: (msgId: string) =>
+                messages.find((m) => m.id === msgId)?.content,
+            }
+          : undefined;
+
         // Execute tool calls on device through repositories
         const nextRoundResults: GloryToolResultInput[] = [];
-        for (const tc of roundToolCalls) {
+        for (const tc of mergedRoundToolCalls) {
           if (tc.name === "blocker_open_picker") {
             blockerPickerPayload = {
               suggestedApps: Array.isArray(tc.args?.suggestedApps) ? tc.args.suggestedApps : [],
@@ -1188,25 +1226,45 @@ export function useAIAgent(
             continue;
           }
 
-          if (tc.name === "open_page" || toolCallNeedsConfirmation(tc)) {
-            const card = buildActionCardFromToolCall(tc, deviceDate, isTurnBn);
+          if (tc.name === "show_action_button" || tc.name === "open_page" || toolCallNeedsConfirmation(tc)) {
+            const card = buildActionCardFromToolCall(
+              tc,
+              deviceDate,
+              isTurnBn,
+              effectiveRepos?.state?.tasks || []
+            );
             if (card) collectedActions.push(card);
             nextRoundResults.push({
               id: tc.id,
               name: tc.name,
               result:
-                tc.name === "open_page"
-                  ? { buttonOffered: true, page: tc.args?.page }
+                tc.name === "show_action_button" || tc.name === "open_page"
+                  ? { buttonShown: true, target: tc.args?.target || tc.args?.page }
                   : { awaitingUserConfirmation: true },
             });
             continue;
           }
 
-          if (repos) {
-            const execRes = executeGloryToolCall(tc, repos, deviceDate, isTurnBn);
+          if (effectiveRepos) {
+            const execRes = await executeGloryToolCall(tc, effectiveRepos, deviceDate, isTurnBn);
             setCompletedToolsCount((c) => c + 1);
             if (execRes.undoRecord) {
               setLastUndo(execRes.undoRecord);
+            }
+            if (execRes.actionCard) {
+              collectedActions.push(execRes.actionCard);
+            }
+            if (execRes.failed) {
+              anyWriteFailed = true;
+              lastFailedMessage = String((execRes.result as any)?.error || "");
+            } else if (execRes.executed && !execRes.duplicate) {
+              anyWriteSucceeded = true;
+              if ((execRes.result as any)?.title) {
+                const loc = (execRes.result as any)?.location || "Notes & Files";
+                lastSuccessSummary = isTurnBn
+                  ? `"${(execRes.result as any).title}" (${loc}) সফলভাবে সেভ করা হয়েছে।`
+                  : `Saved "${(execRes.result as any).title}" in ${loc}.`;
+              }
             }
             if (execRes.featureUsed) {
               turnFeatures.add(execRes.featureUsed);
@@ -1219,12 +1277,16 @@ export function useAIAgent(
         }
 
         // If Gemini only asked for confirmation / UI buttons, stop looping and show review-ready text.
-        const onlyUiCards = roundToolCalls.every(
-          (tc) => tc.name === "open_page" || tc.name === "blocker_open_picker" || toolCallNeedsConfirmation(tc)
+        const onlyUiCards = mergedRoundToolCalls.every(
+          (tc) =>
+            tc.name === "show_action_button" ||
+            tc.name === "open_page" ||
+            tc.name === "blocker_open_picker" ||
+            toolCallNeedsConfirmation(tc)
         );
         if (onlyUiCards) {
           if (!streamedText.trim()) {
-            const addTasksTc = roundToolCalls.find((tc) => tc.name === "planner_add_tasks");
+            const addTasksTc = mergedRoundToolCalls.find((tc) => tc.name === "planner_add_tasks");
             if (addTasksTc) {
               const count = Array.isArray(addTasksTc.args?.tasks) ? addTasksTc.args.tasks.length : 1;
               streamedText = isTurnBn
@@ -1238,16 +1300,19 @@ export function useAIAgent(
         }
 
         // For simple successful single-round writes (no confirmation needed), skip extra round-2 model call.
-        const SIMPLE_WRITE_TOOLS = new Set(["focus_start", "timelog_log_minutes"]);
-        const allSimpleWritesOk =
+        const SIMPLE_WRITE_TOOLS = new Set(["focus_start", "timelog_log_minutes", "create_note", "append_note", "notes_save"]);
+        const allSimpleWritesHandled =
           round === 1 &&
-          roundToolCalls.length > 0 &&
-          roundToolCalls.every((tc) => SIMPLE_WRITE_TOOLS.has(tc.name)) &&
-          nextRoundResults.every((r) => !(r.result as any)?.error);
+          mergedRoundToolCalls.length > 0 &&
+          mergedRoundToolCalls.every((tc) => SIMPLE_WRITE_TOOLS.has(tc.name));
 
-        if (allSimpleWritesOk) {
-          if (!streamedText.trim()) {
-            const firstTc = roundToolCalls[0];
+        if (allSimpleWritesHandled && (!streamedText.trim() || anyWriteFailed)) {
+          if (anyWriteFailed) {
+            streamedText = isTurnBn
+              ? `দুঃখিত, নোটটি সেভ করা যায়নি (${lastFailedMessage || 'স্টোরেজ ত্রুটি'})। নিচের Retry বাটনে চাপ দিয়ে আবার চেষ্টা করো।`
+              : `Could not save the note (${lastFailedMessage || 'storage error'}). Tap Retry below to try again.`;
+          } else if (!streamedText.trim()) {
+            const firstTc = mergedRoundToolCalls[0];
             if (firstTc.name === "focus_start") {
               streamedText = isTurnBn
                 ? "ফোকাস টাইমার শুরু করা হয়েছে। মনোযোগ দিয়ে শুরু করো!"
@@ -1256,8 +1321,14 @@ export function useAIAgent(
               streamedText = isTurnBn
                 ? "পড়ার সময় টাইম লগে যোগ করা হয়েছে।"
                 : "Study time logged to Time Log.";
+            } else if (lastSuccessSummary) {
+              streamedText = lastSuccessSummary;
             }
           }
+          break;
+        }
+
+        if (allSimpleWritesHandled && nextRoundResults.every((r) => !(r.result as any)?.error)) {
           break;
         }
 
@@ -1320,9 +1391,39 @@ export function useAIAgent(
         return errMsg;
       }
 
+      const leakedButtons = extractLeakedButtonCalls(streamedText);
+      if (leakedButtons.length > 0 && collectedActions.length === 0) {
+        leakedButtons.forEach((btn, idx) => {
+          const btnCard = buildActionCardFromToolCall(
+            {
+              id: `intercept_btn_${Date.now()}_${idx}`,
+              name: "show_action_button",
+              args: { target: btn.target, label: btn.label },
+            },
+            deviceDate,
+            isTurnBn,
+            repos?.state?.tasks || []
+          );
+          if (btnCard) collectedActions.push(btnCard);
+        });
+      }
+
       const titleMatch = streamedText.match(/\[TITLE:\s*([^\]]+)\]/i);
       const aiGeneratedTitle = titleMatch ? titleMatch[1].trim().slice(0, 60) : "";
       const cleanFinalText = stripTitleTag(streamedText, false);
+      const synthesizedFallback = anyWriteFailed
+        ? isTurnBn
+          ? `দুঃখিত, কাজটি সম্পন্ন করা যায়নি (${lastFailedMessage || "ত্রুটি"})। আবার চেষ্টা করো।`
+          : `Sorry, could not complete that (${lastFailedMessage || "error"}). Please retry.`
+        : anyWriteSucceeded && lastSuccessSummary
+        ? lastSuccessSummary
+        : collectedActions.length > 0
+        ? isTurnBn
+          ? "নিচের বাটনটি ব্যবহার করে সরাসরি যেতে পারো।"
+          : "Here is the button you requested."
+        : isTurnBn
+        ? "দুঃখিত, স্পষ্ট উত্তর তৈরি করা যায়নি। আরেকবার একটু স্পষ্ট করে বলবে?"
+        : "I couldn't produce a clear answer for that. Could you rephrase once?";
       let effectiveTitle = nextTitle;
       let effectiveTitleSource = nextTitleSource;
 
@@ -1350,10 +1451,26 @@ export function useAIAgent(
         void persistConversationSafe(aiGeneratedTitle, "ai", titleNowIso);
       }
 
+      const finalReplyContent = cleanFinalText || synthesizedFallback;
+      if (
+        !anyWriteSucceeded &&
+        /(?:\b(?:want\s+me\s+to|would\s+you\s+like\s+me\s+to|should\s+i|say\s+yes|shall\s+i)\b|চাইলে\s+আমি|নোটসে\s+(?:সেভ|লিখে)|সেভ\s+করে\s+দে|যোগ\s+করে\s+দে|লিখে\s+দেবো)/i.test(
+          finalReplyContent
+        )
+      ) {
+        pendingOfferRef.current = {
+          ownerId: ownerKey,
+          sessionId: currentSessionId,
+          offerText: finalReplyContent.slice(-400),
+        };
+      } else {
+        pendingOfferRef.current = null;
+      }
+
       const normalizedAiMessage: AgentMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: cleanFinalText || (langParam === "bn" ? "বুঝতে পেরেছি।" : "Got it."),
+        content: finalReplyContent,
         intent: "GREETING_OR_GENERAL",
         actions: collectedActions,
         payload: {
