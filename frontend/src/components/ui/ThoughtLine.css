@@ -29,28 +29,28 @@
   color: var(--secondary);
   transform-origin: center;
   will-change: transform, opacity;
-  transition: opacity 180ms ease;
+  transition: opacity 280ms ease-in-out;
 }
 .thought-line__glyph[data-fading] {
-  opacity: 0.2;
+  opacity: 0;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='thinking'] {
-  animation: thought-glyph-thinking 2.8s linear infinite;
+  animation: thought-glyph-thinking 2.2s ease-in-out infinite;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='reading'] {
-  animation: thought-glyph-reading 1.5s ease-in-out infinite;
+  animation: thought-glyph-reading 2.0s ease-in-out infinite;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='adding'] {
-  animation: thought-glyph-adding 1.3s ease-in-out infinite;
+  animation: thought-glyph-adding 1.8s ease-in-out infinite;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='notes'] {
-  animation: thought-glyph-notes 1.4s ease-in-out infinite;
+  animation: thought-glyph-notes 2.0s ease-in-out infinite;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='blocker'] {
-  animation: thought-glyph-blocker 1.6s ease-in-out infinite;
+  animation: thought-glyph-blocker 2.0s ease-in-out infinite;
 }
 .thought-line[data-working] .thought-line__glyph[data-kind='timer'] {
-  animation: thought-glyph-timer 2.4s linear infinite;
+  animation: thought-glyph-timer 2.2s ease-in-out infinite;
 }
 .thought-line[data-paused] .thought-line__glyph,
 .thought-line[data-paused] .thought-line__shimmer,
@@ -63,7 +63,7 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: thought-shimmer 1.4s linear infinite;
+  animation: thought-shimmer 2.1s ease-in-out infinite;
 }
 .thought-line__done {
   color: var(--text-muted);

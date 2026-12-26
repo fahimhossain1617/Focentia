@@ -69,22 +69,23 @@ import type { GloryAttachmentInput } from "@/types/glory";
 import GloryMarkdown from "../ui/GloryMarkdown";
 import ThoughtLine from "../ui/ThoughtLine";
 import LatticeLoader from "../ui/LatticeLoader";
-import TetrisLoader from "../ui/TetrisLoader";
 import GlorySplitBeam from "../ui/GlorySplitBeam";
 import InChatBlockerPicker from "./InChatBlockerPicker";
 import AIReasoning from "@/components/smoothui/ai-reasoning";
 import AIConversation from "@/components/smoothui/ai-conversation";
 import AIMessage from "@/components/smoothui/ai-message";
-import AIResponse from "@/components/smoothui/ai-response";
+import { formatMessageForCopy } from "@/lib/ai/formatCopyText";
 import { buildAllGlorySuggestions, buildGloryQuickChips } from "@/lib/ai/glorySuggestions";
 import { backNavigationStack } from "@/lib/backNavigationStack";
 import { captureCameraPhotoNative } from "@/features/study-pages/studyPagesCapture";
 import {
+  executeGloryToolCall,
   executeNotesOrganizeTree,
   hasExecutedToolId,
   markToolIdExecuted,
   type GloryRepositories,
 } from "@/lib/ai/gloryToolExecutor";
+import { dedupePlannerTaskItems } from "@/lib/ai/plannerDedupe";
 import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
@@ -198,8 +199,6 @@ export function AIAgentPage() {
   const [allSuggestionsOpen, setAllSuggestionsOpen] = useState(false);
   const [plusPopoverPos, setPlusPopoverPos] = useState<{ bottom: number; left: number } | null>(null);
   const [canUseCamera, setCanUseCamera] = useState(false);
-  const [showCompletedBlocks, setShowCompletedBlocks] = useState(false);
-  const wasTetrisActiveRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -513,9 +512,7 @@ export function AIAgentPage() {
     gloryPhase,
     toolSteps,
     activeToolsCount,
-    completedToolsCount,
     activeToolKind,
-    requestStartedAt,
     lastUndo,
     undoLastBatch,
     stopGeneration,
@@ -534,19 +531,6 @@ export function AIAgentPage() {
     isPrivateMode,
     togglePrivateMode
   } = useAIAgent(context, language, gloryRepos);
-
-  useEffect(() => {
-    if ((!isThinking || Boolean(streamingText)) && wasTetrisActiveRef.current) {
-      wasTetrisActiveRef.current = false;
-      setShowCompletedBlocks(true);
-    }
-  }, [isThinking, streamingText]);
-
-  useEffect(() => {
-    if (!showCompletedBlocks) return;
-    const safety = setTimeout(() => setShowCompletedBlocks(false), 1600);
-    return () => clearTimeout(safety);
-  }, [showCompletedBlocks]);
 
   const quickChips = useMemo(
     () => buildGloryQuickChips(state, isSystemBn ? "bn" : "en", false),
@@ -659,12 +643,21 @@ export function AIAgentPage() {
 
     const syncKbState = () => {
       const hasCapClass = document.documentElement.classList.contains("cap-keyboard-open");
-      const vvKb = vv ? (window.innerHeight - vv.height > 140) : false;
+      const vvDelta = vv ? Math.max(0, Math.round(window.innerHeight - vv.height)) : 0;
+      const vvKb = vvDelta > 140;
+      if (!hasCapClass && vvKb) {
+        document.documentElement.style.setProperty("--ff-kb-height", `${vvDelta}px`);
+      } else if (!hasCapClass && !vvKb) {
+        document.documentElement.style.setProperty("--ff-kb-height", "0px");
+      }
       const open = hasCapClass || vvKb;
       setIsKeyboardOpen(open);
-      if (open && chatAreaRef.current) {
+      if (open) {
         requestAnimationFrame(() => {
-          if (chatAreaRef.current) {
+          const viewport = chatAreaRef.current?.parentElement;
+          if (viewport && viewport.scrollHeight > viewport.clientHeight) {
+            viewport.scrollTop = viewport.scrollHeight;
+          } else if (chatAreaRef.current) {
             chatAreaRef.current.scrollTop = chatAreaRef.current.scrollHeight;
           }
         });
@@ -836,13 +829,19 @@ export function AIAgentPage() {
     }
   }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, navigateTo, showToast, isSystemBn]);
 
+  const inFlightActionIdsRef = useRef<Set<string>>(new Set());
+
   const handleConfirmAction = useCallback(async (msgId: string, action: ActionRequest) => {
-    if (action.confirmationRequired && hasExecutedToolId(action.id)) {
-      updateActionStatus(msgId, action.id, "completed");
-      return;
+    const isOpenNavAction = action.type.startsWith("open_");
+    if (!isOpenNavAction) {
+      if (hasExecutedToolId(action.id) || inFlightActionIdsRef.current.has(action.id)) {
+        updateActionStatus(msgId, action.id, "completed");
+        return;
+      }
+      inFlightActionIdsRef.current.add(action.id);
+      updateActionStatus(msgId, action.id, "executing");
+      setOrbState("working");
     }
-    updateActionStatus(msgId, action.id, "executing");
-    setOrbState("working");
 
     try {
       const p = action.parameters || {};
@@ -898,15 +897,32 @@ export function AIAgentPage() {
 
         case "create_tasks":
         case "create_multiple_tasks": {
-          const tasks = Array.isArray(p.tasks) ? p.tasks : (action.items || []);
+          const rawTasks = Array.isArray(p.tasks) ? p.tasks : (action.items || []);
+          const todayIso = new Date().toISOString().split("T")[0];
+          const dedupedTasks = dedupePlannerTaskItems(
+            rawTasks.map((t: any, idx: number) => {
+              const rawTitle = t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
+              const cleanTitle = rawTitle.replace(/^[\s/#\\-]+|[\s/#\\-]+$/g, '').replace(/\/\/\s*\d{4}[^\n]*/g, '').trim() || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
+              return {
+                title: cleanTitle,
+                targetDate: t.targetDate || todayIso,
+                time: typeof (t.time || t.startTime) === "string" && (t.time || t.startTime).trim() ? (t.time || t.startTime).trim() : undefined,
+                endTime: typeof t.endTime === "string" && t.endTime.trim() ? t.endTime.trim() : undefined,
+                estimatedMinutes: Number(t.estimatedMinutes) || 45,
+                priority: t.priority || "medium",
+                category: String(t.category || "Study"),
+              };
+            }),
+            state.tasks || []
+          );
+          const toAdd = dedupedTasks.filter((t) => !t.alreadyAdded);
           let addedCount = 0;
-          tasks.forEach((t: any, idx: number) => {
+          toAdd.forEach((t, idx) => {
             const totalMins = t.estimatedMinutes || 45;
             const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
-            const taskDate = t.targetDate || new Date().toISOString().split("T")[0];
-            const rawTitle = t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
-            const taskTitle = rawTitle.replace(/^[\s/#\\-]+|[\s/#\\-]+$/g, '').replace(/\/\/\s*\d{4}[^\n]*/g, '').trim() || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
-            const startTime = t.time || t.startTime || "";
+            const taskDate = t.targetDate || todayIso;
+            const taskTitle = t.title;
+            const startTime = t.time || "";
             const endTime = t.endTime || "";
 
             addTask({
@@ -920,7 +936,7 @@ export function AIAgentPage() {
               date: taskDate,
               time: startTime,
               endTime: endTime,
-              category: "Study",
+              category: t.category || "Study",
               status: "not_started",
               tier: "now"
             });
@@ -930,7 +946,7 @@ export function AIAgentPage() {
               startTime,
               endTime,
               label: taskTitle,
-              category: "Study",
+              category: t.category || "Study",
               isBreak: false,
               taskId
             });
@@ -1176,9 +1192,70 @@ export function AIAgentPage() {
           navigateTo("today");
           break;
         case "open_learning":
+        case "open_timelog":
         case "open_skill_builder":
           navigateTo("learning");
           break;
+        case "open_pdf":
+          navigateTo("pdf");
+          break;
+        case "open_note": {
+          const noteTargetId = p.noteId || action.targetId;
+          if (typeof window !== "undefined" && noteTargetId) {
+            try {
+              sessionStorage.setItem("focusforge_workspace_open_note", String(noteTargetId));
+              window.dispatchEvent(
+                new CustomEvent("focusforge:open_workspace_note", {
+                  detail: { noteId: Number(noteTargetId) || noteTargetId },
+                })
+              );
+            } catch {}
+          }
+          navigateTo("tasks");
+          break;
+        }
+        case "retry_save_note": {
+          const retryToolCall = action.retryPayload?.toolCall || p.toolCall;
+          if (!retryToolCall) {
+            throw new Error("Missing retry payload");
+          }
+          const todayIso = new Date().toISOString().split("T")[0];
+          const retryRes = await executeGloryToolCall(
+            retryToolCall,
+            {
+              ...gloryRepos,
+              getMessageById: (id: string) => messages.find((m) => m.id === id)?.content,
+            },
+            todayIso,
+            isSystemBn
+          );
+          if (retryRes.executed && !retryRes.failed) {
+            markToolIdExecuted(action.id);
+            updateActionStatus(msgId, action.id, "completed", {
+              type: "open_note",
+              title: retryRes.actionCard?.title || action.title,
+              locationLabel: retryRes.actionCard?.locationLabel || "Notes & Files",
+              targetId: retryRes.actionCard?.targetId,
+              navigationRoute: "tasks",
+              parameters: retryRes.actionCard?.parameters || {},
+              resultMessage: isSystemBn ? "নোটস ও ফাইলসে সেভ হয়েছে" : "Saved in Notes & Files",
+            });
+            showToast(isSystemBn ? "নোট সেভ হয়েছে!" : "Note saved!", "success");
+            setOrbState("success");
+            setTimeout(() => setOrbState("idle"), 3500);
+          } else {
+            updateActionStatus(
+              msgId,
+              action.id,
+              "failed",
+              undefined,
+              String((retryRes.result as any)?.error || (isSystemBn ? "আবারও সেভ করা যায়নি।" : "Save failed again."))
+            );
+            setOrbState("error");
+            setTimeout(() => setOrbState("idle"), 3000);
+          }
+          return;
+        }
         case "open_settings":
           navigateTo("settings");
           break;
@@ -1214,10 +1291,12 @@ export function AIAgentPage() {
           break;
       }
 
-      markToolIdExecuted(action.id);
-      updateActionStatus(msgId, action.id, "completed");
-      setOrbState("success");
-      setTimeout(() => setOrbState("idle"), 3500);
+      if (!isOpenNavAction) {
+        markToolIdExecuted(action.id);
+        updateActionStatus(msgId, action.id, "completed");
+        setOrbState("success");
+        setTimeout(() => setOrbState("idle"), 3500);
+      }
     } catch (err: any) {
       console.error("Action execution error:", err);
       updateActionStatus(
@@ -1230,8 +1309,10 @@ export function AIAgentPage() {
       setOrbState("error");
       setTimeout(() => setOrbState("idle"), 3000);
       showToast(isSystemBn ? "কাজটি সম্পন্ন করতে সমস্যা হয়েছে।" : "Failed to execute action.", "error");
+    } finally {
+      inFlightActionIdsRef.current.delete(action.id);
     }
-  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
+  }, [addTask, addTimeBlock, addNote, addMindItem, addLearningFolder, updateTask, navigateTo, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState, gloryRepos, messages]);
 
   const handleCancelAction = useCallback((msgId: string, action: ActionRequest) => {
     updateActionStatus(
@@ -1245,17 +1326,37 @@ export function AIAgentPage() {
   }, [updateActionStatus, setOrbState, isSystemBn]);
 
   const handleExecutePartialAction = useCallback(async (msgId: string, action: ActionRequest, selectedItems: ActionItem[]) => {
+    if (hasExecutedToolId(action.id) || inFlightActionIdsRef.current.has(action.id)) {
+      updateActionStatus(msgId, action.id, "completed");
+      return;
+    }
+    inFlightActionIdsRef.current.add(action.id);
     updateActionStatus(msgId, action.id, "executing");
     setOrbState("working");
 
     try {
+      const todayIso = new Date().toISOString().split("T")[0];
+      const dedupedItems = dedupePlannerTaskItems(
+        selectedItems.map((t: any, idx: number) => ({
+          title: String(t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
+          targetDate: String(t.targetDate || todayIso),
+          time: typeof (t.time || t.startTime) === "string" && (t.time || t.startTime).trim() ? (t.time || t.startTime).trim() : undefined,
+          endTime: typeof t.endTime === "string" && t.endTime.trim() ? t.endTime.trim() : undefined,
+          estimatedMinutes: Number(t.estimatedMinutes) || 45,
+          priority: t.priority || "medium",
+          category: String(t.category || "Study"),
+          alreadyAdded: Boolean(t.alreadyAdded),
+        })),
+        state.tasks || []
+      );
+      const toCreate = dedupedItems.filter((t) => !t.alreadyAdded);
       let addedCount = 0;
-      selectedItems.forEach((t: any, idx: number) => {
+      toCreate.forEach((t, idx) => {
         const totalMins = t.estimatedMinutes || 45;
         const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
-        const taskDate = t.targetDate || new Date().toISOString().split("T")[0];
-        const taskTitle = t.title || t.label || (isSystemBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`);
-        const startTime = t.time || t.startTime || "";
+        const taskDate = t.targetDate || todayIso;
+        const taskTitle = t.title;
+        const startTime = t.time || "";
         const endTime = t.endTime || "";
 
         addTask({
@@ -1269,7 +1370,7 @@ export function AIAgentPage() {
           date: taskDate,
           time: startTime,
           endTime: endTime,
-          category: "Study",
+          category: t.category || "Study",
           status: "not_started",
           tier: "now"
         });
@@ -1279,23 +1380,36 @@ export function AIAgentPage() {
           startTime,
           endTime,
           label: taskTitle,
-          category: "Study",
+          category: t.category || "Study",
           isBreak: false,
           taskId
         });
         addedCount++;
       });
 
-      showToast(isSystemBn ? `${addedCount}টি টাস্ক যোগ করা হয়েছে!` : `${addedCount} tasks added!`, "success");
+      showToast(
+        addedCount > 0
+          ? isSystemBn
+            ? `${addedCount}টি টাস্ক যোগ করা হয়েছে!`
+            : `${addedCount} tasks added!`
+          : isSystemBn
+          ? "সব কাজ আগেই যোগ করা ছিল।"
+          : "All selected tasks were already in Planner.",
+        addedCount > 0 ? "success" : "info"
+      );
       markToolIdExecuted(action.id);
       updateActionStatus(
         msgId,
         action.id,
         "completed",
         undefined,
-        isSystemBn
-          ? `${addedCount}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে। আর কিছু?`
-          : `Added ${addedCount} task${addedCount !== 1 ? "s" : ""} to your Planner. Anything else?`
+        addedCount > 0
+          ? isSystemBn
+            ? `${addedCount}টি টাস্ক প্ল্যানারে যোগ করা হয়েছে। আর কিছু?`
+            : `Added ${addedCount} task${addedCount !== 1 ? "s" : ""} to your Planner. Anything else?`
+          : isSystemBn
+          ? "সব নির্বাচিত টাস্ক আগেই প্ল্যানারে ছিল।"
+          : "All selected tasks were already added."
       );
       setOrbState("success");
       setTimeout(() => setOrbState("idle"), 3500);
@@ -1309,8 +1423,10 @@ export function AIAgentPage() {
       );
       setOrbState("error");
       setTimeout(() => setOrbState("idle"), 3000);
+    } finally {
+      inFlightActionIdsRef.current.delete(action.id);
     }
-  }, [addTask, addTimeBlock, showToast, isSystemBn, updateActionStatus, setOrbState]);
+  }, [addTask, addTimeBlock, showToast, isSystemBn, state.tasks, updateActionStatus, setOrbState]);
 
   // Dynamically auto-growing textarea: 1-5 lines (~26px -> 128px), then scrolls
   const adjustTextareaHeight = useCallback(() => {
@@ -1491,12 +1607,44 @@ export function AIAgentPage() {
     await session.start();
   }, [voiceCallState, isOnline, isLimitExhausted, guestLimitExceeded, isSystemBn, showToast, setOrbState]);
 
-  const handleCopyMessage = useCallback(async (text: string) => {
-    if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast(isSystemBn ? "কপি করা হয়েছে" : "Copied", "success");
-    } catch {}
+  const handleCopyMessage = useCallback(async (rawText: string): Promise<boolean> => {
+    const cleanText = formatMessageForCopy(rawText);
+    if (!cleanText) return false;
+    let copied = false;
+    if (Capacitor.isNativePlatform()) {
+      try {
+        const { FocentiaNative } = await import("@/plugins/focentia-native");
+        const res = await FocentiaNative.copyToClipboard({ text: cleanText });
+        if (res?.copied) copied = true;
+      } catch {}
+    }
+    if (!copied && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(cleanText);
+        copied = true;
+      } catch {}
+    }
+    if (!copied && typeof document !== "undefined") {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = cleanText;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, cleanText.length);
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {}
+    }
+    if (copied) {
+      showToast(isSystemBn ? "কপি হয়েছে" : "Copied", "success");
+    } else {
+      showToast(isSystemBn ? "কপি করা যায়নি" : "Could not copy", "error");
+    }
+    return copied;
   }, [isSystemBn, showToast]);
 
   const handleVoteMessage = useCallback((messageId: string, nextVote: MessageVote) => {
@@ -1765,7 +1913,7 @@ export function AIAgentPage() {
                 <MessageActionBar
                   vote={votes[message.id] ?? null}
                   onVote={(next) => handleVoteMessage(message.id, next)}
-                  onCopy={() => void handleCopyMessage(message.content || "")}
+                  onCopy={() => handleCopyMessage(message.content || "")}
                   onRetry={() => handleRetryMessage(idx)}
                   limitLeftPercent={limitLeftPercent}
                   showLimitLeft={isGuest}
@@ -1966,7 +2114,7 @@ export function AIAgentPage() {
               isEnjoying={isEnjoying}
               isLight={isLight}
               language={language}
-              sizePx={64}
+              sizePx={48}
               onTap={triggerGiggle}
             />
           </div>
@@ -1975,8 +2123,8 @@ export function AIAgentPage() {
         {/* MAIN CONTENT / CHAT AREA */}
         {messages.length === 0 && !isThinking && !isTyping ? (
           <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
-            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px) with Greeting */}
-            <div className={styles.homeContainer}>
+            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px, shrinks smoothly when keyboard opens) with Greeting */}
+            <div className={`${styles.homeContainer} ${isKeyboardOpen ? styles.homeContainerKeyboardOpen : ""}`}>
               <div className={styles.orbHeroWrapper}>
                 <AIOrbFace
                   mood={mood}
@@ -1988,7 +2136,7 @@ export function AIAgentPage() {
                   isEnjoying={isEnjoying}
                   isLight={isLight}
                   language={language}
-                  sizePx={96}
+                  sizePx={isKeyboardOpen ? 56 : 96}
                   onTap={triggerGiggle}
                 />
               </div>
@@ -2000,59 +2148,47 @@ export function AIAgentPage() {
             viewportClassName={`${styles.chatViewport} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`}
             hideJumpButton
             onJumpStateChange={handleJumpStateChange}
-            contentKey={messages.length + streamingText.length}
+            contentKey={messages.length + streamingText.length + (isKeyboardOpen ? 1 : 0)}
           >
             <div className={styles.conversation} aria-live="polite" ref={chatAreaRef}>
               {renderedConversation}
 
-              {/* Real-event single activity indicator (only one visible at a time) */}
+              {/* Real-event single activity indicator (no fake "Building your plan" on normal replies) */}
               {isThinking && !streamingText ? (
                 <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
                   <AIMessage from="assistant" bubble={false}>
-                    {gloryPhase === "reading" || activeToolsCount >= 3 || (requestStartedAt !== null && Date.now() - requestStartedAt > 4000) ? (
-                      (() => {
-                        wasTetrisActiveRef.current = true;
-                        return (
-                          <TetrisLoader
-                            title={isSystemBn ? "গ্লোরি কাজ সাজাচ্ছে" : "Building your plan"}
-                            stepText={toolSteps[toolSteps.length - 1] || (isSystemBn ? "ধাপগুলো গুছিয়ে নিচ্ছি…" : "Processing steps…")}
-                            progress={Math.min(
-                              0.75,
-                              Math.max(0.25, (completedToolsCount || 0) / Math.max(activeToolsCount, 3))
-                            )}
-                          />
-                        );
-                      })()
-                    ) : activeToolsCount === 1 ? (
+                    {activeToolsCount >= 2 && toolSteps.length > 0 ? (
+                      <ThoughtLine
+                        label={toolSteps[toolSteps.length - 1]}
+                        doneLabel={isSystemBn ? "সম্পন্ন" : "Done in"}
+                        steps={toolSteps}
+                        kind={activeToolKind}
+                        working={true}
+                      />
+                    ) : activeToolsCount === 1 && toolSteps.length > 0 ? (
                       <LatticeLoader
-                        label={toolSteps[0] || (isSystemBn ? "চেক করছি…" : "Checking…")}
+                        label={toolSteps[0]}
                         doneLabel={isSystemBn ? "সম্পন্ন" : "Done in"}
                         errorLabel={isSystemBn ? "ব্যর্থ" : "Failed after"}
                         doneColor="var(--primary)"
                       />
                     ) : (
                       <ThoughtLine
-                        label={isSystemBn ? "ভাবছি…" : "Thinking…"}
+                        label={
+                          gloryPhase === "reading"
+                            ? isSystemBn
+                              ? "পড়ছি…"
+                              : "Reading…"
+                            : isSystemBn
+                            ? "ভাবছি…"
+                            : "Thinking…"
+                        }
                         doneLabel={isSystemBn ? "ভেবেছি" : "Thought for"}
-                        steps={toolSteps}
-                        kind={activeToolKind}
+                        steps={[]}
+                        kind={gloryPhase === "reading" ? "reading" : "thinking"}
                         working={true}
                       />
                     )}
-                  </AIMessage>
-                </div>
-              ) : showCompletedBlocks ? (
-                <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
-                  <AIMessage from="assistant" bubble={false}>
-                    <TetrisLoader
-                      title={isSystemBn ? "গ্লোরি কাজ সাজাচ্ছে" : "Building your plan"}
-                      stepText={isSystemBn ? "সব ধাপ সম্পন্ন" : "All steps ready"}
-                      progress={1}
-                      step={4}
-                      onReachedFull={() => {
-                        setTimeout(() => setShowCompletedBlocks(false), 350);
-                      }}
-                    />
                   </AIMessage>
                 </div>
               ) : null}
@@ -2061,7 +2197,7 @@ export function AIAgentPage() {
                 <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
                   <AIMessage from="assistant" bubble={false}>
                     <div className="w-full max-w-[min(620px,100%)] text-left">
-                      <AIResponse text={streamingText} isStreaming />
+                      <GloryMarkdown content={streamingText} isStreaming />
                     </div>
                   </AIMessage>
                 </div>
@@ -2073,9 +2209,13 @@ export function AIAgentPage() {
         {/* COMPOSER (Fixed at the bottom) */}
         <div className={`${styles.composerWrapper} ${isKeyboardOpen ? styles.composerWrapperKeyboardOpen : ""}`}>
           <div className={styles.composerContainer}>
-            {/* Plain-row Quick Suggestion Rows + quiet "More ideas" / "Less" toggle */}
+            {/* Plain-row Quick Suggestion Rows + quiet "More ideas" / "Less" toggle (hidden when keyboard open on empty screen so nothing overlaps) */}
             {messages.length === 0 && !isThinking && !isTyping && (
-              <div className={styles.quickChipsStack} ref={quickChipsRef}>
+              <div
+                className={`${styles.quickChipsStack} ${isKeyboardOpen ? styles.quickChipsStackHidden : ""}`}
+                ref={quickChipsRef}
+                aria-hidden={isKeyboardOpen || undefined}
+              >
                 <div
                   className={allSuggestionsOpen ? styles.quickChipsExpandedList : styles.quickChipsCollapsedList}
                   role={allSuggestionsOpen ? "list" : undefined}

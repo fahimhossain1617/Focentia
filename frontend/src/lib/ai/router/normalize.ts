@@ -82,7 +82,9 @@ const BANGLISH_MAP: Record<string, string> = {
   'inshallah': 'ইনশাআল্লাহ',
 };
 
-const BANGLISH_INDICATORS = /\b(ami|amar|amake|amader|tumi|tomar|tomake|apni|apnar|apnake|korbo|korchi|korte|koro|korun|chai|dorkar|shikhbo|sikhbo|hobe|kemon|achho|acho|aso|achen|asen|bhalo|valo|parbo|parchi|kibhabe|kivabe|kothay|kokhon|porbo|porte|porashona|ajke|aajke|agamikal|ekhon|shuru|shesh|shikhte|khobor|dhonnobad|thik\s*ache|acche|bujhlam|bujhi|valobashi|bhalobashi|ghumaite|ghumiye|eta|oita|vul|bhul|hoyeche|hoyese|hoise|bolso|bolcho|bolsen|bolchen)\b/i;
+const BANGLISH_INDICATORS = /\b(ami|amar|amake|amader|tumi|tomar|tomake|apni|apnar|apnake|korbo|korchi|korte|koro|korun|korso|korsen|korchho|chai|dorkar|shikhbo|sikhbo|hobe|kemon|achho|acho|aso|asho|achen|asen|bhalo|valo|parbo|parchi|kibhabe|kivabe|kothay|kothai|kokhon|keno|porbo|porte|porashona|ajke|aajke|agamikal|ekhon|shuru|shesh|shikhte|khobor|dhonnobad|thik\s*ache|acche|achhe|bujhlam|bujhi|valobashi|bhalobashi|ghumaite|ghumiye|eta|oita|sheta|jeta|vul|bhul|hoyeche|hoyese|hoise|bolso|bolcho|bolsen|bolchen|fokaser|focuser|noter|baton|buton|dao|din|dekhao|dekhan|khulo|khulun|jabo|jabe|baniye|likhe|thakuk|thakbe|lagbe|debo|dibo|rakhbo|nai)\b/i;
+
+const BENGALI_FUNCTION_WORDS_RE = /(?:^|\s)(?:আমি|আমার|আমাকে|আমরা|আমাদের|তুমি|তোমার|তোমাকে|আপনি|আপনার|করো|করুন|করব|করছি|করতে|করেছে|করেছ|দাও|দিন|দেবো|হবে|হয়|হয়েছে|হয়েছে|আছে|নেই|নাই|এটা|ওটা|কী|কি|কেমন|কোথায়|কোথায়|কখন|কেন|কীভাবে|কিভাবে|কে|কোন|একটা|একটি|জন্য|থেকে|দিয়ে|দিয়ে|সাথে|এবং|আর|বা|না|হ্যাঁ|ভালো|হয়ে|হয়ে)(?=\s|$)/u;
 
 export function normalizeInput(input: string): NormalizedInput {
   const raw = input || '';
@@ -108,12 +110,30 @@ export function normalizeInput(input: string): NormalizedInput {
   // 5. Collapse elongated repeated characters (e.g. হাইইইই -> হাই, হ্যালোওও -> হ্যালো, hiiii -> hi)
   clean = collapseRepeatedChars(clean);
 
-  const isBengaliScript = /[\u0980-\u09FF]/.test(raw);
-  const isBanglish = BANGLISH_INDICATORS.test(raw);
-
-  const detectedLang: 'bn' | 'en' = (isBengaliScript || isBanglish) ? 'bn' : 'en';
-
   const tokens = clean.split(' ').filter(Boolean);
+  const bnTokenCount = tokens.filter((t) => /[\u0980-\u09FF]/.test(t)).length;
+  const banglishTokens = tokens.filter((t) => BANGLISH_INDICATORS.test(t));
+  const enTokenCount = tokens.filter(
+    (t) => /[a-zA-Z]{2,}/.test(t) && !/[\u0980-\u09FF]/.test(t) && !BANGLISH_INDICATORS.test(t)
+  ).length;
+
+  const isBengaliScript = bnTokenCount > 0;
+  const isBanglish = banglishTokens.length > 0;
+
+  let detectedLang: 'bn' | 'en' = 'en';
+  if (isBengaliScript) {
+    // Dominant language rule: an English request mentioning 1-2 Bengali terms/topics
+    // (e.g. "Prepare Maria's math সরলরেখা chapter") stays English unless Bengali dominates
+    // or contains Bengali grammar/function words.
+    const hasBnGrammar = BENGALI_FUNCTION_WORDS_RE.test(raw);
+    if (!hasBnGrammar && enTokenCount >= 2 && enTokenCount >= bnTokenCount * 2) {
+      detectedLang = 'en';
+    } else {
+      detectedLang = 'bn';
+    }
+  } else if (isBanglish) {
+    detectedLang = 'bn';
+  }
 
   return {
     raw,

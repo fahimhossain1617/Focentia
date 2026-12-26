@@ -117,8 +117,8 @@ export default function MobileHeader() {
     ? (isBn ? "লগইন করুন" : "Sign in")
     : (user?.identifier || (isBn ? "প্রো মেম্বার" : "Pro Member"));
 
-  // Hide mobile header when inside a sub-interface/folder view to avoid double headers
-  if (isSubViewActive) return null;
+  // Hide mobile header when inside a sub-interface/folder view or full-screen Glory AI page
+  if (isSubViewActive || activePage === "ai-agent") return null;
 
   return (
     <>

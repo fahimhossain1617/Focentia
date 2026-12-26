@@ -24,13 +24,13 @@
   opacity: 0.16;
 }
 .lattice-loader__run {
-  transition: opacity 200ms ease;
+  transition: opacity 280ms ease-in-out;
 }
 .lattice-loader[data-fading] .lattice-loader__run {
-  opacity: 0.25;
+  opacity: 0;
 }
 .lattice-loader__run .lattice-loader__cell {
-  animation: lattice-on var(--ll-cycle) cubic-bezier(0.4, 0, 0.3, 1) infinite;
+  animation: lattice-on var(--ll-cycle) ease-in-out infinite;
 }
 .lattice-loader[data-paused] .lattice-loader__cell {
   animation-play-state: paused;

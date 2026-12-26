@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { drawFromAnimationBag } from './animationBag';
 import './LatticeLoader.css';
 
 const PATTERNS = {
-  orbit: { 3: { cells: [0, 1, 2, 7, null, 3, 6, 5, 4], loop: 8, scale: 1.2 } },
-  ripple: { 3: { cells: [2, 1, 2, 1, 0, 1, 2, 1, 2], loop: 4.8, scale: 1.5 } },
-  spiral: { 3: { cells: [0, 1, 2, 7, 8, 3, 6, 5, 4], loop: 9, scale: 1.2, lit: 0.35 } },
-  snake: { 3: { cells: [0, 1, 2, 5, 4, 3, 6, 7, 8], loop: 9, scale: 1, lit: 0.35 } },
-  arrow: { 3: { cells: [1, 2, 3, 0, 1, 2, 1, 2, 3], loop: 7.2, scale: 1 } },
+  orbit: { 3: { cells: [0, 1, 2, 7, null, 3, 6, 5, 4], loop: 8, scale: 1.0, unitMs: 230 } },
+  ripple: { 3: { cells: [2, 1, 2, 1, 0, 1, 2, 1, 2], loop: 5, scale: 1.4, unitMs: 245 } },
+  spiral: { 3: { cells: [0, 1, 2, 7, 8, 3, 6, 5, 4], loop: 9, scale: 1.0, lit: 0.35, unitMs: 225 } },
+  snake: { 3: { cells: [0, 1, 2, 5, 4, 3, 6, 7, 8], loop: 9, scale: 1.0, lit: 0.35, unitMs: 225 } },
+  arrow: { 3: { cells: [1, 2, 3, 0, 1, 2, 1, 2, 3], loop: 7, scale: 1.0, unitMs: 245 } },
 };
 
 const SHUFFLE_POOL = ['orbit', 'ripple', 'spiral', 'snake', 'arrow'];
@@ -23,8 +24,8 @@ export default function LatticeLoader({
   doneLabel = 'Done in',
   errorLabel = 'Failed after',
   status = 'working',
-  autoShuffle = true,
-  shuffleIntervalMs = 2400,
+  autoShuffle = false,
+  shuffleIntervalMs = 4000,
   pattern = /** @type {string | undefined} */ (undefined),
   iconOnly = false,
   color = 'var(--secondary)',
@@ -36,7 +37,9 @@ export default function LatticeLoader({
   showTimer = true,
   className = '',
 }) {
-  const [patName, setPatName] = useState(pattern && PATTERNS[pattern] ? pattern : 'orbit');
+  const [patName, setPatName] = useState(() =>
+    pattern && PATTERNS[pattern] ? pattern : drawFromAnimationBag('glory-lattice', SHUFFLE_POOL)
+  );
   const [fading, setFading] = useState(false);
   const [paused, setPaused] = useState(
     () => typeof document !== 'undefined' && document.hidden
@@ -58,18 +61,20 @@ export default function LatticeLoader({
   useEffect(() => {
     if (!autoShuffle || status !== 'working') return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const effectiveInterval = Math.max(3600, shuffleIntervalMs);
+    let fadeTimer;
     const id = setInterval(() => {
       if (document.hidden) return;
       setFading(true);
-      setTimeout(() => {
-        setPatName((prev) => {
-          const others = SHUFFLE_POOL.filter((p) => p !== prev);
-          return others[Math.floor(Math.random() * others.length)];
-        });
+      fadeTimer = setTimeout(() => {
+        setPatName(drawFromAnimationBag('glory-lattice', SHUFFLE_POOL));
         setFading(false);
-      }, 180);
-    }, shuffleIntervalMs);
-    return () => clearInterval(id);
+      }, 280);
+    }, effectiveInterval);
+    return () => {
+      clearInterval(id);
+      if (fadeTimer) clearTimeout(fadeTimer);
+    };
   }, [autoShuffle, status, shuffleIntervalMs]);
 
   useLayoutEffect(() => {
@@ -85,7 +90,7 @@ export default function LatticeLoader({
   }, [status]);
 
   const pat = PATTERNS[patName][3];
-  const d = 90 * pat.scale;
+  const d = (pat.unitMs || 225) * pat.scale;
   const cycle = Math.round(pat.loop * d);
   const markCells = status === 'error' ? MARKS[3].error : MARKS[3].done;
 

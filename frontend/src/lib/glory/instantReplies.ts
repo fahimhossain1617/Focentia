@@ -7,6 +7,7 @@ export type ActionId =
   | 'open_timelog'
   | 'open_notes'
   | 'open_mind'
+  | 'open_pdf'
   | 'open_learning'
   | 'open_diary'
   | 'open_settings'
@@ -482,9 +483,9 @@ export const INSTANT_INTENTS: InstantIntent[] = [
   {
     id: 'btn_planner',
     patterns: {
-      bn: ['প্ল্যানার খুলো', 'প্ল্যানার বাটন দাও', 'প্ল্যানারে যাব', 'প্ল্যানার কোথায়', 'প্ল্যানার কোথায়'],
-      banglish: ['planner khulo', 'planner button dao', 'planner e jabo', 'planner kothay'],
-      en: ['open planner', 'go to planner', 'planner button', 'give me the planner button', 'where is planner'],
+      bn: ['প্ল্যানার খুলো', 'প্ল্যানার বাটন দাও', 'প্ল্যানারের বাটন দাও', 'প্ল্যানার আইকন', 'প্ল্যানার আইকন দাও', 'প্ল্যানারে যাব', 'প্ল্যানার কোথায়', 'প্ল্যানার কোথায়'],
+      banglish: ['planner khulo', 'planner button dao', 'planner icon dao', 'planner icon', 'planner e jabo', 'planner kothay'],
+      en: ['open planner', 'go to planner', 'planner button', 'planner icon', 'give me the planner button', 'give me the planner icon', 'give me a planner icon', 'show planner button', 'where is planner'],
     },
     replies: {
       bn: ['এই নাও।', 'প্ল্যানার খোলার বাটন দিলাম।'],
@@ -497,9 +498,9 @@ export const INSTANT_INTENTS: InstantIntent[] = [
   {
     id: 'btn_focus',
     patterns: {
-      bn: ['ফোকাস খুলো', 'ফোকাস টাইমার খুলো', 'ফোকাস বাটন দাও', 'ফোকাসে যাব', 'ফোকাস কোথায়', 'ফোকাস কোথায়'],
-      banglish: ['focus khulo', 'focus button dao', 'focus e jabo', 'focus kothay', 'timer khulo'],
-      en: ['open focus', 'open focus timer', 'focus button', 'timer button', 'where is focus'],
+      bn: ['ফোকাস খুলো', 'ফোকাস টাইমার খুলো', 'ফোকাস বাটন দাও', 'ফোকাসের বাটন দাও', 'ফোকাস আইকন', 'ফোকাসে যাব', 'ফোকাস কোথায়', 'ফোকাস কোথায়'],
+      banglish: ['focus khulo', 'focus button dao', 'fokaser baton dao', 'focus er button dao', 'focus icon', 'focus e jabo', 'focus kothay', 'timer khulo'],
+      en: ['open focus', 'open focus timer', 'focus button', 'focus icon', 'give me a focus button', 'give me the focus button', 'timer button', 'where is focus'],
     },
     replies: {
       bn: ['এই নাও।', 'ফোকাস টাইমারের বাটন দিলাম।'],
@@ -512,7 +513,7 @@ export const INSTANT_INTENTS: InstantIntent[] = [
   {
     id: 'btn_timelog',
     patterns: {
-      bn: ['টাইম লগ খুলো', 'টাইম লগ বাটন দাও', 'টাইম লগে যাব', 'টাইম লগ কোথায়', 'টাইম লগ কোথায়'],
+      bn: ['টাইম লগ খুলো', 'টাইম লগ বাটন দাও', 'টাইম লগের বাটন দাও', 'টাইম লগে যাব', 'টাইম লগ কোথায়', 'টাইম লগ কোথায়'],
       banglish: ['time log khulo', 'timelog khulo', 'time log button dao', 'time log kothay'],
       en: ['open time log', 'open timelog', 'time log button', 'where is time log'],
     },
@@ -527,15 +528,30 @@ export const INSTANT_INTENTS: InstantIntent[] = [
   {
     id: 'btn_notes',
     patterns: {
-      bn: ['নোটস খুলো', 'নোট খুলো', 'নোটস বাটন দাও', 'নোটসে যাব', 'নোটস কোথায়', 'নোটস কোথায়'],
-      banglish: ['notes khulo', 'note khulo', 'notes button dao', 'notes kothay'],
-      en: ['open notes', 'open notes and files', 'notes button', 'where is notes'],
+      bn: ['নোটস খুলো', 'নোট খুলো', 'নোটস বাটন দাও', 'নোটের বাটন দাও', 'নোটসের বাটন দাও', 'নোটস আইকন', 'নোটসে যাব', 'নোটস কোথায়', 'নোটস কোথায়'],
+      banglish: ['notes khulo', 'note khulo', 'notes button dao', 'noter baton dao', 'notes er button dao', 'notes kothay'],
+      en: ['open notes', 'open notes and files', 'notes button', 'notes icon', 'give me a notes button', 'give me the notes button', 'where is notes'],
     },
     replies: {
       bn: ['এই নাও।', 'নোটস ও ফাইলসের বাটন দিলাম।'],
       en: ['Here you go.', 'Here is the Notes & Files button.'],
     },
     actions: [{ labelBn: 'নোটস ও ফাইলস খুলো', labelEn: 'Open Notes & Files', run: 'open_notes' }],
+    buttonOnly: true,
+    orbEmotion: 'focused',
+  },
+  {
+    id: 'btn_pdf',
+    patterns: {
+      bn: ['পিডিএফ খুলো', 'পিডিএফ রিডার খুলো', 'পিডিএফ বাটন দাও', 'পিডিএফ আইকন'],
+      banglish: ['pdf khulo', 'pdf button dao', 'pdf reader khulo'],
+      en: ['open pdf', 'open pdf reader', 'pdf button', 'pdf icon', 'give me pdf button'],
+    },
+    replies: {
+      bn: ['এই নাও।', 'PDF রিডারের বাটন দিলাম।'],
+      en: ['Here you go.', 'Here is the PDF Reader button.'],
+    },
+    actions: [{ labelBn: 'PDF রিডার খুলো', labelEn: 'Open PDF Reader', run: 'open_pdf' }],
     buttonOnly: true,
     orbEmotion: 'focused',
   },

@@ -1,6 +1,7 @@
 'use client';
 
-import { Copy, Repeat2, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Copy, Check, Repeat2, ThumbsUp, ThumbsDown } from 'lucide-react';
 
 export type MessageVote = 'up' | 'down' | null;
 
@@ -15,12 +16,30 @@ export default function MessageActionBar({
 }: {
   vote: MessageVote;
   onVote: (next: MessageVote) => void; // Saves to Dexie + syncs feedback metadata to Supervisor
-  onCopy: () => void;
+  onCopy: () => void | Promise<boolean | void>;
   onRetry: () => void;
   limitLeftPercent: number;
   showLimitLeft?: boolean;
   lang?: 'en' | 'bn';
 }) {
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyClick = async () => {
+    const res = await onCopy();
+    if (res !== false) {
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1600);
+    }
+  };
+
   const safePercent = Math.max(0, Math.min(100, Math.round(limitLeftPercent)));
   const label = lang === 'bn' ? `${safePercent}% লিমিট বাকি` : `${safePercent}% limit left`;
   const btnStyle = (active: boolean) => ({
@@ -31,12 +50,24 @@ export default function MessageActionBar({
     color: active ? 'var(--primary)' : 'var(--text-muted)',
     display: 'inline-flex',
     alignItems: 'center',
+    gap: 4,
   });
 
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: 4 }}>
-      <button type="button" onClick={onCopy} style={btnStyle(false)} aria-label="Copy" title="Copy">
-        <Copy size={14} />
+      <button
+        type="button"
+        onClick={() => void handleCopyClick()}
+        style={btnStyle(copied)}
+        aria-label={copied ? 'Copied' : 'Copy'}
+        title={copied ? 'Copied' : 'Copy'}
+      >
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+        {copied && (
+          <span style={{ fontSize: 11, fontWeight: 500 }}>
+            {lang === 'bn' ? 'কপি হয়েছে' : 'Copied'}
+          </span>
+        )}
       </button>
       <button type="button" onClick={onRetry} style={btnStyle(false)} aria-label="Retry" title="Retry">
         <Repeat2 size={14} />

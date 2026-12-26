@@ -134,6 +134,12 @@ export interface FocentiaNativePlugin {
   // System bars background color sync (for Light/Dark theme on WebView < 140)
   setSystemBarsBackgroundColor(options: { color: string }): Promise<{ applied: boolean }>;
 
+  // Soft input mode control for smooth native-feel IME transitions (e.g. Glory chat)
+  setSoftInputMode(options: { mode: "adjustNothing" | "adjustResize" }): Promise<{ applied: boolean }>;
+
+  // Reliable native Android clipboard copy
+  copyToClipboard(options: { text: string }): Promise<{ copied: boolean }>;
+
   // Native Google Sign-In
   signInWithGoogleNative(
     options: GoogleNativeSignInOptions

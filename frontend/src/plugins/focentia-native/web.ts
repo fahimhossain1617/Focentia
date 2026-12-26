@@ -35,6 +35,20 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
     return { applied: false };
   }
 
+  async setSoftInputMode(_options: { mode: "adjustNothing" | "adjustResize" }): Promise<{ applied: boolean }> {
+    return { applied: false };
+  }
+
+  async copyToClipboard(options: { text: string }): Promise<{ copied: boolean }> {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(options.text);
+        return { copied: true };
+      }
+    } catch {}
+    return { copied: false };
+  }
+
   async signInWithGoogleNative(
     _options: GoogleNativeSignInOptions
   ): Promise<GoogleNativeSignInResult> {

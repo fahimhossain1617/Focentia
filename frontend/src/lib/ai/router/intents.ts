@@ -86,8 +86,8 @@ const PROCRASTINATION_REGEX = /(?:\b(?:can(?:'t|\s*not)\s*focus|procrastinat(?:i
 const CELEBRATING_REGEX = /(?:\b(?:i\s*finished\s*my\s*task|finished\s*studying|completed\s*task|studied\s*for\s*\d+\s*hours|shob\s*porlam|shesh\s*korchi|finished\s*today)\b|কাজ\s*শেষ\s*করেছি|পড়া\s*শেষ|টাস্ক\s*কমপ্লিট)/i;
 
 // 3. Navigation Patterns
-const NAV_FOCUS_REGEX = /(?:\b(?:take\s*me\s*to\s*focus|where\s*is\s*focus|open\s*focus|go\s*to\s*focus|open\s*pomodoro|(?:show|give)\s*me\s*(?:the\s*)?fou?cs(?:\s*(?:session|feature))?\s*(?:option|button)|fou?cs\s*(?:session\s*)?(?:option|button|feature)|want\s*to\s*focus|focus\s*korte\s*chai)\b|ফোকাসে\s*যাও|ফোকাস\s*(?:টাইমার|সেশন)?\s*খুলুন|ফোকাস\s*খোলো|ফোকাস\s*(?:অপশন|বাটন|ফিচার)|ফোকাস\s*করতে\s*চাই)/i;
-const NAV_PLANNER_REGEX = /(?:\b(?:take\s*me\s*to\s*planner|where\s*is\s*planner|open\s*planner|go\s*to\s*planner|(?:show|give)\s*me\s*planner\s*(?:option|button)|planner\s*(?:option|button|feature))\b|প্ল্যানারে\s*যাও|প্ল্যানার\s*(?:খুলুন|খোলো|অপশন|বাটন|ফিচার))/i;
+const NAV_FOCUS_REGEX = /(?:\b(?:take\s*me\s*to\s*focus|where\s*is\s*focus|open\s*focus|go\s*to\s*focus|open\s*pomodoro|(?:show|give)\s*me\s*(?:a|the)?\s*fou?cs(?:\s*(?:session|feature))?\s*(?:option|button|icon)|fou?cs(?:\s*(?:session|feature))?\s*(?:option|button|icon)|want\s*to\s*focus|focus\s*korte\s*chai)\b|ফোকাসে\s*যাও|ফোকাস\s*(?:টাইমার|সেশন)?\s*খুলুন|ফোকাস\s*খোলো|ফোকাস(?:ের)?\s*(?:অপশন|বাটন|আইকন|ফিচার)(?:\s*দাও)?|ফোকাস\s*করতে\s*চাই)/i;
+const NAV_PLANNER_REGEX = /(?:\b(?:take\s*me\s*to\s*planner|where\s*is\s*planner|open\s*planner|go\s*to\s*planner|(?:show|give)\s*me\s*(?:a|the)?\s*planner\s*(?:option|button|icon)|planner\s*(?:option|button|icon|feature))\b|প্ল্যানারে\s*যাও|প্ল্যানার(?:ের)?\s*(?:খুলুন|খোলো|অপশন|বাটন|আইকন|ফিচার)(?:\s*দাও)?)/i;
 const NAV_DIARY_REGEX = /(?:\b(?:take\s*me\s*to\s*diary|where\s*is\s*diary|open\s*diary|my\s*diary|(?:show|give)\s*me\s*diary\s*(?:option|button)|diary\s*(?:option|button|feature))\b|ডায়েরিতে\s*যাও|ডায়েরি\s*(?:খুলুন|খোলো|অপশন|বাটন|ফিচার))/i;
 const NAV_NOTES_REGEX = /(?:\b(?:take\s*me\s*to\s*notes|where\s*is\s*notes|notes\s*and\s*files|open\s*notes|(?:show|give)\s*me\s*notes\s*(?:option|button)|notes\s*(?:option|button|feature))\b|নোটস\s*(?:খুলুন|খোলো|অপশন|বাটন|ফিচার)|নোটসে\s*যাও|নোটস\s*ও\s*ফাইলস)/i;
 const NAV_MIND_REGEX = /(?:\b(?:take\s*me\s*to\s*mind|open\s*mind(?:\s*space)?|mind\s*space(?:\s*(?:button|option))?|problem\s*solver(?:\s*(?:button|option))?|idea\s*vault|free\s*flow|i\s*have\s*(?:an?\s*)?(?:problem|idea)|have\s*(?:an?\s*)?(?:problem|idea)|having\s*a\s*problem|facing\s*(?:a\s*problem|an?\s*issue)|got\s*(?:an?\s*)?(?:problem|idea)|problem\s*in\s*my\s*mind|idea\s*came\s*to\s*(?:my\s*)?mind|need\s*a\s*mind\s*space\s*button|mind\s*space\s*button|solve\s*(?:my\s*)?problem)\b|মাইন্ড\s*স্পেস(?:\s*(?:খুলুন|খোলো|বাটন|অপশন))?|মাইন্ড\s*স্পেসে\s*যাও|প্রবলেম\s*সলভার|সমস্যায়\s*পড়েছি|আমার\s*(?:মাথায়|ব্রেইনে|মনে)?\s*(?:একটি|একটা|কোনো)?\s*(?:আইডিয়া|সমস্যা)(?:\s*(?:এসেছে|আসছে|পেয়েছি|আছে|হচ্ছে|ঘুরছে))?|মাথায়\s*(?:একটি|একটা)?\s*আইডিয়া|ব্রেইনে\s*(?:একটি|একটা)?\s*আইডিয়া|আইডিয়া\s*(?:এসেছে|আসছে|পেয়েছি|আছে)|সমস্যা\s*(?:হচ্ছে|পড়েছি|হয়)|কোনো\s*(?:কিছু\s*)?সমস্যা|সমস্যার\s*সমাধান|মাথায়\s*চাপ)/i;
@@ -203,8 +203,10 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
     };
   }
 
+  const isAskingForButtonOrNav = /\b(?:button|icon|option|baton|buton)\b|বাটন|আইকন|অপশন/i.test(text);
+
   // 1.1 Direct single-intent productivity & inspection queries (Zero token, immediate local response)
-  if (FOCUS_SESSION_ACTION_REGEX.test(text)) {
+  if (!isAskingForButtonOrNav && FOCUS_SESSION_ACTION_REGEX.test(text)) {
     return { intent: 'FOCUS_SESSION_ACTION', confidence: 0.95, isBigTask: false };
   }
   if (MIND_QUERY_REGEX.test(text)) {
@@ -252,7 +254,7 @@ export function classifyIntent(norm: NormalizedInput): ClassifiedIntent {
   }
 
   // 3. Productivity Queries & Actions (Focus commands can naturally be up to 10 words)
-  if (FOCUS_SESSION_ACTION_REGEX.test(text)) {
+  if (!isAskingForButtonOrNav && FOCUS_SESSION_ACTION_REGEX.test(text)) {
     return { intent: 'FOCUS_SESSION_ACTION', confidence: 0.95, isBigTask: false };
   }
   if (DIARY_QUERY_REGEX.test(text)) {
