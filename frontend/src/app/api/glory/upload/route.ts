@@ -62,8 +62,8 @@ function localizedError(code: string, isEn: boolean): { status: number; message:
       return {
         status: 415,
         message: isEn
-          ? 'Only PDF, JPG, PNG, and WebP files are supported.'
-          : 'শুধু PDF, JPG, PNG এবং WebP ফাইল সাপোর্ট করে।',
+          ? 'Supported formats: PDF, JPG, PNG, WebP, and audio (MP3, WAV, M4A, OGG, WebM, AAC, FLAC).'
+          : 'সাপোর্টেড ফরম্যাট: PDF, JPG, PNG, WebP এবং অডিও (MP3, WAV, M4A, OGG, WebM, AAC, FLAC)।',
       };
     case 'PAYLOAD_TOO_LARGE_FOR_HOST':
       return {
@@ -144,6 +144,7 @@ export async function POST(req: NextRequest) {
       {
         fileUri: result.fileUri,
         mimeType: result.mimeType,
+        kind: result.kind,
         name: file.name,
         sizeBytes: file.size,
         ...(result.pageCount !== undefined ? { pageCount: result.pageCount } : {}),

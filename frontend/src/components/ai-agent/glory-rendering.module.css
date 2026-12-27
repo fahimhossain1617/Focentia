@@ -1,0 +1,920 @@
+/* ========================================================================== */
+/* Focentia Glory AI Rendering Styles                                         */
+/* Theme tokens ONLY (navy-blue Light/Dark, NO purple, NO green).             */
+/* Zero page-wide horizontal overflow down to 360px phone viewports.          */
+/* ========================================================================== */
+
+/* ── Word-by-Word Reveal & Fade-In ────────────────────────────────────────── */
+
+@keyframes gloryWordReveal {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0);
+  }
+}
+
+@keyframes gloryFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gloryCaretBlink {
+  0%, 48% {
+    opacity: 0.92;
+  }
+  52%, 100% {
+    opacity: 0.2;
+  }
+}
+
+@keyframes gloryEdgeDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.wordTokenAnimated {
+  display: inline;
+  opacity: 0;
+  filter: blur(6px);
+  animation: gloryWordReveal 250ms ease-out forwards;
+  will-change: opacity, filter;
+}
+
+.wordTokenStatic {
+  display: inline;
+  opacity: 1;
+  filter: none;
+}
+
+.wordTokenPending {
+  display: none;
+}
+
+.revealCaret {
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 3px;
+  border-radius: 999px;
+  background: var(--secondary);
+  vertical-align: baseline;
+  transform: translateY(0.14em);
+  animation: gloryCaretBlink 950ms ease-in-out infinite;
+}
+
+.fadeIn {
+  animation: gloryFadeIn 220ms ease forwards;
+}
+
+/* ── Markdown Root & KaTeX Display Math ───────────────────────────────────── */
+
+.markdownRoot {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  color: var(--text);
+}
+
+.markdownRoot :global(.katex) {
+  color: var(--text);
+  font-size: 1.03em;
+  line-height: 1.35;
+}
+
+.markdownRoot :global(.katex-display) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.75rem 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  text-align: center;
+}
+
+.markdownRoot :global(.katex-display > .katex) {
+  display: inline-block;
+  white-space: nowrap;
+  text-align: center;
+  min-width: min-content;
+}
+
+.markdownRoot :global(.katex-error) {
+  color: var(--danger);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.tableScroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.65rem 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tableScroll table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  margin: 0;
+}
+
+.tableScroll th {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  padding: 0.45rem 0.65rem;
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tableScroll th:last-child,
+.tableScroll td:last-child {
+  border-right: none;
+}
+
+.tableScroll td {
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  padding: 0.45rem 0.65rem;
+  color: var(--text);
+  vertical-align: top;
+}
+
+.tableScroll tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.inlineCode {
+  display: inline;
+  padding: 0.1rem 0.38rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ── Framed Code Block & Circuit Block ────────────────────────────────────── */
+
+.codeFrame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.65rem 0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.codeFileMeta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.codeFileIcon {
+  flex-shrink: 0;
+  color: var(--secondary-ink);
+}
+
+.codeFilename {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.codeLangBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--secondary-soft);
+  color: var(--secondary-ink);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.codeActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.headerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  white-space: nowrap;
+}
+
+.headerBtn:hover {
+  background: var(--secondary-soft);
+  color: var(--text);
+  border-color: var(--secondary);
+}
+
+.headerBtn:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+}
+
+.headerBtnActive {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.headerBtnActive:hover {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+  border-color: var(--primary-hover);
+}
+
+.headerBtnCopied {
+  background: var(--primary-soft);
+  color: var(--text);
+  border-color: var(--secondary);
+}
+
+.codeScroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px;
+  box-sizing: border-box;
+}
+
+.codePre {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: var(--text);
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+  tab-size: 2;
+}
+
+.codePre code {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  white-space: pre;
+}
+
+/* ── Prism Syntax Tokens (Dark default — navy/sky/amber/coral, NO purple/green) */
+
+.codePre :global(.token.comment),
+.codePre :global(.token.prolog),
+.codePre :global(.token.doctype),
+.codePre :global(.token.cdata) {
+  color: #7A8CA3;
+  font-style: italic;
+}
+
+.codePre :global(.token.punctuation) {
+  color: #94A3B8;
+}
+
+.codePre :global(.token.operator),
+.codePre :global(.token.entity),
+.codePre :global(.token.url) {
+  color: #CBD5E1;
+}
+
+.codePre :global(.token.keyword),
+.codePre :global(.token.atrule),
+.codePre :global(.token.important) {
+  color: #60A5FA;
+  font-weight: 500;
+}
+
+.codePre :global(.token.string),
+.codePre :global(.token.char),
+.codePre :global(.token.attr-value),
+.codePre :global(.token.inserted) {
+  color: #F6C177;
+}
+
+.codePre :global(.token.function),
+.codePre :global(.token.class-name),
+.codePre :global(.token.method) {
+  color: #7CC4FA;
+}
+
+.codePre :global(.token.number),
+.codePre :global(.token.boolean),
+.codePre :global(.token.constant),
+.codePre :global(.token.symbol),
+.codePre :global(.token.deleted) {
+  color: #F28B82;
+}
+
+.codePre :global(.token.tag),
+.codePre :global(.token.property),
+.codePre :global(.token.builtin),
+.codePre :global(.token.selector),
+.codePre :global(.token.attr-name),
+.codePre :global(.token.namespace) {
+  color: #93C5FD;
+}
+
+.codePre :global(.token.regex),
+.codePre :global(.token.variable) {
+  color: #E2E8F0;
+}
+
+.codePre :global(.token.bold) {
+  font-weight: 700;
+}
+
+.codePre :global(.token.italic) {
+  font-style: italic;
+}
+
+/* ── Prism Syntax Tokens (Light overrides — high contrast, NO purple/green) ── */
+
+:global(:root[data-theme="light"]) .codePre :global(.token.comment),
+:global(html.light) .codePre :global(.token.comment),
+:global(html[data-theme="light"]) .codePre :global(.token.comment),
+:global(body.light) .codePre :global(.token.comment),
+:global(:root[data-theme="light"]) .codePre :global(.token.prolog),
+:global(html.light) .codePre :global(.token.prolog),
+:global(html[data-theme="light"]) .codePre :global(.token.prolog),
+:global(body.light) .codePre :global(.token.prolog),
+:global(:root[data-theme="light"]) .codePre :global(.token.doctype),
+:global(html.light) .codePre :global(.token.doctype),
+:global(html[data-theme="light"]) .codePre :global(.token.doctype),
+:global(body.light) .codePre :global(.token.doctype),
+:global(:root[data-theme="light"]) .codePre :global(.token.cdata),
+:global(html.light) .codePre :global(.token.cdata),
+:global(html[data-theme="light"]) .codePre :global(.token.cdata),
+:global(body.light) .codePre :global(.token.cdata) {
+  color: #64748B;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.punctuation),
+:global(html.light) .codePre :global(.token.punctuation),
+:global(html[data-theme="light"]) .codePre :global(.token.punctuation),
+:global(body.light) .codePre :global(.token.punctuation) {
+  color: #475569;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.operator),
+:global(html.light) .codePre :global(.token.operator),
+:global(html[data-theme="light"]) .codePre :global(.token.operator),
+:global(body.light) .codePre :global(.token.operator),
+:global(:root[data-theme="light"]) .codePre :global(.token.entity),
+:global(html.light) .codePre :global(.token.entity),
+:global(html[data-theme="light"]) .codePre :global(.token.entity),
+:global(body.light) .codePre :global(.token.entity),
+:global(:root[data-theme="light"]) .codePre :global(.token.url),
+:global(html.light) .codePre :global(.token.url),
+:global(html[data-theme="light"]) .codePre :global(.token.url),
+:global(body.light) .codePre :global(.token.url) {
+  color: #334155;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.keyword),
+:global(html.light) .codePre :global(.token.keyword),
+:global(html[data-theme="light"]) .codePre :global(.token.keyword),
+:global(body.light) .codePre :global(.token.keyword),
+:global(:root[data-theme="light"]) .codePre :global(.token.atrule),
+:global(html.light) .codePre :global(.token.atrule),
+:global(html[data-theme="light"]) .codePre :global(.token.atrule),
+:global(body.light) .codePre :global(.token.atrule),
+:global(:root[data-theme="light"]) .codePre :global(.token.important),
+:global(html.light) .codePre :global(.token.important),
+:global(html[data-theme="light"]) .codePre :global(.token.important),
+:global(body.light) .codePre :global(.token.important) {
+  color: #1D4ED8;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.string),
+:global(html.light) .codePre :global(.token.string),
+:global(html[data-theme="light"]) .codePre :global(.token.string),
+:global(body.light) .codePre :global(.token.string),
+:global(:root[data-theme="light"]) .codePre :global(.token.char),
+:global(html.light) .codePre :global(.token.char),
+:global(html[data-theme="light"]) .codePre :global(.token.char),
+:global(body.light) .codePre :global(.token.char),
+:global(:root[data-theme="light"]) .codePre :global(.token.attr-value),
+:global(html.light) .codePre :global(.token.attr-value),
+:global(html[data-theme="light"]) .codePre :global(.token.attr-value),
+:global(body.light) .codePre :global(.token.attr-value),
+:global(:root[data-theme="light"]) .codePre :global(.token.inserted),
+:global(html.light) .codePre :global(.token.inserted),
+:global(html[data-theme="light"]) .codePre :global(.token.inserted),
+:global(body.light) .codePre :global(.token.inserted) {
+  color: #B45309;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.function),
+:global(html.light) .codePre :global(.token.function),
+:global(html[data-theme="light"]) .codePre :global(.token.function),
+:global(body.light) .codePre :global(.token.function),
+:global(:root[data-theme="light"]) .codePre :global(.token.class-name),
+:global(html.light) .codePre :global(.token.class-name),
+:global(html[data-theme="light"]) .codePre :global(.token.class-name),
+:global(body.light) .codePre :global(.token.class-name),
+:global(:root[data-theme="light"]) .codePre :global(.token.method),
+:global(html.light) .codePre :global(.token.method),
+:global(html[data-theme="light"]) .codePre :global(.token.method),
+:global(body.light) .codePre :global(.token.method) {
+  color: #0369A1;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.number),
+:global(html.light) .codePre :global(.token.number),
+:global(html[data-theme="light"]) .codePre :global(.token.number),
+:global(body.light) .codePre :global(.token.number),
+:global(:root[data-theme="light"]) .codePre :global(.token.boolean),
+:global(html.light) .codePre :global(.token.boolean),
+:global(html[data-theme="light"]) .codePre :global(.token.boolean),
+:global(body.light) .codePre :global(.token.boolean),
+:global(:root[data-theme="light"]) .codePre :global(.token.constant),
+:global(html.light) .codePre :global(.token.constant),
+:global(html[data-theme="light"]) .codePre :global(.token.constant),
+:global(body.light) .codePre :global(.token.constant),
+:global(:root[data-theme="light"]) .codePre :global(.token.symbol),
+:global(html.light) .codePre :global(.token.symbol),
+:global(html[data-theme="light"]) .codePre :global(.token.symbol),
+:global(body.light) .codePre :global(.token.symbol),
+:global(:root[data-theme="light"]) .codePre :global(.token.deleted),
+:global(html.light) .codePre :global(.token.deleted),
+:global(html[data-theme="light"]) .codePre :global(.token.deleted),
+:global(body.light) .codePre :global(.token.deleted) {
+  color: #B91C1C;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.tag),
+:global(html.light) .codePre :global(.token.tag),
+:global(html[data-theme="light"]) .codePre :global(.token.tag),
+:global(body.light) .codePre :global(.token.tag),
+:global(:root[data-theme="light"]) .codePre :global(.token.property),
+:global(html.light) .codePre :global(.token.property),
+:global(html[data-theme="light"]) .codePre :global(.token.property),
+:global(body.light) .codePre :global(.token.property),
+:global(:root[data-theme="light"]) .codePre :global(.token.builtin),
+:global(html.light) .codePre :global(.token.builtin),
+:global(html[data-theme="light"]) .codePre :global(.token.builtin),
+:global(body.light) .codePre :global(.token.builtin),
+:global(:root[data-theme="light"]) .codePre :global(.token.selector),
+:global(html.light) .codePre :global(.token.selector),
+:global(html[data-theme="light"]) .codePre :global(.token.selector),
+:global(body.light) .codePre :global(.token.selector),
+:global(:root[data-theme="light"]) .codePre :global(.token.attr-name),
+:global(html.light) .codePre :global(.token.attr-name),
+:global(html[data-theme="light"]) .codePre :global(.token.attr-name),
+:global(body.light) .codePre :global(.token.attr-name),
+:global(:root[data-theme="light"]) .codePre :global(.token.namespace),
+:global(html.light) .codePre :global(.token.namespace),
+:global(html[data-theme="light"]) .codePre :global(.token.namespace),
+:global(body.light) .codePre :global(.token.namespace) {
+  color: #1E40AF;
+}
+
+:global(:root[data-theme="light"]) .codePre :global(.token.regex),
+:global(html.light) .codePre :global(.token.regex),
+:global(html[data-theme="light"]) .codePre :global(.token.regex),
+:global(body.light) .codePre :global(.token.regex),
+:global(:root[data-theme="light"]) .codePre :global(.token.variable),
+:global(html.light) .codePre :global(.token.variable),
+:global(html[data-theme="light"]) .codePre :global(.token.variable),
+:global(body.light) .codePre :global(.token.variable) {
+  color: #0F172A;
+}
+
+/* ── Circuit SVG Preview ──────────────────────────────────────────────────── */
+
+.circuitNotice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--secondary-soft);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.circuitViewport {
+  width: 100%;
+  max-width: 100%;
+  min-height: 96px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-muted);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+
+.circuitViewport :global(svg) {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* ── Diagram Card (React SVG Visual Maps) ─────────────────────────────────── */
+
+.diagramCard {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0.75rem 0;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.diagramHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diagramTitleWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.diagramTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.diagramTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.diagramSubtitle {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.diagramToolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.zoomBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.zoomBtn:hover:not(:disabled) {
+  background: var(--secondary-soft);
+  color: var(--text);
+  border-color: var(--secondary);
+}
+
+.zoomBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zoomBtn:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+}
+
+.zoomValue {
+  min-width: 38px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.diagramCanvasWrap {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--surface-muted);
+  padding: 10px 8px;
+  box-sizing: border-box;
+  touch-action: pan-x pan-y;
+}
+
+.diagramCanvasInner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 100%;
+  transform-origin: center top;
+  transition: transform 140ms ease-out;
+}
+
+.diagramSvg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.diagramEdgeDraw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: gloryEdgeDraw 580ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.diagramFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diagramMemoryTrick {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--secondary-soft);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.diagramMemoryIcon {
+  flex-shrink: 0;
+  color: var(--secondary-ink);
+  margin-top: 1px;
+}
+
+.diagramFollowUpBtn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.diagramFollowUpBtn:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.diagramFollowUpBtn:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+/* ── Full-Screen Diagram Modal ────────────────────────────────────────────── */
+
+.diagramModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--text);
+  padding-top: var(--safe-area-top, env(safe-area-inset-top, 0px));
+  padding-bottom: var(--safe-area-bottom, env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  animation: gloryFadeIn 180ms ease forwards;
+}
+
+.diagramModalHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.diagramModalCanvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--surface-muted);
+  box-sizing: border-box;
+  touch-action: pan-x pan-y;
+}
+
+.diagramModalCloseBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.diagramModalCloseBtn:hover {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+}
+
+/* ── Mobile tweaks for 360px phones ───────────────────────────────────────── */
+
+@media (max-width: 480px) {
+  .codeHeader {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .codeScroll {
+    padding: 10px 11px;
+  }
+
+  .codePre {
+    font-size: 12px;
+  }
+
+  .codeLangBadge {
+    font-size: 9.5px;
+    padding: 1.5px 6px;
+  }
+
+  .headerBtn {
+    padding: 0 7px;
+    height: 27px;
+    font-size: 11px;
+  }
+
+  .diagramHeader {
+    padding: 9px 10px;
+  }
+
+  .diagramToolbar {
+    gap: 3px;
+  }
+
+  .zoomBtn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .zoomValue {
+    min-width: 34px;
+    font-size: 10.5px;
+  }
+}
+
+/* ── Accessibility: Honour prefers-reduced-motion ─────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .wordTokenAnimated,
+  .fadeIn,
+  .revealCaret,
+  .diagramEdgeDraw,
+  .diagramModalOverlay {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .diagramCanvasInner,
+  .headerBtn,
+  .zoomBtn,
+  .diagramFollowUpBtn {
+    transition: none !important;
+  }
+}

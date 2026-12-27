@@ -49,10 +49,10 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  flex: 1;
+  flex: 1 1 auto;
   position: relative;
   box-sizing: border-box;
-  overflow: visible;
+  overflow: hidden;
 }
 
 /* Top Bar: Left "Glory AI" text, Right New Chat & 3-dots menu wrapper */
@@ -476,14 +476,20 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 12px 18px 145px 18px;
+  padding: 8px 16px 8px 16px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   position: relative;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
   box-sizing: border-box;
   width: 100%;
+}
+
+.emptyContentSpacer {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .chatAreaActive {
@@ -493,7 +499,7 @@
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .chatViewport {
@@ -502,7 +508,7 @@
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 18px 152px 18px;
+  padding: 8px 18px 16px 18px;
   box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -510,33 +516,33 @@
 
 @media (max-width: 767px) {
   .chatArea {
-    padding: 8px 16px calc(136px + 5.25rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))) 16px;
+    padding: 8px 16px 8px 16px;
   }
   .chatViewport {
-    padding: 8px 16px calc(144px + 5.25rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))) 16px;
+    padding: 8px 16px 16px 16px;
   }
   .chatAreaKeyboardOpen,
   :global(html.cap-keyboard-open) .chatArea,
   :global(html.cap-keyboard-open) .chatViewport {
-    padding-bottom: calc(142px + max(0px, var(--ff-kb-height, 0px))) !important;
+    padding-bottom: 8px !important;
   }
 }
 
 @media (min-width: 768px) {
   .chatArea {
-    padding: 16px 28px 150px 28px;
+    padding: 12px 28px 12px 28px;
   }
   .chatViewport {
-    padding: 12px 28px 158px 28px;
+    padding: 12px 28px 16px 28px;
   }
 }
 
 @media (min-width: 1280px) {
   .chatArea {
-    padding: 20px 36px 150px 36px;
+    padding: 16px 36px 16px 36px;
   }
   .chatViewport {
-    padding: 14px 36px 158px 36px;
+    padding: 14px 36px 16px 36px;
   }
 }
 
@@ -613,12 +619,12 @@
 
 /* ── HOME EMPTY STATE ── */
 .homeContainer {
-  flex: 1;
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 12px 0 24px 0;
+  padding: 8px 0;
   text-align: center;
   max-width: 720px;
   width: 100%;
@@ -626,7 +632,7 @@
 }
 
 .orbHeroWrapper {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   width: 100%;
   display: flex;
   justify-content: center;
@@ -635,7 +641,16 @@
 
 @media (max-width: 640px) {
   .orbHeroWrapper {
-    margin-bottom: 12px;
+    margin-bottom: 6px;
+  }
+}
+
+@media (max-height: 700px) {
+  .homeContainer {
+    padding: 4px 0;
+  }
+  .orbHeroWrapper {
+    margin-bottom: 4px;
   }
 }
 
@@ -960,45 +975,36 @@
   opacity: 0.92;
 }
 
-/* ── COMPOSER (Fixed at the bottom, GPU-animated with keyboard) ── */
+/* ── COMPOSER (Normal flex child at bottom — zero overlap at any viewport height) ── */
 .composerWrapper {
-  --composer-dock-gap: calc(6.1rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)));
-  position: absolute;
-  bottom: var(--composer-dock-gap);
-  left: 0;
-  right: 0;
-  padding: 4px 12px;
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  flex: 0 0 auto;
+  width: 100%;
+  padding: 4px 12px calc(6.35rem + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px))) 12px;
   z-index: 20;
   display: flex;
   flex-direction: column;
   align-items: center;
   box-sizing: border-box;
-  pointer-events: none;
-  transform: translate3d(0, 0, 0);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
+  pointer-events: auto;
+  transform: none;
+  transition: padding-bottom 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 767px) {
-  :global(html.cap-keyboard-open) .composerWrapper {
-    transform: translate3d(
-      0,
-      min(0px, calc(var(--composer-dock-gap) - var(--ff-kb-height, 0px) - 8px)),
-      0
-    );
-  }
-  :global(html:not(.cap-keyboard-open)) .composerWrapperKeyboardOpen {
-    transform: translate3d(
-      0,
-      calc(var(--composer-dock-gap) - max(8px, calc(var(--ff-kb-height, 0px) + 8px))),
-      0
-    );
+  :global(html.cap-keyboard-open) .composerWrapper,
+  .composerWrapperKeyboardOpen {
+    padding-bottom: calc(8px + max(0px, var(--ff-kb-height, 0px)));
+    transform: none;
   }
 }
 
 .homeContainerKeyboardOpen {
   padding-top: 4px;
-  padding-bottom: 12px;
+  padding-bottom: 4px;
   justify-content: center;
 }
 
@@ -1008,7 +1014,8 @@
 
 @media (min-width: 768px) {
   .composerWrapper {
-    bottom: 0;
+    position: relative;
+    bottom: auto;
     padding: 6px 24px 12px 24px;
     padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
     transform: none;
@@ -1040,7 +1047,7 @@
 
 .orbPinnedHeader {
   position: relative;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   width: 100%;
   display: flex;
   justify-content: center;
@@ -1050,8 +1057,6 @@
   pointer-events: none;
   overflow: visible;
   z-index: 15;
-  animation: orbGlideUp 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 250ms ease;
   will-change: transform;
 }
 
@@ -1078,19 +1083,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .orbPinnedHeader,
-  .composerWrapper {
+  .composerWrapper,
+  .quickChipsStack {
     animation: none;
     transition: none;
   }
-}
-
-.quickChipsStackHidden {
-  opacity: 0;
-  max-height: 0;
-  margin-bottom: 0 !important;
-  overflow: hidden;
-  pointer-events: none;
-  transition: opacity 160ms ease-out, max-height 220ms ease-out;
 }
 
 .quickChipsStack {
@@ -1101,6 +1098,41 @@
   align-items: flex-start;
   gap: 2px;
   margin-bottom: 10px;
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.quickChipsStackHidden {
+  opacity: 0;
+  max-height: 0;
+  margin-bottom: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (max-height: 700px) {
+  .orbPinnedHeader {
+    min-height: 46px;
+    padding: 0 12px 2px 12px;
+  }
+  .quickChipsStack {
+    margin-bottom: 4px;
+    gap: 1px;
+  }
+  .quickChipsCollapsedList {
+    gap: 1px;
+  }
+  .quickChip,
+  .viewAllChipsBtn {
+    padding: 4px 10px;
+    gap: 9px;
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .quickChipIcon {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .quickChipsCollapsedList {
@@ -1242,684 +1274,18 @@
   background: color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
-.plusMenuAnchor {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.plusPopover {
-  position: fixed;
-  min-width: 184px;
-  max-width: calc(100vw - 24px);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 6px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
-  z-index: 1200;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.plusPopoverItem {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.14s ease;
-}
-
-.plusPopoverItem:hover {
-  background: var(--surface-muted);
-}
-
-.composerOuter {
-  position: relative;
-  width: 100%;
-}
-
-/* ── GEMINI STYLE COMPACT 20PX COMPOSER ── */
-.composerPillBox {
-  position: relative;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 12px 14px 10px 14px;
-  min-height: 76px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-  box-shadow: 0 4px 18px color-mix(in srgb, var(--primary) 10%, transparent);
-  outline: none !important;
-  transition: border-color 0.15s ease;
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.composerPillBox:focus-within {
-  border-color: var(--line-strong);
-  outline: none !important;
-}
-
-.composerTextRegion {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.composerActionRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 8px;
-  flex-shrink: 0;
-  padding-top: 2px;
-}
-
-.composerActionsLeft {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.composerActionsRight {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.pillIconBtnTouch {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-}
-
-.pillMorphBtn {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  cursor: pointer;
-  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, opacity 180ms ease;
-}
-
-.pillMorphBtn:active {
-  transform: scale(0.94);
-}
-
-.pillMorphVoice {
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--primary);
-}
-
-.pillMorphSend {
-  background: var(--primary);
-  color: var(--on-primary, #ffffff);
-}
-
-.pillMoodBtn {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  border-radius: 50%;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: color 0.15s ease, opacity 0.15s ease;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.pillMoodBtn:hover {
-  color: var(--text);
-  opacity: 0.9;
-}
-
-.pillMoodBtnActive {
-  color: var(--secondary);
-}
-
-.pillTextarea,
-.composerPillBox textarea,
-:global(.composer-pill-box) textarea,
-:global(.composer-pill-textarea) {
-  width: 100%;
-  min-width: 0;
-  height: 26px;
-  min-height: 26px;
-  max-height: 128px;
-  background: transparent !important;
-  background-color: transparent !important;
-  border: 0 !important;
-  border-width: 0 !important;
-  border-radius: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
-  appearance: none !important;
-  color: var(--text) !important;
-  font-family: var(--ff-font);
-  font-size: 1rem;
-  line-height: 1.6;
-  letter-spacing: 0;
-  resize: none;
-  padding: 4px 8px !important;
-  scroll-padding-block: 6px;
-  margin: 0 !important;
-  box-sizing: border-box;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  white-space: pre-wrap;
-}
-
-.pillTextarea:focus,
-.pillTextarea:focus-visible,
-.pillTextarea:active,
-.pillTextarea:hover,
-.composerPillBox textarea:focus,
-.composerPillBox textarea:focus-visible,
-.composerPillBox textarea:active,
-.composerPillBox textarea:hover,
-:global(.composer-pill-textarea):focus,
-:global(.composer-pill-textarea):focus-visible,
-:global(.composer-pill-textarea):active,
-:global(.composer-pill-textarea):hover {
-  background: transparent !important;
-  background-color: transparent !important;
-  border: 0 !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
-  -webkit-box-shadow: none !important;
-}
-
-.pillTextarea::-webkit-scrollbar {
-  width: 4px;
-}
-.pillTextarea::-webkit-scrollbar-thumb {
-  background-color: var(--line);
-  border-radius: 4px;
-}
-
-.pillTextarea::placeholder {
-  color: var(--muted);
-  opacity: 0.85;
-  font-size: 1rem;
-  line-height: 1.6;
-}
-
-.pillControlsRight {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.modelMenuWrapper {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.pillModelBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 8px;
-  border-radius: 9999px;
-  background: transparent;
-  border: 1px solid transparent;
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-.pillModelBtn:hover,
-.pillModelBtnActive {
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--text);
-}
-
-.modelChevron {
-  transition: transform 0.2s ease;
-  color: var(--muted);
-  flex-shrink: 0;
-}
-
-.modelChevronOpen {
-  transform: rotate(180deg);
-}
-
-.modelPopover {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: 250px;
-  max-width: calc(100vw - 32px);
-  background: var(--surface);
-  border: 1px solid var(--line-strong);
-  border-radius: 14px;
-  padding: 6px;
-  box-shadow: var(--dropdown-shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 1000;
-  animation: modelPopoverFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-sizing: border-box;
-}
-
-@keyframes modelPopoverFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.modelPopoverHeader {
-  padding: 6px 10px 4px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 2px;
-}
-
-.modelMenuItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: transparent;
-  border: 1px solid transparent;
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-  box-sizing: border-box;
-  width: 100%;
-  color: var(--text);
-  box-shadow: none !important;
-  outline: none !important;
-}
-
-.modelMenuItem:hover {
-  background: var(--surface-2);
-}
-
-.modelMenuItemActive {
-  background: var(--surface-2);
-  border-color: var(--line);
-}
-
-.modelMenuIconWrap {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.modelIconFast {
-  background: var(--secondary-soft);
-  color: var(--secondary-ink);
-}
-
-.modelIconDeep {
-  background: var(--primary-soft);
-  color: var(--secondary-ink);
-}
-
-.modelMenuInfo {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.modelMenuTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.modelMenuName {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.modelMenuBadge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: var(--secondary-soft);
-  color: var(--secondary-ink);
-}
-
-.modelMenuBadgeDeep {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--secondary-ink);
-}
-
-.modelMenuDesc {
+/* Centered muted footnote (visible below composer on both desktop and phone) */
+.disclaimerText {
+  display: block;
+  text-align: center;
   font-size: 11.5px;
   color: var(--muted);
-  line-height: 1.3;
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.modelCheckIcon {
-  color: var(--secondary);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.pillIconBtn {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  border-radius: 50%;
-  background: transparent;
-  border: none;
-  color: var(--text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: opacity 0.15s ease;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.pillIconBtn:hover {
-  opacity: 0.8;
-}
-
-.pillIconBtnActive {
-  color: var(--on-primary);
-  background: var(--primary);
-  box-shadow: none;
-  animation: none;
-  transform: none;
-}
-
-.pillLangBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 9999px;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.pillLangBtn:hover {
-  background: var(--surface);
-  border-color: var(--line-strong);
-}
-
-
-.pillSendBtn {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
-  border-radius: 50%;
-  background: var(--primary);
-  border: none;
-  color: var(--on-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  padding: 0;
-  transition: transform 0.1s ease, opacity 0.15s ease;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.pillSendBtn:hover {
-  opacity: 0.92;
-}
-
-.toolsLeft {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.composerMoodBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 29px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.composerMoodBtn:hover {
-  color: var(--text);
-  border-color: var(--line-strong);
-  background: var(--surface);
-}
-
-.composerMoodBtnActive {
-  background: var(--surface);
-  border-color: var(--line-strong);
-  color: var(--secondary);
-}
-
-.composerMoodDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-/* Model Selector (Fast / Deep icon switcher) */
-.modelSelectorContainer {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 3px;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.modelOption {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 500;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.modelOption:hover {
-  color: var(--text);
-}
-
-.modelOptionActive {
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.modelIcon {
-  flex-shrink: 0;
-}
-
-.toolsRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Mic Button: 38x38, radius 12, muted */
-.micButton {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  min-height: 38px;
-  border-radius: 12px;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-}
-
-.micButton:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.micButtonActive {
-  color: var(--secondary);
-  background: var(--surface-2);
-}
-
-/* Send Button: 40x40, radius 12, solid var(--primary), white up-arrow */
-.sendButton {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 12px;
-  background: var(--primary);
-  border: none;
-  color: var(--on-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: opacity 0.15s ease, transform 0.1s ease;
-}
-
-.sendButton:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.sendButton:not(:disabled):hover {
-  opacity: 0.92;
-}
-
-/* Centered muted footnote (desktop only under composer) */
-.disclaimerText {
-  display: none;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-  margin: 0;
+  margin: 4px 0 0 0;
   line-height: 1.35;
 }
 
 .mobileReplyDisclaimer {
-  display: block;
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--muted);
-  opacity: 0.85;
-  line-height: 1.35;
-}
-
-@media (min-width: 768px) {
-  .disclaimerText {
-    display: block;
-  }
-  .mobileReplyDisclaimer {
-    display: none;
-  }
+  display: none;
 }
 
 /* Token limit banner */

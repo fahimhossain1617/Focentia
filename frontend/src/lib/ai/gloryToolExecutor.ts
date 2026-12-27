@@ -4,6 +4,7 @@ import { roadmapService } from '@/services/roadmapService';
 import { noteService } from '@/services/noteService';
 import { localDb } from '@/services/localDbService';
 import { dedupePlannerTaskItems } from '@/lib/ai/plannerDedupe';
+import { validateAndSanitizeAction } from '@/lib/ai/aiActionValidator';
 
 const EXECUTED_IDS_STORAGE_KEY = 'glory_executed_tool_ids_v1';
 const MAX_STORED_TOOL_IDS = 200;
@@ -330,18 +331,216 @@ function resolveButtonTarget(
   };
 }
 
-export function isReadOnlyGloryTool(name: string): boolean {
+const VALID_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
+const VALID_TASK_STATUSES = new Set(['not_started', 'in_progress', 'completed']);
+const DANGEROUS_HTML_RE = /<(script|iframe|object|embed|style)\b[\s\S]*?<\/\1>|<(script|iframe|object|embed)\b[^>]*\/?>|\bon[a-z]+\s*=/gi;
+
+function sanitizePlainText(raw: unknown, fallback = ''): string {
+  if (typeof raw !== 'string') return fallback;
+  const res = validateAndSanitizeAction('create_note', { title: raw, content: '', category: 'General' });
+  const cleaned = typeof res.args?.title === 'string' ? res.args.title.trim() : '';
+  return cleaned || fallback;
+}
+
+function sanitizeMarkdownContent(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/\r\n/g, '\n').replace(DANGEROUS_HTML_RE, '').trim();
+}
+
+function sanitizeTaskTitleSafe(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string' || !raw.trim()) return fallback;
+  const res = validateAndSanitizeAction('create_task', { title: raw });
+  const cleaned = typeof res.args?.title === 'string' ? res.args.title.trim() : '';
+  return cleaned || fallback;
+}
+
+function sanitizeOptionalTime(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  const normalized = match ? `${match[1].padStart(2, '0')}:${match[2]}` : trimmed;
+  return VALID_HHMM_RE.test(normalized) ? normalized : undefined;
+}
+
+function sanitizePriority(raw: unknown): 'low' | 'medium' | 'high' | 'urgent' {
+  const val = typeof raw === 'string' ? raw.toLowerCase().trim() : '';
+  return VALID_PRIORITIES.has(val) ? (val as 'low' | 'medium' | 'high' | 'urgent') : 'medium';
+}
+
+function clampInt(raw: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+/**
+ * HARD DIARY ISOLATION GUARD:
+ * Glory AI may NEVER read, search, write, edit, or delete Diary content.
+ * Only navigation shortcuts (`show_action_button(target="diary")` and `open_page(page="diary")`) are allowed.
+ */
+export function isForbiddenDiaryToolCall(call: GloryToolCallInput): boolean {
+  const name = String(call?.name || '').toLowerCase().trim();
+  const args = call?.args && typeof call.args === 'object' ? call.args : {};
+
+  if (name === 'show_action_button') {
+    return false;
+  }
+  if (name === 'open_page') {
+    return false;
+  }
+
+  if (name.includes('diary') || name.includes('journal')) {
+    return true;
+  }
+
+  const scopeFields = [args.scope, args.source, args.module, args.collection, args.bucket];
+  if (scopeFields.some((v) => typeof v === 'string' && /^(diary|my_diary|journal)$/i.test(v.trim()))) {
+    return true;
+  }
+  if (args.includeDiary === true || args.searchDiary === true || args.diaryOnly === true) {
+    return true;
+  }
+  return false;
+}
+
+function isSecurityDeniedToolName(name: string): boolean {
+  const lower = String(name || '').toLowerCase().trim();
+  const forbidden = ['sql', 'query', 'drop', 'delete_user', 'truncate', 'supabase', 'password', 'credential', 'secret', 'bypass', 'eval', 'exec'];
+  return forbidden.some((token) => lower.includes(token));
+}
+
+function isEditNoteOverwrite(args?: Record<string, any>): boolean {
+  if (!args || typeof args !== 'object') return false;
+  if (args.confirmOverwrite === true) return true;
+  if (typeof args.sourceMessageId === 'string' && args.sourceMessageId.trim().length > 0) return true;
+  if (typeof args.content === 'string' && args.content.trim().length > 0) return true;
+  if (Array.isArray(args.blocks) && args.blocks.length > 0) return true;
+  return false;
+}
+
+function buildOpenResultShortcut(
+  id: string,
+  target: string,
+  isBn: boolean,
+  customLabel?: string,
+  extra?: { noteId?: string; title?: string; locationLabel?: string; resultMessage?: string }
+): ActionRequest {
+  const resolved = resolveButtonTarget(target, isBn, customLabel, {
+    noteId: extra?.noteId,
+    title: extra?.title,
+  });
+  return {
+    id: `open_result_${id}`,
+    type: resolved.type,
+    title: resolved.label,
+    parameters: resolved.params,
+    confirmationRequired: false,
+    navigationRoute: resolved.route,
+    targetId: extra?.noteId,
+    locationLabel: extra?.locationLabel,
+    resultMessage: extra?.resultMessage,
+    isCompactChip: true,
+    status: 'completed',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function buildPdfOfferPayload(
+  call: GloryToolCallInput,
+  isBn: boolean,
+  getMessageById?: (id: string) => string | undefined
+) {
+  const args = call.args && typeof call.args === 'object' ? call.args : {};
+  const title = sanitizePlainText(args.title, isBn ? 'নতুন PDF নোট' : 'Study Notes PDF');
+  const topic = sanitizePlainText(args.topic, title);
+  const orientation: 'portrait' | 'landscape' = args.orientation === 'landscape' ? 'landscape' : 'portrait';
+  const sourceMessageId =
+    typeof args.sourceMessageId === 'string' && args.sourceMessageId.trim()
+      ? args.sourceMessageId.trim()
+      : undefined;
+  const sourceContent = sourceMessageId ? getMessageById?.(sourceMessageId) : undefined;
+  const destinations = [
+    {
+      id: 'notes' as const,
+      label: isBn ? 'Notes & Files-এ সেভ করো' : 'Notes & Files',
+    },
+    {
+      id: 'pdf_section' as const,
+      label: isBn ? 'PDF সেকশনে সেভ করো' : 'PDF section',
+    },
+  ];
+  return {
+    type: 'pdf_offer' as const,
+    title,
+    topic,
+    orientation,
+    ...(sourceMessageId ? { sourceMessageId } : {}),
+    ...(sourceContent ? { sourceContent } : {}),
+    destinations,
+  };
+}
+
+function buildPdfOfferCard(
+  call: GloryToolCallInput,
+  isBn: boolean,
+  getMessageById?: (id: string) => string | undefined
+): ActionRequest {
+  const offer = buildPdfOfferPayload(call, isBn, getMessageById);
+  return {
+    id: call.id,
+    type: 'open_pdf',
+    title: isBn ? `PDF তৈরি করবেন: ${offer.title}` : `Create PDF: ${offer.title}`,
+    description: offer.topic,
+    parameters: {
+      kind: 'pdf_offer',
+      pdfOffer: true,
+      ...offer,
+      destinationKeys: ['notes', 'pdf_section'],
+    },
+    items: offer.destinations.map((dest) => ({
+      id: dest.id,
+      title: dest.label,
+      subtitle:
+        dest.id === 'notes'
+          ? isBn
+            ? 'নোটস ও ফাইলসে PDF সংযুক্ত থাকবে'
+            : 'Attach PDF inside Notes & Files'
+          : isBn
+          ? 'PDF রিডার লাইব্রেরিতে সংরক্ষিত হবে'
+          : 'Save directly to the PDF section',
+      selected: false,
+      payload: { destination: dest.id, ...offer },
+    })),
+    confirmationRequired: true,
+    navigationRoute: 'pdf',
+    isCompactChip: false,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export function isReadOnlyGloryTool(name: string, args?: Record<string, any>): boolean {
   return (
     name === 'planner_list_tasks' ||
     name === 'timelog_list_subjects' ||
     name === 'notes_search' ||
-    (name === 'focus_control' && false) // handled per-arg below
+    (name === 'focus_control' && args?.action === 'status')
   );
 }
 
 export function toolCallNeedsConfirmation(call: GloryToolCallInput): boolean {
+  if (isForbiddenDiaryToolCall(call)) {
+    return false;
+  }
   const { name, args } = call;
-  if (name === 'planner_delete_task' || name === 'timelog_delete_log' || name === 'notes_delete' || name === 'mind_delete_item') {
+  if (
+    name === 'planner_delete_task' ||
+    name === 'timelog_delete_log' ||
+    name === 'notes_delete' ||
+    name === 'mind_delete_item'
+  ) {
     return true;
   }
   if (name === 'planner_add_tasks') {
@@ -353,10 +552,10 @@ export function toolCallNeedsConfirmation(call: GloryToolCallInput): boolean {
   if (name === 'focus_control' && args?.action === 'stop') {
     return true;
   }
-  if (name === 'notes_save' && args?.operation === 'overwrite') {
+  if (name === 'notes_save' && (args?.operation === 'overwrite' || args?.operation === 'delete')) {
     return true;
   }
-  if (name === 'edit_note' && args?.confirmOverwrite === true) {
+  if (name === 'edit_note' && isEditNoteOverwrite(args)) {
     return true;
   }
   if (name === 'notes_organize_tree') {
@@ -369,6 +568,9 @@ export function toolCallNeedsConfirmation(call: GloryToolCallInput): boolean {
     return true;
   }
   if (name === 'blocker_open_picker') {
+    return true;
+  }
+  if (name === 'glory_create_pdf') {
     return true;
   }
   return false;
@@ -394,13 +596,21 @@ export function buildActionCardFromToolCall(
   isBn: boolean,
   existingTasks: Task[] = []
 ): ActionRequest | null {
+  if (isForbiddenDiaryToolCall(call) || isSecurityDeniedToolName(call.name)) {
+    return null;
+  }
+
   const { id, name, args } = call;
+
+  if (name === 'glory_create_pdf') {
+    return buildPdfOfferCard(call, isBn);
+  }
 
   if (name === 'show_action_button' || name === 'open_page') {
     const rawTarget = name === 'show_action_button' ? args?.target : args?.page;
-    const resolved = resolveButtonTarget(rawTarget, isBn, args?.label, {
+    const resolved = resolveButtonTarget(rawTarget, isBn, sanitizePlainText(args?.label), {
       noteId: args?.noteId ? String(args.noteId) : undefined,
-      title: args?.title ? String(args.title) : undefined,
+      title: args?.title ? sanitizePlainText(args.title) : undefined,
     });
     return {
       id,
@@ -418,17 +628,22 @@ export function buildActionCardFromToolCall(
 
   if (name === 'planner_add_tasks') {
     const rawTasks = Array.isArray(args?.tasks) ? args.tasks : [];
-    const proposed = rawTasks.map((t: any, idx: number) => {
-      const startTime = typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : undefined;
-      const endTime = typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : undefined;
+    const proposed = rawTasks.slice(0, 30).map((t: any, idx: number) => {
+      const startTime = sanitizeOptionalTime(t?.time);
+      const endTime = sanitizeOptionalTime(t?.endTime);
+      const fallbackTitle = isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`;
+      const targetDate = resolveTargetDate(t?.targetDate || t?.date, deviceToday);
+      const priority = sanitizePriority(t?.priority);
+      const estimatedMinutes = clampInt(t?.estimatedMinutes, 5, 720, 30);
+      const category = sanitizePlainText(t?.category, 'Study');
       return {
-        title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
-        targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
+        title: sanitizeTaskTitleSafe(t?.title, fallbackTitle),
+        targetDate,
         ...(startTime ? { time: startTime } : {}),
         ...(endTime ? { endTime } : {}),
-        estimatedMinutes: Number(t?.estimatedMinutes) || 30,
-        priority: (['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium') as 'low' | 'medium' | 'high' | 'urgent',
-        category: String(t?.category || 'Study'),
+        estimatedMinutes,
+        priority,
+        category,
       };
     });
     const deduped = dedupePlannerTaskItems(proposed, existingTasks);
@@ -460,43 +675,126 @@ export function buildActionCardFromToolCall(
   }
 
   if (name === 'planner_delete_task') {
+    const label = sanitizePlainText(args?.title || args?.taskId, '');
     return {
       id,
       type: 'delete_task',
-      title: isBn
-        ? `টাস্ক মুছে ফেলবেন: ${args?.title || args?.taskId || ''}`
-        : `Delete task: ${args?.title || args?.taskId || ''}`,
+      title: isBn ? `টাস্ক মুছে ফেলবেন: ${label}` : `Delete task: ${label}`,
       parameters: args,
       confirmationRequired: true,
       isDestructive: true,
+      navigationRoute: 'planner',
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
   }
 
   if (name === 'notes_delete') {
+    const label = sanitizePlainText(args?.title || args?.noteId, '');
     return {
       id,
       type: 'delete_note',
-      title: isBn
-        ? `নোট মুছে ফেলবেন: ${args?.title || args?.noteId || ''}`
-        : `Delete note: ${args?.title || args?.noteId || ''}`,
+      title: isBn ? `নোট মুছে ফেলবেন: ${label}` : `Delete note: ${label}`,
       parameters: args,
       confirmationRequired: true,
       isDestructive: true,
+      navigationRoute: 'tasks',
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
   }
 
-  if (name === 'notes_save' && args?.operation === 'overwrite') {
+  if (name === 'mind_delete_item') {
+    const label = sanitizePlainText(args?.title || args?.itemId, '');
+    return {
+      id,
+      type: 'open_mind',
+      title: isBn ? `মাইন্ড আইটেম মুছে ফেলবেন: ${label}` : `Delete mind item: ${label}`,
+      parameters: { ...args, kind: 'destructive_confirmation', toolName: name },
+      confirmationRequired: true,
+      isDestructive: true,
+      navigationRoute: 'mind',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (name === 'timelog_delete_log') {
+    const label = sanitizePlainText(args?.subject || args?.logId, '');
+    return {
+      id,
+      type: 'open_timelog',
+      title: isBn ? `টাইম লগ মুছে ফেলবেন: ${label}` : `Delete time log: ${label}`,
+      parameters: { ...args, kind: 'destructive_confirmation', toolName: name },
+      confirmationRequired: true,
+      isDestructive: true,
+      navigationRoute: 'learning',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (name === 'reminders_manage' && args?.action === 'cancel') {
+    const label = sanitizePlainText(args?.title || args?.reminderId, '');
+    return {
+      id,
+      type: 'update_task',
+      title: isBn ? `রিমাইন্ডার বাতিল করবেন: ${label}` : `Cancel reminder: ${label}`,
+      parameters: { ...args, kind: 'destructive_confirmation', toolName: name },
+      confirmationRequired: true,
+      isDestructive: true,
+      navigationRoute: 'planner',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (name === 'focus_control' && args?.action === 'stop') {
+    return {
+      id,
+      type: 'open_focus',
+      title: isBn ? 'চলমান ফোকাস সেশন থামাবেন?' : 'Stop the current focus session?',
+      parameters: { ...args, kind: 'destructive_confirmation', toolName: name },
+      confirmationRequired: true,
+      isDestructive: true,
+      navigationRoute: 'focus',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (name === 'edit_note' && isEditNoteOverwrite(args)) {
+    const label = sanitizePlainText(args?.title || args?.noteId, '');
     return {
       id,
       type: 'create_note',
-      title: isBn ? `নোট ওভাররাইট করবেন: ${args?.title}` : `Overwrite note: ${args?.title}`,
+      title: isBn ? `নোটের লেখা পরিবর্তন (ওভাররাইট) করবেন: ${label}` : `Overwrite note content: ${label}`,
+      parameters: { ...args, kind: 'destructive_confirmation', toolName: name },
+      confirmationRequired: true,
+      isDestructive: true,
+      navigationRoute: 'tasks',
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (name === 'notes_save' && (args?.operation === 'overwrite' || args?.operation === 'delete')) {
+    const label = sanitizePlainText(args?.title, '');
+    const isDelete = args?.operation === 'delete';
+    return {
+      id,
+      type: isDelete ? 'delete_note' : 'create_note',
+      title: isDelete
+        ? isBn
+          ? `নোট মুছে ফেলবেন: ${label}`
+          : `Delete note: ${label}`
+        : isBn
+        ? `নোট ওভাররাইট করবেন: ${label}`
+        : `Overwrite note: ${label}`,
       parameters: args,
       confirmationRequired: true,
       isDestructive: true,
+      navigationRoute: 'tasks',
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
@@ -508,7 +806,7 @@ export function buildActionCardFromToolCall(
     let totalNotes = 0;
     for (let fi = 0; fi < rawFolders.length; fi++) {
       const folder = rawFolders[fi];
-      const folderName = String(folder?.name || 'AI Organized').trim();
+      const folderName = sanitizePlainText(folder?.name, 'AI Organized');
       const notes = Array.isArray(folder?.notes) ? folder.notes : [];
       for (let ni = 0; ni < notes.length; ni++) {
         const note = notes[ni];
@@ -516,7 +814,7 @@ export function buildActionCardFromToolCall(
         const blocksCount = Array.isArray(note?.blocks) ? note.blocks.length : 0;
         previewItems.push({
           id: `tree_${fi}_${ni}`,
-          title: `[${folderName}] ${String(note?.title || 'Note')} (${blocksCount})`,
+          title: `[${folderName}] ${sanitizePlainText(note?.title, 'Note')} (${blocksCount})`,
           category: folderName,
         });
       }
@@ -544,14 +842,17 @@ export function executeNotesOrganizeTree(
   repos: Pick<GloryRepositories, 'state' | 'addNote' | 'deleteNote'>,
   toolCallId: string,
   isBn: boolean
-): { createdIds: number[]; undoRecord: GloryUndoRecord } {
+): { createdIds: number[]; undoRecord: GloryUndoRecord; actionCard: ActionRequest } {
   const createdIds: number[] = [];
   const folders = Array.isArray(rawFolders) ? rawFolders : [];
   for (const folder of folders) {
-    const category = findMatchingNoteCategory(repos.state.notes || [], folder?.name);
+    const category = findMatchingNoteCategory(
+      repos.state.notes || [],
+      sanitizePlainText(folder?.name, 'AI Organized')
+    );
     const notes = Array.isArray(folder?.notes) ? folder.notes : [];
     for (const note of notes) {
-      const title = String(note?.title || (isBn ? 'সংরক্ষিত নোট' : 'Saved Note')).trim();
+      const title = sanitizePlainText(note?.title, isBn ? 'সংরক্ষিত নোট' : 'Saved Note');
       const rawBlocks = Array.isArray(note?.blocks) ? note.blocks : [];
       const blocks: NoteBlock[] = rawBlocks.map((b: any, idx: number) => ({
         id: `blk_${Date.now()}_${createdIds.length}_${idx}`,
@@ -565,7 +866,7 @@ export function executeNotesOrganizeTree(
             : b?.type === 'math'
             ? 'math'
             : 'paragraph',
-        content: String(b?.content || ''),
+        content: sanitizeMarkdownContent(String(b?.content || '')),
         checked: b?.type === 'checklist' ? false : undefined,
       }));
       const created = repos.addNote({
@@ -579,6 +880,17 @@ export function executeNotesOrganizeTree(
   markToolIdExecuted(toolCallId);
   return {
     createdIds,
+    actionCard: buildOpenResultShortcut(
+      toolCallId,
+      'notes',
+      isBn,
+      isBn ? 'নোটস ও ফাইলস খুলুন' : 'Open Notes & Files',
+      {
+        resultMessage: isBn
+          ? `${createdIds.length}টি সাজানো নোট সেভ হয়েছে`
+          : `Saved ${createdIds.length} organized note(s)`,
+      }
+    ),
     undoRecord: {
       id: toolCallId,
       labelEn: `Saved ${createdIds.length} organized note(s)`,
@@ -603,8 +915,58 @@ export async function executeGloryToolCall(
   undoRecord?: GloryUndoRecord;
   actionCard?: ActionRequest;
   featureUsed?: 'planner' | 'notes' | 'blocker';
+  pdfOffer?: ReturnType<typeof buildPdfOfferPayload>;
 }> {
   const { id, name, args } = call;
+
+  // 1. HARD DIARY ISOLATION BLOCK: never read, search, edit, or delete Diary entries
+  if (isForbiddenDiaryToolCall(call)) {
+    return {
+      executed: false,
+      failed: true,
+      result: {
+        blocked: true,
+        reason: 'DIARY_ISOLATED',
+        error: isBn
+          ? 'ডায়েরি সম্পূর্ণ ব্যক্তিগত—গ্লোরি ডায়েরি পড়তে, খুঁজতে বা পরিবর্তন করতে পারে না।'
+          : 'Diary is private and isolated. Glory cannot read, search, edit, or delete Diary entries.',
+      },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'diary',
+        isBn,
+        isBn ? 'মাই ডায়েরি খুলুন' : 'Open Diary'
+      ),
+    };
+  }
+
+  // 2. Security denial for unauthorized/injection-like tool names
+  if (isSecurityDeniedToolName(name)) {
+    return {
+      executed: false,
+      failed: true,
+      result: {
+        blocked: true,
+        error: `SECURITY DENIAL: Tool '${name}' is strictly unauthorized.`,
+      },
+    };
+  }
+
+  // 3. PDF offer tool: returns structured pdf_offer marker + card with two destination buttons
+  if (name === 'glory_create_pdf') {
+    const offer = buildPdfOfferPayload(call, isBn, repos.getMessageById);
+    const offerCard = buildPdfOfferCard(call, isBn, repos.getMessageById);
+    return {
+      executed: true,
+      pdfOffer: offer,
+      result: {
+        ...offer,
+        pdfOffer: true,
+        awaitingDestination: true,
+      },
+      actionCard: offerCard,
+    };
+  }
 
   // Read-only tools (never mutate, never tracked as duplicate writes)
   if (name === 'planner_list_tasks') {
@@ -707,21 +1069,21 @@ export async function executeGloryToolCall(
 
   if (name === 'planner_add_tasks') {
     const rawTasks = Array.isArray(args?.tasks) ? args.tasks : [];
-    const proposed = rawTasks.map((t: any, idx: number) => ({
-      title: String(t?.title || (isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`)).trim(),
+    const proposed = rawTasks.slice(0, 30).map((t: any, idx: number) => ({
+      title: sanitizeTaskTitleSafe(t?.title, isBn ? `টাস্ক ${idx + 1}` : `Task ${idx + 1}`),
       targetDate: resolveTargetDate(t?.targetDate || t?.date, deviceToday),
-      time: typeof t?.time === 'string' && t.time.trim() ? t.time.trim() : undefined,
-      endTime: typeof t?.endTime === 'string' && t.endTime.trim() ? t.endTime.trim() : undefined,
-      estimatedMinutes: Number(t?.estimatedMinutes) || 30,
-      priority: (['low', 'medium', 'high', 'urgent'].includes(t?.priority) ? t.priority : 'medium') as 'low' | 'medium' | 'high' | 'urgent',
-      category: String(t?.category || 'Study'),
+      time: sanitizeOptionalTime(t?.time),
+      endTime: sanitizeOptionalTime(t?.endTime),
+      estimatedMinutes: clampInt(t?.estimatedMinutes, 5, 720, 30),
+      priority: sanitizePriority(t?.priority),
+      category: sanitizePlainText(t?.category, 'Study'),
     }));
     const deduped = dedupePlannerTaskItems(proposed, repos.state.tasks || []);
     const toCreate = deduped.filter((item) => !item.alreadyAdded);
     const createdIds: number[] = [];
     toCreate.forEach((t, idx) => {
       const taskId = Date.now() + idx + Math.floor(Math.random() * 1000);
-      const mins = Number(t.estimatedMinutes) || 30;
+      const mins = clampInt(t.estimatedMinutes, 5, 720, 30);
       const time = t.time || '';
       const endTime = t.endTime || '';
       repos.addTask({
@@ -759,6 +1121,17 @@ export async function executeGloryToolCall(
         taskIds: createdIds,
       },
       featureUsed: 'planner',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'planner',
+        isBn,
+        isBn ? 'প্ল্যানারে দেখুন' : 'Open Planner',
+        {
+          resultMessage: isBn
+            ? `${createdIds.length}টি কাজ যোগ হয়েছে`
+            : `Added ${createdIds.length} task(s)`,
+        }
+      ),
       undoRecord: createdIds.length > 0 ? {
         id,
         labelEn: `Added ${createdIds.length} task(s)`,
@@ -771,24 +1144,35 @@ export async function executeGloryToolCall(
   }
 
   if (name === 'planner_update_task') {
+    const cleanTitle = args?.title ? sanitizePlainText(args.title) : '';
     const target = (repos.state.tasks || []).find(
-      (t) => String(t.id) === String(args?.taskId) || (args?.title && (t.title || t.name)?.toLowerCase() === String(args.title).toLowerCase())
+      (t) => String(t.id) === String(args?.taskId) || (cleanTitle && (t.title || t.name)?.toLowerCase() === cleanTitle.toLowerCase())
     );
     if (!target) {
       return { executed: false, result: { error: 'Task not found' } };
     }
     const prev = { status: target.status, targetDate: target.targetDate, time: target.time, priority: target.priority };
+    const safeStatus = typeof args?.status === 'string' && VALID_TASK_STATUSES.has(args.status) ? args.status : undefined;
+    const safeTime = sanitizeOptionalTime(args?.time);
+    const safePriority = args?.priority ? sanitizePriority(args.priority) : undefined;
     repos.updateTask(target.id, {
-      ...(args?.status ? { status: args.status } : {}),
+      ...(safeStatus ? { status: safeStatus as Task['status'] } : {}),
       ...(args?.targetDate ? { targetDate: resolveTargetDate(args.targetDate, deviceToday) } : {}),
-      ...(args?.time ? { time: args.time } : {}),
-      ...(args?.priority ? { priority: args.priority } : {}),
+      ...(safeTime ? { time: safeTime } : {}),
+      ...(safePriority ? { priority: safePriority } : {}),
     });
     markToolIdExecuted(id);
     return {
       executed: true,
       result: { updatedId: target.id },
       featureUsed: 'planner',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'planner',
+        isBn,
+        isBn ? 'প্ল্যানারে দেখুন' : 'Open Planner',
+        { resultMessage: isBn ? `"${target.title}" আপডেট হয়েছে` : `Updated "${target.title}"` }
+      ),
       undoRecord: {
         id,
         labelEn: `Updated "${target.title}"`,
@@ -799,26 +1183,38 @@ export async function executeGloryToolCall(
   }
 
   if (name === 'planner_delete_task') {
+    const cleanTitle = args?.title ? sanitizePlainText(args.title) : '';
     const target = (repos.state.tasks || []).find(
-      (t) => String(t.id) === String(args?.taskId) || (args?.title && (t.title || t.name)?.toLowerCase() === String(args.title).toLowerCase())
+      (t) => String(t.id) === String(args?.taskId) || (cleanTitle && (t.title || t.name)?.toLowerCase() === cleanTitle.toLowerCase())
     );
     if (!target) return { executed: false, result: { error: 'Task not found' } };
     repos.deleteTask(target.id);
     markToolIdExecuted(id);
-    return { executed: true, result: { deletedId: target.id }, featureUsed: 'planner' };
+    return {
+      executed: true,
+      result: { deletedId: target.id },
+      featureUsed: 'planner',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'planner',
+        isBn,
+        isBn ? 'প্ল্যানার খুলুন' : 'Open Planner',
+        { resultMessage: isBn ? 'টাস্ক মুছে ফেলা হয়েছে' : 'Task deleted' }
+      ),
+    };
   }
 
   if (name === 'planner_save_routine_template') {
-    const weekday = typeof args?.weekday === 'number' ? Math.max(0, Math.min(6, args.weekday)) : 0;
+    const weekday = clampInt(args?.weekday, 0, 6, 0);
     const template: RoutineTemplate = {
       id: `rt_${Date.now()}`,
       weekday: weekday as any,
-      tasks: (Array.isArray(args?.tasks) ? args.tasks : []).map((t: any, idx: number) => ({
+      tasks: (Array.isArray(args?.tasks) ? args.tasks : []).slice(0, 30).map((t: any, idx: number) => ({
         id: `rt_t_${idx}_${Date.now()}`,
-        title: String(t?.title || `Task ${idx + 1}`),
-        startTime: String(t?.time || '09:00'),
-        endTime: String(t?.endTime || '09:30'),
-        priority: 'medium' as const,
+        title: sanitizeTaskTitleSafe(t?.title, `Task ${idx + 1}`),
+        startTime: sanitizeOptionalTime(t?.time) || '09:00',
+        endTime: sanitizeOptionalTime(t?.endTime) || '09:30',
+        priority: sanitizePriority(t?.priority),
         order: idx,
       })),
       createdAt: new Date().toISOString(),
@@ -826,12 +1222,27 @@ export async function executeGloryToolCall(
     };
     repos.saveRoutineTemplate(template);
     markToolIdExecuted(id);
-    return { executed: true, result: { templateId: template.id }, featureUsed: 'planner' };
+    return {
+      executed: true,
+      result: { templateId: template.id },
+      featureUsed: 'planner',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'planner',
+        isBn,
+        isBn ? 'রুটিন দেখুন' : 'Open Planner'
+      ),
+    };
   }
 
   if (name === 'focus_start') {
-    const mins = Number(args?.durationMinutes) || 25;
-    const goal = String(args?.goal || (isBn ? 'ডিপ ওয়ার্ক সেশন' : 'Deep Work Session'));
+    const validated = validateAndSanitizeAction('create_focus_session', {
+      durationMinutes: Number(args?.durationMinutes) || 25,
+      goal: args?.goal || (isBn ? 'ডিপ ওয়ার্ক সেশন' : 'Deep Work Session'),
+      mode: args?.mode === 'pomodoro' ? 'pomodoro' : 'deep',
+    });
+    const mins = Number(validated.args?.durationMinutes) || 25;
+    const goal = String(validated.args?.goal || (isBn ? 'ডিপ ওয়ার্ক সেশন' : 'Deep Work Session'));
     if (typeof window !== 'undefined') {
       localStorage.setItem(
         'focusforge_pending_focus_launch',
@@ -846,29 +1257,76 @@ export async function executeGloryToolCall(
     }
     markToolIdExecuted(id);
     repos.navigateTo('focus');
-    return { executed: true, result: { started: true, durationMinutes: mins, goal } };
+    return {
+      executed: true,
+      result: { started: true, durationMinutes: mins, goal },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'focus',
+        isBn,
+        isBn ? 'ফোকাস টাইমার খুলুন' : 'Open Focus',
+        { resultMessage: isBn ? `${mins} মিনিটের ফোকাস শুরু হয়েছে` : `Started ${mins}m focus session` }
+      ),
+    };
+  }
+
+  if (name === 'focus_control' && (args?.action === 'pause' || args?.action === 'stop')) {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(
+        'focusforge_pending_focus_control',
+        JSON.stringify({ action: args.action, timestamp: Date.now() })
+      );
+    }
+    markToolIdExecuted(id);
+    return {
+      executed: true,
+      result: { action: args.action, applied: true },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'focus',
+        isBn,
+        isBn ? 'ফোকাস খুলুন' : 'Open Focus',
+        {
+          resultMessage:
+            args.action === 'stop'
+              ? isBn ? 'ফোকাস সেশন থামানো হয়েছে' : 'Focus session stopped'
+              : isBn ? 'ফোকাস সেশন পজ করা হয়েছে' : 'Focus session paused',
+        }
+      ),
+    };
   }
 
   if (name === 'timelog_add_subject') {
-    const folderId = repos.addLearningFolder(String(args?.name || 'Study'));
+    const cleanName = sanitizePlainText(args?.name, 'Study');
+    const folderId = repos.addLearningFolder(cleanName);
     markToolIdExecuted(id);
-    return { executed: true, result: { folderId } };
+    return {
+      executed: true,
+      result: { folderId, name: cleanName },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'timelog',
+        isBn,
+        isBn ? 'টাইম লগে দেখুন' : 'Open Time Log'
+      ),
+    };
   }
 
   if (name === 'timelog_log_minutes') {
-    const subject = String(args?.subject || 'Study');
+    const subject = sanitizePlainText(args?.subject, 'Study');
     const existing = (repos.state.learningFolders || []).find(
       (f) => f.name?.toLowerCase() === subject.toLowerCase()
     );
     const folderId = existing ? existing.id : repos.addLearningFolder(subject);
-    const practiceMinutes = Number(args?.practiceMinutes) || 0;
-    const watchMinutes = Number(args?.watchMinutes) || 0;
+    const practiceMinutes = clampInt(args?.practiceMinutes, 0, 1440, 0);
+    const watchMinutes = clampInt(args?.watchMinutes, 0, 1440, 0);
+    const safeNotes = sanitizePlainText(args?.notes, `Studied ${subject}`);
     const log = repos.addLearningLog({
       folderId,
       date: deviceToday,
       watchMinutes,
-      practiceMinutes: practiceMinutes || 30,
-      practiceDetails: String(args?.notes || `Studied ${subject}`),
+      practiceMinutes: practiceMinutes || (watchMinutes > 0 ? 0 : 30),
+      practiceDetails: safeNotes,
       topics: subject,
       blockers: '',
       importantTopics: '',
@@ -877,6 +1335,13 @@ export async function executeGloryToolCall(
     return {
       executed: true,
       result: { logId: log.id, folderId },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'timelog',
+        isBn,
+        isBn ? 'টাইম লগে দেখুন' : 'Open Time Log',
+        { resultMessage: isBn ? `${subject} লগ হয়েছে` : `Logged ${subject}` }
+      ),
       undoRecord: {
         id,
         labelEn: `Logged ${subject}`,
@@ -886,10 +1351,46 @@ export async function executeGloryToolCall(
     };
   }
 
-  if (name === 'notes_create_folder') {
-    const folder = findMatchingNoteCategory(repos.state.notes || [], String(args?.name || 'General'));
+  if (name === 'timelog_delete_log') {
+    const logs = repos.state.learningLogs || [];
+    const target = logs.find(
+      (l) =>
+        (args?.logId && String(l.id) === String(args.logId)) ||
+        (args?.subject && (l.topics || '').toLowerCase() === sanitizePlainText(args.subject).toLowerCase())
+    );
+    if (!target) {
+      return { executed: false, result: { error: 'Time log not found' } };
+    }
+    repos.deleteLearningLog(target.id);
     markToolIdExecuted(id);
-    return { executed: true, result: { category: folder }, featureUsed: 'notes' };
+    return {
+      executed: true,
+      result: { deletedLogId: target.id },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'timelog',
+        isBn,
+        isBn ? 'টাইম লগ খুলুন' : 'Open Time Log',
+        { resultMessage: isBn ? 'টাইম লগ মুছে ফেলা হয়েছে' : 'Time log deleted' }
+      ),
+    };
+  }
+
+  if (name === 'notes_create_folder') {
+    const folder = findMatchingNoteCategory(repos.state.notes || [], sanitizePlainText(args?.name, 'General'));
+    markToolIdExecuted(id);
+    return {
+      executed: true,
+      result: { category: folder },
+      featureUsed: 'notes',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'notes',
+        isBn,
+        isBn ? 'নোটস ও ফাইলস খুলুন' : 'Open Notes & Files',
+        { locationLabel: `Notes & Files / ${folder}` }
+      ),
+    };
   }
 
   if (name === 'create_note' || name === 'notes_save' || name === 'append_note' || name === 'edit_note') {
@@ -902,7 +1403,7 @@ export async function executeGloryToolCall(
         : String(args?.operation || 'create').toLowerCase();
 
     const rawSourceText = args?.sourceMessageId ? repos.getMessageById?.(String(args.sourceMessageId)) : undefined;
-    const rawContentText = String(args?.content || '').trim();
+    const rawContentText = sanitizeMarkdownContent(args?.content);
     const rawBlocks = Array.isArray(args?.blocks) ? args.blocks : [];
 
     let incomingBlocks: NoteBlock[];
@@ -922,7 +1423,7 @@ export async function executeGloryToolCall(
             : b?.type === 'math'
             ? 'math'
             : 'paragraph',
-        content: String(b?.content || ''),
+        content: sanitizeMarkdownContent(String(b?.content || '')),
         checked: b?.type === 'checklist' ? false : undefined,
       }));
     } else if (rawContentText) {
@@ -1097,44 +1598,110 @@ export async function executeGloryToolCall(
   }
 
   if (name === 'notes_delete') {
+    const cleanTitle = args?.title ? sanitizePlainText(args.title) : '';
     const target = (repos.state.notes || []).find(
-      (n) => String(n.id) === String(args?.noteId) || (args?.title && n.title?.toLowerCase() === String(args.title).toLowerCase())
+      (n) => String(n.id) === String(args?.noteId) || (cleanTitle && n.title?.toLowerCase() === cleanTitle.toLowerCase())
     );
     if (!target) return { executed: false, result: { error: 'Note not found' } };
     repos.deleteNote(target.id);
     markToolIdExecuted(id);
-    return { executed: true, result: { deletedNoteId: target.id }, featureUsed: 'notes' };
+    return {
+      executed: true,
+      result: { deletedNoteId: target.id },
+      featureUsed: 'notes',
+      actionCard: buildOpenResultShortcut(
+        id,
+        'notes',
+        isBn,
+        isBn ? 'নোটস ও ফাইলস খুলুন' : 'Open Notes & Files',
+        { resultMessage: isBn ? 'নোট মুছে ফেলা হয়েছে' : 'Note deleted' }
+      ),
+    };
   }
 
   if (name === 'mind_add_item') {
     const kind = args?.kind === 'idea' ? 'idea_capture' : args?.kind === 'problem' ? 'problem_solver' : 'free_flow';
-    const steps = Array.isArray(args?.steps) && args.steps.length > 0
-      ? `\n\nSteps:\n${args.steps.map((s: string, i: number) => `${i + 1}. ${s}`).join('\n')}`
+    const validatorAction =
+      kind === 'idea_capture' ? 'create_idea' : kind === 'problem_solver' ? 'create_problem_solver' : 'create_free_write';
+    const cleanTitle = args?.title ? sanitizePlainText(args.title) : '';
+    const rawSteps = Array.isArray(args?.steps) ? args.steps : [];
+    const validated = validateAndSanitizeAction(validatorAction, {
+      idea: cleanTitle || args?.content || '',
+      problem: cleanTitle || args?.content || '',
+      content: args?.content || '',
+      solutionSteps: rawSteps,
+      keyPoints: rawSteps,
+    });
+    const safeBody = sanitizePlainText(args?.content, '');
+    const safeSteps: string[] = Array.isArray(validated.args?.solutionSteps)
+      ? validated.args.solutionSteps
+      : rawSteps.map((s: any) => sanitizePlainText(s)).filter(Boolean);
+    const stepsText = safeSteps.length > 0
+      ? `\n\nSteps:\n${safeSteps.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
       : '';
-    const content = `${args?.title ? `[${args.title}]\n` : ''}${String(args?.content || '')}${steps}`;
+    const content = `${cleanTitle ? `[${cleanTitle}]\n` : ''}${safeBody}${stepsText}`;
     repos.addMindItem(content, kind as any);
     markToolIdExecuted(id);
-    return { executed: true, result: { saved: true, kind } };
+    return {
+      executed: true,
+      result: { saved: true, kind },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'mind',
+        isBn,
+        isBn ? 'মাইন্ড স্পেসে দেখুন' : 'Open Mind Space',
+        { resultMessage: isBn ? 'মাইন্ড স্পেসে সেভ হয়েছে' : 'Saved in Mind Space' }
+      ),
+    };
+  }
+
+  if (name === 'mind_delete_item') {
+    const items = repos.state.mindItems || [];
+    const cleanTitle = args?.title ? sanitizePlainText(args.title).toLowerCase() : '';
+    const target = items.find(
+      (item) =>
+        (args?.itemId && String(item.id) === String(args.itemId)) ||
+        (cleanTitle && (item.content || '').toLowerCase().includes(cleanTitle))
+    );
+    if (!target) {
+      return { executed: false, result: { error: 'Mind item not found' } };
+    }
+    repos.deleteMindItem(target.id);
+    markToolIdExecuted(id);
+    return {
+      executed: true,
+      result: { deletedItemId: target.id },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'mind',
+        isBn,
+        isBn ? 'মাইন্ড স্পেস খুলুন' : 'Open Mind Space',
+        { resultMessage: isBn ? 'আইটেম মুছে ফেলা হয়েছে' : 'Mind item deleted' }
+      ),
+    };
   }
 
   if (name === 'learning_create_roadmap') {
-    const subject = String(args?.subject || args?.title || 'Study Plan');
+    const subject = sanitizePlainText(args?.subject || args?.title, 'Study Plan');
+    const title = sanitizePlainText(args?.title, subject);
+    const targetLevel = sanitizePlainText(args?.targetLevel, 'beginner');
+    validateAndSanitizeAction('create_skill_roadmap', { folderName: subject, targetHours: 20, roadmapSteps: [] });
     const folderId = repos.addLearningFolder(subject);
     const milestones = Array.isArray(args?.milestones) ? args.milestones : [];
     const roadmap = {
       id: `rm_${Date.now()}`,
       folderId,
-      title: String(args?.title || subject),
+      title,
       subject,
-      targetLevel: String(args?.targetLevel || 'beginner'),
-      stages: milestones.map((m: any, idx: number) => ({
+      targetLevel,
+      stages: milestones.slice(0, 20).map((m: any, idx: number) => ({
         id: `st_${idx + 1}`,
         stageNumber: idx + 1,
-        title: String(m?.title || `Stage ${idx + 1}`),
-        description: String(m?.description || ''),
-        topics: (Array.isArray(m?.steps) ? m.steps : []).map((st: string, sIdx: number) => ({
+        title: sanitizePlainText(m?.title, `Stage ${idx + 1}`),
+        description: sanitizePlainText(m?.description, ''),
+        topics: (Array.isArray(m?.steps) ? m.steps : []).slice(0, 30).map((st: string, sIdx: number) => ({
           id: `tp_${idx + 1}_${sIdx + 1}`,
-          title: String(st),
+          title: sanitizePlainText(st, `Step ${sIdx + 1}`),
           description: '',
           priority: 'medium' as const,
           prerequisites: [],
@@ -1148,7 +1715,17 @@ export async function executeGloryToolCall(
     };
     roadmapService.saveRoadmap(roadmap as any, repos.userId ?? undefined);
     markToolIdExecuted(id);
-    return { executed: true, result: { roadmapId: roadmap.id, folderId } };
+    return {
+      executed: true,
+      result: { roadmapId: roadmap.id, folderId },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'learning',
+        isBn,
+        isBn ? 'লার্নিং হাব খুলুন' : 'Open Learning Hub',
+        { resultMessage: isBn ? `"${title}" রোডম্যাপ তৈরি হয়েছে` : `Created roadmap "${title}"` }
+      ),
+    };
   }
 
   if (name === 'reminders_manage') {
@@ -1156,19 +1733,52 @@ export async function executeGloryToolCall(
       const upcoming = (repos.state.tasks || []).filter((t) => t.reminderEnabled).slice(0, 15);
       return { executed: true, result: { reminders: upcoming.map((t) => ({ id: t.id, title: t.title, date: t.targetDate, time: t.time })) } };
     }
+    if (args?.action === 'cancel') {
+      const cleanTitle = args?.title ? sanitizePlainText(args.title).toLowerCase() : '';
+      const target = (repos.state.tasks || []).find(
+        (t) =>
+          (args?.reminderId && String(t.id) === String(args.reminderId)) ||
+          (cleanTitle && (t.title || t.name || '').toLowerCase() === cleanTitle)
+      );
+      if (!target) {
+        return { executed: false, result: { error: 'Reminder not found' } };
+      }
+      const prevReminder = { reminderEnabled: target.reminderEnabled, reminderTime: target.reminderTime };
+      repos.updateTask(target.id, { reminderEnabled: false });
+      markToolIdExecuted(id);
+      return {
+        executed: true,
+        result: { cancelledReminderTaskId: target.id },
+        featureUsed: 'planner',
+        actionCard: buildOpenResultShortcut(
+          id,
+          'planner',
+          isBn,
+          isBn ? 'প্ল্যানার খুলুন' : 'Open Planner',
+          { resultMessage: isBn ? 'রিমাইন্ডার বাতিল হয়েছে' : 'Reminder cancelled' }
+        ),
+        undoRecord: {
+          id,
+          labelEn: `Cancelled reminder "${target.title}"`,
+          labelBn: `"${target.title}" রিমাইন্ডার বাতিল`,
+          undo: () => repos.updateTask(target.id, prevReminder),
+        },
+      };
+    }
     if (args?.action === 'create') {
       const taskId = Date.now() + Math.floor(Math.random() * 1000);
       const taskDate = resolveTargetDate(args?.date, deviceToday);
-      const title = String(args?.title || (isBn ? 'রিমাইন্ডার' : 'Reminder'));
+      const title = sanitizeTaskTitleSafe(args?.title, isBn ? 'রিমাইন্ডার' : 'Reminder');
+      const safeTime = sanitizeOptionalTime(args?.time) || '09:00';
       repos.addTask({
         id: taskId,
         name: title,
         title,
         targetDate: taskDate,
         date: taskDate,
-        time: String(args?.time || '09:00'),
+        time: safeTime,
         reminderEnabled: true,
-        reminderTime: String(args?.time || '09:00'),
+        reminderTime: safeTime,
         status: 'not_started',
         priority: 'medium',
         tier: 'now',
@@ -1178,6 +1788,13 @@ export async function executeGloryToolCall(
         executed: true,
         result: { reminderTaskId: taskId },
         featureUsed: 'planner',
+        actionCard: buildOpenResultShortcut(
+          id,
+          'planner',
+          isBn,
+          isBn ? 'প্ল্যানারে দেখুন' : 'Open Planner',
+          { resultMessage: isBn ? `"${title}" রিমাইন্ডার সেট হয়েছে` : `Reminder "${title}" set` }
+        ),
         undoRecord: {
           id,
           labelEn: `Reminder "${title}"`,
@@ -1196,7 +1813,16 @@ export async function executeGloryToolCall(
       repos.setLanguage?.(args.language);
     }
     markToolIdExecuted(id);
-    return { executed: true, result: { updated: true } };
+    return {
+      executed: true,
+      result: { updated: true },
+      actionCard: buildOpenResultShortcut(
+        id,
+        'settings',
+        isBn,
+        isBn ? 'সেটিংস খুলুন' : 'Open Settings'
+      ),
+    };
   }
 
   return { executed: false, result: { unsupported: name } };

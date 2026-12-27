@@ -15,6 +15,7 @@ import notificationRoutes from './routes/notificationRoutes';
 import reviewRoutes from './routes/reviewRoutes';
 import supervisorRoutes from './routes/supervisorRoutes';
 import gloryRoutes from './routes/gloryRoutes';
+import gloryTranscribeRoutes from './routes/gloryTranscribeRoutes';
 import syncRoutes from './routes/syncRoutes';
 import transcribeRoutes from './routes/transcribeRoutes';
 import studyPagesRoutes, { validateExpressOcrEnvOnStartup } from './routes/studyPagesRoutes';
@@ -79,6 +80,7 @@ app.get('/health', (req, res) => {
 
 // Routes
 app.use('/api/sync', syncRoutes);
+app.use('/api/crypto', syncRoutes);
 app.use('/api/transcribe', transcribeRoutes);
 app.use('/api/study-pages', studyPagesRoutes);
 app.use('/api/ai', aiRoutes);
@@ -93,6 +95,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/supervisor', supervisorRoutes);
 app.use('/api/glory', gloryRoutes);
+app.use('/api/glory', gloryTranscribeRoutes);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

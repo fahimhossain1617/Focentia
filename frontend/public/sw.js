@@ -1,6 +1,11 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1798239544454';
-const IMMUTABLE_CACHE = 'focentia-immutable-static-v1';
+const CACHE_NAME = 'focentia-build-1798324357711';
+const IMMUTABLE_CACHE = 'focentia-immutable-static-v2';
+const IS_LOCALHOST =
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname === '[::1]' ||
+  self.location.hostname === '::1';
 
 const APP_SHELL_OFFLINE_ASSETS = [
   '/app',
@@ -54,6 +59,9 @@ function getNotificationOrbIcon(moodOrCategory) {
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
+  if (IS_LOCALHOST) {
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.allSettled(
@@ -77,7 +85,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME && key !== IMMUTABLE_CACHE) {
+            if (IS_LOCALHOST || (key !== CACHE_NAME && key !== IMMUTABLE_CACHE)) {
               return caches.delete(key);
             }
           })
@@ -95,6 +103,7 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (IS_LOCALHOST) return;
   const { request } = event;
   if (request.method !== 'GET') return;
 

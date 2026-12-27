@@ -41,6 +41,21 @@ Content-Type: application/json
 - **Request Body:** `{ email: string }`
 - **Response:** `{ success: boolean, message?: string }`
 
+### `POST /api/glory/chat` (Updated — Gemini-Only Router)
+- **Auth Required:** Optional (Supabase JWT or `x-guest-id`; guest daily cap 10,000 tokens incl. `thoughtsTokens`)
+- **Request Body:** `GloryChatRequest` (`mode: 'default' | 'max'`, `message`, `history`, `attachments` supporting `image|pdf|audio|text|drive|youtube`, `youtubeUrl?`, `deviceDate`, `timeZone`)
+- **Response:** SSE stream of `GloryEvent` (`status`, `meta`, `restart`, `sources`, `pdf_offer`, `tool_call`, `model_parts`, `text`, `thought_summary`, `usage`, `error`, `done`). Zero model names exposed to client.
+
+### `POST /api/glory/transcribe` (New — Glory-Only Gemini Speech)
+- **Auth Required:** Optional (Supabase JWT or `x-guest-id`, rate-limited)
+- **Request Body:** `multipart/form-data` with `file` (`audio/*`, max 4 MB) and optional `durationSec`
+- **Response:** `{ text: string, detectedLanguage: 'bn' | 'en' | 'mixed' | 'unknown', fallbackUsed?: boolean }` (Unicode NFC; server-only `GEMINI_API_KEY`; mirrored on Express `backend/src/routes/gloryTranscribeRoutes.ts`)
+
+### `POST /api/glory/pdf-outline` (New — Glory PDF Outline Structuring)
+- **Auth Required:** Optional (Supabase JWT or `x-guest-id`, rate-limited)
+- **Request Body:** `{ title, topic, sourceContent?, orientation?, lang }`
+- **Response:** `{ title, subtitle, orientation: 'portrait' | 'landscape', sections: Array<{ heading, markdown, hasWideContent? }>, fallbackUsed?: boolean }`
+
 ### `POST /api/auth/request-reset-otp`
 - **Auth Required:** No (Rate-limited: 5 per 10 min)
 - **Request Body:** `{ email: string, newPassword?: string }`

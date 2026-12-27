@@ -166,7 +166,7 @@ router.post('/custom', async (req, res) => {
     }
 });
 // --- FocusForge AI Agent - Chat & History Endpoints ---
-router.get('/agent/sessions', async (req, res) => {
+const handleGetSessions = async (req, res) => {
     try {
         const user = req.user;
         if (!user || user.isGuest)
@@ -178,7 +178,25 @@ router.get('/agent/sessions', async (req, res) => {
         console.error('Fetch sessions error:', error);
         res.status(500).json({ error: error.message || 'Failed to fetch sessions' });
     }
-});
+};
+const handleGetSessionMessages = async (req, res) => {
+    try {
+        const user = req.user;
+        if (!user || user.isGuest)
+            return res.json([]);
+        const messages = await (0, aiChatService_1.getChatMessages)(user.id, req.params.id);
+        res.json(messages);
+    }
+    catch (error) {
+        if (error?.message === 'Session not found or unauthorized') {
+            return res.status(404).json({ error: 'Session not found or unauthorized' });
+        }
+        console.error('Fetch messages error:', error);
+        res.status(500).json({ error: error.message || 'Failed to fetch messages' });
+    }
+};
+router.get('/agent/sessions', handleGetSessions);
+router.get('/sessions', handleGetSessions);
 router.post('/agent/sessions', async (req, res) => {
     try {
         const user = req.user;
@@ -216,19 +234,8 @@ router.delete('/agent/sessions/:id', async (req, res) => {
         res.status(500).json({ error: error.message || 'Failed to delete session' });
     }
 });
-router.get('/agent/sessions/:id/messages', async (req, res) => {
-    try {
-        const user = req.user;
-        if (!user || user.isGuest)
-            return res.json([]);
-        const messages = await (0, aiChatService_1.getChatMessages)(user.id, req.params.id);
-        res.json(messages);
-    }
-    catch (error) {
-        console.error('Fetch messages error:', error);
-        res.status(500).json({ error: error.message || 'Failed to fetch messages' });
-    }
-});
+router.get('/agent/sessions/:id/messages', handleGetSessionMessages);
+router.get('/sessions/:id/messages', handleGetSessionMessages);
 async function generateSmartTitle(message) {
     try {
         const titlePrompt = `Generate a concise 2-5 word title for a chat session starting with this user message: "${message.substring(0, 150)}". If the query is in Bengali, reply with a short Bengali title. If in English, reply in English. Reply ONLY with the title text and nothing else. No quotes, no punctuation.`;

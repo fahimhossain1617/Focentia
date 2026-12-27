@@ -1,0 +1,649 @@
+.card {
+  width: 100%;
+  max-width: 300px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: visible;
+  color: var(--text);
+  font-family: var(--font-geist-sans), var(--font-bengali), system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.topControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topBtnPrimary,
+.topBtnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.topBtnPrimary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.topBtnPrimary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.topBtnSecondary {
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.topBtnSecondary:hover {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+}
+
+.topBtnSecondary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.saveWrap {
+  position: relative;
+}
+
+.saveMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 164px;
+  z-index: 1400;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.saveMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saveMenuItem:hover {
+  background: var(--surface-muted);
+}
+
+.savedCheck {
+  margin-left: auto;
+  color: var(--primary);
+}
+
+:global([data-theme="dark"]) .savedCheck,
+:global(.dark) .savedCheck {
+  color: var(--secondary);
+}
+
+.previewFrameBtn {
+  padding: 0;
+  cursor: pointer;
+}
+
+.previewFrameBtn:hover {
+  border-color: var(--secondary);
+}
+
+/* Preview Modal */
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1350;
+  background: rgba(10, 14, 24, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.modalPanel {
+  width: 100%;
+  max-width: 820px;
+  height: min(88vh, 860px);
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.modalTitle {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modalTopActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.modalCloseBtn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.modalCloseBtn:hover {
+  background: var(--surface-muted);
+}
+
+.modalBody {
+  flex: 1;
+  min-height: 0;
+  background: var(--surface-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+.modalIframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+.modalFallbackImg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px 10px 14px;
+}
+
+.iconBadge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+:global([data-theme="dark"]) .iconBadge,
+:global(.dark) .iconBadge {
+  color: var(--secondary);
+}
+
+.headerText {
+  min-width: 0;
+  flex: 1;
+}
+
+.kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--secondary-ink);
+  margin: 0 0 2px 0;
+  line-height: 1.2;
+}
+
+.title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.topic {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 3px 0 0 0;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ── Stage 1: Destination Picker ── */
+.promptBox {
+  padding: 0 14px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.promptText {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text);
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  line-height: 1.45;
+}
+
+.destRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.destBtnPrimary,
+.destBtnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.destBtnPrimary {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.destBtnPrimary:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.destBtnSecondary {
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.destBtnSecondary:hover {
+  background: var(--secondary-soft);
+  border-color: var(--secondary);
+}
+
+.destBtnPrimary:active,
+.destBtnSecondary:active,
+.actionBtn:active,
+.retryBtn:active {
+  transform: scale(0.98);
+}
+
+.card button:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+/* ── Stage 2/3/4: Compact A4 Preview Stage ── */
+.previewSection {
+  padding: 0 12px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.previewFrame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  max-height: 220px;
+  margin: 0 auto;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.previewFrameLandscape {
+  aspect-ratio: 297 / 210;
+  max-height: 176px;
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  transition: filter 260ms ease-out;
+  will-change: filter;
+}
+
+/* Miniature navy wireframe while page 0 is still outlining/writing */
+.skeletonSheet {
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--surface-muted);
+  transition: filter 260ms ease-out;
+}
+
+.skelBar {
+  height: 7px;
+  width: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+  opacity: 0.72;
+  margin-bottom: 6px;
+}
+
+.skelTitle {
+  height: 13px;
+  width: 72%;
+  border-radius: 4px;
+  background: var(--primary-soft);
+}
+
+.skelLine {
+  height: 7px;
+  width: 96%;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.skelLineShort {
+  height: 7px;
+  width: 62%;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.skelBox {
+  margin-top: auto;
+  height: 54px;
+  width: 100%;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--secondary-soft);
+  opacity: 0.75;
+}
+
+/* Horizontal navy-blue scan line sweeping vertically across preview */
+.scanLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  top: 0;
+  background: var(--primary);
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--secondary) 55%, transparent);
+  pointer-events: none;
+  z-index: 3;
+  animation: gloryPdfScan 2.1s ease-in-out infinite;
+}
+
+:global([data-theme="dark"]) .scanLine,
+:global(.dark) .scanLine {
+  background: var(--secondary);
+  box-shadow: 0 0 12px 3px color-mix(in srgb, var(--secondary) 60%, transparent);
+}
+
+@keyframes gloryPdfScan {
+  0% {
+    top: 2%;
+    opacity: 0.45;
+  }
+  12% {
+    opacity: 1;
+  }
+  50% {
+    top: 94%;
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 2%;
+    opacity: 0.45;
+  }
+}
+
+.scanWash {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28px;
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--primary) 16%, transparent)
+  );
+  transform: translateY(-100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Floating percentage pill */
+.percentPill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  opacity: 1;
+  transition: opacity 320ms ease;
+  pointer-events: none;
+}
+
+.percentPillHidden {
+  opacity: 0;
+}
+
+.percentPillFailed {
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+/* Thin progress track along bottom edge of preview */
+.progressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+  z-index: 4;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 240ms ease-out;
+}
+
+:global([data-theme="dark"]) .progressFill,
+:global(.dark) .progressFill {
+  background: var(--secondary);
+}
+
+.progressFillFailed {
+  background: var(--danger);
+}
+
+/* Status & Actions Footer */
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.statusLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.35;
+  min-width: 0;
+  flex: 1;
+}
+
+.destChip {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--secondary-ink);
+  background: var(--secondary-soft);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.errorText {
+  font-size: 12px;
+  color: var(--danger);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.actionBtn,
+.retryBtn {
+  width: 100%;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+.actionBtn {
+  background: var(--primary);
+  color: var(--on-primary);
+  border: 1px solid var(--primary);
+}
+
+.actionBtn:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.retryBtn {
+  background: var(--surface-muted);
+  color: var(--text);
+  border: 1px solid var(--danger);
+}
+
+.retryBtn:hover {
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scanLine {
+    animation: none;
+    top: 50%;
+    opacity: 0.7;
+  }
+  .previewImage,
+  .skeletonSheet,
+  .progressFill,
+  .percentPill {
+    transition: none;
+  }
+}

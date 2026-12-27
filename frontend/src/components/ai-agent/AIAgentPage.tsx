@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Capacitor } from "@capacitor/core";
 import { resolveIsLightTheme } from "@/utils/resolveTheme";
 import {
@@ -44,8 +45,20 @@ import Spinner from "@/components/ui/Spinner";
 import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import { useAuth } from "@/context/AuthContext";
 import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
-import type { AIAgentLanguage, AIAgentModel, ActionRequest, ActionItem } from "@/types/aiAgent";
-import { useVoiceInput } from "@/hooks/useVoiceInput";
+import type { AIAgentLanguage, ActionRequest, ActionItem } from "@/types/aiAgent";
+import { MAX_RECORDING_SECONDS, useGloryVoice } from "@/hooks/useGloryVoice";
+import PromptBar from "./PromptBar";
+import { AttachmentPreviewModal } from "./AttachmentPreviewModal";
+import GloryPdfProgressCard from "./GloryPdfProgressCard";
+import { saveComposerAttachmentLocal } from "@/lib/ai/attachmentStorage";
+import { createDriveChip, createYouTubeChip } from "@/lib/ai/composerLinkUtils";
+import { prepareLectureAudioAttachment } from "@/lib/ai/gloryAudioAttachment";
+import {
+  downloadGloryPdfToDevice,
+  generateGloryPdfArtifact,
+  saveGloryPdfToDestination,
+} from "@/lib/ai/gloryPdfGenerator";
+import { resolveOwnerId } from "@/lib/guestId";
 import { AIOrbFace } from "./AIOrbFace";
 import { useOrbMood } from "./useOrbMood";
 import { AIActionCard } from "./AIActionCard";
@@ -54,7 +67,6 @@ import { roadmapService } from "@/services/roadmapService";
 import styles from "./ai-agent.module.css";
 import { AIChatAnimatedTypingInput } from "./AIChatAnimatedTypingInput";
 import AIConsentModal from "../ai/AIConsentModal";
-import GloryBeam from "../ui/GloryBeam";
 import MessageActionBar, { type MessageVote } from "../ui/MessageActionBar";
 import {
   fetchDriveLinkAttachment,
@@ -65,7 +77,14 @@ import {
   GloryVoiceCallSession,
   type GloryVoiceCallState,
 } from "@/lib/ai/gloryVoiceCall";
-import type { GloryAttachmentInput } from "@/types/glory";
+import type {
+  GloryAttachmentInput,
+  GloryComposerAttachment,
+  GloryMode,
+  GlorySourceLink,
+  PdfDestination,
+  PdfJob,
+} from "@/types/glory";
 import GloryMarkdown from "../ui/GloryMarkdown";
 import ThoughtLine from "../ui/ThoughtLine";
 import LatticeLoader from "../ui/LatticeLoader";
@@ -113,18 +132,17 @@ export function AIAgentPage() {
     trackMeaningfulAction 
   } = useAppContext();
   const { user, isGuest, openAuth } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
   const isSystemBn = state?.lang === "bn";
 
-  // Model & Language State
-  const [modelMode] = useState<"fast" | "deep">("fast");
-  const aiModel: AIAgentModel = modelMode === "deep" ? "focentia-pro" : "focentia-2.1";
+  // Mode & Language State (ONLY two modes: Default always at start, Max per chat)
+  const [gloryMode, setGloryMode] = useState<GloryMode>("default");
   const [language, setLanguage] = useState<AIAgentLanguage>(() => (state?.lang === "bn" ? "bn" : "en"));
   const [input, setInput] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
-  const [drivePromptOpen, setDrivePromptOpen] = useState(false);
-  const [driveUrlInput, setDriveUrlInput] = useState("");
-  const [driveLoading, setDriveLoading] = useState(false);
+  const [activeLinkKind, setActiveLinkKind] = useState<"drive" | "youtube" | null>(null);
+  const [linkDraftUrl, setLinkDraftUrl] = useState("");
+  const [previewAttachment, setPreviewAttachment] = useState<GloryComposerAttachment | null>(null);
   const [jumpState, setJumpState] = useState<{ show: boolean; jumpToLatest: () => void }>({
     show: false,
     jumpToLatest: () => {},
@@ -138,15 +156,7 @@ export function AIAgentPage() {
   const [voiceCallState, setVoiceCallState] = useState<GloryVoiceCallState>("idle");
   const [voiceCallMuted, setVoiceCallMuted] = useState(false);
   const voiceCallRef = useRef<GloryVoiceCallSession | null>(null);
-  const [attachments, setAttachments] = useState<
-    Array<{
-      id: string;
-      kind: "image" | "pdf" | "drive";
-      name: string;
-      loading?: boolean;
-      payload?: GloryAttachmentInput;
-    }>
-  >([]);
+  const [attachments, setAttachments] = useState<GloryComposerAttachment[]>([]);
   const [votes, setVotes] = useState<Record<string, MessageVote>>({});
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: "single"; id: string; title: string } | { type: "all" } | null>(null);
 
@@ -158,47 +168,60 @@ export function AIAgentPage() {
   const baseInputRef = useRef<string>("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const quickChipsRef = useRef<HTMLDivElement>(null);
+  const ownerId = useMemo(() => resolveOwnerId(user?.id), [user?.id]);
+  const activeOwnerRef = useRef<string>(ownerId);
+  activeOwnerRef.current = ownerId;
 
+  // Glory-only whole-utterance Gemini voice (NO live typing, NO pause-splitting, dot-wave at bottom edge)
   const {
-    voiceState,
-    isListening: isVoiceListening,
-    isStarting: isVoiceStarting,
-    isTranscribing: isVoiceTranscribing,
-    hasError: hasVoiceError,
+    voiceState: gloryVoiceState,
+    analyser: gloryVoiceAnalyser,
+    elapsedSec: gloryVoiceElapsedSec,
     error: voiceError,
-    errorKind: voiceErrorKind,
     canRetry: canRetryVoice,
-    analyserNode: voiceAnalyserNode,
-    startListening: startVoiceListening,
-    stopListening: stopVoiceListening,
-    retryTranscription: retryVoiceTranscription,
+    start: startVoiceListening,
+    stop: stopVoiceListening,
+    cancel: cancelVoiceListening,
+    retry: retryVoiceTranscription,
     dismissError: dismissVoiceError,
-    abortListening: abortVoiceListening,
-    openMicPermissionSettings,
-  } = useVoiceInput({
-    uiLang: isSystemBn ? "bn" : "en",
-    editorRef: textareaRef,
-    currentValue: input,
-    onValueChange: (newText) => {
-      setInput(newText);
+  } = useGloryVoice({
+    lang: isSystemBn ? "bn" : "en",
+    onTranscript: (nfcText) => {
+      if (!nfcText) return;
+      setInput((prev) => {
+        const trimmedPrev = prev.trimEnd();
+        return trimmedPrev ? `${trimmedPrev} ${nfcText}` : nfcText;
+      });
       throttledResetInactivity();
     },
   });
+  const isVoiceListening = gloryVoiceState === "listening" || gloryVoiceState === "starting";
+  const isVoiceStarting = gloryVoiceState === "starting";
+  const isVoiceTranscribing = gloryVoiceState === "transcribing";
+  const hasVoiceError = gloryVoiceState === "error" && Boolean(voiceError);
   const resetVoiceTranscript = useCallback(() => {
-    abortVoiceListening();
-  }, [abortVoiceListening]);
+    cancelVoiceListening();
+  }, [cancelVoiceListening]);
+
+  // Release Glory voice immediately on account switch or logout
+  useEffect(() => {
+    return () => {
+      cancelVoiceListening();
+    };
+  }, [user?.id, cancelVoiceListening]);
 
   const chatAreaRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const plusMenuRef = useRef<HTMLDivElement>(null);
-  const plusBtnRef = useRef<HTMLButtonElement>(null);
-  const plusPopoverRef = useRef<HTMLDivElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
   const [allSuggestionsOpen, setAllSuggestionsOpen] = useState(false);
-  const [plusPopoverPos, setPlusPopoverPos] = useState<{ bottom: number; left: number } | null>(null);
   const [canUseCamera, setCanUseCamera] = useState(false);
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const plusBtnRef = useRef<HTMLButtonElement>(null);
+  const plusPopoverRef = useRef<HTMLDivElement>(null);
+  const [plusPopoverPos, setPlusPopoverPos] = useState<{ bottom: number; left: number } | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -288,7 +311,7 @@ export function AIAgentPage() {
         setMenuOpen(false);
         setPlusMenuOpen(false);
         setAllSuggestionsOpen(false);
-        setDrivePromptOpen(false);
+        setActiveLinkKind(null);
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -515,9 +538,11 @@ export function AIAgentPage() {
     activeToolKind,
     lastUndo,
     undoLastBatch,
+    newlyDeliveredIds,
     stopGeneration,
     error,
     send,
+    setMessages,
     createNewSession,
     selectSession,
     removeSession,
@@ -636,6 +661,17 @@ export function AIAgentPage() {
 
   // Measure visual viewport + Capacitor native keyboard events for mobile keyboard awareness
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isShortPhone, setIsShortPhone] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncShortPhone = () => {
+      setIsShortPhone(window.innerWidth < 768 && window.innerHeight <= 700);
+    };
+    syncShortPhone();
+    window.addEventListener("resize", syncShortPhone);
+    return () => window.removeEventListener("resize", syncShortPhone);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -709,6 +745,7 @@ export function AIAgentPage() {
 
   const handleNewChat = useCallback(() => {
     createNewSession();
+    setGloryMode("default"); // New chat ALWAYS starts in Default mode
     setInput("");
     resetVoiceTranscript();
     if (textareaRef.current) {
@@ -718,6 +755,8 @@ export function AIAgentPage() {
     appliedPayloadsRef.current.clear();
     setMenuOpen(false);
     setPlusMenuOpen(false);
+    setActiveLinkKind(null);
+    setLinkDraftUrl("");
     setAttachments([]);
   }, [createNewSession, resetVoiceTranscript]);
 
@@ -1482,17 +1521,36 @@ export function AIAgentPage() {
     return () => window.removeEventListener("resize", handleResize);
   }, [adjustTextareaHeight]);
 
-  const submit = async (value = input) => {
+  const submit = async (value = input, overrideAttachments?: GloryComposerAttachment[], overrideMode?: GloryMode) => {
     if (isVoiceListening) {
-      stopVoiceListening();
+      void stopVoiceListening();
     }
-    const readyAttachments = attachments.map((a) => a.payload).filter((p): p is GloryAttachmentInput => Boolean(p));
-    const hasUploading = attachments.some((a) => a.loading);
+    const activeAttachments = overrideAttachments ?? attachments;
+    const readyPayloads = activeAttachments
+      .map((a) => a.payload)
+      .filter((p): p is GloryAttachmentInput => Boolean(p));
+    const hasUploading = activeAttachments.some((a) => a.loading);
     if (hasUploading) {
       showToast(isSystemBn ? "ফাইল এখনো প্রস্তুত হচ্ছে, একটু অপেক্ষা করো।" : "Attachment is still preparing, please wait.", "info");
       return;
     }
-    if ((!value.trim() && readyAttachments.length === 0) || guestLimitExceeded || isThinking || isTyping) return;
+    if ((!value.trim() && readyPayloads.length === 0) || guestLimitExceeded || isThinking || isTyping) return;
+
+    const blobRefs: Record<string, string> = {};
+    const thumbnails: Record<string, string> = {};
+    for (const att of activeAttachments) {
+      if (att.thumbnail) thumbnails[att.id] = att.thumbnail;
+      try {
+        const ref = await saveComposerAttachmentLocal(ownerId, att);
+        if (ref) blobRefs[att.id] = ref;
+      } catch {
+        // Non-fatal
+      }
+    }
+
+    const youtubeAtt = activeAttachments.find((a) => a.kind === "youtube" && (a.url || a.payload?.youtubeUrl));
+    const chosenMode: GloryMode = overrideMode ?? gloryMode;
+
     setInput("");
     setAttachments([]);
     if (textareaRef.current) {
@@ -1501,8 +1559,23 @@ export function AIAgentPage() {
     try {
       const effectiveText =
         value.trim() ||
-        (isSystemBn ? "সংযুক্ত ফাইলটি বিশ্লেষণ করে সংক্ষেপে বুঝিয়ে দাও।" : "Please analyze and summarize the attached file.");
-      const aiMsg = await send(effectiveText, "auto", aiModel, readyAttachments, {
+        (youtubeAtt
+          ? isSystemBn
+            ? "এই YouTube ভিডিওটি বিস্তারিতভাবে বুঝিয়ে দাও।"
+            : "Please explain this YouTube video thoroughly."
+          : activeAttachments.some((a) => a.kind === "audio")
+          ? isSystemBn
+            ? "এই অডিও লেকচার থেকে গোছানো নোট তৈরি করে দাও।"
+            : "Please create structured notes from this lecture audio."
+          : isSystemBn
+          ? "সংযুক্ত ফাইলটি বিশ্লেষণ করে সংক্ষেপে বুঝিয়ে দাও।"
+          : "Please analyze and summarize the attached file.");
+
+      const aiMsg = await send(effectiveText, "auto", chosenMode, readyPayloads, {
+        mode: chosenMode,
+        youtubeUrl: youtubeAtt?.url || youtubeAtt?.payload?.youtubeUrl,
+        attachmentBlobRefs: blobRefs,
+        attachmentThumbnails: thumbnails,
         appContext: {
           state,
           isNativeAndroid: Capacitor.isNativePlatform(),
@@ -1515,6 +1588,139 @@ export function AIAgentPage() {
       console.warn("[AIAgentPage] Send error:", err);
     }
   };
+
+  const startedPdfJobsRef = useRef<Set<string>>(new Set());
+
+  const handleUpdatePdfJobInMessage = useCallback(
+    (messageId: string, updatedJob: PdfJob) => {
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== messageId) return m;
+          const existingJobs: PdfJob[] = Array.isArray((m.payload as any)?.pdfJobs)
+            ? (m.payload as any).pdfJobs
+            : [];
+          const nextJobs = existingJobs.some((j) => j.id === updatedJob.id)
+            ? existingJobs.map((j) => (j.id === updatedJob.id ? updatedJob : j))
+            : [...existingJobs, updatedJob];
+          return {
+            ...m,
+            payload: { ...(m.payload || {}), pdfJobs: nextJobs },
+          };
+        })
+      );
+    },
+    [setMessages]
+  );
+
+  const handleRunPdfJob = useCallback(
+    async (messageId: string, job: PdfJob, sourceContent?: string) => {
+      const startJob: PdfJob = {
+        ...job,
+        stage: "queued",
+        progressPercent: 0,
+        error: undefined,
+      };
+      handleUpdatePdfJobInMessage(messageId, startJob);
+
+      const finalJob = await generateGloryPdfArtifact({
+        jobId: startJob.id,
+        title: startJob.title,
+        topic: startJob.topic,
+        orientation: startJob.orientation,
+        sourceContent,
+        userId: user?.id ?? null,
+        lang: isSystemBn ? "bn" : "en",
+        onProgress: (progressJob) => {
+          handleUpdatePdfJobInMessage(messageId, progressJob);
+        },
+      });
+      handleUpdatePdfJobInMessage(messageId, finalJob);
+
+      if (finalJob.stage === "failed") {
+        showToast(
+          finalJob.error || (isSystemBn ? "PDF তৈরি করা যায়নি।" : "Could not create PDF."),
+          "error"
+        );
+      }
+    },
+    [handleUpdatePdfJobInMessage, user?.id, isSystemBn, showToast]
+  );
+
+  const handleDownloadPdfJob = useCallback(
+    async (job: PdfJob) => {
+      const res = await downloadGloryPdfToDevice(job);
+      if (res.saved) {
+        showToast(isSystemBn ? "PDF ডাউনলোড হয়েছে!" : "PDF downloaded!", "success");
+      } else if (!res.cancelled && res.error) {
+        showToast(res.error, "error");
+      }
+    },
+    [isSystemBn, showToast]
+  );
+
+  const handleSavePdfJob = useCallback(
+    async (messageId: string, job: PdfJob, destination: PdfDestination) => {
+      try {
+        const res = await saveGloryPdfToDestination(job, destination, {
+          userId: user?.id ?? null,
+          lang: isSystemBn ? "bn" : "en",
+          addNote: (noteInput) => {
+            addNote(noteInput as any);
+          },
+        });
+        const prevDests = job.savedDestinations || [];
+        const nextDests = prevDests.includes(destination)
+          ? prevDests
+          : [...prevDests, destination];
+        handleUpdatePdfJobInMessage(messageId, {
+          ...job,
+          destination,
+          savedRecordId: res.savedRecordId,
+          savedDestinations: nextDests,
+        });
+        showToast(
+          destination === "pdf_section"
+            ? isSystemBn
+              ? "PDF সেকশনে সেভ হয়েছে!"
+              : "Saved to PDF section!"
+            : isSystemBn
+              ? "নোটস ও ফাইলস-এ সেভ হয়েছে!"
+              : "Saved to Notes & Files!",
+          "success"
+        );
+      } catch (err: any) {
+        showToast(
+          err?.message || (isSystemBn ? "PDF সেভ করা যায়নি।" : "Could not save PDF."),
+          "error"
+        );
+      }
+    },
+    [user?.id, isSystemBn, addNote, handleUpdatePdfJobInMessage, showToast]
+  );
+
+  // Auto-start chat-triggered PDF creation jobs once per job ID
+  useEffect(() => {
+    for (let i = 0; i < messages.length; i++) {
+      const m = messages[i];
+      const jobs = (m.payload as any)?.pdfJobs as PdfJob[] | undefined;
+      if (!Array.isArray(jobs)) continue;
+      for (const job of jobs) {
+        if (job.stage === "queued" && !startedPdfJobsRef.current.has(job.id)) {
+          startedPdfJobsRef.current.add(job.id);
+          const prevAssistant = [...messages.slice(0, i)]
+            .reverse()
+            .find((pm) => pm.role === "assistant" && pm.content?.trim());
+          const src =
+            (m.payload as any)?.pdfSourceContent ||
+            prevAssistant?.content ||
+            m.content ||
+            job.topic ||
+            "";
+          void handleRunPdfJob(m.id, job, src);
+        }
+      }
+    }
+  }, [messages, handleRunPdfJob]);
 
   const startVoice = async () => {
     if (guestLimitExceeded || isVoiceTranscribing) return;
@@ -1662,7 +1868,8 @@ export function AIAgentPage() {
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (messages[i]?.role === "user" && messages[i]?.content?.trim()) {
         // Re-run prompt cleanly without repeating any already executed write action
-        void send(messages[i].content, "auto", aiModel, undefined, {
+        void send(messages[i].content, "auto", gloryMode, undefined, {
+          mode: gloryMode,
           forceDifferentVariant: true,
           appContext: {
             state,
@@ -1672,7 +1879,124 @@ export function AIAgentPage() {
         break;
       }
     }
-  }, [isThinking, isTyping, messages, send, aiModel, state]);
+  }, [isThinking, isTyping, messages, send, gloryMode, state]);
+
+  const hydrateDriveChip = useCallback(
+    async (chip: GloryComposerAttachment) => {
+      const targetUrl = chip.url || chip.payload?.textContent || "";
+      if (!targetUrl) {
+        setAttachments((prev) =>
+          prev.map((a) => (a.id === chip.id ? { ...a, loading: false } : a))
+        );
+        return;
+      }
+      const requestOwnerId = activeOwnerRef.current;
+      try {
+        const prepared = await fetchDriveLinkAttachment(targetUrl, {
+          lang: isSystemBn ? "bn" : "en",
+        });
+        if (activeOwnerRef.current !== requestOwnerId) return;
+        setAttachments((prev) =>
+          prev.map((a) =>
+            a.id === chip.id
+              ? {
+                  ...a,
+                  kind: prepared.kind === "image" ? "image" : "drive",
+                  name: prepared.name || a.name,
+                  size: prepared.sizeBytes ?? a.size,
+                  mime: prepared.mimeType || a.mime,
+                  loading: false,
+                  error: undefined,
+                  thumbnail:
+                    prepared.kind === "image" && prepared.inlineBase64
+                      ? `data:${prepared.mimeType};base64,${prepared.inlineBase64}`
+                      : a.thumbnail,
+                  payload: {
+                    ...prepared,
+                    id: a.id,
+                  },
+                }
+              : a
+          )
+        );
+      } catch {
+        if (activeOwnerRef.current !== requestOwnerId) return;
+        // Preserve the user-added chip even if background fetch fails (e.g. private/test URL)
+        setAttachments((prev) =>
+          prev.map((a) => (a.id === chip.id ? { ...a, loading: false } : a))
+        );
+      }
+    },
+    [isSystemBn]
+  );
+
+  const handleHydrateDriveChips = useCallback(
+    (chips: GloryComposerAttachment[]) => {
+      chips.forEach((chip) => {
+        void hydrateDriveChip(chip);
+      });
+    },
+    [hydrateDriveChip]
+  );
+
+  const handleAddInlineLink = useCallback(
+    (rawUrl: string) => {
+      if (!activeLinkKind) return;
+      const langCode = isSystemBn ? "bn" : "en";
+      const result =
+        activeLinkKind === "youtube"
+          ? createYouTubeChip(rawUrl, attachments, langCode)
+          : createDriveChip(rawUrl, attachments, langCode);
+
+      if (!result.ok) {
+        showToast(
+          result.error ||
+            (activeLinkKind === "youtube"
+              ? isSystemBn
+                ? "সঠিক YouTube ভিডিও লিংক দাও।"
+                : "Please enter a valid YouTube video URL."
+              : isSystemBn
+              ? "শুধু drive.google.com বা docs.google.com লিংক দাও"
+              : "Only drive.google.com or docs.google.com links are allowed"),
+          "info"
+        );
+        return;
+      }
+
+      if (result.warning) {
+        showToast(result.warning, "info");
+      }
+
+      if (result.duplicate) {
+        showToast(
+          isSystemBn ? "এই লিংকটি আগেই যুক্ত করা হয়েছে।" : "This link is already attached.",
+          "info"
+        );
+        setLinkDraftUrl("");
+        setActiveLinkKind(null);
+        return;
+      }
+
+      if (result.chip) {
+        const newChip = result.chip;
+        setAttachments((prev) => [...prev, newChip]);
+        setLinkDraftUrl("");
+        setActiveLinkKind(null);
+        if (newChip.kind === "drive") {
+          void hydrateDriveChip(newChip);
+        }
+      }
+    },
+    [activeLinkKind, attachments, isSystemBn, showToast, hydrateDriveChip]
+  );
+
+  const hasContent =
+    Boolean(activeLinkKind) ||
+    attachments.length > 0 ||
+    input.length > 0 ||
+    messages.length > 0 ||
+    isThinking ||
+    isTyping;
 
   const renderedConversation = useMemo(() => {
     return messages.map((message, idx) => {
@@ -1695,12 +2019,16 @@ export function AIAgentPage() {
 
       if (isUser) {
         const metaList: Array<{
+          id?: string;
           kind: string;
           name?: string;
           mimeType?: string;
           sizeBytes?: number;
           pageCount?: number;
           thumbnailUrl?: string;
+          blobRef?: string;
+          textContent?: string;
+          youtubeUrl?: string;
         }> = Array.isArray((message.payload as any)?.attachmentMetadata)
           ? (message.payload as any).attachmentMetadata
           : [];
@@ -1708,7 +2036,7 @@ export function AIAgentPage() {
         const rawText = typeof message.content === "string" ? message.content : "";
         const detectedUrls = Array.from(new Set(rawText.match(/https?:\/\/[^\s<>()]+/gi) || [])).slice(0, 3);
         const linkChips = detectedUrls.filter(
-          (url) => !metaList.some((m) => m.kind === "drive" && m.name && url.includes(m.name))
+          (url) => !metaList.some((m) => (m.kind === "drive" && m.name && url.includes(m.name)) || (m.kind === "youtube" && m.youtubeUrl === url))
         );
 
         const formatBytesShort = (bytes?: number) => {
@@ -1731,23 +2059,46 @@ export function AIAgentPage() {
                           ? "PDF"
                           : att.kind === "drive"
                           ? "Drive"
+                          : att.kind === "youtube"
+                          ? "YouTube"
+                          : att.kind === "audio"
+                          ? "Audio"
+                          : att.kind === "text"
+                          ? "TXT"
                           : att.mimeType?.split("/")[1]?.toUpperCase() || "IMG";
                       const subLabel = [typeLabel, sizeLabel].filter(Boolean).join(" • ");
+                      const chipObj: GloryComposerAttachment = {
+                        id: att.id || `${message.id}_att_${aIdx}`,
+                        kind: (att.kind as GloryComposerAttachment["kind"]) || "text",
+                        name: att.name || typeLabel,
+                        size: att.sizeBytes || 0,
+                        mime: att.mimeType || "application/octet-stream",
+                        thumbnail: att.thumbnailUrl,
+                        blobRef: att.blobRef,
+                        textContent: att.textContent,
+                        url: att.youtubeUrl,
+                      };
                       return (
-                        <div
-                          key={`${message.id}_att_${aIdx}`}
-                          className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-xs max-w-[240px]"
+                        <button
+                          key={chipObj.id}
+                          type="button"
+                          onClick={() => setPreviewAttachment(chipObj)}
+                          className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text)] text-xs max-w-[240px] cursor-pointer hover:bg-[var(--surface-muted)] transition-colors text-left"
                         >
                           {att.kind === "image" && att.thumbnailUrl ? (
                             <img
                               src={att.thumbnailUrl}
                               alt={att.name || "Image"}
-                              className="w-6 h-6 rounded object-cover shrink-0 border border-[var(--border)]"
+                              className="w-7 h-7 rounded-md object-cover shrink-0 border border-[var(--border)]"
                             />
                           ) : att.kind === "pdf" ? (
                             <FileText size={14} className="shrink-0 text-[var(--secondary-ink)]" />
-                          ) : att.kind === "drive" ? (
+                          ) : att.kind === "drive" || att.kind === "youtube" ? (
                             <Link2 size={14} className="shrink-0 text-[var(--secondary-ink)]" />
+                          ) : att.kind === "audio" ? (
+                            <AudioLines size={14} className="shrink-0 text-[var(--secondary-ink)]" />
+                          ) : att.kind === "text" ? (
+                            <FileText size={14} className="shrink-0 text-[var(--secondary-ink)]" />
                           ) : (
                             <ImageIcon size={14} className="shrink-0 text-[var(--secondary-ink)]" />
                           )}
@@ -1761,7 +2112,7 @@ export function AIAgentPage() {
                               </span>
                             )}
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                     {linkChips.map((url, lIdx) => {
@@ -1813,7 +2164,76 @@ export function AIAgentPage() {
                 </div>
               )}
 
-              <GloryMarkdown content={typeof message.content === "string" ? message.content : ""} />
+              <GloryMarkdown
+                content={typeof message.content === "string" ? message.content : ""}
+                animateReveal={Boolean(newlyDeliveredIds[message.id])}
+                lang={isSystemBn ? "bn" : "en"}
+                onFollowUpClick={(followUpText) => {
+                  setInput(followUpText);
+                  void submit(followUpText);
+                }}
+              />
+
+              {/* Grounded Search Source Link Chips */}
+              {Array.isArray((message.payload as any)?.sources) &&
+                (message.payload as any).sources.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2.5 transition-opacity duration-200">
+                    {((message.payload as any).sources as GlorySourceLink[]).map((src, sIdx) => (
+                      <a
+                        key={`${message.id}_src_${sIdx}`}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--secondary-ink)] text-[11px] hover:bg-[var(--surface-muted)] transition-colors max-w-[220px]"
+                      >
+                        <Link2 size={11} className="shrink-0" />
+                        <span className="truncate">{src.domain || src.title || src.url}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+
+              {/* Offer Default button when guest hits Max token warning */}
+              {(message.payload as any)?.offerDefault && (
+                <div className="mt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGloryMode("default");
+                      const prevUser = [...messages.slice(0, idx)].reverse().find((m) => m.role === "user");
+                      if (prevUser?.content) {
+                        void submit(prevUser.content, undefined, "default");
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] text-xs font-medium transition-colors"
+                  >
+                    <span>{isSystemBn ? "Default মোডে চেষ্টা করো" : "Switch to Default"}</span>
+                  </button>
+                </div>
+              )}
+
+              {/* Glory PDF Generation Cards (Two-Destination Choice + Real Milestone Scan-Line Card) */}
+              {Array.isArray((message.payload as any)?.pdfJobs) &&
+                ((message.payload as any).pdfJobs as PdfJob[]).map((job) => (
+                  <div key={job.id} className="mt-3">
+                    <GloryPdfProgressCard
+                      job={job}
+                      lang={isSystemBn ? "bn" : "en"}
+                      onDownload={(targetJob) => handleDownloadPdfJob(targetJob)}
+                      onSaveToDestination={(targetJob, dest) =>
+                        handleSavePdfJob(message.id, targetJob, dest)
+                      }
+                      onRetry={() => {
+                        const src =
+                          (message.payload as any)?.pdfSourceContent ||
+                          message.content ||
+                          job.topic ||
+                          "";
+                        void handleRunPdfJob(message.id, job, src);
+                      }}
+                    />
+                  </div>
+                ))}
 
               {Array.isArray(message.payload?.usedFeatures) && (
                 <div className="mt-2.5">
@@ -1935,13 +2355,6 @@ export function AIAgentPage() {
                   </button>
                 )}
               </div>
-              {idx === messages.length - 1 && (
-                <p className={styles.mobileReplyDisclaimer}>
-                  {isSystemBn
-                    ? "Glory একটি AI, তাই ভুল হতে পারে।"
-                    : "Glory is AI and it can make mistakes."}
-                </p>
-              )}
             </div>
           </AIMessage>
         </div>
@@ -1965,6 +2378,10 @@ export function AIAgentPage() {
     handleCopyMessage,
     handleVoteMessage,
     handleRetryMessage,
+    newlyDeliveredIds,
+    handleRunPdfJob,
+    gloryMode,
+    setPreviewAttachment,
   ]);
 
   return (
@@ -2099,10 +2516,24 @@ export function AIAgentPage() {
       </header>
 
       {/* CENTERED LAYOUT CONTAINER */}
+      <LayoutGroup id="glory-stage">
       <div className={styles.layoutContainer}>
-        {/* Pinned Upper-Middle 64px Orb during active conversation (glides 450ms ease-out, never covers chat) */}
-        {(messages.length > 0 || isThinking || isTyping) && (
-          <div className={styles.orbPinnedHeader}>
+        {/* Pinned Upper-Middle Orb when composer/chat has content (glides smoothly 420ms cubic-bezier(0.22, 1, 0.36, 1)) */}
+        {hasContent && (
+          <motion.div
+            key="glory-orb-pinned"
+            layoutId={prefersReducedMotion ? undefined : "glory-orb-shell"}
+            layout={prefersReducedMotion ? false : "position"}
+            initial={prefersReducedMotion ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : undefined}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.15, ease: "linear" }
+                : { layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.15 } }
+            }
+            className={styles.orbPinnedHeader}
+          >
             <AIOrbFace
               mood={mood}
               orbState={orbState}
@@ -2117,30 +2548,47 @@ export function AIAgentPage() {
               sizePx={48}
               onTap={triggerGiggle}
             />
-          </div>
+          </motion.div>
         )}
 
         {/* MAIN CONTENT / CHAT AREA */}
         {messages.length === 0 && !isThinking && !isTyping ? (
           <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
-            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px, shrinks smoothly when keyboard opens) with Greeting */}
-            <div className={`${styles.homeContainer} ${isKeyboardOpen ? styles.homeContainerKeyboardOpen : ""}`}>
-              <div className={styles.orbHeroWrapper}>
-                <AIOrbFace
-                  mood={mood}
-                  orbState={orbState}
-                  thoughtText={agentThoughtText || thoughtText || greetingText}
-                  speechSide="top"
-                  isThinking={isThinking}
-                  isGiggling={isGiggling}
-                  isEnjoying={isEnjoying}
-                  isLight={isLight}
-                  language={language}
-                  sizePx={isKeyboardOpen ? 56 : 96}
-                  onTap={triggerGiggle}
-                />
+            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px, 68px on short phone, 56px with keyboard) */}
+            {!hasContent ? (
+              <div className={`${styles.homeContainer} ${isKeyboardOpen ? styles.homeContainerKeyboardOpen : ""}`}>
+                <motion.div
+                  key="glory-orb-hero"
+                  layoutId={prefersReducedMotion ? undefined : "glory-orb-shell"}
+                  layout={prefersReducedMotion ? false : "position"}
+                  initial={prefersReducedMotion ? { opacity: 0 } : false}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : undefined}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.15, ease: "linear" }
+                      : { layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.15 } }
+                  }
+                  className={styles.orbHeroWrapper}
+                >
+                  <AIOrbFace
+                    mood={mood}
+                    orbState={orbState}
+                    thoughtText={agentThoughtText || thoughtText || greetingText}
+                    speechSide="top"
+                    isThinking={isThinking}
+                    isGiggling={isGiggling}
+                    isEnjoying={isEnjoying}
+                    isLight={isLight}
+                    language={language}
+                    sizePx={isKeyboardOpen ? 56 : isShortPhone ? 68 : 96}
+                    onTap={triggerGiggle}
+                  />
+                </motion.div>
               </div>
-            </div>
+            ) : (
+              <div className={styles.emptyContentSpacer} aria-hidden="true" />
+            )}
           </div>
         ) : (
           <AIConversation
@@ -2197,7 +2645,12 @@ export function AIAgentPage() {
                 <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
                   <AIMessage from="assistant" bubble={false}>
                     <div className="w-full max-w-[min(620px,100%)] text-left">
-                      <GloryMarkdown content={streamingText} isStreaming />
+                      <GloryMarkdown
+                        content={streamingText}
+                        isStreaming
+                        animateReveal
+                        lang={isSystemBn ? "bn" : "en"}
+                      />
                     </div>
                   </AIMessage>
                 </div>
@@ -2206,15 +2659,47 @@ export function AIAgentPage() {
           </AIConversation>
         )}
 
-        {/* COMPOSER (Fixed at the bottom) */}
+        {/* COMPOSER (Normal flex child at bottom — zero overlap across desktop & phone) */}
         <div className={`${styles.composerWrapper} ${isKeyboardOpen ? styles.composerWrapperKeyboardOpen : ""}`}>
           <div className={styles.composerContainer}>
-            {/* Plain-row Quick Suggestion Rows + quiet "More ideas" / "Less" toggle (hidden when keyboard open on empty screen so nothing overlaps) */}
-            {messages.length === 0 && !isThinking && !isTyping && (
-              <div
-                className={`${styles.quickChipsStack} ${isKeyboardOpen ? styles.quickChipsStackHidden : ""}`}
+            {/* Plain-row Quick Suggestion Rows + quiet "More ideas" / "Less" toggle (smooth Motion AnimatePresence) */}
+            <AnimatePresence initial={false}>
+            {messages.length === 0 && !isThinking && !isTyping && !hasContent && !isKeyboardOpen && (
+              <motion.div
+                key="glory-quick-suggestions"
+                className={styles.quickChipsStack}
                 ref={quickChipsRef}
-                aria-hidden={isKeyboardOpen || undefined}
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, height: 0, marginBottom: 0 }}
+                animate={
+                  prefersReducedMotion
+                    ? { opacity: 1, transition: { duration: 0.15, ease: "linear" } }
+                    : {
+                        opacity: 1,
+                        y: 0,
+                        height: "auto",
+                        marginBottom: 10,
+                        transition: {
+                          duration: 0.32,
+                          delay: 0.08,
+                          ease: [0.22, 1, 0.36, 1],
+                        },
+                      }
+                }
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 0, transition: { duration: 0.15, ease: "linear" } }
+                    : {
+                        opacity: 0,
+                        y: 8,
+                        height: 0,
+                        marginBottom: 0,
+                        pointerEvents: "none",
+                        transition: {
+                          duration: 0.22,
+                          ease: [0.22, 1, 0.36, 1],
+                        },
+                      }
+                }
               >
                 <div
                   className={allSuggestionsOpen ? styles.quickChipsExpandedList : styles.quickChipsCollapsedList}
@@ -2337,8 +2822,9 @@ export function AIAgentPage() {
                       : "More ideas"}
                   </span>
                 </button>
-              </div>
+              </motion.div>
             )}
+            </AnimatePresence>
 
             {/* Sticky Token Limit Banner with Live Countdown */}
             {isLimitExhausted && (
@@ -2378,11 +2864,25 @@ export function AIAgentPage() {
                 e.target.value = "";
                 if (!file) return;
                 const chipId = `cam_${Date.now()}`;
-                setAttachments((prev) => [...prev, { id: chipId, kind: "image", name: file.name || "camera.jpg", loading: true }]);
+                setAttachments((prev) => [
+                  ...prev,
+                  { id: chipId, kind: "image", name: file.name || "camera.jpg", size: file.size, mime: file.type || "image/jpeg", loading: true },
+                ]);
                 try {
                   const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
                   setAttachments((prev) =>
-                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                    prev.map((a) =>
+                      a.id === chipId
+                        ? {
+                            ...a,
+                            loading: false,
+                            thumbnail: prepared.inlineBase64
+                              ? `data:${prepared.mimeType};base64,${prepared.inlineBase64}`
+                              : undefined,
+                            payload: { ...prepared, id: chipId },
+                          }
+                        : a
+                    )
                   );
                 } catch (err: any) {
                   setAttachments((prev) => prev.filter((a) => a.id !== chipId));
@@ -2403,11 +2903,25 @@ export function AIAgentPage() {
                 e.target.value = "";
                 if (!file) return;
                 const chipId = `img_${Date.now()}`;
-                setAttachments((prev) => [...prev, { id: chipId, kind: "image", name: file.name, loading: true }]);
+                setAttachments((prev) => [
+                  ...prev,
+                  { id: chipId, kind: "image", name: file.name, size: file.size, mime: file.type || "image/jpeg", loading: true },
+                ]);
                 try {
                   const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
                   setAttachments((prev) =>
-                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                    prev.map((a) =>
+                      a.id === chipId
+                        ? {
+                            ...a,
+                            loading: false,
+                            thumbnail: prepared.inlineBase64
+                              ? `data:${prepared.mimeType};base64,${prepared.inlineBase64}`
+                              : undefined,
+                            payload: { ...prepared, id: chipId },
+                          }
+                        : a
+                    )
                   );
                 } catch (err: any) {
                   setAttachments((prev) => prev.filter((a) => a.id !== chipId));
@@ -2428,14 +2942,19 @@ export function AIAgentPage() {
                 e.target.value = "";
                 if (!file) return;
                 const chipId = `pdf_${Date.now()}`;
-                setAttachments((prev) => [...prev, { id: chipId, kind: "pdf", name: file.name, loading: true }]);
+                setAttachments((prev) => [
+                  ...prev,
+                  { id: chipId, kind: "pdf", name: file.name, size: file.size, mime: file.type || "application/pdf", loading: true },
+                ]);
                 try {
                   const prepared = await preparePdfAttachment(file, {
                     lang: isSystemBn ? "bn" : "en",
                     maxPdfPages,
                   });
                   setAttachments((prev) =>
-                    prev.map((a) => (a.id === chipId ? { ...a, loading: false, payload: prepared } : a))
+                    prev.map((a) =>
+                      a.id === chipId ? { ...a, loading: false, uploadProgress: 100, payload: { ...prepared, id: chipId } } : a
+                    )
                   );
                 } catch (err: any) {
                   setAttachments((prev) => prev.filter((a) => a.id !== chipId));
@@ -2446,104 +2965,53 @@ export function AIAgentPage() {
                 }
               }}
             />
-
-            {/* Optional Drive link input bar */}
-            {drivePromptOpen && (
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-                <Link2 size={15} className="text-[var(--secondary-ink)] shrink-0" />
-                <input
-                  type="url"
-                  value={driveUrlInput}
-                  onChange={(e) => setDriveUrlInput(e.target.value)}
-                  placeholder="https://drive.google.com/..."
-                  className="flex-1 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-muted)]"
-                  disabled={driveLoading}
-                />
-                <button
-                  type="button"
-                  disabled={driveLoading}
-                  className="px-2.5 py-1 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium disabled:opacity-60"
-                  onClick={async () => {
-                    const url = driveUrlInput.trim();
-                    if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(url)) {
-                      showToast(
-                        isSystemBn
-                          ? "শুধু drive.google.com বা docs.google.com লিংক দাও"
-                          : "Only drive.google.com or docs.google.com links are allowed",
-                        "info"
+            <input
+              ref={audioInputRef}
+              type="file"
+              accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac,.flac"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                const chipId = `aud_${Date.now()}`;
+                setAttachments((prev) => [
+                  ...prev,
+                  {
+                    id: chipId,
+                    kind: "audio",
+                    name: file.name,
+                    size: file.size,
+                    mime: file.type || "audio/mpeg",
+                    uploadProgress: 5,
+                    loading: true,
+                  },
+                ]);
+                try {
+                  const prepared = await prepareLectureAudioAttachment(file, {
+                    lang: isSystemBn ? "bn" : "en",
+                    onProgress: (pct) => {
+                      setAttachments((prev) =>
+                        prev.map((a) => (a.id === chipId ? { ...a, uploadProgress: pct } : a))
                       );
-                      return;
-                    }
-                    setDriveLoading(true);
-                    try {
-                      const prepared = await fetchDriveLinkAttachment(url, {
-                        lang: isSystemBn ? "bn" : "en",
-                      });
-                      setAttachments((prev) => [
-                        ...prev,
-                        {
-                          id: `drv_${Date.now()}`,
-                          kind: prepared.kind === "image" ? "image" : "drive",
-                          name: prepared.name || "Drive file",
-                          loading: false,
-                          payload: prepared,
-                        },
-                      ]);
-                      setDriveUrlInput("");
-                      setDrivePromptOpen(false);
-                    } catch (err: any) {
-                      showToast(
-                        err?.message || (isSystemBn ? "Drive ফাইল লোড করা যায়নি।" : "Could not load Drive file."),
-                        "info"
-                      );
-                    } finally {
-                      setDriveLoading(false);
-                    }
-                  }}
-                >
-                  {driveLoading ? (isSystemBn ? "লোড…" : "Loading…") : isSystemBn ? "যোগ" : "Add"}
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close"
-                  onClick={() => setDrivePromptOpen(false)}
-                  className="text-[var(--text-muted)] p-1"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            )}
-
-            {/* Removable attachment chips */}
-            {attachments.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 px-1">
-                {attachments.map((att) => (
-                  <span
-                    key={att.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-                  >
-                    {att.loading ? (
-                      <Spinner size={12} />
-                    ) : att.kind === "image" ? (
-                      <ImageIcon size={12} />
-                    ) : att.kind === "pdf" ? (
-                      <FileText size={12} />
-                    ) : (
-                      <Link2 size={12} />
-                    )}
-                    <span className="max-w-[140px] truncate">{att.name}</span>
-                    <button
-                      type="button"
-                      aria-label="Remove attachment"
-                      onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
-                      className="text-[var(--text-muted)] hover:text-[var(--text)]"
-                    >
-                      <X size={12} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
+                    },
+                  });
+                  setAttachments((prev) =>
+                    prev.map((a) =>
+                      a.id === chipId
+                        ? { ...a, loading: false, uploadProgress: 100, payload: { ...prepared, id: chipId } }
+                        : a
+                    )
+                  );
+                } catch (err: any) {
+                  setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                  showToast(
+                    err?.message || (isSystemBn ? "অডিও আপলোড করা যায়নি।" : "Could not upload audio."),
+                    "info"
+                  );
+                }
+              }}
+            />
 
             {/* Talk with Glory Live Voice Bar */}
             {voiceCallState !== "idle" && voiceCallState !== "ended" && (
@@ -2595,8 +3063,8 @@ export function AIAgentPage() {
               </div>
             )}
 
-            {/* Composer Outer (holds + popover via Portal anchored to + button) */}
-            <div className={styles.composerOuter} ref={plusMenuRef}>
+            {/* React Bits PromptBar Composer (TypeScript, navy-blue tokens, Max-only glow, >500-word auto-chip) */}
+            <div className="relative w-full">
               {jumpState.show && messages.length > 0 && (
                 <button
                   type="button"
@@ -2607,264 +3075,138 @@ export function AIAgentPage() {
                   <ArrowDown size={20} strokeWidth={2} aria-hidden="true" />
                 </button>
               )}
-              {plusMenuOpen && plusPopoverPos && typeof document !== "undefined" &&
-                createPortal(
-                  <div
-                    ref={plusPopoverRef}
-                    className={styles.plusPopover}
-                    style={{ bottom: plusPopoverPos.bottom, left: plusPopoverPos.left }}
-                    role="menu"
-                    aria-label="Attachments"
-                  >
-                    {canUseCamera && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={styles.plusPopoverItem}
-                        onClick={async () => {
-                          setPlusMenuOpen(false);
-                          if (Capacitor.isNativePlatform()) {
-                            const res = await captureCameraPhotoNative();
-                            if (res.status === "ok" && res.blobs?.[0]) {
-                              const blob = res.blobs[0];
-                              const file = new File([blob], `camera_${Date.now()}.jpg`, {
-                                type: blob.type || "image/jpeg",
-                              });
-                              const chipId = `cam_${Date.now()}`;
-                              setAttachments((prev) => [
-                                ...prev,
-                                { id: chipId, kind: "image", name: file.name, loading: true },
-                              ]);
-                              try {
-                                const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
-                                setAttachments((prev) =>
-                                  prev.map((a) =>
-                                    a.id === chipId ? { ...a, loading: false, payload: prepared } : a
-                                  )
-                                );
-                              } catch (err: any) {
-                                setAttachments((prev) => prev.filter((a) => a.id !== chipId));
-                                showToast(
-                                  err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare photo."),
-                                  "info"
-                                );
-                              }
-                            } else if (res.status === "denied") {
-                              showToast(
-                                isSystemBn ? "ক্যামেরা পারমিশন প্রয়োজন।" : "Camera permission is required.",
-                                "info"
+
+              <PromptBar
+                value={input}
+                onValueChange={(val) => {
+                  if (isLimitExhausted) return;
+                  setInput(val);
+                  throttledResetInactivity();
+                }}
+                models={[]}
+                efforts={["Default", "Max"]}
+                defaultEffort="Default"
+                effort={gloryMode === "max" ? "Max" : "Default"}
+                onEffortChange={(next) => {
+                  setGloryMode(next === "Max" ? "max" : "default");
+                }}
+                attachments={attachments}
+                onAttachmentsChange={setAttachments}
+                onRemoveAttachment={(att) =>
+                  setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                }
+                onPreviewAttachment={(att) => setPreviewAttachment(att)}
+                onAutoChip={(chip) => {
+                  showToast(
+                    isSystemBn
+                      ? `৫০০+ শব্দের লেখা ${chip.name} হিসেবে যুক্ত হয়েছে।`
+                      : `Long text (500+ words) attached as ${chip.name}.`,
+                    "info"
+                  );
+                }}
+                ownerId={ownerId}
+                lang={isSystemBn ? "bn" : "en"}
+                placeholder={
+                  isLimitExhausted
+                    ? isSystemBn
+                      ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "অপেক্ষা করুন..."}`
+                      : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait..."}`
+                    : isVoiceTranscribing
+                    ? isSystemBn
+                      ? "প্রসেস হচ্ছে…"
+                      : "Processing…"
+                    : isSystemBn
+                    ? "গ্লোরিকে যেকোনো কিছু জিজ্ঞাসা করো..."
+                    : "Ask Glory anything..."
+                }
+                busy={isThinking || isTyping}
+                onSend={(text, detail) => {
+                  if (isLimitExhausted) return;
+                  void submit(text, detail.attachments, detail.mode);
+                }}
+                onStop={() => stopGeneration()}
+                onPickCamera={
+                  canUseCamera
+                    ? async () => {
+                        if (Capacitor.isNativePlatform()) {
+                          const res = await captureCameraPhotoNative();
+                          if (res.status === "ok" && res.blobs?.[0]) {
+                            const blob = res.blobs[0];
+                            const file = new File([blob], `camera_${Date.now()}.jpg`, {
+                              type: blob.type || "image/jpeg",
+                            });
+                            const chipId = `cam_${Date.now()}`;
+                            setAttachments((prev) => [
+                              ...prev,
+                              { id: chipId, kind: "image", name: file.name, size: file.size, mime: file.type, loading: true },
+                            ]);
+                            try {
+                              const prepared = await resizeImageMax1600(file, isSystemBn ? "bn" : "en");
+                              setAttachments((prev) =>
+                                prev.map((a) =>
+                                  a.id === chipId
+                                    ? {
+                                        ...a,
+                                        loading: false,
+                                        thumbnail: prepared.inlineBase64
+                                          ? `data:${prepared.mimeType};base64,${prepared.inlineBase64}`
+                                          : undefined,
+                                        payload: { ...prepared, id: chipId },
+                                      }
+                                    : a
+                                )
                               );
+                            } catch (err: any) {
+                              setAttachments((prev) => prev.filter((a) => a.id !== chipId));
+                              showToast(err?.message || (isSystemBn ? "ছবি প্রস্তুত করা যায়নি।" : "Could not prepare photo."), "info");
                             }
-                          } else {
-                            cameraInputRef.current?.click();
                           }
-                        }}
-                      >
-                        <Camera size={16} className="text-[var(--secondary-ink)]" />
-                        <span>{isSystemBn ? "ক্যামেরা" : "Camera"}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.plusPopoverItem}
-                      onClick={() => {
-                        setPlusMenuOpen(false);
-                        imageInputRef.current?.click();
-                      }}
-                    >
-                      <ImageIcon size={16} className="text-[var(--secondary-ink)]" />
-                      <span>{isSystemBn ? "ছবি" : "Photos"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.plusPopoverItem}
-                      onClick={() => {
-                        setPlusMenuOpen(false);
-                        pdfInputRef.current?.click();
-                      }}
-                    >
-                      <FileText size={16} className="text-[var(--secondary-ink)]" />
-                      <span>{isSystemBn ? "PDF ফাইল" : "PDF"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className={styles.plusPopoverItem}
-                      onClick={() => {
-                        setPlusMenuOpen(false);
-                        setDrivePromptOpen(true);
-                      }}
-                    >
-                      <Link2 size={16} className="text-[var(--secondary-ink)]" />
-                      <span>{isSystemBn ? "Drive লিংক" : "Drive link"}</span>
-                    </button>
-                  </div>,
-                  document.body
-                )}
-
-              <GloryBeam
-                active={!input.trim() && attachments.length === 0 && !isThinking && !isTyping && !isVoiceListening}
-              >
-                <div
-                  className={`${styles.composerPillBox} composer-pill-box`}
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).tagName !== "BUTTON" && !(e.target as HTMLElement).closest("button")) {
-                      textareaRef.current?.focus();
-                    }
-                  }}
-                >
-                  {/* Upper Region: Textarea or Voice Waveform */}
-                  <div className={styles.composerTextRegion}>
-                    {hasVoiceError && (
-                      <div className="mb-1.5">
-                        <VoiceStatusStrip
-                          voiceState={voiceState}
-                          error={voiceError}
-                          errorKind={voiceErrorKind}
-                          canRetry={canRetryVoice}
-                          isBn={isSystemBn}
-                          onRetry={() => void retryVoiceTranscription()}
-                          onDismissError={dismissVoiceError}
-                          onOpenSettings={() => void openMicPermissionSettings()}
-                        />
-                      </div>
-                    )}
-                    {isVoiceListening ? (
-                      <div className="w-full min-h-[34px] flex items-center justify-center pointer-events-none py-1">
-                        <VoiceWaveform active={isVoiceListening} analyserNode={voiceAnalyserNode} />
-                      </div>
-                    ) : (
-                      <AIChatAnimatedTypingInput
-                        ref={textareaRef}
-                        value={input}
-                        lang={/[\u0980-\u09FF]/.test(input) ? "bn" : isSystemBn ? "bn" : "en"}
-                        disabled={isThinking || isLimitExhausted}
-                        onChange={(e) => {
-                          if (isLimitExhausted) return;
-                          const val = e.target.value;
-                          setInput(val);
-                          throttledResetInactivity();
-                        }}
-                        onKeyDown={(e) => {
-                          if (isLimitExhausted) return;
-                          throttledResetInactivity();
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            submit();
-                          }
-                        }}
-                        placeholder={
-                          isLimitExhausted
-                            ? isSystemBn
-                              ? `আজকের লিমিট শেষ। ${resetCountdownText ? `রিস্টোর হবে ${resetCountdownText}` : "রিসেট হওয়া পর্যন্ত অপেক্ষা করুন..."}`
-                              : `Daily limit reached. ${resetCountdownText ? `Restores ${resetCountdownText}` : "Please wait for reset..."}`
-                            : isSystemBn
-                            ? "গ্লোরিকে যেকোনো কিছু জিজ্ঞাসা করো..."
-                            : "Ask Glory anything..."
+                        } else {
+                          cameraInputRef.current?.click();
                         }
-                        rows={1}
-                        className={`${styles.pillTextarea} composer-pill-textarea`}
-                        aria-label="Ask Glory anything"
-                      />
-                    )}
-                  </div>
-
-                  {/* Bottom Row: +, Mic, Shared (Voice / Send / Stop) */}
-                  <div className={styles.composerActionRow}>
-                    <div className={styles.composerActionsLeft}>
-                      <button
-                        ref={plusBtnRef}
-                        type="button"
-                        className={`${styles.pillIconBtn} ${styles.pillIconBtnTouch} ${plusMenuOpen ? styles.pillIconBtnActive : ""}`}
-                        onClick={() => setPlusMenuOpen((prev) => !prev)}
-                        aria-label={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
-                        aria-expanded={plusMenuOpen}
-                        title={isSystemBn ? "ফাইল যুক্ত করুন" : "Add attachment"}
-                      >
-                        <Plus size={18} strokeWidth={2} />
-                      </button>
-                    </div>
-
-                    <div className={styles.composerActionsRight}>
-                      {/* Existing Voice Typing Mic */}
-                      <button
-                        type="button"
-                        className={`${styles.pillIconBtn} ${styles.pillIconBtnTouch} ${isVoiceListening || isVoiceTranscribing ? styles.pillIconBtnActive : ""}`}
-                        onClick={() => {
-                          if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
-                          if (isVoiceListening) {
-                            void stopVoice();
-                          } else {
-                            void startVoice();
-                          }
-                        }}
-                        disabled={isThinking || tokenStatus?.isExhausted}
-                        aria-busy={isVoiceTranscribing}
-                        aria-label={
-                          isVoiceTranscribing
-                            ? (isSystemBn ? "ট্রান্সক্রাইব হচ্ছে" : "Transcribing")
-                            : isVoiceListening
-                            ? (isSystemBn ? "ভয়েস বন্ধ করুন" : "Stop voice input")
-                            : (isSystemBn ? "ভয়েস শুরু করুন" : "Start voice input")
-                        }
-                        title={isSystemBn ? "ভয়েস ইনপুট" : "Voice input"}
-                      >
-                        {isVoiceTranscribing ? (
-                          <Spinner size={20} tone="current" label="Transcribing" />
-                        ) : isVoiceListening ? (
-                          <Square size={13} fill="currentColor" />
-                        ) : (
-                          <Mic size={17} strokeWidth={1.8} />
-                        )}
-                      </button>
-
-                      {/* Single shared right-most slot: Stop while working, Send when text/attachment exists, Talk with Glory (Voice) when empty */}
-                      {isThinking || isTyping ? (
-                        <button
-                          type="button"
-                          className={`${styles.pillMorphBtn} ${styles.pillMorphSend}`}
-                          onClick={() => stopGeneration()}
-                          aria-label={isSystemBn ? "থামান" : "Stop"}
-                          title={isSystemBn ? "থামান" : "Stop"}
-                        >
-                          <Square size={13} fill="currentColor" />
-                        </button>
-                      ) : input.trim().length > 0 || attachments.length > 0 ? (
-                        <button
-                          type="button"
-                          className={`${styles.pillMorphBtn} ${styles.pillMorphSend}`}
-                          onClick={() => submit()}
-                          disabled={isLimitExhausted}
-                          aria-label={isSystemBn ? "পাঠান" : "Send message"}
-                          title={isSystemBn ? "পাঠান" : "Send"}
-                        >
-                          <ArrowUp size={18} strokeWidth={2.2} />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className={`${styles.pillMorphBtn} ${styles.pillMorphVoice}`}
-                          onClick={() => void handleToggleVoiceCall()}
-                          disabled={isLimitExhausted}
-                          aria-label={
-                            voiceCallState !== "idle" && voiceCallState !== "ended"
-                              ? (isSystemBn ? "Glory-র সাথে কথা শেষ করো" : "End Talk with Glory")
-                              : (isSystemBn ? "Glory-র সাথে কথা বলো" : "Talk with Glory")
-                          }
-                          title={isSystemBn ? "Glory-র সাথে কথা বলো" : "Talk with Glory"}
-                        >
-                          <AudioLines size={18} strokeWidth={2} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </GloryBeam>
+                      }
+                    : undefined
+                }
+                onPickPhotos={() => imageInputRef.current?.click()}
+                onPickPdf={() => pdfInputRef.current?.click()}
+                onPickAudio={() => audioInputRef.current?.click()}
+                onPickDriveLink={() => setActiveLinkKind("drive")}
+                onPickYouTubeLink={() => setActiveLinkKind("youtube")}
+                activeLinkKind={activeLinkKind}
+                linkDraftUrl={linkDraftUrl}
+                onLinkDraftUrlChange={setLinkDraftUrl}
+                onLinkSubmit={handleAddInlineLink}
+                onLinkClose={() => setActiveLinkKind(null)}
+                onHydrateDriveChips={handleHydrateDriveChips}
+                onVoiceCall={() => void handleToggleVoiceCall()}
+                isVoiceActive={isVoiceListening}
+                isVoiceTranscribing={isVoiceTranscribing}
+                voiceAnalyser={gloryVoiceAnalyser}
+                voiceElapsedSec={gloryVoiceElapsedSec}
+                voiceMaxSec={MAX_RECORDING_SECONDS}
+                voiceError={hasVoiceError ? voiceError : null}
+                canRetryVoice={canRetryVoice}
+                onVoiceRetry={() => void retryVoiceTranscription()}
+                onDismissVoiceError={dismissVoiceError}
+                onVoiceStart={() => {
+                  if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
+                  void startVoice();
+                }}
+                onVoiceStop={() => void stopVoice()}
+                onVoiceCancel={() => cancelVoiceListening()}
+              />
             </div>
 
-            {/* Desktop footer note (hidden on phone; phone shows it under latest reply actions) */}
+            {/* Attachment Preview Modal (for sent chips after reload & composer chips) */}
+            <AttachmentPreviewModal
+              open={Boolean(previewAttachment)}
+              attachment={previewAttachment}
+              ownerId={ownerId}
+              lang={isSystemBn ? "bn" : "en"}
+              onClose={() => setPreviewAttachment(null)}
+            />
+
+            {/* Footer disclaimer (visible on both desktop and phone below composer) */}
             <p className={styles.disclaimerText}>
               {isSystemBn
                 ? "Glory একটি AI, তাই ভুল হতে পারে।"
@@ -2912,6 +3254,7 @@ export function AIAgentPage() {
           cancelLabel={isSystemBn ? "বাতিল" : "Cancel"}
         />
       </div>
+      </LayoutGroup>
     </section>
   );
 }

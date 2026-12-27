@@ -176,9 +176,9 @@ router.post('/custom', async (req, res) => {
 
 // --- FocusForge AI Agent - Chat & History Endpoints ---
 
-router.get('/agent/sessions', async (req, res) => {
+const handleGetSessions = async (req: any, res: any) => {
   try {
-    const user = (req as any).user;
+    const user = req.user;
     if (!user || user.isGuest) return res.json([]);
     const sessions = await getChatSessions(user.id);
     res.json(sessions);
@@ -186,7 +186,25 @@ router.get('/agent/sessions', async (req, res) => {
     console.error('Fetch sessions error:', error);
     res.status(500).json({ error: error.message || 'Failed to fetch sessions' });
   }
-});
+};
+
+const handleGetSessionMessages = async (req: any, res: any) => {
+  try {
+    const user = req.user;
+    if (!user || user.isGuest) return res.json([]);
+    const messages = await getChatMessages(user.id, req.params.id);
+    res.json(messages);
+  } catch (error: any) {
+    if (error?.message === 'Session not found or unauthorized') {
+      return res.status(404).json({ error: 'Session not found or unauthorized' });
+    }
+    console.error('Fetch messages error:', error);
+    res.status(500).json({ error: error.message || 'Failed to fetch messages' });
+  }
+};
+
+router.get('/agent/sessions', handleGetSessions);
+router.get('/sessions', handleGetSessions);
 
 router.post('/agent/sessions', async (req, res) => {
   try {
@@ -225,17 +243,8 @@ router.delete('/agent/sessions/:id', async (req, res) => {
   }
 });
 
-router.get('/agent/sessions/:id/messages', async (req, res) => {
-  try {
-    const user = (req as any).user;
-    if (!user || user.isGuest) return res.json([]);
-    const messages = await getChatMessages(user.id, req.params.id);
-    res.json(messages);
-  } catch (error: any) {
-    console.error('Fetch messages error:', error);
-    res.status(500).json({ error: error.message || 'Failed to fetch messages' });
-  }
-});
+router.get('/agent/sessions/:id/messages', handleGetSessionMessages);
+router.get('/sessions/:id/messages', handleGetSessionMessages);
 
 async function generateSmartTitle(message: string): Promise<string> {
   try {

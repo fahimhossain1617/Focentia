@@ -1,8 +1,47 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
-**Document Version:** 1.0.2  
-**Last Updated:** December 26, 2026  
+**Document Version:** 1.0.3  
+**Last Updated:** December 27, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-062: Glory AI Parts A–D Root-Cause Fix (SW Cache Poisoning, Single-Icon Send Button, Router Stall Fallback & 3-Min Voice Pipeline)
+
+- **Date:** December 27, 2026
+- **Status:** Implemented & locally verified (4-subagent team C1–C4 + clean production build + live restarted `localhost:3000`); NOT pushed/released; billing NOT enabled.
+- **Decision:**
+  1. **Localhost SW Cache Elimination (`ServiceWorkerRegister.tsx`, `public/sw.js`):** Never register `/sw.js` in non-production builds or on `localhost`/`127.0.0.1`/`[::1]`. Actively unregister existing service workers and purge `CacheStorage` (without ever clearing IndexedDB or `localStorage`) with a one-time `sessionStorage` reload heal, bump `IMMUTABLE_CACHE` to `focentia-immutable-static-v2`, and skip SW interception on localhost so Turbopack dev CSS chunks never poison the browser.
+  2. **Structural Single-Icon Send Button & Dead Style Removal (`PromptBar.tsx`, `PromptBar.css`, `ai-agent.module.css`, `globals.css`):** Mount ONLY the single active icon layer inside `.prompt-bar__send` (`overflow: hidden`) so 3 icons can never stack vertically even under delayed CSS, and deleted 652 lines of dead Round-0 composer rules from `ai-agent.module.css` + redundant `.composer-pill-box` / `[class*="pillTextarea"]` rules from `globals.css` while preserving `.composer-pill-textarea` for `mymind/`.
+  3. **Live Gemini Stall Mitigation & Express Parity (`gloryRouter.ts`, `backend/src/routes/gloryRoutes.ts`, `backend/src/server.ts`, `backend/src/routes/aiRoutes.ts`, `backend/src/types/glory.ts`):** Added first-byte stall timeouts (`10s` text / `25s` media) + immediate zero-byte circuit break + `gemini-3-flash-preview` in fallback chains, replaced broken `gemini-2.5-flash-lite` free grounding fallback with `gemini-3.5-flash-lite`, omitted `tools` on PDF outline generation, and added missing `/api/glory/pdf-outline`, `/api/crypto/*`, and `/api/ai/sessions*` routes to Express.
+  4. **3-Minute Voice Limit, Timer, Dynamic Timeout & Speed (`useGloryVoice.ts`, `PromptBar.tsx/.css`, `glorySpeechService.ts`, `api/glory/transcribe/route.ts`):** Enforced 180s (`3:00`) hard cap with live `M:SS` timer, `"30 seconds left"` / `"৩০ সেকেন্ড বাকি"` warning starting at `2:30`, non-discarding auto-stop & upload at `3:00`, append-to-draft on subsequent mic presses, Retry retaining audio blob, client timeout `max(25s, 20s + dur/4)` + server timeout `clamp(25s..90s, 25s + dur*0.35)` + `export const maxDuration = 60`, and `ThinkingLevel.MINIMAL` on `gemini-3.5-flash-lite` (cutting real `10s`/`1m`/`3m` Bangla/mixed speech latency to `1.35s` / `2.23s` / `3.73s`).
+- **Do Not Change Without Approval:** Never re-enable SW cache-first chunk caching on `localhost`; never push/release or enable billing without owner approval.
+
+---
+
+## ADR-061: Glory AI Composer Fix Round 2 — One-Box PromptBar, Soft Sky→Lilac Glow, Staggered Dot-Wave & Single-Call `gemini-3.5-flash-lite` Voice
+
+- **Date:** December 26, 2026
+- **Status:** Implemented & visually verified locally (Lead + B1–B5 team); NOT pushed/released; billing NOT enabled.
+- **Decision:**
+  1. **Replaces Round 1 composer, mode picker, glow palette, link layout, and voice flow instructions:** Single `22px` flat box (zero shadow in all states/themes), `.prompt-bar__input` explicitly excluded from `globals.css` `!important` textarea rules, unboxed `32px` icons (`40px` touch target without pseudo-elements), single filled `32px` call/send/stop circle, portaled 2-stop PromptBar slider popover (`8px` above mode button), portaled `+` menu (`8px` above `+` button, own-row highlight, NO `Talk with Glory`), and normal flex-column layout preventing overlap at `360×640`.
+  2. **Event-Driven Soft Glow & Exact Dot-Wave:** Max glow uses the brief's exact `#7CC8FF→#94A9FF→#C3AEFF` (Light, `0.75`) / `#38BDF8→#6C8CFF→#A78BFA` (Dark, `0.60`) WebGL2 shader driven by a mode-selection state machine (empty box stays glowing; existing text glows ~2.5s then fades; typing/send/Default hides and never returns until Max is chosen again). Dot-wave uses a `52px` `4px×4px` staggered `1px` dot grid driven by `fftSize=512` RMS and the 3-Gaussian hill formula.
+  3. **Single-Call Voice Speed Fix:** Live 5-clip benchmark showed `gemini-3.8-flash` hit 429/timeout on 5/5 clips (12.7s–30.3s total after retries), whereas `gemini-3.5-flash-lite` (`ThinkingLevel.LOW`, single inline call, warm singleton client) succeeded on 5/5 clips in 3.9s–6.0s with exact Bangla conjuncts. Adopted single inline `gemini-3.5-flash-lite` with `14.5s`/`15s` hard timeouts, mono Opus `28 kbps`, `OPTIONS` pre-warm + cached auth headers, non-silent errors with Retry, and metadata-only `[gloryVoiceTiming]` logs.
+- **Do Not Change Without Approval:** Never push/release without owner approval; never re-add `box-shadow`, inner textarea borders, `Talk with Glory` in the `+` menu, or multi-model retry chains in Glory voice transcription.
+
+---
+
+## ADR-060: Glory AI Upgrade — Gemini-Only Router, Two Modes (`Default`/`Max`), React Bits PromptBar, Whole-Utterance Bangla Voice & Two-Destination PDFs
+
+- **Date:** December 26, 2026
+- **Status:** Implemented & locally verified (Lead + A1–A7 team); NOT pushed/released; billing NOT enabled.
+- **Decision:**
+  1. **Single Gemini-Only Router (`gloryRouter.ts`):** All Glory AI requests route through `generate(request)` using `@google/genai` and server-only `GLORY_GEMINI_API_KEY` (zero NVIDIA/Groq/Deepgram/OpenAI). Only two modes exist: `Default` (starts active, no glow) and `Max` (persists per chat, navy-blue glow fades out on typing and returns when empty).
+  2. **Gemini 3/4 Thinking & Grounding Safety:** Use `thinkingLevel` exclusively (never `thinkingBudget`; never `MINIMAL` on `3.8-flash` or `4-hydrogen`). Inject `Asia/Dhaka` date in every system instruction. Current-facts queries attempt Google Search grounding (Case 1 `3.8-flash` -> Case 2 `2.5-flash-lite` -> Case 3 honest unavailable message, never stating stale facts as current).
+  3. **Dedicated Glory Bangla Voice (`glorySpeechService.ts` + `useGloryVoice.ts` + `GloryDotWave.tsx`):** Whole-utterance capture without mid-utterance splitting or live typing, transcribed server-side via separate `GEMINI_API_KEY` with NFC normalization. Other screens' mic animations remain unchanged.
+  4. **Browser-Shaped Bangla PDFs (`gloryPdfGenerator.ts`):** Embeds self-hosted `NotoSansBengali-Variable.woff2` inside browser SVG `<foreignObject>` shaping before `pdf-lib` image assembly; always prompts between `Notes & Files` and `PDF section` (`pdf_root` cover + single pages) with real milestone percentages (never 100% before save verification).
+- **Privacy Policy Action Required:** Free-tier Gemini API inputs may be used by Google to improve its products; owner must note this in Focentia's Privacy Policy.
+- **Do Not Change Without Approval:** Never enable billing, never add non-Gemini AI providers to Glory, never expose keys via `NEXT_PUBLIC_*`, never read/send Diary content.
 
 ---
 

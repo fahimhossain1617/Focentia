@@ -878,7 +878,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bar
   }
 }
 
-textarea {
+textarea:not(.prompt-bar__input) {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -893,17 +893,17 @@ textarea {
 }
 
 @media (max-width: 640px) {
-  textarea {
+  textarea:not(.prompt-bar__input) {
     font-size: 1rem;
   }
 }
 
 html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
 html.light select,
-html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.my-mind-textarea):not(.diary-lined-textarea),
+html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input),
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
 :root[data-theme="light"] select,
-:root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.my-mind-textarea):not(.diary-lined-textarea) {
+:root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   color: var(--text) !important;
@@ -916,17 +916,17 @@ input[type="checkbox"], input[type="radio"] {
   cursor: pointer;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):focus, select:focus, textarea:focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):focus, select:focus, textarea:not(.prompt-bar__input):focus {
   box-shadow: none !important;
   outline: none !important;
 }
 
 html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 html.light select:focus,
-html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.my-mind-textarea):not(.diary-lined-textarea):focus,
+html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus,
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 :root[data-theme="light"] select:focus,
-:root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.my-mind-textarea):not(.diary-lined-textarea):focus {
+:root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   box-shadow: none !important;
@@ -2082,14 +2082,14 @@ html:not([data-ff-landing="true"]) .uppercase { text-transform: none !important;
 .todo-toggle, .block-controls > button { border-radius: var(--r-sm) !important; }
 .sidebar h1 { font-size: 16px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: normal !important; }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input), select, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea) {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input), select, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--r-md) !important;
   color: var(--text) !important;
   padding: 12px 16px;
 }
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus, select:focus, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus, select:focus, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus {
   box-shadow: none !important;
   outline: none !important;
 }
@@ -2512,10 +2512,10 @@ html.dark:not([data-theme="light"]) .btn-ghost {
 
 html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input),
 html:not([data-theme="light"]):not(.light) select,
-html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):not(.my-mind-textarea),
+html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input),
 html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input),
 html.dark:not([data-theme="light"]) select,
-html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):not(.my-mind-textarea) {
+html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
   border-color: var(--border) !important;
 }
@@ -3250,10 +3250,10 @@ html:not([data-ff-landing="true"]).light h6 {
    ========================================================================== */
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
 :root[data-theme="light"] select,
-:root[data-theme="light"] textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea),
+:root[data-theme="light"] textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input),
 .light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
 .light select,
-.light textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea) {
+.light textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input) {
   background-color: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: 12px !important;
@@ -3264,10 +3264,10 @@ html:not([data-ff-landing="true"]).light h6 {
 
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 :root[data-theme="light"] select:focus,
-:root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):focus,
+:root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
 .light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 .light select:focus,
-.light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):focus {
+.light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;
   outline: none !important;
   box-shadow: none !important;
@@ -4722,11 +4722,8 @@ html[data-mobile-pwa="true"] #app-shell {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Seamless Textarea Integration (Glory AI Pill, Mind Space) — Zero double-box or inner border artifacts */
+/* Seamless Textarea Integration (Mind Space) — Zero double-box or inner border artifacts */
 html textarea.composer-pill-textarea,
-html textarea[class*="pillTextarea"],
-html .composer-pill-box textarea,
-html [class*="composerPillBox"] textarea,
 html textarea.my-mind-textarea,
 html:not([data-theme="light"]):not(.light) textarea.composer-pill-textarea,
 html.dark:not([data-theme="light"]) textarea.composer-pill-textarea,
@@ -4759,15 +4756,6 @@ html textarea.diary-lined-textarea,
 html textarea.composer-pill-textarea:focus,
 html textarea.composer-pill-textarea:focus-visible,
 html textarea.composer-pill-textarea:active,
-html textarea[class*="pillTextarea"]:focus,
-html textarea[class*="pillTextarea"]:focus-visible,
-html textarea[class*="pillTextarea"]:active,
-html .composer-pill-box textarea:focus,
-html .composer-pill-box textarea:focus-visible,
-html .composer-pill-box textarea:active,
-html [class*="composerPillBox"] textarea:focus,
-html [class*="composerPillBox"] textarea:focus-visible,
-html [class*="composerPillBox"] textarea:active,
 html textarea.my-mind-textarea:focus,
 html textarea.my-mind-textarea:focus-visible,
 html textarea.my-mind-textarea:active {
@@ -4833,6 +4821,46 @@ textarea.my-mind-textarea:active {
   outline: none !important;
 }
 
+/* Glory AI PromptBar textarea: strictly transparent, borderless, zero box-shadow in all states & themes */
+html textarea.prompt-bar__input,
+html.light textarea.prompt-bar__input,
+:root[data-theme="light"] textarea.prompt-bar__input,
+html.dark textarea.prompt-bar__input,
+textarea.prompt-bar__input,
+html textarea.prompt-bar__input:hover,
+html.light textarea.prompt-bar__input:hover,
+:root[data-theme="light"] textarea.prompt-bar__input:hover,
+html.dark textarea.prompt-bar__input:hover,
+textarea.prompt-bar__input:hover,
+html textarea.prompt-bar__input:focus,
+html.light textarea.prompt-bar__input:focus,
+:root[data-theme="light"] textarea.prompt-bar__input:focus,
+html.dark textarea.prompt-bar__input:focus,
+textarea.prompt-bar__input:focus,
+html textarea.prompt-bar__input:focus-visible,
+html.light textarea.prompt-bar__input:focus-visible,
+:root[data-theme="light"] textarea.prompt-bar__input:focus-visible,
+html.dark textarea.prompt-bar__input:focus-visible,
+textarea.prompt-bar__input:focus-visible,
+html textarea.prompt-bar__input:active,
+html.light textarea.prompt-bar__input:active,
+:root[data-theme="light"] textarea.prompt-bar__input:active,
+html.dark textarea.prompt-bar__input:active,
+textarea.prompt-bar__input:active {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-box-shadow: none !important;
+  outline: none !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+
 /* ========================================================================== */
 /* UNIVERSAL ZERO-GLOW RULE FOR TEXT BARS & INPUT FIELDS                      */
 /* Ensures that clicking/focusing any text input/textarea has NO glowing halo/ring, */
@@ -4867,10 +4895,10 @@ input[type="time"]:focus {
 /* Neutral focus borders using --secondary (Step 3 Rule 12) */
 html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus,
 html:not([data-theme="light"]):not(.light) select:focus,
-html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):not(.my-mind-textarea):focus,
+html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
 html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus,
 html.dark:not([data-theme="light"]) select:focus,
-html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.diary-lined-textarea):not(.my-mind-textarea):focus {
+html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;
   box-shadow: none !important;
   outline: none !important;
@@ -4878,10 +4906,10 @@ html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note
 
 :root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 :root[data-theme="light"] select:focus,
-:root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):focus,
+:root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
 .light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
 .light select:focus,
-.light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not([class*="pillTextarea"]):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):focus {
+.light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;
   box-shadow: none !important;
   outline: none !important;

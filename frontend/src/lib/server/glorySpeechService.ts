@@ -1,0 +1,452 @@
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+
+export const MAX_GLORY_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB
+
+export function computeSpeechTimeoutMs(durationSec?: number): number {
+  const safeDuration =
+    typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0
+      ? durationSec
+      : 0;
+  return Math.max(25_000, Math.min(90_000, Math.round((25 + safeDuration * 0.35) * 1000)));
+}
+
+const DEFAULT_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+
+const BANGLA_TRANSCRIPTION_PROMPT = [
+  'Transcribe this audio verbatim from start to finish.',
+  '- Bangladeshi Bengali speech: standard Bengali script (বাংলা লিপি) with exact conjuncts (যুক্তবর্ণ), e.g. সৃজনশীল, বিজ্ঞান, শিক্ষার্থী, যুক্তবর্ণ, প্রযুক্তি, স্বাস্থ্য, দৃষ্টিভঙ্গি, উচ্চাকাঙ্ক্ষা, বিশ্ববিদ্যালয়, দায়িত্ব, অর্থনীতি, ব্যবস্থাপনা, স্পষ্টভাবে, গুরুত্বপূর্ণ.',
+  '- Keep English words, technical terms, and names spoken in English in English script (do NOT transliterate English words like Newton, second law, calculus, PDF, AI into Bangla).',
+  '- Use natural punctuation (।, ?, ,). Do NOT translate, rewrite, or add commentary, labels, markdown, or surrounding quotes.',
+  '- Output ONLY the verbatim transcript text, or exactly [SILENCE] if silent/unintelligible.',
+].join('\n');
+
+let cachedAi: { key: string; client: GoogleGenAI } | null = null;
+
+function getGeminiClient(apiKey: string): GoogleGenAI {
+  if (cachedAi && cachedAi.key === apiKey) {
+    return cachedAi.client;
+  }
+  const client = new GoogleGenAI({ apiKey });
+  cachedAi = { key: apiKey, client };
+  return client;
+}
+
+const ALLOWED_AUDIO_MIME_MAP: Record<string, string> = {
+  'audio/webm': 'audio/webm',
+  'audio/ogg': 'audio/ogg',
+  'audio/opus': 'audio/ogg',
+  'audio/mp4': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/aac': 'audio/aac',
+  'audio/wav': 'audio/wav',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp3': 'audio/mpeg',
+  'audio/flac': 'audio/flac',
+  'audio/x-flac': 'audio/flac',
+  'audio/3gpp': 'audio/3gpp',
+  'audio/3gpp2': 'audio/3gpp2',
+};
+
+const EXT_MIME_MAP: Record<string, string> = {
+  '.webm': 'audio/webm',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.mp4': 'audio/mp4',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.mpeg': 'audio/mpeg',
+  '.flac': 'audio/flac',
+  '.3gp': 'audio/3gpp',
+};
+
+export type GloryDetectedLanguage = 'bn' | 'en' | 'mixed' | 'unknown';
+
+export type GlorySpeechErrorCode =
+  | 'NO_SPEECH_KEY'
+  | 'AUDIO_MISSING'
+  | 'AUDIO_TOO_LARGE'
+  | 'AUDIO_UNSUPPORTED_TYPE'
+  | 'RATE_LIMITED'
+  | 'SPEECH_TIMEOUT'
+  | 'SPEECH_UNAVAILABLE'
+  | 'SPEECH_FAILED';
+
+export class GlorySpeechError extends Error {
+  readonly code: GlorySpeechErrorCode;
+  readonly status: number;
+  readonly messageEn: string;
+  readonly messageBn: string;
+
+  constructor(
+    code: GlorySpeechErrorCode,
+    status: number,
+    messageEn: string,
+    messageBn: string
+  ) {
+    super(code);
+    this.name = 'GlorySpeechError';
+    this.code = code;
+    this.status = status;
+    this.messageEn = messageEn;
+    this.messageBn = messageBn;
+  }
+
+  localized(isEn: boolean): string {
+    return isEn ? this.messageEn : this.messageBn;
+  }
+}
+
+export interface GloryTranscribeInput {
+  audioBytes: Uint8Array;
+  mimeType?: string;
+  fileName?: string;
+  durationSec?: number;
+}
+
+export interface GloryTranscribeResult {
+  text: string;
+  detectedLanguage: GloryDetectedLanguage;
+  isSilence: boolean;
+  modelId: string;
+  modelLatencyMs: number;
+}
+
+function getSpeechApiKey(): string {
+  // Strictly uses the separate server-only GEMINI_API_KEY (NEVER GLORY_GEMINI_API_KEY or NEXT_PUBLIC_*).
+  return (process.env.GEMINI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
+}
+
+function getPrimarySpeechModel(): string {
+  const configured = (process.env.GLORY_SPEECH_MODEL || '').replace(/^["']|["']$/g, '').trim();
+  return configured || DEFAULT_PRIMARY_MODEL;
+}
+
+export function resolveSupportedAudioMimeType(rawMime?: string, fileName?: string): string | null {
+  const baseMime = (rawMime || '').split(';')[0].trim().toLowerCase();
+  if (baseMime && ALLOWED_AUDIO_MIME_MAP[baseMime]) {
+    return ALLOWED_AUDIO_MIME_MAP[baseMime];
+  }
+
+  if (fileName) {
+    const lower = fileName.trim().toLowerCase();
+    const dotIdx = lower.lastIndexOf('.');
+    if (dotIdx >= 0) {
+      const ext = lower.slice(dotIdx);
+      if (EXT_MIME_MAP[ext]) {
+        return EXT_MIME_MAP[ext];
+      }
+    }
+  }
+
+  if (baseMime.startsWith('audio/')) {
+    return baseMime;
+  }
+
+  return null;
+}
+
+function sanitizeDurationSec(raw?: number): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return undefined;
+  return Math.round(raw * 100) / 100;
+}
+
+/**
+ * Normalizes a transcript to Unicode NFC and cleans punctuation spacing safely
+ * without altering, translating, or rewriting words.
+ */
+export function normalizeGloryTranscript(raw: string): { text: string; isSilence: boolean } {
+  const nfc = (raw || '').normalize('NFC').trim();
+  if (!nfc) {
+    return { text: '', isSilence: false };
+  }
+
+  const silenceStripped = nfc
+    .replace(/^["'“”‘’`\s]*\[SILENCE\]["'“”‘’`।.!?\s]*$/i, '')
+    .trim();
+  if (!silenceStripped) {
+    return { text: '', isSilence: true };
+  }
+
+  const cleaned = silenceStripped
+    .replace(/\r?\n+/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([।,?!;:])/g, '$1')
+    .replace(/([।?!,])(?=[\u0980-\u09FFA-Za-z])/g, '$1 ')
+    .trim();
+
+  return { text: cleaned, isSilence: false };
+}
+
+export function detectTranscriptLanguage(text: string): GloryDetectedLanguage {
+  if (!text) return 'unknown';
+  const bnMatches = text.match(/[\u0980-\u09FF]/g);
+  const enMatches = text.match(/[A-Za-z]/g);
+  const bnCount = bnMatches ? bnMatches.length : 0;
+  const enCount = enMatches ? enMatches.length : 0;
+
+  if (bnCount === 0 && enCount === 0) return 'unknown';
+  if (bnCount > 0 && enCount === 0) return 'bn';
+  if (enCount > 0 && bnCount === 0) return 'en';
+  return 'mixed';
+}
+
+function extractHttpStatus(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const candidate = err as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  if (typeof candidate.status === 'number') return candidate.status;
+  if (typeof candidate.statusCode === 'number') return candidate.statusCode;
+  if (typeof candidate.code === 'number' && candidate.code >= 400 && candidate.code <= 599) {
+    return candidate.code;
+  }
+  const msg = typeof candidate.message === 'string' ? candidate.message : '';
+  const match = msg.match(/\b(400|401|403|404|408|429|500|502|503|504)\b/);
+  return match ? Number.parseInt(match[1], 10) : undefined;
+}
+
+function isTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const candidate = err as { name?: unknown; code?: unknown; message?: unknown };
+  const name = typeof candidate.name === 'string' ? candidate.name : '';
+  const code = typeof candidate.code === 'string' ? candidate.code : '';
+  const msg = typeof candidate.message === 'string' ? candidate.message : '';
+  return (
+    name === 'AbortError' ||
+    code === 'ETIMEDOUT' ||
+    code === 'ABORT_ERR' ||
+    /timeout|timed out|deadline exceeded/i.test(msg)
+  );
+}
+
+function isAuthError(status?: number, err?: unknown): boolean {
+  if (status === 401 || status === 403) return true;
+  const msg = err instanceof Error ? err.message : '';
+  return /API_KEY_INVALID|invalid api key|permission denied/i.test(msg);
+}
+
+function resolveThinkingLevel(modelId: string): {
+  level: ThinkingLevel;
+  label: 'MINIMAL' | 'LOW';
+} {
+  // NEVER send thinkingLevel 'minimal' to gemini-3.8-flash.
+  if (/gemini-3\.8/i.test(modelId)) {
+    return { level: ThinkingLevel.LOW, label: 'LOW' };
+  }
+  return { level: ThinkingLevel.MINIMAL, label: 'MINIMAL' };
+}
+
+function logSpeechMetadata(meta: {
+  modelId: string;
+  thinkingLevel: 'MINIMAL' | 'LOW';
+  modelLatencyMs: number;
+  audioBytes: number;
+  durationSec?: number;
+  isSilence: boolean;
+  success: boolean;
+  errorCode?: string;
+}): void {
+  // Strictly metadata-only logging: NEVER audio bytes, transcripts, prompts, or API keys.
+  const payload: Record<string, string | number | boolean> = {
+    modelId: meta.modelId,
+    thinkingLevel: meta.thinkingLevel,
+    modelLatencyMs: meta.modelLatencyMs,
+    audioBytes: meta.audioBytes,
+    isSilence: meta.isSilence,
+    success: meta.success,
+  };
+  if (meta.durationSec !== undefined) payload.durationSec = meta.durationSec;
+  if (meta.errorCode) payload.errorCode = meta.errorCode;
+  console.info('[glorySpeech]', JSON.stringify(payload));
+}
+
+async function callGeminiTranscribe(params: {
+  ai: GoogleGenAI;
+  modelId: string;
+  thinkingLevel: ThinkingLevel;
+  base64Audio: string;
+  mimeType: string;
+  timeoutMs: number;
+}): Promise<string> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      const timeoutErr = new Error('SPEECH_REQUEST_TIMEOUT');
+      timeoutErr.name = 'AbortError';
+      reject(timeoutErr);
+    }, params.timeoutMs);
+  });
+
+  try {
+    const requestPromise = params.ai.models.generateContent({
+      model: params.modelId,
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: BANGLA_TRANSCRIPTION_PROMPT },
+            {
+              inlineData: {
+                mimeType: params.mimeType,
+                data: params.base64Audio,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        // NEVER send thinkingLevel 'minimal' to gemini-3.8-flash.
+        thinkingConfig: { thinkingLevel: params.thinkingLevel },
+        temperature: 0,
+        abortSignal: controller.signal,
+      },
+    });
+
+    const response = await Promise.race([requestPromise, timeoutPromise]);
+    return typeof response?.text === 'string' ? response.text : '';
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export async function transcribeGloryAudio(
+  input: GloryTranscribeInput
+): Promise<GloryTranscribeResult> {
+  if (!input.audioBytes || input.audioBytes.byteLength === 0) {
+    throw new GlorySpeechError(
+      'AUDIO_MISSING',
+      400,
+      'No audio recording was received.',
+      'কোনো অডিও রেকর্ডিং পাওয়া যায়নি।'
+    );
+  }
+
+  if (input.audioBytes.byteLength > MAX_GLORY_AUDIO_BYTES) {
+    throw new GlorySpeechError(
+      'AUDIO_TOO_LARGE',
+      413,
+      'Audio recording exceeds the 4 MB limit.',
+      'অডিও রেকর্ডিং ৪ MB সীমার বেশি হয়ে গেছে।'
+    );
+  }
+
+  const normalizedMime = resolveSupportedAudioMimeType(input.mimeType, input.fileName);
+  if (!normalizedMime) {
+    throw new GlorySpeechError(
+      'AUDIO_UNSUPPORTED_TYPE',
+      415,
+      'Unsupported audio format. Please record again.',
+      'এই অডিও ফরম্যাটটি সাপোর্ট করে না। আবার রেকর্ড করো।'
+    );
+  }
+
+  const apiKey = getSpeechApiKey();
+  if (!apiKey) {
+    throw new GlorySpeechError(
+      'NO_SPEECH_KEY',
+      503,
+      'Glory voice transcription is not configured right now.',
+      'গ্লোরি ভয়েস ট্রান্সক্রিপশন সার্ভিস এই মুহূর্তে সেট করা নেই।'
+    );
+  }
+
+  const modelId = getPrimarySpeechModel();
+  const thinking = resolveThinkingLevel(modelId);
+  const durationSec = sanitizeDurationSec(input.durationSec);
+  const timeoutMs = computeSpeechTimeoutMs(durationSec);
+  const audioBytes = input.audioBytes.byteLength;
+  const base64Audio = Buffer.from(input.audioBytes).toString('base64');
+  const ai = getGeminiClient(apiKey);
+  const startedAt = Date.now();
+
+  try {
+    const rawText = await callGeminiTranscribe({
+      ai,
+      modelId,
+      thinkingLevel: thinking.level,
+      base64Audio,
+      mimeType: normalizedMime,
+      timeoutMs,
+    });
+
+    const modelLatencyMs = Math.max(0, Date.now() - startedAt);
+    const normalized = normalizeGloryTranscript(rawText);
+    const isEmpty = !normalized.text && !normalized.isSilence;
+    const isSilence = normalized.isSilence || isEmpty;
+
+    logSpeechMetadata({
+      modelId,
+      thinkingLevel: thinking.label,
+      modelLatencyMs,
+      audioBytes,
+      durationSec,
+      isSilence,
+      success: !isEmpty,
+      ...(isEmpty ? { errorCode: 'EMPTY_RESPONSE' } : {}),
+    });
+
+    return {
+      text: normalized.text,
+      detectedLanguage: detectTranscriptLanguage(normalized.text),
+      isSilence,
+      modelId,
+      modelLatencyMs,
+    };
+  } catch (err) {
+    const modelLatencyMs = Math.max(0, Date.now() - startedAt);
+    const status = extractHttpStatus(err);
+    const timedOut = isTimeoutError(err);
+
+    logSpeechMetadata({
+      modelId,
+      thinkingLevel: thinking.label,
+      modelLatencyMs,
+      audioBytes,
+      durationSec,
+      isSilence: false,
+      success: false,
+      errorCode: timedOut ? 'TIMEOUT' : status ? `HTTP_${status}` : 'API_ERROR',
+    });
+
+    if (isAuthError(status, err)) {
+      throw new GlorySpeechError(
+        'NO_SPEECH_KEY',
+        503,
+        'Glory voice transcription key is invalid or unauthorized.',
+        'ভয়েস ট্রান্সক্রিপশন কী সঠিক নয় বা অনুমতি নেই।'
+      );
+    }
+
+    if (timedOut) {
+      throw new GlorySpeechError(
+        'SPEECH_TIMEOUT',
+        503,
+        'Voice transcription timed out. Please try again.',
+        'ভয়েস বুঝতে বেশি সময় লাগছে। আবার চেষ্টা করো।'
+      );
+    }
+
+    if (status === 429 || status === 503) {
+      throw new GlorySpeechError(
+        'SPEECH_UNAVAILABLE',
+        503,
+        'Voice service is temporarily busy. Please try again in a moment.',
+        'ভয়েস সার্ভিস এখন ব্যস্ত আছে। একটু পরে আবার চেষ্টা করো।'
+      );
+    }
+
+    throw new GlorySpeechError(
+      'SPEECH_FAILED',
+      502,
+      'Could not transcribe audio right now. Please try again.',
+      'এই মুহূর্তে অডিওটি লেখায় রূপান্তর করা যায়নি। আবার চেষ্টা করো।'
+    );
+  }
+}

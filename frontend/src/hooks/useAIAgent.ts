@@ -54,7 +54,15 @@ function stripTitleTag(text: string, isStreaming: boolean): string {
   return stripToolSyntaxFromText(text, isStreaming);
 }
 import { fetchGloryQuota, streamGloryChatClient } from "@/services/gloryClient";
-import type { GloryAttachmentInput, GloryErrorCode, GloryStatusPhase, GloryToolResultInput } from "@/types/glory";
+import type {
+  GloryAttachmentInput,
+  GloryErrorCode,
+  GloryMode,
+  GlorySourceLink,
+  GloryStatusPhase,
+  GloryToolResultInput,
+  PdfJob,
+} from "@/types/glory";
 import {
   buildActionCardFromToolCall,
   executeGloryToolCall,
@@ -171,6 +179,7 @@ export function useAIAgent(
   const [requestStartedAt, setRequestStartedAt] = useState<number | null>(null);
   const [usedFeatures, setUsedFeatures] = useState<Array<"planner" | "notes" | "blocker">>([]);
   const [lastUndo, setLastUndo] = useState<GloryUndoRecord | null>(null);
+  const [newlyDeliveredIds, setNewlyDeliveredIds] = useState<Record<string, boolean>>({});
   const [isThinking, setIsThinking] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const [streamingText, setStreamingText] = useState("");
@@ -263,8 +272,12 @@ export function useAIAgent(
   }, [currentUserId, isPrivateMode, privacyMode]);
   
   const loadedSessionRef = useRef<string | null>(activeSessionId);
+  const activeSessionIdRef = useRef<string | null>(activeSessionId);
+  const persistActiveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectRequestSeqRef = useRef<number>(0);
   const prevUserIdRef = useRef<string | null>(currentUserId);
   const activeOwnerRef = useRef<string | null>(currentUserId);
+  activeSessionIdRef.current = activeSessionId;
 
   // Immediately abort any in-flight AI stream and clear state whenever account/guest changes
   useEffect(() => {
@@ -282,9 +295,11 @@ export function useAIAgent(
       }
       partialStreamRef.current = { text: "", sessionId: null };
       pendingOfferRef.current = null;
+      activeSessionIdRef.current = null;
+      loadedSessionRef.current = null;
+      selectRequestSeqRef.current += 1;
       setMessages([]);
       setActiveSessionId(null);
-      loadedSessionRef.current = null;
       setStreamingText("");
       setThoughtText(null);
       setThoughtSummary("");
@@ -304,7 +319,13 @@ export function useAIAgent(
     memoryGuestCount = guestCount;
     memoryUserId = currentUserId;
 
-    const timer = setTimeout(() => {
+    if (persistActiveTimerRef.current) {
+      clearTimeout(persistActiveTimerRef.current);
+      persistActiveTimerRef.current = null;
+    }
+
+    persistActiveTimerRef.current = setTimeout(() => {
+      persistActiveTimerRef.current = null;
       try {
         if (!isPrivateMode && activeSessionId) {
           sessionStorage.setItem(getActiveSessionCacheKey(currentUserId), activeSessionId);
@@ -324,7 +345,12 @@ export function useAIAgent(
       } catch {}
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      if (persistActiveTimerRef.current) {
+        clearTimeout(persistActiveTimerRef.current);
+        persistActiveTimerRef.current = null;
+      }
+    };
   }, [messages, activeSessionId, guestCount, isGuest, user, currentUserId, isPrivateMode]);
 
   // Refresh token status & real Glory quota percentage
@@ -425,9 +451,10 @@ export function useAIAgent(
 
         // Sessions list is populated for history menu.
         // Never auto-load resolvedSessions[0] fallback — Glory AI starts with a clean new chat
-        // unless an existing session is explicitly selected from the history menu or active.
-        if (activeSessionId && activeSessionId !== loadedSessionRef.current) {
-          selectSession(activeSessionId);
+        // unless an existing session is STILL active (read from live ref, never stale closure).
+        const liveActiveId = activeSessionIdRef.current;
+        if (!isCancelled && liveActiveId && liveActiveId !== loadedSessionRef.current) {
+          selectSession(liveActiveId);
         }
 
         if (tokensData && !isCancelled) {
@@ -466,7 +493,8 @@ export function useAIAgent(
             });
           } catch {}
         }
-        if (activeSessionId && !mapped.some((m) => m.id === activeSessionId)) {
+        const liveActiveId = activeSessionIdRef.current;
+        if (liveActiveId && !mapped.some((m) => m.id === liveActiveId)) {
           createNewSession();
         }
       });
@@ -479,12 +507,10 @@ export function useAIAgent(
   }, [initialLang, currentUserId]);
 
   const createNewSession = useCallback(() => {
-    // 1. Abort any active streaming / generation timers
-    if (abortControllerRef.current) {
-      try {
-        abortControllerRef.current.abort();
-      } catch {}
-      abortControllerRef.current = null;
+    // 1. Detach UI from any in-flight stream (do NOT abort it so the old answer finishes saving to the old chat only)
+    if (persistActiveTimerRef.current) {
+      clearTimeout(persistActiveTimerRef.current);
+      persistActiveTimerRef.current = null;
     }
     if (typingIntervalRef.current) {
       clearInterval(typingIntervalRef.current);
@@ -496,21 +522,32 @@ export function useAIAgent(
     }
     setIsThinking(false);
     setIsTyping(false);
+    setGloryPhase(null);
+    setToolSteps([]);
+    setActiveToolsCount(0);
+    setCompletedToolsCount(0);
+    setActiveToolKind("thinking");
+    setRequestStartedAt(null);
+    setUsedFeatures([]);
     setStreamingText("");
     setThoughtText(null);
+    setThoughtSummary("");
     setOrbState("idle");
 
-    // 2. Clear state for brand new conversation
+    // 2. Clear state synchronously for a brand new conversation
+    selectRequestSeqRef.current += 1;
+    activeSessionIdRef.current = null;
     loadedSessionRef.current = null;
     setActiveSessionId(null);
     setMessages([]);
+    setNewlyDeliveredIds({});
     setGuestCount(0);
     setError(null);
     memoryMessages = [];
     memoryActiveSessionId = null;
     memoryGuestCount = 0;
 
-    // 3. Clear stored active session pointer so it never reverts
+    // 3. Clear stored active session pointer immediately so it never reverts
     if (typeof window !== "undefined") {
       try {
         const key = getActiveSessionCacheKey(currentUserId);
@@ -522,7 +559,10 @@ export function useAIAgent(
 
   const selectSession = useCallback(async (sessionId: string) => {
     if (!sessionId) return;
+    const reqSeq = ++selectRequestSeqRef.current;
     setError(null);
+    setNewlyDeliveredIds({});
+    activeSessionIdRef.current = sessionId;
     loadedSessionRef.current = sessionId;
     setActiveSessionId(sessionId);
     memoryActiveSessionId = sessionId;
@@ -569,6 +609,10 @@ export function useAIAgent(
         loadMessagesLocal(currentUserId, sessionId),
         isGuestSession ? Promise.resolve([]) : getChatMessages(sessionId).catch(() => []),
       ]);
+      // Bail if user pressed New Chat or switched to another session while loading
+      if (selectRequestSeqRef.current !== reqSeq || activeSessionIdRef.current !== sessionId) {
+        return;
+      }
       const data = localMsgs.length > 0 ? localMsgs : serverData;
       if (Array.isArray(data) && data.length > 0) {
         const normalized = data.map((m: any) => ({
@@ -595,11 +639,13 @@ export function useAIAgent(
       }
     } catch (err) {
       console.error("Failed to load messages", err);
-      if (!foundInCache && messages.length === 0) {
+      if (selectRequestSeqRef.current === reqSeq && activeSessionIdRef.current === sessionId && !foundInCache && messages.length === 0) {
         setError("Failed to load conversation history.");
       }
     } finally {
-      setIsThinking(false);
+      if (selectRequestSeqRef.current === reqSeq && activeSessionIdRef.current === sessionId) {
+        setIsThinking(false);
+      }
     }
   }, [isGuest, user, currentUserId, messages.length]);
 
@@ -684,9 +730,16 @@ export function useAIAgent(
   const send = useCallback(async (
     content: string, 
     language: AIAgentLanguage = "auto",
-    model: AIAgentModel = "smart",
+    model: AIAgentModel | GloryMode = "default",
     attachments?: GloryAttachmentInput[],
-    options?: { forceDifferentVariant?: boolean; appContext?: any }
+    options?: {
+      forceDifferentVariant?: boolean;
+      appContext?: any;
+      mode?: GloryMode;
+      youtubeUrl?: string;
+      attachmentBlobRefs?: Record<string, string>;
+      attachmentThumbnails?: Record<string, string>;
+    }
   ) => {
     if (!content.trim() && (!attachments || attachments.length === 0)) { 
       setError(language === "bn" ? "প্রথমে তোমার প্রশ্ন বা টাস্ক লেখো।" : "Tell Focentia what you need help with first."); 
@@ -694,6 +747,8 @@ export function useAIAgent(
     }
     setError(null); 
 
+    const resolvedMode: GloryMode =
+      options?.mode === "max" || model === "max" ? "max" : "default";
     const norm = normalizeInput(content);
     // User writes in English -> AI replies in English; User writes in Bengali or Banglish -> AI replies in Bengali
     const langParam: AIAgentLanguage = norm.detectedLang === "bn" ? "bn" : "en";
@@ -703,12 +758,20 @@ export function useAIAgent(
     const attachmentMetadata =
       Array.isArray(attachments) && attachments.length > 0
         ? attachments.map((a) => ({
+            ...(a.id ? { id: a.id } : {}),
             kind: a.kind,
             name: a.name || a.mimeType,
             mimeType: a.mimeType,
             ...(typeof a.sizeBytes === "number" ? { sizeBytes: a.sizeBytes } : {}),
             ...(typeof a.pageCount === "number" ? { pageCount: a.pageCount } : {}),
-            ...(a.kind === "image" && a.inlineBase64
+            ...(a.youtubeUrl ? { youtubeUrl: a.youtubeUrl } : {}),
+            ...(a.id && options?.attachmentBlobRefs?.[a.id]
+              ? { blobRef: options.attachmentBlobRefs[a.id] }
+              : {}),
+            ...(a.kind === "text" && a.textContent ? { textContent: a.textContent } : {}),
+            ...(a.id && options?.attachmentThumbnails?.[a.id]
+              ? { thumbnailUrl: options.attachmentThumbnails[a.id] }
+              : a.kind === "image" && a.inlineBase64
               ? { thumbnailUrl: `data:${a.mimeType};base64,${a.inlineBase64}` }
               : {}),
           }))
@@ -731,6 +794,8 @@ export function useAIAgent(
     // Ensure activeSessionId is a stable, standard UUID so conversations are cleanly persisted without duplicate sessions
     const isCurrentUuid = Boolean(activeSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeSessionId));
     const currentSessionId = isCurrentUuid ? (activeSessionId as string) : crypto.randomUUID();
+    const isViewingThisSession = () =>
+      activeOwnerRef.current === currentUserId && activeSessionIdRef.current === currentSessionId;
     const nowIso = new Date().toISOString();
     const existingSess = sessions.find((s) => s.id === currentSessionId);
     const localTitle = buildLocalChatTitle(content);
@@ -748,6 +813,8 @@ export function useAIAgent(
     const needsTitle = !isUserTitle && !hasAiTitle;
 
     if (!activeSessionId || !isCurrentUuid) {
+      activeSessionIdRef.current = currentSessionId;
+      loadedSessionRef.current = currentSessionId;
       setActiveSessionId(currentSessionId);
       memoryActiveSessionId = currentSessionId;
       if (typeof window !== "undefined") {
@@ -919,6 +986,7 @@ export function useAIAgent(
       setGloryPhase(null);
       setStreamingText("");
       setThoughtText(null);
+      setNewlyDeliveredIds((prev) => ({ ...prev, [localAiMessage.id]: true }));
 
       // Step C: Deliver assistant response into conversation and persist immediately
       setMessages((items) => {
@@ -984,6 +1052,10 @@ export function useAIAgent(
 
     let streamedText = "";
     let streamedThoughts = "";
+    let streamedSources: GlorySourceLink[] = [];
+    let streamedPdfOffers: PdfJob[] = [];
+    let streamOfferDefault = false;
+    let streamGroundingStatus: "ok" | "unavailable" | undefined = undefined;
     let streamErrorCode: GloryErrorCode | null = null;
     let streamErrorMsg: string | null = null;
     const collectedActions: ActionRequest[] = [];
@@ -994,19 +1066,23 @@ export function useAIAgent(
     let lastFailedMessage = "";
     let lastSuccessSummary = "";
 
-    // Persist or reuse Gemini Files API URI for PDF follow-up questions (never resend base64)
+    // Persist or reuse Gemini Files API URI for PDF/audio follow-up questions (never resend base64)
     let effectiveAttachments: GloryAttachmentInput[] | undefined =
       attachments && attachments.length > 0 ? attachments : undefined;
     if (effectiveAttachments) {
-      const pdfWithUri = effectiveAttachments.find((a) => a.fileUri);
-      if (pdfWithUri?.fileUri && currentSessionId) {
+      const fileWithUri = effectiveAttachments.find(
+        (a) =>
+          Boolean(a.fileUri) &&
+          (a.kind === "pdf" || a.kind === "image" || a.kind === "drive" || a.kind === "audio")
+      );
+      if (fileWithUri?.fileUri && currentSessionId) {
         saveConversationFileRef(currentUserId, currentSessionId, {
-          kind: pdfWithUri.kind,
-          fileUri: pdfWithUri.fileUri,
-          mimeType: pdfWithUri.mimeType,
-          name: pdfWithUri.name,
-          pageCount: pdfWithUri.pageCount,
-          expiresAt: pdfWithUri.expiresAt || Date.now() + 47 * 60 * 60 * 1000,
+          kind: fileWithUri.kind as "pdf" | "image" | "drive" | "audio",
+          fileUri: fileWithUri.fileUri,
+          mimeType: fileWithUri.mimeType,
+          name: fileWithUri.name,
+          pageCount: fileWithUri.pageCount,
+          expiresAt: fileWithUri.expiresAt || Date.now() + 47 * 60 * 60 * 1000,
         });
       }
     } else if (currentSessionId && isMessageRelatedToFile(content)) {
@@ -1074,9 +1150,10 @@ export function useAIAgent(
             deviceDate,
             timeZone,
             lang: resolvedMsgLang,
-            mode: model === "focentia-pro" || model === "planning" ? "deep" : "default",
+            mode: resolvedMode,
             round,
             needsTitle,
+            ...(options?.youtubeUrl ? { youtubeUrl: options.youtubeUrl } : {}),
             ...(round === 1 && effectiveAttachments && effectiveAttachments.length > 0
               ? { attachments: effectiveAttachments }
               : {}),
@@ -1088,6 +1165,7 @@ export function useAIAgent(
               return;
             }
             if (ev.type === "status") {
+              if (!isViewingThisSession()) return;
               setGloryPhase(ev.phase);
               if (ev.phase === "thinking") {
                 setOrbState("thinking");
@@ -1109,28 +1187,54 @@ export function useAIAgent(
                 setOrbState("working");
                 setThoughtText(null);
               }
+            } else if (ev.type === "restart") {
+              // Cleanly clear partial streamed text before retry/fallback model streams
+              streamedText = "";
+              partialStreamRef.current = { text: "", sessionId: currentSessionId };
+              if (isViewingThisSession()) setStreamingText("");
+            } else if (ev.type === "sources") {
+              if (Array.isArray(ev.sources) && ev.sources.length > 0) {
+                streamedSources = ev.sources;
+              }
+            } else if (ev.type === "meta") {
+              if (ev.groundingStatus) streamGroundingStatus = ev.groundingStatus;
+            } else if (ev.type === "pdf_offer") {
+              streamedPdfOffers.push({
+                id: `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                title: ev.title,
+                topic: ev.topic,
+                orientation: "portrait",
+                stage: "awaiting_destination",
+                progressPercent: 0,
+                completedSections: 0,
+                totalSections: 0,
+                renderedPages: 0,
+                totalPages: 0,
+              });
             } else if (ev.type === "thought_summary") {
               streamedThoughts += ev.delta;
-              setThoughtSummary(streamedThoughts);
+              if (isViewingThisSession()) setThoughtSummary(streamedThoughts);
             } else if (ev.type === "model_parts") {
               roundModelParts = ev.parts;
             } else if (ev.type === "tool_call") {
               const argsObj = (ev.args && typeof ev.args === "object" ? ev.args : {}) as Record<string, any>;
               roundToolCalls.push({ id: ev.id, name: ev.name, args: argsObj });
-              setActiveToolsCount((c) => c + 1);
-              setToolSteps((prev) => [...prev, formatToolStepLabel(ev.name)]);
-              if (ev.name.includes("add") || ev.name.includes("create")) setActiveToolKind("adding");
-              else if (ev.name.startsWith("notes_")) setActiveToolKind("notes");
-              else if (ev.name.startsWith("blocker_")) setActiveToolKind("blocker");
-              else if (ev.name.startsWith("focus_") || ev.name.startsWith("timelog_")) setActiveToolKind("timer");
-              else if (ev.name.startsWith("planner_")) setActiveToolKind("reading");
-              else setActiveToolKind("thinking");
               if (ev.name.startsWith("planner_")) turnFeatures.add("planner");
               if (ev.name.startsWith("notes_")) turnFeatures.add("notes");
               if (ev.name.startsWith("blocker_")) turnFeatures.add("blocker");
-              setUsedFeatures(Array.from(turnFeatures));
+              if (isViewingThisSession()) {
+                setActiveToolsCount((c) => c + 1);
+                setToolSteps((prev) => [...prev, formatToolStepLabel(ev.name)]);
+                if (ev.name.includes("add") || ev.name.includes("create")) setActiveToolKind("adding");
+                else if (ev.name.startsWith("notes_")) setActiveToolKind("notes");
+                else if (ev.name.startsWith("blocker_")) setActiveToolKind("blocker");
+                else if (ev.name.startsWith("focus_") || ev.name.startsWith("timelog_")) setActiveToolKind("timer");
+                else if (ev.name.startsWith("planner_")) setActiveToolKind("reading");
+                else setActiveToolKind("thinking");
+                setUsedFeatures(Array.from(turnFeatures));
+              }
             } else if (ev.type === "text") {
-              if (!streamedText) {
+              if (!streamedText && isViewingThisSession()) {
                 setIsThinking(false);
                 setIsTyping(true);
                 setOrbState("working");
@@ -1138,7 +1242,7 @@ export function useAIAgent(
               }
               streamedText += ev.delta;
               partialStreamRef.current = { text: streamedText, sessionId: currentSessionId };
-              setStreamingText(stripTitleTag(streamedText, true));
+              if (isViewingThisSession()) setStreamingText(stripTitleTag(streamedText, true));
             } else if (ev.type === "usage") {
               setLimitLeftPercent(ev.limitLeftPercent);
               if (isGuestUser && ev.limitLeftPercent <= 0) {
@@ -1153,8 +1257,9 @@ export function useAIAgent(
             } else if (ev.type === "error") {
               streamErrorCode = ev.code;
               streamErrorMsg = ev.message || null;
+              if (ev.offerDefault) streamOfferDefault = true;
               setGloryErrorCode(ev.code);
-              if (isGuestUser && ev.code === "QUOTA_EXCEEDED") {
+              if (isGuestUser && ev.code === "QUOTA_EXCEEDED" && !ev.offerDefault) {
                 setLimitLeftPercent(0);
                 setTokenStatus((prev) => ({
                   total: prev?.total || 10000,
@@ -1223,6 +1328,30 @@ export function useAIAgent(
                 tc.args?.mode === "schedule" || tc.args?.mode === "focus" ? tc.args.mode : "always",
             };
             nextRoundResults.push({ id: tc.id, name: tc.name, result: { pickerOpened: true } });
+            continue;
+          }
+
+          if (tc.name === "glory_create_pdf") {
+            const pdfTitle = String(tc.args?.title || (isTurnBn ? "গ্লোরি নোট PDF" : "Glory Study PDF")).trim();
+            const pdfTopic = String(tc.args?.topic || content.slice(0, 200)).trim();
+            const orientation = tc.args?.orientation === "landscape" ? "landscape" : "portrait";
+            streamedPdfOffers.push({
+              id: `pdf_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              title: pdfTitle,
+              topic: pdfTopic,
+              orientation,
+              stage: "queued",
+              progressPercent: 0,
+              completedSections: 0,
+              totalSections: 0,
+              renderedPages: 0,
+              totalPages: 0,
+            });
+            nextRoundResults.push({
+              id: tc.id,
+              name: tc.name,
+              result: { startedGeneration: true, title: pdfTitle },
+            });
             continue;
           }
 
@@ -1362,18 +1491,22 @@ export function useAIAgent(
         setOrbState("sad");
         setTimeout(() => setOrbState("idle"), 3000);
         const friendlyErr =
-          streamErrorCode === "NO_KEY"
+          streamOfferDefault && streamErrorMsg
+            ? streamErrorMsg
+            : streamErrorCode === "NO_KEY"
             ? langParam === "bn"
               ? "GLORY_GEMINI_API_KEY সার্ভারে সেট করা নেই।"
               : "GLORY_GEMINI_API_KEY is missing on the server."
             : streamErrorCode === "QUOTA_EXCEEDED"
-            ? langParam === "bn"
-              ? "আজকের Glory AI লিমিট শেষ হয়ে গেছে। রাত ১২:০০টায় (Asia/Dhaka) রিসেট হবে।"
-              : "Daily Glory AI limit reached. Resets at 12:00 AM Asia/Dhaka."
+            ? streamErrorMsg ||
+              (langParam === "bn"
+                ? "আজকের Glory AI লিমিট শেষ হয়ে গেছে। রাত ১২:০০টায় (Asia/Dhaka) রিসেট হবে।"
+                : "Daily Glory AI limit reached. Resets at 12:00 AM Asia/Dhaka.")
             : streamErrorCode === "RATE_LIMIT"
-            ? langParam === "bn"
-              ? "একসাথে অনেকগুলো অনুরোধ গেছে। একটু অপেক্ষা করে আবার চেষ্টা করো।"
-              : "Too many requests right now. Please wait a moment and try again."
+            ? streamErrorMsg ||
+              (langParam === "bn"
+                ? "এখন AI ব্যস্ত আছে। একটু পরে আবার চেষ্টা করো।"
+                : "AI is busy right now. Please come back again shortly.")
             : streamErrorMsg ||
               (langParam === "bn"
                 ? "AI-এর সাথে সংযোগে সমস্যা হয়েছে। আবার চেষ্টা করো।"
@@ -1383,6 +1516,7 @@ export function useAIAgent(
           id: "err_" + Date.now(),
           role: "assistant",
           content: friendlyErr,
+          ...(streamOfferDefault ? { payload: { offerDefault: true } } : {}),
           createdAt: new Date(),
         };
         setMessages((items) => [...items, errMsg]);
@@ -1476,67 +1610,100 @@ export function useAIAgent(
         payload: {
           ...(blockerPickerPayload ? { blockerPicker: blockerPickerPayload } : {}),
           ...(streamedThoughts ? { thoughtSummary: streamedThoughts } : {}),
+          ...(streamedSources.length > 0 ? { sources: streamedSources } : {}),
+          ...(streamGroundingStatus ? { groundingStatus: streamGroundingStatus } : {}),
+          ...(streamedPdfOffers.length > 0 ? { pdfJobs: streamedPdfOffers } : {}),
           ...(turnFeatures.size > 0 ? { usedFeatures: Array.from(turnFeatures) } : {}),
+          mode: resolvedMode,
         },
         emotion: collectedActions.length > 0 ? "waiting_confirmation" : "proud",
         privacyMode,
         createdAt: new Date(),
       };
 
-      setOrbState("proud");
-      orbResetTimerRef.current = setTimeout(() => {
-        setOrbState("idle");
-        orbResetTimerRef.current = null;
-      }, 2800);
+      // Always persist the finished answer to the original conversation (even if user switched to New Chat mid-stream)
+      if (!isPrivateMode && currentSessionId) {
+        try {
+          const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+          const prevCachedRaw = localStorage.getItem(msgKey);
+          const prevCached = prevCachedRaw ? JSON.parse(prevCachedRaw) : [];
+          const nextCached = Array.isArray(prevCached)
+            ? [...prevCached.filter((m: any) => m?.id !== normalizedAiMessage.id), normalizedAiMessage]
+            : [userMsg, normalizedAiMessage];
+          localStorage.setItem(msgKey, JSON.stringify(nextCached));
+          if (!currentUserId) {
+            sessionStorage.setItem(msgKey, JSON.stringify(nextCached));
+          }
+          void persistMessageSafe(normalizedAiMessage, "gemini");
+          void persistConversationSafe(effectiveTitle, effectiveTitleSource, new Date().toISOString());
+        } catch {}
+      }
 
-      setMessages((items) => {
-        const nextList = [...items, normalizedAiMessage];
-        if (!isPrivateMode && currentSessionId) {
-          try {
-            const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
-            localStorage.setItem(msgKey, JSON.stringify(nextList));
-            localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
-            if (!currentUserId) {
-              sessionStorage.setItem(msgKey, JSON.stringify(nextList));
-            }
-            void persistMessageSafe(normalizedAiMessage, "gemini");
-            void persistConversationSafe(effectiveTitle, effectiveTitleSource, new Date().toISOString());
-          } catch {}
-        }
-        return nextList;
-      });
+      if (isViewingThisSession()) {
+        setNewlyDeliveredIds((prev) => ({ ...prev, [normalizedAiMessage.id]: true }));
+
+        setOrbState("proud");
+        orbResetTimerRef.current = setTimeout(() => {
+          setOrbState("idle");
+          orbResetTimerRef.current = null;
+        }, 2800);
+
+        setMessages((items) => {
+          const nextList = [...items, normalizedAiMessage];
+          if (!isPrivateMode && currentSessionId) {
+            try {
+              const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+              localStorage.setItem(msgKey, JSON.stringify(nextList));
+              localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
+              if (!currentUserId) {
+                sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+              }
+            } catch {}
+          }
+          return nextList;
+        });
+      }
 
       return normalizedAiMessage;
     } catch (err: any) {
-      setIsThinking(false);
-      setIsTyping(false);
-      setGloryPhase(null);
-      setStreamingText("");
-      setThoughtText(null);
+      if (isViewingThisSession()) {
+        setIsThinking(false);
+        setIsTyping(false);
+        setGloryPhase(null);
+        setStreamingText("");
+        setThoughtText(null);
+      }
       if (err?.name === 'AbortError' || abortController.signal.aborted) {
-        setOrbState("idle");
+        if (isViewingThisSession()) setOrbState("idle");
         return;
       }
 
-      setOrbState("sad");
-      setTimeout(() => setOrbState("idle"), 3000);
       const fallbackMsg =
         langParam === "bn"
           ? "সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করো।"
           : "Connection error. Please try again.";
-      setError(fallbackMsg);
       const errorResponse: AgentMessage = {
         id: 'err_' + Date.now(),
         role: "assistant",
         content: fallbackMsg,
         createdAt: new Date()
       };
-      setMessages((items) => [...items, errorResponse]);
       void persistMessageSafe(errorResponse, "gemini");
       void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+
+      if (isViewingThisSession()) {
+        setOrbState("sad");
+        setTimeout(() => setOrbState("idle"), 3000);
+        setError(fallbackMsg);
+        setMessages((items) => [...items, errorResponse]);
+      }
     } finally {
-      setIsThinking(false);
-      abortControllerRef.current = null;
+      if (isViewingThisSession()) {
+        setIsThinking(false);
+      }
+      if (abortControllerRef.current === abortController) {
+        abortControllerRef.current = null;
+      }
     }
   }, [context, activeSessionId, messages, sessions, tokenStatus, isGuest, user, currentUserId, privacyMode, isPrivateMode, repos, limitLeftPercent]);
 
@@ -1598,6 +1765,7 @@ export function useAIAgent(
     usedFeatures,
     lastUndo,
     undoLastBatch,
+    newlyDeliveredIds,
     refreshTokenStatus,
     isThinking,
     isTyping,

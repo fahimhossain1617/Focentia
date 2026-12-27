@@ -11,7 +11,7 @@ const UNRELATED_COMMAND_RE =
   /^(?:(?:start|open|pause|stop|enable|disable|switch|change)\s+(?:focus|timer|pomodoro|stopwatch|planner|diary|notes|mind|learning|settings|blocker|dark\s*mode|light\s*mode)|(?:ফোকাস|টাইমার|প্ল্যানার|ডায়েরি|ডায়েরি|সেটিংস|ব্লকার)\s*(?:শুরু|খোলো|বন্ধ|চালু)\s*(?:করো|করুন)?)[.!?\s।]*$/i;
 
 export interface StoredConversationFileRef {
-  kind: 'pdf' | 'image' | 'drive';
+  kind: 'pdf' | 'image' | 'drive' | 'audio';
   fileUri: string;
   mimeType: string;
   name?: string;
@@ -177,11 +177,14 @@ export async function saveMessageLocal(params: {
   const existingMeta = (params.message.payload as any)?.attachmentMetadata;
   const attachmentMetadata = Array.isArray(params.attachments) && params.attachments.length > 0
     ? params.attachments.map((a) => ({
+        ...(a.id ? { id: a.id } : {}),
         kind: a.kind,
         name: a.name || a.mimeType,
         mimeType: a.mimeType,
         ...(typeof a.sizeBytes === 'number' ? { sizeBytes: a.sizeBytes } : {}),
         ...(typeof a.pageCount === 'number' ? { pageCount: a.pageCount } : {}),
+        ...(a.youtubeUrl ? { youtubeUrl: a.youtubeUrl } : {}),
+        ...(a.kind === 'text' && a.textContent ? { textContent: a.textContent } : {}),
         ...(a.kind === 'image' && a.inlineBase64
           ? { thumbnailUrl: `data:${a.mimeType};base64,${a.inlineBase64}` }
           : {}),

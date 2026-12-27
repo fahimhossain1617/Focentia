@@ -7,6 +7,59 @@ const MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
 const INLINE_THRESHOLD_BYTES = 3 * 1024 * 1024; // 3 MB inline, larger via Files API
 const DRIVE_FETCH_TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 5;
+const FILE_ACTIVE_POLL_MAX_MS = 20_000;
+const FILE_ACTIVE_POLL_INTERVAL_MS = 1_500;
+
+export const SUPPORTED_AUDIO_MIMES = new Set([
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/mp4',
+  'audio/m4a',
+  'audio/x-m4a',
+  'audio/ogg',
+  'audio/webm',
+  'audio/aac',
+  'audio/flac',
+]);
+
+const EXT_TO_AUDIO_MIME: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  mp4: 'audio/mp4',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  opus: 'audio/ogg',
+  webm: 'audio/webm',
+  aac: 'audio/aac',
+  flac: 'audio/flac',
+};
+
+export function normalizeGloryAttachmentMime(rawMime: string, fileName?: string): string {
+  const base = (rawMime || '').split(';')[0].trim().toLowerCase();
+  if (base && base !== 'application/octet-stream') {
+    if (base === 'audio/x-wav') return 'audio/wav';
+    if (base === 'audio/x-m4a') return 'audio/mp4';
+    return base;
+  }
+  const ext = (fileName || '').split('.').pop()?.toLowerCase() || '';
+  if (ext && EXT_TO_AUDIO_MIME[ext]) return EXT_TO_AUDIO_MIME[ext];
+  if (ext === 'pdf') return 'application/pdf';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'png') return 'image/png';
+  if (ext === 'webp') return 'image/webp';
+  return base || 'application/pdf';
+}
+
+export function classifyGloryAttachmentKind(mimeType: string): 'image' | 'pdf' | 'audio' | null {
+  const base = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (/^image\/(jpeg|jpg|png|webp)$/i.test(base)) return 'image';
+  if (/^application\/pdf$/i.test(base)) return 'pdf';
+  if (SUPPORTED_AUDIO_MIMES.has(base)) return 'audio';
+  return null;
+}
 
 function getGloryApiKey(): string {
   return (process.env.GLORY_GEMINI_API_KEY || '').replace(/^["']|["']$/g, '').trim();
@@ -87,7 +140,7 @@ export async function uploadGloryFileToGemini(params: {
   mimeType: string;
   displayName?: string;
   maxPdfPages?: number;
-}): Promise<{ fileUri: string; mimeType: string; pageCount?: number }> {
+}): Promise<{ fileUri: string; mimeType: string; kind: 'image' | 'pdf' | 'audio'; pageCount?: number }> {
   const apiKey = getGloryApiKey();
   if (!apiKey) {
     throw new Error('NO_KEY:GLORY_GEMINI_API_KEY');
@@ -95,13 +148,14 @@ export async function uploadGloryFileToGemini(params: {
   if (params.bytes.byteLength === 0 || params.bytes.byteLength > MAX_FILE_BYTES) {
     throw new Error('BAD_FILE_SIZE');
   }
-  const allowed = /^(image\/(jpeg|jpg|png|webp)|application\/pdf)$/i.test(params.mimeType);
-  if (!allowed) {
+  const normalizedMime = normalizeGloryAttachmentMime(params.mimeType, params.displayName);
+  const kind = classifyGloryAttachmentKind(normalizedMime);
+  if (!kind) {
     throw new Error('BAD_FILE_TYPE');
   }
 
   let pageCount: number | undefined;
-  if (/^application\/pdf$/i.test(params.mimeType)) {
+  if (kind === 'pdf') {
     pageCount = await countPdfPages(params.bytes);
     if (params.maxPdfPages && params.maxPdfPages > 0 && pageCount > params.maxPdfPages) {
       throw new Error(`PDF_PAGE_LIMIT:${pageCount}:${params.maxPdfPages}`);
@@ -111,11 +165,11 @@ export async function uploadGloryFileToGemini(params: {
   const ai = new GoogleGenAI({ apiKey });
   const copy = new Uint8Array(params.bytes.byteLength);
   copy.set(params.bytes);
-  const blob = new Blob([copy.buffer], { type: params.mimeType });
-  const uploaded = await ai.files.upload({
+  const blob = new Blob([copy.buffer], { type: normalizedMime });
+  let uploaded = await ai.files.upload({
     file: blob,
     config: {
-      mimeType: params.mimeType,
+      mimeType: normalizedMime,
       displayName: (params.displayName || 'glory-attachment').slice(0, 80),
     },
   });
@@ -123,9 +177,26 @@ export async function uploadGloryFileToGemini(params: {
   if (!uploaded?.uri) {
     throw new Error('UPLOAD_FAILED');
   }
+  const uploadedUri = uploaded.uri;
+
+  // Poll briefly if Gemini marks uploaded audio/file as PROCESSING before chat use
+  const startMs = Date.now();
+  while (uploaded.state === 'PROCESSING' && uploaded.name && Date.now() - startMs < FILE_ACTIVE_POLL_MAX_MS) {
+    await new Promise((r) => setTimeout(r, FILE_ACTIVE_POLL_INTERVAL_MS));
+    try {
+      uploaded = await ai.files.get({ name: uploaded.name });
+    } catch {
+      break;
+    }
+  }
+  if (uploaded.state === 'FAILED') {
+    throw new Error('UPLOAD_FAILED');
+  }
+
   return {
-    fileUri: uploaded.uri,
-    mimeType: uploaded.mimeType || params.mimeType,
+    fileUri: uploaded.uri || uploadedUri,
+    mimeType: uploaded.mimeType || normalizedMime,
+    kind,
     ...(pageCount !== undefined ? { pageCount } : {}),
   };
 }
@@ -183,7 +254,7 @@ export function parseGoogleDriveLink(rawUrl: string): {
 }
 
 export async function fetchGoogleDriveAttachment(rawUrl: string): Promise<{
-  kind: 'pdf' | 'image';
+  kind: 'pdf' | 'image' | 'audio';
   mimeType: string;
   name: string;
   sizeBytes: number;
@@ -229,7 +300,6 @@ export async function fetchGoogleDriveAttachment(rawUrl: string): Promise<{
 
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   if (contentType.includes('text/html')) {
-    // Google Drive returns an HTML login/confirmation page for private files
     throw new Error('PRIVATE_DRIVE_FILE');
   }
 
@@ -242,20 +312,17 @@ export async function fetchGoogleDriveAttachment(rawUrl: string): Promise<{
   if (arr.byteLength === 0) throw new Error('EMPTY_FILE');
   if (arr.byteLength > MAX_FILE_BYTES) throw new Error('FILE_TOO_LARGE');
 
-  let mimeType = contentType.split(';')[0].trim();
-  if (!mimeType || mimeType === 'application/octet-stream') {
-    mimeType = 'application/pdf';
-  }
-  const isImage = /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType);
-  const isPdf = mimeType === 'application/pdf';
-  if (!isImage && !isPdf) {
+  const mimeType = normalizeGloryAttachmentMime(contentType, parsedInfo.fileName);
+  const kind = classifyGloryAttachmentKind(mimeType);
+  if (!kind) {
     throw new Error('UNSUPPORTED_DRIVE_TYPE');
   }
 
-  const kind: 'pdf' | 'image' = isImage ? 'image' : 'pdf';
-  const name = parsedInfo.fileName || (isImage ? 'drive-image.jpg' : 'drive-document.pdf');
+  const name =
+    parsedInfo.fileName ||
+    (kind === 'image' ? 'drive-image.jpg' : kind === 'audio' ? 'drive-audio.mp3' : 'drive-document.pdf');
 
-  if (arr.byteLength <= INLINE_THRESHOLD_BYTES) {
+  if (kind !== 'audio' && arr.byteLength <= INLINE_THRESHOLD_BYTES) {
     return {
       kind,
       mimeType,

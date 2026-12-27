@@ -10,14 +10,88 @@ export type GloryErrorCode =
 
 export type GloryStatusPhase = 'thinking' | 'reading' | 'acting' | 'writing';
 
+export type GloryMode = 'default' | 'max';
+
+export type GloryAttachmentKind = 'image' | 'pdf' | 'audio' | 'text' | 'drive' | 'youtube';
+
+export interface GlorySourceLink {
+  title: string;
+  url: string;
+  domain?: string;
+}
+
+export type GloryDiagramLayout = 'tree' | 'converging' | 'roadmap';
+
+export interface GloryDiagramNode {
+  id: string;
+  label: string;
+  subtitle?: string;
+  group?: string;
+  order?: number;
+  accent?: boolean;
+}
+
+export interface GloryDiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface DiagramSpec {
+  layout: GloryDiagramLayout;
+  title: string;
+  subtitle?: string;
+  nodes: GloryDiagramNode[];
+  edges: GloryDiagramEdge[];
+  memoryTrick?: string;
+  followUp?: string;
+}
+
+export type PdfDestination = 'notes' | 'pdf_section';
+
+export type PdfJobStage =
+  | 'awaiting_destination'
+  | 'queued'
+  | 'outlining'
+  | 'writing_sections'
+  | 'rendering_pages'
+  | 'saving'
+  | 'done'
+  | 'failed';
+
+export interface PdfJob {
+  id: string;
+  title: string;
+  topic: string;
+  orientation: 'portrait' | 'landscape';
+  destination?: PdfDestination;
+  stage: PdfJobStage;
+  progressPercent: number;
+  completedSections: number;
+  totalSections: number;
+  renderedPages: number;
+  totalPages: number;
+  previewDataUrl?: string;
+  pdfDataUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  savedDestinations?: PdfDestination[];
+  savedRecordId?: string | number;
+  error?: string;
+}
+
 export type GloryEvent =
   | { type: 'status'; phase: GloryStatusPhase }
+  | { type: 'meta'; mode: GloryMode; grounded?: boolean; groundingStatus?: 'ok' | 'unavailable'; fallbackUsed?: boolean }
+  | { type: 'restart'; reason: 'fallback' | 'retry' }
+  | { type: 'sources'; sources: GlorySourceLink[] }
+  | { type: 'pdf_offer'; title: string; topic: string; sourceContent?: string }
   | { type: 'tool_call'; id: string; name: string; args: unknown }
   | { type: 'model_parts'; parts: unknown[] }
   | { type: 'text'; delta: string }
   | { type: 'thought_summary'; delta: string }
-  | { type: 'usage'; inputTokens: number; outputTokens: number; limitLeftPercent: number }
-  | { type: 'error'; code: GloryErrorCode; message?: string; missingEnv?: string }
+  | { type: 'usage'; inputTokens: number; outputTokens: number; thoughtsTokens?: number; limitLeftPercent: number }
+  | { type: 'error'; code: GloryErrorCode; message?: string; missingEnv?: string; offerDefault?: boolean }
   | { type: 'done' };
 
 export type GloryToolDomain =
@@ -44,14 +118,34 @@ export interface GloryToolResultInput {
 }
 
 export interface GloryAttachmentInput {
-  kind: 'image' | 'pdf' | 'drive';
+  id?: string;
+  kind: GloryAttachmentKind;
   mimeType: string;
   name?: string;
   inlineBase64?: string;
   fileUri?: string;
+  textContent?: string;
+  youtubeUrl?: string;
   expiresAt?: number;
   pageCount?: number;
   sizeBytes?: number;
+  durationSec?: number;
+}
+
+export interface GloryComposerAttachment {
+  id: string;
+  kind: GloryAttachmentKind;
+  name: string;
+  size: number;
+  mime: string;
+  thumbnail?: string;
+  blobRef?: string;
+  textContent?: string;
+  url?: string;
+  uploadProgress?: number;
+  error?: string;
+  loading?: boolean;
+  payload?: GloryAttachmentInput;
 }
 
 export interface GloryChatRequest {
@@ -61,8 +155,10 @@ export interface GloryChatRequest {
   deviceDate?: string; // YYYY-MM-DD from device
   timeZone?: string; // defaults to Asia/Dhaka
   lang?: 'bn' | 'en';
-  mode?: 'default' | 'deep';
+  mode?: GloryMode;
   round?: number; // 1..6
+  youtubeUrl?: string;
+  taskHint?: 'youtube' | 'audio' | 'coding' | 'pdf' | 'general';
   toolResults?: GloryToolResultInput[];
   modelParts?: unknown[];
   attachments?: GloryAttachmentInput[];
@@ -572,6 +668,33 @@ const ALWAYS_INCLUDED_TOOLS: FunctionDeclaration[] = [
         },
       },
       required: ['target', 'label'],
+    },
+  },
+  {
+    name: 'glory_create_pdf',
+    description:
+      'Offer to generate a neatly formatted A4 PDF (with Bangla text shaping, math, code, and diagrams) and ask the user whether to save it in Notes & Files or the PDF section. Always call this when the user asks to create, export, or make a PDF from chat, notes, audio, or a topic.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: {
+          type: Type.STRING,
+          description: 'Clear document title in the user language',
+        },
+        topic: {
+          type: Type.STRING,
+          description: 'Short description of what the PDF should cover',
+        },
+        orientation: {
+          type: Type.STRING,
+          description: 'portrait (default) | landscape (only for wide tables/diagrams)',
+        },
+        sourceMessageId: {
+          type: Type.STRING,
+          description: 'Optional ID of an earlier assistant message to include in the PDF',
+        },
+      },
+      required: ['title', 'topic'],
     },
   },
 ];
