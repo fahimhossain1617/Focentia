@@ -1,0 +1,763 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { Mic, MicOff, X, AlertCircle } from 'lucide-react';
+import { resolveApiUrl } from '@/lib/backendUrl';
+import { getOrCreateGuestId } from '@/lib/guestId';
+import { supabase } from '@/lib/supabaseClient';
+import { backNavigationStack } from '@/lib/backNavigationStack';
+import { GloryMenuButton } from './GloryMenuPanel';
+import { GloryVoiceWaveCanvas, type GloryVoiceWaveMode } from './GloryVoiceWaveCanvas';
+import type { FigiClipId } from './figiConfig';
+import type { OrbMood } from './useOrbMood';
+import type { AIAgentLanguage, OrbState } from '@/types/aiAgent';
+
+const SILENCE_AUTO_SEND_MS = 850;
+const SPEECH_RMS_THRESHOLD = 0.018;
+const MIN_SPEECH_FRAMES = 3; // ~150ms of speech before arming silence auto-send
+const AUDIO_BITRATE_BPS = 28_000;
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+
+const PREFERRED_MIME_TYPES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg;codecs=opus',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/aac',
+];
+
+function pickSupportedMimeType(): string {
+  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
+  if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
+  for (const mime of PREFERRED_MIME_TYPES) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch {}
+  }
+  return '';
+}
+
+function extensionForMime(mime: string): string {
+  const base = (mime || '').split(';')[0].trim().toLowerCase();
+  if (base.includes('ogg') || base.includes('opus')) return 'ogg';
+  if (base.includes('mp4') || base.includes('m4a')) return 'm4a';
+  if (base.includes('aac')) return 'aac';
+  if (base.includes('wav')) return 'wav';
+  return 'webm';
+}
+
+async function buildAuthHeaders(lang: 'bn' | 'en'): Promise<Record<string, string>> {
+  let token = '';
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    token = session?.access_token || '';
+  } catch {}
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    'x-guest-id': getOrCreateGuestId(),
+    'x-app-lang': lang,
+  };
+}
+
+export interface GloryVoiceChatScreenProps {
+  isOpen: boolean;
+  onClose: (summary: { durationSec: number }) => void;
+  onOpenMenu: () => void;
+  assistantEnabled?: boolean;
+  assistantCharacter: 'glory' | 'figi';
+  figiController: {
+    clipId: FigiClipId;
+    nextClipId: FigiClipId | null;
+    transitionNonce: number;
+    urgent: boolean;
+    ignoreCursor?: boolean;
+    onClipNearEnd: () => void;
+    onClipError: (brokenId: FigiClipId) => void;
+    onCursorActiveChange?: (active: boolean) => void;
+    onCursorPreempted?: () => void;
+  };
+  gloryOrbProps: {
+    mood: OrbMood;
+    orbState: OrbState;
+    thoughtText: string | null;
+    isThinking: boolean;
+    isGiggling: boolean;
+    isEnjoying: boolean;
+    isLight: boolean;
+    language: AIAgentLanguage;
+    onTap: (source?: 'touch' | 'mouse') => void;
+  };
+  isThinking: boolean;
+  isTyping: boolean;
+  isOnline: boolean;
+  isLimitExhausted: boolean;
+  onSendTranscript: (text: string) => Promise<void>;
+  onMicActivityChange?: (active: boolean) => void;
+  onOpenPlus?: () => void;
+  renderedConversation: React.ReactNode;
+  thinkingIndicator?: React.ReactNode;
+  streamingIndicator?: React.ReactNode;
+  isLight: boolean;
+  isBn: boolean;
+}
+
+export function GloryVoiceChatScreen({
+  isOpen,
+  onClose,
+  onOpenMenu,
+  assistantEnabled = true,
+  assistantCharacter,
+  figiController,
+  gloryOrbProps,
+  isThinking,
+  isTyping,
+  isOnline,
+  isLimitExhausted,
+  onSendTranscript,
+  onMicActivityChange,
+  renderedConversation,
+  thinkingIndicator,
+  streamingIndicator,
+  isLight,
+  isBn,
+}: GloryVoiceChatScreenProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const [isMuted, setIsMuted] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [friendlyError, setFriendlyError] = useState<string | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
+  const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
+
+  const startedAtRef = useRef<number>(Date.now());
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const mimeTypeRef = useRef<string>('audio/webm');
+  const hasSpokenRef = useRef(false);
+  const speechFramesRef = useRef(0);
+  const lastSpeechAtRef = useRef<number>(0);
+  const segmentStartedAtRef = useRef<number>(0);
+  const vadIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const smoothedLevelRef = useRef(0);
+  const unmountedRef = useRef(false);
+  const isBusyRef = useRef(false);
+  const isMutedRef = useRef(false);
+  const isTranscribingRef = useRef(false);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+  const cachedHeadersRef = useRef<Record<string, string> | null>(null);
+  const stopPressedAtRef = useRef<number>(0);
+
+  isBusyRef.current = isThinking || isTyping;
+  isMutedRef.current = isMuted;
+  isTranscribingRef.current = isTranscribing;
+
+  // Pre-warm transcription endpoint & auth headers while voice screen is open
+  useEffect(() => {
+    if (!isOpen) {
+      cachedHeadersRef.current = null;
+      return;
+    }
+    let active = true;
+    void fetch(resolveApiUrl('/api/glory/transcribe'), { method: 'OPTIONS' }).catch(() => {});
+    void buildAuthHeaders(isBn ? 'bn' : 'en').then((hdrs) => {
+      if (active) cachedHeadersRef.current = hdrs;
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, isBn]);
+
+  // Scroll conversation into view as messages arrive
+  useEffect(() => {
+    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [renderedConversation, isThinking, isTyping]);
+
+  const stopRecordingSegment = useCallback((discard: boolean) => {
+    if (!discard) {
+      stopPressedAtRef.current = performance.now();
+    }
+    if (vadIntervalRef.current) {
+      clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = null;
+    }
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        if (discard) {
+          rec.ondataavailable = null;
+          rec.onstop = null;
+          rec.onerror = null;
+        }
+        rec.stop();
+      } catch {}
+    }
+    if (discard) {
+      chunksRef.current = [];
+    }
+    hasSpokenRef.current = false;
+    speechFramesRef.current = 0;
+  }, []);
+
+  const releaseAllMic = useCallback(() => {
+    stopRecordingSegment(true);
+    if (analyserRef.current) {
+      try {
+        analyserRef.current.disconnect();
+      } catch {}
+      analyserRef.current = null;
+    }
+    if (!unmountedRef.current) {
+      setAnalyserNode(null);
+    }
+    if (streamRef.current) {
+      try {
+        for (const track of streamRef.current.getTracks()) {
+          track.stop();
+        }
+      } catch {}
+      streamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      const ctx = audioCtxRef.current;
+      audioCtxRef.current = null;
+      try {
+        if (ctx.state !== 'closed') {
+          void ctx.close().catch(() => {});
+        }
+      } catch {}
+    }
+    smoothedLevelRef.current = 0;
+    if (!unmountedRef.current) {
+      setMicLevel(0);
+    }
+    onMicActivityChange?.(false);
+  }, [stopRecordingSegment, onMicActivityChange]);
+
+  const transcribeAndSend = useCallback(
+    async (blob: Blob, mimeType: string, durationSec: number) => {
+      if (unmountedRef.current || !isOpen || isMutedRef.current) return;
+      if (blob.size === 0 || blob.size > MAX_AUDIO_BYTES) return;
+      if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        setFriendlyError(
+          isBn
+            ? 'ইন্টারনেট সংযোগ নেই। সংযোগ এলে আবার বলো।'
+            : 'No internet connection. Please check your network.'
+        );
+        return;
+      }
+      if (isLimitExhausted) {
+        setFriendlyError(
+          isBn
+            ? 'আজকের ব্যবহারের সীমা শেষ হয়েছে।'
+            : "Today's usage limit has been reached."
+        );
+        setIsMuted(true);
+        return;
+      }
+
+      setIsTranscribing(true);
+      isTranscribingRef.current = true;
+      onMicActivityChange?.(false);
+
+      const tStopRef = stopPressedAtRef.current || performance.now();
+      const tBlobReady = performance.now();
+
+      try {
+        const headers = cachedHeadersRef.current || (await buildAuthHeaders(isBn ? 'bn' : 'en'));
+        cachedHeadersRef.current = headers;
+        const ext = extensionForMime(mimeType);
+        const formData = new FormData();
+        formData.append('file', blob, `voice_chat.${ext}`);
+        if (durationSec > 0) {
+          formData.append('durationSec', String(Math.round(durationSec * 100) / 100));
+        }
+
+        const tUploadStart = performance.now();
+        const res = await fetch(resolveApiUrl('/api/glory/transcribe'), {
+          method: 'POST',
+          headers,
+          body: formData,
+        });
+
+        const payload = await res.json().catch(() => null);
+        const tUploadEnd = performance.now();
+        if (!res.ok) {
+          if (res.status === 429) {
+            setFriendlyError(
+              isBn
+                ? 'খুব দ্রুত চেষ্টা করছো, একটু পরে আবার বলো।'
+                : 'Too many requests. Please wait a moment.'
+            );
+          }
+          return;
+        }
+
+        const rawText = typeof payload?.text === 'string' ? payload.text : '';
+        const cleanText = rawText.normalize('NFC').trim();
+        // Never send empty or noise-only text
+        if (payload?.isSilence || !cleanText || !/[\p{L}\p{N}]/u.test(cleanText)) {
+          return;
+        }
+
+        setFriendlyError(null);
+        const tAiSent = performance.now();
+        await onSendTranscript(cleanText);
+        const tAiDone = performance.now();
+
+        console.info(
+          '[gloryVoicePipeline]',
+          JSON.stringify({
+            stopToBlobMs: Math.round(Math.max(0, tBlobReady - tStopRef)),
+            uploadAndSttMs: Math.round(tUploadEnd - tUploadStart),
+            modelLatencyMs:
+              typeof payload?.modelLatencyMs === 'number' ? payload.modelLatencyMs : null,
+            transcriptToAiSentMs: Math.round(tAiSent - tUploadEnd),
+            aiRoundTripMs: Math.round(tAiDone - tAiSent),
+            totalAfterSpeechMs: Math.round(tAiDone - tStopRef),
+            audioBytes: blob.size,
+            modelId: payload?.modelId || null,
+          })
+        );
+      } catch {
+        setFriendlyError(
+          isBn
+            ? 'কথা বুঝতে সমস্যা হয়েছে, আবার বলো।'
+            : 'Could not transcribe that. Please speak again.'
+        );
+      } finally {
+        if (!unmountedRef.current) {
+          setIsTranscribing(false);
+          isTranscribingRef.current = false;
+        }
+      }
+    },
+    [isOpen, isOnline, isBn, isLimitExhausted, onSendTranscript, onMicActivityChange]
+  );
+
+  const startListeningSegment = useCallback(async () => {
+    if (
+      unmountedRef.current ||
+      !isOpen ||
+      isMutedRef.current ||
+      isBusyRef.current ||
+      isTranscribingRef.current
+    ) {
+      return;
+    }
+
+    if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      setFriendlyError(
+        isBn
+          ? 'ইন্টারনেট সংযোগ নেই। সংযোগ এলে আবার চেষ্টা করো।'
+          : 'No internet connection. Please connect and try again.'
+      );
+      onMicActivityChange?.(false);
+      return;
+    }
+
+    if (isLimitExhausted) {
+      setFriendlyError(
+        isBn ? 'আজকের ব্যবহারের সীমা শেষ হয়েছে।' : "Today's usage limit has been reached."
+      );
+      setIsMuted(true);
+      onMicActivityChange?.(false);
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setFriendlyError(
+        isBn
+          ? 'এই ডিভাইসে মাইক্রোফোন সাপোর্ট করে না।'
+          : 'Microphone is not supported on this browser.'
+      );
+      setIsMuted(true);
+      return;
+    }
+
+    try {
+      if (!streamRef.current) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: { ideal: 1 },
+            sampleRate: { ideal: 16000 },
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+        if (unmountedRef.current || !isOpen || isMutedRef.current) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
+        }
+        streamRef.current = stream;
+
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioCtxRef.current = ctx;
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+          const src = ctx.createMediaStreamSource(stream);
+          const node = ctx.createAnalyser();
+          node.fftSize = 512;
+          node.smoothingTimeConstant = 0.72;
+          src.connect(node);
+          analyserRef.current = node;
+          setAnalyserNode(node);
+        }
+      }
+
+      if (recorderRef.current && recorderRef.current.state === 'recording') {
+        return;
+      }
+
+      const preferredMime = pickSupportedMimeType();
+      const rec = new MediaRecorder(
+        streamRef.current,
+        preferredMime
+          ? { mimeType: preferredMime, audioBitsPerSecond: AUDIO_BITRATE_BPS }
+          : { audioBitsPerSecond: AUDIO_BITRATE_BPS }
+      );
+      const effectiveMime = rec.mimeType || preferredMime || 'audio/webm';
+      mimeTypeRef.current = effectiveMime;
+      recorderRef.current = rec;
+      chunksRef.current = [];
+      hasSpokenRef.current = false;
+      speechFramesRef.current = 0;
+      lastSpeechAtRef.current = Date.now();
+      segmentStartedAtRef.current = Date.now();
+
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          chunksRef.current.push(ev.data);
+        }
+      };
+
+      rec.onstop = () => {
+        const recordedChunks = chunksRef.current;
+        chunksRef.current = [];
+        const durationSec = Math.max(0, (Date.now() - segmentStartedAtRef.current) / 1000);
+        if (recordedChunks.length > 0 && !isMutedRef.current && !isBusyRef.current) {
+          const blob = new Blob(recordedChunks, { type: effectiveMime });
+          void transcribeAndSend(blob, effectiveMime, durationSec);
+        }
+      };
+
+      rec.start(100);
+      setFriendlyError(null);
+      onMicActivityChange?.(true);
+
+      // 50ms VAD + smoothed level loop
+      const analyser = analyserRef.current;
+      const dataBuf = analyser ? new Float32Array(analyser.fftSize) : null;
+      if (vadIntervalRef.current) clearInterval(vadIntervalRef.current);
+      vadIntervalRef.current = setInterval(() => {
+        if (
+          unmountedRef.current ||
+          !isOpen ||
+          isMutedRef.current ||
+          isBusyRef.current ||
+          isTranscribingRef.current
+        ) {
+          return;
+        }
+        if (analyser && dataBuf) {
+          analyser.getFloatTimeDomainData(dataBuf);
+          let sumSq = 0;
+          for (let i = 0; i < dataBuf.length; i++) {
+            sumSq += dataBuf[i] * dataBuf[i];
+          }
+          const rms = Math.sqrt(sumSq / dataBuf.length);
+          // Smoothed mic level (never jumpy)
+          smoothedLevelRef.current = smoothedLevelRef.current * 0.8 + Math.min(1, rms * 6) * 0.2;
+          setMicLevel(smoothedLevelRef.current);
+
+          if (rms >= SPEECH_RMS_THRESHOLD) {
+            speechFramesRef.current += 1;
+            if (speechFramesRef.current >= MIN_SPEECH_FRAMES) {
+              hasSpokenRef.current = true;
+              lastSpeechAtRef.current = Date.now();
+            }
+          } else {
+            speechFramesRef.current = Math.max(0, speechFramesRef.current - 1);
+          }
+
+          if (
+            hasSpokenRef.current &&
+            Date.now() - lastSpeechAtRef.current >= SILENCE_AUTO_SEND_MS
+          ) {
+            stopRecordingSegment(false);
+          }
+        }
+      }, 50);
+    } catch (err: any) {
+      const name = err?.name || '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setFriendlyError(
+          isBn
+            ? 'মাইক্রোফোনের অনুমতি দেওয়া হয়নি। সেটিংস থেকে অনুমতি দাও।'
+            : 'Microphone permission denied. Please allow microphone access.'
+        );
+      } else {
+        setFriendlyError(
+          isBn
+            ? 'মাইক্রোফোন চালু করা যায়নি। আবার চেষ্টা করো।'
+            : 'Could not start microphone. Please try again.'
+        );
+      }
+      setIsMuted(true);
+      onMicActivityChange?.(false);
+    }
+  }, [
+    isOpen,
+    isOnline,
+    isBn,
+    isLimitExhausted,
+    onMicActivityChange,
+    transcribeAndSend,
+    stopRecordingSegment,
+  ]);
+
+  // Orchestrate listening lifecycle: pause during AI reply, resume when done, stop on mute/close/background
+  useEffect(() => {
+    if (!isOpen) {
+      releaseAllMic();
+      return;
+    }
+
+    if (isMuted) {
+      releaseAllMic();
+      return;
+    }
+
+    if (isThinking || isTyping || isTranscribing) {
+      // Do NOT record while answer is being produced
+      stopRecordingSegment(true);
+      onMicActivityChange?.(false);
+      return;
+    }
+
+    void startListeningSegment();
+  }, [
+    isOpen,
+    isMuted,
+    isThinking,
+    isTyping,
+    isTranscribing,
+    releaseAllMic,
+    stopRecordingSegment,
+    startListeningSegment,
+    onMicActivityChange,
+  ]);
+
+  // Stop microphone when page goes to background or unmounts
+  useEffect(() => {
+    unmountedRef.current = false;
+    const onVisibility = () => {
+      if (document.hidden) {
+        setIsMuted(true);
+        releaseAllMic();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      unmountedRef.current = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      releaseAllMic();
+    };
+  }, [releaseAllMic]);
+
+  // Hardware/browser back button closes voice chat cleanly (only when Next.js __NA history state is active)
+  useEffect(() => {
+    if (!isOpen) return;
+    startedAtRef.current = Date.now();
+    if (typeof window === 'undefined' || !(window.history.state as { __NA?: boolean } | null)?.__NA) {
+      return;
+    }
+    let closedByBack = false;
+    const token = backNavigationStack.push({
+      subViewName: 'glory-voice-chat',
+      onBack: () => {
+        closedByBack = true;
+        releaseAllMic();
+        const dur = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+        onClose({ durationSec: dur });
+      },
+    });
+    return () => {
+      if (!closedByBack) {
+        backNavigationStack.remove(token);
+      }
+    };
+  }, [isOpen, onClose, releaseAllMic]);
+
+  if (!isOpen) return null;
+
+  const handleCloseClick = () => {
+    releaseAllMic();
+    const durationSec = Math.max(1, Math.round((Date.now() - startedAtRef.current) / 1000));
+    onClose({ durationSec });
+  };
+
+  const waveMode: GloryVoiceWaveMode = isMuted
+    ? 'muted'
+    : isTranscribing || isThinking || isTyping
+      ? 'processing'
+      : 'listening';
+
+  const micPulseScale =
+    prefersReducedMotion || isMuted || isTranscribing || isThinking || isTyping
+      ? 1
+      : 1 + Math.min(0.09, micLevel * 0.11);
+
+  const statusText = isTranscribing
+    ? isBn
+      ? 'বুঝে নিচ্ছি…'
+      : 'Processing…'
+    : isThinking || isTyping
+      ? isBn
+        ? 'ভাবছি…'
+        : 'Thinking…'
+      : isMuted
+        ? isBn
+          ? 'মিউট করা আছে'
+          : 'Muted'
+        : isBn
+          ? 'শুনছি…'
+          : 'Listening…';
+
+  return (
+    <section
+      aria-label={isBn ? 'ভয়েস চ্যাট' : 'Voice chat'}
+      className="relative w-full h-full flex flex-col overflow-visible bg-[var(--background)] text-[var(--text)]"
+      style={{
+        paddingTop:
+          'var(--glory-top-clearance, calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 10px + clamp(76px, 21.5vw, 96px) + 12px))',
+      }}
+    >
+      {/* Full-width bottom soft radial glow (35-40% screen height, behind buttons and status text) */}
+      <GloryVoiceWaveCanvas
+        analyser={analyserNode}
+        mode={waveMode}
+        isLight={isLight}
+        reducedMotion={Boolean(prefersReducedMotion)}
+      />
+
+      {/* Top-right menu button aligned with main top bar, sitting behind the shared fixed character */}
+      <header
+        className="absolute top-0 left-0 right-0 z-50 flex items-center justify-end px-4 md:px-7 pointer-events-none"
+        style={{
+          minHeight: 'calc(46px + var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px)',
+          paddingTop: 'calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 6px)',
+          paddingBottom: '4px',
+        }}
+      >
+        <div className="pointer-events-auto">
+          <GloryMenuButton
+            onClick={onOpenMenu}
+            ariaLabel={isBn ? 'মেনু' : 'Menu'}
+            ariaExpanded={false}
+          />
+        </div>
+      </header>
+
+      {/* Middle Scrollable Conversation (cleanly below fixed top-center character with top edge fade) */}
+      <div
+        className="flex-1 min-h-0 overflow-y-auto px-4 md:px-8 pt-3 pb-4 z-10"
+        style={{
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%)',
+          maskImage: 'linear-gradient(to bottom, transparent 0px, #000 14px, #000 100%)',
+        }}
+      >
+        <div className="max-w-2xl mx-auto flex flex-col gap-4">
+          {renderedConversation}
+          {thinkingIndicator}
+          {streamingIndicator}
+          <div ref={scrollEndRef} />
+        </div>
+      </div>
+
+      {/* Bottom Area: One Status Line + Centered Balanced Pair (Mic & Close) */}
+      <div
+        className="relative shrink-0 pt-5 pb-6 px-5 z-20"
+        style={{
+          paddingBottom: 'calc(24px + var(--safe-area-bottom, env(safe-area-inset-bottom, 0px)))',
+        }}
+      >
+        {/* Friendly Error or Single Status Line */}
+        <div className="relative z-10 flex flex-col items-center mb-4 gap-1.5">
+          {friendlyError && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--danger)] text-[var(--danger)] text-xs font-medium">
+              <AlertCircle size={13} />
+              <span>{friendlyError}</span>
+            </div>
+          )}
+          <span
+            className="text-[13px] font-medium select-none"
+            style={{ color: isLight ? '#223A5E' : '#DCE5F0' }}
+          >
+            {statusText}
+          </span>
+        </div>
+
+        {/* Bottom Controls: ONLY Microphone (current glass style & action) and Close (X) as centered pair */}
+        <div className="relative z-10 flex items-center justify-center gap-6">
+          <button
+            type="button"
+            onClick={() => setIsMuted((prev) => !prev)}
+            aria-label={
+              isMuted
+                ? isBn
+                  ? 'মাইক্রোফোন চালু করুন'
+                  : 'Resume listening'
+                : isBn
+                  ? 'মাইক্রোফোন বিরতি দিন'
+                  : 'Pause listening'
+            }
+            aria-pressed={!isMuted}
+            className="w-16 h-16 rounded-full inline-flex items-center justify-center cursor-pointer transition-transform duration-100"
+            style={{
+              transform: `scale(${micPulseScale.toFixed(3)})`,
+              background: isLight
+                ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(235, 243, 255, 0.52) 100%)'
+                : 'linear-gradient(180deg, rgba(30, 48, 84, 0.62) 0%, rgba(17, 24, 39, 0.50) 100%)',
+              backdropFilter: 'blur(18px) saturate(160%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(160%)',
+              border: isLight
+                ? '1px solid rgba(255, 255, 255, 0.84)'
+                : '1px solid rgba(255, 255, 255, 0.24)',
+              boxShadow: isLight
+                ? 'inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 8px 24px rgba(58, 103, 176, 0.22)'
+                : 'inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 8px 26px rgba(91, 155, 255, 0.26)',
+              color: isLight ? '#223A5E' : '#FFFFFF',
+            }}
+          >
+            {isMuted ? <MicOff size={25} /> : <Mic size={26} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCloseClick}
+            aria-label={isBn ? 'ভয়েস চ্যাট বন্ধ করুন' : 'Close voice chat'}
+            className="w-13 h-13 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] text-[var(--text)] inline-flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X size={20} />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default GloryVoiceChatScreen;

@@ -45,10 +45,12 @@ export async function GET(req: NextRequest) {
 
   const status = await getGloryQuotaStatus(subject);
 
-  // Never expose raw token counts to UI; return percentage and reset metadata only.
+  // Never expose raw prompt/reply text; return usage & limit from existing quota system.
   return NextResponse.json(
     {
       limitLeftPercent: status.limitLeftPercent,
+      used: status.used,
+      limit: status.limit,
       isExhausted: status.isExhausted,
       isUnlimited: Boolean(status.isUnlimited),
       maxPdfPages: getPdfMaxPages(subject.isGuest),

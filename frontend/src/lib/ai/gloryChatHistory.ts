@@ -140,6 +140,10 @@ export async function saveConversationLocal(params: {
   conversationId: string;
   title: string;
   titleSource?: 'fallback' | 'ai' | 'user';
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  messageCount?: number;
+  topicSummary?: string;
   createdAt?: string;
   updatedAt?: string;
 }): Promise<void> {
@@ -152,11 +156,37 @@ export async function saveConversationLocal(params: {
     guestId: params.userId ? undefined : getOrCreateGuestId(),
     title: params.title,
     titleSource: params.titleSource ?? existing?.titleSource,
+    isPinned: params.isPinned !== undefined ? params.isPinned : Boolean(existing?.isPinned),
+    pinnedAt: params.pinnedAt !== undefined ? params.pinnedAt : (existing?.pinnedAt ?? null),
+    messageCount: params.messageCount !== undefined ? params.messageCount : existing?.messageCount,
+    topicSummary: params.topicSummary !== undefined ? params.topicSummary : existing?.topicSummary,
     createdAt: existing?.createdAt || params.createdAt || now,
     updatedAt: params.updatedAt || now,
   });
   if (params.userId) {
     syncService.scheduleSync(params.userId, 1200);
+  }
+}
+
+export async function togglePinConversationLocal(
+  userId: string | null,
+  conversationId: string,
+  isPinned: boolean
+): Promise<void> {
+  const effectiveUserId = resolveOwnerId(userId);
+  const existing = await localDb.get<any>('conversations', effectiveUserId, conversationId);
+  const now = new Date().toISOString();
+  await localDb.put('conversations', {
+    ...(existing || { id: conversationId, title: 'Chat', createdAt: now }),
+    id: conversationId,
+    userId: effectiveUserId,
+    guestId: userId ? undefined : getOrCreateGuestId(),
+    isPinned,
+    pinnedAt: isPinned ? now : null,
+    updatedAt: existing?.updatedAt || now,
+  });
+  if (userId) {
+    syncService.scheduleSync(userId, 600);
   }
 }
 
@@ -216,14 +246,34 @@ export async function saveMessageLocal(params: {
 
 export async function loadConversationsLocal(
   userId: string | null
-): Promise<Array<{ id: string; title: string; titleSource?: 'fallback' | 'ai' | 'user'; updated_at: string; created_at?: string }>> {
+): Promise<Array<{
+  id: string;
+  title: string;
+  titleSource?: 'fallback' | 'ai' | 'user';
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  messageCount?: number;
+  topicSummary?: string;
+  updated_at: string;
+  created_at?: string;
+}>> {
   const effectiveUserId = resolveOwnerId(userId);
   const [convs, legacy] = await Promise.all([
     localDb.getAllForUser<any>('conversations', effectiveUserId, false).catch(() => []),
     localDb.getAllForUser<any>('ai_sessions', effectiveUserId, false).catch(() => []),
   ]);
 
-  const byId = new Map<string, { id: string; title: string; titleSource?: 'fallback' | 'ai' | 'user'; updated_at: string; created_at?: string }>();
+  const byId = new Map<string, {
+    id: string;
+    title: string;
+    titleSource?: 'fallback' | 'ai' | 'user';
+    isPinned?: boolean;
+    pinnedAt?: string | null;
+    messageCount?: number;
+    topicSummary?: string;
+    updated_at: string;
+    created_at?: string;
+  }>();
   for (const c of [...legacy, ...convs]) {
     if (!c?.id) continue;
     const prev = byId.get(String(c.id));
@@ -233,15 +283,22 @@ export async function loadConversationsLocal(
         id: String(c.id),
         title: c.title || 'New Chat',
         titleSource: c.titleSource,
+        isPinned: Boolean(c.isPinned ?? prev?.isPinned),
+        pinnedAt: c.pinnedAt ?? prev?.pinnedAt ?? null,
+        messageCount: typeof c.messageCount === 'number' ? c.messageCount : prev?.messageCount,
+        topicSummary: c.topicSummary ?? prev?.topicSummary,
         updated_at: updatedAt,
-        created_at: c.createdAt || c.created_at,
+        created_at: c.createdAt || c.created_at || prev?.created_at,
       });
     }
   }
 
-  return Array.from(byId.values()).sort(
-    (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime()
-  );
+  return Array.from(byId.values()).sort((a, b) => {
+    if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+      return a.isPinned ? -1 : 1;
+    }
+    return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+  });
 }
 
 export async function loadMessagesLocal(

@@ -1,0 +1,20 @@
+/* Border beam: three different motions, one per download button */
+@property --beam-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.beam { position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude; animation: beam-spin 4s linear infinite; }
+.beam-comet { background: conic-gradient(from var(--beam-angle), transparent 0 72%, #4A6C9B 90%, #8AAEE0 98%, transparent); }
+.beam-twin  { animation-duration: 6s; background: conic-gradient(from var(--beam-angle), transparent 0 32%, #3A67B0 48%, transparent 50% 82%, #8AAEE0 98%, transparent); }
+.beam-orbit { animation-duration: 3s; animation-direction: reverse; animation-timing-function: cubic-bezier(.6,.1,.4,.9);
+  background: conic-gradient(from var(--beam-angle), transparent 0 55%, #4A6C9B 80%, #D2E0F2 92%, transparent); }
+@keyframes beam-spin { to { --beam-angle: 360deg; } }
+
+.ripple-btn { display: inline-flex; align-items: center; justify-content: center; position: relative; overflow: hidden; cursor: pointer; isolation: isolate; }
+.ripple-content { z-index: 1; display: inline-flex; align-items: center; gap: 10px; }
+.ripple { position: absolute; border-radius: 50%; opacity: .45; transform: scale(0); animation: ripple .65s ease-out forwards; pointer-events: none; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+
+.theme-toggle { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) { .beam, .ripple { animation: none; } }

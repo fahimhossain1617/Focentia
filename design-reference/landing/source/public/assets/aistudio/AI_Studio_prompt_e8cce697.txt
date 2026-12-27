@@ -1,0 +1,5 @@
+Build the Focentia landing page with Next.js (App Router), TypeScript and Tailwind CSS.
+I attached one PDF brief, the code files (each ends in .txt) and 4 images. Read the whole PDF first and follow it exactly.
+Save every code file at the path given in section 2 of the PDF, removing only the final .txt. Copy the code completely and unchanged: do not shorten, rewrite or summarise it.
+Do not invent any text, features, numbers or reviews. If a file or image is missing or you cannot save it, tell me its name.
+Build in the order of section 12 and check section 13 before you say you are done.

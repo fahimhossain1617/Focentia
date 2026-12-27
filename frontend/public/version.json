@@ -1,30 +1,30 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.47",
-  "latestVersionCode": 10147,
-  "latestVersion": "1.1.47",
-  "version": "1.1.47",
-  "versionName": "1.1.47",
-  "versionCode": 10147,
-  "buildNumber": 10147,
+  "latestVersionName": "1.1.48",
+  "latestVersionCode": 10148,
+  "latestVersion": "1.1.48",
+  "version": "1.1.48",
+  "versionName": "1.1.48",
+  "versionCode": 10148,
+  "buildNumber": 10148,
   "minSupportedVersionCode": 10146,
   "minNativeVersion": "1.1.46",
-  "apkFileName": "Focentia-1.1.47.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.47.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.47.apk",
+  "apkFileName": "Focentia-1.1.48.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.48.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.48.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.47.apk",
-  "sha256": "fb70bbc25c2bdd81b96454f87594950df1a45ad877917b6e0399b677b6a82051",
-  "sizeBytes": 16358617,
-  "sizeMB": 15.6,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.48.apk",
+  "sha256": "8bc5f39d5e25503774fd0cea29831000611e26a87bb009efe2e825f284e95503",
+  "sizeBytes": 25821825,
+  "sizeMB": 24.63,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
-  "releaseDate": "2026-12-26",
+  "releaseDate": "2026-12-27",
   "changelog": [
-    "Glory AI upgrade (Default & Max modes, new composer, 3-min voice typing), 1-click New Chat, responsive mode slider, and smooth suggestion/orb animation"
+    "Glory AI & Figi layout fix, voice chat radial glow & 2-button controls, instant Figi poster, Notification toggle sync, and compressed /media assets"
   ],
   "releaseNotes": [
-    "Glory AI upgrade (Default & Max modes, new composer, 3-min voice typing), 1-click New Chat, responsive mode slider, and smooth suggestion/orb animation"
+    "Glory AI & Figi layout fix, voice chat radial glow & 2-button controls, instant Figi poster, Notification toggle sync, and compressed /media assets"
   ]
 }

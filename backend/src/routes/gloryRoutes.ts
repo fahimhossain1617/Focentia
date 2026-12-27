@@ -26,6 +26,8 @@ router.get('/quota', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
       limitLeftPercent: status.limitLeftPercent,
+      used: status.used,
+      limit: status.limit,
       isExhausted: status.isExhausted,
       isUnlimited: Boolean(status.isUnlimited),
       maxPdfPages: getPdfMaxPages(subject.isGuest),

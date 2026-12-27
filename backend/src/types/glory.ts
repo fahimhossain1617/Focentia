@@ -161,6 +161,7 @@ export interface GloryChatRequest {
   requestedDomains?: GloryToolDomain[];
   needsTitle?: boolean;
   pendingOffer?: string;
+  voiceChatMode?: boolean;
 }
 
 export interface GloryQuotaStatus {

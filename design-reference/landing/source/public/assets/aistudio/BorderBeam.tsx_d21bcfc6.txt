@@ -1,0 +1,6 @@
+import './effects.css';
+
+/** Put inside a `position: relative` element that has a border-radius. */
+export default function BorderBeam({ variant = 'comet' }: { variant?: 'comet' | 'twin' | 'orbit' }) {
+  return <span aria-hidden="true" className={`beam beam-${variant}`} />;
+}

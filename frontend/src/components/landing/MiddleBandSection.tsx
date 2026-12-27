@@ -155,7 +155,7 @@ export default function MiddleBandSection() {
                       />
                       <div className="relative z-10 w-[132px] sm:w-[144px] md:w-[172px] aspect-[128/156] overflow-hidden">
                         <Image
-                          src="/assets/aistudio/1003597341_1798227289184713_bd2f9917.png"
+                          src="/media/images/landing-mascot-figi.webp"
                           alt="Glory and Figi AI Tutor"
                           fill
                           sizes="(max-width: 640px) 132px, (max-width: 768px) 144px, 172px"

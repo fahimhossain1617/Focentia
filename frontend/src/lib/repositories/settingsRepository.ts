@@ -17,14 +17,28 @@ export const settingsRepository = {
     const cleanUserId = userId?.trim() || "guest";
     const localKey = db.makeLocalKey(cleanUserId, "prefs");
     const now = new Date().toISOString();
+    const existing = await db.app_preferences.get(localKey);
 
     const record: DexieAppPreferences = {
+      ...(existing || {}),
       localKey,
       userId: cleanUserId,
-      theme: prefs.theme,
-      lang: prefs.lang,
-      notifPreferences: prefs.notifPreferences,
-      calendarPreferences: prefs.calendarPreferences,
+      theme: prefs.theme !== undefined ? prefs.theme : existing?.theme,
+      lang: prefs.lang !== undefined ? prefs.lang : existing?.lang,
+      notifPreferences:
+        prefs.notifPreferences !== undefined ? prefs.notifPreferences : existing?.notifPreferences,
+      calendarPreferences:
+        prefs.calendarPreferences !== undefined
+          ? prefs.calendarPreferences
+          : existing?.calendarPreferences,
+      assistantCharacter:
+        prefs.assistantCharacter !== undefined
+          ? prefs.assistantCharacter
+          : existing?.assistantCharacter,
+      assistantEnabled:
+        prefs.assistantEnabled !== undefined
+          ? prefs.assistantEnabled
+          : existing?.assistantEnabled,
       updatedAt: now,
     };
 

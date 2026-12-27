@@ -1,0 +1,6 @@
+{
+  "name": "Focentia: plan, focus and study",
+  "description": "Plan your tasks, focus without distractions and keep your notes in one calm place.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

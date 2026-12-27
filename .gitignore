@@ -63,3 +63,8 @@ keystore-credentials.txt
 *service-account*.json
 
 .env*
+
+# Raw media backups, scratch artifacts & large design archives
+figi_AI/
+scratch/
+design-reference/landing/focentia-landing.zip

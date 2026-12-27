@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.47",
-  "versionCode": 10147,
+  "versionName": "1.1.48",
+  "versionCode": 10148,
   "minNativeVersion": "1.1.46",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Glory AI upgrade (Default & Max modes, new composer, 3-min voice typing), 1-click New Chat, responsive mode slider, and smooth suggestion/orb animation"
+    "Glory AI & Figi layout fix, voice chat radial glow & 2-button controls, instant Figi poster, Notification toggle sync, and compressed /media assets"
   ]
 }

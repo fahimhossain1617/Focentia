@@ -69,6 +69,10 @@ export interface DexieConversation extends DexieBaseRecord {
   guestId?: string;
   title: string;
   titleSource?: "fallback" | "ai" | "user";
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  messageCount?: number;
+  topicSummary?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,6 +105,8 @@ export interface DexieAppPreferences {
   notifPreferences?: any;
   calendarPreferences?: any;
   blockerConfig?: unknown;
+  assistantCharacter?: "glory" | "figi";
+  assistantEnabled?: boolean;
   updatedAt: string;
 }
 

@@ -65,6 +65,7 @@ import { syncService } from "../../services/syncService";
 import FocusForgeDatePicker from "../ui/FocusForgeDatePicker";
 import FocusForgeSelect from "../ui/FocusForgeSelect";
 import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
+import Toggle from "../ui/Toggle";
 import NotchSettingsPage from "../../features/notch/NotchSettingsPage";
 import SocialTimeSettingsPage from "../../features/social-time/SocialTimeSettingsPage";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
@@ -107,42 +108,6 @@ export type SettingsSubItem =
   | "privacy-policy" 
   | "terms-of-service" 
   | "delete-account";
-
-// Reusable Accessible Toggle Switch
-function Toggle({
-  checked,
-  onChange,
-  disabled = false,
-  ariaLabel
-}: {
-  checked: boolean;
-  onChange: (c: boolean) => void;
-  disabled?: boolean;
-  ariaLabel?: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel}
-      disabled={disabled}
-      onClick={() => !disabled && onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 transition-all duration-200 ease-in-out focus:outline-none ${
-        checked
-          ? "bg-[var(--primary)] border-[var(--primary)]"
-          : "bg-[var(--border)] border-[var(--border)]"
-      } ${disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
-    >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-[var(--on-primary)] shadow-md ring-0 transition-transform duration-200 ease-in-out ${
-          checked ? "translate-x-5" : "translate-x-0"
-        }`}
-      />
-    </button>
-  );
-}
 
 export default function SettingsPage() {
   const router = useRouter();

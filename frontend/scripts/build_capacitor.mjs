@@ -12,7 +12,8 @@ const downloadsDir = path.join(frontendDir, 'public', 'downloads');
 const downloadsStashDir = path.join(frontendDir, '.capacitor-downloads-stash');
 const landingAssetsStashDir = path.join(frontendDir, '.capacitor-landing-assets-stash');
 const landingAssetRelPaths = [
-  path.join('public', 'assets', 'aistudio'),
+  path.join('public', 'media', 'images', 'landing-mascot-figi.webp'),
+  path.join('public', 'media', 'images', 'landing-mascot-glory.webp'),
   path.join('public', 'logo-navy.png'),
   path.join('public', 'logo-white.png'),
 ];

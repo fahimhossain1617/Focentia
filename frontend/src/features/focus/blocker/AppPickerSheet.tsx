@@ -360,7 +360,7 @@ export function AppPickerSheet({
       {!loading && error && (
         <div className="py-10 flex flex-col items-center text-center gap-3">
           <img
-            src="/assets/orb_sad.webp"
+            src="/media/images/orb_sad.webp"
             alt="Glory"
             className="w-16 h-16 object-contain opacity-85"
           />
@@ -380,7 +380,7 @@ export function AppPickerSheet({
       {!loading && !error && apps.length === 0 && (
         <div className="py-10 flex flex-col items-center text-center gap-3">
           <img
-            src="/assets/orb_sad.webp"
+            src="/media/images/orb_sad.webp"
             alt="Glory"
             className="w-16 h-16 object-contain opacity-85"
           />

@@ -104,6 +104,9 @@ app.get('/health', (req, res) => {
 
 // Error handling middleware
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err && (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && (err as { status?: number }).status === 400))) {
+    return res.status(400).json({ error: 'Invalid JSON request body.' });
+  }
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal Server Error' });
 });

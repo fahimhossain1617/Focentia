@@ -312,7 +312,7 @@ export default function GloryMarkdown({
     return normalizeLatexDelimiters(cleaned);
   }, [content, isStreaming]);
 
-  const effectiveAnimate = initialAnimateRef.current && animateReveal;
+  const effectiveAnimate = initialAnimateRef.current && animateReveal && !isStreaming;
 
   const wordEndOffsets = useMemo(
     () => (effectiveAnimate ? computeWordEndOffsets(safeText) : []),
@@ -324,7 +324,7 @@ export default function GloryMarkdown({
     isStreaming,
   });
 
-  const revealActive = effectiveAnimate && !reducedMotion && (isStreaming || isRevealing);
+  const revealActive = effectiveAnimate && !reducedMotion && isRevealing;
   const showCaret = isStreaming || (effectiveAnimate && !reducedMotion && isRevealing);
 
   const contextValue = useMemo<GloryRevealContextValue>(

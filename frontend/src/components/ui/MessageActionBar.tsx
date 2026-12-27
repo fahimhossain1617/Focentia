@@ -54,7 +54,17 @@ export default function MessageActionBar({
   });
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 2, marginTop: 4 }}>
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        rowGap: 4,
+        columnGap: 2,
+        marginTop: 4,
+        maxWidth: '100%',
+      }}
+    >
       <button
         type="button"
         onClick={() => void handleCopyClick()}
@@ -93,7 +103,15 @@ export default function MessageActionBar({
         <ThumbsDown size={14} fill={vote === 'down' ? 'currentColor' : 'none'} />
       </button>
       {showLimitLeft && (
-        <span style={{ marginLeft: 8, fontSize: 10.5, color: 'var(--text-muted)', opacity: 0.85 }}>
+        <span
+          style={{
+            marginLeft: 6,
+            fontSize: 10.5,
+            color: 'var(--text-muted)',
+            opacity: 0.85,
+            whiteSpace: 'nowrap',
+          }}
+        >
           {label}
         </span>
       )}

@@ -39,6 +39,8 @@ import {
   Bell,
   Shield,
   Layers,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
@@ -108,6 +110,26 @@ import { dedupePlannerTaskItems } from "@/lib/ai/plannerDedupe";
 import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
+import { FigiPlayer } from "./FigiPlayer";
+import { useFigiController } from "./useFigiController";
+import { GloryMenuButton, GloryMenuPanel } from "./GloryMenuPanel";
+import { GloryVoiceChatScreen } from "./GloryVoiceChatScreen";
+import { GloryGreeting } from "./GloryGreeting";
+import { settingsRepository } from "@/lib/repositories/settingsRepository";
+import { localDb } from "@/services/localDbService";
+import { syncService } from "@/services/syncService";
+import notificationService from "@/services/notificationService";
+import { subscribeUserToPush } from "@/utils/pushSubscription";
+
+type AssistantCharacter = "glory" | "figi";
+
+function getAssistantPrefKey(ownerId: string): string {
+  return `focentia_ai_assistant_${ownerId}`;
+}
+
+function getAssistantEnabledPrefKey(ownerId: string): string {
+  return `focentia_ai_assistant_enabled_${ownerId}`;
+}
 
 export function AIAgentPage() {
   const { 
@@ -171,6 +193,87 @@ export function AIAgentPage() {
   const ownerId = useMemo(() => resolveOwnerId(user?.id), [user?.id]);
   const activeOwnerRef = useRef<string>(ownerId);
   activeOwnerRef.current = ownerId;
+
+  const [assistantCharacter, setAssistantCharacter] = useState<AssistantCharacter>("glory");
+  const [assistantEnabled, setAssistantEnabled] = useState<boolean>(true);
+  const assistantSelectionSeqRef = useRef(0);
+  useEffect(() => {
+    let active = true;
+    const seq = ++assistantSelectionSeqRef.current;
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(getAssistantPrefKey(ownerId));
+        setAssistantCharacter(saved === "figi" ? "figi" : "glory");
+        const savedEnabled = localStorage.getItem(getAssistantEnabledPrefKey(ownerId));
+        setAssistantEnabled(savedEnabled === "false" ? false : true);
+      } catch {
+        setAssistantCharacter("glory");
+        setAssistantEnabled(true);
+      }
+    }
+    void settingsRepository
+      .getPreferences(ownerId)
+      .then((prefs) => {
+        if (!active || assistantSelectionSeqRef.current !== seq || !prefs) return;
+        if (prefs.assistantCharacter === "figi" || prefs.assistantCharacter === "glory") {
+          setAssistantCharacter(prefs.assistantCharacter);
+          try {
+            localStorage.setItem(getAssistantPrefKey(ownerId), prefs.assistantCharacter);
+          } catch {}
+        }
+        if (typeof prefs.assistantEnabled === "boolean") {
+          setAssistantEnabled(prefs.assistantEnabled);
+          try {
+            localStorage.setItem(
+              getAssistantEnabledPrefKey(ownerId),
+              prefs.assistantEnabled ? "true" : "false"
+            );
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ownerId]);
+
+  const [avatarSizePx, setAvatarSizePx] = useState<number>(() => {
+    if (typeof window === "undefined") return 96;
+    return Math.round(Math.min(96, Math.max(76, window.innerWidth * 0.215)));
+  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncAvatarSize = () => {
+      setAvatarSizePx(Math.round(Math.min(96, Math.max(76, window.innerWidth * 0.215))));
+    };
+    syncAvatarSize();
+    window.addEventListener("resize", syncAvatarSize);
+    return () => window.removeEventListener("resize", syncAvatarSize);
+  }, []);
+
+  const [figiSentNonce, setFigiSentNonce] = useState(0);
+  const [figiSuccessNonce, setFigiSuccessNonce] = useState(0);
+  const [figiErrorNonce, setFigiErrorNonce] = useState(0);
+  const figiAwaitingReplyRef = useRef(false);
+
+  const [voiceChatOpen, setVoiceChatOpen] = useState(false);
+  const [voiceChatMicActive, setVoiceChatMicActive] = useState(false);
+  const [voiceEndedBanner, setVoiceEndedBanner] = useState<{
+    durationSec: number;
+    vote: "up" | "down" | null;
+  } | null>(null);
+  const voiceBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!voiceEndedBanner) return;
+    if (voiceBannerTimerRef.current) clearTimeout(voiceBannerTimerRef.current);
+    voiceBannerTimerRef.current = setTimeout(() => {
+      setVoiceEndedBanner(null);
+    }, 5000);
+    return () => {
+      if (voiceBannerTimerRef.current) clearTimeout(voiceBannerTimerRef.current);
+    };
+  }, [voiceEndedBanner]);
 
   // Glory-only whole-utterance Gemini voice (NO live typing, NO pause-splitting, dot-wave at bottom edge)
   const {
@@ -293,12 +396,9 @@ export function AIAgentPage() {
     };
   }, [plusMenuOpen, updatePlusPopoverPosition]);
 
-  // Close dropdowns when clicking outside
+  // Close + menu / inline link row when clicking outside (GloryMenuPanel handles its own backdrop)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
       const target = e.target as Node;
       const inBtn = plusBtnRef.current?.contains(target);
       const inPopover = plusPopoverRef.current?.contains(target);
@@ -308,7 +408,6 @@ export function AIAgentPage() {
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setMenuOpen(false);
         setPlusMenuOpen(false);
         setAllSuggestionsOpen(false);
         setActiveLinkKind(null);
@@ -521,6 +620,106 @@ export function AIAgentPage() {
     ]
   );
 
+  const [notifSystemDenied, setNotifSystemDenied] = useState(false);
+
+  // Sync true system notification permission state (on mount, restart, and menu open)
+  useEffect(() => {
+    let active = true;
+    const syncNotifPermission = async () => {
+      try {
+        if (Capacitor.isNativePlatform()) {
+          const { LocalNotifications } = await import("@capacitor/local-notifications");
+          const perm = await LocalNotifications.checkPermissions();
+          if (active) setNotifSystemDenied(perm.display === "denied");
+          return;
+        }
+        if (notificationService.isSupported()) {
+          if (active) setNotifSystemDenied(notificationService.getPermission() === "denied");
+        } else if (active) {
+          setNotifSystemDenied(false);
+        }
+      } catch {
+        if (active) setNotifSystemDenied(false);
+      }
+    };
+    void syncNotifPermission();
+    const onVisibility = () => {
+      if (!document.hidden) void syncNotifPermission();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [menuOpen]);
+
+  const effectiveNotificationsEnabled =
+    !notifSystemDenied && (state.notifPreferences?.enabled ?? true);
+
+  const handleToggleNotificationsFromMenu = useCallback(
+    async (nextEnabled: boolean) => {
+      if (nextEnabled) {
+        let denied = false;
+        try {
+          if (Capacitor.isNativePlatform()) {
+            const { LocalNotifications } = await import("@capacitor/local-notifications");
+            const res = await LocalNotifications.requestPermissions();
+            denied = res.display !== "granted";
+          } else if (notificationService.isSupported()) {
+            const perm = await notificationService.requestPermission();
+            denied = perm === "denied";
+          }
+        } catch {
+          denied = notificationService.isSupported() && notificationService.getPermission() === "denied";
+        }
+
+        if (denied) {
+          setNotifSystemDenied(true);
+          updateState({
+            notifPreferences: {
+              ...state.notifPreferences,
+              enabled: false,
+            },
+          });
+          showToast(
+            isSystemBn
+              ? "ডিভাইস বা ব্রাউজারে নোটিফিকেশন পারমিশন বন্ধ আছে। চালু করতে অ্যাপ/সাইট সেটিংস থেকে অনুমতি দিন।"
+              : "Notifications are blocked in your device or browser settings. Allow permission there to turn them on.",
+            "error"
+          );
+          return;
+        }
+
+        setNotifSystemDenied(false);
+        if (user?.id) {
+          subscribeUserToPush(user.id).catch(() => {});
+        }
+        updateState({
+          notifPreferences: {
+            ...state.notifPreferences,
+            enabled: true,
+          },
+        });
+        showToast(
+          isSystemBn ? "নোটিফিকেশন চালু হয়েছে" : "Notifications enabled",
+          "success"
+        );
+      } else {
+        updateState({
+          notifPreferences: {
+            ...state.notifPreferences,
+            enabled: false,
+          },
+        });
+        showToast(
+          isSystemBn ? "নোটিফিকেশন বন্ধ করা হয়েছে" : "Notifications disabled",
+          "info"
+        );
+      }
+    },
+    [state.notifPreferences, updateState, showToast, isSystemBn, user?.id]
+  );
+
   const {
     messages,
     sessions,
@@ -545,6 +744,7 @@ export function AIAgentPage() {
     setMessages,
     createNewSession,
     selectSession,
+    togglePinSession,
     removeSession,
     clearAllSessions,
     guestLimitExceeded,
@@ -567,40 +767,65 @@ export function AIAgentPage() {
     [state, isSystemBn]
   );
 
-  // Cleanly extract user's display name without awkward fallbacks like "there"
+  // Cleanly extract user's first name without awkward fallbacks
   const rawName = user?.displayName || user?.fullName || "";
-  const cleanName = rawName.trim().split(" ")[0] || "";
+  const cleanName = rawName.trim().split(/\s+/)[0] || "";
 
-  // Time-of-day driven greeting strictly based on the user's current clock time
-  const greetingText = useMemo(() => {
+  // Short one-line time-of-day greetings (<= ~30 chars) with name-drop fallback
+  const { greetingText, greetingFallbackText } = useMemo(() => {
     const hour = new Date().getHours();
-    const nameSuffix = cleanName ? `, ${cleanName}` : "";
+    const hasShortName = Boolean(cleanName && cleanName.length <= 12);
 
     if (hour >= 5 && hour < 12) {
-      // 05:00 - 11:59 (Morning / সকাল)
       return isSystemBn
-        ? `শুভ সকাল${nameSuffix}। আজকের দিনটি সুন্দর করতে কী নিয়ে কাজ শুরু করতে চাও?`
-        : `Good morning${nameSuffix}. What shall we focus on today?`;
+        ? {
+            greetingText: hasShortName ? `সুপ্রভাত ${cleanName}, শুরু করি?` : "সুপ্রভাত, শুরু করি?",
+            greetingFallbackText: "সুপ্রভাত, শুরু করি?",
+          }
+        : {
+            greetingText: hasShortName ? `Good morning, ${cleanName}!` : "Good morning, ready to start?",
+            greetingFallbackText: "Good morning, ready to start?",
+          };
     } else if (hour >= 12 && hour < 15) {
-      // 12:00 - 14:59 (Noon / দুপুর)
       return isSystemBn
-        ? `শুভ দুপুর${nameSuffix}। দুপুরের কাজের গতি ধরে রাখো, আমি পাশে আছি।`
-        : `Good noon${nameSuffix}. Keep your momentum strong and focus sharp.`;
+        ? {
+            greetingText: hasShortName ? `শুভ দুপুর ${cleanName}, শুরু করি?` : "শুভ দুপুর, শুরু করি?",
+            greetingFallbackText: "শুভ দুপুর, শুরু করি?",
+          }
+        : {
+            greetingText: hasShortName ? `Noon ${cleanName}, what's next?` : "Good noon, ready to focus?",
+            greetingFallbackText: "Good noon, ready to focus?",
+          };
     } else if (hour >= 15 && hour < 18) {
-      // 15:00 - 17:59 (Afternoon / বিকাল)
       return isSystemBn
-        ? `শুভ বিকাল${nameSuffix}। আজকের গুরুত্বপূর্ণ কাজগুলো গুছিয়ে শেষ করার চমৎকার সময়!`
-        : `Good afternoon${nameSuffix}. Time to wrap up today's top priorities.`;
+        ? {
+            greetingText: hasShortName ? `${cleanName}, এখন কী পড়বে?` : "এখন কী পড়বে?",
+            greetingFallbackText: "এখন কী পড়বে?",
+          }
+        : {
+            greetingText: hasShortName ? `Afternoon ${cleanName}, what's next?` : "Afternoon, what's next?",
+            greetingFallbackText: "Afternoon, what's next?",
+          };
     } else if (hour >= 18 && hour < 21) {
-      // 18:00 - 20:59 (Evening / সন্ধ্যা)
       return isSystemBn
-        ? `শুভ সন্ধ্যা${nameSuffix}। আজকের কাজগুলো গুছিয়ে নাও আর আগামীকালের প্রস্তুতি নাও।`
-        : `Good evening${nameSuffix}. Time to review today's achievements and organize ahead.`;
+        ? {
+            greetingText: hasShortName ? `${cleanName}, দিনটা কেমন গেল?` : "দিনটা কেমন গেল?",
+            greetingFallbackText: "দিনটা কেমন গেল?",
+          }
+        : {
+            greetingText: hasShortName ? `Evening ${cleanName}, how'd it go?` : "Good evening, how did it go?",
+            greetingFallbackText: "Good evening, how did it go?",
+          };
     } else {
-      // 21:00 - 04:59 (Night & Late Night / রাত ও গভীর রাত)
       return isSystemBn
-        ? `হে নাইট আউল${nameSuffix}। গভীর রাতের পড়াশোনা বা কাজে কোনো সাহায্য লাগবে?`
-        : `Hey night owl${nameSuffix}. Working late or planning for tomorrow?`;
+        ? {
+            greetingText: hasShortName ? `রাত জাগছ ${cleanName}, কী করছ?` : "রাত জাগছ? কী করছ?",
+            greetingFallbackText: "রাত জাগছ? কী করছ?",
+          }
+        : {
+            greetingText: hasShortName ? `Hey ${cleanName}, still up?` : "Hey night owl, still up?",
+            greetingFallbackText: "Hey night owl, still up?",
+          };
     }
   }, [isSystemBn, cleanName]);
 
@@ -742,6 +967,36 @@ export function AIAgentPage() {
     messagesCount: messages.length,
     isOnline
   });
+
+  const figiController = useFigiController({
+    enabled: assistantEnabled && assistantCharacter === "figi",
+    mode: voiceChatOpen ? "voice" : "chat",
+    isThinking,
+    isTyping,
+    hasError: Boolean(error || hasFailedMessage),
+    userIsTyping: input.trim().length > 0,
+    isVoiceMicActive: voiceChatMicActive,
+    lastMessageSentNonce: figiSentNonce,
+    lastReplySuccessNonce: figiSuccessNonce,
+    lastErrorOrCancelNonce: figiErrorNonce,
+  });
+
+  // Track reply completion for Figi without touching Glory's existing logic
+  const prevBusyForFigiRef = useRef(false);
+  useEffect(() => {
+    const busyNow = isThinking || isTyping;
+    if (prevBusyForFigiRef.current && !busyNow) {
+      if (figiAwaitingReplyRef.current) {
+        figiAwaitingReplyRef.current = false;
+        if (error || hasFailedMessage) {
+          setFigiErrorNonce((n) => n + 1);
+        } else {
+          setFigiSuccessNonce((n) => n + 1);
+        }
+      }
+    }
+    prevBusyForFigiRef.current = busyNow;
+  }, [isThinking, isTyping, error, hasFailedMessage]);
 
   const handleNewChat = useCallback(() => {
     createNewSession();
@@ -1571,6 +1826,9 @@ export function AIAgentPage() {
           ? "সংযুক্ত ফাইলটি বিশ্লেষণ করে সংক্ষেপে বুঝিয়ে দাও।"
           : "Please analyze and summarize the attached file.");
 
+      figiAwaitingReplyRef.current = true;
+      setFigiSentNonce((n) => n + 1);
+
       const aiMsg = await send(effectiveText, "auto", chosenMode, readyPayloads, {
         mode: chosenMode,
         youtubeUrl: youtubeAtt?.url || youtubeAtt?.payload?.youtubeUrl,
@@ -1750,15 +2008,15 @@ export function AIAgentPage() {
   }, []);
 
   const handleToggleVoiceCall = useCallback(async () => {
-    if (voiceCallRef.current && voiceCallState !== "idle" && voiceCallState !== "ended") {
-      await voiceCallRef.current.end("user_ended");
+    if (voiceChatOpen) {
+      setVoiceChatOpen(false);
       return;
     }
     if (!isOnline) {
       showToast(
         isSystemBn
-          ? "তুমি এখন অফলাইনে আছো। ভয়েস কল করতে ইন্টারনেট সংযোগ প্রয়োজন।"
-          : "You are currently offline. Voice call requires an internet connection.",
+          ? "তুমি এখন অফলাইনে আছো। ভয়েস চ্যাট করতে ইন্টারনেট সংযোগ প্রয়োজন।"
+          : "You are currently offline. Voice chat requires an internet connection.",
         "info"
       );
       return;
@@ -1770,48 +2028,21 @@ export function AIAgentPage() {
       );
       return;
     }
-
-    const session = new GloryVoiceCallSession(isSystemBn ? "bn" : "en", {
-      onStateChange: (st, detail) => {
-        setVoiceCallState(st);
-        if (st === "connecting") setOrbState("thinking");
-        else if (st === "listening") setOrbState("listening");
-        else if (st === "speaking") setOrbState("composing");
-        else if (st === "muted") setOrbState("attentive");
-        else if (st === "error") {
-          setOrbState("error");
-          if (detail) showToast(detail, "info");
-        } else {
-          setOrbState("idle");
-        }
-      },
-      onEnded: (reason) => {
-        voiceCallRef.current = null;
-        setVoiceCallMuted(false);
-        setVoiceCallState("idle");
-        setOrbState("idle");
-        if (reason === "silence_timeout") {
-          showToast(
-            isSystemBn ? "৬০ সেকেন্ড নীরবতার কারণে কথা শেষ হয়েছে।" : "Talk with Glory ended after 60s of silence.",
-            "info"
-          );
-        } else if (reason === "backgrounded") {
-          showToast(
-            isSystemBn ? "অ্যাপ ব্যাকগ্রাউন্ডে যাওয়ায় কথা শেষ হয়েছে।" : "Talk with Glory ended because the app moved to background.",
-            "info"
-          );
-        } else if (reason === "max_duration") {
-          showToast(
-            isSystemBn ? "আজকের ভয়েস ব্যবহারের সীমা শেষ হয়েছে।" : "Today's voice limit has been reached.",
-            "info"
-          );
-        }
-      },
-    });
-    voiceCallRef.current = session;
-    setVoiceCallMuted(false);
-    await session.start();
-  }, [voiceCallState, isOnline, isLimitExhausted, guestLimitExceeded, isSystemBn, showToast, setOrbState]);
+    if (isVoiceListening) {
+      cancelVoiceListening();
+    }
+    setVoiceEndedBanner(null);
+    setVoiceChatOpen(true);
+  }, [
+    voiceChatOpen,
+    isOnline,
+    isLimitExhausted,
+    guestLimitExceeded,
+    isSystemBn,
+    showToast,
+    isVoiceListening,
+    cancelVoiceListening,
+  ]);
 
   const handleCopyMessage = useCallback(async (rawText: string): Promise<boolean> => {
     const cleanText = formatMessageForCopy(rawText);
@@ -2164,6 +2395,12 @@ export function AIAgentPage() {
                 </div>
               )}
 
+              {(message.payload as any)?.fromVoiceChat && (
+                <div className="inline-flex items-center gap-1 text-[11px] text-[var(--secondary-ink)] mb-1">
+                  <AudioLines size={13} aria-hidden="true" />
+                </div>
+              )}
+
               <GloryMarkdown
                 content={typeof message.content === "string" ? message.content : ""}
                 animateReveal={Boolean(newlyDeliveredIds[message.id])}
@@ -2336,7 +2573,7 @@ export function AIAgentPage() {
                   onCopy={() => handleCopyMessage(message.content || "")}
                   onRetry={() => handleRetryMessage(idx)}
                   limitLeftPercent={limitLeftPercent}
-                  showLimitLeft={isGuest}
+                  showLimitLeft={isGuest || Boolean(tokenStatus && tokenStatus.total > 0)}
                   lang={isSystemBn ? "bn" : "en"}
                 />
                 {idx === messages.length - 1 && lastUndo && (
@@ -2363,6 +2600,8 @@ export function AIAgentPage() {
   }, [
     messages,
     isSystemBn,
+    isGuest,
+    tokenStatus,
     user?.id,
     votes,
     limitLeftPercent,
@@ -2384,12 +2623,141 @@ export function AIAgentPage() {
     setPreviewAttachment,
   ]);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (voiceChatOpen) {
+      document.documentElement.setAttribute("data-ff-voice-chat", "true");
+    } else {
+      document.documentElement.removeAttribute("data-ff-voice-chat");
+    }
+    return () => {
+      document.documentElement.removeAttribute("data-ff-voice-chat");
+    };
+  }, [voiceChatOpen]);
+
   return (
     <section
       className={styles.agentShell}
+      data-assistant-enabled={assistantEnabled ? "true" : "false"}
       aria-label="Glory AI"
     >
-      {/* FULL-WIDTH TOP BAR: Left Glory AI brand, Right New Chat & 3-dots */}
+      {/* Shared Fixed Top-Center Character Layer (front layer over navbar/time pill, never clipped, never moves) */}
+      {assistantEnabled && (
+        <div className={styles.fixedCharacterAnchor}>
+          {assistantCharacter === "figi" ? (
+            <FigiPlayer
+              clipId={figiController.clipId}
+              nextClipId={figiController.nextClipId}
+              transitionNonce={figiController.transitionNonce}
+              urgent={figiController.urgent}
+              ignoreCursor={figiController.ignoreCursor}
+              sizePx={avatarSizePx}
+              onClipNearEnd={figiController.onClipNearEnd}
+              onClipError={figiController.onClipError}
+              onCursorActiveChange={figiController.onCursorActiveChange}
+              onCursorPreempted={figiController.onCursorPreempted}
+            />
+          ) : (
+            <div className={styles.fixedCharacterInteractive}>
+              <AIOrbFace
+                mood={mood}
+                orbState={orbState}
+                thoughtText={null}
+                hideSpeechBubble={true}
+                speechSide="top"
+                isThinking={isThinking}
+                isTypingStream={isTyping}
+                isGiggling={isGiggling}
+                isEnjoying={isEnjoying}
+                isLight={isLight}
+                language={language}
+                sizePx={avatarSizePx}
+                onTap={triggerGiggle}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {voiceChatOpen ? (
+        <GloryVoiceChatScreen
+          isOpen={voiceChatOpen}
+          onClose={({ durationSec }) => {
+            setVoiceChatOpen(false);
+            setVoiceChatMicActive(false);
+            setVoiceEndedBanner({ durationSec, vote: null });
+          }}
+          onOpenMenu={() => setMenuOpen(true)}
+          assistantEnabled={assistantEnabled}
+          assistantCharacter={assistantCharacter}
+          figiController={figiController}
+          gloryOrbProps={{
+            mood,
+            orbState,
+            thoughtText: isThinking ? (agentThoughtText || thoughtText) : null,
+            isThinking,
+            isGiggling,
+            isEnjoying,
+            isLight,
+            language,
+            onTap: triggerGiggle,
+          }}
+          isThinking={isThinking}
+          isTyping={isTyping}
+          isOnline={isOnline}
+          isLimitExhausted={isLimitExhausted}
+          onMicActivityChange={setVoiceChatMicActive}
+          onOpenPlus={() => imageInputRef.current?.click()}
+          onSendTranscript={async (transcriptText) => {
+            figiAwaitingReplyRef.current = true;
+            setFigiSentNonce((n) => n + 1);
+            await send(transcriptText, "auto", "default", undefined, {
+              mode: "default",
+              voiceChatMode: true,
+              appContext: {
+                state,
+                isNativeAndroid: Capacitor.isNativePlatform(),
+              },
+            });
+          }}
+          renderedConversation={renderedConversation}
+          thinkingIndicator={
+            isThinking && !streamingText ? (
+              <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                <AIMessage from="assistant" bubble={false}>
+                  <ThoughtLine
+                    label={isSystemBn ? "ভাবছি…" : "Thinking…"}
+                    doneLabel={isSystemBn ? "ভেবেছি" : "Thought for"}
+                    steps={[]}
+                    kind="thinking"
+                    working={true}
+                  />
+                </AIMessage>
+              </div>
+            ) : null
+          }
+          streamingIndicator={
+            isTyping && streamingText ? (
+              <div className={`${styles.messageRow} ${styles.messageRowAssistant}`}>
+                <AIMessage from="assistant" bubble={false}>
+                  <div className="w-full max-w-[min(620px,100%)] text-left">
+                    <GloryMarkdown
+                      content={streamingText}
+                      isStreaming
+                      animateReveal
+                      lang={isSystemBn ? "bn" : "en"}
+                    />
+                  </div>
+                </AIMessage>
+              </div>
+            ) : null
+          }
+          isLight={isLight}
+          isBn={isSystemBn}
+        />
+      ) : (
+      <>
+      {/* FULL-WIDTH TOP BAR: Left Glory AI brand, Right New Chat & Menu */}
       <header className={styles.topBar}>
         <div className={styles.topBarLeft}>
           <span className={styles.brandTitle}>{isSystemBn ? "গ্লোরি এআই" : "Glory AI"}</span>
@@ -2416,175 +2784,30 @@ export function AIAgentPage() {
             <SquarePen size={19} strokeWidth={1.8} />
           </button>
 
-          {/* 3-Dot Button */}
-          <button
-            type="button"
-            className={`ff-glass-icon-btn w-9 h-9 ${menuOpen ? "bg-[var(--surface-muted)]" : ""}`}
+          {/* New Round Menu Button (two short horizontal lines, replaces old 3-dot button) */}
+          <GloryMenuButton
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="Chat history"
-            aria-haspopup="true"
-            aria-expanded={menuOpen}
-            title={isSystemBn ? "চ্যাট হিস্ট্রি" : "Chat History"}
-          >
-            <MoreVertical size={18} strokeWidth={1.9} />
-          </button>
-
-          {/* 3-DOT DROPDOWN POPOVER (Opens directly under the 3-dot button) */}
-          {menuOpen && (
-            <div className={styles.menuDropdown} role="dialog" aria-label="Chats menu">
-              <div className={styles.menuDropdownHeader}>
-                <h3 className={styles.menuDropdownTitle}>
-                  {isSystemBn ? "পূর্ববর্তী আলাপ" : "Chats"}
-                </h3>
-                {sessions.length > 0 && (
-                  <div className={styles.menuDropdownHeaderActions}>
-                    <button
-                      type="button"
-                      className={styles.clearAllBtn}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setDeleteConfirm({ type: "all" });
-                      }}
-                    >
-                      <Trash2 size={11} />
-                      <span>{isSystemBn ? "সব মুছুন" : "Clear"}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              <div className={styles.menuDropdownBody}>
-                {/* New chat primary button inside menu */}
-                <button
-                  type="button"
-                  className={styles.newChatMenuBtn}
-                  onClick={handleNewChat}
-                >
-                  <span>{isSystemBn ? "নতুন চ্যাট" : "New chat"}</span>
-                </button>
-
-                {/* List of chat sessions */}
-                {sessions.length === 0 ? (
-                  <div className={styles.menuDropdownEmpty}>
-                    <p className={styles.menuDropdownEmptyBold}>
-                      {isSystemBn ? "কোনো চ্যাট হিস্ট্রি নেই" : "No chats yet"}
-                    </p>
-                    <p className={styles.menuDropdownEmptyMuted}>
-                      {isSystemBn ? "তোমার নতুন আলাপ এখানে সংরক্ষিত হবে" : "Conversations you start will appear here"}
-                    </p>
-                  </div>
-                ) : (
-                  sessions.map((s) => (
-                    <div
-                      key={s.id}
-                      className={`${styles.sessionItemRow} ${s.id === activeSessionId ? styles.sessionItemRowActive : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className={styles.sessionItemTitle}
-                        onClick={() => {
-                          selectSession(s.id);
-                          setMenuOpen(false);
-                        }}
-                      >
-                        {s.title || (isSystemBn ? "নতুন আলাপ" : "New Chat")}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.sessionItemDelete}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setMenuOpen(false);
-                          setDeleteConfirm({
-                            type: "single",
-                            id: s.id,
-                            title: s.title || (isSystemBn ? "নতুন আলাপ" : "New Chat"),
-                          });
-                        }}
-                        title="Delete chat"
-                        aria-label="Delete chat"
-                      >
-                        <Trash2 size={12} strokeWidth={1.7} />
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
+            ariaLabel={isSystemBn ? "মেনু ও চ্যাট হিস্ট্রি" : "Menu and chat history"}
+            ariaExpanded={menuOpen}
+          />
         </div>
       </header>
 
       {/* CENTERED LAYOUT CONTAINER */}
       <LayoutGroup id="glory-stage">
       <div className={styles.layoutContainer}>
-        {/* Pinned Upper-Middle Orb when composer/chat has content (glides smoothly 420ms cubic-bezier(0.22, 1, 0.36, 1)) */}
-        {hasContent && (
-          <motion.div
-            key="glory-orb-pinned"
-            layoutId={prefersReducedMotion ? undefined : "glory-orb-shell"}
-            layout={prefersReducedMotion ? false : "position"}
-            initial={prefersReducedMotion ? { opacity: 0 } : false}
-            animate={{ opacity: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : undefined}
-            transition={
-              prefersReducedMotion
-                ? { duration: 0.15, ease: "linear" }
-                : { layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.15 } }
-            }
-            className={styles.orbPinnedHeader}
-          >
-            <AIOrbFace
-              mood={mood}
-              orbState={orbState}
-              thoughtText={isThinking ? (agentThoughtText || thoughtText) : null}
-              speechSide="left"
-              isThinking={isThinking}
-              isTypingStream={isTyping}
-              isGiggling={isGiggling}
-              isEnjoying={isEnjoying}
-              isLight={isLight}
-              language={language}
-              sizePx={48}
-              onTap={triggerGiggle}
-            />
-          </motion.div>
-        )}
-
-        {/* MAIN CONTENT / CHAT AREA */}
+        {/* MAIN CONTENT / CHAT AREA (always starts below fixed character) */}
         {messages.length === 0 && !isThinking && !isTyping ? (
           <div className={`${styles.chatArea} ${isKeyboardOpen ? styles.chatAreaKeyboardOpen : ""}`} ref={chatAreaRef}>
-            {/* HOME (EMPTY STATE): Centerpiece AI ORB Face (~96px, 68px on short phone, 56px with keyboard) */}
+            {/* HOME (EMPTY STATE): Greeting sits comfortably below fixed top-center character */}
             {!hasContent ? (
               <div className={`${styles.homeContainer} ${isKeyboardOpen ? styles.homeContainerKeyboardOpen : ""}`}>
-                <motion.div
-                  key="glory-orb-hero"
-                  layoutId={prefersReducedMotion ? undefined : "glory-orb-shell"}
-                  layout={prefersReducedMotion ? false : "position"}
-                  initial={prefersReducedMotion ? { opacity: 0 } : false}
-                  animate={{ opacity: 1 }}
-                  exit={prefersReducedMotion ? { opacity: 0 } : undefined}
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0.15, ease: "linear" }
-                      : { layout: { duration: 0.42, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.15 } }
-                  }
-                  className={styles.orbHeroWrapper}
-                >
-                  <AIOrbFace
-                    mood={mood}
-                    orbState={orbState}
-                    thoughtText={agentThoughtText || thoughtText || greetingText}
-                    speechSide="top"
-                    isThinking={isThinking}
-                    isGiggling={isGiggling}
-                    isEnjoying={isEnjoying}
-                    isLight={isLight}
-                    language={language}
-                    sizePx={isKeyboardOpen ? 56 : isShortPhone ? 68 : 96}
-                    onTap={triggerGiggle}
-                  />
-                </motion.div>
+                <GloryGreeting
+                  text={greetingText}
+                  fallbackText={greetingFallbackText}
+                  isBn={isSystemBn}
+                  isLight={isLight}
+                />
               </div>
             ) : (
               <div className={styles.emptyContentSpacer} aria-hidden="true" />
@@ -3063,6 +3286,79 @@ export function AIAgentPage() {
               </div>
             )}
 
+            {/* Compact "Voice chat ended" card fixed at bottom right above the message box */}
+            <AnimatePresence>
+              {voiceEndedBanner && (
+                <motion.div
+                  key="voice-ended-card"
+                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                  animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                  transition={{
+                    duration: prefersReducedMotion ? 0.12 : 0.24,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                  className="w-full px-3 py-2 mb-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] flex items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <AudioLines size={15} className="text-[var(--secondary-ink)] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-semibold text-[var(--text)] leading-tight truncate">
+                        {isSystemBn ? "ভয়েস চ্যাট শেষ হয়েছে" : "Voice chat ended"}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] leading-tight">
+                        {voiceEndedBanner.durationSec >= 60
+                          ? `${Math.floor(voiceEndedBanner.durationSec / 60)}m ${voiceEndedBanner.durationSec % 60}s`
+                          : `${voiceEndedBanner.durationSec}s`}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={isSystemBn ? "ভালো লেগেছে" : "Like"}
+                      onClick={() =>
+                        setVoiceEndedBanner((prev) =>
+                          prev ? { ...prev, vote: prev.vote === "up" ? null : "up" } : null
+                        )
+                      }
+                      className={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                        voiceEndedBanner.vote === "up"
+                          ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                          : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                      }`}
+                    >
+                      <ThumbsUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isSystemBn ? "ভালো লাগেনি" : "Dislike"}
+                      onClick={() =>
+                        setVoiceEndedBanner((prev) =>
+                          prev ? { ...prev, vote: prev.vote === "down" ? null : "down" } : null
+                        )
+                      }
+                      className={`w-7 h-7 rounded-full inline-flex items-center justify-center transition-colors cursor-pointer ${
+                        voiceEndedBanner.vote === "down"
+                          ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                          : "text-[var(--text-muted)] hover:bg-[var(--surface-muted)]"
+                      }`}
+                    >
+                      <ThumbsDown size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={isSystemBn ? "বন্ধ করুন" : "Close"}
+                      onClick={() => setVoiceEndedBanner(null)}
+                      className="w-7 h-7 rounded-full inline-flex items-center justify-center text-[var(--text-muted)] hover:bg-[var(--surface-muted)] cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* React Bits PromptBar Composer (TypeScript, navy-blue tokens, Max-only glow, >500-word auto-chip) */}
             <div className="relative w-full">
               {jumpState.show && messages.length > 0 && (
@@ -3124,7 +3420,11 @@ export function AIAgentPage() {
                   if (isLimitExhausted) return;
                   void submit(text, detail.attachments, detail.mode);
                 }}
-                onStop={() => stopGeneration()}
+                onStop={() => {
+                  figiAwaitingReplyRef.current = false;
+                  setFigiErrorNonce((n) => n + 1);
+                  stopGeneration();
+                }}
                 onPickCamera={
                   canUseCamera
                     ? async () => {
@@ -3214,6 +3514,81 @@ export function AIAgentPage() {
             </p>
           </div>
         </div>
+      </div>
+      </LayoutGroup>
+      </>
+      )}
+
+        {/* Sliding Menu Panel (Pinned, Recents, View All, Settings Rows) */}
+        <GloryMenuPanel
+          isOpen={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          onSelectSession={(sid) => selectSession(sid)}
+          onNewChat={handleNewChat}
+          onTogglePinSession={(sid) => void togglePinSession(sid)}
+          onRequestDeleteSession={(sess) =>
+            setDeleteConfirm({ type: "single", id: sess.id, title: sess.title })
+          }
+          onRequestClearAll={() => setDeleteConfirm({ type: "all" })}
+          assistantCharacter={assistantCharacter}
+          onSelectAssistant={(next) => {
+            assistantSelectionSeqRef.current += 1;
+            setAssistantCharacter(next);
+            try {
+              localStorage.setItem(getAssistantPrefKey(ownerId), next);
+            } catch {}
+            void settingsRepository
+              .savePreferences(ownerId, { assistantCharacter: next })
+              .then(async () => {
+                if (user?.id) {
+                  const prefs = await settingsRepository.getPreferences(user.id);
+                  if (prefs) {
+                    await localDb.put("app_preferences", {
+                      id: "prefs",
+                      ...prefs,
+                      userId: user.id,
+                    });
+                    syncService.scheduleSync(user.id, 600);
+                  }
+                }
+              })
+              .catch(() => {});
+          }}
+          assistantEnabled={assistantEnabled}
+          onToggleAssistantEnabled={(next) => {
+            assistantSelectionSeqRef.current += 1;
+            setAssistantEnabled(next);
+            try {
+              localStorage.setItem(
+                getAssistantEnabledPrefKey(ownerId),
+                next ? "true" : "false"
+              );
+            } catch {}
+            void settingsRepository
+              .savePreferences(ownerId, { assistantEnabled: next })
+              .then(async () => {
+                if (user?.id) {
+                  const prefs = await settingsRepository.getPreferences(user.id);
+                  if (prefs) {
+                    await localDb.put("app_preferences", {
+                      id: "prefs",
+                      ...prefs,
+                      userId: user.id,
+                    });
+                    syncService.scheduleSync(user.id, 600);
+                  }
+                }
+              })
+              .catch(() => {});
+          }}
+          notificationsEnabled={effectiveNotificationsEnabled}
+          onToggleNotifications={(next) => void handleToggleNotificationsFromMenu(next)}
+          userId={user?.id ?? null}
+          isLight={isLight}
+          isBn={isSystemBn}
+        />
 
         {/* AI Privacy Consent Modal */}
         <AIConsentModal
@@ -3253,8 +3628,6 @@ export function AIAgentPage() {
           confirmLabel={isSystemBn ? "মুছুন" : "Delete"}
           cancelLabel={isSystemBn ? "বাতিল" : "Cancel"}
         />
-      </div>
-      </LayoutGroup>
     </section>
   );
 }

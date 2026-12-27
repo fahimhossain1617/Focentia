@@ -395,6 +395,7 @@ function buildSystemInstruction(params: {
   hasYouTube?: boolean;
   isCoding?: boolean;
   isFirstTurn?: boolean;
+  voiceChatMode?: boolean;
 }): string {
   const dhaka = getDhakaDateContext();
   const lines = [
@@ -476,6 +477,12 @@ function buildSystemInstruction(params: {
     );
   }
 
+  if (params.voiceChatMode) {
+    lines.push(
+      `VOICE CHAT MODE: Keep your reply direct and conversational like a natural spoken response, while still formatting clearly in text.`
+    );
+  }
+
   return lines.join('\n');
 }
 
@@ -502,6 +509,7 @@ function selectThinkingLevel(params: {
   message: string;
   hasAttachments: boolean;
   isCoding: boolean;
+  voiceChatMode?: boolean;
 }): { level: ThinkingLevel | 'xhigh'; isXHighAttempt: boolean } {
   const isMaxModel = /hydrogen/i.test(params.modelId);
   if (params.mode === 'max') {
@@ -509,6 +517,11 @@ function selectThinkingLevel(params: {
       return { level: 'xhigh', isXHighAttempt: true };
     }
     return { level: ThinkingLevel.HIGH, isXHighAttempt: false };
+  }
+
+  // Voice chat mode: minimize thinking latency for fast conversational responses
+  if (params.voiceChatMode && !/3\.8-flash|4-hydrogen/i.test(params.modelId)) {
+    return { level: ThinkingLevel.MINIMAL, isXHighAttempt: false };
   }
 
   // Default mode: NEVER send MINIMAL to gemini-3.8-flash or gemini-4-hydrogen (and use LOW/MEDIUM everywhere)
@@ -704,9 +717,10 @@ function buildContents(
   mode: GloryMode
 ): Content[] {
   const contents: Content[] = [];
-  const maxTurns = mode === 'max' ? MAX_MODE_HISTORY_TURNS : DEFAULT_HISTORY_TURNS;
-  const maxAsstLen = mode === 'max' ? 2400 : 1600;
-  const maxUserLen = mode === 'max' ? 1800 : 1200;
+  const isVoice = Boolean(req.voiceChatMode && mode !== 'max');
+  const maxTurns = mode === 'max' ? MAX_MODE_HISTORY_TURNS : isVoice ? 4 : DEFAULT_HISTORY_TURNS;
+  const maxAsstLen = mode === 'max' ? 2400 : isVoice ? 900 : 1600;
+  const maxUserLen = mode === 'max' ? 1800 : isVoice ? 600 : 1200;
 
   const history = Array.isArray(req.history) ? req.history.slice(-maxTurns) : [];
   for (const turn of history) {
@@ -1416,6 +1430,7 @@ export async function* generate(request: {
       typeof req.needsTitle === 'boolean'
         ? req.needsTitle
         : !Array.isArray(req.history) || req.history.length === 0,
+    voiceChatMode: Boolean(req.voiceChatMode),
   });
 
   const ai = apiKey && !testOverrides?.streamCall ? new GoogleGenAI({ apiKey }) : null;
@@ -1503,7 +1518,11 @@ export async function* generate(request: {
       const onParentAbort = () => attemptController.abort();
       signal?.addEventListener('abort', onParentAbort, { once: true });
       const timer = setTimeout(() => attemptController.abort(), timeoutMs);
-      const firstByteStallMs = isMediaRoute ? 25_000 : FIRST_BYTE_STALL_MS;
+      const firstByteStallMs = isMediaRoute
+        ? 25_000
+        : req.voiceChatMode && mode !== 'max'
+        ? 5_000
+        : FIRST_BYTE_STALL_MS;
       const firstByteTimer =
         testOverrides?.attemptTimeoutMs === undefined
           ? setTimeout(() => attemptController.abort(), firstByteStallMs)
@@ -1690,6 +1709,10 @@ export async function* generate(request: {
     routeKind = 'max';
     rawCandidates = [models.max, 'gemini-3-flash-preview', models.flash, models.lite];
     fallbackPool = [models.max, 'gemini-3-flash-preview', models.flash, models.lite];
+  } else if (req.voiceChatMode && !isMediaRoute) {
+    routeKind = 'default_lite';
+    rawCandidates = [models.lite, 'gemini-3-flash-preview'];
+    fallbackPool = [models.lite, 'gemini-3-flash-preview'];
   } else if (
     req.taskHint === 'pdf' ||
     isSimpleDefaultQuery({
@@ -1715,6 +1738,8 @@ export async function* generate(request: {
   const maxOutputTokens =
     mode === 'max'
       ? MAX_MODE_OUTPUT_TOKENS
+      : req.voiceChatMode && !isMediaRoute
+      ? 768
       : isNotesDomain || isMultiDomain || isMediaRoute || isCoding
       ? DEFAULT_EXPANDED_MAX_OUTPUT_TOKENS
       : DEFAULT_MAX_OUTPUT_TOKENS;
@@ -1746,6 +1771,7 @@ export async function* generate(request: {
       message: req.message || '',
       hasAttachments: attResult.hasNonTextAttachment || attResult.textBlocks.length > 0,
       isCoding,
+      voiceChatMode: Boolean(req.voiceChatMode),
     });
 
     let modelSucceeded = false;
@@ -1761,7 +1787,11 @@ export async function* generate(request: {
       const onParentAbort = () => attemptController.abort();
       signal?.addEventListener('abort', onParentAbort, { once: true });
       const attemptTimer = setTimeout(() => attemptController.abort(), attemptTimeoutMs);
-      const firstByteStallMs = isMediaRoute ? 25_000 : FIRST_BYTE_STALL_MS;
+      const firstByteStallMs = isMediaRoute
+        ? 25_000
+        : req.voiceChatMode && mode !== 'max'
+        ? 5_000
+        : FIRST_BYTE_STALL_MS;
       const firstByteTimer =
         testOverrides?.attemptTimeoutMs === undefined
           ? setTimeout(() => attemptController.abort(), firstByteStallMs)
@@ -1917,8 +1947,11 @@ export async function* generate(request: {
         const isEmptyOutput = err instanceof Error && err.message === 'Empty output from model';
         const zeroByteTimeout =
           timedOut && !attemptEmittedText && !attemptSawThought && !attemptSawFunctionCall;
+        const fastVoiceFallback = Boolean(
+          req.voiceChatMode && mode !== 'max' && (classified.status === 503 || classified.status === 404 || zeroByteTimeout)
+        );
         const canRetryOnce =
-          attempt === 0 && !zeroByteTimeout && (classified.retryable || isEmptyOutput || timedOut);
+          attempt === 0 && !zeroByteTimeout && !fastVoiceFallback && (classified.retryable || isEmptyOutput || timedOut);
         if (canRetryOnce) {
           const waitMs =
             testOverrides?.retryDelayMs !== undefined

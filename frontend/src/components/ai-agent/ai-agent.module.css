@@ -12,6 +12,9 @@
   --user-bubble-text: var(--on-primary);
   --card-shadow: none;
   --dropdown-shadow: none;
+  --glory-avatar-size: clamp(76px, 21.5vw, 96px);
+  --glory-avatar-top: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 10px);
+  --glory-top-clearance: calc(var(--glory-avatar-top) + var(--glory-avatar-size) + 12px);
   position: relative;
   width: 100%;
   height: 100%;
@@ -24,8 +27,12 @@
   font-family: var(--ff-font);
   font-size: 1rem;
   line-height: 1.6;
-  overflow: hidden;
+  overflow: visible;
   box-sizing: border-box;
+}
+
+.agentShell[data-assistant-enabled="false"] {
+  --glory-top-clearance: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 54px);
 }
 
 /* Focus state accessibility */
@@ -40,11 +47,12 @@
   box-shadow: none !important;
 }
 
-/* Responsive Central Layout Container - Full width so scrollbar stays at the extreme right edge */
+/* Responsive Central Layout Container - starts cleanly below the fixed top-center character */
 .layoutContainer {
   width: 100%;
   max-width: 100%;
   margin: 0;
+  padding-top: var(--glory-top-clearance);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -52,22 +60,56 @@
   flex: 1 1 auto;
   position: relative;
   box-sizing: border-box;
-  overflow: hidden;
+  overflow: visible;
 }
 
-/* Top Bar: Left "Glory AI" text, Right New Chat & 3-dots menu wrapper */
+/* Fixed Top-Center Character Slot (Front layer over navbar/time pill, never clipped, never moves) */
+.fixedCharacterAnchor {
+  position: absolute;
+  top: var(--glory-avatar-top);
+  left: 50%;
+  transform: translateX(-50%);
+  width: var(--glory-avatar-size);
+  height: var(--glory-avatar-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.fixedCharacterInteractive {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  overflow: visible;
+}
+
+/* Top Bar: Left "Glory AI" text, Right New Chat & Menu (sits behind character layer, buttons stay tappable) */
 .topBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   height: auto;
-  min-height: calc(44px + var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px);
-  padding: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px) 16px 4px 16px;
+  min-height: calc(46px + var(--safe-area-top, env(safe-area-inset-top, 0px)) + 2px);
+  padding: calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 6px) 16px 4px 16px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: transparent;
-  position: relative;
   z-index: 50;
   box-sizing: border-box;
-  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.topBarLeft,
+.topBarRight {
+  pointer-events: auto;
 }
 
 @media (min-width: 768px) {
@@ -508,10 +550,12 @@
   width: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 18px 16px 18px;
+  padding: 14px 18px 16px 18px;
   box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 12px, #000 100%);
 }
 
 @media (max-width: 767px) {
@@ -519,7 +563,7 @@
     padding: 8px 16px 8px 16px;
   }
   .chatViewport {
-    padding: 8px 16px 16px 16px;
+    padding: 14px 16px 16px 16px;
   }
   .chatAreaKeyboardOpen,
   :global(html.cap-keyboard-open) .chatArea,
@@ -533,7 +577,7 @@
     padding: 12px 28px 12px 28px;
   }
   .chatViewport {
-    padding: 12px 28px 16px 28px;
+    padding: 16px 28px 16px 28px;
   }
 }
 
@@ -542,7 +586,7 @@
     padding: 16px 36px 16px 36px;
   }
   .chatViewport {
-    padding: 14px 36px 16px 36px;
+    padding: 18px 36px 16px 36px;
   }
 }
 
@@ -624,33 +668,145 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 8px 0;
+  gap: 12px;
+  padding: 12px 0 16px 0;
   text-align: center;
   max-width: 720px;
   width: 100%;
-  margin: 0 auto;
+  margin: 0 auto auto auto;
+  transform: none;
 }
 
 .orbHeroWrapper {
-  margin-bottom: 12px;
+  margin-bottom: 0;
   width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
 }
 
+.gloryGreeting {
+  margin: 0 auto;
+  padding: 0.14em 0.08em;
+  text-align: center;
+  font-size: clamp(18px, 4.8vw, 24px);
+  line-height: 1.35;
+  white-space: nowrap;
+  max-width: calc(100% - 16px);
+  color: var(--text);
+}
+
+.gloryGreetingEn {
+  font-family: var(--font-greeting-en), Georgia, serif;
+  font-weight: 500;
+  font-variation-settings: "SOFT" 100, "opsz" 36;
+  letter-spacing: -0.015em;
+}
+
+.gloryGreetingBn {
+  font-family: var(--font-greeting-bn), var(--font-bengali), serif;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+@keyframes gloryGreetingWordIn {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0);
+  }
+}
+
+@keyframes gloryGreetingShineSweep {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.gloryGreetingWord {
+  display: inline-block;
+  animation: gloryGreetingWordIn 420ms ease-out both;
+  will-change: opacity, filter, transform;
+}
+
+.gloryGreetingWordStatic {
+  display: inline-block;
+}
+
+.gloryGreetingShine {
+  background-image: linear-gradient(
+    105deg,
+    var(--text) 0%,
+    var(--text) 34%,
+    #223A5E 44%,
+    #4F8CF7 52%,
+    #8AAEE0 60%,
+    var(--text) 70%,
+    var(--text) 100%
+  );
+  background-size: 280% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gloryGreetingShineSweep 1350ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+.gloryGreetingShine[data-theme="dark"] {
+  background-image: linear-gradient(
+    105deg,
+    var(--text) 0%,
+    var(--text) 34%,
+    #3A67B0 44%,
+    #5B9BFF 52%,
+    #8AAEE0 60%,
+    var(--text) 70%,
+    var(--text) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gloryGreetingWord {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+  .gloryGreetingShine {
+    animation: none !important;
+    background-image: none !important;
+    color: var(--text) !important;
+    -webkit-text-fill-color: var(--text) !important;
+  }
+}
+
 @media (max-width: 640px) {
+  .homeContainer {
+    gap: 10px;
+    padding: 10px 0 12px 0;
+    transform: none;
+  }
   .orbHeroWrapper {
-    margin-bottom: 6px;
+    margin-bottom: 0;
   }
 }
 
 @media (max-height: 700px) {
   .homeContainer {
-    padding: 4px 0;
+    gap: 8px;
+    padding: 8px 0 8px 0;
+    transform: none;
   }
   .orbHeroWrapper {
-    margin-bottom: 4px;
+    margin-bottom: 0;
   }
 }
 
@@ -1052,16 +1208,35 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 0 16px 4px 16px;
-  min-height: 50px;
+  padding: 0 16px 6px 16px;
+  min-height: 54px;
   pointer-events: none;
-  overflow: visible;
+  overflow: hidden;
   z-index: 15;
   will-change: transform;
 }
 
 .orbPinnedHeader > * {
   pointer-events: auto;
+}
+
+/* Figi Top-Center Stage (never starts in the middle, never moves) */
+.figiTopHeader {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2px 16px 8px 16px;
+  z-index: 15;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .figiTopHeader {
+    padding: 0 28px 10px 28px;
+  }
 }
 
 @keyframes orbGlideUp {

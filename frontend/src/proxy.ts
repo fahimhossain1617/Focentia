@@ -25,7 +25,7 @@ const STATIC_PUBLIC_EXACT = new Set([
 ]);
 
 const STATIC_EXT_REGEX =
-  /\.(?:png|jpe?g|webp|svg|ico|gif|woff2?|ttf|eot|css|js|map|txt|xml|apk|webmanifest)$/i;
+  /\.(?:png|jpe?g|webp|svg|ico|gif|mp4|webm|woff2?|ttf|eot|css|js|map|txt|xml|apk|webmanifest)$/i;
 
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
@@ -37,7 +37,7 @@ export function proxy(request: NextRequest) {
     normalized.startsWith("/api/") ||
     normalized.startsWith("/downloads/") ||
     normalized.startsWith("/icons/") ||
-    normalized.startsWith("/assets/") ||
+    normalized.startsWith("/media/") ||
     STATIC_PUBLIC_EXACT.has(normalized) ||
     STATIC_EXT_REGEX.test(normalized)
   ) {

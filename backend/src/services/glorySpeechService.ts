@@ -10,7 +10,8 @@ export function computeSpeechTimeoutMs(durationSec?: number): number {
   return Math.max(25_000, Math.min(90_000, Math.round((25 + safeDuration * 0.35) * 1000)));
 }
 
-const DEFAULT_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_PRIMARY_MODEL = 'gemini-3.5-transcribe';
+const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 const BANGLA_TRANSCRIPTION_PROMPT = [
   'Transcribe this audio verbatim from start to finish.',
@@ -232,7 +233,11 @@ function isAuthError(status?: number, err?: unknown): boolean {
 function resolveThinkingLevel(modelId: string): {
   level: ThinkingLevel;
   label: 'MINIMAL' | 'LOW';
-} {
+} | null {
+  // Dedicated transcribe models do not take thinkingConfig.
+  if (/transcribe/i.test(modelId)) {
+    return null;
+  }
   // NEVER send thinkingLevel 'minimal' to gemini-3.8-flash.
   if (/gemini-3\.8/i.test(modelId)) {
     return { level: ThinkingLevel.LOW, label: 'LOW' };
@@ -242,12 +247,13 @@ function resolveThinkingLevel(modelId: string): {
 
 function logSpeechMetadata(meta: {
   modelId: string;
-  thinkingLevel: 'MINIMAL' | 'LOW';
+  thinkingLevel: 'MINIMAL' | 'LOW' | 'NONE';
   modelLatencyMs: number;
   audioBytes: number;
   durationSec?: number;
   isSilence: boolean;
   success: boolean;
+  fallbackUsed?: boolean;
   errorCode?: string;
 }): void {
   // Strictly metadata-only logging: NEVER audio bytes, transcripts, prompts, or API keys.
@@ -260,14 +266,26 @@ function logSpeechMetadata(meta: {
     success: meta.success,
   };
   if (meta.durationSec !== undefined) payload.durationSec = meta.durationSec;
+  if (meta.fallbackUsed) payload.fallbackUsed = true;
   if (meta.errorCode) payload.errorCode = meta.errorCode;
   console.info('[glorySpeech]', JSON.stringify(payload));
+}
+
+function extractTextFromResponseParts(response: any): string {
+  const parts = response?.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts) && parts.length > 0) {
+    return parts
+      .filter((p: any) => !p?.thought && typeof p?.text === 'string')
+      .map((p: any) => p.text)
+      .join('');
+  }
+  return typeof response?.text === 'string' ? response.text : '';
 }
 
 async function callGeminiTranscribe(params: {
   ai: GoogleGenAI;
   modelId: string;
-  thinkingLevel: ThinkingLevel;
+  thinkingLevel: ThinkingLevel | null;
   base64Audio: string;
   mimeType: string;
   timeoutMs: number;
@@ -285,6 +303,15 @@ async function callGeminiTranscribe(params: {
   });
 
   try {
+    const config: Record<string, unknown> = {
+      temperature: 0,
+      abortSignal: controller.signal,
+    };
+    if (params.thinkingLevel) {
+      // NEVER send thinkingLevel 'minimal' to gemini-3.8-flash.
+      config.thinkingConfig = { thinkingLevel: params.thinkingLevel };
+    }
+
     const requestPromise = params.ai.models.generateContent({
       model: params.modelId,
       contents: [
@@ -301,16 +328,11 @@ async function callGeminiTranscribe(params: {
           ],
         },
       ],
-      config: {
-        // NEVER send thinkingLevel 'minimal' to gemini-3.8-flash.
-        thinkingConfig: { thinkingLevel: params.thinkingLevel },
-        temperature: 0,
-        abortSignal: controller.signal,
-      },
+      config,
     });
 
     const response = await Promise.race([requestPromise, timeoutPromise]);
-    return typeof response?.text === 'string' ? response.text : '';
+    return extractTextFromResponseParts(response);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -357,8 +379,11 @@ export async function transcribeGloryAudio(
     );
   }
 
-  const modelId = getPrimarySpeechModel();
-  const thinking = resolveThinkingLevel(modelId);
+  const primaryModel = getPrimarySpeechModel();
+  const candidates =
+    primaryModel === DEFAULT_FALLBACK_MODEL
+      ? [primaryModel]
+      : [primaryModel, DEFAULT_FALLBACK_MODEL];
   const durationSec = sanitizeDurationSec(input.durationSec);
   const timeoutMs = computeSpeechTimeoutMs(durationSec);
   const audioBytes = input.audioBytes.byteLength;
@@ -366,87 +391,108 @@ export async function transcribeGloryAudio(
   const ai = getGeminiClient(apiKey);
   const startedAt = Date.now();
 
-  try {
-    const rawText = await callGeminiTranscribe({
-      ai,
-      modelId,
-      thinkingLevel: thinking.level,
-      base64Audio,
-      mimeType: normalizedMime,
-      timeoutMs,
-    });
+  let lastErr: unknown = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const modelId = candidates[i];
+    const thinking = resolveThinkingLevel(modelId);
+    const attemptStart = Date.now();
+    try {
+      const rawText = await callGeminiTranscribe({
+        ai,
+        modelId,
+        thinkingLevel: thinking ? thinking.level : null,
+        base64Audio,
+        mimeType: normalizedMime,
+        timeoutMs,
+      });
 
-    const modelLatencyMs = Math.max(0, Date.now() - startedAt);
-    const normalized = normalizeGloryTranscript(rawText);
-    const isEmpty = !normalized.text && !normalized.isSilence;
-    const isSilence = normalized.isSilence || isEmpty;
+      const modelLatencyMs = Math.max(0, Date.now() - attemptStart);
+      const normalized = normalizeGloryTranscript(rawText);
+      const isEmpty = !normalized.text && !normalized.isSilence;
+      const isSilence = normalized.isSilence || isEmpty;
 
-    logSpeechMetadata({
-      modelId,
-      thinkingLevel: thinking.label,
-      modelLatencyMs,
-      audioBytes,
-      durationSec,
-      isSilence,
-      success: !isEmpty,
-      ...(isEmpty ? { errorCode: 'EMPTY_RESPONSE' } : {}),
-    });
+      logSpeechMetadata({
+        modelId,
+        thinkingLevel: thinking ? thinking.label : 'NONE',
+        modelLatencyMs,
+        audioBytes,
+        durationSec,
+        isSilence,
+        success: !isEmpty,
+        fallbackUsed: i > 0,
+        ...(isEmpty ? { errorCode: 'EMPTY_RESPONSE' } : {}),
+      });
 
-    return {
-      text: normalized.text,
-      detectedLanguage: detectTranscriptLanguage(normalized.text),
-      isSilence,
-      modelId,
-      modelLatencyMs,
-    };
-  } catch (err) {
-    const modelLatencyMs = Math.max(0, Date.now() - startedAt);
-    const status = extractHttpStatus(err);
-    const timedOut = isTimeoutError(err);
+      return {
+        text: normalized.text,
+        detectedLanguage: detectTranscriptLanguage(normalized.text),
+        isSilence,
+        modelId,
+        modelLatencyMs,
+      };
+    } catch (err) {
+      lastErr = err;
+      const status = extractHttpStatus(err);
+      const timedOut = isTimeoutError(err);
+      const attemptMs = Math.max(0, Date.now() - attemptStart);
 
-    logSpeechMetadata({
-      modelId,
-      thinkingLevel: thinking.label,
-      modelLatencyMs,
-      audioBytes,
-      durationSec,
-      isSilence: false,
-      success: false,
-      errorCode: timedOut ? 'TIMEOUT' : status ? `HTTP_${status}` : 'API_ERROR',
-    });
+      logSpeechMetadata({
+        modelId,
+        thinkingLevel: thinking ? thinking.label : 'NONE',
+        modelLatencyMs: attemptMs,
+        audioBytes,
+        durationSec,
+        isSilence: false,
+        success: false,
+        fallbackUsed: i > 0,
+        errorCode: timedOut ? 'TIMEOUT' : status ? `HTTP_${status}` : 'API_ERROR',
+      });
 
-    if (isAuthError(status, err)) {
-      throw new GlorySpeechError(
-        'NO_SPEECH_KEY',
-        503,
-        'Glory voice transcription key is invalid or unauthorized.',
-        'ভয়েস ট্রান্সক্রিপশন কী সঠিক নয় বা অনুমতি নেই।'
-      );
+      if (isAuthError(status, err)) {
+        break;
+      }
+      if (i < candidates.length - 1) {
+        continue;
+      }
     }
+  }
 
-    if (timedOut) {
-      throw new GlorySpeechError(
-        'SPEECH_TIMEOUT',
-        503,
-        'Voice transcription timed out. Please try again.',
-        'ভয়েস বুঝতে বেশি সময় লাগছে। আবার চেষ্টা করো।'
-      );
-    }
+  const totalMs = Math.max(0, Date.now() - startedAt);
+  void totalMs;
+  const status = extractHttpStatus(lastErr);
+  const timedOut = isTimeoutError(lastErr);
 
-    if (status === 429 || status === 503) {
-      throw new GlorySpeechError(
-        'SPEECH_UNAVAILABLE',
-        503,
-        'Voice service is temporarily busy. Please try again in a moment.',
-        'ভয়েস সার্ভিস এখন ব্যস্ত আছে। একটু পরে আবার চেষ্টা করো।'
-      );
-    }
-
+  if (isAuthError(status, lastErr)) {
     throw new GlorySpeechError(
-      'SPEECH_FAILED',
-      502,
-      'Could not transcribe audio right now. Please try again.',
-      'এই মুহূর্তে অডিওটি লেখায় রূপান্তর করা যায়নি। আবার চেষ্টা করো।'
+      'NO_SPEECH_KEY',
+      503,
+      'Glory voice transcription key is invalid or unauthorized.',
+      'ভয়েস ট্রান্সক্রিপশন কী সঠিক নয় বা অনুমতি নেই।'
     );
   }
+
+  if (timedOut) {
+    throw new GlorySpeechError(
+      'SPEECH_TIMEOUT',
+      503,
+      'Voice transcription timed out. Please try again.',
+      'ভয়েস বুঝতে বেশি সময় লাগছে। আবার চেষ্টা করো।'
+    );
+  }
+
+  if (status === 429 || status === 503) {
+    throw new GlorySpeechError(
+      'SPEECH_UNAVAILABLE',
+      503,
+      'Voice service is temporarily busy. Please try again in a moment.',
+      'ভয়েস সার্ভিস এখন ব্যস্ত আছে। একটু পরে আবার চেষ্টা করো।'
+    );
+  }
+
+  throw new GlorySpeechError(
+    'SPEECH_FAILED',
+    502,
+    'Could not transcribe audio right now. Please try again.',
+    'এই মুহূর্তে অডিওটি লেখায় রূপান্তর করা যায়নি। আবার চেষ্টা করো।'
+  );
 }

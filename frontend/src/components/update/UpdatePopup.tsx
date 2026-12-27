@@ -277,7 +277,7 @@ export default function UpdatePopup() {
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/assets/orb_sad.webp"
+                      src="/media/images/orb_sad.webp"
                       alt=""
                       width={ORB_SIZE}
                       height={ORB_SIZE}
@@ -286,7 +286,7 @@ export default function UpdatePopup() {
                     />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/assets/orb_happy.webp"
+                      src="/media/images/orb_happy.webp"
                       alt=""
                       width={ORB_SIZE}
                       height={ORB_SIZE}

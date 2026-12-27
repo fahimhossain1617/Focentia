@@ -214,7 +214,7 @@ export function BlockerPage({
       {!isAndroidSupported ? (
         <div className="py-12 flex flex-col items-center text-center gap-3">
           <img
-            src="/assets/orb_sad.webp"
+            src="/media/images/orb_sad.webp"
             alt="Glory"
             className="w-20 h-20 object-contain"
           />

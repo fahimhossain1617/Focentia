@@ -100,7 +100,7 @@ export default function DownloadSection() {
             <div className="mascot-breathe relative z-10">
               <div className="relative w-[136px] sm:w-[152px] lg:w-[176px] xl:w-[192px] aspect-square overflow-hidden">
                 <Image
-                  src="/assets/aistudio/523032969_1798227993989785_fe17b65a.png"
+                  src="/media/images/landing-mascot-glory.webp"
                   alt="Glory"
                   fill
                   sizes="(max-width: 640px) 136px, (max-width: 1024px) 152px, (max-width: 1280px) 176px, 192px"

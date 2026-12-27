@@ -42,6 +42,7 @@ import {
   saveConversationFileRef,
   saveConversationLocal,
   saveMessageLocal,
+  togglePinConversationLocal,
 } from "@/lib/ai/gloryChatHistory";
 
 import {
@@ -87,6 +88,11 @@ export interface ChatSession {
   id: string;
   title: string;
   titleSource?: "fallback" | "ai" | "user";
+  isPinned?: boolean;
+  pinnedAt?: string | null;
+  created_at?: string;
+  messageCount?: number;
+  topicSummary?: string;
   updated_at: string;
 }
 
@@ -100,6 +106,34 @@ function getActiveSessionCacheKey(userId?: string | null): string {
 
 function getMsgCacheKey(userId: string | null | undefined, sessionId: string): string {
   return userId ? `focusforge_ai_msg_${userId}_${sessionId}` : `focusforge_guest_msg_${sessionId}`;
+}
+
+function deriveAutoTitleFromMessages(
+  msgs: Array<{ role: string; content?: string }>,
+  latestUserText: string,
+  isBn: boolean
+): string {
+  const candidates: string[] = [];
+  for (const m of msgs) {
+    if (m.role === "user" && typeof m.content === "string" && m.content.trim()) {
+      candidates.push(m.content.trim());
+    }
+  }
+  if (latestUserText.trim()) {
+    candidates.push(latestUserText.trim());
+  }
+  for (const cand of candidates) {
+    const built = buildLocalChatTitle(cand);
+    if (built && !isPlaceholderTitle(built)) return built;
+  }
+  const firstMeaningful = candidates[0] || "";
+  if (firstMeaningful) {
+    const cleaned = firstMeaningful.normalize("NFC").replace(/\s+/g, " ").trim();
+    if (cleaned.length > 0) {
+      return cleaned.length <= 36 ? cleaned : `${cleaned.slice(0, 36).trim()}…`;
+    }
+  }
+  return isBn ? "সংক্ষিপ্ত আলাপ" : "Quick chat";
 }
 
 export function useAIAgent(
@@ -431,18 +465,55 @@ export function useAIAgent(
               id: s.id,
               title: s.title || "New Chat",
               titleSource: (s as any).titleSource || prev?.titleSource,
+              isPinned: Boolean((s as any).isPinned ?? prev?.isPinned),
+              pinnedAt: (s as any).pinnedAt ?? prev?.pinnedAt ?? null,
+              created_at: (s as any).created_at ?? prev?.created_at,
+              messageCount: typeof (s as any).messageCount === "number" ? (s as any).messageCount : prev?.messageCount,
+              topicSummary: (s as any).topicSummary ?? prev?.topicSummary,
               updated_at: s.updated_at || new Date().toISOString(),
             });
           }
         }
-        const resolvedSessions = Array.from(mergedMap.values()).sort(
-          (a, b) => new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime()
+        const resolvedSessions = Array.from(mergedMap.values()).sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+            return a.isPinned ? -1 : 1;
+          }
+          return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+        });
+
+        // Backfill any session that has messages while still holding a placeholder "New Chat" title
+        const sessionsWithTitles = await Promise.all(
+          resolvedSessions.map(async (s) => {
+            if (!isPlaceholderTitle(s.title)) return s;
+            try {
+              const msgs = await loadMessagesLocal(currentUserId, s.id);
+              if (msgs.length === 0) return s;
+              const derived = deriveAutoTitleFromMessages(
+                msgs,
+                "",
+                initialLang === "bn"
+              );
+              if (!derived || isPlaceholderTitle(derived)) return s;
+              void saveConversationLocal({
+                userId: currentUserId,
+                conversationId: s.id,
+                title: derived,
+                titleSource: "fallback",
+                updatedAt: s.updated_at,
+              });
+              return { ...s, title: derived, titleSource: "fallback" as const };
+            } catch {
+              return s;
+            }
+          })
         );
-        if (resolvedSessions.length > 0) {
-          setSessions(resolvedSessions);
+
+        if (isCancelled) return;
+        if (sessionsWithTitles.length > 0) {
+          setSessions(sessionsWithTitles);
           if (typeof window !== "undefined") {
             try {
-              localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(resolvedSessions));
+              localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(sessionsWithTitles));
             } catch {}
           }
         } else {
@@ -476,7 +547,17 @@ export function useAIAgent(
         if (isCancelled) return;
         const mapped = convs
           .filter((c) => !deletedIds.has(String(c.id)))
-          .map((c) => ({ id: c.id, title: c.title, titleSource: c.titleSource, updated_at: c.updated_at }));
+          .map((c) => ({
+            id: c.id,
+            title: c.title,
+            titleSource: c.titleSource,
+            isPinned: Boolean(c.isPinned),
+            pinnedAt: c.pinnedAt ?? null,
+            created_at: c.created_at,
+            messageCount: c.messageCount,
+            topicSummary: c.topicSummary,
+            updated_at: c.updated_at,
+          }));
         setSessions(mapped);
         if (typeof window !== "undefined") {
           try {
@@ -649,6 +730,39 @@ export function useAIAgent(
     }
   }, [isGuest, user, currentUserId, messages.length]);
 
+  const togglePinSession = useCallback(async (sessionId: string) => {
+    if (!sessionId) return;
+    let nextPinned = true;
+    setSessions((prev) => {
+      const target = prev.find((s) => s.id === sessionId);
+      nextPinned = !Boolean(target?.isPinned);
+      const nowIso = new Date().toISOString();
+      const updated = prev
+        .map((s) =>
+          s.id === sessionId
+            ? { ...s, isPinned: nextPinned, pinnedAt: nextPinned ? nowIso : null }
+            : s
+        )
+        .sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+            return a.isPinned ? -1 : 1;
+          }
+          return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+        });
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(updated));
+        } catch {}
+      }
+      return updated;
+    });
+    try {
+      await togglePinConversationLocal(currentUserId, sessionId, nextPinned);
+    } catch (err) {
+      console.warn("Failed to toggle pin session:", err);
+    }
+  }, [currentUserId]);
+
   const removeSession = useCallback(async (sessionId: string) => {
     if (!sessionId) return;
 
@@ -739,6 +853,7 @@ export function useAIAgent(
       youtubeUrl?: string;
       attachmentBlobRefs?: Record<string, string>;
       attachmentThumbnails?: Record<string, string>;
+      voiceChatMode?: boolean;
     }
   ) => {
     if (!content.trim() && (!attachments || attachments.length === 0)) { 
@@ -748,7 +863,11 @@ export function useAIAgent(
     setError(null); 
 
     const resolvedMode: GloryMode =
-      options?.mode === "max" || model === "max" ? "max" : "default";
+      options?.voiceChatMode
+        ? "default"
+        : options?.mode === "max" || model === "max"
+          ? "max"
+          : "default";
     const norm = normalizeInput(content);
     // User writes in English -> AI replies in English; User writes in Bengali or Banglish -> AI replies in Bengali
     const langParam: AIAgentLanguage = norm.detectedLang === "bn" ? "bn" : "en";
@@ -799,14 +918,16 @@ export function useAIAgent(
     const nowIso = new Date().toISOString();
     const existingSess = sessions.find((s) => s.id === currentSessionId);
     const localTitle = buildLocalChatTitle(content);
-    const fallbackTitle = isBn ? "নতুন চ্যাট" : "New Chat";
+    const fallbackTitle = deriveAutoTitleFromMessages(messages, content, isBn);
     const isUserTitle = existingSess?.titleSource === "user";
     const hasAiTitle = existingSess?.titleSource === "ai" && !isPlaceholderTitle(existingSess?.title);
+    const canUpgradeFallback =
+      existingSess?.titleSource === "fallback" && Boolean(localTitle) && !isPlaceholderTitle(localTitle);
     const nextTitle =
       isUserTitle || hasAiTitle
         ? existingSess!.title
-        : !existingSess || isPlaceholderTitle(existingSess.title)
-        ? localTitle || existingSess?.title || fallbackTitle
+        : !existingSess || isPlaceholderTitle(existingSess.title) || canUpgradeFallback
+        ? localTitle || (!isPlaceholderTitle(existingSess?.title) ? existingSess?.title : "") || fallbackTitle
         : existingSess.title;
     const nextTitleSource: "fallback" | "ai" | "user" =
       isUserTitle ? "user" : hasAiTitle ? "ai" : "fallback";
@@ -862,10 +983,19 @@ export function useAIAgent(
         id: currentSessionId,
         title: nextTitle,
         titleSource: nextTitleSource,
+        isPinned: Boolean(existingSess?.isPinned),
+        pinnedAt: existingSess?.pinnedAt ?? null,
+        created_at: existingSess?.created_at || nowIso,
+        messageCount: messages.length + 1,
         updated_at: nowIso,
       };
       setSessions((prev) => {
-        const updated = [updatedSess, ...prev.filter((s) => s.id !== currentSessionId)];
+        const updated = [updatedSess, ...prev.filter((s) => s.id !== currentSessionId)].sort((a, b) => {
+          if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+            return a.isPinned ? -1 : 1;
+          }
+          return new Date(b.updated_at || 0).getTime() - new Date(a.updated_at || 0).getTime();
+        });
         if (typeof window !== "undefined") {
           try {
             const key = getSessionsCacheKey(currentUserId);
@@ -883,13 +1013,15 @@ export function useAIAgent(
 
     // 1. Run Local Router FIRST (works offline & even when daily quota is used up)
     const userName = user?.displayName || user?.fullName || '';
-    const recentMsgs = messages.slice(-6);
+    const recentMsgs = options?.voiceChatMode ? messages.slice(-3) : messages.slice(-6);
     const history = recentMsgs.map((m) => ({
       id: m.id,
       role: m.role,
-      content: m.role === 'assistant' ? (m.content || '').slice(0, 1600) : (m.content || '').slice(0, 1200),
+      content: m.role === 'assistant'
+        ? (m.content || '').slice(0, options?.voiceChatMode ? 800 : 1600)
+        : (m.content || '').slice(0, options?.voiceChatMode ? 600 : 1200),
     }));
-    const olderMsgs = messages.length > 6 ? messages.slice(0, -6).slice(-6) : [];
+    const olderMsgs = !options?.voiceChatMode && messages.length > 6 ? messages.slice(0, -6).slice(-6) : [];
     const rollingSummary = olderMsgs.length > 0
       ? olderMsgs
           .map((m) => `${m.role === 'user' ? 'U' : 'A'}: ${(m.content || '').replace(/\s+/g, ' ').slice(0, 90)}`)
@@ -1129,6 +1261,9 @@ export function useAIAgent(
 
     try {
       const turnOwnerId = currentUserId;
+      const tAiReqSent = typeof performance !== "undefined" ? performance.now() : Date.now();
+      let tFirstTokenLogged: number | null = null;
+      let tLastTokenLogged: number | null = null;
       let round = 1;
       let pendingToolResults: GloryToolResultInput[] | undefined = undefined;
       let pendingModelParts: unknown[] | undefined = undefined;
@@ -1153,6 +1288,7 @@ export function useAIAgent(
             mode: resolvedMode,
             round,
             needsTitle,
+            ...(options?.voiceChatMode ? { voiceChatMode: true } : {}),
             ...(options?.youtubeUrl ? { youtubeUrl: options.youtubeUrl } : {}),
             ...(round === 1 && effectiveAttachments && effectiveAttachments.length > 0
               ? { attachments: effectiveAttachments }
@@ -1234,6 +1370,11 @@ export function useAIAgent(
                 setUsedFeatures(Array.from(turnFeatures));
               }
             } else if (ev.type === "text") {
+              const nowPerf = typeof performance !== "undefined" ? performance.now() : Date.now();
+              if (tFirstTokenLogged === null) {
+                tFirstTokenLogged = nowPerf;
+              }
+              tLastTokenLogged = nowPerf;
               if (!streamedText && isViewingThisSession()) {
                 setIsThinking(false);
                 setIsTyping(true);
@@ -1614,6 +1755,7 @@ export function useAIAgent(
           ...(streamGroundingStatus ? { groundingStatus: streamGroundingStatus } : {}),
           ...(streamedPdfOffers.length > 0 ? { pdfJobs: streamedPdfOffers } : {}),
           ...(turnFeatures.size > 0 ? { usedFeatures: Array.from(turnFeatures) } : {}),
+          ...(options?.voiceChatMode ? { fromVoiceChat: true } : {}),
           mode: resolvedMode,
         },
         emotion: collectedActions.length > 0 ? "waiting_confirmation" : "proud",
@@ -1641,6 +1783,19 @@ export function useAIAgent(
 
       if (isViewingThisSession()) {
         setNewlyDeliveredIds((prev) => ({ ...prev, [normalizedAiMessage.id]: true }));
+
+        if (options?.voiceChatMode) {
+          const tRendered = typeof performance !== "undefined" ? performance.now() : Date.now();
+          console.info(
+            "[gloryVoiceChatAI]",
+            JSON.stringify({
+              firstTokenMs: tFirstTokenLogged !== null ? Math.round(tFirstTokenLogged - tAiReqSent) : null,
+              lastTokenMs: tLastTokenLogged !== null ? Math.round(tLastTokenLogged - tAiReqSent) : null,
+              renderedMs: Math.round(tRendered - tAiReqSent),
+              replyChars: finalReplyContent.length,
+            })
+          );
+        }
 
         setOrbState("proud");
         orbResetTimerRef.current = setTimeout(() => {
@@ -1777,6 +1932,7 @@ export function useAIAgent(
     setMessages,
     createNewSession,
     selectSession,
+    togglePinSession,
     removeSession,
     clearAllSessions,
     guestCount,

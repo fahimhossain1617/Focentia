@@ -26,6 +26,7 @@ export interface AIOrbFaceProps {
   sizePx?: number;
   interactive?: boolean;
   cursorTrackingEnabled?: boolean;
+  hideSpeechBubble?: boolean;
 }
 
 export const AIOrbFace = React.memo(function AIOrbFace({
@@ -48,6 +49,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   sizePx,
   interactive = true,
   cursorTrackingEnabled = true,
+  hideSpeechBubble = false,
 }: AIOrbFaceProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const cursorTrackingEnabledRef = useRef(cursorTrackingEnabled);
@@ -524,8 +526,8 @@ export const AIOrbFace = React.memo(function AIOrbFace({
       data-theme={isLight ? "light" : "dark"}
     >
 
-      {/* 1. SINGLE AUTHORITATIVE THINKING STATUS BUBBLE (Dynamic staged updates) */}
-      {isThinkingActive ? (
+      {/* 1. SINGLE AUTHORITATIVE THINKING STATUS BUBBLE (suppressed when hideSpeechBubble is set) */}
+      {!hideSpeechBubble && (isThinkingActive ? (
         <div className={styles.thoughtCloudWrapper} aria-label="AI is thinking" role="status">
           <div className={styles.thoughtCloud}>
             <span key={thoughtText || "default"} className={styles.thoughtTextAnim}>
@@ -601,7 +603,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
             </div>
           )
         )
-      )}
+      ))}
 
       {/* 3. THE 3D ORB STAGE WITH PERSPECTIVE HEAD TILT */}
       <div className={`${styles.orbMotionWrapper} ${orbMotionClass}`}>

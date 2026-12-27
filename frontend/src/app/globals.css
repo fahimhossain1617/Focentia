@@ -84,7 +84,8 @@
   padding-right: var(--page-gutter-x);
 }
 
-html[data-ff-fullscreen-reader="true"] .cap-bottom-nav {
+html[data-ff-fullscreen-reader="true"] .cap-bottom-nav,
+html[data-ff-voice-chat="true"] .cap-bottom-nav {
   display: none !important;
 }
 

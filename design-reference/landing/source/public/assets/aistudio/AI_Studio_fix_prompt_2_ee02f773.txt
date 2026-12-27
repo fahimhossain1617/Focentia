@@ -1,0 +1,5 @@
+Round 3 for the Focentia landing page. Improve what exists, do not start again.
+I attached a fix PDF, WaveField.tsx.txt and content.ts.txt. Read the whole PDF and look at every picture first.
+Replace components/ui/WaveField.tsx and lib/content.ts with the attached files (remove only .txt) and copy them completely, unchanged.
+Then apply all 5 fixes. Change nothing else. Phone and laptop must both work, in light and dark, English and Bangla.
+At the end report each fix as done or not done, and do not say done for anything you have not checked.

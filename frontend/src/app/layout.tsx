@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../utils/clientDevFixes";
 import { GeistSans } from "geist/font/sans";
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import { Bricolage_Grotesque, Fraunces, Instrument_Sans, Tiro_Bangla } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./theme-transition.css";
@@ -37,6 +37,21 @@ const notoSansBengali = localFont({
   variable: "--font-bengali",
   display: "swap",
   fallback: ["system-ui", "sans-serif"],
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: "variable",
+  axes: ["SOFT", "opsz"],
+  variable: "--font-greeting-en",
+  display: "swap",
+});
+
+const tiroBangla = Tiro_Bangla({
+  subsets: ["bengali", "latin"],
+  weight: "400",
+  variable: "--font-greeting-bn",
+  display: "swap",
 });
 
 export const viewport: Viewport = {
@@ -111,7 +126,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`light ${bricolage.variable} ${instrument.variable}`}
+      className={`light ${bricolage.variable} ${instrument.variable} ${fraunces.variable} ${tiroBangla.variable}`}
       data-theme="light"
       suppressHydrationWarning
     >
