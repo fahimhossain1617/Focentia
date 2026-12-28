@@ -41,6 +41,8 @@ import {
   Layers,
   ThumbsUp,
   ThumbsDown,
+  Copy,
+  Check,
 } from "lucide-react";
 import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
@@ -129,6 +131,73 @@ function getAssistantPrefKey(ownerId: string): string {
 
 function getAssistantEnabledPrefKey(ownerId: string): string {
   return `focentia_ai_assistant_enabled_${ownerId}`;
+}
+
+function UserMessageCopyButton({
+  onCopy,
+  lang = "en",
+}: {
+  onCopy: () => Promise<boolean>;
+  lang?: "en" | "bn";
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleClick = async () => {
+    const ok = await onCopy();
+    if (ok) {
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  const label = copied
+    ? lang === "bn"
+      ? "কপি হয়েছে"
+      : "Copied"
+    : lang === "bn"
+      ? "বার্তা কপি করো"
+      : "Copy message";
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleClick()}
+      aria-label={label}
+      title={label}
+      data-user-copy-btn="true"
+      style={{
+        marginTop: 2,
+        minWidth: 32,
+        minHeight: 28,
+        padding: "4px 2px 4px 8px",
+        background: "transparent",
+        border: 0,
+        cursor: "pointer",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 4,
+        color: copied ? "var(--secondary-ink)" : "var(--text-muted)",
+        WebkitTapHighlightColor: "transparent",
+        transition: "color 150ms ease",
+      }}
+    >
+      {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copied && (
+        <span style={{ fontSize: 11, fontWeight: 500, lineHeight: 1 }}>
+          {lang === "bn" ? "কপি হয়েছে" : "Copied"}
+        </span>
+      )}
+    </button>
+  );
 }
 
 export function AIAgentPage() {
@@ -254,6 +323,8 @@ export function AIAgentPage() {
   const [figiSentNonce, setFigiSentNonce] = useState(0);
   const [figiSuccessNonce, setFigiSuccessNonce] = useState(0);
   const [figiErrorNonce, setFigiErrorNonce] = useState(0);
+  const [figiUserActivityNonce, setFigiUserActivityNonce] = useState(0);
+  const [figiIsMaxMode, setFigiIsMaxMode] = useState(false);
   const figiAwaitingReplyRef = useRef(false);
 
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
@@ -968,13 +1039,19 @@ export function AIAgentPage() {
     isOnline
   });
 
+  const isGloryPageActive = state.activePage === "ai-agent";
+
   const figiController = useFigiController({
     enabled: assistantEnabled && assistantCharacter === "figi",
+    isPageActive: isGloryPageActive,
     mode: voiceChatOpen ? "voice" : "chat",
     isThinking,
     isTyping,
     hasError: Boolean(error || hasFailedMessage),
     userIsTyping: input.trim().length > 0,
+    isMaxMode: figiIsMaxMode,
+    userActivityNonce: figiUserActivityNonce,
+    isVoiceInputActive: isVoiceListening || isVoiceStarting || isVoiceTranscribing || voiceChatOpen,
     isVoiceMicActive: voiceChatMicActive,
     lastMessageSentNonce: figiSentNonce,
     lastReplySuccessNonce: figiSuccessNonce,
@@ -1827,6 +1904,7 @@ export function AIAgentPage() {
           : "Please analyze and summarize the attached file.");
 
       figiAwaitingReplyRef.current = true;
+      setFigiIsMaxMode(chosenMode === "max");
       setFigiSentNonce((n) => n + 1);
 
       const aiMsg = await send(effectiveText, "auto", chosenMode, readyPayloads, {
@@ -2044,34 +2122,33 @@ export function AIAgentPage() {
     cancelVoiceListening,
   ]);
 
-  const handleCopyMessage = useCallback(async (rawText: string): Promise<boolean> => {
-    const cleanText = formatMessageForCopy(rawText);
-    if (!cleanText) return false;
+  const writeTextToClipboard = useCallback(async (text: string): Promise<boolean> => {
+    if (!text) return false;
     let copied = false;
     if (Capacitor.isNativePlatform()) {
       try {
         const { FocentiaNative } = await import("@/plugins/focentia-native");
-        const res = await FocentiaNative.copyToClipboard({ text: cleanText });
+        const res = await FocentiaNative.copyToClipboard({ text });
         if (res?.copied) copied = true;
       } catch {}
     }
     if (!copied && typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
       try {
-        await navigator.clipboard.writeText(cleanText);
+        await navigator.clipboard.writeText(text);
         copied = true;
       } catch {}
     }
     if (!copied && typeof document !== "undefined") {
       try {
         const ta = document.createElement("textarea");
-        ta.value = cleanText;
+        ta.value = text;
         ta.setAttribute("readonly", "");
         ta.style.position = "fixed";
         ta.style.top = "-9999px";
         ta.style.left = "-9999px";
         document.body.appendChild(ta);
         ta.select();
-        ta.setSelectionRange(0, cleanText.length);
+        ta.setSelectionRange(0, text.length);
         copied = document.execCommand("copy");
         document.body.removeChild(ta);
       } catch {}
@@ -2083,6 +2160,18 @@ export function AIAgentPage() {
     }
     return copied;
   }, [isSystemBn, showToast]);
+
+  const handleCopyMessage = useCallback(async (rawText: string): Promise<boolean> => {
+    const cleanText = formatMessageForCopy(rawText);
+    if (!cleanText) return false;
+    return writeTextToClipboard(cleanText);
+  }, [writeTextToClipboard]);
+
+  const handleCopyUserMessage = useCallback(async (rawText: string): Promise<boolean> => {
+    const exactText = typeof rawText === "string" ? rawText.normalize("NFC") : "";
+    if (!exactText) return false;
+    return writeTextToClipboard(exactText);
+  }, [writeTextToClipboard]);
 
   const handleVoteMessage = useCallback((messageId: string, nextVote: MessageVote) => {
     setVotes((prev) => ({ ...prev, [messageId]: nextVote }));
@@ -2098,6 +2187,9 @@ export function AIAgentPage() {
     if (isThinking || isTyping) return;
     for (let i = assistantIndex - 1; i >= 0; i--) {
       if (messages[i]?.role === "user" && messages[i]?.content?.trim()) {
+        figiAwaitingReplyRef.current = true;
+        setFigiIsMaxMode(gloryMode === "max");
+        setFigiSentNonce((n) => n + 1);
         // Re-run prompt cleanly without repeating any already executed write action
         void send(messages[i].content, "auto", gloryMode, undefined, {
           mode: gloryMode,
@@ -2371,6 +2463,12 @@ export function AIAgentPage() {
                 >
                   {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
                 </div>
+                {rawText.trim().length > 0 && (
+                  <UserMessageCopyButton
+                    onCopy={() => handleCopyUserMessage(rawText)}
+                    lang={isSystemBn ? "bn" : "en"}
+                  />
+                )}
               </div>
             </AIMessage>
           </div>
@@ -2615,6 +2713,7 @@ export function AIAgentPage() {
     handleConfirmAction,
     handleCancelAction,
     handleCopyMessage,
+    handleCopyUserMessage,
     handleVoteMessage,
     handleRetryMessage,
     newlyDeliveredIds,
@@ -2651,6 +2750,8 @@ export function AIAgentPage() {
               transitionNonce={figiController.transitionNonce}
               urgent={figiController.urgent}
               ignoreCursor={figiController.ignoreCursor}
+              fastExit={figiController.fastExit}
+              isPageActive={isGloryPageActive}
               sizePx={avatarSizePx}
               onClipNearEnd={figiController.onClipNearEnd}
               onClipError={figiController.onClipError}
@@ -2710,6 +2811,7 @@ export function AIAgentPage() {
           onOpenPlus={() => imageInputRef.current?.click()}
           onSendTranscript={async (transcriptText) => {
             figiAwaitingReplyRef.current = true;
+            setFigiIsMaxMode(false);
             setFigiSentNonce((n) => n + 1);
             await send(transcriptText, "auto", "default", undefined, {
               mode: "default",
@@ -3377,6 +3479,7 @@ export function AIAgentPage() {
                 onValueChange={(val) => {
                   if (isLimitExhausted) return;
                   setInput(val);
+                  setFigiUserActivityNonce((n) => n + 1);
                   throttledResetInactivity();
                 }}
                 models={[]}
@@ -3478,7 +3581,10 @@ export function AIAgentPage() {
                 onLinkSubmit={handleAddInlineLink}
                 onLinkClose={() => setActiveLinkKind(null)}
                 onHydrateDriveChips={handleHydrateDriveChips}
-                onVoiceCall={() => void handleToggleVoiceCall()}
+                onVoiceCall={() => {
+                  setFigiUserActivityNonce((n) => n + 1);
+                  void handleToggleVoiceCall();
+                }}
                 isVoiceActive={isVoiceListening}
                 isVoiceTranscribing={isVoiceTranscribing}
                 voiceAnalyser={gloryVoiceAnalyser}
@@ -3490,6 +3596,7 @@ export function AIAgentPage() {
                 onDismissVoiceError={dismissVoiceError}
                 onVoiceStart={() => {
                   if (isThinking || isVoiceStarting || isVoiceTranscribing || tokenStatus?.isExhausted) return;
+                  setFigiUserActivityNonce((n) => n + 1);
                   void startVoice();
                 }}
                 onVoiceStop={() => void stopVoice()}

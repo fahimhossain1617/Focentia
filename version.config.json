@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.48",
-  "versionCode": 10148,
+  "versionName": "1.1.49",
+  "versionCode": 10149,
   "minNativeVersion": "1.1.46",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Glory AI & Figi layout fix, voice chat radial glow & 2-button controls, instant Figi poster, Notification toggle sync, and compressed /media assets"
+    "Figi live thinking & idle animations, user chat message copy button, and workspace cleanup"
   ]
 }

@@ -20,6 +20,8 @@ export interface FigiPlayerProps {
   transitionNonce: number;
   urgent?: boolean;
   ignoreCursor?: boolean;
+  fastExit?: boolean;
+  isPageActive?: boolean;
   sizePx: number;
   onClipNearEnd?: () => void;
   onClipError?: (brokenClipId: FigiClipId) => void;
@@ -69,6 +71,11 @@ type CanvasAnimState =
   | 'hold_left'
   | 'return_left';
 
+function isWorkingClipId(id: FigiClipId | null): boolean {
+  if (!id) return false;
+  return (FIGI_POOLS.working as readonly string[]).includes(id);
+}
+
 function findNearestNeutralTime(video: HTMLVideoElement, clipId: FigiClipId): number {
   const meta = getFigiClipMeta(clipId);
   const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : meta.trimEnd;
@@ -94,12 +101,58 @@ function isNearNeutralTime(video: HTMLVideoElement, clipId: FigiClipId): boolean
   return false;
 }
 
+const TYPING_LOOP_FORWARD_END_SEC = 2.667;
+
+function waitForLoopForwardEnd(
+  video: HTMLVideoElement,
+  maxWaitMs: number,
+  isStale: () => boolean
+): Promise<void> {
+  if (isStale()) return Promise.resolve();
+  // Already within ~2 frames of the forward turnaround (exact match to OUTRO start)
+  if (Math.abs(video.currentTime - TYPING_LOOP_FORWARD_END_SEC) <= 0.08) {
+    return Promise.resolve();
+  }
+  let needsWrap = video.currentTime > TYPING_LOOP_FORWARD_END_SEC + 0.08;
+  try {
+    video.playbackRate = 2.0;
+  } catch {}
+  return new Promise((resolve) => {
+    const startAt = performance.now();
+    const check = () => {
+      if (isStale()) {
+        resolve();
+        return;
+      }
+      const t = video.currentTime;
+      if (needsWrap && t < 1.5) {
+        needsWrap = false;
+      }
+      if (
+        (!needsWrap && t >= TYPING_LOOP_FORWARD_END_SEC - 0.03) ||
+        performance.now() - startAt >= maxWaitMs
+      ) {
+        try {
+          video.playbackRate = 1.0;
+        } catch {}
+        resolve();
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
+}
+
 function waitForNeutralPoint(
   video: HTMLVideoElement,
   clipId: FigiClipId,
   maxWaitMs: number,
   isStale: () => boolean
 ): Promise<void> {
+  if (clipId === 'typing_loop') {
+    return waitForLoopForwardEnd(video, maxWaitMs, isStale);
+  }
   if (isStale() || clipId === 'idle_base' || isNearNeutralTime(video, clipId)) {
     return Promise.resolve();
   }
@@ -236,6 +289,8 @@ export const FigiPlayer = React.memo(function FigiPlayer({
   transitionNonce,
   urgent = false,
   ignoreCursor = false,
+  fastExit = false,
+  isPageActive = true,
   sizePx,
   onClipNearEnd,
   onClipError,
@@ -258,6 +313,9 @@ export const FigiPlayer = React.memo(function FigiPlayer({
   const preloadedClipRef = useRef<FigiClipId | null>(null);
   const nearEndFiredForSlotRef = useRef<string>('');
   const transitionSeqRef = useRef(0);
+  const transitionInFlightRef = useRef(false);
+  const loopLastTimeRef = useRef(0);
+  const loopFastExitFiredRef = useRef(false);
   const unmountedRef = useRef(false);
   const brokenClipsRef = useRef<Set<FigiClipId>>(new Set());
 
@@ -283,6 +341,10 @@ export const FigiPlayer = React.memo(function FigiPlayer({
   const lastCursorReportedRef = useRef(false);
   const ignoreCursorRef = useRef(ignoreCursor);
   ignoreCursorRef.current = ignoreCursor;
+  const fastExitRef = useRef(fastExit);
+  fastExitRef.current = fastExit;
+  const isPageActiveRef = useRef(isPageActive);
+  isPageActiveRef.current = isPageActive;
 
   // Video preemption for cursor-follow (Rule 4.4)
   const preemptTargetTimeRef = useRef<number | null>(null);
@@ -568,7 +630,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
 
       const tick = (now: number) => {
         if (unmountedRef.current || renderModeRef.current !== 'canvas') return;
-        if (!document.hidden) {
+        if (!document.hidden && isPageActiveRef.current) {
           const elapsed = now - lastTick;
           if (elapsed >= FRAME_MS) {
             const steps = Math.min(4, Math.floor(elapsed / FRAME_MS));
@@ -642,18 +704,51 @@ export const FigiPlayer = React.memo(function FigiPlayer({
 
       const onFrame = () => {
         if (unmountedRef.current || renderModeRef.current !== 'video') return;
-        if (!document.hidden) {
+        if (!document.hidden && isPageActiveRef.current) {
           drawVideoFrameToCanvas(video);
           if (!video.paused && video.readyState >= 2 && !hasLiveCanvasFrameRef.current) {
             hasLiveCanvasFrameRef.current = true;
             setPosterVisible(false);
           }
 
-          // Check cursor-preemption neutral boundary (Rule 4.4)
+          // Check cursor-preemption neutral boundary (Rule 4.4) — never preempt when cursor is ignored or during a working clip
           const preemptT = preemptTargetTimeRef.current;
-          if (preemptT !== null && (video.currentTime >= preemptT - 0.03 || video.ended)) {
+          if (
+            !ignoreCursorRef.current &&
+            !isWorkingClipId(activeClipRef.current) &&
+            preemptT !== null &&
+            (video.currentTime >= preemptT - 0.03 || video.ended)
+          ) {
             void completeCursorPreemption(video);
             return;
+          }
+
+          // Handle typing_loop cycle wraps, fast exit at forward end, and speed-up for exit clips
+          if (!transitionInFlightRef.current && activeClipRef.current && activeClipRef.current !== 'idle_base') {
+            const curClip = activeClipRef.current;
+            if (curClip === 'typing_loop') {
+              const curT = video.currentTime;
+              if (fastExitRef.current) {
+                try {
+                  if (video.playbackRate !== 2.0) video.playbackRate = 2.0;
+                } catch {}
+                if (
+                  !loopFastExitFiredRef.current &&
+                  curT >= TYPING_LOOP_FORWARD_END_SEC - 0.03 &&
+                  curT <= TYPING_LOOP_FORWARD_END_SEC + 0.5
+                ) {
+                  loopFastExitFiredRef.current = true;
+                  onClipNearEndRef.current?.();
+                }
+              } else if (loopLastTimeRef.current > 4.0 && curT < 1.2) {
+                onClipNearEndRef.current?.();
+              }
+              loopLastTimeRef.current = curT;
+            } else if (fastExitRef.current && (curClip === 'typing_intro' || curClip === 'typing_outro')) {
+              try {
+                if (video.playbackRate !== 1.75) video.playbackRate = 1.75;
+              } catch {}
+            }
           }
         }
         if (typeof vAny.requestVideoFrameCallback === 'function') {
@@ -684,7 +779,8 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       renderModeRef.current !== 'video' ||
       preemptTargetTimeRef.current !== null ||
       !activeClipRef.current ||
-      activeClipRef.current === 'idle_base'
+      activeClipRef.current === 'idle_base' ||
+      isWorkingClipId(activeClipRef.current)
     ) {
       return;
     }
@@ -757,13 +853,13 @@ export const FigiPlayer = React.memo(function FigiPlayer({
     return () => window.removeEventListener('pointerdown', onFirstTap);
   }, [getVideoEl]);
 
-  // Pause active video when tab/app is hidden and resume cleanly when visible (Section 5)
+  // Pause active video when tab/app or Glory AI page is hidden and resume cleanly when visible (Section 5)
   useEffect(() => {
-    const onVisibility = () => {
+    const syncVisibilityPlayback = () => {
       if (renderModeRef.current !== 'video') return;
       const activeEl = getVideoEl(activeSlotRef.current);
       if (!activeEl) return;
-      if (document.hidden) {
+      if (document.hidden || !isPageActiveRef.current) {
         try {
           activeEl.pause();
         } catch {}
@@ -776,12 +872,14 @@ export const FigiPlayer = React.memo(function FigiPlayer({
         });
       }
     };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [getVideoEl]);
+    syncVisibilityPlayback();
+    document.addEventListener('visibilitychange', syncVisibilityPlayback);
+    return () => document.removeEventListener('visibilitychange', syncVisibilityPlayback);
+  }, [getVideoEl, isPageActive]);
 
   const preloadNextOnHidden = useCallback(
     (nextId: FigiClipId | null) => {
+      if (transitionInFlightRef.current) return;
       if (!nextId || nextId === 'idle_base') return;
       const safeNext = resolveSafeClip(nextId);
       if (safeNext === 'idle_base' || preloadedClipRef.current === safeNext) return;
@@ -790,6 +888,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       if (!hiddenEl) return;
 
       const meta = getFigiClipMeta(safeNext);
+      hiddenEl.loop = Boolean(meta.loop);
       if (hiddenEl.getAttribute('src') !== meta.path) {
         hiddenEl.src = meta.path;
         hiddenEl.load();
@@ -817,17 +916,24 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       const safeTarget = resolveSafeClip(req.clipId);
       const mySeq = ++transitionSeqRef.current;
       const isStale = () => unmountedRef.current || mySeq !== transitionSeqRef.current;
+      transitionInFlightRef.current = true;
+      if (ignoreCursorRef.current) {
+        preemptTargetTimeRef.current = null;
+      }
 
       // Case 1: Switching TO calm idle / cursor canvas ('idle_base')
       if (safeTarget === 'idle_base') {
         if (activeClipRef.current === 'idle_base' && renderModeRef.current === 'canvas') {
+          transitionInFlightRef.current = false;
           return;
         }
 
         const currentSlot = activeSlotRef.current;
         const currentEl = getVideoEl(currentSlot);
         if (req.urgent && activeClipRef.current && activeClipRef.current !== 'idle_base' && currentEl) {
-          const waitLimit = activeClipRef.current === 'thinking' ? 4_000 : FIGI_TIMINGS.neutralWaitMaxMs;
+          const waitLimit = isWorkingClipId(activeClipRef.current)
+            ? FIGI_TIMINGS.workingNeutralWaitMaxMs
+            : FIGI_TIMINGS.neutralWaitMaxMs;
           await waitForNeutralPoint(
             currentEl,
             activeClipRef.current,
@@ -842,10 +948,14 @@ export const FigiPlayer = React.memo(function FigiPlayer({
           if (isStale()) return;
         }
 
-        if (!sheetsLoadedRef.current) return;
+        if (!sheetsLoadedRef.current) {
+          transitionInFlightRef.current = false;
+          return;
+        }
 
         requestAnimationFrame(() => {
           if (isStale()) return;
+          transitionInFlightRef.current = false;
           activeClipRef.current = 'idle_base';
           preloadedClipRef.current = null;
           nearEndFiredForSlotRef.current = '';
@@ -856,6 +966,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
           [videoARef.current, videoBRef.current].forEach((v) => {
             if (!v) return;
             try {
+              v.loop = false;
               v.playbackRate = 1.0;
               v.pause();
               v.currentTime = 0;
@@ -872,10 +983,15 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       const incomingSlot: 'A' | 'B' = !fromVideo ? 'A' : currentSlot === 'A' ? 'B' : 'A';
       const currentEl = getVideoEl(currentSlot);
       const incomingEl = getVideoEl(incomingSlot);
-      if (!incomingEl) return;
+      if (!incomingEl) {
+        transitionInFlightRef.current = false;
+        return;
+      }
 
       if (fromVideo && req.urgent && activeClipRef.current && currentEl) {
-        const waitLimit = activeClipRef.current === 'thinking' ? 4_000 : FIGI_TIMINGS.neutralWaitMaxMs;
+        const waitLimit = isWorkingClipId(activeClipRef.current)
+          ? FIGI_TIMINGS.workingNeutralWaitMaxMs
+          : FIGI_TIMINGS.neutralWaitMaxMs;
         await waitForNeutralPoint(
           currentEl,
           activeClipRef.current,
@@ -886,13 +1002,19 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       }
 
       // Load and decode incoming video's first frame BEFORE switching source
+      incomingEl.loop = Boolean(targetMeta.loop);
       if (incomingEl.getAttribute('src') !== targetMeta.path) {
         incomingEl.src = targetMeta.path;
         incomingEl.load();
       }
       slotClipsRef.current[incomingSlot] = safeTarget;
       try {
-        incomingEl.playbackRate = 1.0;
+        incomingEl.playbackRate =
+          fastExitRef.current && (safeTarget === 'typing_loop' || safeTarget === 'typing_intro' || safeTarget === 'typing_outro')
+            ? safeTarget === 'typing_loop'
+              ? 2.0
+              : 1.75
+            : 1.0;
       } catch {}
 
       try {
@@ -902,19 +1024,27 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       if (isStale()) return;
 
       if (incomingEl.readyState < 2 || incomingEl.videoWidth <= 0) {
+        transitionInFlightRef.current = false;
         if (!hasLiveCanvasFrameRef.current) {
           setPosterVisible(true);
         }
         return;
       }
 
-      // If coming from idle canvas, wait up to 0.3s if mid-blink so pose matches master pose cleanly
-      if (renderModeRef.current === 'canvas' && animStateRef.current === 'idle') {
+      // If coming from idle/cursor canvas, wait briefly for return to neutral open-eye pose
+      if (renderModeRef.current === 'canvas') {
         const waitStart = performance.now();
-        while (!isStale() && performance.now() - waitStart < FIGI_TIMINGS.cursorOpenEyeWaitMaxMs) {
-          const step = idleStepRef.current;
-          const idleFrame = step < IDLE_FRAME_COUNT ? step : IDLE_CYCLE_LEN - step;
-          if (isIdleOpenEyes(idleFrame)) break;
+        while (!isStale()) {
+          const elapsed = performance.now() - waitStart;
+          if (animStateRef.current === 'idle') {
+            const step = idleStepRef.current;
+            const idleFrame = step < IDLE_FRAME_COUNT ? step : IDLE_CYCLE_LEN - step;
+            if (isIdleOpenEyes(idleFrame) || elapsed >= FIGI_TIMINGS.cursorOpenEyeWaitMaxMs) {
+              break;
+            }
+          } else if (elapsed >= 420) {
+            break;
+          }
           await new Promise((r) => setTimeout(r, 16));
         }
         if (isStale()) return;
@@ -923,10 +1053,13 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       // Atomic swap on the ONE canvas
       requestAnimationFrame(() => {
         if (isStale()) return;
+        transitionInFlightRef.current = false;
         activeSlotRef.current = incomingSlot;
         activeClipRef.current = safeTarget;
         preloadedClipRef.current = null;
         nearEndFiredForSlotRef.current = '';
+        loopLastTimeRef.current = incomingEl.currentTime;
+        loopFastExitFiredRef.current = false;
         preemptTargetTimeRef.current = null;
         reportCursorActive(false);
 
@@ -935,6 +1068,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
         const otherEl = getVideoEl(incomingSlot === 'A' ? 'B' : 'A');
         if (otherEl) {
           try {
+            otherEl.loop = false;
             otherEl.playbackRate = 1.0;
             otherEl.pause();
             otherEl.currentTime = 0;
@@ -993,7 +1127,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
     };
 
     const onMouseMove = (e: MouseEvent) => {
-      if (ignoreCursorRef.current || !containerRef.current) return;
+      if (ignoreCursorRef.current || !isPageActiveRef.current || !containerRef.current) return;
       if (
         lastClientX !== null &&
         lastClientY !== null &&
@@ -1059,6 +1193,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
 
   const handleTimeUpdate = useCallback((slot: 'A' | 'B', el: HTMLVideoElement) => {
     if (
+      transitionInFlightRef.current ||
       renderModeRef.current !== 'video' ||
       activeSlotRef.current !== slot ||
       !activeClipRef.current ||
@@ -1068,6 +1203,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
       return;
     }
     const meta = getFigiClipMeta(activeClipRef.current);
+    if (meta.loop) return;
     const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : meta.trimEnd;
     const effEnd = Math.min(meta.trimEnd, dur);
 
@@ -1082,6 +1218,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
   const handleEnded = useCallback(
     (slot: 'A' | 'B') => {
       if (
+        transitionInFlightRef.current ||
         renderModeRef.current !== 'video' ||
         activeSlotRef.current !== slot ||
         !activeClipRef.current ||
@@ -1094,6 +1231,11 @@ export const FigiPlayer = React.memo(function FigiPlayer({
         if (videoEl) void completeCursorPreemption(videoEl);
         return;
       }
+      const meta = getFigiClipMeta(activeClipRef.current);
+      if (meta.loop) return;
+      const fireKey = `${slot}:${activeClipRef.current}`;
+      if (nearEndFiredForSlotRef.current === fireKey) return;
+      nearEndFiredForSlotRef.current = fireKey;
       onClipNearEndRef.current?.();
     },
     [completeCursorPreemption, getVideoEl]
