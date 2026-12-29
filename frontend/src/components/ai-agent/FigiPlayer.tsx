@@ -23,6 +23,7 @@ export interface FigiPlayerProps {
   fastExit?: boolean;
   isPageActive?: boolean;
   sizePx: number;
+  hideRing?: boolean;
   onClipNearEnd?: () => void;
   onClipError?: (brokenClipId: FigiClipId) => void;
   onCursorActiveChange?: (active: boolean) => void;
@@ -292,6 +293,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
   fastExit = false,
   isPageActive = true,
   sizePx,
+  hideRing = false,
   onClipNearEnd,
   onClipError,
   onCursorActiveChange,
@@ -1278,7 +1280,7 @@ export const FigiPlayer = React.memo(function FigiPlayer({
         borderRadius: '50%',
         overflow: 'hidden',
         position: 'relative',
-        border: `2px solid ${FIGI_CIRCLE_RING_COLOR}`,
+        border: hideRing ? 'none' : `2px solid ${FIGI_CIRCLE_RING_COLOR}`,
         backgroundColor: FIGI_CIRCLE_BG_COLOR,
         boxSizing: 'border-box',
         flexShrink: 0,

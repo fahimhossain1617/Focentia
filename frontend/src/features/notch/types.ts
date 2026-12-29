@@ -214,3 +214,59 @@ export function createDefaultNotchFocusState(): NotchFocusState {
     updatedAtWallMs: 0,
   };
 }
+
+export interface NotchAiMessageSnapshot {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface NotchAiSnapshot {
+  sessionId: string;
+  greeting: string;
+  streamingText: string;
+  isThinking: boolean;
+  isTyping: boolean;
+  statusText: string;
+  errorText: string;
+  isLimitExhausted: boolean;
+  doneReady: boolean;
+  messages: NotchAiMessageSnapshot[];
+}
+
+export interface NotchAiAuthContext {
+  authToken: string;
+  guestId: string;
+  apiBaseUrl: string;
+  appLang: "en" | "bn";
+  userId?: string;
+}
+
+export interface NotchInboxItem {
+  userId: string;
+  conversationId: string;
+  clientMessageId: string;
+  userText: string;
+  assistantMessageId: string;
+  assistantText: string;
+  createdAt: number;
+  source?: string;
+  actionsJson?: string;
+}
+
+export interface NotchJobSnapshot {
+  jobId: string;
+  userId: string;
+  conversationId: string;
+  clientMessageId: string;
+  assistantMessageId: string;
+  state: "queued" | "thinking" | "tool" | "responding" | "done" | "error" | "cancelled";
+  label: string;
+  previousLabel?: string;
+  toolName?: string;
+  seq: number;
+  startedAt: number;
+  updatedAt: number;
+  error?: string;
+  source?: string;
+}

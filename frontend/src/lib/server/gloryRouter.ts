@@ -396,6 +396,7 @@ function buildSystemInstruction(params: {
   isCoding?: boolean;
   isFirstTurn?: boolean;
   voiceChatMode?: boolean;
+  notchMode?: boolean;
 }): string {
   const dhaka = getDhakaDateContext();
   const lines = [
@@ -480,6 +481,12 @@ function buildSystemInstruction(params: {
   if (params.voiceChatMode) {
     lines.push(
       `VOICE CHAT MODE: Keep your reply direct and conversational like a natural spoken response, while still formatting clearly in text.`
+    );
+  }
+
+  if (params.notchMode) {
+    lines.push(
+      `NOTCH ASSISTANT MODE: Give short, direct answers only. Answer exactly what was asked without adding unrequested extras, follow-up offers, quizzes, roadmaps, or PDF suggestions unless explicitly asked.`
     );
   }
 
@@ -757,14 +764,6 @@ function buildContents(
       },
     }));
     contents.push({ role: 'user', parts: responseParts });
-  } else if (attachmentParts.length > 0 && contents.length > 0 && contents[0].role === 'user') {
-    contents[0] = {
-      role: 'user',
-      parts: [...attachmentParts, ...(contents[0].parts || [])],
-    };
-    if (fullUserText) {
-      contents.push({ role: 'user', parts: [{ text: fullUserText }] });
-    }
   } else {
     const userParts: Part[] = [...attachmentParts];
     if (fullUserText) {
@@ -1413,6 +1412,7 @@ export async function* generate(request: {
   const isMediaAudio = attResult.hasAudio || req.taskHint === 'audio';
   const isMediaYouTube = attResult.hasYouTube || req.taskHint === 'youtube';
   const isMediaRoute = isMediaAudio || isMediaYouTube;
+  const hasMediaOrAttachment = isMediaRoute || attResult.hasNonTextAttachment;
   const wantsCurrentFacts = !isMediaRoute && !hasToolResults && isCurrentFactsQuery(req.message || '');
 
   const systemInstruction = buildSystemInstruction({
@@ -1431,6 +1431,7 @@ export async function* generate(request: {
         ? req.needsTitle
         : !Array.isArray(req.history) || req.history.length === 0,
     voiceChatMode: Boolean(req.voiceChatMode),
+    notchMode: Boolean(req.notchMode),
   });
 
   const ai = apiKey && !testOverrides?.streamCall ? new GoogleGenAI({ apiKey }) : null;
@@ -1518,7 +1519,7 @@ export async function* generate(request: {
       const onParentAbort = () => attemptController.abort();
       signal?.addEventListener('abort', onParentAbort, { once: true });
       const timer = setTimeout(() => attemptController.abort(), timeoutMs);
-      const firstByteStallMs = isMediaRoute
+      const firstByteStallMs = hasMediaOrAttachment
         ? 25_000
         : req.voiceChatMode && mode !== 'max'
         ? 5_000
@@ -1709,7 +1710,7 @@ export async function* generate(request: {
     routeKind = 'max';
     rawCandidates = [models.max, 'gemini-3-flash-preview', models.flash, models.lite];
     fallbackPool = [models.max, 'gemini-3-flash-preview', models.flash, models.lite];
-  } else if (req.voiceChatMode && !isMediaRoute) {
+  } else if (req.voiceChatMode && !hasMediaOrAttachment) {
     routeKind = 'default_lite';
     rawCandidates = [models.lite, 'gemini-3-flash-preview'];
     fallbackPool = [models.lite, 'gemini-3-flash-preview'];
@@ -1738,14 +1739,14 @@ export async function* generate(request: {
   const maxOutputTokens =
     mode === 'max'
       ? MAX_MODE_OUTPUT_TOKENS
-      : req.voiceChatMode && !isMediaRoute
+      : req.voiceChatMode && !hasMediaOrAttachment
       ? 768
-      : isNotesDomain || isMultiDomain || isMediaRoute || isCoding
+      : isNotesDomain || isMultiDomain || hasMediaOrAttachment || isCoding
       ? DEFAULT_EXPANDED_MAX_OUTPUT_TOKENS
       : DEFAULT_MAX_OUTPUT_TOKENS;
   const attemptTimeoutMs =
     testOverrides?.attemptTimeoutMs ??
-    (mode === 'max' || isMediaRoute ? MAX_OR_MEDIA_ATTEMPT_TIMEOUT_MS : DEFAULT_ATTEMPT_TIMEOUT_MS);
+    (mode === 'max' || hasMediaOrAttachment ? MAX_OR_MEDIA_ATTEMPT_TIMEOUT_MS : DEFAULT_ATTEMPT_TIMEOUT_MS);
 
   let everEmittedText = false;
   let succeeded = false;
@@ -1787,7 +1788,7 @@ export async function* generate(request: {
       const onParentAbort = () => attemptController.abort();
       signal?.addEventListener('abort', onParentAbort, { once: true });
       const attemptTimer = setTimeout(() => attemptController.abort(), attemptTimeoutMs);
-      const firstByteStallMs = isMediaRoute
+      const firstByteStallMs = hasMediaOrAttachment
         ? 25_000
         : req.voiceChatMode && mode !== 'max'
         ? 5_000

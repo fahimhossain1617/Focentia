@@ -22,6 +22,7 @@ const STATIC_PUBLIC_EXACT = new Set([
   "/sw.js",
   "/robots.txt",
   "/sitemap.xml",
+  "/silk-wave.html",
 ]);
 
 const STATIC_EXT_REGEX =
@@ -76,8 +77,8 @@ export function proxy(request: NextRequest) {
   // Allow direct app preview on localhost/127.0.0.1 during local development
   const host = request.nextUrl.hostname;
   if (
-    process.env.NODE_ENV === "development" &&
-    (host === "localhost" || host === "127.0.0.1")
+    (host === "localhost" || host === "127.0.0.1") &&
+    (process.env.NODE_ENV === "development" || normalized === "/notch-ai-demo")
   ) {
     return NextResponse.next();
   }

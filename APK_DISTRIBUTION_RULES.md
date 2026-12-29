@@ -50,6 +50,8 @@
      - `android.permission.PACKAGE_USAGE_STATS` — Core Distraction Blocker (Focus Mode, Schedules, Always Block) and **Social Time** (daily social media time & open counts). Reads only foreground package transitions via `UsageStatsManager.queryEvents`; never reads screen text, messages, or passwords.
      - `android.permission.SYSTEM_ALERT_WINDOW` — Displays the Distraction Blocker overlay and Focentia Notch floating overlay (`TYPE_APPLICATION_OVERLAY`).
      - `android.permission.FOREGROUND_SERVICE` & `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` — Keeps `FocentiaBlockerService` and `NotchService` running reliably when enabled.
+     - `android.permission.FOREGROUND_SERVICE_MICROPHONE` — Runs microphone capture safely during user-initiated Notch voice mode when `RECORD_AUDIO` is granted.
+     - `android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION` — Runs single-frame screen capture (`NotchScreenShareService`) ONLY while the user enables Notch Screen Share, and stops immediately on close, idle, screen off, or logout.
      - `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Prevents Android/OEM battery savers from killing Distraction Blocker during active Focus sessions or schedules.
      - `android.permission.REQUEST_INSTALL_PACKAGES` — Enables In-App APK Auto-Update installation via `FileProvider` after full SHA-256 verification.
    - **Permanent No-Accessibility Policy (Updated December 15, 2026):**

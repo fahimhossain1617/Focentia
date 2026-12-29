@@ -1,8 +1,46 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
-**Document Version:** 1.0.3  
-**Last Updated:** December 27, 2026  
+**Document Version:** 1.0.5  
+**Last Updated:** December 29, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-065: Master Fix Round — Auth, Global Voice Pipeline, In-App/Notch UI & Android Screen Share/Pencil (`Issues 1–7`)
+
+- **Date:** December 29, 2026
+- **Status:** Implemented & verified locally (`tsc`, `next build`, `backend build`, ESLint, Gradle `114/114`, data isolation `16/16 + 7/7`, secret audit `9/9`, live `/api/glory/transcribe` + `/silk-wave.html`, headless Chromium CDP `0` console errors); NOT pushed to GitHub; physical Android hardware runtime pending (`PRODUCTION NOT VERIFIED`).
+- **Decision:**
+  1. **Google Sign-In Config & Web Redirect Safety (`authService.ts`, `AuthContext.tsx`, `login/page.tsx`, `signup/page.tsx`, `AuthGuardModal.tsx`, `FocentiaNativePlugin.kt`):** Keep `NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID` as the primary config with optional `R.string.google_web_client_id` native fallback, prevent web `signInWithOAuth` from redirecting prematurely to `/app` before OAuth finishes, and display inline error state in `AuthGuardModal`.
+  2. **Cross-Platform Voice Reliability (`NotchService.kt`, `NotchMicPermissionActivity.kt`, `NotchVoiceEngine.kt`, `MainActivity.java`, `GloryVoiceChatScreen.tsx`, `voice-session.js`, `useNotchVoiceSession.ts`, `voiceSessionManager.ts`, `useGloryVoice.ts`, `glorySpeechService.ts`, `gloryTranscribeRoutes.ts`):** Ensure Android 14+ `FOREGROUND_SERVICE_TYPE_MICROPHONE` is acquired while a foreground activity (`NotchMicPermissionActivity`) is active and never downgraded in background; grant Capacitor `RESOURCE_AUDIO_CAPTURE` immediately when `RECORD_AUDIO` is already held; eliminate `GloryVoiceChatScreen` `chunksRef` race and suspended `AudioContext` false-silence drops; lower VAD thresholds (`0.009` web, `0.010` native) and flush pending STT uploads before `send()`; preserve strict `GEMINI_API_KEY` (voice) vs `GLORY_GEMINI_API_KEY` (text/multimodal) separation.
+  3. **Strict UI Preservation & Notch Redesign (`GloryVoiceChatScreen.tsx`, `NotchVoiceCard.tsx`, `WebNotchOverlay.tsx`, `WebNotchGloryPanel.tsx`, `NotchGloryAiPanelBuilder.kt`, `GlassCurvedRimDrawable.kt`, `globals.css`, `next.config.ts`, `proxy.ts`):** Restore `GloryVoiceWaveCanvas` bottom glow in In-App Voice while keeping `FigiPlayer` + `FigiVoiceOrbCanvas` (`figi-orb.js`) untouched; keep `silk-wave.js` WebGL exclusively in Floating Notch Voice Mode via `<canvas>` (`PurpleSilkWaveCanvas`) instead of blocked `<iframe>`; unify `.gbar` / `GlassCurvedRimDrawable` on Focentia Navy tokens and remove inner box via `ff-bare-input`; adopt 3-button Android / 2-button Web bottom row in Floating Notch Voice Mode.
+  4. **Android Screen Share Touch Pass-Through, Glowing Pencil & Multimodal Flow (`ScreenShareConsentActivity.kt`, `NotchOverlayManager.kt`, `NotchDotMatrixView.kt`, `NotchDrawOverlay.kt`, `NotchBackgroundStatusView.kt`, `NotchAiHttpClient.kt`, `gloryRouter.ts`, `aiServerTools.ts`):** Launch native `MediaProjection` prompt directly; bind Screen Share `WindowManager` window to compact top pill bounds (`WRAP_CONTENT`, `FLAG_NOT_TOUCH_MODAL | FLAG_NOT_FOCUSABLE`) so underlying apps receive 100% of touches; gate `NotchDotMatrixView` on real mic RMS; use quadratic Bézier + `BlurMaskFilter` blue glow on `NotchDrawOverlay`; suppress `NotchBackgroundStatusController` during Screen Share / Pencil / non-`app` jobs; capture user's spoken question after Pencil `Done` (`Reading... -> Listening...`) and attach `attachmentParts` to the current user turn in `gloryRouter.ts`; render seamless Markdown (`formatMarkdownToSpannable`) without inner white box; enforce strict Diary tool isolation in `aiServerTools.ts`.
+- **Do Not Change Without Approval:** Never push/deploy without owner instruction; never alter Figi avatar/particles or WebGL silk wave shaders; never reintroduce `MATCH_PARENT` touch blocking during Screen Share.
+
+---
+
+## ADR-064: Notch AI Round 2 — Verbatim `voice_kit` Integration, `"file"` STT Field Fix, `AbortSignal`/`deferCommit`, & Transparent Dark Figi Orb
+
+- **Date:** December 29, 2026
+- **Status:** Implemented & verified locally (Web/Chromium CDP E2E, TypeScript, Next.js build, Backend `tsc`, Android JVM unit tests, Isolation tests); NOT pushed to GitHub; physical Android hardware capture pending (`PRODUCTION NOT VERIFIED`).
+- **Decision:**
+  1. **Verbatim `voice_kit` Integration (`features/notch/voice-kit/*`):** Integrated supplied `silk-wave.js`, `figi-orb.js`, `dots.js`, `voice-session.js`, and `ui.css` directly instead of custom physics/SVG rewrites. Scoped `.orbwrap > canvas` in `ui.css` (`248px` at `orbScale: 90`) so `<FigiPlayer>`'s internal `94px` canvas stays centered beneath the orb, and switched dark-mode orb clearing in `figi-orb.js` to `clearRect` + `"destination-out"` so `.fixedCharacterAnchor` never displays an opaque black square over `#0B1120`.
+  2. **Multipart `"file"` Compatibility & Non-Silent Voice State Machine:** Fixed `/api/glory/transcribe` to accept `formData.get('file') ?? formData.get('audio')`, and updated both `useNotchVoiceSession.ts` and `NotchAiHttpClient.kt` to send `'file'` with structured volatile logs and non-silent `.vstatus` error messages. Added `AbortSignal`, `deferCommit`, and `commitDeferredTurn` in `useAIAgent.ts` / `GloryRuntimeContext.tsx` so `voice-session.js` aborts mid-flight AI requests on resume and only commits non-aborted turns into Dexie/owner-scoped history.
+  3. **Android Native Parity (`notch/*`):** Added `NotchDotMatrixView.kt` (3×10 animated listening bar matching `dots.js`), expanded `NotchIcons.kt` (`COPY, SHARE, RETRY, LIKE, DISLIKE`), aligned `NotchVoiceEngine.kt` (`3000ms` auto-send, `15000ms` idle off keeping card open), and added `ScreenShareConsentActivity.kt` without adding any unapproved permissions to `AndroidManifest.xml`.
+- **Do Not Change Without Approval:** Never push/deploy without owner approval; never deviate from `voice_kit` timing/visual specs or remove `AbortSignal` merge-on-resume cancellation.
+
+---
+
+## ADR-063: Notch Glory AI Chat, Silk Wave Voice, Android Screen Share/Pencil, Figi Voice Orb & Figi Default (`v1.1.50`)
+
+- **Date:** December 28, 2026
+- **Status:** Implemented & verified locally (unit tests, builds, CDP UI QA, signed APK `Focentia-1.1.50.apk`); NOT pushed to GitHub; physical Android hardware capture pending.
+- **Decision:**
+  1. **Single Synchronous Default Assistant (`assistantDefaults.ts`):** Set `DEFAULT_ASSISTANT_CHARACTER = "figi"` cleanly from `localStorage` in `useState` initializer so new installs/guests render Figi with zero Glory flash, while preserving explicit saved `"glory"` choices across updates, guest migration (`localDbService.ts` + `settingsRepository.ts` `id: "prefs"`), login, and E2EE sync. Voice Mode always displays Figi and restores user's choice on exit.
+  2. **Locked Visual Physics, Navy Recolor Only (`FigiVoiceOrbCanvas.tsx`, `PurpleSilkWaveCanvas.tsx`, `notch_wave.html`):** Preserved all particle/wave physics constants from `Voice_Orb.html` (`4500`, `1.0`, `0.8`, `1.0`, `100`) and `Purple_Silk_Wave.html` (`SPEED=1.0`, `BASE_AMP=0.40`, `MIC_GAIN=0.55`, `NOISE_GATE=0.025`) with transparent canvases and Navy Dark/Light palettes matching `COLOR_SYSTEM.md`.
+  3. **Shared Live AI Runtime & Notch Tab (`GloryRuntimeContext.tsx`, `WebNotchOverlay.tsx`, `NotchGloryAiPanelBuilder.kt`):** Moved `useAIAgent` runtime into `<GloryRuntimeProvider>` so full app & Notch share identical live sessions, streaming text, background status banners (`"Your answer is ready"` / `"Retry"`), and `notchMode` concise instruction; ordered rail tabs `[Home, Glory AI, Focus, Timer]` and removed Glory from Quick access.
+  4. **Android-Only Screen Share & Pencil Gate (`WebNotchGloryPanel.tsx`, `NotchScreenShareManager.kt`, `NotchDrawOverlay.kt`, `AndroidManifest.xml`, `APK_DISTRIBUTION_RULES.md`):** Non-Android platforms keep both buttons visible via `Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android"`, never call `getDisplayMedia` or prompt, and show a concise EN/BN Android-only notice. Android uses foreground-service `MediaProjection` + single-frame in-memory `ImageReader` capture (blocked on Diary, black-guarded on DRM/`FLAG_SECURE`) and overlay annotation, adding owner-approved `FOREGROUND_SERVICE_MEDIA_PROJECTION` & `FOREGROUND_SERVICE_MICROPHONE` declarations (`17` permissions total).
+- **Do Not Change Without Approval:** Never push/deploy without owner instruction; never change Screen Share/Pencil detection away from native Capacitor Android check.
 
 ---
 

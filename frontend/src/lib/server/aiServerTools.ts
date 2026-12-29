@@ -7,7 +7,6 @@ import {
   dbGetTasks,
   dbGetNotes,
   dbGetLearningData,
-  dbGetDiaryTopics,
   dbGetFocusSessions,
   dbGetUserProfile,
 } from './db';
@@ -271,66 +270,19 @@ export async function getNoteOrFileContent(
   });
 }
 
-// 7. search_diary_entries
+// 7. search_diary_entries (DISABLED — Diary Isolation)
 export async function searchDiaryEntries(
-  userId: string,
-  args: { query?: string; topicTitle?: string }
+  _userId: string,
+  _args: { query?: string; topicTitle?: string }
 ): Promise<any[]> {
-  if (!userId) return [];
-  let topics: any[] = [];
-  try {
-    topics = (await dbGetDiaryTopics(userId)) || [];
-  } catch {
-    topics = [];
-  }
-  const q = (args.query || '').toLowerCase();
-
-  const results: any[] = [];
-  for (const t of topics) {
-    if (args.topicTitle && !t.title?.toLowerCase().includes(args.topicTitle.toLowerCase())) {
-      continue;
-    }
-
-    const entries = Array.isArray(t.entries) ? t.entries : [];
-    for (const entry of entries) {
-      if (!q || entry.content?.toLowerCase().includes(q) || entry.title?.toLowerCase().includes(q)) {
-        results.push({
-          topicId: t.id,
-          topicTitle: t.title,
-          entryId: entry.id,
-          entryTitle: entry.title || t.title,
-          contentExcerpt: entry.content ? entry.content.slice(0, 200) : '',
-          createdAt: entry.createdAt,
-        });
-      }
-    }
-  }
-
-  return sanitizeOutput(results.slice(0, 30));
+  return [];
 }
 
-// 8. get_diary_entry
+// 8. get_diary_entry (DISABLED — Diary Isolation)
 export async function getDiaryEntry(
-  userId: string,
-  args: { topicId?: string; entryId?: string; topicTitle?: string }
+  _userId: string,
+  _args: { topicId?: string; entryId?: string; topicTitle?: string }
 ): Promise<any | null> {
-  if (!userId) return null;
-  let topics: any[] = [];
-  try {
-    topics = (await dbGetDiaryTopics(userId)) || [];
-  } catch {
-    topics = [];
-  }
-
-  for (const t of topics) {
-    if (args.topicId && t.id === args.topicId) return sanitizeOutput(t);
-    if (args.topicTitle && t.title?.toLowerCase() === args.topicTitle.toLowerCase()) return sanitizeOutput(t);
-    if (args.entryId && Array.isArray(t.entries)) {
-      const entry = t.entries.find((e: any) => e.id === args.entryId);
-      if (entry) return sanitizeOutput({ topic: t.title, entry });
-    }
-  }
-
   return null;
 }
 
@@ -443,9 +395,12 @@ export async function executeServerTool(
       case 'get_note_or_file_content':
         return { success: true, toolName, data: await getNoteOrFileContent(userId, args || {}) };
       case 'search_diary_entries':
-        return { success: true, toolName, data: await searchDiaryEntries(userId, args || {}) };
       case 'get_diary_entry':
-        return { success: true, toolName, data: await getDiaryEntry(userId, args || {}) };
+        return {
+          success: false,
+          toolName,
+          error: 'Diary content is strictly private and isolated from AI access.',
+        };
       case 'get_performance_report':
         return { success: true, toolName, data: await getPerformanceReport(userId, args) };
       case 'get_available_app_destinations':

@@ -10,6 +10,7 @@
 
 | Feature | Current Status | Main Location | Important Dependencies | Known Issues |
 | :--- | :--- | :--- | :--- | :--- |
+| **Notch Glory AI, Silk Wave Voice, Screen Share/Pencil & Figi Default (`v1.1.50`)** | **IMPLEMENTED — VERIFIED LOCAL/BUILD/UNIT/CDP (Phone Screen Share Hardware Pending)** | `GloryRuntimeContext.tsx`, `FigiVoiceOrbCanvas.tsx`, `PurpleSilkWaveCanvas.tsx`, `WebNotchGloryPanel.tsx`, `assistantDefaults.ts`, Android `notch/*` | Shared `AnalyserNode`, WebGL2 Silk Wave, `MediaProjection` (`NotchScreenShareManager`), `NotchDrawOverlay`, `NotchVoiceEngine` | Non-Android Screen Share/Pencil shows EN/BN Android-only message without calling `getDisplayMedia`. Desktop/Phone CDP QA, Gradle 105 unit tests, signed `Focentia-1.1.50.apk` (`28.94 MB`, 17 owner-approved permissions) verified; physical Android phone capture/draw/mic & live deploy remain `NOT VERIFIED`. |
 | **Authentication (Email/Password)** | **VERIFIED** | `frontend/src/services/authService.ts` | Supabase Auth, `auth.users` | None. Tested via `test_auth_isolation.ts`. |
 | **Pre-Verification Signup Flow** | **VERIFIED** | `frontend/src/services/authService.ts`, `route.ts` | `public.pending_signups`, Nodemailer | Requires working SMTP configuration to deliver OTPs. |
 | **Password Reset & Recovery Flow** | **VERIFIED** | `frontend/src/app/reset-password/page.tsx`, `route.ts` | `public.pending_password_resets`, Nodemailer | Dedicated 2-step UI + OTP verification and theme adaptation. |

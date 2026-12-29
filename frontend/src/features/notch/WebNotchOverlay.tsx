@@ -15,9 +15,15 @@ import {
 } from "lucide-react";
 import { AIOrbFace } from "@/components/ai-agent/AIOrbFace";
 import type { OrbMood } from "@/components/ai-agent/useOrbMood";
+import { GloryOrbIcon } from "@/components/icons/GloryOrbIcon";
+import LatticeLoader from "@/components/ui/LatticeLoader";
 import { APP_NAV_ITEMS, SIDEBAR_TRANSLATION_KEYS } from "@/config/appNavigation";
 import { useAppContext } from "@/context/AppContext";
+import { useGloryRuntime } from "@/context/GloryRuntimeContext";
 import { useTimer } from "@/context/TimerContext";
+import { WebNotchGloryPanel } from "./WebNotchGloryPanel";
+import { NotchVoiceCard } from "./NotchVoiceCard";
+import { useNotchVoiceSession } from "./useNotchVoiceSession";
 import { getFocusPauseMotivation } from "@/features/focus/focusPauseMotivation";
 import { useTranslation } from "@/hooks/useTranslation";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
@@ -48,7 +54,7 @@ import {
   type WebWeatherSnapshot,
 } from "./weatherClient";
 
-type NotchTab = "home" | "focus" | "timer";
+type NotchTab = "home" | "ai" | "focus" | "timer";
 
 const EASE_CURVE = "cubic-bezier(0.4, 0, 0.2, 1)";
 const EDGE_MARGIN_PX = 4;
@@ -196,7 +202,20 @@ function resolveNearestEdge(
 }
 
 export function WebNotchOverlay() {
-  const { state, addTask, updateTask, startFocusSession, navigateTo } = useAppContext();
+  const { state, isOnline, addTask, updateTask, startFocusSession, navigateTo, showToast } = useAppContext();
+  const {
+    ownerId,
+    agent,
+    isLimitExhausted,
+    isGuestLimit,
+    submitGloryMessage,
+    openInFullGlory,
+    notchCollapseHandlerRef,
+    setNotchAiFocused,
+    backgroundStatus,
+    openBackgroundAnswer,
+    retryBackgroundRequest,
+  } = useGloryRuntime();
   const { t } = useTranslation();
   const sharedTimer = useTimer();
   const isBn = state.lang === "bn";
@@ -206,6 +225,7 @@ export function WebNotchOverlay() {
   const [viewport, setViewport] = useState({ w: 1280, h: 800 });
   const [config, setConfig] = useState<NotchConfig>(() => loadWebNotchConfig());
   const [expanded, setExpanded] = useState(false);
+  const [voiceCardOpen, setVoiceCardOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NotchTab>("home");
   const [now, setNow] = useState<Date>(() => new Date());
   const [previewHighlight, setPreviewHighlight] = useState(false);
@@ -421,19 +441,128 @@ export function WebNotchOverlay() {
     };
   }, [resetFadeTimer]);
 
+  const notchVoice = useNotchVoiceSession({
+    isOpen: voiceCardOpen,
+    isBn,
+    isOnline,
+    isLimitExhausted,
+    onCreateNewChat: () => {
+      agent.createNewSession();
+      return crypto.randomUUID();
+    },
+    onAskAi: async (chatId, cleanText, signal) => {
+      return await submitGloryMessage({
+        text: cleanText,
+        mode: "default",
+        notchMode: true,
+        voiceChatMode: true,
+        sessionId: chatId,
+        signal,
+        deferCommit: true,
+      });
+    },
+    onCommitReply: async (chatId, userText, reply, signal) => {
+      if (signal.aborted) return;
+      await agent.commitDeferredTurn(chatId, userText, reply);
+    },
+  });
+
+  const handleOpenVoiceCard = useCallback(() => {
+    agent.createNewSession();
+    setExpanded(false);
+    setVoiceCardOpen(true);
+  }, [agent]);
+
+  const handleVoiceCopyReply = useCallback(
+    async (text: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        showToast(isBn ? "কপি করা যায়নি।" : "Could not copy.", "info");
+        return false;
+      }
+    },
+    [isBn, showToast]
+  );
+
+  const handleVoiceShareReply = useCallback(
+    async (text: string) => {
+      try {
+        if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+          await navigator.share({ text });
+          return;
+        }
+        await navigator.clipboard.writeText(text);
+        showToast(isBn ? "শেয়ারের জন্য কপি হয়েছে।" : "Copied to share.", "info");
+      } catch {}
+    },
+    [isBn, showToast]
+  );
+
+  const handleVoiceRegenerateReply = useCallback(
+    (assistantIdx: number) => {
+      if (agent.isThinking || agent.isTyping || isLimitExhausted) return;
+      for (let i = assistantIdx - 1; i >= 0; i -= 1) {
+        const prev = agent.messages[i];
+        if (prev?.role === "user" && prev.content?.trim()) {
+          void submitGloryMessage({
+            text: prev.content.trim(),
+            mode: "default",
+            notchMode: true,
+            voiceChatMode: true,
+          });
+          return;
+        }
+      }
+    },
+    [agent.isThinking, agent.isTyping, agent.messages, isLimitExhausted, submitGloryMessage]
+  );
+
+  useEffect(() => {
+    setVoiceCardOpen(false);
+  }, [ownerId]);
+
+  useEffect(() => {
+    setNotchAiFocused((expanded && activeTab === "ai") || voiceCardOpen);
+  }, [expanded, activeTab, voiceCardOpen, setNotchAiFocused]);
+
+  useEffect(() => {
+    notchCollapseHandlerRef.current = () => {
+      notchVoice.shutOff();
+      setVoiceCardOpen(false);
+      setExpanded(false);
+      setAddTaskOpen(false);
+    };
+    return () => {
+      if (notchCollapseHandlerRef.current) notchCollapseHandlerRef.current = null;
+    };
+  }, [notchCollapseHandlerRef, notchVoice]);
+
   // Close on click outside or Escape (no cross button per Image 7)
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded && !voiceCardOpen) return;
     const onPointerDown = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        if (voiceCardOpen) {
+          notchVoice.shutOff();
+          setVoiceCardOpen(false);
+        }
         setExpanded(false);
         setAddTaskOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (addTaskOpen) setAddTaskOpen(false);
-        else setExpanded(false);
+        if (voiceCardOpen) {
+          notchVoice.shutOff();
+          setVoiceCardOpen(false);
+          setExpanded(false);
+        } else if (addTaskOpen) {
+          setAddTaskOpen(false);
+        } else {
+          setExpanded(false);
+        }
       }
     };
     document.addEventListener("mousedown", onPointerDown);
@@ -442,7 +571,7 @@ export function WebNotchOverlay() {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [expanded, addTaskOpen]);
+  }, [expanded, voiceCardOpen, addTaskOpen, notchVoice]);
 
   if (isAndroid || !mounted || (!config.enabled && !previewHighlight)) {
     return null;
@@ -555,7 +684,6 @@ export function WebNotchOverlay() {
     "mind",
     "diary",
     "learning",
-    "ai-agent",
     "pdf",
   ]);
   const quickAccessItems = APP_NAV_ITEMS.filter((item) => quickAccessIds.has(item.id)).map(
@@ -584,7 +712,7 @@ export function WebNotchOverlay() {
         continuousTopNotch
           ? { width: "100%" }
           : {
-              width: "min(350px, calc(100vw - 24px))",
+              width: activeTab === "ai" ? "min(400px, calc(100vw - 24px))" : "min(350px, calc(100vw - 24px))",
               background: panelGlassBg,
               border: `1px solid ${glassBorder}`,
               backdropFilter: "blur(26px) saturate(165%)",
@@ -598,7 +726,7 @@ export function WebNotchOverlay() {
       }
       className="flex overflow-hidden select-none"
     >
-      {/* Left Vertical Rail: icon-only tabs (Home, Focus, Timer), NO Glory face */}
+      {/* Left Vertical Rail: icon-only tabs (Home, Glory AI, Focus, Timer), NO Glory face */}
       <div
         style={{ background: railGlassBg }}
         className="w-[42px] shrink-0 flex flex-col items-center py-2.5 gap-1"
@@ -606,6 +734,7 @@ export function WebNotchOverlay() {
         {(
           [
             ["home", Home, isBn ? "হোম" : "Home"],
+            ["ai", GloryOrbIcon, isBn ? "গ্লোরি AI" : "Glory AI"],
             ["focus", Target, isBn ? "ফোকাস" : "Focus"],
             ["timer", Timer, isBn ? "টাইমার" : "Timer"],
           ] as const
@@ -631,25 +760,33 @@ export function WebNotchOverlay() {
 
       {/* Main Panel Column (compact for laptop) */}
       <div className="flex-1 min-w-0 p-2.5 flex flex-col gap-2">
-        {/* Header: tab title left, single small open-in-app icon right (NO cross button, NO Glory face) */}
+        {/* Header: tab title left, single small open-in-app icon right (NO Glory face) */}
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold" style={{ color: textSecondary }}>
             {activeTab === "home"
               ? isBn
                 ? "হোম"
                 : "Home"
-              : activeTab === "focus"
+              : activeTab === "ai"
                 ? isBn
-                  ? "ফোকাস"
-                  : "Focus"
-                : isBn
-                  ? "টাইমার"
-                  : "Timer"}
+                  ? "গ্লোরি AI"
+                  : "Glory AI"
+                : activeTab === "focus"
+                  ? isBn
+                    ? "ফোকাস"
+                    : "Focus"
+                  : isBn
+                    ? "টাইমার"
+                    : "Timer"}
           </span>
           <button
             type="button"
             title={isBn ? "অ্যাপে খুলুন" : "Open in app"}
             onClick={() => {
+              if (activeTab === "ai") {
+                openInFullGlory(agent.activeSessionId);
+                return;
+              }
               setExpanded(false);
               navigateTo(activeTab === "home" ? "today" : "focus");
             }}
@@ -659,6 +796,22 @@ export function WebNotchOverlay() {
             <ExternalLink size={12} />
           </button>
         </div>
+
+        {/* GLORY AI TAB (Section 4) */}
+        {activeTab === "ai" && (
+          <WebNotchGloryPanel
+            isDark={isDark}
+            isBn={isBn}
+            accentHex={accentHex}
+            onAccentHex={onAccentHex}
+            innerCardBg={innerCardBg}
+            glassBorder={glassBorder}
+            textPrimary={textPrimary}
+            textSecondary={textSecondary}
+            onCollapseNotch={() => setExpanded(false)}
+            onOpenVoiceCard={handleOpenVoiceCard}
+          />
+        )}
 
         {/* HOME TAB (compact Image 7 layout & order for laptop) */}
         {activeTab === "home" && (
@@ -809,7 +962,25 @@ export function WebNotchOverlay() {
               )}
             </div>
 
-            {/* 4. Quick access grid (compact 7 items matching Image 7) */}
+            {/* 4. Glory AI entry under Home (removed from Quick access) */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("ai")}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl transition-colors cursor-pointer"
+              style={{ background: innerCardBg, color: textPrimary }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <GloryOrbIcon size={15} style={{ color: accentHex }} />
+                <span className="text-[11.5px] font-semibold truncate">
+                  {isBn ? "গ্লোরি AI" : "Glory AI"}
+                </span>
+              </div>
+              <span className="text-[10.5px]" style={{ color: textSecondary }}>
+                {isBn ? "জিজ্ঞাসা করো" : "Ask"}
+              </span>
+            </button>
+
+            {/* 5. Quick access grid (compact 6 items matching Image 7; Glory omitted) */}
             <div className="space-y-1">
               <span className="text-[10px] font-semibold" style={{ color: textMuted }}>
                 {isBn ? "দ্রুত প্রবেশ" : "Quick access"}
@@ -1145,6 +1316,10 @@ export function WebNotchOverlay() {
         setDragPos(null);
         setIsDragging(false);
       } else {
+        if (backgroundStatus.doneReady) {
+          openBackgroundAnswer();
+          return;
+        }
         setExpanded(true);
       }
       try {
@@ -1154,11 +1329,12 @@ export function WebNotchOverlay() {
       }
     };
 
-    const ballText = !isDragging ? activeMessage?.text || activeTimerText : "";
+    const bgSideText = !isDragging && backgroundStatus.active ? backgroundStatus.statusText : "";
+    const ballText = bgSideText || (!isDragging ? activeMessage?.text || activeTimerText : "");
     const isStretched = Boolean(ballText);
 
     // Position opened panel safely inside viewport away from the ball's edge
-    const panelW = Math.min(350, viewport.w - 24);
+    const panelW = Math.min(activeTab === "ai" ? 400 : 350, viewport.w - 24);
     const panelLeft =
       config.ballEdge === "left"
         ? 12
@@ -1190,11 +1366,13 @@ export function WebNotchOverlay() {
             transition: `left 280ms ${EASE_CURVE}, top 280ms ${EASE_CURVE}, opacity 280ms ${EASE_CURVE}`,
           };
 
+    const isOpenView = expanded || voiceCardOpen;
+
     return (
       <div
         ref={containerRef}
         style={
-          expanded
+          isOpenView
             ? {
                 position: "fixed",
                 left: `${panelLeft}px`,
@@ -1209,8 +1387,8 @@ export function WebNotchOverlay() {
         }}
         onMouseLeave={() => setIsHovered(false)}
       >
-        {!expanded ? (
-          /* Perfect round Glory ball that stretches lengthwise into a rounded pill for messages */
+        {!isOpenView ? (
+          /* Perfect round Glory ball that stretches lengthwise into a Dynamic-Island pill for AI thinking / messages */
           <div
             role="button"
             tabIndex={0}
@@ -1225,40 +1403,119 @@ export function WebNotchOverlay() {
               minWidth: `${ballSize}px`,
               minHeight: `${ballSize}px`,
               maxWidth: "min(360px, 75vw)",
-              paddingLeft: isStretched ? "10px" : "0px",
-              paddingRight: isStretched ? "10px" : "0px",
-              paddingTop: "4px",
-              paddingBottom: "4px",
+              paddingLeft: isStretched ? "12px" : "0px",
+              paddingRight: isStretched ? "14px" : "0px",
+              paddingTop: "5px",
+              paddingBottom: "5px",
               background: ballGlassBg,
               border: `1px solid ${glassBorder}`,
               borderRadius: "999px",
               backdropFilter: "blur(20px) saturate(160%)",
               WebkitBackdropFilter: "blur(20px) saturate(160%)",
-              boxShadow: "0 6px 20px rgba(0, 0, 0, 0.18)",
+              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.22)",
               opacity: isFaded && !isStretched ? 0.4 : 1,
               transition: `opacity 280ms ${EASE_CURVE}, padding 280ms ${EASE_CURVE}`,
             }}
-            className={`flex items-center justify-center gap-2 cursor-grab active:cursor-grabbing select-none ${
+            className={`flex items-center justify-center gap-2.5 cursor-grab active:cursor-grabbing select-none ${
               growLeft && isStretched ? "flex-row-reverse" : "flex-row"
             }`}
           >
-            <AIOrbFace
-              mood={currentOrbMood}
-              compact
-              interactive={false}
-              cursorTrackingEnabled={state.activePage !== "ai-agent"}
-              sizePx={glorySize}
-              isLight={!isDark}
-              language={isBn ? "bn" : "en"}
-            />
-            {isStretched && (
-              <span
-                className="text-xs font-medium leading-snug line-clamp-2"
-                style={{ color: textPrimary }}
-              >
-                {ballText}
-              </span>
+            {backgroundStatus.active && backgroundStatus.running ? (
+              <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ background: `${accentHex}22` }}>
+                <LatticeLoader
+                  iconOnly
+                  autoShuffle
+                  cellSize={3.5}
+                  gap={1.5}
+                  color={accentHex}
+                />
+              </div>
+            ) : (
+              <AIOrbFace
+                mood={currentOrbMood}
+                compact
+                interactive={false}
+                cursorTrackingEnabled={state.activePage !== "ai-agent"}
+                sizePx={glorySize}
+                isLight={!isDark}
+                language={isBn ? "bn" : "en"}
+              />
             )}
+            {isStretched && (
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="flex flex-col min-w-0">
+                  {backgroundStatus.active && (
+                    <span
+                      className="text-[9.5px] font-medium leading-tight truncate"
+                      style={{ color: textMuted }}
+                    >
+                      {isBn ? "গ্লোরি AI" : "Glory AI"}
+                    </span>
+                  )}
+                  <span
+                    className="text-[12px] font-semibold leading-snug truncate"
+                    style={{ color: textPrimary }}
+                  >
+                    {ballText}
+                  </span>
+                </div>
+                {backgroundStatus.active && backgroundStatus.doneReady && (
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ background: accentHex }}
+                  />
+                )}
+                {backgroundStatus.active && backgroundStatus.failed && (
+                  <button
+                    type="button"
+                    onPointerDown={(ev) => ev.stopPropagation()}
+                    onPointerUp={(ev) => {
+                      ev.stopPropagation();
+                      retryBackgroundRequest();
+                    }}
+                    className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 cursor-pointer"
+                    style={{ background: accentHex, color: onAccentHex }}
+                  >
+                    {isBn ? "আবার" : "Retry"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ) : voiceCardOpen ? (
+          <div style={{ width: "min(340px, calc(100vw - 24px))" }}>
+            <NotchVoiceCard
+              isDark={isDark}
+              isBn={isBn}
+              sessionState={notchVoice.sessionState}
+              rmsLevel={notchVoice.rmsLevel}
+              isTranscribing={notchVoice.isTranscribing}
+              isThinking={agent.isThinking}
+              isTyping={agent.isTyping}
+              gloryPhase={agent.gloryPhase ?? undefined}
+              toolSteps={agent.toolSteps}
+              streamingText={agent.streamingText}
+              liveTranscript={notchVoice.liveTranscript}
+              errorMsg={notchVoice.errorMsg}
+              messages={agent.messages.map((m) => ({
+                id: m.id,
+                role: m.role === "user" ? "user" : "assistant",
+                content: m.content || "",
+              }))}
+              limitLeftPercent={agent.limitLeftPercent}
+              showLimitLeft={isGuestLimit || Boolean(agent.tokenStatus && agent.tokenStatus.total > 0)}
+              showScreenShareTopRight={false}
+              onClose={() => {
+                notchVoice.shutOff();
+                setVoiceCardOpen(false);
+                setExpanded(true);
+                setActiveTab("ai");
+              }}
+              onToggleMic={notchVoice.toggleMic}
+              onCopyReply={handleVoiceCopyReply}
+              onShareReply={handleVoiceShareReply}
+              onRegenerateReply={handleVoiceRegenerateReply}
+            />
           </div>
         ) : (
           renderImage7Panel()
@@ -1270,13 +1527,16 @@ export function WebNotchOverlay() {
   // =========================================================================
   // RENDER 2: PC TOP NOTCH (Single continuous element: closed <-> open morph)
   // =========================================================================
-  const collapsedText = activeMessage?.text || activeTimerText;
+  const collapsedText = backgroundStatus.active
+    ? backgroundStatus.statusText
+    : activeMessage?.text || activeTimerText;
   const sizeT = Math.max(0, Math.min(1, (sizeScale - 40) / 24));
   const topNotchH = Math.round(36 + sizeT * 10);          // 36px..46px
   const topBaseW = Math.round(138 + sizeT * 64);          // 138px..202px
   const topGlorySz = Math.round(26 + sizeT * 8);          // 26px..34px (fills ~93% of box)
+  const topExtraW = backgroundStatus.active && backgroundStatus.failed ? 64 : 0;
   const topNotchW = collapsedText
-    ? Math.max(topBaseW + 96, Math.min(440, topGlorySz + 52 + Math.round(collapsedText.length * 7.0)))
+    ? Math.max(topBaseW + 96, Math.min(440, topGlorySz + 52 + topExtraW + Math.round(collapsedText.length * 7.0)))
     : topBaseW;
   const topFontPx = +(13 + sizeT * 1.5).toFixed(1);       // 13px..14.5px
   const topEar = 14;
@@ -1284,115 +1544,227 @@ export function WebNotchOverlay() {
   const topNotchBg = isDark ? "#111827" : "#FFFFFF";
   const topNotchText = isDark ? "#F5F7FA" : "#111827";
   const topNotchSubText = isDark ? "#94A3B8" : "#52627A";
-  const openWidthExpr = "min(356px, calc(100vw - 24px))";
+  const isTopOpen = expanded || voiceCardOpen;
+  const openWidthExpr = voiceCardOpen
+    ? "min(340px, calc(100vw - 24px))"
+    : activeTab === "ai"
+      ? "min(460px, calc(100vw - 24px))"
+      : "min(356px, calc(100vw - 24px))";
+  const topActiveBg = voiceCardOpen ? "transparent" : isTopOpen ? panelGlassBg : topNotchBg;
 
   return (
     <div
       ref={containerRef}
       style={{
-        width: expanded ? openWidthExpr : `${topNotchW}px`,
-        height: expanded ? `${measuredPanelHeight}px` : `${topNotchH}px`,
-        borderBottomLeftRadius: expanded ? "22px" : `${topCornerR}px`,
-        borderBottomRightRadius: expanded ? "22px" : `${topCornerR}px`,
-        background: expanded ? panelGlassBg : topNotchBg,
-        backdropFilter: expanded ? "blur(26px) saturate(165%)" : "none",
-        WebkitBackdropFilter: expanded ? "blur(26px) saturate(165%)" : "none",
-        boxShadow: expanded
-          ? isDark
-            ? "0 18px 42px rgba(0, 0, 0, 0.48)"
-            : "0 16px 38px rgba(15, 23, 42, 0.16)"
-          : isDark
-            ? "0 6px 14px rgba(0, 0, 0, 0.32)"
-            : "0 4px 12px rgba(15, 23, 42, 0.14)",
+        width: isTopOpen ? openWidthExpr : `${topNotchW}px`,
+        height: voiceCardOpen ? "auto" : expanded ? `${measuredPanelHeight}px` : `${backgroundStatus.active ? Math.max(topNotchH, 46) : topNotchH}px`,
+        borderBottomLeftRadius: voiceCardOpen ? "26px" : expanded ? "22px" : `${topCornerR}px`,
+        borderBottomRightRadius: voiceCardOpen ? "26px" : expanded ? "22px" : `${topCornerR}px`,
+        borderTopLeftRadius: voiceCardOpen ? "26px" : "0px",
+        borderTopRightRadius: voiceCardOpen ? "26px" : "0px",
+        marginTop: voiceCardOpen ? "10px" : "0px",
+        background: topActiveBg,
+        backdropFilter: expanded && !voiceCardOpen ? "blur(26px) saturate(165%)" : "none",
+        WebkitBackdropFilter: expanded && !voiceCardOpen ? "blur(26px) saturate(165%)" : "none",
+        boxShadow: voiceCardOpen
+          ? "none"
+          : expanded
+            ? isDark
+              ? "0 18px 42px rgba(0, 0, 0, 0.48)"
+              : "0 16px 38px rgba(15, 23, 42, 0.16)"
+            : isDark
+              ? "0 6px 14px rgba(0, 0, 0, 0.32)"
+              : "0 4px 12px rgba(15, 23, 42, 0.14)",
         transition:
-          "width 250ms ease-out, height 250ms ease-out, border-radius 250ms ease-out, background-color 250ms ease-out",
+          "width 250ms ease-out, height 250ms ease-out, border-radius 250ms ease-out, background-color 250ms ease-out, margin-top 220ms ease-out",
       }}
       className="hidden md:block fixed top-0 left-1/2 -translate-x-1/2 z-[70] select-none"
     >
-      {/* Left & Right curved shoulder corners attached seamlessly to top edge */}
-      <svg
-        width={topEar}
-        height={topEar}
-        viewBox={`0 0 ${topEar} ${topEar}`}
-        className="absolute top-0 pointer-events-none"
-        style={{ left: `-${topEar}px` }}
-        aria-hidden="true"
-      >
-        <path
-          d={`M 0 0 L ${topEar} 0 L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`}
-          fill={expanded ? panelGlassBg : topNotchBg}
-        />
-      </svg>
-      <svg
-        width={topEar}
-        height={topEar}
-        viewBox={`0 0 ${topEar} ${topEar}`}
-        className="absolute top-0 pointer-events-none"
-        style={{ right: `-${topEar}px` }}
-        aria-hidden="true"
-      >
-        <path
-          d={`M 0 0 L ${topEar} 0 Q 0 0 0 ${topEar} Z`}
-          fill={expanded ? panelGlassBg : topNotchBg}
-        />
-      </svg>
+      {/* Left & Right curved shoulder corners attached seamlessly to top edge (hidden when standalone Voice Card floats) */}
+      {!voiceCardOpen && (
+        <>
+          <svg
+            width={topEar}
+            height={topEar}
+            viewBox={`0 0 ${topEar} ${topEar}`}
+            className="absolute top-0 pointer-events-none"
+            style={{ left: `-${topEar}px` }}
+            aria-hidden="true"
+          >
+            <path
+              d={`M 0 0 L ${topEar} 0 L ${topEar} ${topEar} Q ${topEar} 0 0 0 Z`}
+              fill={expanded ? panelGlassBg : topNotchBg}
+            />
+          </svg>
+          <svg
+            width={topEar}
+            height={topEar}
+            viewBox={`0 0 ${topEar} ${topEar}`}
+            className="absolute top-0 pointer-events-none"
+            style={{ right: `-${topEar}px` }}
+            aria-hidden="true"
+          >
+            <path
+              d={`M 0 0 L ${topEar} 0 Q 0 0 0 ${topEar} Z`}
+              fill={expanded ? panelGlassBg : topNotchBg}
+            />
+          </svg>
+        </>
+      )}
 
-      {/* Closed state trigger */}
-      {!expanded && (
+      {/* Closed state trigger (with MP4-video Dynamic Island animated thinking pill) */}
+      {!isTopOpen && (
         <div
           role="button"
           tabIndex={0}
           aria-label="Focentia Top Notch"
-          onClick={() => setExpanded(true)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") setExpanded(true);
+          onClick={() => {
+            if (backgroundStatus.doneReady) {
+              openBackgroundAnswer();
+              return;
+            }
+            setExpanded(true);
           }}
-          className="w-full h-full flex items-center justify-center gap-3 px-4 cursor-pointer"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              if (backgroundStatus.doneReady) openBackgroundAnswer();
+              else setExpanded(true);
+            }
+          }}
+          className="w-full h-full flex items-center justify-center gap-2.5 px-4 cursor-pointer"
         >
-          <AIOrbFace
-            mood={currentOrbMood}
-            compact
-            interactive={false}
-            cursorTrackingEnabled={state.activePage !== "ai-agent"}
-            sizePx={topGlorySz}
-            isLight={!isDark}
-            language={isBn ? "bn" : "en"}
-          />
-          {collapsedText ? (
-            <span
-              className="font-medium whitespace-nowrap truncate"
-              style={{
-                color: topNotchText,
-                fontSize: `${Math.max(12.5, topFontPx - 1)}px`,
-                maxWidth: `${topNotchW - topGlorySz - 48}px`,
-              }}
-            >
-              {collapsedText}
-            </span>
+          {backgroundStatus.active && backgroundStatus.running ? (
+            <div className="flex items-center gap-2.5 min-w-0">
+              <LatticeLoader
+                iconOnly
+                autoShuffle
+                cellSize={3.5}
+                gap={1.5}
+                color={accentHex}
+              />
+              <div className="flex flex-col leading-tight min-w-0">
+                <span
+                  className="text-[9.5px] font-medium truncate"
+                  style={{ color: topNotchSubText }}
+                >
+                  {isBn ? "গ্লোরি AI কাজ করছে" : "Glory AI"}
+                </span>
+                <span
+                  className="font-semibold whitespace-nowrap truncate"
+                  style={{
+                    color: topNotchText,
+                    fontSize: `${Math.max(12.5, topFontPx - 0.5)}px`,
+                    maxWidth: `${topNotchW - 76}px`,
+                  }}
+                >
+                  {collapsedText}
+                </span>
+              </div>
+            </div>
           ) : (
-            <span
-              className="font-semibold tabular-nums whitespace-nowrap"
-              style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
-            >
-              {clockDigits}
-            </span>
+            <>
+              <AIOrbFace
+                mood={currentOrbMood}
+                compact
+                interactive={false}
+                cursorTrackingEnabled={state.activePage !== "ai-agent"}
+                sizePx={topGlorySz}
+                isLight={!isDark}
+                language={isBn ? "bn" : "en"}
+              />
+              {collapsedText ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className="font-semibold whitespace-nowrap truncate"
+                    style={{
+                      color: topNotchText,
+                      fontSize: `${Math.max(12.5, topFontPx - 1)}px`,
+                      maxWidth: `${topNotchW - topGlorySz - 48 - topExtraW}px`,
+                    }}
+                  >
+                    {collapsedText}
+                  </span>
+                  {backgroundStatus.active && backgroundStatus.doneReady && (
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ background: accentHex }}
+                    />
+                  )}
+                  {backgroundStatus.active && backgroundStatus.failed && (
+                    <button
+                      type="button"
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        retryBackgroundRequest();
+                      }}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 cursor-pointer"
+                      style={{ background: accentHex, color: onAccentHex }}
+                    >
+                      {isBn ? "আবার" : "Retry"}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <span
+                  className="font-semibold tabular-nums whitespace-nowrap"
+                  style={{ color: topNotchSubText, fontSize: `${topFontPx}px` }}
+                >
+                  {clockDigits}
+                </span>
+              )}
+            </>
           )}
         </div>
       )}
 
-      {/* Open state content (fades in after shape starts growing) */}
-      <div
-        className="w-full overflow-hidden"
-        style={{
-          opacity: expanded ? 1 : 0,
-          pointerEvents: expanded ? "auto" : "none",
-          transition: expanded ? "opacity 180ms ease-out 70ms" : "opacity 90ms ease-out",
-          borderBottomLeftRadius: "22px",
-          borderBottomRightRadius: "22px",
-        }}
-      >
-        {expanded && renderImage7Panel(true)}
-      </div>
+      {/* Open state content: either Standalone Glassmorphic Voice Card OR Normal Notch Panel */}
+      {voiceCardOpen ? (
+        <NotchVoiceCard
+          isDark={isDark}
+          isBn={isBn}
+          sessionState={notchVoice.sessionState}
+          rmsLevel={notchVoice.rmsLevel}
+          isTranscribing={notchVoice.isTranscribing}
+          isThinking={agent.isThinking}
+          isTyping={agent.isTyping}
+          gloryPhase={agent.gloryPhase ?? undefined}
+          toolSteps={agent.toolSteps}
+          streamingText={agent.streamingText}
+          liveTranscript={notchVoice.liveTranscript}
+          errorMsg={notchVoice.errorMsg}
+          messages={agent.messages.map((m) => ({
+            id: m.id,
+            role: m.role === "user" ? "user" : "assistant",
+            content: m.content || "",
+          }))}
+          limitLeftPercent={agent.limitLeftPercent}
+          showLimitLeft={isGuestLimit || Boolean(agent.tokenStatus && agent.tokenStatus.total > 0)}
+          showScreenShareTopRight={false}
+          onClose={() => {
+            notchVoice.shutOff();
+            setVoiceCardOpen(false);
+            setExpanded(true);
+            setActiveTab("ai");
+          }}
+          onToggleMic={notchVoice.toggleMic}
+          onCopyReply={handleVoiceCopyReply}
+          onShareReply={handleVoiceShareReply}
+          onRegenerateReply={handleVoiceRegenerateReply}
+        />
+      ) : (
+        <div
+          className="w-full overflow-hidden"
+          style={{
+            opacity: expanded ? 1 : 0,
+            pointerEvents: expanded ? "auto" : "none",
+            transition: expanded ? "opacity 180ms ease-out 70ms" : "opacity 90ms ease-out",
+            borderBottomLeftRadius: "22px",
+            borderBottomRightRadius: "22px",
+          }}
+        >
+          {expanded && renderImage7Panel(true)}
+        </div>
+      )}
     </div>
   );
 }

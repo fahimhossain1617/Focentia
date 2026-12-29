@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../hooks/useTranslation";
-import { ShieldCheck, X } from "lucide-react";
+import { AlertCircle, ShieldCheck, X } from "lucide-react";
 import { useAnimateExit } from "../../hooks/useAnimateExit";
 
 function GoogleIcon({ className = "w-5 h-5" }: { className?: string }) {
@@ -26,6 +26,35 @@ export default function AuthGuardModal() {
   } = useAuth();
   const { t } = useTranslation();
   const { shouldRender, isExiting } = useAnimateExit({ isOpen: authGuardModal.isOpen, durationMs: 200 });
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (!authGuardModal.isOpen) {
+      setGoogleError(null);
+      setGoogleLoading(false);
+    }
+  }, [authGuardModal.isOpen]);
+
+  const handleGoogleSignIn = async () => {
+    if (googleLoading) return;
+    setGoogleError(null);
+    setGoogleLoading(true);
+    try {
+      const res = await loginWithGoogle({
+        onError: (msg) => setGoogleError(msg),
+      });
+      if (!res.success && !res.cancelled && !res.redirecting) {
+        setGoogleError((prev) => prev || "Google sign-in failed. Please try again.");
+      }
+      if (!res.redirecting) {
+        setGoogleLoading(false);
+      }
+    } catch (err: any) {
+      setGoogleError(err?.message || "Google sign-in failed. Please try again.");
+      setGoogleLoading(false);
+    }
+  };
 
   if (!shouldRender) return null;
 
@@ -64,16 +93,24 @@ export default function AuthGuardModal() {
           {t.auth.authGuardDesc}
         </p>
 
+        {googleError && (
+          <div className="mb-4 p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--danger)] flex items-start gap-2.5 text-xs text-[var(--danger)] text-left">
+            <AlertCircle size={15} className="shrink-0 mt-0.5 text-[var(--danger)]" />
+            <span>{googleError}</span>
+          </div>
+        )}
+
         {/* Action Buttons */}
         <div className="space-y-3">
           {/* Continue with Google */}
           <button
             type="button"
-            onClick={() => { void loginWithGoogle(); }}
-            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer shadow-none"
+            onClick={() => { void handleGoogleSignIn(); }}
+            disabled={googleLoading}
+            className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl font-semibold text-sm text-[var(--text)] border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-muted)] transition-all cursor-pointer shadow-none disabled:opacity-60"
           >
             <GoogleIcon />
-            <span>{t.auth.continueWithGoogle}</span>
+            <span>{googleLoading ? "Signing in..." : t.auth.continueWithGoogle}</span>
           </button>
 
           {/* Log In Button */}

@@ -84,7 +84,12 @@ interface AuthContextType {
 
   // Actions
   loginWithCredentials: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; user?: User; error?: string; isUnconfirmed?: boolean }>;
-  loginWithGoogle: (options?: { onError?: (message: string) => void }) => Promise<boolean>;
+  loginWithGoogle: (options?: { onError?: (message: string) => void }) => Promise<{
+    success: boolean;
+    redirecting?: boolean;
+    cancelled?: boolean;
+    user?: User;
+  }>;
   logout: () => void;
   promptLogout: () => void;
   confirmLogout: () => Promise<void>;
@@ -557,14 +562,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [onAuthSuccess]
   );
 
-  const loginWithGoogle = useCallback(async (options?: { onError?: (message: string) => void }): Promise<boolean> => {
+  const loginWithGoogle = useCallback(async (options?: { onError?: (message: string) => void }): Promise<{
+    success: boolean;
+    redirecting?: boolean;
+    cancelled?: boolean;
+    user?: User;
+  }> => {
     setLifecycle("AUTHENTICATING");
     try {
       const res = await authService.loginWithGoogle(true);
       if (res.cancelled) {
         const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
         setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
-        return false;
+        return { success: false, cancelled: true };
       }
       if (!res.success) {
         const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
@@ -573,12 +583,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           res.error || "Google login is not configured in Supabase. Please log in directly with Email and Password.";
         options?.onError?.(errMsg);
         showToast(errMsg, "error");
-        return false;
+        return { success: false };
       }
       if (res.user) {
         onAuthSuccess(res.user, false);
+        return { success: true, user: res.user };
       }
-      return true;
+      if (res.redirecting) {
+        return { success: true, redirecting: true };
+      }
+      return { success: true };
     } catch (err: any) {
       const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
       setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
@@ -586,7 +600,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const errMsg = err?.message || "Google sign-in encountered an error.";
       options?.onError?.(errMsg);
       showToast(errMsg, "error");
-      return false;
+      return { success: false };
     }
   }, [onAuthSuccess, showToast]);
 
@@ -634,6 +648,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const nextNativeOwner = rotateGuest ? rotateGuestId() : null;
     try {
+      void notchBridge.clearUserData();
       void appBlocker.setFocusState({ active: false, phase: "focus", endsAtMillis: 0, startedAtMillis: 0 });
       void appBlocker.setActiveOwner(nextNativeOwner);
     } catch {}

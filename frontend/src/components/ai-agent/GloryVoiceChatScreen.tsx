@@ -14,7 +14,7 @@ import type { OrbMood } from './useOrbMood';
 import type { AIAgentLanguage, OrbState } from '@/types/aiAgent';
 
 const SILENCE_AUTO_SEND_MS = 850;
-const SPEECH_RMS_THRESHOLD = 0.018;
+const SPEECH_RMS_THRESHOLD = 0.009;
 const MIN_SPEECH_FRAMES = 3; // ~150ms of speech before arming silence auto-send
 const AUDIO_BITRATE_BPS = 28_000;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
@@ -97,6 +97,7 @@ export interface GloryVoiceChatScreenProps {
   isLimitExhausted: boolean;
   onSendTranscript: (text: string) => Promise<void>;
   onMicActivityChange?: (active: boolean) => void;
+  onAnalyserChange?: (analyser: AnalyserNode | null) => void;
   onOpenPlus?: () => void;
   renderedConversation: React.ReactNode;
   thinkingIndicator?: React.ReactNode;
@@ -119,6 +120,7 @@ export function GloryVoiceChatScreen({
   isLimitExhausted,
   onSendTranscript,
   onMicActivityChange,
+  onAnalyserChange,
   renderedConversation,
   thinkingIndicator,
   streamingIndicator,
@@ -137,12 +139,11 @@ export function GloryVoiceChatScreen({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const manualFlushRecorderRef = useRef<MediaRecorder | null>(null);
   const mimeTypeRef = useRef<string>('audio/webm');
   const hasSpokenRef = useRef(false);
   const speechFramesRef = useRef(0);
   const lastSpeechAtRef = useRef<number>(0);
-  const segmentStartedAtRef = useRef<number>(0);
   const vadIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const smoothedLevelRef = useRef(0);
   const unmountedRef = useRef(false);
@@ -152,10 +153,18 @@ export function GloryVoiceChatScreen({
   const scrollEndRef = useRef<HTMLDivElement>(null);
   const cachedHeadersRef = useRef<Record<string, string> | null>(null);
   const stopPressedAtRef = useRef<number>(0);
+  const onSendTranscriptRef = useRef(onSendTranscript);
+  const onMicActivityChangeRef = useRef(onMicActivityChange);
 
   isBusyRef.current = isThinking || isTyping;
   isMutedRef.current = isMuted;
   isTranscribingRef.current = isTranscribing;
+  onSendTranscriptRef.current = onSendTranscript;
+  onMicActivityChangeRef.current = onMicActivityChange;
+
+  useEffect(() => {
+    onAnalyserChange?.(analyserNode);
+  }, [analyserNode, onAnalyserChange]);
 
   // Pre-warm transcription endpoint & auth headers while voice screen is open
   useEffect(() => {
@@ -178,7 +187,7 @@ export function GloryVoiceChatScreen({
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [renderedConversation, isThinking, isTyping]);
 
-  const stopRecordingSegment = useCallback((discard: boolean) => {
+  const stopRecordingSegment = useCallback((discard: boolean, allowMutedFlush = false) => {
     if (!discard) {
       stopPressedAtRef.current = performance.now();
     }
@@ -191,15 +200,17 @@ export function GloryVoiceChatScreen({
     if (rec && rec.state !== 'inactive') {
       try {
         if (discard) {
+          if (manualFlushRecorderRef.current === rec) {
+            manualFlushRecorderRef.current = null;
+          }
           rec.ondataavailable = null;
           rec.onstop = null;
           rec.onerror = null;
+        } else if (allowMutedFlush) {
+          manualFlushRecorderRef.current = rec;
         }
         rec.stop();
       } catch {}
-    }
-    if (discard) {
-      chunksRef.current = [];
     }
     hasSpokenRef.current = false;
     speechFramesRef.current = 0;
@@ -237,12 +248,12 @@ export function GloryVoiceChatScreen({
     if (!unmountedRef.current) {
       setMicLevel(0);
     }
-    onMicActivityChange?.(false);
-  }, [stopRecordingSegment, onMicActivityChange]);
+    onMicActivityChangeRef.current?.(false);
+  }, [stopRecordingSegment]);
 
   const transcribeAndSend = useCallback(
-    async (blob: Blob, mimeType: string, durationSec: number) => {
-      if (unmountedRef.current || !isOpen || isMutedRef.current) return;
+    async (blob: Blob, mimeType: string, durationSec: number, allowWhenMuted = false) => {
+      if (unmountedRef.current || !isOpen || (isMutedRef.current && !allowWhenMuted)) return;
       if (blob.size === 0 || blob.size > MAX_AUDIO_BYTES) return;
       if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         setFriendlyError(
@@ -264,7 +275,7 @@ export function GloryVoiceChatScreen({
 
       setIsTranscribing(true);
       isTranscribingRef.current = true;
-      onMicActivityChange?.(false);
+      onMicActivityChangeRef.current?.(false);
 
       const tStopRef = stopPressedAtRef.current || performance.now();
       const tBlobReady = performance.now();
@@ -295,6 +306,14 @@ export function GloryVoiceChatScreen({
                 ? 'খুব দ্রুত চেষ্টা করছো, একটু পরে আবার বলো।'
                 : 'Too many requests. Please wait a moment.'
             );
+          } else {
+            const serverMsg = typeof payload?.error === 'string' ? payload.error.trim() : '';
+            setFriendlyError(
+              serverMsg ||
+                (isBn
+                  ? `কথা প্রসেস করা যায়নি (${res.status})। আবার বলো।`
+                  : `Could not transcribe (${res.status}). Please try again.`)
+            );
           }
           return;
         }
@@ -303,12 +322,17 @@ export function GloryVoiceChatScreen({
         const cleanText = rawText.normalize('NFC').trim();
         // Never send empty or noise-only text
         if (payload?.isSilence || !cleanText || !/[\p{L}\p{N}]/u.test(cleanText)) {
+          setFriendlyError(
+            isBn
+              ? 'স্পষ্ট কথা শোনা যায়নি, একটু কাছ থেকে আবার বলো।'
+              : "Didn't catch clear speech. Please speak again."
+          );
           return;
         }
 
         setFriendlyError(null);
         const tAiSent = performance.now();
-        await onSendTranscript(cleanText);
+        await onSendTranscriptRef.current(cleanText);
         const tAiDone = performance.now();
 
         console.info(
@@ -338,7 +362,7 @@ export function GloryVoiceChatScreen({
         }
       }
     },
-    [isOpen, isOnline, isBn, isLimitExhausted, onSendTranscript, onMicActivityChange]
+    [isOpen, isOnline, isBn, isLimitExhausted]
   );
 
   const startListeningSegment = useCallback(async () => {
@@ -358,7 +382,7 @@ export function GloryVoiceChatScreen({
           ? 'ইন্টারনেট সংযোগ নেই। সংযোগ এলে আবার চেষ্টা করো।'
           : 'No internet connection. Please connect and try again.'
       );
-      onMicActivityChange?.(false);
+      onMicActivityChangeRef.current?.(false);
       return;
     }
 
@@ -367,7 +391,7 @@ export function GloryVoiceChatScreen({
         isBn ? 'আজকের ব্যবহারের সীমা শেষ হয়েছে।' : "Today's usage limit has been reached."
       );
       setIsMuted(true);
-      onMicActivityChange?.(false);
+      onMicActivityChangeRef.current?.(false);
       return;
     }
 
@@ -416,6 +440,8 @@ export function GloryVoiceChatScreen({
           analyserRef.current = node;
           setAnalyserNode(node);
         }
+      } else if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        await audioCtxRef.current.resume().catch(() => {});
       }
 
       if (recorderRef.current && recorderRef.current.state === 'recording') {
@@ -430,33 +456,34 @@ export function GloryVoiceChatScreen({
           : { audioBitsPerSecond: AUDIO_BITRATE_BPS }
       );
       const effectiveMime = rec.mimeType || preferredMime || 'audio/webm';
+      const localChunks: Blob[] = [];
+      const segmentStartedAt = Date.now();
       mimeTypeRef.current = effectiveMime;
       recorderRef.current = rec;
-      chunksRef.current = [];
       hasSpokenRef.current = false;
       speechFramesRef.current = 0;
       lastSpeechAtRef.current = Date.now();
-      segmentStartedAtRef.current = Date.now();
 
       rec.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
-          chunksRef.current.push(ev.data);
+          localChunks.push(ev.data);
         }
       };
 
       rec.onstop = () => {
-        const recordedChunks = chunksRef.current;
-        chunksRef.current = [];
-        const durationSec = Math.max(0, (Date.now() - segmentStartedAtRef.current) / 1000);
-        if (recordedChunks.length > 0 && !isMutedRef.current && !isBusyRef.current) {
-          const blob = new Blob(recordedChunks, { type: effectiveMime });
-          void transcribeAndSend(blob, effectiveMime, durationSec);
+        const isManualFlush = manualFlushRecorderRef.current === rec;
+        if (manualFlushRecorderRef.current === rec) {
+          manualFlushRecorderRef.current = null;
+        }
+        const durationSec = Math.max(0, (Date.now() - segmentStartedAt) / 1000);
+        if (localChunks.length > 0 && (!isMutedRef.current || isManualFlush) && !isBusyRef.current) {
+          const blob = new Blob(localChunks, { type: effectiveMime });
+          void transcribeAndSend(blob, effectiveMime, durationSec, isManualFlush);
         }
       };
 
       rec.start(100);
-      setFriendlyError(null);
-      onMicActivityChange?.(true);
+      onMicActivityChangeRef.current?.(true);
 
       // 50ms VAD + smoothed level loop
       const analyser = analyserRef.current;
@@ -470,6 +497,11 @@ export function GloryVoiceChatScreen({
           isBusyRef.current ||
           isTranscribingRef.current
         ) {
+          return;
+        }
+        const ctxState = audioCtxRef.current?.state;
+        if (ctxState === 'suspended') {
+          void audioCtxRef.current?.resume().catch(() => {});
           return;
         }
         if (analyser && dataBuf) {
@@ -488,6 +520,7 @@ export function GloryVoiceChatScreen({
             if (speechFramesRef.current >= MIN_SPEECH_FRAMES) {
               hasSpokenRef.current = true;
               lastSpeechAtRef.current = Date.now();
+              setFriendlyError((prev) => (prev ? null : prev));
             }
           } else {
             speechFramesRef.current = Math.max(0, speechFramesRef.current - 1);
@@ -517,21 +550,14 @@ export function GloryVoiceChatScreen({
         );
       }
       setIsMuted(true);
-      onMicActivityChange?.(false);
+      onMicActivityChangeRef.current?.(false);
     }
-  }, [
-    isOpen,
-    isOnline,
-    isBn,
-    isLimitExhausted,
-    onMicActivityChange,
-    transcribeAndSend,
-    stopRecordingSegment,
-  ]);
+  }, [isOpen, isOnline, isBn, isLimitExhausted, transcribeAndSend, stopRecordingSegment]);
 
   // Orchestrate listening lifecycle: pause during AI reply, resume when done, stop on mute/close/background
   useEffect(() => {
     if (!isOpen) {
+      setFriendlyError(null);
       releaseAllMic();
       return;
     }
@@ -544,7 +570,7 @@ export function GloryVoiceChatScreen({
     if (isThinking || isTyping || isTranscribing) {
       // Do NOT record while answer is being produced
       stopRecordingSegment(true);
-      onMicActivityChange?.(false);
+      onMicActivityChangeRef.current?.(false);
       return;
     }
 
@@ -558,7 +584,6 @@ export function GloryVoiceChatScreen({
     releaseAllMic,
     stopRecordingSegment,
     startListeningSegment,
-    onMicActivityChange,
   ]);
 
   // Stop microphone when page goes to background or unmounts
@@ -610,6 +635,23 @@ export function GloryVoiceChatScreen({
     onClose({ durationSec });
   };
 
+  const handleToggleMute = () => {
+    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+      void audioCtxRef.current.resume().catch(() => {});
+    }
+    if (!isMuted) {
+      const rec = recorderRef.current;
+      const ctxSuspended = audioCtxRef.current?.state === 'suspended' || !analyserRef.current;
+      if (rec && rec.state === 'recording' && (ctxSuspended || hasSpokenRef.current)) {
+        stopRecordingSegment(false, true);
+      }
+      setIsMuted(true);
+    } else {
+      setFriendlyError(null);
+      setIsMuted(false);
+    }
+  };
+
   const waveMode: GloryVoiceWaveMode = isMuted
     ? 'muted'
     : isTranscribing || isThinking || isTyping
@@ -643,7 +685,7 @@ export function GloryVoiceChatScreen({
       className="relative w-full h-full flex flex-col overflow-visible bg-[var(--background)] text-[var(--text)]"
       style={{
         paddingTop:
-          'var(--glory-top-clearance, calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 10px + clamp(76px, 21.5vw, 96px) + 12px))',
+          'var(--glory-top-clearance, calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 20px + clamp(76px, 21.5vw, 96px) + 12px))',
       }}
     >
       {/* Full-width bottom soft radial glow (35-40% screen height, behind buttons and status text) */}
@@ -715,7 +757,12 @@ export function GloryVoiceChatScreen({
         <div className="relative z-10 flex items-center justify-center gap-6">
           <button
             type="button"
-            onClick={() => setIsMuted((prev) => !prev)}
+            onPointerDown={() => {
+              if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+                void audioCtxRef.current.resume().catch(() => {});
+              }
+            }}
+            onClick={handleToggleMute}
             aria-label={
               isMuted
                 ? isBn

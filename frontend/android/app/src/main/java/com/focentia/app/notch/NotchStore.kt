@@ -16,13 +16,24 @@ object NotchEventBridge {
         fun onFocusStateChanged(state: NotchFocusState)
         fun onPermissionChanged()
         fun onRouteRequested(route: String)
+        fun onAiPromptRequested(prompt: String, sessionId: String) {}
+        fun onAiStopRequested() {}
+        fun onAiStateUpdated() {}
+        fun onAiInboxUpdated() {}
     }
 
     @Volatile
     private var listener: Listener? = null
 
+    @Volatile
+    private var overlayListener: (() -> Unit)? = null
+
     fun setListener(l: Listener?) {
         listener = l
+    }
+
+    fun setOverlayAiListener(l: (() -> Unit)?) {
+        overlayListener = l
     }
 
     fun notifyActionQueued(action: NotchActionItem) {
@@ -39,6 +50,23 @@ object NotchEventBridge {
 
     fun notifyRouteRequested(route: String) {
         listener?.onRouteRequested(route)
+    }
+
+    fun notifyAiPromptRequested(prompt: String, sessionId: String) {
+        listener?.onAiPromptRequested(prompt, sessionId)
+    }
+
+    fun notifyAiStopRequested() {
+        listener?.onAiStopRequested()
+    }
+
+    fun notifyAiStateUpdated() {
+        listener?.onAiStateUpdated()
+        overlayListener?.invoke()
+    }
+
+    fun notifyAiInboxUpdated() {
+        listener?.onAiInboxUpdated()
     }
 }
 
@@ -300,9 +328,101 @@ class NotchStore @JvmOverloads constructor(
             .remove(KEY_PENDING_ROUTE)
             .remove(KEY_LAST_COMPLETION_CELEBRATION_MS)
             .remove(KEY_LAST_DONE_SESSION_KEY)
+            .remove(KEY_AI_STATE_ENC)
+            .remove(KEY_AI_AUTH_ENC)
+            .remove(KEY_AI_INBOX_ENC)
             .putString(KEY_FOCUS_JSON, NotchJsonCodec.focusToJson(idle).toString())
             .commit()
         syncBlockerFocus(idle)
+    }
+
+    @Synchronized
+    fun loadAiSnapshot(): NotchAiSnapshot {
+        val enc = prefs.getString(KEY_AI_STATE_ENC, null) ?: return NotchAiSnapshot()
+        val dec = cipher.decrypt(enc) ?: return NotchAiSnapshot()
+        return try {
+            NotchJsonCodec.aiSnapshotFromJson(JSONObject(dec))
+        } catch (_: Throwable) {
+            NotchAiSnapshot()
+        }
+    }
+
+    @Synchronized
+    fun saveAiSnapshot(snapshot: NotchAiSnapshot) {
+        val enc = cipher.encrypt(NotchJsonCodec.aiSnapshotToJson(snapshot).toString())
+        prefs.edit().putString(KEY_AI_STATE_ENC, enc).commit()
+    }
+
+    @Synchronized
+    fun loadAiAuthContext(): NotchAiAuthContext {
+        val enc = prefs.getString(KEY_AI_AUTH_ENC, null) ?: return NotchAiAuthContext()
+        val dec = cipher.decrypt(enc) ?: return NotchAiAuthContext()
+        return try {
+            NotchJsonCodec.aiAuthFromJson(JSONObject(dec))
+        } catch (_: Throwable) {
+            NotchAiAuthContext()
+        }
+    }
+
+    @Synchronized
+    fun saveAiAuthContext(auth: NotchAiAuthContext) {
+        val enc = cipher.encrypt(NotchJsonCodec.aiAuthToJson(auth).toString())
+        prefs.edit().putString(KEY_AI_AUTH_ENC, enc).commit()
+    }
+
+    @Synchronized
+    fun enqueueInboxItem(item: NotchInboxItem) {
+        val current = loadInboxItemsLocked().toMutableList()
+        if (current.any { it.assistantMessageId == item.assistantMessageId }) return
+        current.add(item)
+        // Bound inbox size so encrypted prefs stay lightweight
+        val trimmed = if (current.size > 40) current.takeLast(40) else current
+        saveInboxItemsLocked(trimmed)
+        NotchEventBridge.notifyAiInboxUpdated()
+    }
+
+    @Synchronized
+    fun loadInboxItems(ownerId: String? = null): List<NotchInboxItem> {
+        val items = loadInboxItemsLocked()
+        if (ownerId.isNullOrBlank()) return items
+        return items.filter { it.userId == ownerId }
+    }
+
+    @Synchronized
+    fun removeInboxItem(assistantMessageId: String) {
+        if (assistantMessageId.isBlank()) return
+        val current = loadInboxItemsLocked()
+        val updated = current.filterNot { it.assistantMessageId == assistantMessageId }
+        if (updated.size != current.size) {
+            saveInboxItemsLocked(updated)
+        }
+    }
+
+    @Synchronized
+    fun clearInbox() {
+        prefs.edit().remove(KEY_AI_INBOX_ENC).commit()
+    }
+
+    @Synchronized
+    fun getActiveOwnerId(): String = NativeOwnerScope.getActiveOwnerId(appContext)
+
+    private fun loadInboxItemsLocked(): List<NotchInboxItem> {
+        val enc = prefs.getString(KEY_AI_INBOX_ENC, null) ?: return emptyList()
+        val dec = cipher.decrypt(enc) ?: return emptyList()
+        return try {
+            NotchJsonCodec.inboxItemsFromJsonArray(JSONArray(dec))
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun saveInboxItemsLocked(items: List<NotchInboxItem>) {
+        if (items.isEmpty()) {
+            prefs.edit().remove(KEY_AI_INBOX_ENC).commit()
+            return
+        }
+        val enc = cipher.encrypt(NotchJsonCodec.inboxItemsToJsonArray(items).toString())
+        prefs.edit().putString(KEY_AI_INBOX_ENC, enc).commit()
     }
 
     @Synchronized
@@ -468,5 +588,8 @@ class NotchStore @JvmOverloads constructor(
         private const val KEY_GREETING_STATE_JSON = "notch_greeting_state_json"
         private const val KEY_SIDE_TEXT_STATE_JSON = "notch_side_text_state_json"
         private const val KEY_LAST_DONE_SESSION_KEY = "notch_last_done_session_key"
+        private const val KEY_AI_STATE_ENC = "notch_ai_state_enc"
+        private const val KEY_AI_AUTH_ENC = "notch_ai_auth_enc"
+        private const val KEY_AI_INBOX_ENC = "notch_ai_inbox_enc"
     }
 }

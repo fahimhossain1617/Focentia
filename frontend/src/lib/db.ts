@@ -98,6 +98,7 @@ export interface DexieAIMemory extends DexieBaseRecord {
 }
 
 export interface DexieAppPreferences {
+  id?: string;
   localKey: string;
   userId: string;
   theme?: any;

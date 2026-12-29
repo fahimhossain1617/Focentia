@@ -21,6 +21,7 @@ const proxyFile = path.join(frontendDir, 'src', 'proxy.ts');
 const proxyStashFile = path.join(frontendDir, '.capacitor-proxy-stash.ts');
 const demoRouteNames = [
   'device-sync-demo',
+  'notch-ai-demo',
   'notifications-demo',
   'onboarding-demo',
   'roadmap-demo',

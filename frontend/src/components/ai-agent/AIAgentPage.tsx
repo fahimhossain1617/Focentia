@@ -48,7 +48,7 @@ import { useAppContext } from "@/context/AppContext";
 import Spinner from "@/components/ui/Spinner";
 import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import { useAuth } from "@/context/AuthContext";
-import { useAIAgent, clearAIGlobals } from "@/hooks/useAIAgent";
+import { useGloryRuntime } from "@/context/GloryRuntimeContext";
 import type { AIAgentLanguage, ActionRequest, ActionItem } from "@/types/aiAgent";
 import { MAX_RECORDING_SECONDS, useGloryVoice } from "@/hooks/useGloryVoice";
 import PromptBar from "./PromptBar";
@@ -106,13 +106,13 @@ import {
   executeNotesOrganizeTree,
   hasExecutedToolId,
   markToolIdExecuted,
-  type GloryRepositories,
 } from "@/lib/ai/gloryToolExecutor";
 import { dedupePlannerTaskItems } from "@/lib/ai/plannerDedupe";
 import { loadGloryVotesFromDexie, saveGloryVote } from "@/services/gloryClient";
 import VoiceWaveform from "../voice/VoiceWaveform";
 import VoiceStatusStrip from "../voice/VoiceStatusStrip";
 import { FigiPlayer } from "./FigiPlayer";
+import { FigiVoiceOrbCanvas } from "./FigiVoiceOrbCanvas";
 import { useFigiController } from "./useFigiController";
 import { GloryMenuButton, GloryMenuPanel } from "./GloryMenuPanel";
 import { GloryVoiceChatScreen } from "./GloryVoiceChatScreen";
@@ -122,16 +122,14 @@ import { localDb } from "@/services/localDbService";
 import { syncService } from "@/services/syncService";
 import notificationService from "@/services/notificationService";
 import { subscribeUserToPush } from "@/utils/pushSubscription";
-
-type AssistantCharacter = "glory" | "figi";
-
-function getAssistantPrefKey(ownerId: string): string {
-  return `focentia_ai_assistant_${ownerId}`;
-}
-
-function getAssistantEnabledPrefKey(ownerId: string): string {
-  return `focentia_ai_assistant_enabled_${ownerId}`;
-}
+import {
+  DEFAULT_ASSISTANT_CHARACTER,
+  getAssistantEnabledPrefKey,
+  getAssistantPrefKey,
+  resolveInitialAssistantCharacter,
+  resolveInitialAssistantEnabled,
+  type AssistantCharacter,
+} from "./assistantDefaults";
 
 function UserMessageCopyButton({
   onCopy,
@@ -263,23 +261,18 @@ export function AIAgentPage() {
   const activeOwnerRef = useRef<string>(ownerId);
   activeOwnerRef.current = ownerId;
 
-  const [assistantCharacter, setAssistantCharacter] = useState<AssistantCharacter>("glory");
-  const [assistantEnabled, setAssistantEnabled] = useState<boolean>(true);
+  const [assistantCharacter, setAssistantCharacter] = useState<AssistantCharacter>(() =>
+    resolveInitialAssistantCharacter(ownerId)
+  );
+  const [assistantEnabled, setAssistantEnabled] = useState<boolean>(() =>
+    resolveInitialAssistantEnabled(ownerId)
+  );
   const assistantSelectionSeqRef = useRef(0);
   useEffect(() => {
     let active = true;
     const seq = ++assistantSelectionSeqRef.current;
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem(getAssistantPrefKey(ownerId));
-        setAssistantCharacter(saved === "figi" ? "figi" : "glory");
-        const savedEnabled = localStorage.getItem(getAssistantEnabledPrefKey(ownerId));
-        setAssistantEnabled(savedEnabled === "false" ? false : true);
-      } catch {
-        setAssistantCharacter("glory");
-        setAssistantEnabled(true);
-      }
-    }
+    setAssistantCharacter(resolveInitialAssistantCharacter(ownerId));
+    setAssistantEnabled(resolveInitialAssistantEnabled(ownerId));
     void settingsRepository
       .getPreferences(ownerId)
       .then((prefs) => {
@@ -289,6 +282,11 @@ export function AIAgentPage() {
           try {
             localStorage.setItem(getAssistantPrefKey(ownerId), prefs.assistantCharacter);
           } catch {}
+        } else if (
+          typeof window !== "undefined" &&
+          !localStorage.getItem(getAssistantPrefKey(ownerId))
+        ) {
+          setAssistantCharacter(DEFAULT_ASSISTANT_CHARACTER);
         }
         if (typeof prefs.assistantEnabled === "boolean") {
           setAssistantEnabled(prefs.assistantEnabled);
@@ -329,6 +327,7 @@ export function AIAgentPage() {
 
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
   const [voiceChatMicActive, setVoiceChatMicActive] = useState(false);
+  const [voiceAnalyserNode, setVoiceAnalyserNode] = useState<AnalyserNode | null>(null);
   const [voiceEndedBanner, setVoiceEndedBanner] = useState<{
     durationSec: number;
     vote: "up" | "down" | null;
@@ -391,7 +390,6 @@ export function AIAgentPage() {
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
   const [allSuggestionsOpen, setAllSuggestionsOpen] = useState(false);
-  const [canUseCamera, setCanUseCamera] = useState(false);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const plusBtnRef = useRef<HTMLButtonElement>(null);
   const plusPopoverRef = useRef<HTMLDivElement>(null);
@@ -399,10 +397,17 @@ export function AIAgentPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isNative = Capacitor.isNativePlatform();
-    const isCoarseOrTouch =
-      window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
-    setCanUseCamera(isNative || isCoarseOrTouch);
+    const onOpenPicker = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind === "camera") cameraInputRef.current?.click();
+      else if (kind === "image") imageInputRef.current?.click();
+      else if (kind === "pdf") pdfInputRef.current?.click();
+      else if (kind === "audio") audioInputRef.current?.click();
+      else if (kind === "drive") setActiveLinkKind("drive");
+      else if (kind === "youtube") setActiveLinkKind("youtube");
+    };
+    window.addEventListener("focusforge:glory_open_picker", onOpenPicker);
+    return () => window.removeEventListener("focusforge:glory_open_picker", onOpenPicker);
   }, []);
 
   // Close expanded suggestions on outside pointerdown or Escape key
@@ -506,191 +511,6 @@ export function AIAgentPage() {
   // In-app navigation preserves ongoing chat state so switching to Planner/Dashboard
   // does not wipe the active conversation. New session is explicitly triggered via createNewSession.
 
-  const context = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    const completedList = (state.tasks || []).filter((t: any) => t.status === "completed");
-    const todaySessions = (state.focusSessions || []).filter((s: any) => s.date === today || s.createdAt?.startsWith(today));
-    const focusMinutesToday = todaySessions.reduce((acc: number, s: any) => {
-      const mins = typeof s.durationMinutes === "number" ? s.durationMinutes : Math.round((s.durationSeconds || 0) / 60);
-      return acc + (mins > 0 ? mins : 0);
-    }, 0);
-
-    const learningTopics = (state.learningFolders || []).slice(0, 20).map((f: any) => {
-      const logs = (state.learningLogs || []).filter((l: any) => l.folderId === f.id);
-      const totalMins = logs.reduce((sum: number, l: any) => sum + (l.durationMinutes || 0), 0);
-
-      const importantSet = new Set<string>();
-      const weakSet = new Set<string>();
-      const noteParts: string[] = [];
-      if (f.notes && typeof f.notes === "string" && f.notes.trim()) {
-        noteParts.push(f.notes.trim());
-      }
-
-      if (Array.isArray(f.importantTopics)) {
-        f.importantTopics.forEach((t: string) => typeof t === "string" && t.trim() && importantSet.add(t.trim()));
-      } else if (typeof f.importantTopics === "string" && f.importantTopics.trim()) {
-        f.importantTopics.split(/[,;\n]+/).map((s: string) => s.trim()).filter(Boolean).forEach((s: string) => importantSet.add(s));
-      }
-
-      if (Array.isArray(f.weakTopics)) {
-        f.weakTopics.forEach((w: string) => typeof w === "string" && w.trim() && weakSet.add(w.trim()));
-      } else if (typeof f.weakTopics === "string" && f.weakTopics.trim()) {
-        f.weakTopics.split(/[,;\n]+/).map((s: string) => s.trim()).filter(Boolean).forEach((s: string) => weakSet.add(s));
-      }
-
-      logs.forEach((l: any) => {
-        if (l.importantTopics && typeof l.importantTopics === "string") {
-          l.importantTopics
-            .split(/[,;\n]+/)
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-            .forEach((s: string) => importantSet.add(s));
-        } else if (Array.isArray(l.importantTopics)) {
-          l.importantTopics.forEach((s: string) => typeof s === "string" && s.trim() && importantSet.add(s.trim()));
-        }
-        if (l.blockers && typeof l.blockers === "string") {
-          l.blockers
-            .split(/[,;\n]+/)
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-            .forEach((s: string) => weakSet.add(s));
-        }
-        if (l.weakTopics && typeof l.weakTopics === "string") {
-          l.weakTopics
-            .split(/[,;\n]+/)
-            .map((s: string) => s.trim())
-            .filter(Boolean)
-            .forEach((s: string) => weakSet.add(s));
-        } else if (Array.isArray(l.weakTopics)) {
-          l.weakTopics.forEach((s: string) => typeof s === "string" && s.trim() && weakSet.add(s.trim()));
-        }
-        if (l.notes && typeof l.notes === "string" && l.notes.trim()) {
-          noteParts.push(l.notes.trim());
-        }
-      });
-
-      return {
-        name: f.name || f.title || "Topic",
-        targetHours: f.targetHours || 0,
-        loggedMinutes: totalMins,
-        importantTopics: Array.from(importantSet),
-        weakTopics: Array.from(weakSet),
-        notes: noteParts.join(" | ").slice(0, 220)
-      };
-    });
-
-    const notesSummary = (state.notes || []).slice(-15).map((n: any) => {
-      let rawText = "";
-      if (Array.isArray(n.blocks) && n.blocks.length > 0) {
-        rawText = n.blocks
-          .map((b: any) => b?.content || b?.fileName || b?.url || "")
-          .filter(Boolean)
-          .join(" ");
-      } else if (typeof n.content === "string") {
-        rawText = n.content;
-      }
-      const cleanPreview = rawText.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 220);
-      return {
-        title: n.title || "Untitled",
-        category: n.category || "General",
-        contentPreview: cleanPreview
-      };
-    });
-
-    const mindSummary = (state.mindItems || []).slice(-20).map((m: any) => {
-      const parts = [
-        m.content,
-        m.details,
-        m.rootCause ? `Root cause: ${m.rootCause}` : "",
-        Array.isArray(m.steps) && m.steps.length > 0 ? `Steps: ${m.steps.filter(Boolean).join("; ")}` : "",
-        m.nextAction ? `Next: ${m.nextAction}` : ""
-      ]
-        .filter(Boolean)
-        .join(" | ")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 220);
-
-      return {
-        title: m.title || "Untitled",
-        type: (m.type === "idea" || m.type === "problem" ? m.type : "free") as "free" | "idea" | "problem",
-        contentPreview: parts
-      };
-    });
-
-    return {
-      tasks: state.tasks,
-      notesCount: state.notes.length,
-      timeBlocksCount: state.timeBlocks.length,
-      productivityScore: state.productivityScore,
-      completedTasksCount: completedList.length,
-      completedTasksSummary: completedList.slice(-10).map((t: any) => t.title || t.name || ""),
-      focusMinutesToday,
-      focusSessionsCount: todaySessions.length,
-      learningTopics,
-      notesSummary,
-      mindSummary,
-      isGuest: Boolean(isGuest || !user?.id)
-    };
-  }, [
-    state.tasks,
-    state.notes,
-    state.mindItems,
-    state.timeBlocks.length,
-    state.productivityScore,
-    state.focusSessions,
-    state.learningFolders,
-    state.learningLogs,
-    state.lang,
-    isGuest,
-    user?.id
-  ]);
-
-  const gloryRepos: GloryRepositories = useMemo(
-    () => ({
-      state,
-      userId: user?.id,
-      addTask,
-      updateTask,
-      deleteTask,
-      addTimeBlock,
-      addNote,
-      updateNote,
-      deleteNote,
-      addMindItem,
-      deleteMindItem,
-      addLearningFolder,
-      addLearningLog,
-      deleteLearningLog,
-      saveRoutineTemplate,
-      setThemeMode: (mode) => updateState({ theme: { ...state.theme, mode } }),
-      setLanguage: (lang) => updateState({ lang }),
-      navigateTo,
-      showToast,
-    }),
-    [
-      state,
-      user?.id,
-      addTask,
-      updateTask,
-      deleteTask,
-      addTimeBlock,
-      addNote,
-      updateNote,
-      deleteNote,
-      addMindItem,
-      deleteMindItem,
-      addLearningFolder,
-      addLearningLog,
-      deleteLearningLog,
-      saveRoutineTemplate,
-      updateState,
-      navigateTo,
-      showToast,
-    ]
-  );
-
   const [notifSystemDenied, setNotifSystemDenied] = useState(false);
 
   // Sync true system notification permission state (on mount, restart, and menu open)
@@ -792,6 +612,17 @@ export function AIAgentPage() {
   );
 
   const {
+    gloryRepos,
+    agent: sharedAgent,
+    isLimitExhausted,
+    isGuestLimit,
+    resetCountdownText,
+    greetingText,
+    greetingFallbackText,
+    canUseCamera,
+  } = useGloryRuntime();
+
+  const {
     messages,
     sessions,
     activeSessionId,
@@ -826,7 +657,7 @@ export function AIAgentPage() {
     setIsConsentOpen,
     isPrivateMode,
     togglePrivateMode
-  } = useAIAgent(context, language, gloryRepos);
+  } = sharedAgent;
 
   const quickChips = useMemo(
     () => buildGloryQuickChips(state, isSystemBn ? "bn" : "en", false),
@@ -837,68 +668,6 @@ export function AIAgentPage() {
     () => buildAllGlorySuggestions(state, isSystemBn ? "bn" : "en", false),
     [state, isSystemBn]
   );
-
-  // Cleanly extract user's first name without awkward fallbacks
-  const rawName = user?.displayName || user?.fullName || "";
-  const cleanName = rawName.trim().split(/\s+/)[0] || "";
-
-  // Short one-line time-of-day greetings (<= ~30 chars) with name-drop fallback
-  const { greetingText, greetingFallbackText } = useMemo(() => {
-    const hour = new Date().getHours();
-    const hasShortName = Boolean(cleanName && cleanName.length <= 12);
-
-    if (hour >= 5 && hour < 12) {
-      return isSystemBn
-        ? {
-            greetingText: hasShortName ? `সুপ্রভাত ${cleanName}, শুরু করি?` : "সুপ্রভাত, শুরু করি?",
-            greetingFallbackText: "সুপ্রভাত, শুরু করি?",
-          }
-        : {
-            greetingText: hasShortName ? `Good morning, ${cleanName}!` : "Good morning, ready to start?",
-            greetingFallbackText: "Good morning, ready to start?",
-          };
-    } else if (hour >= 12 && hour < 15) {
-      return isSystemBn
-        ? {
-            greetingText: hasShortName ? `শুভ দুপুর ${cleanName}, শুরু করি?` : "শুভ দুপুর, শুরু করি?",
-            greetingFallbackText: "শুভ দুপুর, শুরু করি?",
-          }
-        : {
-            greetingText: hasShortName ? `Noon ${cleanName}, what's next?` : "Good noon, ready to focus?",
-            greetingFallbackText: "Good noon, ready to focus?",
-          };
-    } else if (hour >= 15 && hour < 18) {
-      return isSystemBn
-        ? {
-            greetingText: hasShortName ? `${cleanName}, এখন কী পড়বে?` : "এখন কী পড়বে?",
-            greetingFallbackText: "এখন কী পড়বে?",
-          }
-        : {
-            greetingText: hasShortName ? `Afternoon ${cleanName}, what's next?` : "Afternoon, what's next?",
-            greetingFallbackText: "Afternoon, what's next?",
-          };
-    } else if (hour >= 18 && hour < 21) {
-      return isSystemBn
-        ? {
-            greetingText: hasShortName ? `${cleanName}, দিনটা কেমন গেল?` : "দিনটা কেমন গেল?",
-            greetingFallbackText: "দিনটা কেমন গেল?",
-          }
-        : {
-            greetingText: hasShortName ? `Evening ${cleanName}, how'd it go?` : "Good evening, how did it go?",
-            greetingFallbackText: "Good evening, how did it go?",
-          };
-    } else {
-      return isSystemBn
-        ? {
-            greetingText: hasShortName ? `রাত জাগছ ${cleanName}, কী করছ?` : "রাত জাগছ? কী করছ?",
-            greetingFallbackText: "রাত জাগছ? কী করছ?",
-          }
-        : {
-            greetingText: hasShortName ? `Hey ${cleanName}, still up?` : "Hey night owl, still up?",
-            greetingFallbackText: "Hey night owl, still up?",
-          };
-    }
-  }, [isSystemBn, cleanName]);
 
   const isLight = resolveIsLightTheme(state?.theme?.mode);
 
@@ -929,31 +698,6 @@ export function AIAgentPage() {
       lastMsg?.id?.startsWith("err_")
     );
   }, [messages]);
-
-  const isLimitExhausted = Boolean(tokenStatus?.isExhausted || (tokenStatus && tokenStatus.remaining <= 0) || guestLimitExceeded);
-  const isGuestLimit = Boolean(guestLimitExceeded || (isLimitExhausted && (isGuest || !user)));
-
-  const [nowTime, setNowTime] = useState<number>(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNowTime(Date.now()), 15000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const resetCountdownText = useMemo(() => {
-    if (!tokenStatus?.resetAt) return "";
-    const resetMs = new Date(tokenStatus.resetAt).getTime();
-    const diffMs = resetMs - nowTime;
-    if (diffMs <= 0) return isSystemBn ? "কিছুক্ষণের মধ্যে" : "shortly";
-    const hours = Math.floor(diffMs / (1000 * 60 * 60));
-    const mins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-    if (isSystemBn) {
-      if (hours > 0) return `${hours} ঘণ্টা ${mins} মিনিট পর`;
-      return `${mins} মিনিট পর`;
-    } else {
-      if (hours > 0) return `in ${hours}h ${mins}m`;
-      return `in ${mins}m`;
-    }
-  }, [tokenStatus?.resetAt, nowTime, isSystemBn]);
 
   // Measure visual viewport + Capacitor native keyboard events for mobile keyboard awareness
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
@@ -1042,7 +786,7 @@ export function AIAgentPage() {
   const isGloryPageActive = state.activePage === "ai-agent";
 
   const figiController = useFigiController({
-    enabled: assistantEnabled && assistantCharacter === "figi",
+    enabled: voiceChatOpen || (assistantEnabled && assistantCharacter === "figi"),
     isPageActive: isGloryPageActive,
     mode: voiceChatOpen ? "voice" : "chat",
     isThinking,
@@ -2669,6 +2413,17 @@ export function AIAgentPage() {
                   vote={votes[message.id] ?? null}
                   onVote={(next) => handleVoteMessage(message.id, next)}
                   onCopy={() => handleCopyMessage(message.content || "")}
+                  onShare={async () => {
+                    const txt = message.content || "";
+                    try {
+                      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                        await navigator.share({ text: txt });
+                        return;
+                      }
+                      await navigator.clipboard.writeText(txt);
+                      showToast(isSystemBn ? "শেয়ারের জন্য কপি হয়েছে।" : "Copied to share.", "info");
+                    } catch {}
+                  }}
                   onRetry={() => handleRetryMessage(idx)}
                   limitLeftPercent={limitLeftPercent}
                   showLimitLeft={isGuest || Boolean(tokenStatus && tokenStatus.total > 0)}
@@ -2690,6 +2445,15 @@ export function AIAgentPage() {
                   </button>
                 )}
               </div>
+
+              {/* Phone-only muted AI notice rendered strictly in UI under finished assistant replies */}
+              {!(idx === messages.length - 1 && (isThinking || isTyping)) && (
+                <p className={styles.mobileReplyDisclaimer} aria-hidden="true">
+                  {isSystemBn
+                    ? "Glory একটি AI, তাই ভুল হতে পারে।"
+                    : "Glory is AI and it can make mistakes."}
+                </p>
+              )}
             </div>
           </AIMessage>
         </div>
@@ -2718,6 +2482,8 @@ export function AIAgentPage() {
     handleRetryMessage,
     newlyDeliveredIds,
     handleRunPdfJob,
+    isThinking,
+    isTyping,
     gloryMode,
     setPreviewAttachment,
   ]);
@@ -2741,23 +2507,42 @@ export function AIAgentPage() {
       aria-label="Glory AI"
     >
       {/* Shared Fixed Top-Center Character Layer (front layer over navbar/time pill, never clipped, never moves) */}
-      {assistantEnabled && (
+      {(assistantEnabled || voiceChatOpen) && (
         <div className={styles.fixedCharacterAnchor}>
-          {assistantCharacter === "figi" ? (
-            <FigiPlayer
-              clipId={figiController.clipId}
-              nextClipId={figiController.nextClipId}
-              transitionNonce={figiController.transitionNonce}
-              urgent={figiController.urgent}
-              ignoreCursor={figiController.ignoreCursor}
-              fastExit={figiController.fastExit}
-              isPageActive={isGloryPageActive}
-              sizePx={avatarSizePx}
-              onClipNearEnd={figiController.onClipNearEnd}
-              onClipError={figiController.onClipError}
-              onCursorActiveChange={figiController.onCursorActiveChange}
-              onCursorPreempted={figiController.onCursorPreempted}
-            />
+          {voiceChatOpen || assistantCharacter === "figi" ? (
+            <div
+              data-voice-kit={voiceChatOpen ? "true" : undefined}
+              data-theme={isLight ? "light" : "dark"}
+              className={voiceChatOpen ? "orbwrap relative flex items-center justify-center" : "relative flex items-center justify-center"}
+              style={{ width: avatarSizePx, height: avatarSizePx }}
+            >
+              <FigiPlayer
+                className={voiceChatOpen ? "fig" : ""}
+                clipId={figiController.clipId}
+                nextClipId={figiController.nextClipId}
+                transitionNonce={figiController.transitionNonce}
+                urgent={figiController.urgent}
+                ignoreCursor={figiController.ignoreCursor}
+                fastExit={figiController.fastExit}
+                isPageActive={isGloryPageActive}
+                sizePx={voiceChatOpen ? Math.max(60, avatarSizePx - 2) : avatarSizePx}
+                hideRing={voiceChatOpen}
+                onClipNearEnd={figiController.onClipNearEnd}
+                onClipError={figiController.onClipError}
+                onCursorActiveChange={figiController.onCursorActiveChange}
+                onCursorPreempted={figiController.onCursorPreempted}
+              />
+              {voiceChatOpen && (
+                <FigiVoiceOrbCanvas
+                  sizePx={avatarSizePx}
+                  analyser={voiceAnalyserNode}
+                  isMuted={!voiceChatMicActive}
+                  isSpeaking={isThinking || isTyping}
+                  isLight={isLight}
+                  reducedMotion={Boolean(prefersReducedMotion)}
+                />
+              )}
+            </div>
           ) : (
             <div className={styles.fixedCharacterInteractive}>
               <AIOrbFace
@@ -2786,6 +2571,7 @@ export function AIAgentPage() {
           onClose={({ durationSec }) => {
             setVoiceChatOpen(false);
             setVoiceChatMicActive(false);
+            setVoiceAnalyserNode(null);
             setVoiceEndedBanner({ durationSec, vote: null });
           }}
           onOpenMenu={() => setMenuOpen(true)}
@@ -2808,6 +2594,7 @@ export function AIAgentPage() {
           isOnline={isOnline}
           isLimitExhausted={isLimitExhausted}
           onMicActivityChange={setVoiceChatMicActive}
+          onAnalyserChange={setVoiceAnalyserNode}
           onOpenPlus={() => imageInputRef.current?.click()}
           onSendTranscript={async (transcriptText) => {
             figiAwaitingReplyRef.current = true;

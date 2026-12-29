@@ -21,6 +21,7 @@ export const settingsRepository = {
 
     const record: DexieAppPreferences = {
       ...(existing || {}),
+      id: existing?.id || "prefs",
       localKey,
       userId: cleanUserId,
       theme: prefs.theme !== undefined ? prefs.theme : existing?.theme,

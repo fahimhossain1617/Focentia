@@ -8,6 +8,10 @@
 
 import { db, type DexieBaseRecord } from "../lib/db";
 import { getOrCreateGuestId, isGuestOwnerId, resolveOwnerId, rotateGuestId } from "../lib/guestId";
+import {
+  getAssistantEnabledPrefKey,
+  getAssistantPrefKey,
+} from "../components/ai-agent/assistantDefaults";
 
 export const LOCAL_DB_NAME = "focentia_e2ee_db_v1";
 export const LOCAL_DB_VERSION = 1;
@@ -347,10 +351,32 @@ class LocalDatabaseManager {
           const guestRecords = await table.where("userId").equals(guestOwner).toArray();
           if (guestRecords && guestRecords.length > 0) {
             for (const record of guestRecords) {
-              await this.put(storeName, {
-                ...record,
-                userId: cleanUserId,
-              });
+              const targetId =
+                record.id !== undefined && record.id !== null
+                  ? record.id
+                  : storeName === "app_preferences"
+                    ? "prefs"
+                    : storeName === "app_state"
+                      ? "state_backup"
+                      : record.localKey;
+              if (storeName === "app_preferences" && targetId === "prefs") {
+                const existingTarget = await table.get(db.makeLocalKey(cleanUserId, "prefs"));
+                await this.put(storeName, {
+                  ...record,
+                  id: "prefs",
+                  assistantCharacter:
+                    existingTarget?.assistantCharacter || record.assistantCharacter,
+                  assistantEnabled:
+                    existingTarget?.assistantEnabled ?? record.assistantEnabled,
+                  userId: cleanUserId,
+                });
+              } else {
+                await this.put(storeName, {
+                  ...record,
+                  id: targetId,
+                  userId: cleanUserId,
+                });
+              }
               await table.delete(record.localKey);
               migratedCount++;
             }
@@ -364,6 +390,26 @@ class LocalDatabaseManager {
 
     if (failedStores.length === 0 && typeof window !== "undefined") {
       try {
+        for (const guestOwner of guestOwnersToClaim) {
+          const gCharKey = getAssistantPrefKey(guestOwner);
+          const gChar = window.localStorage.getItem(gCharKey);
+          if (gChar === "glory" || gChar === "figi") {
+            const uCharKey = getAssistantPrefKey(cleanUserId);
+            if (!window.localStorage.getItem(uCharKey)) {
+              window.localStorage.setItem(uCharKey, gChar);
+            }
+            window.localStorage.removeItem(gCharKey);
+          }
+          const gEnKey = getAssistantEnabledPrefKey(guestOwner);
+          const gEn = window.localStorage.getItem(gEnKey);
+          if (gEn === "true" || gEn === "false") {
+            const uEnKey = getAssistantEnabledPrefKey(cleanUserId);
+            if (!window.localStorage.getItem(uEnKey)) {
+              window.localStorage.setItem(uEnKey, gEn);
+            }
+            window.localStorage.removeItem(gEnKey);
+          }
+        }
         rotateGuestId();
         window.localStorage.removeItem(CLAIM_LOCK_KEY);
       } catch {

@@ -31,11 +31,14 @@ import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.focentia.app.BuildConfig
 import com.focentia.app.FocentiaBlockerService
 import com.focentia.app.MainActivity
@@ -64,6 +67,17 @@ class NotchOverlayManager(
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val rng = Random()
+    private val aiVoiceEngine by lazy { NotchVoiceEngine(context, store) }
+    private var aiWaveWebView: WebView? = null
+    private var aiDotMatrixView: NotchDotMatrixView? = null
+    private var lastVoiceLevel: Float = 0f
+    private var lastWaveThemeMode: String? = null
+    private var isReadingMarkedScreen: Boolean = false
+    private var readingMarkedClearTask: Runnable? = null
+    private var aiDrawOverlay: NotchDrawOverlay? = null
+    private var floatingPencilView: FrameLayout? = null
+    private var aiInlineNotice: String? = null
+    private var aiInlineNoticeClearTask: Runnable? = null
 
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
@@ -77,17 +91,21 @@ class NotchOverlayManager(
     private var expandedInnerRow: LinearLayout? = null
     private var railContainer: LinearLayout? = null
     private var railHomeBtn: FrameLayout? = null
+    private var railAiBtn: FrameLayout? = null
     private var railFocusBtn: FrameLayout? = null
     private var railTimerBtn: FrameLayout? = null
     private var railHomeIcon: NotchIconView? = null
+    private var railAiIcon: NotchIconView? = null
     private var railFocusIcon: NotchIconView? = null
     private var railTimerIcon: NotchIconView? = null
 
     private var openAppBtn: FrameLayout? = null
     private var openAppIcon: NotchIconView? = null
     private var headerTitleView: TextView? = null
+    private var expandedRightCol: LinearLayout? = null
     private var rightContentContainer: FrameLayout? = null
     private var addTaskPopupContainer: FrameLayout? = null
+    private var isStandaloneAiActive: Boolean = false
 
     // Dynamic live views
     private var homeClockTv: TextView? = null
@@ -435,9 +453,11 @@ class NotchOverlayManager(
 
     fun onConfigurationChanged(newConfig: Configuration) {
         isLandscapeOrFullscreen = newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE
+        NotchScreenShareManager.recreateOnRotation(context)
         if (isLandscapeOrFullscreen) {
             closeAddTaskPopup()
             isExpanded = false
+            NotchBackgroundStatusController.setOverlayExpanded(false)
         }
         showOrUpdate(isPreviewMode)
     }
@@ -466,6 +486,20 @@ class NotchOverlayManager(
     private fun hideInternal() {
         morphAnimator?.cancel()
         morphAnimator = null
+        NotchEventBridge.setOverlayAiListener(null)
+        NotchScreenShareManager.setStateListener(null)
+        removeFloatingPencilButton()
+        readingMarkedClearTask?.let { mainHandler.removeCallbacks(it) }
+        readingMarkedClearTask = null
+        isReadingMarkedScreen = false
+        lastVoiceLevel = 0f
+        lastWaveThemeMode = null
+        aiDotMatrixView = null
+        aiVoiceEngine.stopVoice()
+        NotchBackgroundStatusController.setOverlayExpanded(false)
+        aiDrawOverlay?.dismiss()
+        aiDrawOverlay = null
+        destroyWaveWebView()
         pillMorphAnimator?.cancel()
         pillMorphAnimator = null
         snapAnimator?.cancel()
@@ -493,16 +527,20 @@ class NotchOverlayManager(
         expandedInnerRow = null
         railContainer = null
         railHomeBtn = null
+        railAiBtn = null
         railFocusBtn = null
         railTimerBtn = null
         railHomeIcon = null
+        railAiIcon = null
         railFocusIcon = null
         railTimerIcon = null
         openAppBtn = null
         openAppIcon = null
         headerTitleView = null
+        expandedRightCol = null
         rightContentContainer = null
         addTaskPopupContainer = null
+        isStandaloneAiActive = false
         homeClockTv = null
         homePeriodTv = null
         homeDateTv = null
@@ -534,37 +572,125 @@ class NotchOverlayManager(
         return LayerDrawable(arrayOf(base))
     }
 
+    private var currentImeHeightPx: Int = 0
+    private var panelMaxHeightPx: Int = Int.MAX_VALUE
+
+    private fun hasActiveInputText(root: View?): Boolean {
+        if (root == null) return false
+        if (root is EditText) return !root.text.isNullOrBlank()
+        if (root is android.view.ViewGroup) {
+            for (i in 0 until root.childCount) {
+                if (hasActiveInputText(root.getChildAt(i))) return true
+            }
+        }
+        return false
+    }
+
+    private fun shouldBlockOutsideClose(): Boolean {
+        if (currentImeHeightPx > 0) return true
+        if (aiDrawOverlay != null) return true
+        if (aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.LISTENING ||
+            aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.STARTING
+        ) return true
+        if (NotchJobManager.hasActiveJob()) return true
+        if (hasActiveInputText(expandedPanel)) return true
+        return false
+    }
+
+    private fun applyImePanelConstraint() {
+        val panel = expandedPanel ?: return
+        val lp = panel.layoutParams as? FrameLayout.LayoutParams ?: return
+        val dm = context.resources.displayMetrics
+        val topPx = computeExpandedTopPanelY()
+        val maxH = (dm.heightPixels - currentImeHeightPx - topPx - dp(8)).coerceAtLeast(dp(180))
+        val newMax = if (currentImeHeightPx > 0) maxH else Int.MAX_VALUE
+        if (lp.height != FrameLayout.LayoutParams.WRAP_CONTENT) {
+            lp.height = FrameLayout.LayoutParams.WRAP_CONTENT
+            panel.layoutParams = lp
+        }
+        if (panelMaxHeightPx != newMax) {
+            panelMaxHeightPx = newMax
+            panel.requestLayout()
+        }
+    }
+
+    private fun hideSoftKeyboard() {
+        try {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            val token = rootFrame?.windowToken
+            if (token != null) {
+                imm?.hideSoftInputFromWindow(token, 0)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun createAndAttachWindow(cfg: NotchConfig) {
         val windowManager = wm ?: return
         val palette = NotchTheme.resolveForConfig(cfg)
 
         val root = object : FrameLayout(context) {
-            override fun onTouchEvent(event: MotionEvent?): Boolean {
-                if (event?.action == MotionEvent.ACTION_OUTSIDE && isExpanded) {
-                    if (isAddPopupOpen) {
-                        closeAddTaskPopup()
+            override fun dispatchKeyEvent(event: KeyEvent?): Boolean {
+                // G2: Back closes keyboard first, then panel. Closing panel never cancels a job.
+                if (event?.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP && isExpanded) {
+                    if (currentImeHeightPx > 0) {
+                        hideSoftKeyboard()
+                        setOverlayFocusable(false)
+                        return true
                     }
                     collapsePanel()
+                    return true
+                }
+                return super.dispatchKeyEvent(event)
+            }
+
+            override fun onTouchEvent(event: MotionEvent?): Boolean {
+                if (event?.action == MotionEvent.ACTION_OUTSIDE && isExpanded) {
+                    if (NotchScreenShareManager.isSharing) {
+                        return false
+                    }
+                    if (isAddPopupOpen) {
+                        closeAddTaskPopup()
+                        return true
+                    }
+                    if (!shouldBlockOutsideClose()) {
+                        collapsePanel()
+                    }
                     return true
                 }
                 return super.onTouchEvent(event)
             }
 
             override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-                // The expanded overlay is a full-screen window, so taps outside the panel land
-                // here (never as ACTION_OUTSIDE). Tapping anywhere outside the panel minimizes it.
+                // During active Screen Share, rootFrame is tightly bounded to expandedPanel and must
+                // never intercept outside touches or block scrolling/tapping in other apps.
+                if (NotchScreenShareManager.isSharing) {
+                    return super.dispatchTouchEvent(ev)
+                }
+                // G2: Outside touch does NOT close while keyboard open, input has text,
+                // recording, reply streaming, or pencil mode is on.
                 if (ev != null && isExpanded && !isAddPopupOpen && ev.actionMasked == MotionEvent.ACTION_DOWN) {
                     val panelView = expandedPanel
                     if (panelView != null && panelView.visibility == View.VISIBLE) {
                         val hit = android.graphics.Rect()
                         panelView.getHitRect(hit)
                         if (!hit.contains(ev.x.toInt(), ev.y.toInt())) {
-                            collapsePanel()
+                            val blocked = shouldBlockOutsideClose()
+                            android.util.Log.i(
+                                "FocentiaJob",
+                                "outside_tap blocked=$blocked ime=$currentImeHeightPx job=${NotchJobManager.hasActiveJob()} text=${hasActiveInputText(expandedPanel)}"
+                            )
+                            if (!blocked) {
+                                collapsePanel()
+                            }
                             return true
                         }
                     }
                 }
-                if (ev != null && isExpanded && !isAddPopupOpen) {
+                val blockSwipe = aiDrawOverlay != null ||
+                    aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.LISTENING ||
+                    aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.STARTING
+                if (ev != null && isExpanded && !isAddPopupOpen && !blockSwipe) {
                     when (ev.actionMasked) {
                         MotionEvent.ACTION_DOWN -> swipeStartY = ev.rawY
                         MotionEvent.ACTION_UP -> {
@@ -603,6 +729,18 @@ class NotchOverlayManager(
                     usageStore.saveWaterScreenOnAccumMs(0L)
                     usageStore.saveLastWaterShownWallMs(nowTap)
                     refreshContent()
+                    return@setOnClickListener
+                }
+                val snapAi = store.loadAiSnapshot()
+                if (snapAi.doneReady) {
+                    store.saveAiSnapshot(snapAi.copy(doneReady = false))
+                    expandPanel()
+                    selectTab(NotchTab.GLORY_AI)
+                    return@setOnClickListener
+                }
+                if (snapAi.isThinking || snapAi.isTyping || snapAi.errorText.isNotBlank()) {
+                    expandPanel()
+                    selectTab(NotchTab.GLORY_AI)
                     return@setOnClickListener
                 }
                 expandPanel()
@@ -734,8 +872,21 @@ class NotchOverlayManager(
         val dm = context.resources.displayMetrics
         val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
         val maxExpandedHeight = (dm.heightPixels * 0.45f).roundToInt().coerceAtLeast(dp(260))
+        val maxAiHeight = (dm.heightPixels * 0.60f).roundToInt().coerceAtLeast(dp(300))
 
-        val panel = FrameLayout(context).apply {
+        val panel = object : FrameLayout(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val cappedSpec = if (panelMaxHeightPx < Int.MAX_VALUE) {
+                    val mode = MeasureSpec.getMode(heightMeasureSpec)
+                    val size = MeasureSpec.getSize(heightMeasureSpec)
+                    val cappedSize = if (mode == MeasureSpec.UNSPECIFIED) panelMaxHeightPx else min(size, panelMaxHeightPx)
+                    MeasureSpec.makeMeasureSpec(cappedSize, MeasureSpec.AT_MOST)
+                } else {
+                    heightMeasureSpec
+                }
+                super.onMeasure(widthMeasureSpec, cappedSpec)
+            }
+        }.apply {
             visibility = View.GONE
             elevation = dp(14).toFloat()
             minimumHeight = dp(176)
@@ -758,7 +909,7 @@ class NotchOverlayManager(
             )
         }
 
-        // Slim Left Rail (46dp wide, icon-only Home / Focus / Timer — NO Glory face per Image 7)
+        // Slim Left Rail (46dp wide, icon-only Home / Glory AI / Focus / Timer)
         val rail = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
@@ -768,9 +919,11 @@ class NotchOverlayManager(
         }
 
         val (hBtn, hIcon) = createRailButton(NotchIconKind.HOME) { selectTab(NotchTab.HOME) }
+        val (aiBtn, aiIcon) = createRailButton(NotchIconKind.GLORY) { selectTab(NotchTab.GLORY_AI) }
         val (fBtn, fIcon) = createRailButton(NotchIconKind.FOCUS) { selectTab(NotchTab.FOCUS) }
         val (tmBtn, tmIcon) = createRailButton(NotchIconKind.TIMER) { selectTab(NotchTab.TIMER) }
         rail.addView(hBtn)
+        rail.addView(aiBtn)
         rail.addView(fBtn)
         rail.addView(tmBtn)
 
@@ -808,6 +961,7 @@ class NotchOverlayManager(
             setOnClickListener {
                 val targetRoute = when (activeTab) {
                     NotchTab.HOME -> "today"
+                    NotchTab.GLORY_AI -> "ai-agent"
                     NotchTab.FOCUS -> "focus"
                     NotchTab.TIMER -> "focus_timer"
                 }
@@ -838,9 +992,16 @@ class NotchOverlayManager(
         }
 
         val maxContentHeight = (maxExpandedHeight - dp(66)).coerceAtLeast(dp(180))
+        val maxAiContentHeight = (maxAiHeight - dp(56)).coerceAtLeast(dp(240))
+        val maxStandaloneAiHeight = (dm.heightPixels * 0.66f).roundToInt().coerceAtLeast(dp(340))
         val scrollWrapper = object : ScrollView(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val capped = MeasureSpec.makeMeasureSpec(maxContentHeight, MeasureSpec.AT_MOST)
+                val cap = when {
+                    activeTab == NotchTab.GLORY_AI && isStandaloneAiActive -> maxStandaloneAiHeight
+                    activeTab == NotchTab.GLORY_AI -> maxAiContentHeight
+                    else -> maxContentHeight
+                }
+                val capped = MeasureSpec.makeMeasureSpec(cap, MeasureSpec.AT_MOST)
                 super.onMeasure(widthMeasureSpec, capped)
             }
         }.apply {
@@ -938,14 +1099,17 @@ class NotchOverlayManager(
             expandedInnerRow = innerRow
             railContainer = rail
             railHomeBtn = hBtn
+            railAiBtn = aiBtn
             railFocusBtn = fBtn
             railTimerBtn = tmBtn
             railHomeIcon = hIcon
+            railAiIcon = aiIcon
             railFocusIcon = fIcon
             railTimerIcon = tmIcon
             openAppBtn = openBtn
             openAppIcon = openIcon
             headerTitleView = titleTv
+            expandedRightCol = rightCol
             rightContentContainer = contentHolder
             addTaskPopupContainer = popupContainer
             layoutParams = params
@@ -967,6 +1131,117 @@ class NotchOverlayManager(
                 mainHandler.post {
                     if (isExpanded && activeTab == NotchTab.HOME) {
                         renderExpandedTabContent(forceRebuild = true)
+                    }
+                }
+            }
+            NotchEventBridge.setOverlayAiListener {
+                mainHandler.post {
+                    val snap = store.loadAiSnapshot()
+                    aiVoiceEngine.onAiBusyStateChanged(snap.isThinking || snap.isTyping)
+                    if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                        renderExpandedTabContent(forceRebuild = false)
+                    } else if (!isExpanded) {
+                        refreshContent()
+                    }
+                }
+            }
+            aiVoiceEngine.listener = object : NotchVoiceEngine.Listener {
+                override fun onLevel(level: Float) {
+                    val safeLevel = level.coerceIn(0f, 1f)
+                    lastVoiceLevel = safeLevel
+                    aiWaveWebView?.evaluateJavascript(
+                        "window.SilkWaveAPI&&window.SilkWaveAPI.setVoiceLevel($safeLevel);",
+                        null,
+                    )
+                    aiDotMatrixView?.setRms(safeLevel)
+                }
+
+                override fun onStateChanged() {
+                    if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                        renderExpandedTabContent(forceRebuild = false)
+                    }
+                }
+
+                override fun onIdleShutOff() {
+                    // 15s idle auto-off keeps card open with mic off so tapping mic resumes same chat
+                    if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                        renderExpandedTabContent(forceRebuild = false)
+                    }
+                }
+
+                override fun onResumeCancelledAi() {
+                    NotchEventBridge.notifyAiStopRequested()
+                    val cur = store.loadAiSnapshot()
+                    store.saveAiSnapshot(
+                        cur.copy(
+                            isThinking = false,
+                            isTyping = false,
+                            streamingText = "",
+                            statusText = "",
+                        )
+                    )
+                    if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                        renderExpandedTabContent(forceRebuild = false)
+                    }
+                }
+
+                override fun onFinalTranscript(text: String) {
+                    sendAiPromptWithOptionalScreen(text)
+                }
+            }
+            NotchScreenShareManager.setStateListener {
+                mainHandler.post {
+                    rootFrame?.visibility = View.VISIBLE
+                    syncFloatingPencilButton()
+                    NotchBackgroundStatusController.refreshActive()
+                    if (NotchScreenShareManager.isSharing) {
+                        destroyWaveWebView()
+                        if (!aiVoiceEngine.isVoiceOpen) {
+                            val prev = store.loadAiSnapshot()
+                            store.saveAiSnapshot(
+                                prev.copy(
+                                    sessionId = java.util.UUID.randomUUID().toString(),
+                                    messages = emptyList(),
+                                    streamingText = "",
+                                    isThinking = false,
+                                    isTyping = false,
+                                    statusText = "",
+                                    errorText = "",
+                                    doneReady = false,
+                                )
+                            )
+                            NotchService.instance?.updateForegroundForVoice()
+                            aiVoiceEngine.startVoice(isNewConversation = true)
+                        }
+                        if (!isExpanded) {
+                            expandPanel(NotchTab.GLORY_AI)
+                        } else {
+                            activeTab = NotchTab.GLORY_AI
+                            layoutParams?.let { p ->
+                                applyExpandedWindowBounds(p)
+                                rootFrame?.let { r ->
+                                    try { wm?.updateViewLayout(r, p) } catch (_: Throwable) {}
+                                }
+                            }
+                            renderExpandedTabContent(forceRebuild = true)
+                        }
+                    } else {
+                        aiDotMatrixView = null
+                        lastVoiceLevel = 0f
+                        isReadingMarkedScreen = false
+                        readingMarkedClearTask?.let { mainHandler.removeCallbacks(it) }
+                        readingMarkedClearTask = null
+                        if (isExpanded) {
+                            layoutParams?.let { p ->
+                                applyExpandedWindowBounds(p)
+                                rootFrame?.let { r ->
+                                    try { wm?.updateViewLayout(r, p) } catch (_: Throwable) {}
+                                }
+                            }
+                            if (activeTab == NotchTab.GLORY_AI) {
+                                renderExpandedTabContent(forceRebuild = true)
+                            }
+                        }
                     }
                 }
             }
@@ -1140,6 +1415,7 @@ class NotchOverlayManager(
 
         // ONE unified Image 7 glass panel for both Top Notch and Side Ball
         val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
+        val panelCornerPx = if (NotchScreenShareManager.isSharing) dp(30).toFloat() else dp(24).toFloat()
         expandedPanel?.apply {
             layoutParams = FrameLayout.LayoutParams(
                 expandedWidth,
@@ -1150,7 +1426,7 @@ class NotchOverlayManager(
                 surfaceColor = palette.panelSurface,
                 borderColor = palette.borderStroke,
                 glowColor = palette.accentGlow,
-                cornerRadiusPx = dp(24).toFloat(),
+                cornerRadiusPx = panelCornerPx,
                 isDark = palette.isDark,
             )
             elevation = dp(14).toFloat()
@@ -1205,7 +1481,31 @@ class NotchOverlayManager(
         return btn to icon
     }
 
-    private fun expandPanel() {
+    private fun applyExpandedWindowBounds(params: WindowManager.LayoutParams) {
+        val dm = context.resources.displayMetrics
+        if (NotchScreenShareManager.isSharing) {
+            params.width = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
+            params.height = WindowManager.LayoutParams.WRAP_CONTENT
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.x = 0
+            params.y = computeExpandedTopPanelY()
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        } else {
+            params.width = WindowManager.LayoutParams.MATCH_PARENT
+            params.height = WindowManager.LayoutParams.MATCH_PARENT
+            params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            params.x = 0
+            params.y = computeExpandedTopPanelY()
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        }
+    }
+
+    private fun expandPanel(initialTab: NotchTab = NotchTab.HOME) {
         if (isExpanded) return
         val pill = pillContainer ?: return
         val panel = expandedPanel ?: return
@@ -1214,9 +1514,9 @@ class NotchOverlayManager(
         val cfg = store.loadConfig()
         val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
 
-        // Always open on Home per V2 spec
-        activeTab = NotchTab.HOME
+        activeTab = if (NotchScreenShareManager.isSharing) NotchTab.GLORY_AI else initialTab
         isExpanded = true
+        NotchBackgroundStatusController.setOverlayExpanded(true)
         wakeSideNotchFromFade(cfg)
         promptLineView?.visibility = View.GONE
         gloryView?.wakeUpForUser()
@@ -1230,21 +1530,18 @@ class NotchOverlayManager(
             }
         }
 
-        val dm = context.resources.displayMetrics
-        params.width = WindowManager.LayoutParams.MATCH_PARENT
-        params.height = WindowManager.LayoutParams.MATCH_PARENT
-        params.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        params.x = 0
-        if (isSide) {
-            val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
-            val safeBall = computeSafeBallRect(ballPx)
-            val (_, ballY) = NotchSideGeometry.positionForEdgeAndPercent(cfg.ballEdge, cfg.ballOffsetPercent, safeBall)
-            val estPanelH = (dm.heightPixels * 0.45f).roundToInt().coerceAtLeast(dp(260))
-            val safePanel = computeSafeBallRect(estPanelH)
-            params.y = ballY.coerceIn(safePanel.top, safePanel.bottom)
-        } else {
-            params.y = computeExpandedTopPanelY()
+        // G1: Always open panel at the top (status inset + 8dp, 12dp sides) using IME insets;
+        // during active Screen Share, tightly bound to expandedPanel so underlying apps pass touches 100%.
+        applyExpandedWindowBounds(params)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            if (imeBottom != currentImeHeightPx) {
+                currentImeHeightPx = imeBottom
+                applyImePanelConstraint()
+            }
+            insets
         }
+        applyImePanelConstraint()
         try {
             wm?.updateViewLayout(root, params)
         } catch (_: Throwable) {
@@ -1287,9 +1584,39 @@ class NotchOverlayManager(
         }
     }
 
-    private fun collapsePanel() {
+    private fun collapsePanelImmediateForConsent() {
+        closeAddTaskPopup()
+        aiVoiceEngine.stopVoice(cancelActiveJob = false)
+        destroyWaveWebView()
+        setOverlayFocusable(false)
+        morphAnimator?.cancel()
+        isExpanded = false
+        NotchBackgroundStatusController.setOverlayExpanded(false)
+        expandedPanel?.visibility = View.GONE
+        pillContainer?.visibility = View.VISIBLE
+        layoutParams?.let { params ->
+            applyCollapsedWindowPosition(store.loadConfig(), params)
+            rootFrame?.let { root ->
+                try {
+                    wm?.updateViewLayout(root, params)
+                } catch (_: Throwable) {
+                }
+            }
+        }
+        rootFrame?.visibility = View.GONE
+    }
+
+    private fun collapsePanel(stopScreenShare: Boolean = false) {
         if (!isExpanded) return
         closeAddTaskPopup()
+        // G2: Closing the panel never cancels an active job
+        aiVoiceEngine.stopVoice(cancelActiveJob = false)
+        destroyWaveWebView()
+        if (stopScreenShare) {
+            NotchScreenShareManager.stopProjection(context)
+            removeFloatingPencilButton()
+        }
+        setOverlayFocusable(false)
         val pill = pillContainer ?: return
         val panel = expandedPanel ?: return
         val root = rootFrame ?: return
@@ -1297,6 +1624,7 @@ class NotchOverlayManager(
         val cfg = store.loadConfig()
 
         isExpanded = false
+        NotchBackgroundStatusController.setOverlayExpanded(false)
         lastSideInteractionMs = System.currentTimeMillis()
         morphAnimator?.cancel()
 
@@ -1341,6 +1669,9 @@ class NotchOverlayManager(
     private fun selectTab(tab: NotchTab) {
         if (activeTab == tab) return
         closeAddTaskPopup()
+        if (tab != NotchTab.GLORY_AI) {
+            setOverlayFocusable(false)
+        }
         activeTab = tab
         renderExpandedTabContent(forceRebuild = true, animateContent = true)
     }
@@ -1369,16 +1700,43 @@ class NotchOverlayManager(
         val palette = NotchTheme.resolveForConfig(cfg)
         val holder = rightContentContainer ?: return
 
+        val isStandaloneAiSurface =
+            activeTab == NotchTab.GLORY_AI && (aiVoiceEngine.isVoiceOpen || NotchScreenShareManager.isSharing)
+        isStandaloneAiActive = isStandaloneAiSurface
+
+        railContainer?.visibility = if (isStandaloneAiSurface) View.GONE else View.VISIBLE
+        (headerTitleView?.parent as? View)?.visibility = if (isStandaloneAiSurface) View.GONE else View.VISIBLE
+        expandedRightCol?.let { rc ->
+            if (isStandaloneAiSurface) {
+                rc.setPadding(0, 0, 0, 0)
+            } else {
+                rc.setPadding(dp(10), dp(10), dp(12), dp(12))
+            }
+        }
+        val sharingNow = NotchScreenShareManager.isSharing
+        expandedPanel?.minimumHeight = if (sharingNow) 0 else dp(176)
+        expandedInnerRow?.minimumHeight = if (sharingNow) 0 else dp(176)
+        expandedPanel?.background = buildGlassDrawable(
+            surfaceColor = palette.panelSurface,
+            borderColor = palette.borderStroke,
+            glowColor = palette.accentGlow,
+            cornerRadiusPx = if (sharingNow) dp(30).toFloat() else dp(24).toFloat(),
+            isDark = palette.isDark,
+        )
+
         railHomeBtn?.visibility = View.VISIBLE
+        railAiBtn?.visibility = View.VISIBLE
         railFocusBtn?.visibility = if (cfg.showFocusTimer) View.VISIBLE else View.GONE
         railTimerBtn?.visibility = if (cfg.showFocusTimer) View.VISIBLE else View.GONE
 
         styleRailButton(railHomeBtn, railHomeIcon, activeTab == NotchTab.HOME, palette)
+        styleRailButton(railAiBtn, railAiIcon, activeTab == NotchTab.GLORY_AI, palette)
         styleRailButton(railFocusBtn, railFocusIcon, activeTab == NotchTab.FOCUS, palette)
         styleRailButton(railTimerBtn, railTimerIcon, activeTab == NotchTab.TIMER, palette)
 
         headerTitleView?.text = when (activeTab) {
             NotchTab.HOME -> if (isBn) "হোম" else "Home"
+            NotchTab.GLORY_AI -> if (isBn) "গ্লোরি AI" else "Glory AI"
             NotchTab.FOCUS -> if (isBn) "ফোকাস" else "Focus"
             NotchTab.TIMER -> if (isBn) "টাইমার" else "Timer"
         }
@@ -1404,8 +1762,14 @@ class NotchOverlayManager(
             "none:${NotchWeatherService.lastFetchFailed}"
         }
 
+        val aiSnap = if (activeTab == NotchTab.GLORY_AI) store.loadAiSnapshot() else null
+        val aiSig = if (aiSnap != null) {
+            "${aiSnap.sessionId}:${aiSnap.messages.size}:${aiSnap.isThinking}:${aiSnap.isTyping}:${aiSnap.streamingText.hashCode()}:${aiSnap.statusText.hashCode()}:${aiSnap.errorText.hashCode()}:${aiSnap.isLimitExhausted}:${aiVoiceEngine.isVoiceOpen}:${aiVoiceEngine.isMicPaused}:${aiVoiceEngine.isTranscribing}:${aiVoiceEngine.liveTranscript.hashCode()}:${aiVoiceEngine.followUpPrompt.hashCode()}:${aiVoiceEngine.errorMessage.hashCode()}:${NotchScreenShareManager.isSharing}:${NotchScreenShareManager.pendingMarkedBase64 != null}:$isReadingMarkedScreen:${aiInlineNotice.hashCode()}"
+        } else ""
+
         val tabKey = when (activeTab) {
             NotchTab.HOME -> "HOME:${cfg.themeMode}:${cfg.language}:${cfg.accentHex}:$weatherSig:${focusState.mode}:${focusState.running}:$isAudioActive:$tasksSig"
+            NotchTab.GLORY_AI -> "GLORY_AI:${cfg.themeMode}:${cfg.language}:${cfg.accentHex}:$aiSig"
             NotchTab.FOCUS -> "FOCUS:${cfg.themeMode}:${isFocusSession}:${focusState.running}:$focusPresetMinutes:${cfg.customFocusMinutes}:${cfg.language}:${cfg.accentHex}:$historySig"
             NotchTab.TIMER -> "TIMER:${cfg.themeMode}:${isTimerSession}:${focusState.mode}:${focusState.running}:$timerIsCountdownMode:$timerPresetMinutes:${cfg.language}:${cfg.accentHex}:$historySig"
         }
@@ -1416,6 +1780,9 @@ class NotchOverlayManager(
         }
         lastRenderedTabKey = tabKey
 
+        if (!NotchScreenShareManager.isSharing) {
+            aiDotMatrixView = null
+        }
         holder.removeAllViews()
         homeClockTv = null
         homePeriodTv = null
@@ -1426,6 +1793,74 @@ class NotchOverlayManager(
 
         when (activeTab) {
             NotchTab.HOME -> buildHomeTabView(holder, cfg, focusState, tasks, weatherCache, isAudioActive, now, palette, isBn)
+            NotchTab.GLORY_AI -> NotchGloryAiPanelBuilder.build(
+                context = context,
+                holder = holder,
+                store = store,
+                palette = palette,
+                isBn = isBn,
+                voiceEngine = aiVoiceEngine,
+                waveWebView = if (aiVoiceEngine.isVoiceOpen && !NotchScreenShareManager.isSharing) ensureWaveWebView(palette.isDark) else null,
+                existingDotMatrixView = if (NotchScreenShareManager.isSharing) aiDotMatrixView else null,
+                isReadingMarked = isReadingMarkedScreen,
+                onDotMatrixCreated = { view ->
+                    aiDotMatrixView = view
+                    view?.setRms(lastVoiceLevel)
+                },
+                inlineNotice = aiInlineNotice,
+                onDismissNotice = {
+                    aiInlineNoticeClearTask?.let { mainHandler.removeCallbacks(it) }
+                    aiInlineNotice = null
+                    renderExpandedTabContent(forceRebuild = true)
+                },
+                onRequestFocusable = { setOverlayFocusable(it) },
+                onOpenRouteInApp = { route -> openRouteInApp(route) },
+                onCollapsePanel = { stopShare -> collapsePanel(stopScreenShare = stopShare) },
+                onSendPromptWithScreen = { prompt -> sendAiPromptWithOptionalScreen(prompt) },
+                onOpenVoice = {
+                    // Always open a NEW empty chat when opening voice card from Notch
+                    val prev = store.loadAiSnapshot()
+                    store.saveAiSnapshot(
+                        prev.copy(
+                            sessionId = java.util.UUID.randomUUID().toString(),
+                            messages = emptyList(),
+                            streamingText = "",
+                            isThinking = false,
+                            isTyping = false,
+                            statusText = "",
+                            errorText = "",
+                            doneReady = false,
+                        )
+                    )
+                    NotchService.instance?.updateForegroundForVoice()
+                    ensureWaveWebView(palette.isDark)
+                    aiVoiceEngine.startVoice(isNewConversation = true)
+                    renderExpandedTabContent(forceRebuild = true)
+                },
+                onStopVoice = {
+                    lastVoiceLevel = 0f
+                    isReadingMarkedScreen = false
+                    readingMarkedClearTask?.let { mainHandler.removeCallbacks(it) }
+                    readingMarkedClearTask = null
+                    aiDotMatrixView = null
+                    aiVoiceEngine.stopVoice()
+                    destroyWaveWebView()
+                    renderExpandedTabContent(forceRebuild = true)
+                },
+                onToggleScreenShare = {
+                    if (NotchScreenShareManager.isSharing) {
+                        NotchScreenShareManager.stopProjection(context)
+                        aiVoiceEngine.stopVoice()
+                        collapsePanel(stopScreenShare = true)
+                    } else {
+                        collapsePanelImmediateForConsent()
+                        ScreenShareConsentActivity.launch(context)
+                    }
+                },
+                onTapPencil = {
+                    handleNotchPencilTap(palette, isBn)
+                },
+            )
             NotchTab.FOCUS -> buildFocusTabView(holder, cfg, focusState, now, palette, isBn)
             NotchTab.TIMER -> buildTimerTabView(holder, focusState, now, palette, isBn)
         }
@@ -1783,7 +2218,50 @@ class NotchOverlayManager(
             }
         }
 
-        // 5. Compact 4-column Quick Access tray (4 + 3 left-aligned in the exact same 4 columns)
+        // 5. Glory AI item under Home (Glory removed from Quick access)
+        val homeGloryBtn = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(palette.softTint)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(2)
+            }
+            isClickable = true
+            setOnClickListener { selectTab(NotchTab.GLORY_AI) }
+        }
+        homeGloryBtn.addView(
+            NotchIconView(context, NotchIconKind.GLORY).apply {
+                setTint(palette.accent)
+                layoutParams = LinearLayout.LayoutParams(dp(15), dp(15)).apply { marginEnd = dp(8) }
+            }
+        )
+        homeGloryBtn.addView(
+            TextView(context).apply {
+                text = if (isBn) "গ্লোরি AI" else "Glory AI"
+                setTextColor(palette.textPrimary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        )
+        homeGloryBtn.addView(
+            TextView(context).apply {
+                text = if (isBn) "জিজ্ঞাসা করো" else "Ask"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            }
+        )
+        root.addView(homeGloryBtn)
+
+        // 6. Compact 4-column Quick Access tray (4 + 3 left-aligned in the exact same 4 columns)
         val qaLabel = TextView(context).apply {
             text = if (isBn) "দ্রুত প্রবেশ" else "Quick access"
             setTextColor(palette.textMuted)
@@ -1805,11 +2283,10 @@ class NotchOverlayManager(
             Triple(NotchIconKind.MIND, if (isBn) "মাইন্ড" else "Mind", "mind"),
             Triple(NotchIconKind.DIARY, if (isBn) "ডায়েরি" else "Diary", "diary"),
             Triple(NotchIconKind.LEARNING, if (isBn) "লার্নিং" else "Learn", "learning"),
-            Triple(NotchIconKind.GLORY, if (isBn) "গ্লোরি" else "Glory", "ai-agent"),
             Triple(NotchIconKind.BLOCKER, if (isBn) "ব্লকার" else "Block", "blocker"),
         )
 
-        val rowsData = listOf(quickItems.subList(0, 4), quickItems.subList(4, 7))
+        val rowsData = listOf(quickItems.subList(0, 4), quickItems.subList(4, 6))
         rowsData.forEachIndexed { rowIdx, itemsInRow ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -3338,6 +3815,10 @@ class NotchOverlayManager(
     }
 
     private fun applyCollapsedWindowPosition(cfg: NotchConfig, params: WindowManager.LayoutParams) {
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         val isSide = cfg.placementMode == NotchConfig.PLACEMENT_SIDE
         if (isSide) {
             val ballPx = dp(NotchSideGeometry.ballDiameterDp(cfg.sizeScale))
@@ -3524,9 +4005,11 @@ class NotchOverlayManager(
                         prevState = socialMoodState,
                     )
                     socialMoodState = reopenEval.nextState
+                    val alertText = reopenEval.message ?: chipTrigger.badgeText
+                    NotchService.instance?.notifySocialAlertForStatusNotch(alertText)
                     enqueueCentralMessage(
                         id = "reopen_${chipTrigger.platform}_${liveSocial.activePlatformOpensToday}",
-                        message = reopenEval.message ?: chipTrigger.badgeText,
+                        message = alertText,
                         mood = chipTrigger.mood,
                         durationMs = chipTrigger.displayDurationMs,
                         nowWallMs = now,
@@ -3536,6 +4019,7 @@ class NotchOverlayManager(
                         isWater = false,
                     )
                 } else {
+                    NotchService.instance?.notifySocialAlertForStatusNotch(chipTrigger.badgeText)
                     enqueueCentralMessage(
                         id = "usage_chip_${chipTrigger.platform}_${chipTrigger.reason.name}_$now",
                         message = chipTrigger.badgeText,
@@ -3731,13 +4215,31 @@ class NotchOverlayManager(
         } else {
             ""
         }
-        val nextRightText = NotchSocialMoodEngine.resolveCollapsedOverlayText(
+        val aiSnap = store.loadAiSnapshot()
+        val aiBgText = if (!isExpanded && !isCriticalAlert && !isBlockVisible) {
+            when {
+                aiSnap.isThinking || aiSnap.isTyping ->
+                    aiSnap.statusText.ifBlank { if (isBn) "ভাবছি…" else "Thinking…" }
+                aiSnap.doneReady ->
+                    if (isBn) "তোমার উত্তর তৈরি" else "Your answer is ready"
+                aiSnap.errorText.isNotBlank() ->
+                    if (isBn) "ব্যর্থ • আবার চেষ্টা করো" else "Failed • Retry"
+                else -> ""
+            }
+        } else ""
+
+        val baseRightText = NotchSocialMoodEngine.resolveCollapsedOverlayText(
             isDraggingSide = isDraggingSide,
             isCriticalAlert = isCriticalAlert,
             activeMessageText = activeDisplay?.item?.text,
             showTimer = showTimer,
             timerText = formattedTimer,
         )
+        val nextRightText = if (aiBgText.isNotEmpty() && !isDraggingSide && !isCriticalAlert) {
+            aiBgText
+        } else {
+            baseRightText
+        }
 
         val textChanged = rightText.text?.toString() != nextRightText
         if (textChanged) {
@@ -3774,9 +4276,9 @@ class NotchOverlayManager(
         )
         glory.setMood(nextMood)
 
-        // Side Ball fixed 10-second silent idle auto-fade (Section 6.2)
+        val hasAiWake = !isExpanded && (aiBgText.isNotEmpty())
         if (isSideMode) {
-            if (hasActiveMessage || isCriticalAlert || hasTextNow) {
+            if (hasActiveMessage || isCriticalAlert || hasTextNow || hasAiWake) {
                 wakeSideNotchFromFade(cfg)
             } else {
                 val shouldFade = NotchSideGeometry.shouldEnterIdleFade(
@@ -4072,6 +4574,380 @@ class NotchOverlayManager(
             context.startActivity(intent)
         } catch (_: Throwable) {
         }
+    }
+
+    private fun ensureWaveWebView(isDark: Boolean): WebView {
+        val mode = if (isDark) "dark" else "light"
+        aiWaveWebView?.let { existing ->
+            if (lastWaveThemeMode != mode) {
+                lastWaveThemeMode = mode
+                existing.evaluateJavascript(
+                    "window.SilkWaveAPI&&window.SilkWaveAPI.setTheme('$mode');",
+                    null,
+                )
+            }
+            existing.evaluateJavascript(
+                "window.SilkWaveAPI&&window.SilkWaveAPI.resume();",
+                null,
+            )
+            return existing
+        }
+        lastWaveThemeMode = mode
+        val wv = WebView(context).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isClickable = false
+            isFocusable = false
+            setOnTouchListener { _, _ -> false }
+            settings.javaScriptEnabled = true
+            settings.allowFileAccess = true
+            settings.domStorageEnabled = false
+            settings.mediaPlaybackRequiresUserGesture = true
+            loadUrl("file:///android_asset/notch_wave.html?theme=$mode")
+        }
+        aiWaveWebView = wv
+        return wv
+    }
+
+    private fun pauseWaveWebView() {
+        try {
+            aiWaveWebView?.evaluateJavascript(
+                "window.SilkWaveAPI&&window.SilkWaveAPI.setVoiceLevel(0);window.SilkWaveAPI&&window.SilkWaveAPI.pause();",
+                null,
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun destroyWaveWebView() {
+        val wv = aiWaveWebView ?: return
+        aiWaveWebView = null
+        lastWaveThemeMode = null
+        try {
+            wv.evaluateJavascript("window.SilkWaveAPI&&window.SilkWaveAPI.pause();", null)
+            (wv.parent as? android.view.ViewGroup)?.removeView(wv)
+            wv.destroy()
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun showNotchInlineNotice(msg: String, durationMs: Long = 3000L) {
+        aiInlineNoticeClearTask?.let { mainHandler.removeCallbacks(it) }
+        aiInlineNotice = msg
+        val task = Runnable {
+            aiInlineNotice = null
+            if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                renderExpandedTabContent(forceRebuild = true)
+            }
+        }
+        aiInlineNoticeClearTask = task
+        mainHandler.postDelayed(task, durationMs)
+        if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+            renderExpandedTabContent(forceRebuild = true)
+        }
+    }
+
+    fun openGloryAiPanelFromStatusNotch() {
+        mainHandler.post {
+            try {
+                if (!isExpanded) {
+                    showOrUpdate(previewMode = false)
+                    expandPanel(NotchTab.GLORY_AI)
+                } else {
+                    activeTab = NotchTab.GLORY_AI
+                    renderExpandedTabContent(forceRebuild = true)
+                }
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    fun stopVoiceForOwnerSwitch() {
+        try {
+            aiVoiceEngine.stopVoice()
+        } catch (_: Throwable) {
+        }
+        try {
+            aiWaveWebView?.evaluateJavascript("window.SilkWaveAPI&&window.SilkWaveAPI.setVoiceLevel(0);window.SilkWaveAPI&&window.SilkWaveAPI.pause();", null)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun sendAiPromptWithOptionalScreen(
+        prompt: String,
+        source: String = "notch",
+        clientMessageId: String = java.util.UUID.randomUUID().toString(),
+    ) {
+        val isBn = store.loadConfig().language == "bn"
+        val convId = store.loadAiSnapshot().sessionId
+        val marked = NotchScreenShareManager.consumePendingMarkedBase64()
+        if (!marked.isNullOrBlank()) {
+            readingMarkedClearTask?.let { mainHandler.removeCallbacks(it) }
+            readingMarkedClearTask = null
+            isReadingMarkedScreen = false
+            aiInlineNoticeClearTask?.let { mainHandler.removeCallbacks(it) }
+            aiInlineNoticeClearTask = null
+            aiInlineNotice = null
+            NotchJobManager.sendMessage(
+                context = context,
+                store = store,
+                conversationId = convId,
+                clientMessageId = clientMessageId,
+                text = prompt,
+                source = "pencil",
+                imageBase64 = marked,
+                imageMime = "image/jpeg",
+            )
+            return
+        }
+        if (!NotchScreenShareManager.isSharing) {
+            NotchJobManager.sendMessage(
+                context = context,
+                store = store,
+                conversationId = convId,
+                clientMessageId = clientMessageId,
+                text = prompt,
+                source = source,
+            )
+            return
+        }
+        NotchScreenShareManager.captureSingleFrameAsync(
+            beforeCaptureHideNotch = { rootFrame?.visibility = View.INVISIBLE },
+            afterCaptureShowNotch = { rootFrame?.visibility = View.VISIBLE },
+        ) { res ->
+            when (res) {
+                is NotchScreenShareManager.CaptureResult.Ok -> {
+                    val b64 = NotchScreenShareManager.encodeBitmapToBase64Jpeg(res.bitmap)
+                    res.bitmap.recycle()
+                    NotchJobManager.sendMessage(
+                        context = context,
+                        store = store,
+                        conversationId = convId,
+                        clientMessageId = clientMessageId,
+                        text = prompt,
+                        source = source,
+                        imageBase64 = b64,
+                        imageMime = "image/jpeg",
+                    )
+                }
+                NotchScreenShareManager.CaptureResult.DiaryBlocked -> {
+                    showNotchInlineNotice(
+                        if (isBn) "ডায়েরি ব্যক্তিগত — এটি স্ক্রিন শেয়ারে পাঠানো যাবে না।" else "Diary is private and cannot be shared."
+                    )
+                }
+                NotchScreenShareManager.CaptureResult.BlackDrmScreen -> {
+                    showNotchInlineNotice(
+                        if (isBn) "এই অ্যাপটি স্ক্রিন সুরক্ষিত রেখেছে, তাই দেখা যাচ্ছে না।" else "This app protects its screen, so it cannot be shared."
+                    )
+                }
+                else -> {
+                    NotchJobManager.sendMessage(
+                        context = context,
+                        store = store,
+                        conversationId = convId,
+                        clientMessageId = clientMessageId,
+                        text = prompt,
+                        source = source,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun syncFloatingPencilButton() {
+        if (!NotchScreenShareManager.isSharing) {
+            removeFloatingPencilButton()
+            return
+        }
+        if (floatingPencilView != null) return
+        val cfg = store.loadConfig()
+        val effectiveTheme = NotchTheme.resolveEffectiveThemeMode(cfg.appearanceMode, cfg.themeMode)
+        val palette = NotchTheme.resolve(effectiveTheme, cfg.accentHex)
+        val isBn = cfg.language == "bn"
+        val primaryClr = if (palette.isDark) Color.parseColor("#3A67B0") else Color.parseColor("#223A5E")
+        // E3: 44dp, radius 14dp, primary fill, 22dp white icon, 12dp from right edge, draggable vertically
+        val sz = dp(44)
+        val lp = WindowManager.LayoutParams(
+            sz,
+            sz,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            },
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.END or Gravity.TOP
+            x = dp(12)
+            y = (context.resources.displayMetrics.heightPixels * 0.45f).roundToInt()
+        }
+
+        val btn = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(14).toFloat()
+                setColor(primaryClr)
+            }
+            elevation = dp(8).toFloat()
+            isClickable = true
+            addView(NotchIconView(context, NotchIconKind.PENCIL).apply {
+                setTint(Color.WHITE)
+                layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+            })
+            var downRawY = 0f
+            var startY = 0
+            var moved = false
+            setOnTouchListener { v, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downRawY = ev.rawY
+                        startY = lp.y
+                        moved = false
+                        v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(120L).start()
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dy = (ev.rawY - downRawY).roundToInt()
+                        if (kotlin.math.abs(dy) > dp(6)) {
+                            moved = true
+                            val maxH = (context.resources.displayMetrics.heightPixels - sz - dp(24)).coerceAtLeast(dp(100))
+                            lp.y = (startY + dy).coerceIn(dp(64), maxH)
+                            try {
+                                wm?.updateViewLayout(v, lp)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start()
+                        if (!moved && ev.actionMasked == MotionEvent.ACTION_UP) {
+                            handleNotchPencilTap(palette, isBn)
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+        try {
+            wm?.addView(btn, lp)
+            floatingPencilView = btn
+        } catch (_: Throwable) {
+            floatingPencilView = null
+        }
+    }
+
+    private fun removeFloatingPencilButton() {
+        val v = floatingPencilView ?: return
+        floatingPencilView = null
+        try {
+            wm?.removeView(v)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun handleNotchPencilTap(palette: NotchPalette, isBn: Boolean) {
+        if (!NotchScreenShareManager.isSharing) {
+            showNotchInlineNotice(
+                if (isBn) "আগে স্ক্রিন শেয়ার চালু করো" else "Turn on screen share first"
+            )
+            return
+        }
+        // E2/E3: Transparent drawing overlay over live screen — zero double status bar or shift!
+        rootFrame?.visibility = View.GONE
+        floatingPencilView?.visibility = View.GONE
+        val drawOverlay = NotchDrawOverlay(
+            context = context,
+            palette = palette,
+            isBn = isBn,
+            onRequestCaptureFrame = { hideForCapture, onCaptured ->
+                hideForCapture()
+                NotchScreenShareManager.captureSingleFrameAsync(
+                    beforeCaptureHideNotch = {
+                        rootFrame?.visibility = View.INVISIBLE
+                        floatingPencilView?.visibility = View.INVISIBLE
+                    },
+                    afterCaptureShowNotch = {},
+                ) { res ->
+                    when (res) {
+                        is NotchScreenShareManager.CaptureResult.Ok -> onCaptured(res.bitmap)
+                        is NotchScreenShareManager.CaptureResult.DiaryBlocked -> {
+                            onCaptured(null)
+                            showNotchInlineNotice(
+                                if (isBn) "ডায়েরি ব্যক্তিগত — এটি আঁকার জন্য নেওয়া যাবে না।" else "Diary is private and cannot be captured."
+                            )
+                        }
+                        is NotchScreenShareManager.CaptureResult.BlackDrmScreen -> {
+                            onCaptured(null)
+                            showNotchInlineNotice(
+                                if (isBn) "এই অ্যাপটি স্ক্রিন সুরক্ষিত রেখেছে।" else "This app protects its screen."
+                            )
+                        }
+                        else -> {
+                            onCaptured(null)
+                            showNotchInlineNotice(
+                                if (isBn) "স্ক্রিন পড়া যায়নি, আবার চেষ্টা করো।" else "Could not capture screen frame."
+                            )
+                        }
+                    }
+                }
+            },
+            onDoneMarked = { markedBmp ->
+                val b64 = NotchScreenShareManager.encodeBitmapToBase64Jpeg(markedBmp)
+                markedBmp.recycle()
+                NotchScreenShareManager.pendingMarkedBase64 = b64
+                aiDrawOverlay = null
+                rootFrame?.visibility = View.VISIBLE
+                floatingPencilView?.visibility = View.VISIBLE
+
+                val spoken = aiVoiceEngine.liveTranscript.trim()
+                val snap = store.loadAiSnapshot()
+                val spokenAlreadySubmitted = spoken.isNotBlank() &&
+                    snap.messages.lastOrNull { it.role == "user" }?.content?.trim() == spoken
+                if (spoken.isNotBlank() && !spokenAlreadySubmitted &&
+                    aiVoiceEngine.voiceState != NotchVoiceEngine.VoiceState.LISTENING
+                ) {
+                    sendAiPromptWithOptionalScreen(spoken, source = "pencil")
+                } else {
+                    readingMarkedClearTask?.let { mainHandler.removeCallbacks(it) }
+                    isReadingMarkedScreen = true
+                    showNotchInlineNotice(
+                        if (isBn) "তোমার ছবি যুক্ত হয়েছে" else "Your picture was submitted",
+                        durationMs = 6000L,
+                    )
+                    if (aiVoiceEngine.isMicPaused || aiVoiceEngine.voiceState != NotchVoiceEngine.VoiceState.LISTENING) {
+                        aiVoiceEngine.startVoice(isNewConversation = true)
+                    }
+                    val transitionTask = Runnable {
+                        readingMarkedClearTask = null
+                        if (isReadingMarkedScreen) {
+                            isReadingMarkedScreen = false
+                            if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                                renderExpandedTabContent(forceRebuild = false)
+                            }
+                        }
+                    }
+                    readingMarkedClearTask = transitionTask
+                    mainHandler.postDelayed(transitionTask, 450L)
+                }
+                renderExpandedTabContent(forceRebuild = true)
+            },
+            onCancel = {
+                aiDrawOverlay = null
+                rootFrame?.visibility = View.VISIBLE
+                floatingPencilView?.visibility = View.VISIBLE
+            },
+        )
+        aiDrawOverlay = drawOverlay
+        drawOverlay.show()
     }
 
     private fun dp(value: Int): Int =

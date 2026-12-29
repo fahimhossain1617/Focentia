@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Copy, Check, Repeat2, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { Copy, Check, Repeat2, Share2, ThumbsUp, ThumbsDown } from 'lucide-react';
 
 export type MessageVote = 'up' | 'down' | null;
 
@@ -9,6 +9,7 @@ export default function MessageActionBar({
   vote,
   onVote,
   onCopy,
+  onShare,
   onRetry,
   limitLeftPercent,
   showLimitLeft = true,
@@ -17,6 +18,7 @@ export default function MessageActionBar({
   vote: MessageVote;
   onVote: (next: MessageVote) => void; // Saves to Dexie + syncs feedback metadata to Supervisor
   onCopy: () => void | Promise<boolean | void>;
+  onShare?: () => void | Promise<void>;
   onRetry: () => void;
   limitLeftPercent: number;
   showLimitLeft?: boolean;
@@ -79,6 +81,17 @@ export default function MessageActionBar({
           </span>
         )}
       </button>
+      {onShare && (
+        <button
+          type="button"
+          onClick={() => void onShare()}
+          style={btnStyle(false)}
+          aria-label={lang === 'bn' ? 'শেয়ার' : 'Share'}
+          title={lang === 'bn' ? 'শেয়ার' : 'Share'}
+        >
+          <Share2 size={14} />
+        </button>
+      )}
       <button type="button" onClick={onRetry} style={btnStyle(false)} aria-label="Retry" title="Retry">
         <Repeat2 size={14} />
       </button>

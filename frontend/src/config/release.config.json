@@ -1,15 +1,15 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "version": "1.1.49",
-  "buildNumber": 10149,
-  "apkFileName": "Focentia-1.1.49.apk",
-  "apkUrl": "/downloads/Focentia-1.1.49.apk",
-  "sizeMB": 28.87,
-  "sizeBytes": 30269798,
-  "releaseDate": "2026-12-28",
+  "version": "1.1.52",
+  "buildNumber": 10152,
+  "apkFileName": "Focentia-1.1.52.apk",
+  "apkUrl": "/downloads/Focentia-1.1.52.apk",
+  "sizeMB": 29.02,
+  "sizeBytes": 30427954,
+  "releaseDate": "2026-12-29",
   "minAndroid": "Android 7.0+",
-  "sha256": "54365a8294e0ae932a08de2808961bd92c9ba0476edf28e50d7b1fdd73a151af",
+  "sha256": "3d9c3a45f453d0061d5970bad705e07eab03d463ad190737b476a3a83377fda0",
   "certFingerprint": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "permissions": [
     {
@@ -99,6 +99,22 @@
       "reason_en": "Required by Android 14+ to run the Distraction Blocker foreground service",
       "reason_bn": "Android 14+ এ ডিস্ট্র্যাকশন ব্লকার সার্ভিস চালানোর জন্য প্রয়োজনীয়",
       "androidPermission": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
+    },
+    {
+      "id": "foreground-service-microphone",
+      "title_en": "Notch voice microphone service",
+      "title_bn": "নচ ভয়েস মাইক্রোফোন সার্ভিস",
+      "reason_en": "Keeps user-initiated Notch Voice listening active while using the floating overlay",
+      "reason_bn": "ভাসমান নচে ভয়েস মোড চালু করলে মাইক্রোফোন শোনা চালু রাখতে",
+      "androidPermission": "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+    },
+    {
+      "id": "foreground-service-media-projection",
+      "title_en": "Notch Screen Share service (optional)",
+      "title_bn": "নচ স্ক্রিন শেয়ার সার্ভিস (ঐচ্ছিক)",
+      "reason_en": "Reads one frame ONLY when you ask a question or use Pencil in the Notch, and stops automatically on close, idle, or logout",
+      "reason_bn": "নচে প্রশ্ন করার সময় বা পেন্সিল ব্যবহারের সময় শুধু একটি ফ্রেম দেখে, বন্ধ করলে বা লগআউটে থেমে যায়",
+      "androidPermission": "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
     },
     {
       "id": "vibrate",

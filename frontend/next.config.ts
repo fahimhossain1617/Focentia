@@ -93,6 +93,15 @@ const nextConfig: NextConfig = {
               ],
             },
             {
+              source: "/silk-wave.html",
+              headers: [
+                {
+                  key: "X-Frame-Options",
+                  value: "SAMEORIGIN",
+                },
+              ],
+            },
+            {
               source: "/sw.js",
               headers: [
                 {

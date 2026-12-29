@@ -2,10 +2,14 @@ import { WebPlugin } from "@capacitor/core";
 import {
   createDefaultNotchConfig,
   createDefaultNotchFocusState,
+  type NotchAiAuthContext,
+  type NotchAiSnapshot,
   type NotchConfig,
   type NotchDisplayMetrics,
   type NotchFocusState,
   type NotchHistoryItem,
+  type NotchInboxItem,
+  type NotchJobSnapshot,
   type NotchPermissionStatus,
   type NotchTaskItem,
 } from "../../features/notch/types";
@@ -98,6 +102,30 @@ export class MediaNotchWeb extends WebPlugin implements MediaNotchPlugin {
   }
 
   async setGazeHint(_options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }> {
+    return { ok: false };
+  }
+
+  async setAiSnapshot(_options: { snapshot: NotchAiSnapshot }): Promise<{ saved: boolean }> {
+    return { saved: false };
+  }
+
+  async setAiAuthContext(_options: { auth: NotchAiAuthContext }): Promise<{ saved: boolean }> {
+    return { saved: false };
+  }
+
+  async drainAiInbox(): Promise<{ items: NotchInboxItem[] }> {
+    return { items: [] };
+  }
+
+  async ackAiInbox(_options: { assistantMessageId: string }): Promise<{ acked: boolean }> {
+    return { acked: false };
+  }
+
+  async getActiveAiJobSnapshot(): Promise<{ job: NotchJobSnapshot | null }> {
+    return { job: null };
+  }
+
+  async setActiveAppRoute(_options: { route: string }): Promise<{ ok: boolean }> {
     return { ok: false };
   }
 

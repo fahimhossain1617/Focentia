@@ -1,5 +1,6 @@
 package com.focentia.app.notch
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,12 +10,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.focentia.app.MainActivity
 import com.focentia.app.R
@@ -25,14 +28,20 @@ import com.focentia.app.usage.SocialUsageEngine
  */
 class NotchService : Service() {
 
+    @Volatile
+    var hasMicrophoneFgsType: Boolean = false
+        private set
+
     private lateinit var store: NotchStore
     private lateinit var overlayManager: NotchOverlayManager
+    private lateinit var statusNotchController: NotchBackgroundStatusController
 
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
                     SocialUsageEngine.onScreenStateChanged(this@NotchService, false)
+                    NotchScreenShareManager.stopProjection(this@NotchService)
                     overlayManager.setScreenInteractive(false)
                 }
                 Intent.ACTION_SCREEN_ON -> {
@@ -61,6 +70,10 @@ class NotchService : Service() {
         instance = this
         store = NotchStore(this)
         overlayManager = NotchOverlayManager(this, store)
+        statusNotchController = NotchBackgroundStatusController(this) {
+            overlayManager.openGloryAiPanelFromStatusNotch()
+        }
+        statusNotchController.start()
 
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         overlayManager.setScreenInteractive(pm?.isInteractive ?: true)
@@ -90,13 +103,16 @@ class NotchService : Service() {
         startForegroundSafely(cfg)
 
         val isPreview = intent?.action == ACTION_PREVIEW
-        if ((!cfg.enabled && !isPreview) || !NotchPermissionsHelper.hasOverlayPermission(this)) {
+        val hasActiveJob = NotchJobManager.hasActiveJob()
+        if (!cfg.enabled && !isPreview && !hasActiveJob) {
             overlayManager.hide()
             stopSelf()
             return START_NOT_STICKY
         }
 
-        overlayManager.showOrUpdate(previewMode = isPreview)
+        if (NotchPermissionsHelper.hasOverlayPermission(this) && (cfg.enabled || isPreview)) {
+            overlayManager.showOrUpdate(previewMode = isPreview)
+        }
         return START_STICKY
     }
 
@@ -108,6 +124,9 @@ class NotchService : Service() {
     }
 
     override fun onDestroy() {
+        if (::statusNotchController.isInitialized) {
+            statusNotchController.stop()
+        }
         if (::overlayManager.isInitialized) {
             overlayManager.destroy()
         }
@@ -115,6 +134,7 @@ class NotchService : Service() {
             unregisterReceiver(systemReceiver)
         } catch (_: Throwable) {
         }
+        hasMicrophoneFgsType = false
         instance = null
         super.onDestroy()
     }
@@ -154,37 +174,113 @@ class NotchService : Service() {
         }
     }
 
-    private fun startForegroundSafely(cfg: NotchConfig) {
-        val notification = buildOngoingNotification(cfg)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+    fun updateForegroundForVoice(): Boolean {
+        val hasMic = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasMicrophoneFgsType && hasMic) {
+            return true
+        }
+        return startForegroundSafely(store.loadConfig(), requireMicType = true)
+    }
+
+    fun stopVoiceForOwnerSwitch() {
+        if (::overlayManager.isInitialized) {
+            overlayManager.stopVoiceForOwnerSwitch()
         }
     }
 
-    private fun buildOngoingNotification(cfg: NotchConfig): Notification {
+    fun setFocentiaInFront(inFront: Boolean) {
+        if (::statusNotchController.isInitialized) {
+            statusNotchController.setFocentiaInFront(inFront)
+        }
+    }
+
+    fun notifySocialAlertForStatusNotch(text: String) {
+        if (::statusNotchController.isInitialized) {
+            statusNotchController.showSocialAlert(text)
+        }
+    }
+
+    private fun startForegroundSafely(
+        cfg: NotchConfig,
+        requireMicType: Boolean = false,
+        jobLabel: String? = null,
+    ): Boolean {
+        val notification = buildOngoingNotification(cfg, jobLabel)
+        val hasMic = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val includeMic = hasMic && (requireMicType || hasMicrophoneFgsType)
+                val fgsTypes = if (includeMic) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                } else {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                }
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsTypes)
+                hasMicrophoneFgsType = includeMic
+                !requireMicType || includeMic
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+                if (requireMicType && hasMic) {
+                    hasMicrophoneFgsType = true
+                }
+                !requireMicType || hasMic
+            }
+        } catch (_: Throwable) {
+            hasMicrophoneFgsType = false
+            // Fallback to specialUse only if microphone FGS upgrade is blocked from background
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIFICATION_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                    )
+                } else {
+                    startForeground(NOTIFICATION_ID, notification)
+                }
+            } catch (_: Throwable) {
+            }
+            !requireMicType
+        }
+    }
+
+    private fun updateNotificationText(label: String?) {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            nm.notify(NOTIFICATION_ID, buildOngoingNotification(store.loadConfig(), label))
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun buildOngoingNotification(cfg: NotchConfig, jobLabel: String? = null): Notification {
         val isBn = cfg.language == "bn"
         ensureChannel(isBn)
 
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("notch_route", "settings_notch")
+            putExtra("notch_route", if (!jobLabel.isNullOrBlank()) "ai-agent" else "settings_notch")
         }
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
         val contentIntent = PendingIntent.getActivity(this, 4501, launchIntent, piFlags)
 
+        val contentText = when {
+            !jobLabel.isNullOrBlank() -> jobLabel
+            isBn -> "ফ্লোটিং নচ চালু আছে"
+            else -> "Floating notch is active"
+        }
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(if (isBn) "Focentia নচ" else "Focentia Notch")
-            .setContentText(
-                if (isBn) "ফ্লোটিং নচ চালু আছে" else "Floating notch is active"
-            )
+            .setContentTitle(if (!jobLabel.isNullOrBlank()) "Glory AI" else if (isBn) "Focentia নচ" else "Focentia Notch")
+            .setContentText(contentText)
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -216,10 +312,51 @@ class NotchService : Service() {
         const val NOTIFICATION_ID = 4501
         const val ACTION_SYNC = "com.focentia.app.notch.SYNC"
         const val ACTION_PREVIEW = "com.focentia.app.notch.PREVIEW"
+        const val ACTION_JOB_ACTIVE = "com.focentia.app.notch.JOB_ACTIVE"
 
         @Volatile
         var instance: NotchService? = null
             private set
+
+        @Volatile
+        var jobActiveFlag: Boolean = false
+            private set
+
+        fun setJobActive(context: Context, active: Boolean, label: String) {
+            jobActiveFlag = active
+            val appCtx = context.applicationContext
+            val svc = instance
+            if (active) {
+                if (svc != null) {
+                    svc.updateNotificationText(label.ifBlank { "Thinking…" })
+                } else {
+                    val intent = Intent(appCtx, NotchService::class.java).apply {
+                        action = ACTION_JOB_ACTIVE
+                    }
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            ContextCompat.startForegroundService(appCtx, intent)
+                        } else {
+                            appCtx.startService(intent)
+                        }
+                    } catch (_: Throwable) {
+                    }
+                }
+            } else {
+                val cfg = NotchStore(appCtx).loadConfig()
+                if (svc != null) {
+                    svc.updateNotificationText(null)
+                    if (!cfg.enabled) {
+                        svc.stopSelf()
+                    }
+                }
+            }
+        }
+
+        fun updateJobNotificationLabel(context: Context, label: String) {
+            if (label.isBlank()) return
+            instance?.updateNotificationText(label)
+        }
 
         fun showTempPassNotice(
             id: String,

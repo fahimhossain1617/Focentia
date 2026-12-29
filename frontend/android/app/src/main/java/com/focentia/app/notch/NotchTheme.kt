@@ -30,7 +30,8 @@ data class NotchPalette(
 object NotchTheme {
 
     fun parseAccent(hex: String?, isDark: Boolean): Int {
-        val fallback = if (isDark) "#8AAEE0" else "#4A6C9B"
+        // G3 default primary tokens: Light #223A5E, Dark #3A67B0
+        val fallback = if (isDark) "#3A67B0" else "#223A5E"
         return try {
             val cleaned = hex?.trim().orEmpty()
             if (cleaned.matches(Regex("^#[0-9a-fA-F]{6}$"))) {
@@ -59,43 +60,48 @@ object NotchTheme {
         val r = Color.red(accent)
         val g = Color.green(accent)
         val b = Color.blue(accent)
+        val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
         return if (isDark) {
+            // Section G3 Dark: fill rgba(17,24,39,.82) #D1111827 (fallback 0.96 #F5111827),
+            // border rgba(138,174,224,.25) #408AAEE0, text #F5F7FA, muted #B4C0D3, primary #3A67B0
             NotchPalette(
                 isDark = true,
                 accent = accent,
                 accentSoftBg = Color.argb(48, r, g, b),
                 accentGlow = Color.argb(40, r, g, b),
-                pillSurface = Color.argb(238, 17, 24, 39),     // #111827 @ ~93%
-                panelSurface = Color.argb(244, 17, 24, 39),    // #111827 @ ~95%
-                popupSurface = Color.argb(250, 15, 23, 41),    // #0F1729 @ ~98%
-                softTint = Color.argb(255, 27, 42, 68),        // #1B2A44
-                softTintStrong = Color.argb(255, 30, 42, 63),  // #1E2A3F
-                borderStroke = Color.argb(255, 31, 41, 55),    // #1F2937
+                pillSurface = Color.parseColor(if (supportsBlur) "#D1111827" else "#F5111827"),
+                panelSurface = Color.parseColor(if (supportsBlur) "#D1111827" else "#F5111827"),
+                popupSurface = Color.parseColor("#F5111827"),
+                softTint = Color.argb(255, 27, 42, 68),
+                softTintStrong = Color.argb(255, 30, 42, 63),
+                borderStroke = Color.parseColor("#408AAEE0"),
                 textPrimary = Color.parseColor("#F5F7FA"),
-                textSecondary = Color.parseColor("#94A3B8"),
-                textMuted = Color.parseColor("#94A3B8"),
-                iconInactive = Color.parseColor("#94A3B8"),
-                onAccent = Color.parseColor("#0F1A2E"),
+                textSecondary = Color.parseColor("#B4C0D3"),
+                textMuted = Color.parseColor("#B4C0D3"),
+                iconInactive = Color.parseColor("#B4C0D3"),
+                onAccent = Color.WHITE,
                 success = Color.parseColor("#22C55E"),
                 warning = Color.parseColor("#F59E0B"),
             )
         } else {
+            // Section G3 Light: fill rgba(255,255,255,.88) #E0FFFFFF (fallback 0.96 #F5FFFFFF),
+            // border #B9C9E0, text #111827, muted #3F4F68, primary #223A5E
             NotchPalette(
                 isDark = false,
                 accent = accent,
                 accentSoftBg = Color.argb(48, r, g, b),
                 accentGlow = Color.argb(36, r, g, b),
-                pillSurface = Color.argb(242, 255, 255, 255),  // #FFFFFF @ ~95%
-                panelSurface = Color.argb(245, 243, 246, 251), // #F3F6FB @ ~96%
-                popupSurface = Color.argb(252, 247, 250, 254), // #F7FAFE @ ~99%
-                softTint = Color.argb(255, 229, 237, 248),     // #E5EDF8
-                softTintStrong = Color.argb(255, 210, 224, 242), // #D2E0F2
-                borderStroke = Color.argb(255, 220, 229, 240), // #DCE5F0
+                pillSurface = Color.parseColor(if (supportsBlur) "#E0FFFFFF" else "#F5FFFFFF"),
+                panelSurface = Color.parseColor(if (supportsBlur) "#E0FFFFFF" else "#F5FFFFFF"),
+                popupSurface = Color.parseColor("#F5FFFFFF"),
+                softTint = Color.argb(255, 229, 237, 248),
+                softTintStrong = Color.argb(255, 210, 224, 242),
+                borderStroke = Color.parseColor("#B9C9E0"),
                 textPrimary = Color.parseColor("#111827"),
-                textSecondary = Color.parseColor("#52627A"),
-                textMuted = Color.parseColor("#52627A"),
-                iconInactive = Color.parseColor("#52627A"),
+                textSecondary = Color.parseColor("#3F4F68"),
+                textMuted = Color.parseColor("#3F4F68"),
+                iconInactive = Color.parseColor("#3F4F68"),
                 onAccent = Color.WHITE,
                 success = Color.parseColor("#2E9B73"),
                 warning = Color.parseColor("#D99A32"),

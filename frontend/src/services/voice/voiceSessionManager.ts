@@ -220,6 +220,8 @@ export class VoiceSessionManager {
   private segmentLastSpeechMs = 0;
   private segmentSpeechFrames = 0;
   private segmentHasSpeech = false;
+  private heardAnyNonZeroSample = false;
+  private analyserWasSuspended = false;
   private isRotatingSegment = false;
 
   // Held audio segments in memory until text is inserted (enables Retry without re-speaking)
@@ -358,6 +360,8 @@ export class VoiceSessionManager {
     this.isStopping = false;
     this.nextSeq = 0;
     this.isRotatingSegment = false;
+    this.heardAnyNonZeroSample = false;
+    this.analyserWasSuspended = false;
     this.sessionStartMs = Date.now();
 
     this.setState("STARTING");
@@ -465,6 +469,12 @@ export class VoiceSessionManager {
     }
     const tTailDone = performance.now();
 
+    const analyserBlockedOrSilent =
+      this.analyserWasSuspended ||
+      !this.heardAnyNonZeroSample ||
+      this.audioContext == null ||
+      this.audioContext.state !== "running";
+
     await this.stopAndCaptureActiveRecorder(boundEpoch);
     const tRecorderStopped = performance.now();
     // Release mic & AudioContext immediately after final chunk is captured
@@ -476,7 +486,11 @@ export class VoiceSessionManager {
     }
 
     // If zero speech was detected across all captured segments, discard cleanly and insert nothing
-    const hasAnySpeech = this.heldSegments.some((seg) => seg.hasSpeech && seg.blob.size >= MIN_AUDIO_BLOB_BYTES);
+    // (unless AudioContext was suspended / analyser stayed all-zero in WebView, in which case send valid blobs)
+    const hasValidBlob = this.heldSegments.some((seg) => seg.blob.size >= MIN_AUDIO_BLOB_BYTES);
+    const hasAnySpeech =
+      this.heldSegments.some((seg) => seg.hasSpeech && seg.blob.size >= MIN_AUDIO_BLOB_BYTES) ||
+      (analyserBlockedOrSilent && hasValidBlob);
     if (!hasAnySpeech || this.heldSegments.length === 0) {
       this.discardHeldAudio();
       this.isStopping = false;
@@ -541,6 +555,7 @@ export class VoiceSessionManager {
 
       const ctx = new AudioCtx();
       if (ctx.state === "suspended") {
+        this.analyserWasSuspended = true;
         void ctx.resume().catch(() => {});
       }
 
@@ -585,10 +600,18 @@ export class VoiceSessionManager {
     if (this.epoch !== boundEpoch || this.state !== "LISTENING") return;
     if (!this.analyserNode || !this.vadBuffer) return;
 
+    if (this.audioContext && this.audioContext.state === "suspended") {
+      this.analyserWasSuspended = true;
+      void this.audioContext.resume().catch(() => {});
+    }
+
     this.analyserNode.getByteTimeDomainData(this.vadBuffer);
     let sumSq = 0;
     const len = this.vadBuffer.length;
     for (let i = 0; i < len; i++) {
+      if (this.vadBuffer[i] !== 128) {
+        this.heardAnyNonZeroSample = true;
+      }
       const sample = (this.vadBuffer[i] - 128) / 128;
       sumSq += sample * sample;
     }
@@ -677,7 +700,8 @@ export class VoiceSessionManager {
 
     this.isRotatingSegment = true;
     const capturedChunks = this.activeChunks;
-    const capturedHasSpeech = this.segmentHasSpeech;
+    const capturedHasSpeech =
+      this.segmentHasSpeech || this.analyserWasSuspended || !this.heardAnyNonZeroSample;
     const capturedStartMs = this.segmentStartMs;
     const mimeInfo = extFromActualMime(
       oldRec.mimeType || this.selectedMime.mimeType,
@@ -729,7 +753,8 @@ export class VoiceSessionManager {
       }
 
       const capturedChunks = this.activeChunks;
-      const capturedHasSpeech = this.segmentHasSpeech;
+      const capturedHasSpeech =
+      this.segmentHasSpeech || this.analyserWasSuspended || !this.heardAnyNonZeroSample;
       const capturedStartMs = this.segmentStartMs;
       const mimeInfo = extFromActualMime(
         rec.mimeType || this.selectedMime.mimeType,

@@ -97,18 +97,19 @@ export default function SignupPage() {
     setLoading(true);
     setError(null);
     try {
-      const success = await loginWithGoogle({
+      const res = await loginWithGoogle({
         onError: (msg) => setError(msg),
       });
-      if (success) {
+      if (res.user) {
         if (typeof window !== "undefined") {
           onboardingStorage.saveLocalState({ onboardingCompleted: true, productTourCompleted: true });
         }
         router.replace("/app");
+      } else if (!res.redirecting) {
+        setLoading(false);
       }
     } catch (err: any) {
       setError(err?.message || "Google sign-up failed.");
-    } finally {
       setLoading(false);
     }
   };

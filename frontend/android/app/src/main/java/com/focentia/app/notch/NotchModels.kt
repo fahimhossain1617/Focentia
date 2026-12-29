@@ -195,9 +195,94 @@ data class NotchActionItem(
 
 enum class NotchTab {
     HOME,
+    GLORY_AI,
     FOCUS,
     TIMER,
 }
+
+data class NotchAiMessage(
+    val id: String,
+    val role: String,
+    val content: String,
+)
+
+data class NotchAiSnapshot(
+    val sessionId: String = "",
+    val greeting: String = "",
+    val streamingText: String = "",
+    val isThinking: Boolean = false,
+    val isTyping: Boolean = false,
+    val statusText: String = "",
+    val errorText: String = "",
+    val isLimitExhausted: Boolean = false,
+    val doneReady: Boolean = false,
+    val messages: List<NotchAiMessage> = emptyList(),
+)
+
+data class NotchAiAuthContext(
+    val authToken: String = "",
+    val guestId: String = "",
+    val apiBaseUrl: String = "",
+    val appLang: String = "en",
+    val userId: String = "",
+)
+
+enum class NotchJobState {
+    QUEUED,
+    THINKING,
+    TOOL,
+    RESPONDING,
+    DONE,
+    ERROR,
+    CANCELLED;
+
+    val isTerminal: Boolean
+        get() = this == DONE || this == ERROR || this == CANCELLED
+}
+
+data class NotchJob(
+    val jobId: String,
+    val userId: String,
+    val conversationId: String,
+    val clientMessageId: String,
+    val assistantMessageId: String,
+    val state: NotchJobState,
+    val label: String = "",
+    val previousLabel: String = "",
+    val toolName: String = "",
+    val seq: Long = 0L,
+    val startedAt: Long = 0L,
+    val updatedAt: Long = 0L,
+    val error: String = "",
+    val userText: String = "",
+    val assistantText: String = "",
+    val source: String = "notch",
+    val imageBase64: String? = null,
+    val imageMime: String = "image/jpeg",
+)
+
+data class NotchJobEvent(
+    val jobId: String,
+    val seq: Long,
+    val state: NotchJobState,
+    val label: String,
+    val previousLabel: String = "",
+    val toolName: String = "",
+    val delta: String? = null,
+    val error: String? = null,
+)
+
+data class NotchInboxItem(
+    val userId: String,
+    val conversationId: String,
+    val clientMessageId: String,
+    val userText: String,
+    val assistantMessageId: String,
+    val assistantText: String,
+    val createdAt: Long = 0L,
+    val source: String = "notch",
+    val actionsJson: String = "[]",
+)
 
 enum class NotchGloryMood {
     IDLE,
@@ -510,5 +595,134 @@ object NotchJsonCodec {
             )
         }
         return list
+    }
+
+    fun aiSnapshotToJson(s: NotchAiSnapshot): JSONObject = JSONObject().apply {
+        put("sessionId", s.sessionId)
+        put("greeting", s.greeting)
+        put("streamingText", s.streamingText)
+        put("isThinking", s.isThinking)
+        put("isTyping", s.isTyping)
+        put("statusText", s.statusText)
+        put("errorText", s.errorText)
+        put("isLimitExhausted", s.isLimitExhausted)
+        put("doneReady", s.doneReady)
+        put("messages", JSONArray().apply {
+            for (m in s.messages) {
+                put(JSONObject().apply {
+                    put("id", m.id)
+                    put("role", m.role)
+                    put("content", m.content)
+                })
+            }
+        })
+    }
+
+    fun aiSnapshotFromJson(obj: JSONObject?): NotchAiSnapshot {
+        if (obj == null) return NotchAiSnapshot()
+        val arr = obj.optJSONArray("messages")
+        val list = mutableListOf<NotchAiMessage>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                val role = if (item.optString("role") == "user") "user" else "assistant"
+                val content = item.optString("content", "")
+                val id = item.optString("id", "msg_$i")
+                if (content.isNotBlank()) {
+                    list.add(NotchAiMessage(id = id, role = role, content = content))
+                }
+            }
+        }
+        return NotchAiSnapshot(
+            sessionId = obj.optString("sessionId", ""),
+            greeting = obj.optString("greeting", ""),
+            streamingText = obj.optString("streamingText", ""),
+            isThinking = obj.optBoolean("isThinking", false),
+            isTyping = obj.optBoolean("isTyping", false),
+            statusText = obj.optString("statusText", ""),
+            errorText = obj.optString("errorText", ""),
+            isLimitExhausted = obj.optBoolean("isLimitExhausted", false),
+            doneReady = obj.optBoolean("doneReady", false),
+            messages = list,
+        )
+    }
+
+    fun aiAuthToJson(a: NotchAiAuthContext): JSONObject = JSONObject().apply {
+        put("authToken", a.authToken)
+        put("guestId", a.guestId)
+        put("apiBaseUrl", a.apiBaseUrl)
+        put("appLang", a.appLang)
+        put("userId", a.userId)
+    }
+
+    fun aiAuthFromJson(obj: JSONObject?): NotchAiAuthContext {
+        if (obj == null) return NotchAiAuthContext()
+        return NotchAiAuthContext(
+            authToken = obj.optString("authToken", ""),
+            guestId = obj.optString("guestId", ""),
+            apiBaseUrl = obj.optString("apiBaseUrl", ""),
+            appLang = if (obj.optString("appLang", "en") == "bn") "bn" else "en",
+            userId = obj.optString("userId", ""),
+        )
+    }
+
+    fun inboxItemsToJsonArray(items: List<NotchInboxItem>): JSONArray = JSONArray().apply {
+        for (item in items) {
+            put(
+                JSONObject().apply {
+                    put("userId", item.userId)
+                    put("conversationId", item.conversationId)
+                    put("clientMessageId", item.clientMessageId)
+                    put("userText", item.userText)
+                    put("assistantMessageId", item.assistantMessageId)
+                    put("assistantText", item.assistantText)
+                    put("createdAt", item.createdAt)
+                    put("source", item.source)
+                    put("actionsJson", item.actionsJson)
+                }
+            )
+        }
+    }
+
+    fun inboxItemsFromJsonArray(arr: JSONArray?): List<NotchInboxItem> {
+        if (arr == null) return emptyList()
+        val list = mutableListOf<NotchInboxItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val assistantId = obj.optString("assistantMessageId", "").trim()
+            val userId = obj.optString("userId", "").trim()
+            if (assistantId.isEmpty() || userId.isEmpty()) continue
+            list.add(
+                NotchInboxItem(
+                    userId = userId,
+                    conversationId = obj.optString("conversationId", "").trim(),
+                    clientMessageId = obj.optString("clientMessageId", "").trim(),
+                    userText = obj.optString("userText", ""),
+                    assistantMessageId = assistantId,
+                    assistantText = obj.optString("assistantText", ""),
+                    createdAt = obj.optLong("createdAt", 0L),
+                    source = obj.optString("source", "notch"),
+                    actionsJson = obj.optString("actionsJson", "[]"),
+                )
+            )
+        }
+        return list
+    }
+
+    fun jobToJson(job: NotchJob): JSONObject = JSONObject().apply {
+        put("jobId", job.jobId)
+        put("userId", job.userId)
+        put("conversationId", job.conversationId)
+        put("clientMessageId", job.clientMessageId)
+        put("assistantMessageId", job.assistantMessageId)
+        put("state", job.state.name.lowercase())
+        put("label", job.label)
+        put("previousLabel", job.previousLabel)
+        put("toolName", job.toolName)
+        put("seq", job.seq)
+        put("startedAt", job.startedAt)
+        put("updatedAt", job.updatedAt)
+        put("error", job.error)
+        put("source", job.source)
     }
 }

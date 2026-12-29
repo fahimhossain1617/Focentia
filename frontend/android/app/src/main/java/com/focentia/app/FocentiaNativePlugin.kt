@@ -38,6 +38,7 @@ import com.focentia.app.blocker.BlockerJsonCodec
 import com.focentia.app.blocker.BlockerStore
 import com.focentia.app.blocker.FocusNotificationHelper
 import com.focentia.app.blocker.InstalledAppsProvider
+import com.focentia.app.notch.NotchJobManager
 import com.focentia.app.notch.NotchService
 import com.focentia.app.usage.SocialUsageEngine
 import com.focentia.app.ota.ApkUpdateInstaller
@@ -213,7 +214,17 @@ class FocentiaNativePlugin : Plugin() {
 
     @PluginMethod
     fun signInWithGoogleNative(call: PluginCall) {
-        val serverClientId = call.getString("serverClientId")?.trim().orEmpty()
+        var serverClientId = call.getString("serverClientId")?.trim().orEmpty()
+        if (serverClientId.isEmpty()) {
+            val resId = context.resources.getIdentifier("google_web_client_id", "string", context.packageName)
+            if (resId != 0) {
+                serverClientId = try {
+                    context.getString(resId).trim()
+                } catch (_: Throwable) {
+                    ""
+                }
+            }
+        }
         val hashedNonce = call.getString("hashedNonce")?.trim()
 
         if (serverClientId.isEmpty()) {
@@ -292,6 +303,7 @@ class FocentiaNativePlugin : Plugin() {
             val nextOwner = NativeOwnerScope.sanitizeOwnerId(ownerId)
             NativeOwnerScope.setActiveOwnerId(context, ownerId)
             if (prevOwner != nextOwner) {
+                NotchJobManager.cancelAllForOwnerSwitch(context)
                 SocialUsageEngine.onDataCleared(context)
                 FocusNotificationHelper.cancel(context)
                 FocusNotificationHelper.cancelTempPassWarning(context)
@@ -315,6 +327,7 @@ class FocentiaNativePlugin : Plugin() {
     @PluginMethod
     fun clearUserData(call: PluginCall) {
         try {
+            NotchJobManager.cancelAllForOwnerSwitch(context)
             store.clearUserData()
             FocusNotificationHelper.cancel(context)
             FocusNotificationHelper.cancelTempPassWarning(context)

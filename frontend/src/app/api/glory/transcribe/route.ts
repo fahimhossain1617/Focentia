@@ -103,8 +103,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const file = formData.get('file');
-    if (!(file instanceof File)) {
+    const rawFile = formData.get('file') ?? formData.get('audio');
+    if (!(rawFile instanceof File)) {
       return NextResponse.json(
         {
           code: 'AUDIO_MISSING',
@@ -115,6 +115,7 @@ export async function POST(req: NextRequest) {
         { status: 400, headers: corsHeaders }
       );
     }
+    const file = rawFile;
 
     if (file.size === 0) {
       return NextResponse.json(

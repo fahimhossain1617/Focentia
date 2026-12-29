@@ -7,12 +7,16 @@ import {
   NOTCH_MAX_SIZE_DP,
   NOTCH_MIN_SIZE_DP,
   type NotchActionItem,
+  type NotchAiAuthContext,
+  type NotchAiSnapshot,
   type NotchAppearanceMode,
   type NotchBallEdge,
   type NotchConfig,
   type NotchDisplayMetrics,
   type NotchFocusState,
   type NotchHistoryItem,
+  type NotchInboxItem,
+  type NotchJobSnapshot,
   type NotchPermissionStatus,
   type NotchTaskItem,
 } from "./types";
@@ -370,6 +374,62 @@ export const notchBridge = {
     }
   },
 
+  async setAiSnapshot(snapshot: NotchAiSnapshot): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setAiSnapshot({ snapshot });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
+  async setAiAuthContext(auth: NotchAiAuthContext): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setAiAuthContext({ auth });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
+  async drainAiInbox(): Promise<NotchInboxItem[]> {
+    if (!isAndroidNotchSupported()) return [];
+    try {
+      const res = await MediaNotch.drainAiInbox();
+      return Array.isArray(res?.items) ? res.items : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async ackAiInbox(assistantMessageId: string): Promise<void> {
+    if (!isAndroidNotchSupported() || !assistantMessageId) return;
+    try {
+      await MediaNotch.ackAiInbox({ assistantMessageId });
+    } catch {
+      // Ignore
+    }
+  },
+
+  async getActiveAiJobSnapshot(): Promise<NotchJobSnapshot | null> {
+    if (!isAndroidNotchSupported()) return null;
+    try {
+      const res = await MediaNotch.getActiveAiJobSnapshot();
+      return res?.job ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  async setActiveAppRoute(route: string): Promise<void> {
+    if (!isAndroidNotchSupported()) return;
+    try {
+      await MediaNotch.setActiveAppRoute({ route });
+    } catch {
+      // Ignore bridge error
+    }
+  },
+
   async getDisplayMetrics(): Promise<NotchDisplayMetrics | null> {
     if (!isAndroidNotchSupported()) return null;
     try {
@@ -428,6 +488,35 @@ export const notchBridge = {
     if (!isAndroidNotchSupported()) return null;
     try {
       return await MediaNotch.addListener("openRouteFromNotch", cb);
+    } catch {
+      return null;
+    }
+  },
+
+  async addAiPromptListener(
+    cb: (payload: { prompt: string; sessionId: string }) => void
+  ): Promise<PluginListenerHandle | null> {
+    if (!isAndroidNotchSupported()) return null;
+    try {
+      return await MediaNotch.addListener("notchAiPromptRequested", cb);
+    } catch {
+      return null;
+    }
+  },
+
+  async addAiStopListener(cb: () => void): Promise<PluginListenerHandle | null> {
+    if (!isAndroidNotchSupported()) return null;
+    try {
+      return await MediaNotch.addListener("notchAiStopRequested", cb);
+    } catch {
+      return null;
+    }
+  },
+
+  async addAiInboxListener(cb: () => void): Promise<PluginListenerHandle | null> {
+    if (!isAndroidNotchSupported()) return null;
+    try {
+      return await MediaNotch.addListener("notchAiInboxUpdated", cb);
     } catch {
       return null;
     }

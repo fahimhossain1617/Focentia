@@ -854,8 +854,17 @@ export function useAIAgent(
       attachmentBlobRefs?: Record<string, string>;
       attachmentThumbnails?: Record<string, string>;
       voiceChatMode?: boolean;
+      notchMode?: boolean;
+      sessionId?: string;
+      clientMessageId?: string;
+      signal?: AbortSignal;
+      deferCommit?: boolean;
     }
   ) => {
+    const extSignal = options?.signal;
+    if (extSignal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
     if (!content.trim() && (!attachments || attachments.length === 0)) { 
       setError(language === "bn" ? "প্রথমে তোমার প্রশ্ন বা টাস্ক লেখো।" : "Tell Focentia what you need help with first."); 
       return; 
@@ -896,23 +905,33 @@ export function useAIAgent(
           }))
         : undefined;
 
+    const resolvedClientMsgId = options?.clientMessageId || crypto.randomUUID();
     const userMsg: AgentMessage = { 
-      id: crypto.randomUUID(), 
+      id: resolvedClientMsgId, 
       role: "user", 
       content: content.trim(), 
       ...(attachmentMetadata ? { payload: { attachmentMetadata } } : {}),
       createdAt: new Date() 
     };
 
-    // 0. Instantly append user message to chat UI with zero delay!
-    setMessages((items) => [...items, userMsg]);
+    // 0. Instantly append user message to chat UI unless already present (retry) or deferred
+    if (!options?.deferCommit) {
+      setMessages((items) =>
+        items.some((m) => m.id === userMsg.id) ? items : [...items, userMsg]
+      );
+    }
     setIsThinking(true);
     setOrbState("attentive");
     setThoughtText(isBn ? "ভাবছি…" : "Thinking…");
 
     // Ensure activeSessionId is a stable, standard UUID so conversations are cleanly persisted without duplicate sessions
+    const explicitUuid = Boolean(options?.sessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(options.sessionId));
     const isCurrentUuid = Boolean(activeSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeSessionId));
-    const currentSessionId = isCurrentUuid ? (activeSessionId as string) : crypto.randomUUID();
+    const currentSessionId = explicitUuid
+      ? (options!.sessionId as string)
+      : isCurrentUuid
+        ? (activeSessionId as string)
+        : crypto.randomUUID();
     const isViewingThisSession = () =>
       activeOwnerRef.current === currentUserId && activeSessionIdRef.current === currentSessionId;
     const nowIso = new Date().toISOString();
@@ -978,7 +997,7 @@ export function useAIAgent(
       }
     };
 
-    if (!isPrivateMode) {
+    if (!isPrivateMode && !options?.deferCommit) {
       const updatedSess: ChatSession = {
         id: currentSessionId,
         title: nextTitle,
@@ -1076,19 +1095,21 @@ export function useAIAgent(
         privacyMode,
         createdAt: new Date()
       };
-      setMessages((items) => {
-        const nextList = [...items, offlineMsg];
-        if (!isPrivateMode && currentSessionId) {
-          try {
-            const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
-            localStorage.setItem(msgKey, JSON.stringify(nextList));
-            if (!currentUserId) sessionStorage.setItem(msgKey, JSON.stringify(nextList));
-          } catch {}
-        }
-        return nextList;
-      });
-      void persistMessageSafe(offlineMsg, "local");
-      void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+      if (!options?.deferCommit) {
+        setMessages((items) => {
+          const nextList = [...items, offlineMsg];
+          if (!isPrivateMode && currentSessionId) {
+            try {
+              const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+              localStorage.setItem(msgKey, JSON.stringify(nextList));
+              if (!currentUserId) sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+            } catch {}
+          }
+          return nextList;
+        });
+        void persistMessageSafe(offlineMsg, "local");
+        void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+      }
       setIsThinking(false);
       setIsTyping(false);
       setStreamingText("");
@@ -1120,23 +1141,25 @@ export function useAIAgent(
       setThoughtText(null);
       setNewlyDeliveredIds((prev) => ({ ...prev, [localAiMessage.id]: true }));
 
-      // Step C: Deliver assistant response into conversation and persist immediately
-      setMessages((items) => {
-        const nextList = [...items, localAiMessage];
-        if (!isPrivateMode && currentSessionId) {
-          try {
-            const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
-            localStorage.setItem(msgKey, JSON.stringify(nextList));
-            localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
-            if (!currentUserId) {
-              sessionStorage.setItem(msgKey, JSON.stringify(nextList));
-            }
-            void persistMessageSafe(localAiMessage, "local");
-            void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
-          } catch {}
-        }
-        return nextList;
-      });
+      // Step C: Deliver assistant response into conversation and persist immediately (unless deferred)
+      if (!options?.deferCommit) {
+        setMessages((items) => {
+          const nextList = [...items, localAiMessage];
+          if (!isPrivateMode && currentSessionId) {
+            try {
+              const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+              localStorage.setItem(msgKey, JSON.stringify(nextList));
+              localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
+              if (!currentUserId) {
+                sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+              }
+              void persistMessageSafe(localAiMessage, "local");
+              void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+            } catch {}
+          }
+          return nextList;
+        });
+      }
 
       // Step D: Expressive response emotion on Glory face
       const emo = localAiMessage.emotion;
@@ -1174,6 +1197,14 @@ export function useAIAgent(
 
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    const onExternalAbort = () => {
+      try {
+        abortController.abort();
+      } catch {}
+    };
+    if (extSignal) {
+      extSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
 
     const deviceDate = new Intl.DateTimeFormat("en-CA", {
       year: "numeric",
@@ -1289,6 +1320,7 @@ export function useAIAgent(
             round,
             needsTitle,
             ...(options?.voiceChatMode ? { voiceChatMode: true } : {}),
+            ...(options?.notchMode ? { notchMode: true } : {}),
             ...(options?.youtubeUrl ? { youtubeUrl: options.youtubeUrl } : {}),
             ...(round === 1 && effectiveAttachments && effectiveAttachments.length > 0
               ? { attachments: effectiveAttachments }
@@ -1416,6 +1448,18 @@ export function useAIAgent(
         );
 
         if (abortController.signal.aborted || activeOwnerRef.current !== turnOwnerId) {
+          if (abortController.signal.aborted && options?.deferCommit) {
+            if (isViewingThisSession()) {
+              setMessages((items) => items.filter((m) => m.id !== userMsg.id));
+              setIsThinking(false);
+              setIsTyping(false);
+              setGloryPhase(null);
+              setStreamingText("");
+              setThoughtText(null);
+              setOrbState("idle");
+            }
+            throw new DOMException("Aborted", "AbortError");
+          }
           return;
         }
         if (streamErrorCode || roundToolCalls.length === 0) {
@@ -1660,9 +1704,11 @@ export function useAIAgent(
           ...(streamOfferDefault ? { payload: { offerDefault: true } } : {}),
           createdAt: new Date(),
         };
-        setMessages((items) => [...items, errMsg]);
-        void persistMessageSafe(errMsg, "gemini");
-        void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+        if (!options?.deferCommit) {
+          setMessages((items) => [...items, errMsg]);
+          void persistMessageSafe(errMsg, "gemini");
+          void persistConversationSafe(nextTitle, nextTitleSource, new Date().toISOString());
+        }
         return errMsg;
       }
 
@@ -1763,8 +1809,8 @@ export function useAIAgent(
         createdAt: new Date(),
       };
 
-      // Always persist the finished answer to the original conversation (even if user switched to New Chat mid-stream)
-      if (!isPrivateMode && currentSessionId) {
+      // Persist only when not deferred & not aborted (deferred callers persist in onReply if !signal.aborted)
+      if (!isPrivateMode && currentSessionId && !options?.deferCommit) {
         try {
           const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
           const prevCachedRaw = localStorage.getItem(msgKey);
@@ -1803,20 +1849,22 @@ export function useAIAgent(
           orbResetTimerRef.current = null;
         }, 2800);
 
-        setMessages((items) => {
-          const nextList = [...items, normalizedAiMessage];
-          if (!isPrivateMode && currentSessionId) {
-            try {
-              const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
-              localStorage.setItem(msgKey, JSON.stringify(nextList));
-              localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
-              if (!currentUserId) {
-                sessionStorage.setItem(msgKey, JSON.stringify(nextList));
-              }
-            } catch {}
-          }
-          return nextList;
-        });
+        if (!options?.deferCommit) {
+          setMessages((items) => {
+            const nextList = [...items, normalizedAiMessage];
+            if (!isPrivateMode && currentSessionId) {
+              try {
+                const msgKey = getMsgCacheKey(currentUserId, currentSessionId);
+                localStorage.setItem(msgKey, JSON.stringify(nextList));
+                localStorage.setItem(getActiveSessionCacheKey(currentUserId), currentSessionId);
+                if (!currentUserId) {
+                  sessionStorage.setItem(msgKey, JSON.stringify(nextList));
+                }
+              } catch {}
+            }
+            return nextList;
+          });
+        }
       }
 
       return normalizedAiMessage;
@@ -1829,7 +1877,15 @@ export function useAIAgent(
         setThoughtText(null);
       }
       if (err?.name === 'AbortError' || abortController.signal.aborted) {
-        if (isViewingThisSession()) setOrbState("idle");
+        if (options?.deferCommit && isViewingThisSession()) {
+          setMessages((items) => items.filter((m) => m.id !== userMsg.id));
+          setOrbState("idle");
+        } else if (isViewingThisSession()) {
+          setOrbState("idle");
+        }
+        if (extSignal) {
+          throw new DOMException("Aborted", "AbortError");
+        }
         return;
       }
 
@@ -1853,6 +1909,9 @@ export function useAIAgent(
         setMessages((items) => [...items, errorResponse]);
       }
     } finally {
+      if (extSignal) {
+        extSignal.removeEventListener("abort", onExternalAbort);
+      }
       if (isViewingThisSession()) {
         setIsThinking(false);
       }
@@ -1894,6 +1953,98 @@ export function useAIAgent(
     });
   }, [activeSessionId, currentUserId, isPrivateMode]);
 
+  const commitDeferredTurn = useCallback(
+    async (
+      targetSessionId: string | undefined | null,
+      userText: string,
+      aiMessage: AgentMessage
+    ) => {
+      const cleanUser = userText.trim();
+      const sid =
+        targetSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetSessionId)
+          ? targetSessionId
+          : activeSessionIdRef.current && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeSessionIdRef.current)
+            ? activeSessionIdRef.current
+            : crypto.randomUUID();
+
+      const nowIso = new Date().toISOString();
+      const committedUserMsg: AgentMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: cleanUser,
+        createdAt: new Date(),
+      };
+
+      activeSessionIdRef.current = sid;
+      loadedSessionRef.current = sid;
+      setActiveSessionId(sid);
+      memoryActiveSessionId = sid;
+
+      setIsThinking(false);
+      setIsTyping(false);
+      setStreamingText("");
+      setGloryPhase(null);
+      setThoughtText(null);
+      setNewlyDeliveredIds((prev) => ({ ...prev, [aiMessage.id]: true }));
+
+      let finalList: AgentMessage[] = [];
+      setMessages((items) => {
+        const alreadyHasAi = items.some((m) => m.id === aiMessage.id);
+        finalList = alreadyHasAi ? items : [...items, committedUserMsg, aiMessage];
+        if (!isPrivateMode && typeof window !== "undefined") {
+          try {
+            const msgKey = getMsgCacheKey(currentUserId, sid);
+            localStorage.setItem(msgKey, JSON.stringify(finalList));
+            localStorage.setItem(getActiveSessionCacheKey(currentUserId), sid);
+            if (!currentUserId) sessionStorage.setItem(msgKey, JSON.stringify(finalList));
+          } catch {}
+        }
+        return finalList;
+      });
+
+      if (!isPrivateMode) {
+        const fallbackTitle = buildLocalChatTitle(cleanUser) || (initialLang === "bn" ? "ভয়েস চ্যাট" : "Voice chat");
+        setSessions((prev) => {
+          const existing = prev.find((s) => s.id === sid);
+          const titleToKeep = existing && !isPlaceholderTitle(existing.title) ? existing.title : fallbackTitle;
+          const titleSource = existing?.titleSource || "fallback";
+          const nextSess: ChatSession = {
+            id: sid,
+            title: titleToKeep,
+            titleSource,
+            isPinned: Boolean(existing?.isPinned),
+            pinnedAt: existing?.pinnedAt ?? null,
+            created_at: existing?.created_at || nowIso,
+            messageCount: Math.max(finalList.length, 2),
+            updated_at: nowIso,
+          };
+          const updated = [nextSess, ...prev.filter((s) => s.id !== sid)];
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(getSessionsCacheKey(currentUserId), JSON.stringify(updated));
+              if (!currentUserId) localStorage.setItem("focusforge_guest_sessions_list", JSON.stringify(updated));
+            } catch {}
+          }
+          void saveConversationLocal({
+            userId: currentUserId,
+            conversationId: sid,
+            title: titleToKeep,
+            titleSource,
+            createdAt: existing ? undefined : nowIso,
+            updatedAt: nowIso,
+          }).catch(() => {});
+          return updated;
+        });
+
+        await Promise.all([
+          saveMessageLocal({ userId: currentUserId, conversationId: sid, message: committedUserMsg, source: "local" }).catch(() => {}),
+          saveMessageLocal({ userId: currentUserId, conversationId: sid, message: aiMessage, source: "gemini" }).catch(() => {}),
+        ]);
+      }
+    },
+    [currentUserId, initialLang, isPrivateMode]
+  );
+
   const guestLimitExceeded = Boolean((isGuest || !user) && (tokenStatus?.isExhausted || (tokenStatus && tokenStatus.remaining <= 0)));
 
   const undoLastBatch = useCallback(() => {
@@ -1929,6 +2080,7 @@ export function useAIAgent(
     stopGeneration,
     error, 
     send, 
+    commitDeferredTurn,
     setMessages,
     createNewSession,
     selectSession,

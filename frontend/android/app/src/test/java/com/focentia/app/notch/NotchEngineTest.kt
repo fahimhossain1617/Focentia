@@ -344,7 +344,8 @@ class NotchEngineTest {
         assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.CURIOUS))
         assertTrue(NotchGloryView.CUTE_ROTATION_MOODS.contains(NotchGloryMood.PROUD))
         assertTrue(NotchGloryView.MOOD_ROTATE_INTERVAL_MS in 20_000L..30_000L)
-        assertEquals(3, NotchTab.values().size)
+        assertEquals(4, NotchTab.values().size)
+        assertTrue(NotchTab.values().contains(NotchTab.GLORY_AI))
     }
 
     @Test

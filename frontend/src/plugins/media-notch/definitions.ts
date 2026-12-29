@@ -1,10 +1,14 @@
 import type { PluginListenerHandle } from "@capacitor/core";
 import type {
   NotchActionItem,
+  NotchAiAuthContext,
+  NotchAiSnapshot,
   NotchConfig,
   NotchDisplayMetrics,
   NotchFocusState,
   NotchHistoryItem,
+  NotchInboxItem,
+  NotchJobSnapshot,
   NotchPermissionStatus,
   NotchTaskItem,
 } from "../../features/notch/types";
@@ -43,6 +47,12 @@ export interface MediaNotchPlugin {
   stopPreview(): Promise<{ stopped: boolean }>;
   consumePendingRoute(): Promise<{ route: string | null }>;
   setGazeHint(options: { gaze: "down" | "neutral" }): Promise<{ ok: boolean }>;
+  setAiSnapshot(options: { snapshot: NotchAiSnapshot }): Promise<{ saved: boolean }>;
+  setAiAuthContext(options: { auth: NotchAiAuthContext }): Promise<{ saved: boolean }>;
+  drainAiInbox(): Promise<{ items: NotchInboxItem[] }>;
+  ackAiInbox(options: { assistantMessageId: string }): Promise<{ acked: boolean }>;
+  getActiveAiJobSnapshot(): Promise<{ job: NotchJobSnapshot | null }>;
+  setActiveAppRoute(options: { route: string }): Promise<{ ok: boolean }>;
   getDisplayMetrics(): Promise<NotchDisplayMetrics>;
   debugPreview(options: {
     action?: string;
@@ -64,5 +74,17 @@ export interface MediaNotchPlugin {
   addListener(
     eventName: "openRouteFromNotch",
     listenerFunc: (payload: { route: string }) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "notchAiPromptRequested",
+    listenerFunc: (payload: { prompt: string; sessionId: string }) => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "notchAiStopRequested",
+    listenerFunc: () => void
+  ): Promise<PluginListenerHandle>;
+  addListener(
+    eventName: "notchAiInboxUpdated",
+    listenerFunc: () => void
   ): Promise<PluginListenerHandle>;
 }

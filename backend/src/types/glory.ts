@@ -162,6 +162,7 @@ export interface GloryChatRequest {
   needsTitle?: boolean;
   pendingOffer?: string;
   voiceChatMode?: boolean;
+  notchMode?: boolean;
 }
 
 export interface GloryQuotaStatus {

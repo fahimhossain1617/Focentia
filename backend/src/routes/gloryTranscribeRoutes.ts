@@ -62,8 +62,8 @@ router.post(
         });
       }
 
-      const file = formData.get('file');
-      if (!file || typeof file === 'string') {
+      const rawFile = formData.get('file') ?? formData.get('audio');
+      if (!rawFile || typeof rawFile === 'string') {
         return res.status(400).json({
           code: 'AUDIO_MISSING',
           error: isEn
@@ -71,6 +71,7 @@ router.post(
             : 'কোনো অডিও ফাইল পাওয়া যায়নি।',
         });
       }
+      const file = rawFile;
 
       if (file.size === 0) {
         return res.status(400).json({

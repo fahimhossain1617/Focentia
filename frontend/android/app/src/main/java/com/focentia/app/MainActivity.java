@@ -1,10 +1,14 @@
 package com.focentia.app;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -15,6 +19,8 @@ import com.focentia.app.ota.ApkUpdateInstaller;
 import com.focentia.app.ota.OtaUpdateManager;
 import com.focentia.app.usage.SocialTimePlugin;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
+import java.util.Arrays;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -40,6 +46,27 @@ public class MainActivity extends BridgeActivity {
             if (settings != null) {
                 settings.setMediaPlaybackRequiresUserGesture(false);
             }
+            webView.setWebChromeClient(new BridgeWebChromeClient(this.bridge) {
+                @Override
+                public void onPermissionRequest(final PermissionRequest request) {
+                    if (request == null) {
+                        super.onPermissionRequest(null);
+                        return;
+                    }
+                    String[] resources = request.getResources();
+                    boolean requestsAudio = resources != null
+                        && Arrays.asList(resources).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+                    boolean requestsVideo = resources != null
+                        && Arrays.asList(resources).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    if (requestsAudio && !requestsVideo
+                        && ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
+                            == PackageManager.PERMISSION_GRANTED) {
+                        runOnUiThread(() -> request.grant(resources));
+                        return;
+                    }
+                    super.onPermissionRequest(request);
+                }
+            });
 
             ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
                 Insets bars = insets.getInsets(

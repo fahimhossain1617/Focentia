@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.49",
-  "versionCode": 10149,
-  "minNativeVersion": "1.1.46",
+  "versionName": "1.1.52",
+  "versionCode": 10152,
+  "minNativeVersion": "1.1.52",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Figi live thinking & idle animations, user chat message copy button, and workspace cleanup"
+    "Fix voice pipeline, Google Sign-In, Notch UI & Silk Wave, Android screen share & pencil glow, and mobile composer spacing"
   ]
 }

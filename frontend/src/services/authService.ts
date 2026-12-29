@@ -419,15 +419,18 @@ export const authService = {
   // ==========================================
   // GOOGLE OAUTH (Native Android Credential Manager + Web Fallback)
   // ==========================================
-  async loginWithGoogle(rememberMe: boolean = true): Promise<{ success: boolean; cancelled?: boolean; user?: User; error?: string }> {
+  async loginWithGoogle(rememberMe: boolean = true): Promise<{
+    success: boolean;
+    cancelled?: boolean;
+    redirecting?: boolean;
+    user?: User;
+    error?: string;
+  }> {
     try {
       if (isNativePlatform()) {
-        const serverClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim();
+        const serverClientId = process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || "";
         if (!serverClientId) {
-          return {
-            success: false,
-            error: "Google Sign-In is not configured (missing NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID).",
-          };
+          console.warn("[Auth] Missing NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID for native Google Sign-In");
         }
 
         // Generate cryptographic rawNonce and SHA-256 hex hashedNonce
@@ -440,10 +443,22 @@ export const authService = {
         const hashedNonce = Array.from(new Uint8Array(digestBuffer), (b) => b.toString(16).padStart(2, "0")).join("");
 
         const { FocentiaNative } = await import("../plugins/focentia-native");
-        const nativeRes = await FocentiaNative.signInWithGoogleNative({
-          serverClientId,
-          hashedNonce,
-        });
+        let nativeRes;
+        try {
+          nativeRes = await FocentiaNative.signInWithGoogleNative({
+            serverClientId,
+            hashedNonce,
+          });
+        } catch (nativeErr: any) {
+          const msg = nativeErr?.message || "";
+          if (!serverClientId && (nativeErr?.code === "MISSING_CLIENT_ID" || /client id/i.test(msg))) {
+            return {
+              success: false,
+              error: "Google Sign-In is not configured (missing NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID).",
+            };
+          }
+          throw nativeErr;
+        }
 
         if (nativeRes.cancelled) {
           return { success: false, cancelled: true };
@@ -484,7 +499,10 @@ export const authService = {
       });
 
       if (error) return { success: false, error: error.message };
-      return { success: true };
+      if (!data?.url) {
+        return { success: false, error: "Google OAuth redirect URL was not returned." };
+      }
+      return { success: true, redirecting: true };
     } catch (err: any) {
       return { success: false, error: err?.message || "Google sign-in error" };
     }

@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useAppContext } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
+import { useGloryRuntime } from "@/context/GloryRuntimeContext";
+import { resolveApiUrl } from "@/lib/backendUrl";
+import { getOrCreateGuestId } from "@/lib/guestId";
+import { supabase } from "@/lib/supabaseClient";
 import { focusDbService } from "@/services/focusDbService";
+import { saveConversationLocal, saveMessageLocal } from "@/lib/ai/gloryChatHistory";
 import { getLocalDateString, getTodayTasks } from "@/services/taskService";
 import {
   isAndroidNotchSupported,
@@ -29,6 +34,13 @@ export function NotchSyncController() {
     navigateTo,
   } = useAppContext();
   const { user } = useAuth();
+  const {
+    agent: gloryAgent,
+    isLimitExhausted,
+    greetingText,
+    submitGloryMessage,
+    backgroundStatus,
+  } = useGloryRuntime();
 
   const isAndroid = isAndroidNotchSupported();
   const tasksRef = useRef(state.tasks);
@@ -37,8 +49,15 @@ export function NotchSyncController() {
   sessionsRef.current = state.focusSessions;
 
   const processedActionIdsRef = useRef<Set<string>>(new Set());
+  const ingestedInboxIdsRef = useRef<Set<string>>(new Set());
   const nativeSessionMapRef = useRef<Map<string, string>>(new Map());
   const lastDateRef = useRef<string>(getLocalDateString());
+  const gloryAgentRef = useRef(gloryAgent);
+  gloryAgentRef.current = gloryAgent;
+  const submitGloryRef = useRef(submitGloryMessage);
+  submitGloryRef.current = submitGloryMessage;
+  const userIdRef = useRef<string | null>(user?.id ?? null);
+  userIdRef.current = user?.id ?? null;
 
   const pushTasksSnapshot = useCallback(() => {
     if (!isAndroid) return;
@@ -236,6 +255,68 @@ export function NotchSyncController() {
     }
   }, [applyPendingAction, isAndroid]);
 
+  // A4: Idempotently ingest finished replies from native Android Notch encrypted inbox into Dexie + E2EE sync
+  const drainAiInbox = useCallback(async () => {
+    if (!isAndroid) return;
+    const activeOwner = userIdRef.current || getOrCreateGuestId();
+    const items = await notchBridge.drainAiInbox();
+    if (!items.length) return;
+
+    let lastConvId: string | null = null;
+    for (const item of items) {
+      if (!item?.assistantMessageId || !item?.userId) continue;
+      if (item.userId !== activeOwner) continue;
+      if (ingestedInboxIdsRef.current.has(item.assistantMessageId)) {
+        await notchBridge.ackAiInbox(item.assistantMessageId);
+        continue;
+      }
+      ingestedInboxIdsRef.current.add(item.assistantMessageId);
+      const convId = item.conversationId || item.assistantMessageId;
+      lastConvId = convId;
+      const createdAt = item.createdAt ? new Date(item.createdAt) : new Date();
+      try {
+        await saveConversationLocal({
+          userId: userIdRef.current,
+          conversationId: convId,
+          title: (item.userText || "Glory AI").trim().slice(0, 48),
+          titleSource: "fallback",
+          createdAt: createdAt.toISOString(),
+          updatedAt: createdAt.toISOString(),
+        });
+        if (item.clientMessageId && item.userText?.trim()) {
+          await saveMessageLocal({
+            userId: userIdRef.current,
+            conversationId: convId,
+            message: {
+              id: item.clientMessageId,
+              role: "user",
+              content: item.userText.trim(),
+              createdAt,
+            },
+            source: "local",
+          });
+        }
+        await saveMessageLocal({
+          userId: userIdRef.current,
+          conversationId: convId,
+          message: {
+            id: item.assistantMessageId,
+            role: "assistant",
+            content: item.assistantText || "",
+            createdAt: new Date(createdAt.getTime() + 1),
+          },
+          source: "gemini",
+        });
+        await notchBridge.ackAiInbox(item.assistantMessageId);
+      } catch {
+        ingestedInboxIdsRef.current.delete(item.assistantMessageId);
+      }
+    }
+    if (lastConvId && gloryAgentRef.current.activeSessionId === lastConvId) {
+      void gloryAgentRef.current.selectSession(lastConvId);
+    }
+  }, [isAndroid]);
+
   const handleRouteFromNotch = useCallback(
     (route: string | null) => {
       if (!route) return;
@@ -291,6 +372,16 @@ export function NotchSyncController() {
         navigateTo("focus");
         return;
       }
+      if (route.startsWith("ai-agent?pick=")) {
+        const pickKind = route.split("=")[1]?.trim();
+        if (typeof window !== "undefined" && pickKind) {
+          window.dispatchEvent(
+            new CustomEvent("focusforge:glory_open_picker", { detail: { kind: pickKind } })
+          );
+        }
+        navigateTo("ai-agent");
+        return;
+      }
       const directRoutes = new Set([
         "planner",
         "focus",
@@ -315,6 +406,12 @@ export function NotchSyncController() {
   useEffect(() => {
     pushHistorySnapshot();
   }, [state.focusSessions, pushHistorySnapshot]);
+
+  // Keep native Android Screen Share privacy guard synced with current route (blocks Diary)
+  useEffect(() => {
+    if (!isAndroid) return;
+    void notchBridge.setActiveAppRoute(state.activePage || "");
+  }, [isAndroid, state.activePage]);
 
   // Sync resolved Light/Dark theme, accent & language immediately
   useEffect(() => {
@@ -354,6 +451,7 @@ export function NotchSyncController() {
 
     const syncOnActive = async () => {
       await drainActions();
+      await drainAiInbox();
       const pendingRoute = await notchBridge.consumePendingRoute();
       if (!disposed && pendingRoute) {
         handleRouteFromNotch(pendingRoute);
@@ -373,11 +471,18 @@ export function NotchSyncController() {
     const actionSub = notchBridge.addActionListener(() => {
       void drainActions();
     });
+    const inboxSub = notchBridge.addAiInboxListener(() => {
+      void drainAiInbox();
+    });
     const routeSub = notchBridge.addRouteListener((payload) => {
       if (payload?.route) {
         void notchBridge.consumePendingRoute();
         handleRouteFromNotch(payload.route);
       }
+    });
+    // Native Notch now owns its own single job execution; only listen to stop requests cleanly.
+    const aiStopSub = notchBridge.addAiStopListener(() => {
+      gloryAgentRef.current.stopGeneration();
     });
 
     return () => {
@@ -385,9 +490,114 @@ export function NotchSyncController() {
       window.removeEventListener("focus", onVisibility);
       document.removeEventListener("visibilitychange", onVisibility);
       void actionSub.then((h) => h?.remove());
+      void inboxSub.then((h) => h?.remove());
       void routeSub.then((h) => h?.remove());
+      void aiStopSub.then((h) => h?.remove());
     };
-  }, [drainActions, handleRouteFromNotch, isAndroid]);
+  }, [drainActions, drainAiInbox, handleRouteFromNotch, isAndroid]);
+
+  // Keep encrypted Android Notch AI Auth & live token refreshed per ownerId
+  useEffect(() => {
+    if (!isAndroid) return;
+    let active = true;
+    const pushAuthToken = async (explicitToken?: string) => {
+      let token = explicitToken || "";
+      if (!token) {
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          token = session?.access_token || "";
+        } catch {}
+      }
+      if (!active) return;
+      const base = resolveApiUrl("/api/glory/chat").replace(/\/api\/glory\/chat$/, "");
+      const owner = user?.id || getOrCreateGuestId();
+      void notchBridge.setAiAuthContext({
+        authToken: token,
+        guestId: getOrCreateGuestId(),
+        apiBaseUrl: base,
+        appLang: state.lang === "bn" ? "bn" : "en",
+        userId: owner,
+      });
+    };
+    void pushAuthToken();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED" || event === "SIGNED_IN" || event === "USER_UPDATED") {
+        void pushAuthToken(session?.access_token || "");
+      } else if (event === "SIGNED_OUT") {
+        void notchBridge.clearUserData();
+      }
+    });
+
+    return () => {
+      active = false;
+      authListener?.subscription?.unsubscribe();
+    };
+  }, [isAndroid, user?.id, state.lang]);
+
+  useEffect(() => {
+    if (!isAndroid) return;
+    const trimmedMsgs = gloryAgent.messages.slice(-24).map((m) => ({
+      id: m.id,
+      role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
+      content: typeof m.content === "string" ? m.content : "",
+    }));
+    const currentStep =
+      gloryAgent.toolSteps.length > 0
+        ? gloryAgent.toolSteps[gloryAgent.toolSteps.length - 1]
+        : "";
+    const statusText = backgroundStatus.active
+      ? backgroundStatus.statusText
+      : currentStep ||
+        (gloryAgent.isTyping && gloryAgent.streamingText
+          ? state.lang === "bn"
+            ? "উত্তর লিখছি…"
+            : "Writing…"
+          : gloryAgent.gloryPhase === "reading"
+            ? state.lang === "bn"
+              ? "পড়ছি…"
+              : "Reading…"
+            : gloryAgent.gloryPhase === "acting"
+              ? state.lang === "bn"
+                ? "কাজ করছি…"
+                : "Working…"
+              : gloryAgent.isThinking
+                ? state.lang === "bn"
+                  ? "ভাবছি…"
+                  : "Thinking…"
+                : "");
+
+    void notchBridge.setAiSnapshot({
+      sessionId: gloryAgent.activeSessionId || "",
+      greeting: greetingText,
+      streamingText: gloryAgent.streamingText || "",
+      isThinking: gloryAgent.isThinking,
+      isTyping: gloryAgent.isTyping,
+      statusText,
+      errorText: gloryAgent.error || "",
+      isLimitExhausted,
+      doneReady: backgroundStatus.doneReady,
+      messages: trimmedMsgs,
+    });
+  }, [
+    isAndroid,
+    gloryAgent.activeSessionId,
+    gloryAgent.messages,
+    gloryAgent.streamingText,
+    gloryAgent.isThinking,
+    gloryAgent.isTyping,
+    gloryAgent.gloryPhase,
+    gloryAgent.toolSteps,
+    gloryAgent.error,
+    isLimitExhausted,
+    greetingText,
+    backgroundStatus.active,
+    backgroundStatus.doneReady,
+    backgroundStatus.statusText,
+    state.lang,
+  ]);
 
   // In-app "looking at you" gaze: gently look down while typing or scrolling inside Focentia
   useEffect(() => {

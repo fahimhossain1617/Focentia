@@ -61,6 +61,8 @@ backups/
 keystore.properties
 keystore-credentials.txt
 *service-account*.json
+*.apk
+frontend/public/downloads/*.apk
 
 .env*
 

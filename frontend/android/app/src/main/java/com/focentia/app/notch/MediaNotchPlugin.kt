@@ -87,12 +87,43 @@ class MediaNotchPlugin : Plugin() {
                     }
                 }
             }
+
+            override fun onAiPromptRequested(prompt: String, sessionId: String) {
+                mainHandler.post {
+                    try {
+                        notifyListeners(
+                            "notchAiPromptRequested",
+                            JSObject().put("prompt", prompt).put("sessionId", sessionId)
+                        )
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            override fun onAiStopRequested() {
+                mainHandler.post {
+                    try {
+                        notifyListeners("notchAiStopRequested", JSObject())
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
+
+            override fun onAiInboxUpdated() {
+                mainHandler.post {
+                    try {
+                        notifyListeners("notchAiInboxUpdated", JSObject())
+                    } catch (_: Throwable) {
+                    }
+                }
+            }
         })
         NotchService.syncServiceState(context)
     }
 
     override fun handleOnResume() {
         super.handleOnResume()
+        NotchService.instance?.setFocentiaInFront(true)
         try {
             notifyListeners("notchPermissionChanged", buildPermissionsPayload())
             val state = store.loadFocusState()
@@ -103,6 +134,11 @@ class MediaNotchPlugin : Plugin() {
             NotchService.syncServiceState(context)
         } catch (_: Throwable) {
         }
+    }
+
+    override fun handleOnPause() {
+        super.handleOnPause()
+        NotchService.instance?.setFocentiaInFront(false)
     }
 
     override fun handleOnDestroy() {
@@ -312,11 +348,58 @@ class MediaNotchPlugin : Plugin() {
     @PluginMethod
     fun clearUserData(call: PluginCall) {
         try {
+            NotchJobManager.cancelAllForOwnerSwitch(context)
+            NotchAiHttpClient.cancelActive()
+            NotchScreenShareManager.stopProjection(context)
             store.clearUserScopedData()
             NotchService.instance?.refreshOverlay(previewMode = false)
             call.resolve(JSObject().put("cleared", true))
         } catch (err: Throwable) {
             call.reject("ERR_NOTCH_CLEAR", err.message ?: "Failed to clear user data")
+        }
+    }
+
+    @PluginMethod
+    fun drainAiInbox(call: PluginCall) {
+        try {
+            val activeOwner = store.getActiveOwnerId()
+            val items = store.loadInboxItems(activeOwner)
+            val jsArr = JSArray()
+            val rawArr = NotchJsonCodec.inboxItemsToJsonArray(items)
+            for (i in 0 until rawArr.length()) {
+                jsArr.put(JSObject.fromJSONObject(rawArr.getJSONObject(i)))
+            }
+            call.resolve(JSObject().put("items", jsArr))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_INBOX", err.message ?: "Failed to read AI inbox")
+        }
+    }
+
+    @PluginMethod
+    fun ackAiInbox(call: PluginCall) {
+        try {
+            val assistantMessageId = call.getString("assistantMessageId")?.trim().orEmpty()
+            if (assistantMessageId.isNotEmpty()) {
+                store.removeInboxItem(assistantMessageId)
+            }
+            call.resolve(JSObject().put("acked", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_INBOX_ACK", err.message ?: "Failed to ack AI inbox")
+        }
+    }
+
+    @PluginMethod
+    fun getActiveAiJobSnapshot(call: PluginCall) {
+        try {
+            val job = NotchJobManager.getActiveOrLatestJob()
+            val activeOwner = store.getActiveOwnerId()
+            if (job != null && job.userId == activeOwner) {
+                call.resolve(JSObject().put("job", JSObject.fromJSONObject(NotchJsonCodec.jobToJson(job))))
+            } else {
+                call.resolve(JSObject().put("job", JSObject.NULL))
+            }
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_JOB_SNAP", err.message ?: "Failed to read job snapshot")
         }
     }
 
@@ -360,6 +443,43 @@ class MediaNotchPlugin : Plugin() {
     fun setGazeHint(call: PluginCall) {
         val gaze = call.getString("gaze")?.trim()?.lowercase() ?: "neutral"
         NotchService.instance?.setInAppGazeHint(gaze == "down")
+        call.resolve(JSObject().put("ok", true))
+    }
+
+    @PluginMethod
+    fun setAiSnapshot(call: PluginCall) {
+        try {
+            val raw = call.getObject("snapshot")
+            val snap = NotchJsonCodec.aiSnapshotFromJson(raw)
+            if (snap.isThinking || snap.isTyping) {
+                NotchAiHttpClient.jsOwnsActiveTurn = true
+            } else {
+                NotchAiHttpClient.jsOwnsActiveTurn = false
+            }
+            store.saveAiSnapshot(snap)
+            NotchEventBridge.notifyAiStateUpdated()
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_AI_SNAP", err.message ?: "Failed to save AI snapshot")
+        }
+    }
+
+    @PluginMethod
+    fun setAiAuthContext(call: PluginCall) {
+        try {
+            val raw = call.getObject("auth")
+            val auth = NotchJsonCodec.aiAuthFromJson(raw)
+            store.saveAiAuthContext(auth)
+            call.resolve(JSObject().put("saved", true))
+        } catch (err: Throwable) {
+            call.reject("ERR_NOTCH_AI_AUTH", err.message ?: "Failed to save AI auth context")
+        }
+    }
+
+    @PluginMethod
+    fun setActiveAppRoute(call: PluginCall) {
+        val route = call.getString("route")?.trim().orEmpty()
+        NotchScreenShareManager.currentFocentiaRoute = route
         call.resolve(JSObject().put("ok", true))
     }
 

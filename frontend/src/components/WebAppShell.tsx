@@ -52,6 +52,7 @@ import UpdatePopup from "./update/UpdatePopup";
 import { BlockerWatchdogBanner } from "../features/focus/blocker/BlockerWatchdogBanner";
 import { NotchSyncController } from "../features/notch/NotchSyncController";
 import { WebNotchOverlay } from "../features/notch/WebNotchOverlay";
+import { GloryRuntimeProvider } from "../context/GloryRuntimeContext";
 import { studyPagesService } from "../features/study-pages/studyPagesService";
 
 const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () => void }>> = {
@@ -347,11 +348,12 @@ export default function WebAppShell() {
       !window.matchMedia("(prefers-color-scheme: dark)").matches);
 
   return (
-    <PageErrorBoundary
-      fallbackPage={state.activePage}
-      onNavigateHome={() => navigateTo("today")}
-      lang={state.lang}
-    >
+    <GloryRuntimeProvider>
+      <PageErrorBoundary
+        fallbackPage={state.activePage}
+        onNavigateHome={() => navigateTo("today")}
+        lang={state.lang}
+      >
       <div className={`flex h-full w-full overflow-hidden ${state.lang === 'bn' ? 'font-bengali' : ''} bg-[var(--background)]`}>
         <Sidebar 
           isOpen={sidebarOpen} 
@@ -459,5 +461,6 @@ export default function WebAppShell() {
         <WebNotchOverlay />
       </div>
     </PageErrorBoundary>
+    </GloryRuntimeProvider>
   );
 }

@@ -41,10 +41,10 @@ Content-Type: application/json
 - **Request Body:** `{ email: string }`
 - **Response:** `{ success: boolean, message?: string }`
 
-### `POST /api/glory/chat` (Updated — Gemini-Only Router)
+### `POST /api/glory/chat` (Updated — Gemini-Only Router + Concise Notch Mode)
 - **Auth Required:** Optional (Supabase JWT or `x-guest-id`; guest daily cap 10,000 tokens incl. `thoughtsTokens`)
-- **Request Body:** `GloryChatRequest` (`mode: 'default' | 'max'`, `message`, `history`, `attachments` supporting `image|pdf|audio|text|drive|youtube`, `youtubeUrl?`, `deviceDate`, `timeZone`)
-- **Response:** SSE stream of `GloryEvent` (`status`, `meta`, `restart`, `sources`, `pdf_offer`, `tool_call`, `model_parts`, `text`, `thought_summary`, `usage`, `error`, `done`). Zero model names exposed to client.
+- **Request Body:** `GloryChatRequest` (`mode: 'default' | 'max'`, `message`, `history`, `attachments` supporting `image|pdf|audio|text|drive|youtube`, `youtubeUrl?`, `deviceDate`, `timeZone`, `notchMode?: boolean`)
+- **Response:** SSE stream of `GloryEvent` (`status`, `meta`, `restart`, `sources`, `pdf_offer`, `tool_call`, `model_parts`, `text`, `thought_summary`, `usage`, `error`, `done`). Zero model names exposed to client. `notchMode: true` instructs concise direct answers without unsolicited extras.
 
 ### `POST /api/glory/transcribe` (New — Glory-Only Gemini Speech)
 - **Auth Required:** Optional (Supabase JWT or `x-guest-id`, rate-limited)

@@ -199,15 +199,40 @@ export function detectTranscriptLanguage(text: string): GloryDetectedLanguage {
 
 function extractHttpStatus(err: unknown): number | undefined {
   if (!err || typeof err !== 'object') return undefined;
-  const candidate = err as { status?: unknown; statusCode?: unknown; code?: unknown; message?: unknown };
+  const candidate = err as {
+    status?: unknown;
+    statusCode?: unknown;
+    code?: unknown;
+    message?: unknown;
+    error?: { code?: unknown; status?: unknown; message?: unknown };
+  };
   if (typeof candidate.status === 'number') return candidate.status;
   if (typeof candidate.statusCode === 'number') return candidate.statusCode;
   if (typeof candidate.code === 'number' && candidate.code >= 400 && candidate.code <= 599) {
     return candidate.code;
   }
-  const msg = typeof candidate.message === 'string' ? candidate.message : '';
+  if (
+    typeof candidate.error?.code === 'number' &&
+    candidate.error.code >= 400 &&
+    candidate.error.code <= 599
+  ) {
+    return candidate.error.code;
+  }
+  const msg = [
+    typeof candidate.message === 'string' ? candidate.message : '',
+    typeof candidate.error?.message === 'string' ? candidate.error.message : '',
+    typeof candidate.error?.status === 'string' ? candidate.error.status : '',
+  ].join(' ');
   const match = msg.match(/\b(400|401|403|404|408|429|500|502|503|504)\b/);
-  return match ? Number.parseInt(match[1], 10) : undefined;
+  if (match) return Number.parseInt(match[1], 10);
+  if (/NOT_FOUND/i.test(msg)) return 404;
+  return undefined;
+}
+
+function isModelUnsupportedOrNotFound(status?: number, err?: unknown): boolean {
+  if (status === 404 || status === 400) return true;
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /not[_\s-]?found|unsupported|not supported|model.*not available|does not exist/i.test(msg);
 }
 
 function isTimeoutError(err: unknown): boolean {
@@ -448,6 +473,9 @@ export async function transcribeGloryAudio(
         errorCode: timedOut ? 'TIMEOUT' : status ? `HTTP_${status}` : 'API_ERROR',
       });
 
+      if (isModelUnsupportedOrNotFound(status, err) && i < candidates.length - 1) {
+        continue;
+      }
       if (isAuthError(status, err)) {
         break;
       }

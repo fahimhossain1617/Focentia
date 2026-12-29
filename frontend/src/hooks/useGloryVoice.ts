@@ -71,7 +71,7 @@ interface GloryTranscribeResponse {
 }
 
 export const MAX_RECORDING_SECONDS = 180;
-const RECORDER_STOP_FALLBACK_MS = 600;
+const RECORDER_STOP_FALLBACK_MS = 1200;
 const MIN_UPLOAD_TIMEOUT_MS = 25_000;
 const MAX_CLIENT_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB
 const AUDIO_BITRATE_BPS = 28_000; // Mono Opus 24–28 kbps (~210 KB/min, ~630 KB for 3 min)
@@ -834,9 +834,14 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
     if (recorder && recorder.state !== 'inactive') {
       await new Promise<void>((resolve) => {
         let settled = false;
+        let postStopFlushTimer: ReturnType<typeof setTimeout> | null = null;
         const finish = () => {
           if (settled) return;
           settled = true;
+          if (postStopFlushTimer) {
+            clearTimeout(postStopFlushTimer);
+            postStopFlushTimer = null;
+          }
           if (stopFallbackTimerRef.current) {
             clearTimeout(stopFallbackTimerRef.current);
             stopFallbackTimerRef.current = null;
@@ -844,10 +849,26 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
           resolve();
         };
 
-        recorder.onstop = finish;
+        const prevOnStop = recorder.onstop;
+        recorder.onstop = (ev: Event) => {
+          try {
+            prevOnStop?.call(recorder, ev);
+          } catch {
+            // Ignore prior onstop errors
+          }
+          // Allow any trailing queued ondataavailable chunk to flush on slower Android WebViews/Safari
+          postStopFlushTimer = setTimeout(finish, 20);
+        };
         stopFallbackTimerRef.current = setTimeout(finish, RECORDER_STOP_FALLBACK_MS);
 
         try {
+          if (typeof recorder.requestData === 'function') {
+            try {
+              recorder.requestData();
+            } catch {
+              // Ignore requestData errors if unsupported
+            }
+          }
           recorder.stop();
         } catch {
           finish();

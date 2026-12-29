@@ -84,6 +84,109 @@
   padding-right: var(--page-gutter-x);
 }
 
+/* ============================================================
+   Section B4 — Clean Uniform Glass Composer Bar (.gbar / .gorb)
+   ============================================================ */
+.gbar,
+.gorb {
+  position: relative;
+  border-radius: 9999px;
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  background: var(--gbar-fill);
+  border: 1px solid var(--gbar-border);
+  box-shadow: none;
+  transition: transform 120ms ease;
+  outline: none;
+}
+
+.gbar:focus-within,
+.gorb:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.gbar-btn:active,
+.gorb:active {
+  transform: scale(0.96);
+}
+
+.gbar input.ff-bare-input::placeholder {
+  color: var(--gbar-placeholder) !important;
+  opacity: 1;
+}
+
+.gbar-scope-light {
+  --gbar-fill: rgba(255, 255, 255, 0.92);
+  --gbar-border: rgba(34, 58, 94, 0.18);
+  --gbar-text: #111827;
+  --gbar-placeholder: #52627A;
+}
+
+.gbar-scope-dark {
+  --gbar-fill: rgba(17, 24, 39, 0.72);
+  --gbar-border: rgba(138, 174, 224, 0.22);
+  --gbar-text: #F5F7FA;
+  --gbar-placeholder: #94A3B8;
+}
+
+/* Section B3: Phone vs Laptop/PC (width >= 768px matching md: Desktop Top Notch) */
+.gbar-pc-only {
+  display: none !important;
+}
+.gbar-phone-only {
+  display: inline-flex !important;
+}
+@media (min-width: 768px) {
+  .gbar-pc-only {
+    display: inline-flex !important;
+  }
+  .gbar-phone-only {
+    display: none !important;
+  }
+}
+
+/* Section G4: Shared Icon Size Tokens */
+:root {
+  --ff-icon-phone: 20px;
+  --ff-icon-phone-btn: 36px;
+  --ff-icon-touch: 48px;
+  --ff-icon-nav: 22px;
+  --ff-icon-composer: 22px;
+  --ff-icon-pencil: 22px;
+  --ff-icon-pencil-btn: 44px;
+  --ff-icon-desktop: 18px;
+  --ff-icon-desktop-btn: 32px;
+  --ff-icon-sidebar: 20px;
+  --ff-icon-sidebar-btn: 40px;
+}
+
+/* Section G3: Panel Glass Tokens */
+.ff-notch-panel-light {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: #B9C9E0;
+  color: #111827;
+  box-shadow: 0 18px 44px rgba(17, 31, 58, 0.18);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+.ff-notch-panel-dark {
+  background: rgba(17, 24, 39, 0.82);
+  border-color: rgba(138, 174, 224, 0.25);
+  color: #F5F7FA;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.40);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+@supports not (backdrop-filter: blur(24px)) {
+  .ff-notch-panel-light {
+    background: rgba(255, 255, 255, 0.96);
+  }
+  .ff-notch-panel-dark {
+    background: rgba(17, 24, 39, 0.96);
+  }
+}
+
 html[data-ff-fullscreen-reader="true"] .cap-bottom-nav,
 html[data-ff-voice-chat="true"] .cap-bottom-nav {
   display: none !important;
