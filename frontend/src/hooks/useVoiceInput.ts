@@ -172,6 +172,7 @@ export function useVoiceInput({
       setErrorKind(null);
       setCanRetry(false);
       captureCaretBeforeRecording();
+      managerRef.current?.primeAudioContext();
       await managerRef.current?.start(options);
     },
     [captureCaretBeforeRecording]

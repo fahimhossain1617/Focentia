@@ -5,11 +5,36 @@ function createVoiceSession({ stt, ask, newChat, onState, onUserText, onReply, o
   const SILENCE_MS = 1500, IDLE_MS = 15000, MAX_MS = 120000, NO_AUDIO_MS = 3000, VOICE_RMS = 0.009;
   let chatId, stream, audio, ownsAudio = false, source = null, analyser, buf, timer = null, lastVoice, startedAt = 0, runningSince = 0, lastResumeAt = 0, loggedSuspended = false, heardAnyFrame = false, hasSpoken = false, kept = "", segment = "", request = null, state = "off";
   const set = s => { state = s; onState(s); };
+  async function requestMicStream() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      const err = new Error("Microphone is not supported on this device");
+      err.name = "NotSupportedError";
+      throw err;
+    }
+    const attempts = [
+      { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } },
+      { audio: true },
+    ];
+    let lastErr = null;
+    for (let i = 0; i < attempts.length; i += 1) {
+      try {
+        return await navigator.mediaDevices.getUserMedia(attempts[i]);
+      } catch (err) {
+        lastErr = err;
+        const n = err && err.name ? String(err.name) : "";
+        if (n === "NotAllowedError" || n === "PermissionDeniedError" || n === "NotFoundError" || n === "NotReadableError") {
+          throw err;
+        }
+      }
+    }
+    throw lastErr;
+  }
+
   async function start() {
     if (state !== "off") return;
     set("starting");
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await requestMicStream();
       const supplied = typeof audioCtx === "function" ? audioCtx() : audioCtx;
       if (supplied && supplied.state !== "closed") {
         audio = supplied;
@@ -35,7 +60,21 @@ function createVoiceSession({ stt, ask, newChat, onState, onUserText, onReply, o
       runningSince = audio.state === "running" ? startedAt : 0;
       lastResumeAt = 0; loggedSuspended = false; heardAnyFrame = false; hasSpoken = false;
       timer = setInterval(tick, 33); set("listening");
-    } catch (e) { stop(); onError(e.name === "NotAllowedError" ? "Microphone permission is off" : String(e.message || e)); }
+    } catch (e) {
+      stop();
+      const name = e && e.name ? String(e.name) : "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+        onError("Microphone permission is off");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        onError("No microphone found on this device.");
+      } else if (name === "NotReadableError" || name === "TrackStartError") {
+        onError("Microphone is busy in another app.");
+      } else if (name === "NotSupportedError" || name === "OverconstrainedError") {
+        onError("Microphone is not supported on this device.");
+      } else {
+        onError(String((e && e.message) || e));
+      }
+    }
   }
   const join = () => (kept + " " + segment).trim();
   function tick() {

@@ -3,6 +3,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { Mic, MicOff, X, AlertCircle } from 'lucide-react';
+import {
+  buildAudioUploadMeta,
+  classifyVoiceError,
+  createMediaRecorderWithFallback,
+  getAudioStreamWithFallback,
+  getOrCreateUnlockedAudioContext,
+  tryResumeAudioContext,
+} from '@/lib/audio/mobileVoiceHelpers';
 import { resolveApiUrl } from '@/lib/backendUrl';
 import { getOrCreateGuestId } from '@/lib/guestId';
 import { supabase } from '@/lib/supabaseClient';
@@ -18,35 +26,6 @@ const SPEECH_RMS_THRESHOLD = 0.009;
 const MIN_SPEECH_FRAMES = 3; // ~150ms of speech before arming silence auto-send
 const AUDIO_BITRATE_BPS = 28_000;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
-
-const PREFERRED_MIME_TYPES = [
-  'audio/webm;codecs=opus',
-  'audio/webm',
-  'audio/ogg;codecs=opus',
-  'audio/ogg',
-  'audio/mp4',
-  'audio/aac',
-];
-
-function pickSupportedMimeType(): string {
-  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') return '';
-  if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
-  for (const mime of PREFERRED_MIME_TYPES) {
-    try {
-      if (MediaRecorder.isTypeSupported(mime)) return mime;
-    } catch {}
-  }
-  return '';
-}
-
-function extensionForMime(mime: string): string {
-  const base = (mime || '').split(';')[0].trim().toLowerCase();
-  if (base.includes('ogg') || base.includes('opus')) return 'ogg';
-  if (base.includes('mp4') || base.includes('m4a')) return 'm4a';
-  if (base.includes('aac')) return 'aac';
-  if (base.includes('wav')) return 'wav';
-  return 'webm';
-}
 
 async function buildAuthHeaders(lang: 'bn' | 'en'): Promise<Record<string, string>> {
   let token = '';
@@ -65,6 +44,7 @@ async function buildAuthHeaders(lang: 'bn' | 'en'): Promise<Record<string, strin
 
 export interface GloryVoiceChatScreenProps {
   isOpen: boolean;
+  getSharedAudioContext?: () => AudioContext | null;
   onClose: (summary: { durationSec: number }) => void;
   onOpenMenu: () => void;
   assistantEnabled?: boolean;
@@ -108,6 +88,7 @@ export interface GloryVoiceChatScreenProps {
 
 export function GloryVoiceChatScreen({
   isOpen,
+  getSharedAudioContext,
   onClose,
   onOpenMenu,
   assistantEnabled = true,
@@ -137,7 +118,12 @@ export function GloryVoiceChatScreen({
   const startedAtRef = useRef<number>(Date.now());
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const ownsAudioCtxRef = useRef<boolean>(false);
+  const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const lastCtxResumeAttemptRef = useRef<number>(0);
+  const getSharedAudioContextRef = useRef(getSharedAudioContext);
+  getSharedAudioContextRef.current = getSharedAudioContext;
   const recorderRef = useRef<MediaRecorder | null>(null);
   const manualFlushRecorderRef = useRef<MediaRecorder | null>(null);
   const mimeTypeRef = useRef<string>('audio/webm');
@@ -218,6 +204,12 @@ export function GloryVoiceChatScreen({
 
   const releaseAllMic = useCallback(() => {
     stopRecordingSegment(true);
+    if (sourceNodeRef.current) {
+      try {
+        sourceNodeRef.current.disconnect();
+      } catch {}
+      sourceNodeRef.current = null;
+    }
     if (analyserRef.current) {
       try {
         analyserRef.current.disconnect();
@@ -237,12 +229,16 @@ export function GloryVoiceChatScreen({
     }
     if (audioCtxRef.current) {
       const ctx = audioCtxRef.current;
+      const shouldClose = ownsAudioCtxRef.current;
       audioCtxRef.current = null;
-      try {
-        if (ctx.state !== 'closed') {
-          void ctx.close().catch(() => {});
-        }
-      } catch {}
+      ownsAudioCtxRef.current = false;
+      if (shouldClose) {
+        try {
+          if (ctx.state !== 'closed') {
+            void ctx.close().catch(() => {});
+          }
+        } catch {}
+      }
     }
     smoothedLevelRef.current = 0;
     if (!unmountedRef.current) {
@@ -254,7 +250,8 @@ export function GloryVoiceChatScreen({
   const transcribeAndSend = useCallback(
     async (blob: Blob, mimeType: string, durationSec: number, allowWhenMuted = false) => {
       if (unmountedRef.current || !isOpen || (isMutedRef.current && !allowWhenMuted)) return;
-      if (blob.size === 0 || blob.size > MAX_AUDIO_BYTES) return;
+      const uploadMeta = buildAudioUploadMeta(blob, mimeType, 'voice_chat');
+      if (!uploadMeta.valid || uploadMeta.size > MAX_AUDIO_BYTES) return;
       if (!isOnline || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
         setFriendlyError(
           isBn
@@ -283,9 +280,8 @@ export function GloryVoiceChatScreen({
       try {
         const headers = cachedHeadersRef.current || (await buildAuthHeaders(isBn ? 'bn' : 'en'));
         cachedHeadersRef.current = headers;
-        const ext = extensionForMime(mimeType);
         const formData = new FormData();
-        formData.append('file', blob, `voice_chat.${ext}`);
+        formData.append('file', blob, uploadMeta.fileName);
         if (durationSec > 0) {
           formData.append('durationSec', String(Math.round(durationSec * 100) / 100));
         }
@@ -300,6 +296,11 @@ export function GloryVoiceChatScreen({
         const payload = await res.json().catch(() => null);
         const tUploadEnd = performance.now();
         if (!res.ok) {
+          console.warn('[gloryVoiceChat] transcribe HTTP error', {
+            status: res.status,
+            bytes: uploadMeta.size,
+            mimeType: uploadMeta.mimeType,
+          });
           if (res.status === 429) {
             setFriendlyError(
               isBn
@@ -349,7 +350,12 @@ export function GloryVoiceChatScreen({
             modelId: payload?.modelId || null,
           })
         );
-      } catch {
+      } catch (err) {
+        console.warn('[gloryVoiceChat] upload/transcribe failed', {
+          errName: err instanceof Error ? err.name : 'UnknownError',
+          bytes: uploadMeta.size,
+          mimeType: uploadMeta.mimeType,
+        });
         setFriendlyError(
           isBn
             ? 'কথা বুঝতে সমস্যা হয়েছে, আবার বলো।'
@@ -407,55 +413,56 @@ export function GloryVoiceChatScreen({
 
     try {
       if (!streamRef.current) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: { ideal: 1 },
-            sampleRate: { ideal: 16000 },
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-          video: false,
-        });
+        const stream = await getAudioStreamWithFallback();
         if (unmountedRef.current || !isOpen || isMutedRef.current) {
           for (const t of stream.getTracks()) t.stop();
           return;
         }
         streamRef.current = stream;
 
-        const AudioCtx =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          audioCtxRef.current = ctx;
-          if (ctx.state === 'suspended') {
-            await ctx.resume().catch(() => {});
+        try {
+          const sharedCtx = getSharedAudioContextRef.current?.() ?? null;
+          let ctx = audioCtxRef.current;
+          if (sharedCtx && sharedCtx.state !== 'closed') {
+            ctx = sharedCtx;
+            ownsAudioCtxRef.current = false;
+          } else if (!ctx || ctx.state === 'closed') {
+            ctx = getOrCreateUnlockedAudioContext(null);
+            ownsAudioCtxRef.current = Boolean(ctx);
           }
-          const src = ctx.createMediaStreamSource(stream);
-          const node = ctx.createAnalyser();
-          node.fftSize = 512;
-          node.smoothingTimeConstant = 0.72;
-          src.connect(node);
-          analyserRef.current = node;
-          setAnalyserNode(node);
+          if (ctx) {
+            audioCtxRef.current = ctx;
+            if (ctx.state === 'suspended') {
+              void tryResumeAudioContext(ctx);
+            }
+            const src = ctx.createMediaStreamSource(stream);
+            const node = ctx.createAnalyser();
+            node.fftSize = 512;
+            node.smoothingTimeConstant = 0.72;
+            src.connect(node);
+            sourceNodeRef.current = src;
+            analyserRef.current = node;
+            setAnalyserNode(node);
+          }
+        } catch (ctxErr) {
+          console.warn('[gloryVoiceChat] Analyser setup skipped; recording continues', {
+            errName: ctxErr instanceof Error ? ctxErr.name : 'UnknownError',
+            ctxState: audioCtxRef.current?.state ?? 'none',
+          });
         }
       } else if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-        await audioCtxRef.current.resume().catch(() => {});
+        void tryResumeAudioContext(audioCtxRef.current);
       }
 
       if (recorderRef.current && recorderRef.current.state === 'recording') {
         return;
       }
 
-      const preferredMime = pickSupportedMimeType();
-      const rec = new MediaRecorder(
+      const { recorder: rec, mimeType: effectiveMime } = createMediaRecorderWithFallback(
         streamRef.current,
-        preferredMime
-          ? { mimeType: preferredMime, audioBitsPerSecond: AUDIO_BITRATE_BPS }
-          : { audioBitsPerSecond: AUDIO_BITRATE_BPS }
+        undefined,
+        AUDIO_BITRATE_BPS
       );
-      const effectiveMime = rec.mimeType || preferredMime || 'audio/webm';
       const localChunks: Blob[] = [];
       const segmentStartedAt = Date.now();
       mimeTypeRef.current = effectiveMime;
@@ -485,7 +492,7 @@ export function GloryVoiceChatScreen({
       rec.start(100);
       onMicActivityChangeRef.current?.(true);
 
-      // 50ms VAD + smoothed level loop
+      // 50ms VAD + smoothed level loop (non-blocking if AudioContext is suspended)
       const analyser = analyserRef.current;
       const dataBuf = analyser ? new Float32Array(analyser.fftSize) : null;
       if (vadIntervalRef.current) clearInterval(vadIntervalRef.current);
@@ -501,7 +508,12 @@ export function GloryVoiceChatScreen({
         }
         const ctxState = audioCtxRef.current?.state;
         if (ctxState === 'suspended') {
-          void audioCtxRef.current?.resume().catch(() => {});
+          const nowMs = Date.now();
+          if (nowMs - lastCtxResumeAttemptRef.current >= 500) {
+            lastCtxResumeAttemptRef.current = nowMs;
+            void tryResumeAudioContext(audioCtxRef.current);
+          }
+          // Do not freeze manual send/mute or recording while suspended; skip only RMS auto-send
           return;
         }
         if (analyser && dataBuf) {
@@ -534,13 +546,35 @@ export function GloryVoiceChatScreen({
           }
         }
       }, 50);
-    } catch (err: any) {
-      const name = err?.name || '';
-      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    } catch (err: unknown) {
+      const kind = classifyVoiceError(err);
+      console.warn('[gloryVoiceChat] startListeningSegment failed', {
+        kind,
+        errName: err instanceof Error ? err.name : 'UnknownError',
+      });
+      if (kind === 'permission') {
         setFriendlyError(
           isBn
             ? 'মাইক্রোফোনের অনুমতি দেওয়া হয়নি। সেটিংস থেকে অনুমতি দাও।'
             : 'Microphone permission denied. Please allow microphone access.'
+        );
+      } else if (kind === 'no_device') {
+        setFriendlyError(
+          isBn
+            ? 'এই ডিভাইসে কোনো মাইক্রোফোন পাওয়া যায়নি।'
+            : 'No microphone was found on this device.'
+        );
+      } else if (kind === 'busy') {
+        setFriendlyError(
+          isBn
+            ? 'মাইক্রোফোন অন্য অ্যাপে ব্যবহৃত হচ্ছে। সেটি বন্ধ করে চেষ্টা করো।'
+            : 'Microphone is busy in another app. Close it and try again.'
+        );
+      } else if (kind === 'unsupported') {
+        setFriendlyError(
+          isBn
+            ? 'এই ডিভাইসে মাইক্রোফোন সাপোর্ট করে না।'
+            : 'Microphone is not supported on this device.'
         );
       } else {
         setFriendlyError(
@@ -636,12 +670,10 @@ export function GloryVoiceChatScreen({
   };
 
   const handleToggleMute = () => {
-    if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-      void audioCtxRef.current.resume().catch(() => {});
-    }
+    void tryResumeAudioContext(audioCtxRef.current);
     if (!isMuted) {
       const rec = recorderRef.current;
-      const ctxSuspended = audioCtxRef.current?.state === 'suspended' || !analyserRef.current;
+      const ctxSuspended = audioCtxRef.current?.state !== 'running' || !analyserRef.current;
       if (rec && rec.state === 'recording' && (ctxSuspended || hasSpokenRef.current)) {
         stopRecordingSegment(false, true);
       }
@@ -683,6 +715,9 @@ export function GloryVoiceChatScreen({
     <section
       aria-label={isBn ? 'ভয়েস চ্যাট' : 'Voice chat'}
       className="relative w-full h-full flex flex-col overflow-visible bg-[var(--background)] text-[var(--text)]"
+      onPointerDown={() => {
+        void tryResumeAudioContext(audioCtxRef.current);
+      }}
       style={{
         paddingTop:
           'var(--glory-top-clearance, calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 20px + clamp(76px, 21.5vw, 96px) + 12px))',
@@ -758,9 +793,7 @@ export function GloryVoiceChatScreen({
           <button
             type="button"
             onPointerDown={() => {
-              if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
-                void audioCtxRef.current.resume().catch(() => {});
-              }
+              void tryResumeAudioContext(audioCtxRef.current);
             }}
             onClick={handleToggleMute}
             aria-label={

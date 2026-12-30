@@ -2,6 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backNavigationStack } from '@/lib/backNavigationStack';
+import {
+  buildAudioUploadMeta,
+  classifyVoiceError,
+  createMediaRecorderWithFallback,
+  getAudioStreamWithFallback,
+  getOrCreateUnlockedAudioContext,
+  tryResumeAudioContext,
+} from '@/lib/audio/mobileVoiceHelpers';
 import { resolveApiUrl } from '@/lib/backendUrl';
 import { getOrCreateGuestId } from '@/lib/guestId';
 import { supabase } from '@/lib/supabaseClient';
@@ -29,6 +37,7 @@ export interface GloryVoiceTiming {
 
 export interface UseGloryVoiceOptions {
   lang?: 'bn' | 'en';
+  getSharedAudioContext?: () => AudioContext | null;
   onTranscript: (text: string, meta?: GloryTranscriptMeta) => void;
   onError?: (message: string) => void;
 }
@@ -91,59 +100,27 @@ function nowMs(): number {
     : Date.now();
 }
 
-const PREFERRED_MIME_TYPES = [
-  'audio/webm;codecs=opus',
-  'audio/webm',
-  'audio/ogg;codecs=opus',
-  'audio/ogg',
-  'audio/mp4',
-  'audio/aac',
-];
-
-function pickSupportedMimeType(): string {
-  if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined') {
-    return '';
-  }
-  if (typeof MediaRecorder.isTypeSupported !== 'function') {
-    return '';
-  }
-  for (const mime of PREFERRED_MIME_TYPES) {
-    try {
-      if (MediaRecorder.isTypeSupported(mime)) {
-        return mime;
-      }
-    } catch {
-      // Ignore probe error and try next MIME type
-    }
-  }
-  return '';
-}
-
-function extensionForMime(mime: string): string {
-  const base = (mime || '').split(';')[0].trim().toLowerCase();
-  if (base.includes('ogg') || base.includes('opus')) return 'ogg';
-  if (base.includes('mp4') || base.includes('m4a')) return 'm4a';
-  if (base.includes('aac')) return 'aac';
-  if (base.includes('wav')) return 'wav';
-  return 'webm';
-}
-
 function getMicPermissionError(err: unknown, isEn: boolean): string {
-  const name = err && typeof err === 'object' && 'name' in err ? String((err as { name?: unknown }).name) : '';
-  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+  const kind = classifyVoiceError(err);
+  if (kind === 'permission') {
     return isEn
       ? 'Microphone permission denied. Please allow mic access in settings.'
       : 'মাইক্রোফোন ব্যবহারের অনুমতি পাওয়া যায়নি। সেটিংস থেকে মাইক অনুমতি দাও।';
   }
-  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+  if (kind === 'no_device') {
     return isEn
       ? 'No microphone was found on this device.'
       : 'এই ডিভাইসে কোনো মাইক্রোফোন পাওয়া যায়নি।';
   }
-  if (name === 'NotReadableError' || name === 'TrackStartError') {
+  if (kind === 'busy') {
     return isEn
       ? 'Microphone is busy in another app. Close it and try again.'
       : 'মাইক্রোফোন অন্য কোনো অ্যাপে ব্যবহৃত হচ্ছে। সেটি বন্ধ করে আবার চেষ্টা করো।';
+  }
+  if (kind === 'unsupported') {
+    return isEn
+      ? 'Voice recording is not supported on this device.'
+      : 'এই ডিভাইসে ভয়েস রেকর্ডিং সাপোর্ট করে না।';
   }
   return isEn
     ? 'Could not start voice recording. Please try again.'
@@ -195,8 +172,14 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const ownsAudioCtxRef = useRef<boolean>(false);
   const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const getSharedAudioContextRef = useRef(options.getSharedAudioContext);
+
+  useEffect(() => {
+    getSharedAudioContextRef.current = options.getSharedAudioContext;
+  }, [options.getSharedAudioContext]);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const mimeTypeRef = useRef<string>('');
@@ -285,13 +268,17 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
 
     if (audioCtxRef.current) {
       const ctx = audioCtxRef.current;
+      const shouldClose = ownsAudioCtxRef.current;
       audioCtxRef.current = null;
-      try {
-        if (ctx.state !== 'closed') {
-          void ctx.close().catch(() => {});
+      ownsAudioCtxRef.current = false;
+      if (shouldClose) {
+        try {
+          if (ctx.state !== 'closed') {
+            void ctx.close().catch(() => {});
+          }
+        } catch {
+          // Ignore close errors
         }
-      } catch {
-        // Ignore close errors
       }
     }
   }, []);
@@ -417,6 +404,12 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
         }
 
         if (!res.ok) {
+          console.warn('[gloryVoice] transcribe HTTP error', {
+            status: res.status,
+            bytes: pending.blob.size,
+            mimeType: pending.mimeType,
+            code: (payload as { code?: unknown } | null)?.code,
+          });
           const message =
             (payload && typeof payload.error === 'string' && payload.error.trim()) ||
             (res.status === 429
@@ -523,6 +516,12 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
         if (abortController.signal.aborted) {
           return;
         }
+        console.warn('[gloryVoice] upload failed', {
+          errName: err instanceof Error ? err.name : 'UnknownError',
+          timedOut,
+          bytes: pending.blob.size,
+          mimeType: pending.mimeType,
+        });
         const isOffline =
           typeof navigator !== 'undefined' && navigator.onLine === false;
         const message = isOffline
@@ -638,6 +637,20 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
     }
     setSafeState('starting');
 
+    // Synchronously acquire/unlock AudioContext during user tap before awaiting getUserMedia
+    const sharedCtx = getSharedAudioContextRef.current?.() ?? null;
+    if (sharedCtx && sharedCtx.state !== 'closed') {
+      audioCtxRef.current = sharedCtx;
+      ownsAudioCtxRef.current = false;
+      void tryResumeAudioContext(sharedCtx);
+    } else {
+      const localCtx = getOrCreateUnlockedAudioContext(null);
+      if (localCtx) {
+        audioCtxRef.current = localCtx;
+        ownsAudioCtxRef.current = true;
+      }
+    }
+
     // Warm TCP/TLS connection and pre-resolve auth headers while the user speaks
     // so stop() spends 0ms waiting on supabase.auth.getSession().
     void fetch(resolveApiUrl('/api/glory/transcribe'), { method: 'OPTIONS' }).catch(() => {});
@@ -655,20 +668,16 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
 
     let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: { ideal: 1 },
-          sampleRate: { ideal: 16000 },
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: false,
-      });
+      stream = await getAudioStreamWithFallback();
     } catch (err) {
       if (sessionIdRef.current !== activeSessionId || !mountedRef.current) {
         return;
       }
+      console.warn('[gloryVoice] getAudioStreamWithFallback failed', {
+        errName: err instanceof Error ? err.name : 'UnknownError',
+        kind: classifyVoiceError(err),
+      });
+      releaseMicrophone();
       reportError(getMicPermissionError(err, isEn), false);
       return;
     }
@@ -682,20 +691,23 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
           // Ignore
         }
       }
+      releaseMicrophone();
       return;
     }
 
     streamRef.current = stream;
 
     try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
+      const ctx = audioCtxRef.current && audioCtxRef.current.state !== 'closed'
+        ? audioCtxRef.current
+        : getOrCreateUnlockedAudioContext(null);
+      if (ctx) {
+        if (!audioCtxRef.current || audioCtxRef.current !== ctx) {
+          audioCtxRef.current = ctx;
+          ownsAudioCtxRef.current = sharedCtx !== ctx;
+        }
         if (ctx.state === 'suspended') {
-          await ctx.resume().catch(() => {});
+          void tryResumeAudioContext(ctx);
         }
         const source = ctx.createMediaStreamSource(stream);
         const node = ctx.createAnalyser();
@@ -711,8 +723,12 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
           setAnalyser(node);
         }
       }
-    } catch {
-      // Analyser is purely visual; continue recording even if AudioContext fails.
+    } catch (ctxErr) {
+      // Analyser is purely visual; continue recording even if AudioContext is suspended or fails.
+      console.warn('[gloryVoice] Analyser setup skipped', {
+        errName: ctxErr instanceof Error ? ctxErr.name : 'UnknownError',
+        ctxState: audioCtxRef.current?.state ?? 'none',
+      });
     }
 
     if (sessionIdRef.current !== activeSessionId || !mountedRef.current || discardRef.current) {
@@ -721,13 +737,11 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
     }
 
     try {
-      const preferredMime = pickSupportedMimeType();
-      const recorderOptions: MediaRecorderOptions = preferredMime
-        ? { mimeType: preferredMime, audioBitsPerSecond: AUDIO_BITRATE_BPS }
-        : { audioBitsPerSecond: AUDIO_BITRATE_BPS };
-
-      const recorder = new MediaRecorder(stream, recorderOptions);
-      const effectiveMime = recorder.mimeType || preferredMime || 'audio/webm';
+      const { recorder, mimeType: effectiveMime } = createMediaRecorderWithFallback(
+        stream,
+        undefined,
+        AUDIO_BITRATE_BPS
+      );
       mimeTypeRef.current = effectiveMime;
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
@@ -793,7 +807,11 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
         }
       }, MAX_RECORDING_SECONDS * 1000);
       setSafeState('listening');
-    } catch {
+    } catch (recErr) {
+      console.warn('[gloryVoice] MediaRecorder start error', {
+        errName: recErr instanceof Error ? recErr.name : 'UnknownError',
+        errMsg: recErr instanceof Error ? recErr.message : String(recErr || ''),
+      });
       releaseMicrophone();
       mediaRecorderRef.current = null;
       chunksRef.current = [];
@@ -857,7 +875,7 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
             // Ignore prior onstop errors
           }
           // Allow any trailing queued ondataavailable chunk to flush on slower Android WebViews/Safari
-          postStopFlushTimer = setTimeout(finish, 20);
+          postStopFlushTimer = setTimeout(finish, 100);
         };
         stopFallbackTimerRef.current = setTimeout(finish, RECORDER_STOP_FALLBACK_MS);
 
@@ -892,7 +910,13 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
 
     const blob = new Blob(recordedChunks, { type: effectiveMime });
     const tBlobReady = nowMs();
-    if (blob.size === 0) {
+    const uploadMeta = buildAudioUploadMeta(blob, effectiveMime, 'glory-voice');
+    if (!uploadMeta.valid) {
+      console.warn('[gloryVoice] empty audio blob on stop', {
+        chunks: recordedChunks.length,
+        mimeType: uploadMeta.mimeType,
+        ctxState: audioCtxRef.current?.state ?? 'none',
+      });
       cachedHeadersRef.current = null;
       const isEn = langRef.current === 'en';
       reportError(
@@ -904,12 +928,11 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
       return;
     }
 
-    const ext = extensionForMime(effectiveMime);
     await uploadAudio(
       {
         blob,
-        mimeType: effectiveMime,
-        fileName: `glory-voice.${ext}`,
+        mimeType: uploadMeta.mimeType,
+        fileName: uploadMeta.fileName,
         durationSec,
       },
       activeSessionId,

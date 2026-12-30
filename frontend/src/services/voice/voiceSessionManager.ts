@@ -10,6 +10,14 @@
  */
 
 import { isNativePlatform, resolveApiUrl } from "@/lib/backendUrl";
+import {
+  buildAudioUploadMeta,
+  classifyVoiceError,
+  createMediaRecorderWithFallback,
+  getAudioStreamWithFallback,
+  getOrCreateUnlockedAudioContext,
+  tryResumeAudioContext,
+} from "@/lib/audio/mobileVoiceHelpers";
 import { supabase } from "@/lib/supabaseClient";
 import {
   loadSavedVoiceLangMode,
@@ -81,45 +89,6 @@ const LONG_SEGMENT_SOFT_BYTES = 2_800_000;
 const VAD_POLL_MS = 45;
 const FETCH_TIMEOUT_MS = 28_000;
 const MAX_RECORDING_MS = 600_000; // 10-minute safety cap (>= 5 min required)
-
-const MIME_CANDIDATES: Array<{ mimeType: string; ext: string }> = [
-  { mimeType: "audio/webm;codecs=opus", ext: "webm" },
-  { mimeType: "audio/webm", ext: "webm" },
-  { mimeType: "audio/ogg;codecs=opus", ext: "ogg" },
-  { mimeType: "audio/ogg", ext: "ogg" },
-  { mimeType: "audio/mp4;codecs=mp4a.40.2", ext: "m4a" },
-  { mimeType: "audio/mp4", ext: "m4a" },
-];
-
-function selectSupportedMime(): { mimeType: string; ext: string } {
-  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
-    return { mimeType: "", ext: "webm" };
-  }
-  for (const candidate of MIME_CANDIDATES) {
-    try {
-      if (MediaRecorder.isTypeSupported(candidate.mimeType)) {
-        return candidate;
-      }
-    } catch {
-      /* ignore */
-    }
-  }
-  return { mimeType: "", ext: "webm" };
-}
-
-function extFromActualMime(mimeType: string, fallbackExt: string): { mimeType: string; ext: string } {
-  const lower = (mimeType || "").toLowerCase();
-  if (lower.includes("webm")) return { mimeType: mimeType || "audio/webm", ext: "webm" };
-  if (lower.includes("ogg")) return { mimeType: mimeType || "audio/ogg", ext: "ogg" };
-  if (lower.includes("mp4") || lower.includes("m4a")) {
-    return { mimeType: mimeType || "audio/mp4", ext: "m4a" };
-  }
-  if (lower.includes("wav")) return { mimeType: mimeType || "audio/wav", ext: "wav" };
-  if (lower.includes("mpeg") || lower.includes("mp3")) {
-    return { mimeType: mimeType || "audio/mpeg", ext: "mp3" };
-  }
-  return { mimeType: mimeType || "audio/webm", ext: fallbackExt || "webm" };
-}
 
 import { getOrCreateGuestId } from "../../lib/guestId";
 
@@ -214,7 +183,7 @@ export class VoiceSessionManager {
   private recorder: MediaRecorder | null = null;
   private activeChunks: Blob[] = [];
   private activeBytes = 0;
-  private selectedMime: { mimeType: string; ext: string } = { mimeType: "", ext: "webm" };
+  private selectedMimeType = "audio/webm";
   private sessionStartMs = 0;
   private segmentStartMs = 0;
   private segmentLastSpeechMs = 0;
@@ -253,6 +222,13 @@ export class VoiceSessionManager {
 
   public setUiLang(uiLang: string) {
     this.uiLang = uiLang || "en";
+  }
+
+  public primeAudioContext(): void {
+    const ctx = getOrCreateUnlockedAudioContext(this.audioContext);
+    if (ctx) {
+      this.audioContext = ctx;
+    }
   }
 
   public getState(): VoiceState {
@@ -365,6 +341,7 @@ export class VoiceSessionManager {
     this.sessionStartMs = Date.now();
 
     this.setState("STARTING");
+    this.primeAudioContext();
 
     // Pre-warm TLS/serverless connection and resolve auth token while mic opens
     const endpoint = resolveApiUrl("/api/transcribe");
@@ -384,14 +361,8 @@ export class VoiceSessionManager {
           ? false
           : true;
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          sampleRate: 16000,
-          echoCancellation: true,
-          noiseSuppression: allowNoiseSuppression,
-          autoGainControl: true,
-        },
+      const stream = await getAudioStreamWithFallback({
+        noiseSuppression: allowNoiseSuppression,
       });
 
       if (this.epoch !== boundEpoch || (this.state as VoiceState) !== "STARTING") {
@@ -406,7 +377,6 @@ export class VoiceSessionManager {
 
       this.mediaStream = stream;
       this.callbacks.onMediaStreamChange?.(stream);
-      this.selectedMime = selectSupportedMime();
 
       this.setupAnalyser(stream, boundEpoch);
       const started = this.startSegmentRecorder(boundEpoch);
@@ -426,19 +396,21 @@ export class VoiceSessionManager {
       if (this.epoch !== boundEpoch) return;
 
       this.releaseHardwareResources();
-      const errName = err instanceof Error ? err.name : "";
-      if (
-        errName === "NotAllowedError" ||
-        errName === "PermissionDeniedError" ||
-        errName === "SecurityError"
-      ) {
+      const classified = classifyVoiceError(err);
+      console.warn("[VoiceSessionManager] start failed", {
+        classified,
+        errName: err instanceof Error ? err.name : "UnknownError",
+      });
+      if (classified === "permission") {
         this.emitError("permission");
-      } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+      } else if (classified === "no_device") {
         this.emitError("no_mic");
-      } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+      } else if (classified === "busy") {
         this.emitError("mic_busy");
+      } else if (classified === "unsupported") {
+        this.emitError("unsupported");
       } else {
-        this.emitError("permission");
+        this.emitError("server");
       }
     }
   }
@@ -548,15 +520,16 @@ export class VoiceSessionManager {
 
   private setupAnalyser(stream: MediaStream, boundEpoch: number) {
     try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-
-      const ctx = new AudioCtx();
+      const ctx = getOrCreateUnlockedAudioContext(this.audioContext);
+      if (!ctx) {
+        this.monitorTimer = setInterval(() => {
+          this.onFallbackMonitorTick(boundEpoch);
+        }, 250);
+        return;
+      }
       if (ctx.state === "suspended") {
         this.analyserWasSuspended = true;
-        void ctx.resume().catch(() => {});
+        void tryResumeAudioContext(ctx);
       }
 
       const source = ctx.createMediaStreamSource(stream);
@@ -602,7 +575,7 @@ export class VoiceSessionManager {
 
     if (this.audioContext && this.audioContext.state === "suspended") {
       this.analyserWasSuspended = true;
-      void this.audioContext.resume().catch(() => {});
+      void tryResumeAudioContext(this.audioContext);
     }
 
     this.analyserNode.getByteTimeDomainData(this.vadBuffer);
@@ -651,21 +624,18 @@ export class VoiceSessionManager {
   private startSegmentRecorder(boundEpoch: number): boolean {
     if (this.epoch !== boundEpoch || !this.mediaStream) return false;
 
-    const options: MediaRecorderOptions = {};
-    if (this.selectedMime.mimeType) {
-      options.mimeType = this.selectedMime.mimeType;
-    }
-    options.audioBitsPerSecond = AUDIO_BITRATE_BPS;
-
     let rec: MediaRecorder;
+    let mimeType = "audio/webm";
     try {
-      rec = new MediaRecorder(this.mediaStream, options);
-    } catch {
-      try {
-        rec = new MediaRecorder(this.mediaStream);
-      } catch {
-        return false;
-      }
+      const created = createMediaRecorderWithFallback(this.mediaStream, undefined, AUDIO_BITRATE_BPS);
+      rec = created.recorder;
+      mimeType = created.mimeType;
+      this.selectedMimeType = mimeType;
+    } catch (err) {
+      console.warn("[VoiceSessionManager] MediaRecorder init failed", {
+        errName: err instanceof Error ? err.name : "UnknownError",
+      });
+      return false;
     }
 
     const localChunks: Blob[] = [];
@@ -703,23 +673,21 @@ export class VoiceSessionManager {
     const capturedHasSpeech =
       this.segmentHasSpeech || this.analyserWasSuspended || !this.heardAnyNonZeroSample;
     const capturedStartMs = this.segmentStartMs;
-    const mimeInfo = extFromActualMime(
-      oldRec.mimeType || this.selectedMime.mimeType,
-      this.selectedMime.ext
-    );
+    const recMime = oldRec.mimeType || this.selectedMimeType;
     const seq = this.nextSeq++;
 
     this.recorder = null;
 
     oldRec.onstop = () => {
       if (this.epoch !== boundEpoch) return;
-      const blob = new Blob(capturedChunks, { type: mimeInfo.mimeType });
-      if (blob.size >= MIN_AUDIO_BLOB_BYTES && capturedHasSpeech) {
+      const blob = new Blob(capturedChunks, { type: recMime });
+      const meta = buildAudioUploadMeta(blob, recMime, `recording_${seq}`);
+      if (meta.valid && meta.size >= MIN_AUDIO_BLOB_BYTES && capturedHasSpeech) {
         const seg: HeldAudioSegment = {
           seq,
           blob,
-          mimeType: mimeInfo.mimeType,
-          ext: mimeInfo.ext,
+          mimeType: meta.mimeType,
+          ext: meta.ext,
           durationSec: Math.max(0.5, (Date.now() - capturedStartMs) / 1000),
           hasSpeech: capturedHasSpeech,
         };
@@ -756,10 +724,7 @@ export class VoiceSessionManager {
       const capturedHasSpeech =
       this.segmentHasSpeech || this.analyserWasSuspended || !this.heardAnyNonZeroSample;
       const capturedStartMs = this.segmentStartMs;
-      const mimeInfo = extFromActualMime(
-        rec.mimeType || this.selectedMime.mimeType,
-        this.selectedMime.ext
-      );
+      const recMime = rec.mimeType || this.selectedMimeType;
       const seq = this.nextSeq++;
 
       let settled = false;
@@ -774,13 +739,14 @@ export class VoiceSessionManager {
       rec.onstop = () => {
         clearTimeout(safetyTimer);
         if (this.epoch === boundEpoch) {
-          const blob = new Blob(capturedChunks, { type: mimeInfo.mimeType });
-          if (blob.size >= MIN_AUDIO_BLOB_BYTES) {
+          const blob = new Blob(capturedChunks, { type: recMime });
+          const meta = buildAudioUploadMeta(blob, recMime, `recording_${seq}`);
+          if (meta.valid && meta.size >= MIN_AUDIO_BLOB_BYTES) {
             this.heldSegments.push({
               seq,
               blob,
-              mimeType: mimeInfo.mimeType,
-              ext: mimeInfo.ext,
+              mimeType: meta.mimeType,
+              ext: meta.ext,
               durationSec: Math.max(0.5, (Date.now() - capturedStartMs) / 1000),
               hasSpeech: capturedHasSpeech,
             });

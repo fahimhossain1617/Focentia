@@ -112,7 +112,7 @@ export function useAudioAnalyzer(
       }
 
       if (audioContext.state === "suspended") {
-        await audioContext.resume().catch(() => {});
+        void audioContext.resume().catch(() => {});
       }
 
       const analyser = audioContext.createAnalyser();

@@ -51,6 +51,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useGloryRuntime } from "@/context/GloryRuntimeContext";
 import type { AIAgentLanguage, ActionRequest, ActionItem } from "@/types/aiAgent";
 import { MAX_RECORDING_SECONDS, useGloryVoice } from "@/hooks/useGloryVoice";
+import { getOrCreateUnlockedAudioContext } from "@/lib/audio/mobileVoiceHelpers";
 import PromptBar from "./PromptBar";
 import { AttachmentPreviewModal } from "./AttachmentPreviewModal";
 import GloryPdfProgressCard from "./GloryPdfProgressCard";
@@ -333,6 +334,17 @@ export function AIAgentPage() {
     vote: "up" | "down" | null;
   } | null>(null);
   const voiceBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sharedVoiceAudioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    return () => {
+      const ctx = sharedVoiceAudioCtxRef.current;
+      sharedVoiceAudioCtxRef.current = null;
+      if (ctx && ctx.state !== "closed") {
+        void ctx.close().catch(() => {});
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!voiceEndedBanner) return;
@@ -359,6 +371,7 @@ export function AIAgentPage() {
     dismissError: dismissVoiceError,
   } = useGloryVoice({
     lang: isSystemBn ? "bn" : "en",
+    getSharedAudioContext: () => sharedVoiceAudioCtxRef.current,
     onTranscript: (nfcText) => {
       if (!nfcText) return;
       setInput((prev) => {
@@ -1813,6 +1826,7 @@ export function AIAgentPage() {
       );
       return;
     }
+    sharedVoiceAudioCtxRef.current = getOrCreateUnlockedAudioContext(sharedVoiceAudioCtxRef.current);
     baseInputRef.current = input;
     await startVoiceListening();
   };
@@ -1853,6 +1867,7 @@ export function AIAgentPage() {
     if (isVoiceListening) {
       cancelVoiceListening();
     }
+    sharedVoiceAudioCtxRef.current = getOrCreateUnlockedAudioContext(sharedVoiceAudioCtxRef.current);
     setVoiceEndedBanner(null);
     setVoiceChatOpen(true);
   }, [
@@ -2568,6 +2583,7 @@ export function AIAgentPage() {
       {voiceChatOpen ? (
         <GloryVoiceChatScreen
           isOpen={voiceChatOpen}
+          getSharedAudioContext={() => sharedVoiceAudioCtxRef.current}
           onClose={({ durationSec }) => {
             setVoiceChatOpen(false);
             setVoiceChatMicActive(false);

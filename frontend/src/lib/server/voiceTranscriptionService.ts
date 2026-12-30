@@ -97,23 +97,62 @@ export function normalizeVoiceMode(raw: unknown): VoiceMode {
   return 'auto';
 }
 
+const EXT_TO_VOICE_MIME: Record<string, string> = {
+  '.webm': 'audio/webm',
+  '.m4a': 'audio/m4a',
+  '.mp4': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.aac': 'audio/aac',
+  '.3gp': 'audio/3gpp',
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.mpeg': 'audio/mpeg',
+  '.flac': 'audio/flac',
+};
+
+function resolveVoiceMimeFromInput(mimeType: string, originalName?: string): string {
+  const base = (mimeType || '').split(';')[0].trim().toLowerCase();
+  if (base === 'video/webm') return 'audio/webm';
+  if (base === 'video/mp4') return 'audio/mp4';
+  if (base && base !== 'application/octet-stream' && base.startsWith('audio/')) {
+    return base;
+  }
+  if (originalName) {
+    const lower = originalName.trim().toLowerCase();
+    const dot = lower.lastIndexOf('.');
+    if (dot >= 0) {
+      const mapped = EXT_TO_VOICE_MIME[lower.slice(dot)];
+      if (mapped) return mapped;
+    }
+  }
+  return base && base !== 'application/octet-stream' ? base : 'audio/webm';
+}
+
 export function inferAudioFilename(mimeType: string, originalName?: string): string {
-  const lower = (mimeType || '').toLowerCase();
+  const resolved = resolveVoiceMimeFromInput(mimeType, originalName);
+  const lower = resolved.toLowerCase();
   if (lower.includes('webm')) return 'audio.webm';
+  if (lower.includes('3gpp') || lower.includes('3gp')) return 'audio.3gp';
   if (lower.includes('mp4') || lower.includes('m4a')) return 'audio.m4a';
-  if (lower.includes('ogg')) return 'audio.ogg';
+  if (lower.includes('aac')) return 'audio.aac';
+  if (lower.includes('ogg') || lower.includes('opus')) return 'audio.ogg';
   if (lower.includes('wav')) return 'audio.wav';
   if (lower.includes('mpeg') || lower.includes('mp3')) return 'audio.mp3';
   if (lower.includes('flac')) return 'audio.flac';
-  if (originalName && /\.(webm|m4a|mp4|ogg|wav|mp3|flac)$/i.test(originalName)) {
+  if (originalName && /\.(webm|m4a|mp4|ogg|oga|opus|aac|3gp|wav|mp3|flac)$/i.test(originalName)) {
     return originalName;
   }
   return 'audio.webm';
 }
 
-export function normalizeMimeForGemini(mimeType: string): string {
-  const base = (mimeType || 'audio/webm').split(';')[0].trim().toLowerCase();
+export function normalizeMimeForGemini(mimeType: string, originalName?: string): string {
+  const base = resolveVoiceMimeFromInput(mimeType, originalName);
   if (base === 'audio/mp4' || base === 'audio/x-m4a') return 'audio/m4a';
+  if (base === 'audio/x-aac') return 'audio/aac';
+  if (base === 'audio/x-wav' || base === 'audio/wave') return 'audio/wav';
+  if (base === 'audio/3gp') return 'audio/3gpp';
   if (
     base === 'audio/webm' ||
     base === 'audio/ogg' ||
@@ -123,7 +162,9 @@ export function normalizeMimeForGemini(mimeType: string): string {
     base === 'audio/m4a' ||
     base === 'audio/aac' ||
     base === 'audio/flac' ||
-    base === 'audio/opus'
+    base === 'audio/opus' ||
+    base === 'audio/3gpp' ||
+    base === 'audio/3gpp2'
   ) {
     return base;
   }
@@ -367,11 +408,12 @@ class ProviderError extends Error {
 async function callGeminiTranscribe(params: {
   audioBase64: string;
   mimeType: string;
+  originalName?: string;
   mode: VoiceMode;
   hasSpeech?: boolean;
   apiKey: string;
 }): Promise<{ text: string; detectedLanguage: string }> {
-  const geminiMime = normalizeMimeForGemini(params.mimeType);
+  const geminiMime = normalizeMimeForGemini(params.mimeType, params.originalName);
   const aiFast = new GoogleGenAI({ apiKey: params.apiKey });
 
   // Fast primary path: gemini-3.5-flash-lite with MINIMAL thinking (~1.2-1.8s vs ~4s on interactions API)
@@ -828,6 +870,7 @@ export async function handleUnifiedTranscription(
           const gemRes = await callGeminiTranscribe({
             audioBase64,
             mimeType: input.mimeType,
+            originalName: input.originalName,
             mode: input.mode,
             hasSpeech: input.hasSpeech,
             apiKey: geminiKey,
@@ -906,6 +949,7 @@ export async function handleUnifiedTranscription(
           const gemRes = await callGeminiTranscribe({
             audioBase64,
             mimeType: input.mimeType,
+            originalName: input.originalName,
             mode: 'en',
             hasSpeech: input.hasSpeech,
             apiKey: geminiKey,
@@ -918,6 +962,7 @@ export async function handleUnifiedTranscription(
         const gemRes = await callGeminiTranscribe({
           audioBase64,
           mimeType: input.mimeType,
+          originalName: input.originalName,
           mode: 'en',
           hasSpeech: input.hasSpeech,
           apiKey: geminiKey,

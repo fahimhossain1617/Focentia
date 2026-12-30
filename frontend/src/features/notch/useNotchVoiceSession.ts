@@ -1,6 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  buildAudioUploadMeta,
+  createMediaRecorderWithFallback,
+  getOrCreateUnlockedAudioContext,
+  tryResumeAudioContext,
+} from "@/lib/audio/mobileVoiceHelpers";
 import { resolveApiUrl } from "@/lib/backendUrl";
 import { getOrCreateGuestId } from "@/lib/guestId";
 import { supabase } from "@/lib/supabaseClient";
@@ -33,35 +39,6 @@ const MIN_AUDIO_BYTES = 400;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 const AUDIO_BITRATE_BPS = 28_000;
 const MAX_DIAGNOSTIC_LOGS = 80;
-
-const PREFERRED_MIME_TYPES = [
-  "audio/webm;codecs=opus",
-  "audio/webm",
-  "audio/ogg;codecs=opus",
-  "audio/ogg",
-  "audio/mp4",
-  "audio/aac",
-];
-
-function pickSupportedMimeType(): string {
-  if (typeof window === "undefined" || typeof MediaRecorder === "undefined") return "";
-  if (typeof MediaRecorder.isTypeSupported !== "function") return "";
-  for (const mime of PREFERRED_MIME_TYPES) {
-    try {
-      if (MediaRecorder.isTypeSupported(mime)) return mime;
-    } catch {}
-  }
-  return "";
-}
-
-function extensionForMime(mime: string): string {
-  const base = (mime || "").split(";")[0].trim().toLowerCase();
-  if (base.includes("ogg") || base.includes("opus")) return "ogg";
-  if (base.includes("mp4") || base.includes("m4a")) return "m4a";
-  if (base.includes("aac")) return "aac";
-  if (base.includes("wav")) return "wav";
-  return "webm";
-}
 
 async function buildVoiceHeaders(lang: "bn" | "en"): Promise<Record<string, string>> {
   let token = "";
@@ -208,15 +185,12 @@ export function useNotchVoiceSession({
         const s = ctrl.stream;
         if (!s || ctrl.stopped || typeof MediaRecorder === "undefined") return;
         try {
-          const mime = pickSupportedMimeType();
-          const rec = new MediaRecorder(
+          const { recorder: rec, mimeType: recMime } = createMediaRecorderWithFallback(
             s,
-            mime
-              ? { mimeType: mime, audioBitsPerSecond: AUDIO_BITRATE_BPS }
-              : { audioBitsPerSecond: AUDIO_BITRATE_BPS }
+            undefined,
+            AUDIO_BITRATE_BPS
           );
           const localChunks: Blob[] = [];
-          const recMime = rec.mimeType || mime || "audio/webm";
           ctrl.mimeType = recMime;
           ctrl.recorder = rec;
           ctrl.chunks = localChunks;
@@ -423,8 +397,10 @@ export function useNotchVoiceSession({
       const t0 = performance.now();
       try {
         const lang: "bn" | "en" = isBnRef.current ? "bn" : "en";
+        const uploadMeta = buildAudioUploadMeta(blob, mimeType, "notch-voice");
+        if (!uploadMeta.valid) return;
         const form = new FormData();
-        form.append("file", blob, `notch-voice.${extensionForMime(mimeType)}`);
+        form.append("file", blob, uploadMeta.fileName);
         form.append("lang", lang);
         const headers = await buildVoiceHeaders(lang);
         pushLog("transcript", "Uploading speech chunk to /api/glory/transcribe", {
@@ -504,24 +480,12 @@ export function useNotchVoiceSession({
   const lastLoudnessLogAtRef = useRef(0);
 
   const primeAudioContext = useCallback(() => {
-    if (typeof window === "undefined") return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return null;
-    try {
-      let ctx = audioCtxRef.current;
-      if (!ctx || ctx.state === "closed") {
-        ctx = new AudioCtx();
-        audioCtxRef.current = ctx;
-      }
-      if (ctx.state === "suspended") {
-        void ctx.resume().catch(() => {});
-      }
-      return ctx;
-    } catch {
-      return null;
+    const ctx = getOrCreateUnlockedAudioContext(audioCtxRef.current);
+    if (ctx) {
+      audioCtxRef.current = ctx;
+      void tryResumeAudioContext(ctx);
     }
+    return ctx;
   }, []);
 
   const ensureSession = useCallback((): VoiceSessionController => {

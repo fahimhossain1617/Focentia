@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
     const audioBytes = new Uint8Array(await fileEntry.arrayBuffer());
     const result = await handleUnifiedTranscription({
       audioBytes,
-      mimeType: fileEntry.type || "audio/webm",
+      mimeType: fileEntry.type || "",
       originalName: "name" in fileEntry ? fileEntry.name : undefined,
       mode,
       prompt,

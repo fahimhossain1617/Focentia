@@ -34,12 +34,15 @@ function getGeminiClient(apiKey: string): GoogleGenAI {
 
 const ALLOWED_AUDIO_MIME_MAP: Record<string, string> = {
   'audio/webm': 'audio/webm',
+  'video/webm': 'audio/webm',
   'audio/ogg': 'audio/ogg',
   'audio/opus': 'audio/ogg',
   'audio/mp4': 'audio/mp4',
+  'video/mp4': 'audio/mp4',
   'audio/m4a': 'audio/mp4',
   'audio/x-m4a': 'audio/mp4',
   'audio/aac': 'audio/aac',
+  'audio/x-aac': 'audio/aac',
   'audio/wav': 'audio/wav',
   'audio/x-wav': 'audio/wav',
   'audio/wave': 'audio/wav',
@@ -48,6 +51,7 @@ const ALLOWED_AUDIO_MIME_MAP: Record<string, string> = {
   'audio/flac': 'audio/flac',
   'audio/x-flac': 'audio/flac',
   'audio/3gpp': 'audio/3gpp',
+  'audio/3gp': 'audio/3gpp',
   'audio/3gpp2': 'audio/3gpp2',
 };
 
