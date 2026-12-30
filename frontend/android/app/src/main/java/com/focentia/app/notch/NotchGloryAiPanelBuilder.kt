@@ -75,6 +75,50 @@ object NotchGloryAiPanelBuilder {
         val voiceOpen = voiceEngine.isVoiceOpen
         val isSharing = NotchScreenShareManager.isSharing
         val dm = context.resources.displayMetrics
+        val panelW = (dm.widthPixels * 0.92f).roundToInt().coerceAtMost(dp(440))
+        val userBubbleMaxW = ((panelW - dp(32)) * 0.82f).roundToInt().coerceAtLeast(dp(160))
+
+        fun addUserBubble(
+            container: LinearLayout,
+            textContent: String,
+            maxLinesLimit: Int = Int.MAX_VALUE,
+            bottomMarginDp: Int = 6,
+        ) {
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.END
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    bottomMargin = dp(bottomMarginDp)
+                }
+            }
+            val bubble = TextView(context).apply {
+                text = textContent
+                gravity = Gravity.START
+                setTextColor(palette.onAccent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(dp(10), dp(6), dp(10), dp(6))
+                maxWidth = userBubbleMaxW
+                if (maxLinesLimit != Int.MAX_VALUE) {
+                    maxLines = maxLinesLimit
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(palette.accent)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginStart = dp(28)
+                }
+            }
+            row.addView(bubble)
+            container.addView(row)
+        }
 
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -84,15 +128,15 @@ object NotchGloryAiPanelBuilder {
             )
         }
 
-        // MODE A: Section E4 Listening Pill (height 60dp, fully round B4 glass, "Listening..." left;
-        // mic 20dp, 3x10 dot matrix, stop button 36dp right; live text & reply card directly under it, max 40% screen height)
+        // MODE A: Section E4 Listening Pill (height 60dp inside outer 30dp glass panel, "Listening..." left;
+        // mic 20dp, 3x10 dot matrix, stop button 36dp right; chat turns directly under it, max 40% screen height)
         if (isSharing) {
             val pillRow = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(60)
                 setPadding(dp(18), dp(0), dp(12), dp(0))
-                background = GlassCurvedRimDrawable(isDark = palette.isDark, density = dm.density, isCapsule = true)
+                background = null
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     dp(60),
@@ -143,17 +187,18 @@ object NotchGloryAiPanelBuilder {
                     layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
                 })
                 setOnClickListener {
-                    if (voiceEngine.isMicPaused) onOpenVoice() else voiceEngine.toggleMicPause()
+                    if (voiceEngine.isVoiceOpen) voiceEngine.toggleMicPause() else onOpenVoice()
                 }
             })
 
             // E4: Exact 3x10 dot matrix (reuse cached instance so RMS smoothing never resets mid-speech)
+            val dotColor = if (palette.isDark) Color.parseColor("#8AAEE0") else Color.parseColor("#1E3A5F")
             val dotView = (existingDotMatrixView?.also {
                 (it.parent as? ViewGroup)?.removeView(it)
-                it.setDotColor(palette.accent)
+                it.setDotColor(dotColor)
             } ?: NotchDotMatrixView(
                 context = context,
-                dotColor = palette.accent,
+                dotColor = dotColor,
             )).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -191,11 +236,24 @@ object NotchGloryAiPanelBuilder {
             root.addView(pillRow)
 
             // E4 + Issue 7D: Unified glass card reply area directly below pill (no nested double box)
-            val latestAssistant = snap.messages.lastOrNull { it.role != "user" }?.content.orEmpty()
-            val replyText = snap.streamingText.ifBlank { latestAssistant }
+            val recentMsgs = snap.messages.takeLast(8)
             val liveText = voiceEngine.liveTranscript.trim()
+            val showLiveText = liveText.isNotBlank() && recentMsgs.lastOrNull()?.content != liveText
             val isThinkingPending = snap.isThinking || (snap.isTyping && snap.streamingText.isBlank())
-            if (liveText.isNotBlank() || replyText.isNotBlank() || !inlineNotice.isNullOrBlank() || isThinkingPending) {
+            val hasError = snap.errorText.isNotBlank() && !snap.isThinking && !snap.isTyping
+            val hasBody = recentMsgs.isNotEmpty() || showLiveText || snap.streamingText.isNotBlank() ||
+                !inlineNotice.isNullOrBlank() || isThinkingPending || hasError
+            if (hasBody) {
+                root.addView(View(context).apply {
+                    setBackgroundColor(if (palette.isDark) Color.argb(36, 138, 174, 224) else Color.argb(28, 34, 58, 94))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(1),
+                    ).apply {
+                        marginStart = dp(16)
+                        marginEnd = dp(16)
+                    }
+                })
                 val pillMaxBodyH = (dm.heightPixels * 0.40f).roundToInt().coerceAtLeast(dp(160))
                 val bodyScroll = object : ScrollView(context) {
                     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -218,25 +276,35 @@ object NotchGloryAiPanelBuilder {
                 if (!inlineNotice.isNullOrBlank()) {
                     bodyCol.addView(TextView(context).apply {
                         text = inlineNotice
+                        gravity = Gravity.START
                         setTextColor(palette.accent)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
                         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                         setPadding(0, 0, 0, dp(4))
                     })
                 }
-                if (liveText.isNotBlank()) {
-                    bodyCol.addView(TextView(context).apply {
-                        text = liveText
-                        setTextColor(palette.textMuted)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                        setPadding(0, 0, 0, if (replyText.isNotBlank() || isThinkingPending) dp(6) else 0)
-                    })
+                for (msg in recentMsgs) {
+                    if (msg.role == "user") {
+                        addUserBubble(bodyCol, msg.content, bottomMarginDp = 6)
+                    } else {
+                        bodyCol.addView(TextView(context).apply {
+                            text = formatMarkdownToSpannable(msg.content, palette.isDark)
+                            gravity = Gravity.START
+                            setTextColor(palette.textPrimary)
+                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                            setLineSpacing(dp(2).toFloat(), 1.15f)
+                            setPadding(0, dp(2), 0, dp(6))
+                        })
+                    }
+                }
+                if (showLiveText) {
+                    addUserBubble(bodyCol, liveText, maxLinesLimit = 3, bottomMarginDp = 6)
                 }
                 if (isThinkingPending) {
                     val thinkRow = LinearLayout(context).apply {
                         orientation = LinearLayout.HORIZONTAL
-                        gravity = Gravity.CENTER_VERTICAL
-                        setPadding(0, dp(2), 0, if (replyText.isNotBlank()) dp(6) else dp(2))
+                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(2), 0, if (snap.streamingText.isNotBlank()) dp(6) else dp(2))
                     }
                     thinkRow.addView(NotchLatticeLoaderView(context, palette.accent, cellSizeDp = 3.5f, gapDp = 1.2f).apply {
                         layoutParams = LinearLayout.LayoutParams(
@@ -252,15 +320,26 @@ object NotchGloryAiPanelBuilder {
                     })
                     bodyCol.addView(thinkRow)
                 }
-                if (replyText.isNotBlank()) {
+                if (snap.streamingText.isNotBlank()) {
                     bodyCol.addView(TextView(context).apply {
-                        text = formatMarkdownToSpannable(replyText, palette.isDark)
+                        text = formatMarkdownToSpannable(snap.streamingText, palette.isDark, isStreaming = true)
+                        gravity = Gravity.START
                         setTextColor(palette.textPrimary)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                         setLineSpacing(dp(2).toFloat(), 1.15f)
                     })
                 }
+                if (hasError) {
+                    bodyCol.addView(TextView(context).apply {
+                        text = snap.errorText
+                        gravity = Gravity.START
+                        setTextColor(palette.warning)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                        setPadding(0, dp(4), 0, 0)
+                    })
+                }
                 bodyScroll.addView(bodyCol)
+                bodyScroll.post { bodyScroll.fullScroll(View.FOCUS_DOWN) }
                 root.addView(bodyScroll)
             }
 
@@ -298,22 +377,11 @@ object NotchGloryAiPanelBuilder {
                 setPadding(dp(16), dp(18), dp(16), dp(6))
             })
 
-            // Recognised text above the wave (max 3 lines) when speaking/listening before reply
             val liveText = voiceEngine.liveTranscript.trim()
-            if (liveText.isNotBlank() && snap.messages.lastOrNull()?.content != liveText) {
-                root.addView(TextView(context).apply {
-                    text = liveText
-                    gravity = Gravity.CENTER
-                    maxLines = 3
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(palette.textPrimary)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setPadding(dp(20), dp(2), dp(20), dp(4))
-                })
-            }
+            val showLiveText = liveText.isNotBlank() && snap.messages.lastOrNull()?.content != liveText
 
-            // Latest user/assistant turn + full action row (D5) when a reply exists
-            if (snap.messages.isNotEmpty() || snap.streamingText.isNotBlank()) {
+            // Latest user/assistant turns (right-aligned user bubbles, left-aligned AI replies) + live transcript
+            if (snap.messages.isNotEmpty() || snap.streamingText.isNotBlank() || showLiveText) {
                 val bodyMaxH = dp(180)
                 val transcriptScroll = object : ScrollView(context) {
                     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -325,23 +393,16 @@ object NotchGloryAiPanelBuilder {
                 }
                 val transcriptBox = LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(16), dp(2), dp(16), dp(4))
+                    setPadding(dp(16), dp(4), dp(16), dp(4))
                 }
                 for ((idx, msg) in snap.messages.takeLast(4).withIndex()) {
                     val isUser = msg.role == "user"
                     if (isUser) {
-                        transcriptBox.addView(TextView(context).apply {
-                            text = msg.content
-                            gravity = Gravity.CENTER
-                            maxLines = 3
-                            ellipsize = android.text.TextUtils.TruncateAt.END
-                            setTextColor(palette.textSecondary)
-                            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                            setPadding(dp(8), dp(2), dp(8), dp(4))
-                        })
+                        addUserBubble(transcriptBox, msg.content, bottomMarginDp = 6)
                     } else {
                         transcriptBox.addView(TextView(context).apply {
                             text = formatMarkdownToSpannable(msg.content, palette.isDark)
+                            gravity = Gravity.START
                             setTextColor(palette.textPrimary)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                             setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -397,15 +458,20 @@ object NotchGloryAiPanelBuilder {
                         transcriptBox.addView(actionsRow)
                         transcriptBox.addView(TextView(context).apply {
                             text = if (isBn) "AI ভুল করতে পারে। গুরুত্বপূর্ণ তথ্য যাচাই করুন।" else "AI can make mistakes. Check important info."
+                            gravity = Gravity.START
                             setTextColor(palette.textMuted)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                             setPadding(0, 0, 0, dp(4))
                         })
                     }
                 }
+                if (showLiveText) {
+                    addUserBubble(transcriptBox, liveText, maxLinesLimit = 3, bottomMarginDp = 4)
+                }
                 if (snap.streamingText.isNotBlank()) {
                     transcriptBox.addView(TextView(context).apply {
-                        text = formatMarkdownToSpannable(snap.streamingText, palette.isDark)
+                        text = formatMarkdownToSpannable(snap.streamingText, palette.isDark, isStreaming = true)
+                        gravity = Gravity.START
                         setTextColor(palette.textPrimary)
                         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
                         setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -447,14 +513,15 @@ object NotchGloryAiPanelBuilder {
                 root.addView(retryChip)
             }
 
-            // C3/C4: Seamless full-width 188dp transparent wave canvas; negative margins anchor visible center ~36dp above Mic row
+            // C3/C4: Seamless 152dp transparent wave canvas; negative margins & 10dp horizontal padding prevent peak clipping
             val waveHolder = FrameLayout(context).apply {
+                setPadding(dp(10), 0, dp(10), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(188),
+                    dp(152),
                 ).apply {
-                    topMargin = dp(-32)
-                    bottomMargin = dp(-58)
+                    topMargin = dp(-20)
+                    bottomMargin = dp(-42)
                 }
                 isClickable = false
                 isFocusable = false
@@ -605,39 +672,36 @@ object NotchGloryAiPanelBuilder {
 
             for (msg in snap.messages.takeLast(20)) {
                 val isUser = msg.role == "user"
-                val row = LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = if (isUser) Gravity.END else Gravity.START
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply {
-                        bottomMargin = dp(6)
-                    }
-                }
-                val bubble = TextView(context).apply {
-                    text = if (isUser) msg.content else formatMarkdownToSpannable(msg.content, palette.isDark)
-                    setTextColor(if (isUser) palette.onAccent else palette.textPrimary)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    if (isUser) {
-                        setPadding(dp(10), dp(6), dp(10), dp(6))
-                        background = GradientDrawable().apply {
-                            cornerRadius = dp(14).toFloat()
-                            setColor(palette.accent)
+                if (isUser) {
+                    addUserBubble(msgList, msg.content, bottomMarginDp = 6)
+                } else {
+                    val row = LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.START
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply {
+                            bottomMargin = dp(6)
                         }
-                    } else {
+                    }
+                    val bubble = TextView(context).apply {
+                        text = formatMarkdownToSpannable(msg.content, palette.isDark)
+                        gravity = Gravity.START
+                        setTextColor(palette.textPrimary)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                         setLineSpacing(dp(2).toFloat(), 1.15f)
                         setPadding(dp(2), dp(2), dp(2), dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply {
+                            marginEnd = dp(8)
+                        }
                     }
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                    ).apply {
-                        if (isUser) marginStart = dp(24) else marginEnd = dp(8)
-                    }
+                    row.addView(bubble)
+                    msgList.addView(row)
                 }
-                row.addView(bubble)
-                msgList.addView(row)
             }
 
             if (snap.isThinking && snap.streamingText.isBlank()) {
@@ -663,7 +727,7 @@ object NotchGloryAiPanelBuilder {
 
             if (snap.streamingText.isNotBlank()) {
                 msgList.addView(TextView(context).apply {
-                    text = formatMarkdownToSpannable(snap.streamingText, palette.isDark)
+                    text = formatMarkdownToSpannable(snap.streamingText, palette.isDark, isStreaming = true)
                     setTextColor(palette.textPrimary)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                     setLineSpacing(dp(2).toFloat(), 1.15f)
@@ -933,9 +997,14 @@ object NotchGloryAiPanelBuilder {
     private val HEADING_REGEX = Regex("^(#{1,6})\\s+(.+)$")
     private val BULLET_REGEX = Regex("^([ \\t]*)[-*]\\s+(.*)$")
 
-    fun formatMarkdownToSpannable(text: String, isDark: Boolean = false): CharSequence {
+    fun formatMarkdownToSpannable(
+        text: String,
+        isDark: Boolean = false,
+        isStreaming: Boolean = false,
+    ): CharSequence {
+        val sanitized = NotchOutputSanitizer.sanitize(text, isStreaming = isStreaming)
         val builder = SpannableStringBuilder()
-        val lines = text.replace("\r\n", "\n").split('\n')
+        val lines = sanitized.replace("\r\n", "\n").split('\n')
         val codeBg = if (isDark) Color.argb(44, 138, 174, 224) else Color.argb(28, 34, 58, 94)
         var inCodeFence = false
 

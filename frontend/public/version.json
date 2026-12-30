@@ -1,30 +1,32 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "latestVersionName": "1.1.53",
-  "latestVersionCode": 10153,
-  "latestVersion": "1.1.53",
-  "version": "1.1.53",
-  "versionName": "1.1.53",
-  "versionCode": 10153,
-  "buildNumber": 10153,
-  "minSupportedVersionCode": 10153,
-  "minNativeVersion": "1.1.53",
-  "apkFileName": "Focentia-1.1.53.apk",
-  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.53.apk",
-  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.53.apk",
+  "latestVersionName": "1.1.54",
+  "latestVersionCode": 10154,
+  "latestVersion": "1.1.54",
+  "version": "1.1.54",
+  "versionName": "1.1.54",
+  "versionCode": 10154,
+  "buildNumber": 10154,
+  "minSupportedVersionCode": 10154,
+  "minNativeVersion": "1.1.54",
+  "apkFileName": "Focentia-1.1.54.apk",
+  "apkUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.54.apk",
+  "directApkAliasUrl": "https://focentia.vercel.app/downloads/focentia-v1.1.54.apk",
   "downloadPageUrl": "https://focentia.vercel.app/download",
-  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.53.apk",
-  "sha256": "b0a298a3363a59608463fb6a522bd7ac882d457d92d9494a780aa1db18623c42",
-  "sizeBytes": 30429530,
-  "sizeMB": 29.02,
+  "bundleUrl": "https://focentia.vercel.app/downloads/Focentia-1.1.54.apk",
+  "sha256": "193cd63432460fb5d3a8e2a91a717569de4ad0ffae6e95af45c02c3df03a2e11",
+  "sizeBytes": 30447652,
+  "sizeMB": 29.04,
   "signerCertSha256": "7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6",
   "mandatory": false,
   "releaseDate": "2026-12-30",
   "changelog": [
-    "Fix Android WebView microphone permission, AudioContext unlock, MediaRecorder fallback, and voice-to-text across Glory AI and all voice inputs"
+    "Fix Notch Voice Overlay, WebGL wave sizing, Screen-Share auto-mic, static PDF frame capture, and JSON leak sanitization",
+    "Resolve IDE CSS/TS/ESLint/Gradle diagnostics and Safari/iOS WebKit CSS compatibility"
   ],
   "releaseNotes": [
-    "Fix Android WebView microphone permission, AudioContext unlock, MediaRecorder fallback, and voice-to-text across Glory AI and all voice inputs"
+    "Fix Notch Voice Overlay, WebGL wave sizing, Screen-Share auto-mic, static PDF frame capture, and JSON leak sanitization",
+    "Resolve IDE CSS/TS/ESLint/Gradle diagnostics and Safari/iOS WebKit CSS compatibility"
   ]
 }

@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.InputType
 import android.text.TextUtils
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -893,6 +894,9 @@ class NotchOverlayManager(
             isClickable = true
             clipChildren = true
             clipToPadding = true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                clipToOutline = true
+            }
             layoutParams = FrameLayout.LayoutParams(
                 expandedWidth,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1211,7 +1215,9 @@ class NotchOverlayManager(
                                 )
                             )
                             NotchService.instance?.updateForegroundForVoice()
-                            aiVoiceEngine.startVoice(isNewConversation = true)
+                            aiVoiceEngine.startVoice(isNewConversation = true, continuousAutoMic = true)
+                        } else if (!aiVoiceEngine.isContinuousAutoMicMode && !aiVoiceEngine.isManuallyPaused) {
+                            aiVoiceEngine.startVoice(isNewConversation = false, continuousAutoMic = true)
                         }
                         if (!isExpanded) {
                             expandPanel(NotchTab.GLORY_AI)
@@ -1226,6 +1232,9 @@ class NotchOverlayManager(
                             renderExpandedTabContent(forceRebuild = true)
                         }
                     } else {
+                        if (aiVoiceEngine.isContinuousAutoMicMode) {
+                            aiVoiceEngine.stopVoice()
+                        }
                         aiDotMatrixView = null
                         lastVoiceLevel = 0f
                         isReadingMarkedScreen = false
@@ -1416,7 +1425,7 @@ class NotchOverlayManager(
         // ONE unified Image 7 glass panel for both Top Notch and Side Ball
         val expandedWidth = min((dm.widthPixels * 0.92f).roundToInt(), dp(440))
         val panelCornerPx = if (NotchScreenShareManager.isSharing) dp(30).toFloat() else dp(24).toFloat()
-        expandedPanel?.apply {
+            expandedPanel?.apply {
             layoutParams = FrameLayout.LayoutParams(
                 expandedWidth,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -1429,6 +1438,9 @@ class NotchOverlayManager(
                 cornerRadiusPx = panelCornerPx,
                 isDark = palette.isDark,
             )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                clipToOutline = true
+            }
             elevation = dp(14).toFloat()
         }
 
@@ -1723,6 +1735,9 @@ class NotchOverlayManager(
             cornerRadiusPx = if (sharingNow) dp(30).toFloat() else dp(24).toFloat(),
             isDark = palette.isDark,
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            expandedPanel?.clipToOutline = true
+        }
 
         railHomeBtn?.visibility = View.VISIBLE
         railAiBtn?.visibility = View.VISIBLE
@@ -1818,23 +1833,32 @@ class NotchOverlayManager(
                 onCollapsePanel = { stopShare -> collapsePanel(stopScreenShare = stopShare) },
                 onSendPromptWithScreen = { prompt -> sendAiPromptWithOptionalScreen(prompt) },
                 onOpenVoice = {
-                    // Always open a NEW empty chat when opening voice card from Notch
-                    val prev = store.loadAiSnapshot()
-                    store.saveAiSnapshot(
-                        prev.copy(
-                            sessionId = java.util.UUID.randomUUID().toString(),
-                            messages = emptyList(),
-                            streamingText = "",
-                            isThinking = false,
-                            isTyping = false,
-                            statusText = "",
-                            errorText = "",
-                            doneReady = false,
+                    val sharingNow = NotchScreenShareManager.isSharing
+                    if (sharingNow && aiVoiceEngine.isVoiceOpen) {
+                        // Unmuting / re-arming during active Screen Share keeps current conversation
+                        NotchService.instance?.updateForegroundForVoice()
+                        aiVoiceEngine.startVoice(isNewConversation = false, continuousAutoMic = true)
+                    } else {
+                        // Always open a NEW empty chat when opening voice card from Notch
+                        val prev = store.loadAiSnapshot()
+                        store.saveAiSnapshot(
+                            prev.copy(
+                                sessionId = java.util.UUID.randomUUID().toString(),
+                                messages = emptyList(),
+                                streamingText = "",
+                                isThinking = false,
+                                isTyping = false,
+                                statusText = "",
+                                errorText = "",
+                                doneReady = false,
+                            )
                         )
-                    )
-                    NotchService.instance?.updateForegroundForVoice()
-                    ensureWaveWebView(palette.isDark)
-                    aiVoiceEngine.startVoice(isNewConversation = true)
+                        NotchService.instance?.updateForegroundForVoice()
+                        if (!sharingNow) {
+                            ensureWaveWebView(palette.isDark)
+                        }
+                        aiVoiceEngine.startVoice(isNewConversation = true, continuousAutoMic = sharingNow)
+                    }
                     renderExpandedTabContent(forceRebuild = true)
                 },
                 onStopVoice = {
@@ -4691,6 +4715,7 @@ class NotchOverlayManager(
             aiInlineNoticeClearTask?.let { mainHandler.removeCallbacks(it) }
             aiInlineNoticeClearTask = null
             aiInlineNotice = null
+            Log.i("FocentiaVision", "Attached screen frame bytes=${marked.length} source=pencil")
             NotchJobManager.sendMessage(
                 context = context,
                 store = store,
@@ -4720,30 +4745,45 @@ class NotchOverlayManager(
         ) { res ->
             when (res) {
                 is NotchScreenShareManager.CaptureResult.Ok -> {
-                    val b64 = NotchScreenShareManager.encodeBitmapToBase64Jpeg(res.bitmap)
-                    res.bitmap.recycle()
-                    NotchJobManager.sendMessage(
-                        context = context,
-                        store = store,
-                        conversationId = convId,
-                        clientMessageId = clientMessageId,
-                        text = prompt,
-                        source = source,
-                        imageBase64 = b64,
-                        imageMime = "image/jpeg",
+                    val b64 = NotchScreenShareManager.encodeBitmapToBase64Jpeg(
+                        res.bitmap,
+                        maxSide = 1600,
+                        quality = 84,
                     )
+                    res.bitmap.recycle()
+                    if (b64.isNotBlank()) {
+                        Log.i("FocentiaVision", "Attached screen frame bytes=${b64.length} source=$source")
+                        NotchJobManager.sendMessage(
+                            context = context,
+                            store = store,
+                            conversationId = convId,
+                            clientMessageId = clientMessageId,
+                            text = prompt,
+                            source = source,
+                            imageBase64 = b64,
+                            imageMime = "image/jpeg",
+                        )
+                    } else {
+                        aiVoiceEngine.onAiBusyStateChanged(false)
+                        showNotchInlineNotice(
+                            if (isBn) "স্ক্রিন ফ্রেম পড়া যায়নি — আরেকবার স্ক্রিন শেয়ার চালু করে প্রশ্ন করো"
+                            else "Could not read screen frame — please tap screen share again."
+                        )
+                    }
                 }
                 NotchScreenShareManager.CaptureResult.DiaryBlocked -> {
+                    aiVoiceEngine.onAiBusyStateChanged(false)
                     showNotchInlineNotice(
                         if (isBn) "ডায়েরি ব্যক্তিগত — এটি স্ক্রিন শেয়ারে পাঠানো যাবে না।" else "Diary is private and cannot be shared."
                     )
                 }
                 NotchScreenShareManager.CaptureResult.BlackDrmScreen -> {
+                    aiVoiceEngine.onAiBusyStateChanged(false)
                     showNotchInlineNotice(
                         if (isBn) "এই অ্যাপটি স্ক্রিন সুরক্ষিত রেখেছে, তাই দেখা যাচ্ছে না।" else "This app protects its screen, so it cannot be shared."
                     )
                 }
-                else -> {
+                NotchScreenShareManager.CaptureResult.NotSharing -> {
                     NotchJobManager.sendMessage(
                         context = context,
                         store = store,
@@ -4751,6 +4791,13 @@ class NotchOverlayManager(
                         clientMessageId = clientMessageId,
                         text = prompt,
                         source = source,
+                    )
+                }
+                NotchScreenShareManager.CaptureResult.Failed -> {
+                    aiVoiceEngine.onAiBusyStateChanged(false)
+                    showNotchInlineNotice(
+                        if (isBn) "স্ক্রিন ফ্রেম পড়া যায়নি — আরেকবার স্ক্রিন শেয়ার চালু করে প্রশ্ন করো"
+                        else "Could not read screen frame — please tap screen share again."
                     )
                 }
             }
@@ -4923,8 +4970,13 @@ class NotchOverlayManager(
                         if (isBn) "তোমার ছবি যুক্ত হয়েছে" else "Your picture was submitted",
                         durationMs = 6000L,
                     )
-                    if (aiVoiceEngine.isMicPaused || aiVoiceEngine.voiceState != NotchVoiceEngine.VoiceState.LISTENING) {
-                        aiVoiceEngine.startVoice(isNewConversation = true)
+                    if (!aiVoiceEngine.isManuallyPaused &&
+                        (aiVoiceEngine.isMicPaused || aiVoiceEngine.voiceState != NotchVoiceEngine.VoiceState.LISTENING)
+                    ) {
+                        aiVoiceEngine.startVoice(
+                            isNewConversation = true,
+                            continuousAutoMic = NotchScreenShareManager.isSharing,
+                        )
                     }
                     val transitionTask = Runnable {
                         readingMarkedClearTask = null

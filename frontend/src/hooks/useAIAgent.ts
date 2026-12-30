@@ -1216,7 +1216,7 @@ export function useAIAgent(
     let streamedText = "";
     let streamedThoughts = "";
     let streamedSources: GlorySourceLink[] = [];
-    let streamedPdfOffers: PdfJob[] = [];
+    const streamedPdfOffers: PdfJob[] = [];
     let streamOfferDefault = false;
     let streamGroundingStatus: "ok" | "unavailable" | undefined = undefined;
     let streamErrorCode: GloryErrorCode | null = null;

@@ -1,5 +1,5 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1798613487605';
+const CACHE_NAME = 'focentia-build-1798627031932';
 const IMMUTABLE_CACHE = 'focentia-immutable-static-v2';
 const IS_LOCALHOST =
   self.location.hostname === 'localhost' ||

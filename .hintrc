@@ -1,0 +1,31 @@
+{
+  "extends": ["development"],
+  "browserslist": [
+    "defaults",
+    "not IE 11",
+    "not op_mini all",
+    "Chrome >= 121",
+    "Edge >= 121",
+    "Firefox >= 121",
+    "Safari >= 16.4",
+    "iOS >= 16.4",
+    "Android >= 121"
+  ],
+  "hints": {
+    "http-compression": "off",
+    "compat-api/css": [
+      "default",
+      {
+        "ignore": [
+          "scrollbar-width",
+          "scrollbar-color",
+          "-webkit-overflow-scrolling",
+          "text-size-adjust",
+          "text-wrap",
+          "color-mix",
+          "offset-anchor"
+        ]
+      }
+    ]
+  }
+}

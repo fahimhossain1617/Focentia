@@ -8,23 +8,29 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.util.Base64
 import android.util.DisplayMetrics
 import android.view.Choreographer
 import android.view.WindowManager
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 
 /**
  * Exact 1:1 physical-display single-frame MediaProjection controller (Section E1–E2).
  * - Uses full physical display size (maximumWindowMetrics / getRealMetrics), NEVER app-window size.
  * - ImageReader RGBA_8888 with exact rowStride padding handling, cropped to width x height.
- * - Hides pill, pencil, and panel, waits 2 Choreographer frames, then captures a NEW frame.
+ * - Maintains an in-memory cached copy of the latest valid non-black frame (`lastValidBitmap`) so
+ *   static screens (e.g. idle PDFs where VirtualDisplay emits no new frame) still attach cleanly.
+ * - Hides pill, pencil, and panel, waits 2 Choreographer frames, then captures a fresh frame or
+ *   falls back to the cached frame when VirtualDisplay produces null.
  * - Only the copy sent to the AI is downscaled (longest side 1600px, same aspect).
  * - Recreates VirtualDisplay/ImageReader cleanly on rotation. Never saves to disk.
  */
@@ -38,12 +44,28 @@ object NotchScreenShareManager {
         data object Failed : CaptureResult()
     }
 
+    enum class StaticFallbackDecision {
+        USE_FRESH_FRAME,
+        USE_CACHED_FRAME,
+        BLOCK_DIARY,
+        FAIL_NO_FRAME,
+    }
+
     @Volatile
     var isSharing: Boolean = false
         private set
 
     @Volatile
-    var currentFocentiaRoute: String = ""
+    private var _currentFocentiaRoute: String = ""
+
+    var currentFocentiaRoute: String
+        get() = _currentFocentiaRoute
+        set(value) {
+            _currentFocentiaRoute = value
+            if (value.equals("diary", ignoreCase = true)) {
+                clearCachedBitmap()
+            }
+        }
 
     @Volatile
     var pendingMarkedBase64: String? = null
@@ -54,10 +76,79 @@ object NotchScreenShareManager {
     private var currentWidth = 0
     private var currentHeight = 0
     private val mainHandler: Handler by lazy { Handler(Looper.getMainLooper()) }
+    private var captureThread: HandlerThread? = null
+    private var captureHandler: Handler? = null
     private var stateListener: (() -> Unit)? = null
+
+    private val cacheLock = Any()
+    @Volatile
+    private var lastValidBitmap: Bitmap? = null
+    @Volatile
+    private var captureInProgress: Boolean = false
 
     fun setStateListener(l: (() -> Unit)?) {
         stateListener = l
+    }
+
+    private fun ensureCaptureHandler(): Handler {
+        captureHandler?.let { return it }
+        val t = HandlerThread("FocentiaScreenCache").apply { start() }
+        captureThread = t
+        return Handler(t.looper).also { captureHandler = it }
+    }
+
+    private fun clearCachedBitmap() {
+        synchronized(cacheLock) {
+            val prev = lastValidBitmap
+            lastValidBitmap = null
+            if (prev != null && !prev.isRecycled) {
+                try {
+                    prev.recycle()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    private fun cacheValidBitmap(bmp: Bitmap) {
+        if (!isSharing || _currentFocentiaRoute.equals("diary", ignoreCase = true) || bmp.isRecycled) {
+            return
+        }
+        val copy = try {
+            bmp.copy(Bitmap.Config.ARGB_8888, false)
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        synchronized(cacheLock) {
+            if (!isSharing || _currentFocentiaRoute.equals("diary", ignoreCase = true)) {
+                copy.recycle()
+                return
+            }
+            val prev = lastValidBitmap
+            lastValidBitmap = copy
+            if (prev != null && prev !== copy && !prev.isRecycled) {
+                try {
+                    prev.recycle()
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
+    private fun getCachedBitmapCopy(): Bitmap? {
+        if (_currentFocentiaRoute.equals("diary", ignoreCase = true)) return null
+        synchronized(cacheLock) {
+            val cached = lastValidBitmap ?: return null
+            if (cached.isRecycled) {
+                lastValidBitmap = null
+                return null
+            }
+            return try {
+                cached.copy(Bitmap.Config.ARGB_8888, false)
+            } catch (_: Throwable) {
+                null
+            }
+        }
     }
 
     /** Returns full physical display dimensions (width, height, densityDpi). */
@@ -106,12 +197,13 @@ object NotchScreenShareManager {
             }
         }, mainHandler)
 
-        setupVirtualDisplay(context, proj)
         isSharing = true
+        setupVirtualDisplay(context, proj)
         stateListener?.invoke()
     }
 
     private fun setupVirtualDisplay(context: Context, proj: MediaProjection) {
+        clearCachedBitmap()
         try { virtualDisplay?.release() } catch (_: Throwable) {}
         try { imageReader?.close() } catch (_: Throwable) {}
 
@@ -121,6 +213,20 @@ object NotchScreenShareManager {
 
         // E2: Exact 1:1 physical display resolution — NO downscaling.
         val reader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+        val bgHandler = ensureCaptureHandler()
+        reader.setOnImageAvailableListener({ r ->
+            if (!isSharing || captureInProgress) return@setOnImageAvailableListener
+            val img = try {
+                r.acquireLatestImage()
+            } catch (_: Throwable) {
+                null
+            } ?: return@setOnImageAvailableListener
+            val bmp = bitmapFromImage(img) ?: return@setOnImageAvailableListener
+            if (!_currentFocentiaRoute.equals("diary", ignoreCase = true) && !isMostlySolidBlack(bmp)) {
+                cacheValidBitmap(bmp)
+            }
+            bmp.recycle()
+        }, bgHandler)
         imageReader = reader
         virtualDisplay = proj.createVirtualDisplay(
             "FocentiaNotchShare",
@@ -132,6 +238,24 @@ object NotchScreenShareManager {
             null,
             mainHandler,
         )
+
+        // Proactively drain an initial frame if VirtualDisplay produces one right away
+        mainHandler.postDelayed({
+            if (!isSharing || captureInProgress) return@postDelayed
+            bgHandler.post {
+                if (!isSharing || captureInProgress) return@post
+                val img = try {
+                    imageReader?.acquireLatestImage()
+                } catch (_: Throwable) {
+                    null
+                } ?: return@post
+                val bmp = bitmapFromImage(img) ?: return@post
+                if (!_currentFocentiaRoute.equals("diary", ignoreCase = true) && !isMostlySolidBlack(bmp)) {
+                    cacheValidBitmap(bmp)
+                }
+                bmp.recycle()
+            }
+        }, 120L)
     }
 
     fun recreateOnRotation(context: Context) {
@@ -144,6 +268,7 @@ object NotchScreenShareManager {
 
     fun stopProjection(context: Context? = null) {
         isSharing = false
+        captureInProgress = false
         pendingMarkedBase64 = null
         currentWidth = 0
         currentHeight = 0
@@ -153,10 +278,12 @@ object NotchScreenShareManager {
         }
         virtualDisplay = null
         try {
+            imageReader?.setOnImageAvailableListener(null, null)
             imageReader?.close()
         } catch (_: Throwable) {
         }
         imageReader = null
+        clearCachedBitmap()
         try {
             mediaProjection?.stop()
         } catch (_: Throwable) {
@@ -190,6 +317,41 @@ object NotchScreenShareManager {
         }
     }
 
+    private fun bitmapFromImage(image: Image): Bitmap? {
+        return try {
+            val planes = image.planes
+            if (planes.isEmpty()) return null
+            val plane = planes[0]
+            val buffer = plane.buffer
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            if (pixelStride <= 0 || image.width <= 0 || image.height <= 0) return null
+            val rowPadding = (rowStride - pixelStride * image.width).coerceAtLeast(0)
+            val bitmapWidth = image.width + (rowPadding / pixelStride)
+            val full = Bitmap.createBitmap(
+                bitmapWidth,
+                image.height,
+                Bitmap.Config.ARGB_8888,
+            )
+            buffer.rewind()
+            full.copyPixelsFromBuffer(buffer)
+            if (bitmapWidth == image.width) {
+                full
+            } else {
+                val cropped = Bitmap.createBitmap(full, 0, 0, image.width, image.height)
+                full.recycle()
+                cropped
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try {
+                image.close()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
     fun captureSingleFrameAsync(
         beforeCaptureHideNotch: () -> Unit,
         afterCaptureShowNotch: () -> Unit,
@@ -199,19 +361,31 @@ object NotchScreenShareManager {
             callback(CaptureResult.NotSharing)
             return
         }
-        if (currentFocentiaRoute.equals("diary", ignoreCase = true)) {
+        if (_currentFocentiaRoute.equals("diary", ignoreCase = true)) {
+            clearCachedBitmap()
             callback(CaptureResult.DiaryBlocked)
             return
         }
 
-        // Flush any stale buffered frame before hiding UI
+        // Preserve any already-buffered valid frame in cache before hiding UI
         try {
-            imageReader?.acquireLatestImage()?.close()
+            val preImage = imageReader?.acquireLatestImage()
+            if (preImage != null) {
+                val preBmp = bitmapFromImage(preImage)
+                if (preBmp != null) {
+                    if (!isMostlySolidBlack(preBmp)) {
+                        cacheValidBitmap(preBmp)
+                    }
+                    preBmp.recycle()
+                }
+            }
         } catch (_: Throwable) {
         }
 
+        captureInProgress = true
         beforeCaptureHideNotch()
-        // E2: Wait two frames after hiding pill, pencil, and panel, then take a NEW frame.
+        // E2: Wait two frames after hiding pill, pencil, and panel, then take a NEW frame,
+        // falling back cleanly to lastValidBitmap when static screens emit no new frame.
         waitTwoFrames {
             val reader = imageReader
             val image = try {
@@ -219,68 +393,83 @@ object NotchScreenShareManager {
             } catch (_: Throwable) {
                 null
             }
+            captureInProgress = false
             afterCaptureShowNotch()
 
-            if (image == null) {
-                callback(CaptureResult.Failed)
+            if (_currentFocentiaRoute.equals("diary", ignoreCase = true)) {
+                try { image?.close() } catch (_: Throwable) {}
+                clearCachedBitmap()
+                callback(CaptureResult.DiaryBlocked)
                 return@waitTwoFrames
             }
 
-            val bmp = try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val pixelStride = plane.pixelStride
-                val rowStride = plane.rowStride
-                val rowPadding = rowStride - pixelStride * image.width
-                val bitmapWidth = image.width + (rowPadding / pixelStride)
-                val full = Bitmap.createBitmap(
-                    bitmapWidth,
-                    image.height,
-                    Bitmap.Config.ARGB_8888,
-                )
-                full.copyPixelsFromBuffer(buffer)
-                val cropped = Bitmap.createBitmap(full, 0, 0, image.width, image.height)
-                if (full !== cropped) full.recycle()
-                cropped
-            } catch (_: Throwable) {
-                null
-            } finally {
-                try {
-                    image.close()
-                } catch (_: Throwable) {
+            val freshBmp = if (image != null) bitmapFromImage(image) else null
+            if (freshBmp != null) {
+                if (isMostlySolidBlack(freshBmp)) {
+                    freshBmp.recycle()
+                    clearCachedBitmap()
+                    callback(CaptureResult.BlackDrmScreen)
+                    return@waitTwoFrames
                 }
+                cacheValidBitmap(freshBmp)
+                callback(CaptureResult.Ok(freshBmp))
+                return@waitTwoFrames
             }
 
-            if (bmp == null) {
-                callback(CaptureResult.Failed)
+            val cachedCopy = getCachedBitmapCopy()
+            if (cachedCopy != null) {
+                if (isMostlySolidBlack(cachedCopy)) {
+                    cachedCopy.recycle()
+                    clearCachedBitmap()
+                    callback(CaptureResult.BlackDrmScreen)
+                } else {
+                    callback(CaptureResult.Ok(cachedCopy))
+                }
                 return@waitTwoFrames
             }
-            if (isMostlySolidBlack(bmp)) {
-                bmp.recycle()
-                callback(CaptureResult.BlackDrmScreen)
-                return@waitTwoFrames
-            }
-            callback(CaptureResult.Ok(bmp))
+
+            callback(CaptureResult.Failed)
         }
     }
 
     /** E2: Only the copy sent to the AI may be downscaled (longest side 1600px, same aspect). */
-    fun encodeBitmapToBase64Jpeg(bmp: Bitmap): String {
-        val maxSide = 1600
-        val longest = maxOf(bmp.width, bmp.height)
-        val scale = if (longest > maxSide) maxSide.toFloat() / longest.toFloat() else 1f
-        val target = if (scale < 1f) {
-            Bitmap.createScaledBitmap(
-                bmp,
-                (bmp.width * scale).toInt().coerceAtLeast(1),
-                (bmp.height * scale).toInt().coerceAtLeast(1),
-                true,
-            )
-        } else bmp
+    fun encodeBitmapToBase64Jpeg(
+        bmp: Bitmap,
+        maxSide: Int = 1600,
+        quality: Int = 84,
+    ): String {
+        val (targetW, targetH) = computeScaledDimensions(bmp.width, bmp.height, maxSide)
+        val target = if (targetW != bmp.width || targetH != bmp.height) {
+            Bitmap.createScaledBitmap(bmp, targetW, targetH, true)
+        } else {
+            bmp
+        }
         val baos = ByteArrayOutputStream()
-        target.compress(Bitmap.CompressFormat.JPEG, 85, baos)
+        target.compress(Bitmap.CompressFormat.JPEG, quality.coerceIn(1, 100), baos)
         if (target !== bmp) target.recycle()
         return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+    }
+
+    fun computeScaledDimensions(width: Int, height: Int, maxSide: Int = 1600): Pair<Int, Int> {
+        val safeW = width.coerceAtLeast(1)
+        val safeH = height.coerceAtLeast(1)
+        val longest = maxOf(safeW, safeH)
+        if (longest <= maxSide || maxSide <= 0) return safeW to safeH
+        val scale = maxSide.toFloat() / longest.toFloat()
+        return (safeW * scale).roundToInt().coerceAtLeast(1) to (safeH * scale).roundToInt().coerceAtLeast(1)
+    }
+
+    fun resolveStaticFallbackDecision(
+        route: String,
+        hasFreshFrame: Boolean,
+        hasCachedFrame: Boolean,
+    ): StaticFallbackDecision {
+        if (route.equals("diary", ignoreCase = true)) {
+            return StaticFallbackDecision.BLOCK_DIARY
+        }
+        if (hasFreshFrame) return StaticFallbackDecision.USE_FRESH_FRAME
+        if (hasCachedFrame) return StaticFallbackDecision.USE_CACHED_FRAME
+        return StaticFallbackDecision.FAIL_NO_FRAME
     }
 
     private fun isMostlySolidBlack(bmp: Bitmap): Boolean {

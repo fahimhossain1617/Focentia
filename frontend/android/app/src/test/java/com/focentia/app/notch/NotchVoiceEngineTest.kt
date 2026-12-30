@@ -42,7 +42,7 @@ class NotchVoiceEngineTest {
             ((wav[42].toInt() and 0xFF) shl 16) or
             ((wav[43].toInt() and 0xFF) shl 24)
         assertEquals(3200, dataSize)
-        assertTrue(NotchVoiceEngine.SILENCE_AUTO_STOP_MS == 1500L)
+        assertTrue(NotchVoiceEngine.SILENCE_AUTO_STOP_MS == 850L)
         assertTrue(NotchVoiceEngine.MAX_DURATION_MS == 120_000L)
         assertTrue(NotchVoiceEngine.NO_AUDIO_WATCHDOG_MS == 3000L)
     }

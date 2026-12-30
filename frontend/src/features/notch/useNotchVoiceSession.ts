@@ -34,7 +34,7 @@ export interface VoiceDiagnosticEntry {
 }
 
 const VOICE_RMS_THRESHOLD = 0.009;
-const CHUNK_PAUSE_FLUSH_MS = 700;
+const CHUNK_PAUSE_FLUSH_MS = 450;
 const MIN_AUDIO_BYTES = 400;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 const AUDIO_BITRATE_BPS = 28_000;
@@ -297,11 +297,17 @@ export function useNotchVoiceSession({
           return Promise.resolve();
         }
         return new Promise<void>((resolve) => {
-          const timeout = setTimeout(resolve, 15_000);
-          ctrl.pendingUploadResolvers.push(() => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
             clearTimeout(timeout);
+            const idx = ctrl.pendingUploadResolvers.indexOf(finish);
+            if (idx >= 0) ctrl.pendingUploadResolvers.splice(idx, 1);
             resolve();
-          });
+          };
+          const timeout = setTimeout(finish, 15_000);
+          ctrl.pendingUploadResolvers.push(finish);
         });
       },
 

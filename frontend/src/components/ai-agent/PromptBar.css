@@ -117,8 +117,8 @@
   border-radius: var(--pb-radius);
   border: 1px solid var(--pb-border);
   background: var(--pb-bg);
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
   --tw-ring-shadow: 0 0 #0000 !important;
   --tw-ring-offset-shadow: 0 0 #0000 !important;
@@ -375,8 +375,8 @@
   border-radius: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
   --tw-ring-shadow: 0 0 #0000 !important;
   --tw-ring-offset-shadow: 0 0 #0000 !important;
@@ -407,8 +407,8 @@
   color: var(--pb-muted);
   padding: 0;
   margin: 0;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
 }
 
 .prompt-bar__listening-timer {
@@ -467,8 +467,8 @@
   box-shadow: none;
   cursor: pointer;
   outline: none;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition:
@@ -529,8 +529,8 @@
   white-space: nowrap;
   cursor: pointer;
   outline: none;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition:
@@ -574,8 +574,8 @@
   box-shadow: none;
   cursor: pointer;
   outline: none;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition:
@@ -873,8 +873,8 @@
 
 .prompt-bar__effort-title[data-max] {
   background-size: 200% 100%;
-  background-clip: text;
   -webkit-background-clip: text;
+  background-clip: text;
   color: transparent;
   animation: prompt-bar-tide 3.4s ease-in-out infinite alternate;
 }
@@ -889,8 +889,8 @@
   padding: 0;
   border-radius: 999px;
   touch-action: none;
-  user-select: none;
   -webkit-user-select: none;
+  user-select: none;
   cursor: pointer;
   outline: none;
 }

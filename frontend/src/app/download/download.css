@@ -51,8 +51,8 @@
 .dl-nav[data-scrolled="true"] {
   background-color: rgba(10, 14, 26, 0.78);
   border-bottom-color: var(--border);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 html.light .dl-nav[data-scrolled="true"],
@@ -158,6 +158,7 @@ html.light .dl-nav[data-scrolled="true"],
 .dl-lang-sep {
   font-size: 12px;
   color: var(--border);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -547,6 +548,7 @@ html.light .dl-nav[data-scrolled="true"],
   line-height: 1.6;
   color: var(--text);
   word-break: break-all;
+  -webkit-user-select: all;
   user-select: all;
 }
 

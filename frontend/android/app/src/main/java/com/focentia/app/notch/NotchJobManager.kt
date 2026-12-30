@@ -121,6 +121,8 @@ object NotchJobManager {
                             updatedAt = nowMs,
                             error = "",
                             assistantText = "",
+                            imageBase64 = imageBase64 ?: existing.imageBase64,
+                            imageMime = if (imageBase64 != null) imageMime else existing.imageMime,
                         )
                         jobsByClientId[safeClientId] = retried
                         activeJobId = retried.jobId
@@ -390,11 +392,11 @@ object NotchJobManager {
             NotchGloryAiPanelBuilder.clearVolatileCaches()
         } catch (_: Throwable) {
         }
+        try {
+            NotchScreenShareManager.stopProjection(context?.applicationContext)
+        } catch (_: Throwable) {
+        }
         if (context != null) {
-            try {
-                NotchScreenShareManager.stopProjection(context.applicationContext)
-            } catch (_: Throwable) {
-            }
             try {
                 NotchService.instance?.stopVoiceForOwnerSwitch()
                 NotchService.setJobActive(context.applicationContext, false, "")

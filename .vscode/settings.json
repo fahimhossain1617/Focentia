@@ -1,7 +1,25 @@
 {
   "css.lint.unknownAtRules": "ignore",
+  "css.lint.importStatement": "ignore",
+  "css.customData": [
+    "./.vscode/tailwind-v4.css-data.json"
+  ],
+  "tailwindCSS.includeLanguages": {
+    "css": "css",
+    "postcss": "css"
+  },
   "github-actions.validation.enabled": false,
   "java.configuration.updateBuildConfiguration": "automatic",
+  "java.import.gradle.java.home": "C:/Users/fahim/AppData/Local/Android/jdk-21",
+  "java.gradle.buildServer.enabled": "off",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "C:/Users/fahim/AppData/Local/Android/jdk-21",
+      "default": true
+    }
+  ],
+  "gradle.nestedProjects": true,
   "python.testing.unittestArgs": [
     "-v",
     "-s",

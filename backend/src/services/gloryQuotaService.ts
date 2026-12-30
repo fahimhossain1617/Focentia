@@ -12,6 +12,10 @@ const DEFAULT_USER_PDF_MAX_PAGES = 0;
 const DHAKA_TZ = 'Asia/Dhaka';
 const RATE_LIMIT_MAX_PER_MIN = 15;
 const RATE_LIMIT_WINDOW_MS = 60_000;
+const TOKEN_CACHE_TTL_MS = 45_000;
+const TOKEN_CACHE_MAX_ENTRIES = 500;
+const UNLIMITED_QUOTA_CACHE_TTL_MS = 30_000;
+const UNLIMITED_QUOTA_CACHE_MAX_ENTRIES = 500;
 
 export interface GlorySubject {
   subjectKey: string;
@@ -22,7 +26,36 @@ export interface GlorySubject {
 }
 
 const memoryQuotaFallback = new Map<string, number>();
+const tokenVerifyCache = new Map<string, { userId: string; expiresAt: number }>();
+const unlimitedQuotaCache = new Map<string, { used: number; expiresAt: number }>();
 let supabaseServerClient: SupabaseClient | null = null;
+
+function setBoundedLru<V>(map: Map<string, V>, key: string, value: V, maxEntries: number): void {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) {
+      map.delete(oldestKey);
+    }
+  }
+  map.set(key, value);
+}
+
+function extractJwtExpMs(token: string): number | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const decoded = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const payload = JSON.parse(decoded) as { exp?: unknown };
+    if (typeof payload?.exp === 'number' && Number.isFinite(payload.exp)) {
+      return payload.exp * 1000;
+    }
+  } catch {
+    // Malformed JWT payload; Supabase verification handles validity
+  }
+  return null;
+}
 
 function getSupabaseServerClient(): SupabaseClient | null {
   if (supabaseServerClient) return supabaseServerClient;
@@ -97,20 +130,52 @@ export async function resolveGlorySubject(params: {
 }): Promise<GlorySubject> {
   const token = (params.authHeader || '').replace(/^Bearer\s+/i, '').trim();
   if (token) {
-    const client = getSupabaseServerClient();
-    if (client) {
-      try {
-        const { data, error } = await client.auth.getUser(token);
-        if (!error && data?.user?.id) {
+    const now = Date.now();
+    const expMs = extractJwtExpMs(token);
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+    if (expMs !== null && expMs <= now) {
+      tokenVerifyCache.delete(tokenHash);
+    } else {
+      const cached = tokenVerifyCache.get(tokenHash);
+      if (cached) {
+        if (cached.expiresAt > now) {
+          setBoundedLru(tokenVerifyCache, tokenHash, cached, TOKEN_CACHE_MAX_ENTRIES);
           return {
-            subjectKey: `user:${data.user.id}`,
+            subjectKey: `user:${cached.userId}`,
             subjectType: 'user',
             limit: getUserDailyLimit(),
             isGuest: false,
           };
         }
-      } catch {
-        // Fall through to guest identity
+        tokenVerifyCache.delete(tokenHash);
+      }
+
+      const client = getSupabaseServerClient();
+      if (client) {
+        try {
+          const { data, error } = await client.auth.getUser(token);
+          if (!error && data?.user?.id) {
+            const ttlExpiry = now + TOKEN_CACHE_TTL_MS;
+            const expiresAt = expMs !== null ? Math.min(ttlExpiry, expMs) : ttlExpiry;
+            if (expiresAt > now) {
+              setBoundedLru(
+                tokenVerifyCache,
+                tokenHash,
+                { userId: data.user.id, expiresAt },
+                TOKEN_CACHE_MAX_ENTRIES
+              );
+            }
+            return {
+              subjectKey: `user:${data.user.id}`,
+              subjectType: 'user',
+              limit: getUserDailyLimit(),
+              isGuest: false,
+            };
+          }
+        } catch {
+          // Fall through to guest identity
+        }
       }
     }
   }
@@ -138,6 +203,29 @@ export async function getGloryQuotaStatus(subject: GlorySubject): Promise<GloryQ
   const quotaDate = getDhakaQuotaDate();
   const resetAtIso = getNextDhakaResetIso();
   const ipLimit = getGuestIpDailyLimit();
+  const isUnlimited = subject.limit === 0;
+  const unlimitedCacheKey = `${subject.subjectKey}:${quotaDate}`;
+
+  if (!subject.isGuest && isUnlimited) {
+    const now = Date.now();
+    const cachedQuota = unlimitedQuotaCache.get(unlimitedCacheKey);
+    if (cachedQuota && cachedQuota.expiresAt > now) {
+      setBoundedLru(unlimitedQuotaCache, unlimitedCacheKey, cachedQuota, UNLIMITED_QUOTA_CACHE_MAX_ENTRIES);
+      return {
+        limit: subject.limit,
+        used: cachedQuota.used,
+        remaining: Number.MAX_SAFE_INTEGER,
+        limitLeftPercent: 100,
+        isExhausted: false,
+        isUnlimited: true,
+        quotaDate,
+        resetAtIso,
+        isGuest: false,
+      };
+    }
+    if (cachedQuota) unlimitedQuotaCache.delete(unlimitedCacheKey);
+  }
+
   let deviceUsed = 0;
   let ipUsed = 0;
 
@@ -157,6 +245,14 @@ export async function getGloryQuotaStatus(subject: GlorySubject): Promise<GloryQ
     }
     memoryQuotaFallback.set(`${subject.subjectKey}:${quotaDate}`, deviceUsed);
     if (subject.ipSubjectKey) memoryQuotaFallback.set(`${subject.ipSubjectKey}:${quotaDate}`, ipUsed);
+    if (!subject.isGuest && isUnlimited) {
+      setBoundedLru(
+        unlimitedQuotaCache,
+        unlimitedCacheKey,
+        { used: deviceUsed, expiresAt: Date.now() + UNLIMITED_QUOTA_CACHE_TTL_MS },
+        UNLIMITED_QUOTA_CACHE_MAX_ENTRIES
+      );
+    }
   } catch (err: any) {
     console.warn('[gloryQuota] Read fallback to memory:', err?.message || err);
     deviceUsed = memoryQuotaFallback.get(`${subject.subjectKey}:${quotaDate}`) || 0;
@@ -165,7 +261,6 @@ export async function getGloryQuotaStatus(subject: GlorySubject): Promise<GloryQ
     }
   }
 
-  const isUnlimited = subject.limit === 0;
   const deviceRemaining = isUnlimited ? Number.MAX_SAFE_INTEGER : Math.max(0, subject.limit - deviceUsed);
   const ipExceeded = Boolean(subject.isGuest && subject.ipSubjectKey && ipLimit > 0 && ipUsed >= ipLimit);
   const isExhausted = (!isUnlimited && deviceRemaining <= 0) || ipExceeded;
@@ -201,21 +296,33 @@ export async function recordGloryTokenUsage(
 
   let deviceUsed = 0;
   try {
-    for (const k of keys) {
-      const res = await pool.query(
-        `INSERT INTO public.glory_daily_quota (subject_key, subject_type, quota_date, tokens_used, request_count, updated_at)
-         VALUES ($1, $2, $3::date, $4, 1, NOW())
-         ON CONFLICT (subject_key, quota_date)
-         DO UPDATE SET
-           tokens_used = public.glory_daily_quota.tokens_used + EXCLUDED.tokens_used,
-           request_count = public.glory_daily_quota.request_count + 1,
-           updated_at = NOW()
-         RETURNING tokens_used`,
-        [k, subject.subjectType, quotaDate, delta]
-      );
-      const rowUsed = Number(res.rows[0]?.tokens_used) || delta;
+    const results = await Promise.all(
+      keys.map(async (k) => {
+        const res = await pool.query(
+          `INSERT INTO public.glory_daily_quota (subject_key, subject_type, quota_date, tokens_used, request_count, updated_at)
+           VALUES ($1, $2, $3::date, $4, 1, NOW())
+           ON CONFLICT (subject_key, quota_date)
+           DO UPDATE SET
+             tokens_used = public.glory_daily_quota.tokens_used + EXCLUDED.tokens_used,
+             request_count = public.glory_daily_quota.request_count + 1,
+             updated_at = NOW()
+           RETURNING tokens_used`,
+          [k, subject.subjectType, quotaDate, delta]
+        );
+        return { k, rowUsed: Number(res.rows[0]?.tokens_used) || delta };
+      })
+    );
+    for (const { k, rowUsed } of results) {
       memoryQuotaFallback.set(`${k}:${quotaDate}`, rowUsed);
       if (k === subject.subjectKey) deviceUsed = rowUsed;
+    }
+    if (!subject.isGuest && subject.limit === 0) {
+      setBoundedLru(
+        unlimitedQuotaCache,
+        `${subject.subjectKey}:${quotaDate}`,
+        { used: deviceUsed, expiresAt: Date.now() + UNLIMITED_QUOTA_CACHE_TTL_MS },
+        UNLIMITED_QUOTA_CACHE_MAX_ENTRIES
+      );
     }
     return { used: deviceUsed, limitLeftPercent: computeLimitLeftPercent(subject.limit, deviceUsed) };
   } catch (err: any) {
@@ -225,6 +332,14 @@ export async function recordGloryTokenUsage(
       const nextUsed = (memoryQuotaFallback.get(memKey) || 0) + delta;
       memoryQuotaFallback.set(memKey, nextUsed);
       if (k === subject.subjectKey) deviceUsed = nextUsed;
+    }
+    if (!subject.isGuest && subject.limit === 0) {
+      setBoundedLru(
+        unlimitedQuotaCache,
+        `${subject.subjectKey}:${quotaDate}`,
+        { used: deviceUsed, expiresAt: Date.now() + UNLIMITED_QUOTA_CACHE_TTL_MS },
+        UNLIMITED_QUOTA_CACHE_MAX_ENTRIES
+      );
     }
     return { used: deviceUsed, limitLeftPercent: computeLimitLeftPercent(subject.limit, deviceUsed) };
   }

@@ -63,15 +63,15 @@ object NotchTheme {
         val supportsBlur = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
 
         return if (isDark) {
-            // Section G3 Dark: fill rgba(17,24,39,.82) #D1111827 (fallback 0.96 #F5111827),
+            // Section G3 Dark: uniform fill rgba(17,24,39,.92) #EB111827 (fallback 0.96 #F5111827),
             // border rgba(138,174,224,.25) #408AAEE0, text #F5F7FA, muted #B4C0D3, primary #3A67B0
             NotchPalette(
                 isDark = true,
                 accent = accent,
                 accentSoftBg = Color.argb(48, r, g, b),
                 accentGlow = Color.argb(40, r, g, b),
-                pillSurface = Color.parseColor(if (supportsBlur) "#D1111827" else "#F5111827"),
-                panelSurface = Color.parseColor(if (supportsBlur) "#D1111827" else "#F5111827"),
+                pillSurface = Color.parseColor(if (supportsBlur) "#EB111827" else "#F5111827"),
+                panelSurface = Color.parseColor(if (supportsBlur) "#EB111827" else "#F5111827"),
                 popupSurface = Color.parseColor("#F5111827"),
                 softTint = Color.argb(255, 27, 42, 68),
                 softTintStrong = Color.argb(255, 30, 42, 63),
@@ -85,16 +85,16 @@ object NotchTheme {
                 warning = Color.parseColor("#F59E0B"),
             )
         } else {
-            // Section G3 Light: fill rgba(255,255,255,.88) #E0FFFFFF (fallback 0.96 #F5FFFFFF),
+            // Section G3 Light: crisp white #F7FFFFFF (fallback #FCFFFFFF),
             // border #B9C9E0, text #111827, muted #3F4F68, primary #223A5E
             NotchPalette(
                 isDark = false,
                 accent = accent,
                 accentSoftBg = Color.argb(48, r, g, b),
                 accentGlow = Color.argb(36, r, g, b),
-                pillSurface = Color.parseColor(if (supportsBlur) "#E0FFFFFF" else "#F5FFFFFF"),
-                panelSurface = Color.parseColor(if (supportsBlur) "#E0FFFFFF" else "#F5FFFFFF"),
-                popupSurface = Color.parseColor("#F5FFFFFF"),
+                pillSurface = Color.parseColor(if (supportsBlur) "#F7FFFFFF" else "#FCFFFFFF"),
+                panelSurface = Color.parseColor(if (supportsBlur) "#F7FFFFFF" else "#FCFFFFFF"),
+                popupSurface = Color.parseColor("#FCFFFFFF"),
                 softTint = Color.argb(255, 229, 237, 248),
                 softTintStrong = Color.argb(255, 210, 224, 242),
                 borderStroke = Color.parseColor("#B9C9E0"),

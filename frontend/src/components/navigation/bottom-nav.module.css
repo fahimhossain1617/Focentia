@@ -63,8 +63,8 @@
   background: var(--nav-surface);
   border: 1px solid var(--nav-border);
   box-shadow: var(--nav-shadow);
-  backdrop-filter: blur(16px) saturate(135%);
   -webkit-backdrop-filter: blur(16px) saturate(135%);
+  backdrop-filter: blur(16px) saturate(135%);
   transition: opacity 160ms ease, transform 180ms ease, filter 160ms ease;
 }
 
@@ -92,6 +92,7 @@
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -160,8 +161,8 @@
   background: var(--nav-surface);
   border: 1px solid var(--nav-border);
   box-shadow: var(--nav-panel-shadow);
-  backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
   transform-origin: bottom center;
   max-height: min(62dvh, 360px);
   overflow-y: auto;
@@ -194,6 +195,7 @@
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
   min-width: 0;
 }
@@ -272,6 +274,7 @@
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
   user-select: none;
   flex-shrink: 0;
   z-index: 52;
@@ -280,8 +283,8 @@
 
 :global(html.dark) .plusButton,
 :global(html[data-theme="dark"]) .plusButton {
-  backdrop-filter: blur(16px) saturate(135%);
   -webkit-backdrop-filter: blur(16px) saturate(135%);
+  backdrop-filter: blur(16px) saturate(135%);
 }
 
 .plusButtonOpen {

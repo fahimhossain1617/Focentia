@@ -27,8 +27,20 @@ object NotchAiHttpClient {
 
     private const val TAG = "FocentiaJob"
     private const val VOICE_TAG = "FocentiaVoice"
-    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 60_000 // A5: 60s without an event -> timeout error
+    private const val STREAM_SNAPSHOT_THROTTLE_MS = 250L
+    private const val MAX_NOTCH_HISTORY_TURNS = 4
+    private const val MAX_HISTORY_CHARS = 800
+    private val ALLOWED_IMAGE_MIMES = setOf("image/jpeg", "image/png", "image/webp")
+
+    init {
+        try {
+            System.setProperty("http.keepAlive", "true")
+            System.setProperty("http.maxConnections", "8")
+        } catch (_: Throwable) {
+        }
+    }
 
     sealed class TranscribeOutcome {
         data class Ok(val text: String, val httpCode: Int, val latencyMs: Long) : TranscribeOutcome()
@@ -122,8 +134,11 @@ object NotchAiHttpClient {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 doOutput = true
+                useCaches = false
+                setChunkedStreamingMode(0)
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("Accept", "text/event-stream")
+                setRequestProperty("Connection", "keep-alive")
                 setRequestProperty("x-app-lang", if (isBn) "bn" else "en")
                 if (auth.guestId.isNotBlank()) {
                     setRequestProperty("x-guest-id", auth.guestId)
@@ -138,12 +153,27 @@ object NotchAiHttpClient {
             val tz = TimeZone.getDefault().id ?: "Asia/Dhaka"
 
             val historyArr = JSONArray()
-            for (m in historySource.takeLast(6)) {
+            for (m in historySource.takeLast(MAX_NOTCH_HISTORY_TURNS)) {
                 historyArr.put(JSONObject().apply {
                     put("id", m.id)
                     put("role", m.role)
-                    put("content", m.content)
+                    put("content", m.content.take(MAX_HISTORY_CHARS))
                 })
+            }
+
+            val rawB64 = job.imageBase64?.trim().orEmpty()
+            val cleanB64 = if (rawB64.startsWith("data:") && rawB64.contains(",")) {
+                rawB64.substringAfter(",").trim()
+            } else {
+                rawB64
+            }
+            val normalizedMime = job.imageMime.trim().lowercase(Locale.US)
+            val safeMime = if (normalizedMime in ALLOWED_IMAGE_MIMES) normalizedMime else "image/jpeg"
+
+            if (cleanB64.isNotEmpty()) {
+                Log.i(TAG, "jobId=${job.jobId} source=${job.source} hasImage=true imageBytes=${cleanB64.length} mime=$safeMime")
+            } else if (job.source == "screenshare" || job.source == "pencil") {
+                Log.w(TAG, "jobId=${job.jobId} source=${job.source} hasImage=false")
             }
 
             val bodyJson = JSONObject().apply {
@@ -155,13 +185,13 @@ object NotchAiHttpClient {
                 put("mode", "default")
                 put("notchMode", true)
                 put("round", 1)
-                if (!job.imageBase64.isNullOrBlank()) {
+                if (cleanB64.isNotEmpty()) {
                     put("attachments", JSONArray().apply {
                         put(JSONObject().apply {
                             put("kind", "image")
-                            put("mimeType", job.imageMime)
+                            put("mimeType", safeMime)
                             put("name", "screen_note.jpg")
-                            put("inlineBase64", job.imageBase64)
+                            put("inlineBase64", cleanB64)
                         })
                     })
                 }
@@ -188,8 +218,10 @@ object NotchAiHttpClient {
             val streamBuf = StringBuilder()
             val pendingActions = JSONArray()
             var receivedDone = false
+            var lastNotifLabel = initialLabel
+            var lastSnapshotSyncMs = 0L
 
-            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { reader ->
+            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8), 512).use { reader ->
                 var line: String?
                 while (reader.readLine().also { line = it } != null) {
                     if (cancelled || Thread.currentThread().isInterrupted || !NotchJobManager.isCurrentOwner(job.userId, appCtx)) {
@@ -220,7 +252,10 @@ object NotchAiHttpClient {
                                     else -> if (isBn) "ভাবছি" else "Thinking"
                                 }
                                 NotchJobManager.transition(job.jobId, nextState, label = label, toolName = toolName)
-                                NotchService.updateJobNotificationLabel(appCtx, label)
+                                if (label != lastNotifLabel) {
+                                    lastNotifLabel = label
+                                    NotchService.updateJobNotificationLabel(appCtx, label)
+                                }
                                 if (NotchJobManager.isCurrentOwner(job.userId, appCtx)) {
                                     val cur = store.loadAiSnapshot()
                                     store.saveAiSnapshot(
@@ -249,7 +284,10 @@ object NotchAiHttpClient {
                                     else -> if (isBn) "কাজ করছি" else "Working"
                                 }
                                 NotchJobManager.transition(job.jobId, NotchJobState.TOOL, label = label, toolName = toolName)
-                                NotchService.updateJobNotificationLabel(appCtx, label)
+                                if (label != lastNotifLabel) {
+                                    lastNotifLabel = label
+                                    NotchService.updateJobNotificationLabel(appCtx, label)
+                                }
                             }
                             "restart" -> {
                                 streamBuf.setLength(0)
@@ -258,7 +296,7 @@ object NotchAiHttpClient {
                                 val delta = ev.optString("delta", "")
                                 if (delta.isNotEmpty()) {
                                     streamBuf.append(delta)
-                                    val clean = stripTitleTag(streamBuf.toString())
+                                    val clean = stripTitleTag(streamBuf.toString(), isStreaming = true)
                                     val label = if (isBn) "উত্তর লিখছি" else "Responding"
                                     NotchJobManager.transition(
                                         job.jobId,
@@ -267,8 +305,13 @@ object NotchAiHttpClient {
                                         delta = delta,
                                         fullAssistantText = clean,
                                     )
-                                    NotchService.updateJobNotificationLabel(appCtx, label)
-                                    if (NotchJobManager.isCurrentOwner(job.userId, appCtx)) {
+                                    if (label != lastNotifLabel) {
+                                        lastNotifLabel = label
+                                        NotchService.updateJobNotificationLabel(appCtx, label)
+                                    }
+                                    val nowMs = System.currentTimeMillis()
+                                    if (nowMs - lastSnapshotSyncMs >= STREAM_SNAPSHOT_THROTTLE_MS && NotchJobManager.isCurrentOwner(job.userId, appCtx)) {
+                                        lastSnapshotSyncMs = nowMs
                                         val cur = store.loadAiSnapshot()
                                         store.saveAiSnapshot(
                                             cur.copy(
@@ -291,7 +334,7 @@ object NotchAiHttpClient {
                             }
                             "done" -> {
                                 receivedDone = true
-                                val finalText = stripTitleTag(streamBuf.toString()).ifBlank {
+                                val finalText = stripTitleTag(streamBuf.toString(), isStreaming = false).ifBlank {
                                     formatEmptyTurnSummary(pendingActions, isBn)
                                 }
                                 completeJob(appCtx, store, job, finalText, pendingActions.toString(), isBn, onComplete)
@@ -304,7 +347,7 @@ object NotchAiHttpClient {
             }
 
             if (!receivedDone && streamBuf.isNotEmpty() && !cancelled && NotchJobManager.isCurrentOwner(job.userId, appCtx)) {
-                completeJob(appCtx, store, job, stripTitleTag(streamBuf.toString()), pendingActions.toString(), isBn, onComplete)
+                completeJob(appCtx, store, job, stripTitleTag(streamBuf.toString(), isStreaming = false), pendingActions.toString(), isBn, onComplete)
             } else if (!receivedDone && !cancelled) {
                 failJob(
                     appCtx,
@@ -435,6 +478,7 @@ object NotchAiHttpClient {
         audioBytes: ByteArray,
         fileName: String = "voice.wav",
         mimeType: String = "audio/wav",
+        durationSec: Double? = null,
     ): TranscribeOutcome {
         val cfg = store.loadConfig()
         val auth = store.loadAiAuthContext()
@@ -444,29 +488,35 @@ object NotchAiHttpClient {
         val startedMs = System.currentTimeMillis()
         var conn: HttpURLConnection? = null
         return try {
+            val baos = ByteArrayOutputStream(audioBytes.size + 512)
+            fun writePart(name: String, valStr: String) {
+                baos.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$valStr\r\n".toByteArray(Charsets.UTF_8))
+            }
+            writePart("lang", "auto")
+            val safeDuration = if (durationSec != null && durationSec >= 0.0) durationSec else 0.0
+            writePart("durationSec", String.format(Locale.US, "%.2f", safeDuration))
+            baos.write(("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\nContent-Type: $mimeType\r\n\r\n").toByteArray(Charsets.UTF_8))
+            baos.write(audioBytes)
+            baos.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
+            val multipartBytes = baos.toByteArray()
+
             val url = URL("$baseUrl/api/glory/transcribe")
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15_000
+                connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = 30_000
                 doOutput = true
+                useCaches = false
+                setFixedLengthStreamingMode(multipartBytes.size)
                 setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+                setRequestProperty("Connection", "keep-alive")
                 setRequestProperty("x-app-lang", if (isBn) "bn" else "en")
                 if (auth.guestId.isNotBlank()) setRequestProperty("x-guest-id", auth.guestId)
                 if (auth.authToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${auth.authToken}")
             }
 
-            val baos = ByteArrayOutputStream()
-            fun writePart(name: String, valStr: String) {
-                baos.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$valStr\r\n".toByteArray(Charsets.UTF_8))
-            }
-            writePart("lang", "auto")
-            baos.write(("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$fileName\"\r\nContent-Type: $mimeType\r\n\r\n").toByteArray(Charsets.UTF_8))
-            baos.write(audioBytes)
-            baos.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
-
             conn.outputStream.use { os ->
-                os.write(baos.toByteArray())
+                os.write(multipartBytes)
                 os.flush()
             }
             val code = conn.responseCode
@@ -544,7 +594,7 @@ object NotchAiHttpClient {
         }
     }
 
-    private fun stripTitleTag(raw: String): String {
-        return raw.replace(Regex("\\[TITLE:[^\\]]*\\]?"), "").trim()
+    private fun stripTitleTag(raw: String, isStreaming: Boolean = false): String {
+        return NotchOutputSanitizer.sanitize(raw, isStreaming = isStreaming)
     }
 }

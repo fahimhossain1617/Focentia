@@ -91,8 +91,8 @@
 .gorb {
   position: relative;
   border-radius: 9999px;
-  backdrop-filter: blur(20px) saturate(130%);
   -webkit-backdrop-filter: blur(20px) saturate(130%);
+  backdrop-filter: blur(20px) saturate(130%);
   background: var(--gbar-fill);
   border: 1px solid var(--gbar-border);
   box-shadow: none;
@@ -167,16 +167,16 @@
   border-color: #B9C9E0;
   color: #111827;
   box-shadow: 0 18px 44px rgba(17, 31, 58, 0.18);
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 .ff-notch-panel-dark {
   background: rgba(17, 24, 39, 0.82);
   border-color: rgba(138, 174, 224, 0.25);
   color: #F5F7FA;
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.40);
-  backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 @supports not (backdrop-filter: blur(24px)) {
   .ff-notch-panel-light {
@@ -1522,7 +1522,7 @@ html.light textarea::placeholder,
 .editor-block--bullet, .editor-block--numbered { min-height: 28px; margin: 2px 0; }
 .editor-block--bullet textarea, .editor-block--numbered textarea { min-height: 26px !important; font-size: 16px !important; font-weight: 400; line-height: 1.55; }
 .editor-block--todo { display: flex; align-items: flex-start; gap: 10px; min-height: 31px; margin: 3px 0; }.editor-block--todo textarea { min-height: 27px; padding-top: 1px !important; font-size: 16.5px !important; font-weight: 400; line-height: 1.6; }.todo-toggle { flex: 0 0 19px; width: 19px; height: 19px; margin-top: 4px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--on-secondary); font-size: 12px; cursor: pointer; }.todo-toggle.done { border-color: var(--secondary); background: var(--secondary); }.editor-block--todo textarea.is-complete { color: var(--text-muted); text-decoration: line-through; }
-.editor-block--code { margin: 16px 0; padding: 0; overflow: visible; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-muted); box-shadow: none !important; }.code-toolbar { display: flex; align-items: center; justify-content: space-between; height: 39px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--text-muted); font: 700 10px ui-monospace, monospace; letter-spacing: .11em; }.code-toolbar select { width: auto; padding: 4px 7px !important; border: 1px solid var(--border) !important; border-radius: 6px; background: var(--surface) !important; color: var(--text); font: 700 10px ui-monospace, monospace; outline: none; }.code-editor { position: relative; min-height: 156px; overflow-x: auto; }.code-editor pre, .code-editor textarea { width: max-content; min-width: 100%; min-height: 156px; margin: 0; padding: 15px 18px 15px 51px !important; border: 0 !important; background: transparent !important; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace !important; white-space: pre; tab-size: 2; }.code-editor pre { pointer-events: none; color: var(--text); }.code-editor textarea { position: absolute; inset: 0; color: transparent !important; caret-color: var(--text); overflow: hidden; outline: none !important; }.code-line-numbers { position: absolute; z-index: 1; top: 15px; left: 0; width: 39px; border-right: 1px solid var(--border); color: var(--text-muted); font: 13px/1.7 ui-monospace, monospace; text-align: right; user-select: none; }.code-line-numbers i { display: block; padding-right: 10px; font-style: normal; }.code-editor .token.comment { color: #6a9955; }.code-editor .token.keyword { color: #8AAEE0; }.code-editor .token.string { color: #ce9178; }.code-editor .token.function { color: #dcdcaa; }.code-editor .token.number { color: #b5cea8; }
+.editor-block--code { margin: 16px 0; padding: 0; overflow: visible; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-muted); box-shadow: none !important; }.code-toolbar { display: flex; align-items: center; justify-content: space-between; height: 39px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--text-muted); font: 700 10px ui-monospace, monospace; letter-spacing: .11em; }.code-toolbar select { width: auto; padding: 4px 7px !important; border: 1px solid var(--border) !important; border-radius: 6px; background: var(--surface) !important; color: var(--text); font: 700 10px ui-monospace, monospace; outline: none; }.code-editor { position: relative; min-height: 156px; overflow-x: auto; }.code-editor pre, .code-editor textarea { width: max-content; min-width: 100%; min-height: 156px; margin: 0; padding: 15px 18px 15px 51px !important; border: 0 !important; background: transparent !important; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace !important; white-space: pre; tab-size: 2; }.code-editor pre { pointer-events: none; color: var(--text); }.code-editor textarea { position: absolute; inset: 0; color: transparent !important; caret-color: var(--text); overflow: hidden; outline: none !important; }.code-line-numbers { position: absolute; z-index: 1; top: 15px; left: 0; width: 39px; border-right: 1px solid var(--border); color: var(--text-muted); font: 13px/1.7 ui-monospace, monospace; text-align: right; -webkit-user-select: none; user-select: none; }.code-line-numbers i { display: block; padding-right: 10px; font-style: normal; }.code-editor .token.comment { color: #6a9955; }.code-editor .token.keyword { color: #8AAEE0; }.code-editor .token.string { color: #ce9178; }.code-editor .token.function { color: #dcdcaa; }.code-editor .token.number { color: #b5cea8; }
 .editor-block--math { margin: 16px 0; overflow: visible; padding: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-muted); box-shadow: none !important; }.math-preview { min-height: 80px; padding: 22px 16px 14px; overflow-x: auto; color: var(--text); text-align: center; }
 .editor-block--sticky { margin: 16px 0; overflow: visible; padding: 0; border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 16px; background: rgba(245, 158, 11, 0.04); box-shadow: none !important; }
 .editor-block--image { padding: 16px 16px 18px !important; }
@@ -1603,8 +1603,8 @@ html.light textarea::placeholder,
   border-radius: 12px;
   border: 1px solid var(--border) !important;
   background: var(--surface) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25) !important;
   transform-origin: top left;
 }
@@ -1651,8 +1651,8 @@ html.light textarea::placeholder,
   border-radius: 14px;
   background: var(--surface) !important;
   box-shadow: 0 16px 40px -5px rgba(0, 0, 0, 0.35) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 .note-command-menu--top { top: auto !important; bottom: calc(100% + 4px) !important; }
 .note-command-menu--side-right { top: -6px !important; bottom: auto !important; left: calc(100% + 12px) !important; }
@@ -1696,8 +1696,8 @@ html.light textarea::placeholder,
 .code-editor .token.regex, .code-editor .token.important, .code-editor .token.variable { color: #d16969; }
 
 .note-editor-actions { position: relative; display: flex; align-items: center; gap: 10px; }.note-header-icon { display: grid; place-items: center; width: 31px; height: 31px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-muted); cursor: pointer; transition: .2s; }.note-header-icon:hover { border-color: var(--border); background: var(--surface-muted); color: var(--text); }.note-header-icon--danger:hover { color: var(--danger); background: var(--surface-muted); border-color: var(--danger); }
-.note-more-menu { position: absolute; z-index: 70; top: 44px; right: 0; width: 200px; padding: 6px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: none !important; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }.note-more-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.15s; }.note-more-menu > button:hover { background: var(--surface-muted); color: var(--text); box-shadow: none !important; }
-.note-delete-confirm { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(10,14,26,.54); backdrop-filter: blur(5px); }.note-delete-confirm > div { width: min(100%, 340px); padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: none !important; }.note-delete-confirm h2 { margin: 0 0 6px; color: var(--text); font-size: 18px; }.note-delete-confirm p { margin: 0; color: var(--text-muted); font-size: 13px; }.note-delete-confirm section { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }.note-delete-confirm button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }.note-delete-confirm .is-delete { border-color: var(--danger); background: var(--danger); color: var(--on-primary); }
+.note-more-menu { position: absolute; z-index: 70; top: 44px; right: 0; width: 200px; padding: 6px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: none !important; -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }.note-more-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text); text-align: left; font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.15s; }.note-more-menu > button:hover { background: var(--surface-muted); color: var(--text); box-shadow: none !important; }
+.note-delete-confirm { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(10,14,26,.54); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }.note-delete-confirm > div { width: min(100%, 340px); padding: 24px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: none !important; }.note-delete-confirm h2 { margin: 0 0 6px; color: var(--text); font-size: 18px; }.note-delete-confirm p { margin: 0; color: var(--text-muted); font-size: 13px; }.note-delete-confirm section { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }.note-delete-confirm button { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font-size: 13px; cursor: pointer; }.note-delete-confirm .is-delete { border-color: var(--danger); background: var(--danger); color: var(--on-primary); }
 /* ==================== Note Print & PDF Styles ==================== */
 @media print {
   @page {
@@ -1936,8 +1936,8 @@ html.light textarea::placeholder,
   border-radius: 16px;
   background: var(--surface) !important;
   box-shadow: none !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
   transform: translateY(0);
   animation: bct-in .2s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -2110,7 +2110,7 @@ html.light textarea::placeholder,
 
 .bct-custom-btn { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 11px; font-weight: 500; cursor: pointer; white-space: nowrap; background: transparent; border: none; padding: 0; outline: none; }
 .bct-custom-swatch { width: 24px; height: 24px; border: 2px solid var(--border); border-radius: 8px; box-sizing: border-box; }
-.custom-color-popover { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 9999; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 220px; box-shadow: none !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); animation: popover-fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+.custom-color-popover { position: absolute; bottom: calc(100% + 12px); left: 0; z-index: 9999; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 220px; box-shadow: none !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); animation: popover-fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes popover-fade-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .custom-color-popover .react-colorful { width: 100%; height: 180px; }
 .custom-color-popover .react-colorful__saturation { border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--border); }
@@ -2122,7 +2122,7 @@ html.light textarea::placeholder,
 .ccp-rgb-inputs { display: flex; gap: 6px; flex: 1; }
 .ccp-rgb-inputs label { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .ccp-rgb-inputs span { font-size: 10px; font-weight: 600; color: var(--text-muted); text-align: center; }
-.ccp-rgb-inputs input { width: 100%; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 11px; text-align: center; padding: 4px 0; outline: none; transition: border-color 0.2s, background 0.2s; appearance: textfield; -moz-appearance: textfield; }
+.ccp-rgb-inputs input { width: 100%; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 11px; text-align: center; padding: 4px 0; outline: none; transition: border-color 0.2s, background 0.2s; -moz-appearance: textfield; appearance: textfield; }
 .ccp-rgb-inputs input::-webkit-outer-spin-button, .ccp-rgb-inputs input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .ccp-rgb-inputs input:focus { background: rgba(0, 0, 0, 0.6); }
 
@@ -2515,8 +2515,8 @@ h1.compact-page-heading {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 .note-delete-confirm { background: rgba(10, 14, 26, 0.65) !important; }
 .note-delete-confirm .is-delete { background: var(--danger) !important; border-color: var(--danger) !important; }
@@ -4122,6 +4122,7 @@ html:not([data-ff-landing="true"]).light h6 {
 .light [class*="bg-slate-900/40"],
 .light [class*="bg-black/75"] {
   background-color: rgba(17, 24, 39, 0.40) !important;
+  -webkit-backdrop-filter: blur(4px) !important;
   backdrop-filter: blur(4px) !important;
 }
 
@@ -4340,9 +4341,9 @@ select.voice-lang-select {
   background: rgba(255, 255, 255, 0.06) !important;
   border: 1px solid var(--color-border-subtle) !important;
   color: var(--color-text-primary) !important;
-  appearance: none !important;
   -webkit-appearance: none !important;
   -moz-appearance: none !important;
+  appearance: none !important;
   cursor: pointer !important;
   box-shadow: none !important;
   outline: none !important;
@@ -4475,8 +4476,8 @@ textarea:focus, textarea:focus-visible, textarea:active,
 select:focus, select:focus-visible, select:active,
 [contenteditable]:focus, [contenteditable]:focus-visible, [contenteditable]:active {
   outline: none !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
 }
 
 /* Native option popups must participate in the active theme as well. */
@@ -4501,8 +4502,8 @@ html.light .block-action-vertical-menu {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   box-shadow: 0 12px 30px -5px rgba(0, 0, 0, 0.12) !important;
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 :root[data-theme="light"] .block-action-trigger,
@@ -4840,8 +4841,8 @@ html.dark:not([data-theme="light"]) textarea.composer-pill-textarea,
   border: none !important;
   border-width: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -4852,8 +4853,8 @@ html textarea.diary-lined-textarea,
   border: none !important;
   border-width: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -4868,8 +4869,8 @@ html textarea.my-mind-textarea:active {
   border: none !important;
   border-width: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -4880,8 +4881,8 @@ html textarea.diary-lined-textarea:active {
   border: none !important;
   border-width: 0 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -4898,8 +4899,8 @@ textarea.my-mind-textarea {
   border-radius: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
   line-height: 1.6 !important;
 }
@@ -4920,8 +4921,8 @@ textarea.my-mind-textarea:active {
   border-radius: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
 }
 
@@ -4958,8 +4959,8 @@ textarea.prompt-bar__input:active {
   border-style: none !important;
   border-color: transparent !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
   min-height: 0 !important;
   padding: 0 !important;
@@ -4986,8 +4987,8 @@ input[type="time"]:focus {
   outline-color: transparent !important;
   outline-style: none !important;
   outline-width: 0 !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   text-shadow: none !important;
   filter: none !important;
   --tw-ring-shadow: 0 0 #0000 !important;
@@ -5090,8 +5091,8 @@ html.dark input.ff-bare-input:focus,
   border: 0 !important;
   background: transparent !important;
   background-color: transparent !important;
-  box-shadow: none !important;
   -webkit-box-shadow: none !important;
+  box-shadow: none !important;
   outline: none !important;
   border-radius: 0 !important;
   min-height: 0 !important;

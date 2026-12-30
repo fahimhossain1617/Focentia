@@ -16,8 +16,8 @@ import kotlin.random.Random
  * Exact Section E4 3x10 dot matrix view:
  * - Dots 3x10, 5dp diameter, gap 4dp.
  * - Smooths incoming RMS with fast attack / gentle release (`smoothedLevel`).
- * - Idle state (`smoothedLevel < 0.05f`): calm, quiet low-opacity baseline with 1-2 slow subtle pulsing dots (~0.16-0.32).
- * - Speech state (`smoothedLevel >= 0.05f`): dynamic sweeping wave and pulse (0.35..1.0) synced with voice cadence.
+ * - Idle state (`smoothedLevel < 0.05f`): calm, quiet baseline with 1-2 slow subtle pulsing dots (~0.42-0.68).
+ * - Speech state (`smoothedLevel >= 0.05f`): dynamic sweeping wave and pulse (0.55..1.0) synced with voice cadence.
  */
 class NotchDotMatrixView(
     context: Context,
@@ -28,7 +28,7 @@ class NotchDotMatrixView(
         color = dotColor
         style = Paint.Style.FILL
     }
-    private val baseColor = dotColor
+    private var baseColor = dotColor
     private var targetLevel: Float = 0f
     private var smoothedLevel: Float = 0f
     private var running = false
@@ -52,6 +52,7 @@ class NotchDotMatrixView(
     }
 
     fun setDotColor(color: Int) {
+        baseColor = color
         paint.color = color
         invalidate()
     }
@@ -131,13 +132,13 @@ class NotchDotMatrixView(
             val row = i / 10
 
             val opacity = if (!isSpeaking) {
-                val base = 0.16f
+                val base = 0.42f
                 val gentlePulse = when (i) {
-                    idleDotA -> 0.16f * idleGlow
-                    idleDotB -> 0.12f * (1f - idleGlow)
+                    idleDotA -> 0.26f * idleGlow
+                    idleDotB -> 0.20f * (1f - idleGlow)
                     else -> 0f
                 }
-                (base + gentlePulse).coerceIn(0.14f, 0.32f)
+                (base + gentlePulse).coerceIn(0.42f, 0.68f)
             } else {
                 val diff = (col - head).toDouble()
                 val sweep = exp(-(diff * diff) / 3.0).toFloat()
@@ -145,10 +146,10 @@ class NotchDotMatrixView(
                 val blinkAge = now - blinkStartMs[i]
                 val blink = if (blinkAge in 0..250L) (1f - blinkAge / 250f) else 0f
 
-                val rawActive = 0.32f +
-                    sweep * (0.34f + 0.44f * speechEnergy) * rowGain +
-                    blink * (0.24f + 0.32f * speechEnergy)
-                rawActive.coerceIn(0.32f, 1.0f)
+                val rawActive = 0.55f +
+                    sweep * (0.26f + 0.34f * speechEnergy) * rowGain +
+                    blink * (0.18f + 0.25f * speechEnergy)
+                rawActive.coerceIn(0.55f, 1.0f)
             }
 
             paint.color = baseColor

@@ -288,6 +288,7 @@ html.dark:not([data-theme="light"]) textarea.diary-lined-textarea,
   flex-direction: column;
   width: 100%;
   cursor: pointer;
+  -webkit-user-select: none;
   user-select: none;
 }
 

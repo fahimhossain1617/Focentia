@@ -143,6 +143,7 @@
   font-size: 11px;
   font-weight: 500;
   color: var(--secondary-ink);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -176,6 +177,7 @@
   color: var(--text);
   letter-spacing: -0.01em;
   line-height: 1;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -202,6 +204,7 @@
   cursor: pointer;
   padding: 0;
   transition: background-color 0.15s ease, transform 0.1s ease;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -430,8 +433,8 @@
   border-radius: 12px;
   padding: 5px;
   box-shadow: var(--dropdown-shadow);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -485,6 +488,7 @@
   font-weight: 500;
   line-height: 1.2;
   transition: all 0.14s ease;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -608,6 +612,7 @@
   cursor: pointer;
   z-index: 26;
   transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }
 
@@ -753,8 +758,8 @@
     var(--text) 100%
   );
   background-size: 280% 100%;
-  background-clip: text;
   -webkit-background-clip: text;
+  background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
   animation: gloryGreetingShineSweep 1350ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
@@ -843,6 +848,7 @@
   align-items: center;
   gap: 4px;
   transition: all 0.15s ease;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -907,6 +913,7 @@
   font-weight: 500;
   line-height: 1.35;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  -webkit-user-select: none;
   user-select: none;
   box-sizing: border-box;
   box-shadow: var(--card-shadow);
@@ -1198,6 +1205,7 @@
   font-weight: 500;
   color: var(--text-muted);
   white-space: nowrap;
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -1345,8 +1353,8 @@
   background: transparent;
   border: none;
   box-shadow: none;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--text);
   font-size: 14px;
   font-weight: 500;
@@ -1475,6 +1483,7 @@
     color: var(--muted);
     margin: 4px 0 0 2px;
     text-align: left;
+    -webkit-user-select: none;
     user-select: none;
   }
 }

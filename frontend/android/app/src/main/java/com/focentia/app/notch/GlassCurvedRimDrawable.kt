@@ -10,8 +10,8 @@ import android.graphics.drawable.Drawable
 
 /**
  * Native Kotlin equivalent of Focentia Navy uniform glass capsule & continuous 1px border (.gbar / .gorb).
- * - Dark:  uniform fill rgba(17,24,39,.72); uniform continuous 1dp border rgba(138,174,224,.22)
- * - Light: uniform fill rgba(255,255,255,.92); uniform continuous 1dp border rgba(34,58,94,.18)
+ * - Dark:  uniform fill rgba(17,24,39,.92); uniform continuous 1dp border rgba(138,174,224,.22)
+ * - Light: uniform fill rgba(255,255,255,.97); uniform continuous 1dp border rgba(34,58,94,.18)
  */
 class GlassCurvedRimDrawable(
     private val isDark: Boolean,
@@ -33,7 +33,7 @@ class GlassCurvedRimDrawable(
         color = if (isDark) Color.argb(56, 138, 174, 224) else Color.argb(46, 34, 58, 94)
     }
 
-    private val fillDefault = if (isDark) Color.argb(184, 17, 24, 39) else Color.argb(235, 255, 255, 255)
+    private val fillDefault = if (isDark) Color.argb(235, 17, 24, 39) else Color.argb(247, 255, 255, 255)
 
     override fun draw(canvas: Canvas) {
         val b = bounds

@@ -479,7 +479,7 @@ export function WebNotchGloryPanel({
                       className="text-[12px] leading-relaxed break-words"
                       style={{ color: textPrimary }}
                     >
-                      <GloryMarkdown content={msg.content || ""} lang={isBn ? "bn" : "en"} />
+                      <GloryMarkdown content={msg.content || ""} plainOverlay lang={isBn ? "bn" : "en"} />
                     </div>
                     {!isStreamingThis && Boolean(msg.content?.trim()) && (
                       <div className="mt-0.5 origin-left scale-[0.92]">
@@ -529,7 +529,7 @@ export function WebNotchGloryPanel({
 
           {isTyping && streamingText && (
             <div className="w-full max-w-[97%] text-[12px] leading-relaxed text-left" style={{ color: textPrimary }}>
-              <GloryMarkdown content={streamingText} isStreaming animateReveal lang={isBn ? "bn" : "en"} />
+              <GloryMarkdown content={streamingText} isStreaming animateReveal plainOverlay lang={isBn ? "bn" : "en"} />
             </div>
           )}
 

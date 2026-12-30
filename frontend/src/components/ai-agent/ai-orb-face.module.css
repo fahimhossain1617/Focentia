@@ -7,6 +7,7 @@
   align-items: center;
   justify-content: center;
   gap: 0;
+  -webkit-user-select: none;
   user-select: none;
   touch-action: manipulation;
   margin: 0 auto;
@@ -109,8 +110,8 @@
   align-items: center;
   justify-content: center;
   background: var(--bubble-bg);
-  backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border: 1px solid var(--bubble-border);
   border-radius: 18px;
   padding: 8px 18px;
@@ -201,8 +202,8 @@
   box-shadow: 
     0 4px 14px rgba(0, 0, 0, 0.35),
     0 1px 2px rgba(0, 0, 0, 0.2);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   white-space: nowrap;
   transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }

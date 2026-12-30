@@ -1,12 +1,13 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.53",
-  "versionCode": 10153,
-  "minNativeVersion": "1.1.53",
+  "versionName": "1.1.54",
+  "versionCode": 10154,
+  "minNativeVersion": "1.1.54",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Fix Android WebView microphone permission, AudioContext unlock, MediaRecorder fallback, and voice-to-text across Glory AI and all voice inputs"
+    "Fix Notch Voice Overlay, WebGL wave sizing, Screen-Share auto-mic, static PDF frame capture, and JSON leak sanitization",
+    "Resolve IDE CSS/TS/ESLint/Gradle diagnostics and Safari/iOS WebKit CSS compatibility"
   ]
 }

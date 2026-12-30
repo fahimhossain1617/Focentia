@@ -2,7 +2,8 @@
 // stt: the app's existing speech-to-text  { start(stream, onText(fullTextOfSegment, isFinal)), stop(), restart(), flush?(), waitForPending?() }
 // ask: the app's existing AI call         ask(chatId, text, abortSignal) -> Promise<reply>
 function createVoiceSession({ stt, ask, newChat, onState, onUserText, onReply, onLevel, onError, audioCtx, resumeAudio }) {
-  const SILENCE_MS = 1500, IDLE_MS = 15000, MAX_MS = 120000, NO_AUDIO_MS = 3000, VOICE_RMS = 0.009;
+  // 850ms end-of-speech trigger cleanly tolerates brief mid-word breaths (<250ms) without cutting off
+  const SILENCE_MS = 850, IDLE_MS = 15000, MAX_MS = 120000, NO_AUDIO_MS = 3000, VOICE_RMS = 0.009;
   let chatId, stream, audio, ownsAudio = false, source = null, analyser, buf, timer = null, lastVoice, startedAt = 0, runningSince = 0, lastResumeAt = 0, loggedSuspended = false, heardAnyFrame = false, hasSpoken = false, kept = "", segment = "", request = null, state = "off";
   const set = s => { state = s; onState(s); };
   async function requestMicStream() {

@@ -10,8 +10,29 @@ export function computeSpeechTimeoutMs(durationSec?: number): number {
   return Math.max(25_000, Math.min(90_000, Math.round((25 + safeDuration * 0.35) * 1000)));
 }
 
-const DEFAULT_PRIMARY_MODEL = 'gemini-3.5-transcribe';
+const DEFAULT_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const MODEL_SKIP_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const skippedModelsUntil = new Map<string, number>();
+
+function isModelSkipped(modelId: string, now: number = Date.now()): boolean {
+  const until = skippedModelsUntil.get(modelId);
+  if (!until) return false;
+  if (now >= until) {
+    skippedModelsUntil.delete(modelId);
+    return false;
+  }
+  return true;
+}
+
+function markModelSkipped(modelId: string, now: number = Date.now()): void {
+  if (modelId === DEFAULT_FALLBACK_MODEL) return;
+  skippedModelsUntil.set(modelId, now + MODEL_SKIP_TTL_MS);
+  if (skippedModelsUntil.size > 32) {
+    const oldestKey = skippedModelsUntil.keys().next().value;
+    if (oldestKey) skippedModelsUntil.delete(oldestKey);
+  }
+}
 
 const BANGLA_TRANSCRIPTION_PROMPT = [
   'Transcribe this audio verbatim from start to finish.',
@@ -271,6 +292,9 @@ function resolveThinkingLevel(modelId: string): {
   if (/gemini-3\.8/i.test(modelId)) {
     return { level: ThinkingLevel.LOW, label: 'LOW' };
   }
+  if (/flash-lite/i.test(modelId)) {
+    return { level: ThinkingLevel.MINIMAL, label: 'MINIMAL' };
+  }
   return { level: ThinkingLevel.MINIMAL, label: 'MINIMAL' };
 }
 
@@ -409,10 +433,13 @@ export async function transcribeGloryAudio(
   }
 
   const primaryModel = getPrimarySpeechModel();
-  const candidates =
+  const rawCandidates =
     primaryModel === DEFAULT_FALLBACK_MODEL
       ? [primaryModel]
       : [primaryModel, DEFAULT_FALLBACK_MODEL];
+  const candidates = rawCandidates.filter(
+    (modelId) => modelId === DEFAULT_FALLBACK_MODEL || !isModelSkipped(modelId)
+  );
   const durationSec = sanitizeDurationSec(input.durationSec);
   const timeoutMs = computeSpeechTimeoutMs(durationSec);
   const audioBytes = input.audioBytes.byteLength;
@@ -477,8 +504,11 @@ export async function transcribeGloryAudio(
         errorCode: timedOut ? 'TIMEOUT' : status ? `HTTP_${status}` : 'API_ERROR',
       });
 
-      if (isModelUnsupportedOrNotFound(status, err) && i < candidates.length - 1) {
-        continue;
+      if (isModelUnsupportedOrNotFound(status, err)) {
+        markModelSkipped(modelId);
+        if (i < candidates.length - 1) {
+          continue;
+        }
       }
       if (isAuthError(status, err)) {
         break;

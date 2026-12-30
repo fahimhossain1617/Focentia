@@ -24,7 +24,10 @@ import kotlin.math.sqrt
  * - Single capture buffer feeds both RMS loudness (SilkWave + DotMatrix, ~30fps)
  *   and PCM16 -> WAV upload to /api/glory/transcribe (auto Bangla/English).
  * - State machine: IDLE -> STARTING -> LISTENING -> TRANSCRIBING -> [job states] -> IDLE (+ ERROR).
- * - Stops after 1.5s silence following speech, on mic tap, or at 2 minutes max.
+ * - Crisp VAD endpointing: stops after 850ms sustained silence following speech (with 2-frame
+ *   hysteresis and 400ms pre-roll buffer), on manual mic tap, or at 2 minutes max speech.
+ * - Supports continuous Screen-Share Active Standby (`continuousAutoMic = true`), staying armed
+ *   across silence and post-AI/Empty/transient-Error turns unless manually muted.
  * - 3s no-audio watchdog -> "Can't hear you. Check microphone permission." + Retry.
  * - Releases AudioRecord in every exit path.
  */
@@ -38,6 +41,126 @@ class NotchVoiceEngine(
         LISTENING,
         TRANSCRIBING,
         ERROR,
+    }
+
+    enum class VadDecision {
+        CONTINUE,
+        SPEECH_STARTED,
+        SPEECH_ACTIVE,
+        STOP_IDLE,
+        STOP_SILENCE,
+        STOP_MAX_DURATION,
+    }
+
+    enum class RearmAction {
+        NONE,
+        FAIL_ERROR,
+        SHOW_FOLLOW_UP_PAUSE,
+        REARM_ACTIVE_STANDBY,
+        REARM_AFTER_DELAY,
+    }
+
+    /** Rolling ring buffer keeping the latest [capacityBytes] of PCM16 audio before VAD triggers. */
+    class PreRollPcmBuffer(private val capacityBytes: Int) {
+        private val ring = ByteArray(capacityBytes.coerceAtLeast(1))
+        private var writePos = 0
+        private var size = 0
+
+        fun append(src: ByteArray, length: Int) {
+            if (capacityBytes <= 0 || length <= 0) return
+            val count = length.coerceAtMost(src.size)
+            if (count >= capacityBytes) {
+                val offset = count - capacityBytes
+                System.arraycopy(src, offset, ring, 0, capacityBytes)
+                writePos = 0
+                size = capacityBytes
+                return
+            }
+            val firstPart = (capacityBytes - writePos).coerceAtMost(count)
+            System.arraycopy(src, 0, ring, writePos, firstPart)
+            val remaining = count - firstPart
+            if (remaining > 0) {
+                System.arraycopy(src, firstPart, ring, 0, remaining)
+            }
+            writePos = (writePos + count) % capacityBytes
+            size = (size + count).coerceAtMost(capacityBytes)
+        }
+
+        fun drainTo(out: ByteArrayOutputStream): Int {
+            if (size <= 0) return 0
+            val startPos = (writePos - size + capacityBytes) % capacityBytes
+            val firstPart = (capacityBytes - startPos).coerceAtMost(size)
+            out.write(ring, startPos, firstPart)
+            val remaining = size - firstPart
+            if (remaining > 0) {
+                out.write(ring, 0, remaining)
+            }
+            val drained = size
+            clear()
+            return drained
+        }
+
+        fun clear() {
+            writePos = 0
+            size = 0
+        }
+    }
+
+    /** Pure VAD + endpointing state machine shared between runtime capture and unit tests. */
+    class VadStateTracker(
+        startedMs: Long,
+        private val continuousAutoMic: Boolean = false,
+        private val silenceAutoStopMs: Long = SILENCE_AUTO_STOP_MS,
+        private val idleAutoOffMs: Long = IDLE_AUTO_OFF_MS,
+        private val maxDurationMs: Long = MAX_DURATION_MS,
+    ) {
+        private val startMs: Long = startedMs
+        var speechStartedMs: Long = 0L
+            private set
+        var lastVoiceMs: Long = startedMs
+            private set
+        var hasSpoken: Boolean = false
+            private set
+        var speechFrames: Int = 0
+            private set
+
+        fun onFrame(rms: Float, nowMs: Long): VadDecision {
+            var transitionedToSpeech = false
+            var speechActive = false
+            if (rms > SPEECH_VAD_RMS) {
+                speechFrames += 1
+                if (speechFrames >= SPEECH_HYSTERESIS_FRAMES) {
+                    if (!hasSpoken) {
+                        hasSpoken = true
+                        speechStartedMs = nowMs
+                        transitionedToSpeech = true
+                    } else {
+                        speechActive = true
+                    }
+                    lastVoiceMs = nowMs
+                }
+            } else {
+                speechFrames = (speechFrames - 1).coerceAtLeast(0)
+            }
+
+            if (!hasSpoken && !continuousAutoMic && nowMs - startMs >= idleAutoOffMs) {
+                return VadDecision.STOP_IDLE
+            }
+            if (hasSpoken && nowMs - lastVoiceMs >= silenceAutoStopMs) {
+                return VadDecision.STOP_SILENCE
+            }
+            if (hasSpoken && nowMs - speechStartedMs >= maxDurationMs) {
+                return VadDecision.STOP_MAX_DURATION
+            }
+            if (!hasSpoken && !continuousAutoMic && nowMs - startMs >= maxDurationMs) {
+                return VadDecision.STOP_MAX_DURATION
+            }
+            return when {
+                transitionedToSpeech -> VadDecision.SPEECH_STARTED
+                speechActive -> VadDecision.SPEECH_ACTIVE
+                else -> VadDecision.CONTINUE
+            }
+        }
     }
 
     interface Listener {
@@ -59,6 +182,10 @@ class NotchVoiceEngine(
         private set
     var isTranscribing: Boolean = false
         private set
+    var isContinuousAutoMicMode: Boolean = false
+        private set
+    var isManuallyPaused: Boolean = false
+        private set
     var liveTranscript: String = ""
         private set
     var followUpPrompt: String? = null
@@ -74,11 +201,11 @@ class NotchVoiceEngine(
     @Volatile
     private var audioRecord: AudioRecord? = null
     private var isBusyRef = false
-    private var manuallyPaused = false
     private var generationToken = 0L
 
-    fun startVoice(isNewConversation: Boolean = true) {
+    fun startVoice(isNewConversation: Boolean = true, continuousAutoMic: Boolean = false) {
         isVoiceOpen = true
+        isContinuousAutoMicMode = continuousAutoMic
         if (isNewConversation) {
             liveTranscript = ""
         }
@@ -86,7 +213,7 @@ class NotchVoiceEngine(
         errorMessage = null
         voiceState = VoiceState.STARTING
         isMicPaused = false
-        manuallyPaused = false
+        isManuallyPaused = false
         listener?.onStateChanged()
 
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -98,7 +225,7 @@ class NotchVoiceEngine(
             val myGen = ++generationToken
             NotchMicPermissionActivity.ensureMicPermissionAndFgs(context) { ok ->
                 mainHandler.post {
-                    if (!isVoiceOpen || myGen != generationToken || isMicPaused) return@post
+                    if (!isVoiceOpen || myGen != generationToken || isMicPaused || isManuallyPaused) return@post
                     if (ok) {
                         beginAudioRecordCapture()
                     } else {
@@ -119,7 +246,7 @@ class NotchVoiceEngine(
     @SuppressLint("MissingPermission")
     private fun beginAudioRecordCapture() {
         stopCaptureOnly()
-        if (!isVoiceOpen || isMicPaused) return
+        if (!isVoiceOpen || isMicPaused || isManuallyPaused) return
 
         // Never downgrade FGS from background on Android 14+; only upgrade if needed & safe
         val svc = NotchService.instance
@@ -142,6 +269,7 @@ class NotchVoiceEngine(
         }
 
         val myGen = ++generationToken
+        val continuousSnapshot = isContinuousAutoMicMode
         val minBuf = AudioRecord.getMinBufferSize(
             SAMPLE_RATE_HZ,
             AudioFormat.CHANNEL_IN_MONO,
@@ -180,17 +308,20 @@ class NotchVoiceEngine(
 
         captureExecutor.submit {
             val pcmOut = ByteArrayOutputStream(SAMPLE_RATE_HZ * 2 * 4)
+            val preRoll = PreRollPcmBuffer(PRE_ROLL_BYTES)
             val chunk = ShortArray(1024)
+            val frameBytes = ByteArray(chunk.size * 2)
             val startedMs = System.currentTimeMillis()
-            var lastVoiceMs = startedMs
+            val vad = VadStateTracker(
+                startedMs = startedMs,
+                continuousAutoMic = continuousSnapshot,
+            )
             var lastLevelPushMs = 0L
-            var hasSpoken = false
             var receivedNonZeroFrame = false
-            var speechFrames = 0
 
             try {
                 rec.startRecording()
-                Log.i(TAG, "AudioRecord started 16kHz mono PCM16")
+                Log.i(TAG, "AudioRecord started 16kHz mono PCM16 continuous=$continuousSnapshot")
 
                 while (recordingActive.get() && myGen == generationToken && isVoiceOpen && !isMicPaused) {
                     val read = rec.read(chunk, 0, chunk.size)
@@ -208,9 +339,9 @@ class NotchVoiceEngine(
                             if (s.toInt() != 0) nonZero = true
                             val norm = s / 32768.0
                             sumSq += norm * norm
-                            // Little-endian PCM16 write into single shared buffer
-                            pcmOut.write(s.toInt() and 0xFF)
-                            pcmOut.write((s.toInt() shr 8) and 0xFF)
+                            val byteIdx = i * 2
+                            frameBytes[byteIdx] = (s.toInt() and 0xFF).toByte()
+                            frameBytes[byteIdx + 1] = ((s.toInt() shr 8) and 0xFF).toByte()
                         }
                         if (nonZero) {
                             receivedNonZeroFrame = true
@@ -227,18 +358,48 @@ class NotchVoiceEngine(
                             }
                         }
 
-                        if (rms > SPEECH_VAD_RMS) {
-                            speechFrames += 1
-                            if (speechFrames >= 2) {
-                                hasSpoken = true
-                                lastVoiceMs = now
+                        val decision = vad.onFrame(rms, now)
+                        when (decision) {
+                            VadDecision.SPEECH_STARTED -> {
+                                preRoll.drainTo(pcmOut)
+                                pcmOut.write(frameBytes, 0, read * 2)
                                 if (isBusyRef) {
                                     isBusyRef = false
                                     mainHandler.post { listener?.onResumeCancelledAi() }
                                 }
                             }
-                        } else {
-                            speechFrames = (speechFrames - 1).coerceAtLeast(0)
+                            VadDecision.SPEECH_ACTIVE -> {
+                                pcmOut.write(frameBytes, 0, read * 2)
+                                if (isBusyRef) {
+                                    isBusyRef = false
+                                    mainHandler.post { listener?.onResumeCancelledAi() }
+                                }
+                            }
+                            VadDecision.CONTINUE -> {
+                                if (vad.hasSpoken) {
+                                    pcmOut.write(frameBytes, 0, read * 2)
+                                } else {
+                                    preRoll.append(frameBytes, read * 2)
+                                }
+                            }
+                            VadDecision.STOP_IDLE -> {
+                                Log.i(TAG, "15s idle with no speech -> shutting mic off cleanly")
+                                break
+                            }
+                            VadDecision.STOP_SILENCE -> {
+                                if (vad.hasSpoken) {
+                                    pcmOut.write(frameBytes, 0, read * 2)
+                                }
+                                Log.i(TAG, "${SILENCE_AUTO_STOP_MS}ms silence after speech -> stopping & transcribing")
+                                break
+                            }
+                            VadDecision.STOP_MAX_DURATION -> {
+                                if (vad.hasSpoken) {
+                                    pcmOut.write(frameBytes, 0, read * 2)
+                                }
+                                Log.i(TAG, "2-minute max reached -> stopping & transcribing")
+                                break
+                            }
                         }
                     }
 
@@ -254,24 +415,6 @@ class NotchVoiceEngine(
                             }
                         }
                         return@submit
-                    }
-
-                    // D4: 15s idle with no speech -> shut mic off cleanly
-                    if (!hasSpoken && now - startedMs >= IDLE_AUTO_OFF_MS) {
-                        Log.i(TAG, "15s idle with no speech -> shutting mic off cleanly")
-                        break
-                    }
-
-                    // D4: Stop after 1.5s silence following speech
-                    if (hasSpoken && now - lastVoiceMs >= SILENCE_AUTO_STOP_MS) {
-                        Log.i(TAG, "1.5s silence after speech -> stopping & transcribing")
-                        break
-                    }
-
-                    // D4: Stop at 2 minutes max
-                    if (now - startedMs >= MAX_DURATION_MS) {
-                        Log.i(TAG, "2-minute max reached -> stopping & transcribing")
-                        break
                     }
                 }
             } catch (t: Throwable) {
@@ -301,19 +444,23 @@ class NotchVoiceEngine(
             if (myGen != generationToken || !isVoiceOpen) return@submit
 
             val pcmBytes = pcmOut.toByteArray()
-            if (hasSpoken && pcmBytes.size > MIN_PCM_BYTES) {
+            if (vad.hasSpoken && pcmBytes.size > MIN_PCM_BYTES) {
                 val wavBytes = wrapPcm16AsWav(pcmBytes, SAMPLE_RATE_HZ, 1, 16)
                 transcribeWav(wavBytes, myGen)
             } else {
                 mainHandler.post {
                     if (myGen == generationToken && isVoiceOpen) {
-                        val wasManualPause = isMicPaused
-                        isMicPaused = true
-                        voiceState = VoiceState.IDLE
-                        if (!wasManualPause) {
-                            listener?.onIdleShutOff()
+                        if (continuousSnapshot && !isManuallyPaused) {
+                            startVoice(isNewConversation = false, continuousAutoMic = true)
+                        } else {
+                            val wasManualPause = isMicPaused || isManuallyPaused
+                            isMicPaused = true
+                            voiceState = VoiceState.IDLE
+                            if (!wasManualPause) {
+                                listener?.onIdleShutOff()
+                            }
+                            listener?.onStateChanged()
                         }
-                        listener?.onStateChanged()
                     }
                 }
             }
@@ -351,16 +498,56 @@ class NotchVoiceEngine(
                         listener?.onFinalTranscript(txt)
                     }
                     is NotchAiHttpClient.TranscribeOutcome.Empty -> {
-                        voiceState = VoiceState.IDLE
-                        followUpPrompt = if (isBn) {
-                            "কথাটা স্পষ্ট বুঝতে পারিনি — আরেকবার বলবে?"
-                        } else {
-                            "Didn't quite catch that — tap mic to retry."
+                        when (
+                            decidePostTranscribeAction(
+                                isSuccess = false,
+                                isEmpty = true,
+                                httpCode = outcome.httpCode,
+                                continuousAutoMic = isContinuousAutoMicMode,
+                                manuallyPaused = isManuallyPaused,
+                                isVoiceOpen = isVoiceOpen,
+                            )
+                        ) {
+                            RearmAction.REARM_ACTIVE_STANDBY -> {
+                                startVoice(isNewConversation = false, continuousAutoMic = true)
+                            }
+                            else -> {
+                                voiceState = VoiceState.IDLE
+                                followUpPrompt = if (isBn) {
+                                    "কথাটা স্পষ্ট বুঝতে পারিনি — আরেকবার বলবে?"
+                                } else {
+                                    "Didn't quite catch that — tap mic to retry."
+                                }
+                                listener?.onStateChanged()
+                            }
                         }
-                        listener?.onStateChanged()
                     }
                     is NotchAiHttpClient.TranscribeOutcome.Error -> {
-                        failVoice(outcome.detail)
+                        when (
+                            decidePostTranscribeAction(
+                                isSuccess = false,
+                                isEmpty = false,
+                                httpCode = outcome.httpCode,
+                                continuousAutoMic = isContinuousAutoMicMode,
+                                manuallyPaused = isManuallyPaused,
+                                isVoiceOpen = isVoiceOpen,
+                            )
+                        ) {
+                            RearmAction.REARM_AFTER_DELAY -> {
+                                failVoice(outcome.detail)
+                                mainHandler.postDelayed({
+                                    if (myGen == generationToken &&
+                                        isVoiceOpen &&
+                                        isContinuousAutoMicMode &&
+                                        !isManuallyPaused &&
+                                        !isTranscribing
+                                    ) {
+                                        startVoice(isNewConversation = false, continuousAutoMic = true)
+                                    }
+                                }, ERROR_REARM_DELAY_MS)
+                            }
+                            else -> failVoice(outcome.detail)
+                        }
                     }
                 }
             }
@@ -371,11 +558,11 @@ class NotchVoiceEngine(
         if (!isVoiceOpen) return
         if (isTranscribing) return
         if (isMicPaused || voiceState == VoiceState.ERROR) {
-            manuallyPaused = false
-            startVoice(isNewConversation = false)
+            isManuallyPaused = false
+            startVoice(isNewConversation = false, continuousAutoMic = isContinuousAutoMicMode)
             return
         }
-        manuallyPaused = true
+        isManuallyPaused = true
         isMicPaused = true
         if (voiceState == VoiceState.STARTING) {
             generationToken += 1
@@ -392,23 +579,33 @@ class NotchVoiceEngine(
     fun onAiBusyStateChanged(isBusy: Boolean) {
         val wasBusy = isBusyRef
         isBusyRef = isBusy
-        if (wasBusy && !isBusy && isVoiceOpen && !isTranscribing) {
+        if (shouldRearmOnAiIdle(
+                wasBusy = wasBusy,
+                isBusy = isBusy,
+                isVoiceOpen = isVoiceOpen,
+                isTranscribing = isTranscribing,
+                manuallyPaused = isManuallyPaused,
+                isMicPaused = isMicPaused,
+                voiceState = voiceState,
+                continuousAutoMic = isContinuousAutoMicMode,
+            )
+        ) {
             liveTranscript = ""
-            if (voiceState == VoiceState.IDLE && !manuallyPaused && isMicPaused) {
-                startVoice(isNewConversation = false)
-                return
-            }
-            if (voiceState == VoiceState.IDLE) {
-                listener?.onStateChanged()
-            }
+            startVoice(isNewConversation = false, continuousAutoMic = isContinuousAutoMicMode)
+            return
+        }
+        if (wasBusy && !isBusy && isVoiceOpen && !isTranscribing && voiceState == VoiceState.IDLE) {
+            liveTranscript = ""
+            listener?.onStateChanged()
         }
     }
 
     fun stopVoice(cancelActiveJob: Boolean = false) {
         generationToken += 1
         isVoiceOpen = false
+        isContinuousAutoMicMode = false
         isMicPaused = false
-        manuallyPaused = false
+        isManuallyPaused = false
         isBusyRef = false
         isTranscribing = false
         voiceState = VoiceState.IDLE
@@ -456,12 +653,56 @@ class NotchVoiceEngine(
         const val SAMPLE_RATE_HZ = 16000
         const val NOISE_GATE_RMS = 0.025f
         const val SPEECH_VAD_RMS = 0.010f
-        const val SILENCE_AUTO_STOP_MS = 1500L
+        const val SPEECH_HYSTERESIS_FRAMES = 2
+        const val SILENCE_AUTO_STOP_MS = 850L
         const val IDLE_AUTO_OFF_MS = 15_000L
         const val MAX_DURATION_MS = 120_000L
         const val NO_AUDIO_WATCHDOG_MS = 3000L
+        const val PRE_ROLL_MS = 400L
+        const val PRE_ROLL_BYTES = (SAMPLE_RATE_HZ * 2 * PRE_ROLL_MS / 1000L).toInt()
+        const val ERROR_REARM_DELAY_MS = 1200L
         private const val LEVEL_PUSH_INTERVAL_MS = 33L // ~30 fps
         private const val MIN_PCM_BYTES = 1600 // 0.05s of 16kHz PCM16
+
+        fun decidePostTranscribeAction(
+            isSuccess: Boolean,
+            isEmpty: Boolean,
+            httpCode: Int,
+            continuousAutoMic: Boolean,
+            manuallyPaused: Boolean,
+            isVoiceOpen: Boolean,
+        ): RearmAction {
+            if (!isVoiceOpen || isSuccess) return RearmAction.NONE
+            if (isEmpty) {
+                return if (continuousAutoMic && !manuallyPaused) {
+                    RearmAction.REARM_ACTIVE_STANDBY
+                } else {
+                    RearmAction.SHOW_FOLLOW_UP_PAUSE
+                }
+            }
+            if (continuousAutoMic && !manuallyPaused && httpCode != 401) {
+                return RearmAction.REARM_AFTER_DELAY
+            }
+            return RearmAction.FAIL_ERROR
+        }
+
+        fun shouldRearmOnAiIdle(
+            wasBusy: Boolean,
+            isBusy: Boolean,
+            isVoiceOpen: Boolean,
+            isTranscribing: Boolean,
+            manuallyPaused: Boolean,
+            isMicPaused: Boolean,
+            voiceState: VoiceState,
+            continuousAutoMic: Boolean,
+        ): Boolean {
+            if (isBusy || !isVoiceOpen || isTranscribing || manuallyPaused) return false
+            if (voiceState == VoiceState.LISTENING || voiceState == VoiceState.STARTING) return false
+            if (continuousAutoMic) {
+                return wasBusy || voiceState == VoiceState.IDLE || isMicPaused
+            }
+            return wasBusy && voiceState == VoiceState.IDLE && isMicPaused
+        }
 
         /** Exact Section C5 formula: x = clamp((rms - 0.025) * 5.2, 0, 1) */
         fun computeWaveLevel(rms: Float): Float {

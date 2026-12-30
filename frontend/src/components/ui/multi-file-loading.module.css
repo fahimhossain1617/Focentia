@@ -11,10 +11,11 @@
   gap: 14px;
   padding: 24px;
   pointer-events: auto;
+  -webkit-user-select: none;
   user-select: none;
   background: rgba(226, 234, 245, 0.78);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 :global([data-theme="dark"]) .backdrop,

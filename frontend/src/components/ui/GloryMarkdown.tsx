@@ -24,6 +24,7 @@ export interface GloryMarkdownProps {
   content: string;
   isStreaming?: boolean;
   animateReveal?: boolean;
+  plainOverlay?: boolean;
   lang?: 'bn' | 'en';
   onFollowUpClick?: (text: string) => void;
 }
@@ -162,6 +163,7 @@ interface GloryRevealContextValue {
   revealedCharOffset: number;
   lang: 'bn' | 'en';
   isStreaming: boolean;
+  plainOverlay: boolean;
   onFollowUpClick?: (text: string) => void;
 }
 
@@ -170,6 +172,7 @@ const GloryRevealContext = createContext<GloryRevealContextValue>({
   revealedCharOffset: Number.POSITIVE_INFINITY,
   lang: 'en',
   isStreaming: false,
+  plainOverlay: false,
 });
 
 function createRevealBlock<
@@ -205,7 +208,7 @@ const GloryMdCode = ({
   children,
   ...props
 }: React.ComponentPropsWithoutRef<'code'> & { node?: HastPositionNode }) => {
-  const { lang, isStreaming, onFollowUpClick } = useContext(GloryRevealContext);
+  const { lang, isStreaming, plainOverlay, onFollowUpClick } = useContext(GloryRevealContext);
   const match = /language-([^\s]+)/.exec(className || '');
   const rawCode = String(children ?? '');
   const meta = typeof node?.data?.meta === 'string' ? node.data.meta : undefined;
@@ -223,6 +226,9 @@ const GloryMdCode = ({
 
   // Validated React SVG Diagram Map (never trusts model-written SVG for maps)
   if (language === 'diagram' || language === 'glory-diagram') {
+    if (plainOverlay) {
+      return null;
+    }
     const spec = parseAndValidateDiagramSpec(rawCode);
     if (spec) {
       return (
@@ -298,6 +304,7 @@ export default function GloryMarkdown({
   content,
   isStreaming = false,
   animateReveal = false,
+  plainOverlay = false,
   lang = 'en',
   onFollowUpClick,
 }: GloryMarkdownProps) {
@@ -306,11 +313,12 @@ export default function GloryMarkdown({
 
   const safeText = useMemo(() => {
     const raw = typeof content === 'string' ? content.normalize('NFC') : '';
+    const sanitizeOpts = { stripValidDiagramCards: plainOverlay };
     const cleaned = isStreaming
-      ? prepareStreamingMarkdown(raw)
-      : stripToolSyntaxFromText(raw, false);
+      ? prepareStreamingMarkdown(raw, sanitizeOpts)
+      : stripToolSyntaxFromText(raw, false, sanitizeOpts);
     return normalizeLatexDelimiters(cleaned);
-  }, [content, isStreaming]);
+  }, [content, isStreaming, plainOverlay]);
 
   const effectiveAnimate = initialAnimateRef.current && animateReveal && !isStreaming;
 
@@ -333,9 +341,10 @@ export default function GloryMarkdown({
       revealedCharOffset,
       lang,
       isStreaming,
+      plainOverlay,
       onFollowUpClick,
     }),
-    [revealActive, revealedCharOffset, lang, isStreaming, onFollowUpClick]
+    [revealActive, revealedCharOffset, lang, isStreaming, plainOverlay, onFollowUpClick]
   );
 
   return (

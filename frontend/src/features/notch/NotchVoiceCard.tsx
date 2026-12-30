@@ -204,16 +204,19 @@ export function NotchVoiceCard({
               return (
                 <div
                   key={msg.id}
-                  className="text-center text-[13.5px] line-clamp-3"
-                  style={{ color: isDark ? "#B4C0D3" : "#3F4F68" }}
+                  className="ml-auto self-end max-w-[82%] rounded-[16px] px-3 py-1.5 text-[13.5px] text-left break-words"
+                  style={{
+                    background: isDark ? "#3A67B0" : "#223A5E",
+                    color: "#FFFFFF",
+                  }}
                 >
                   {msg.content}
                 </div>
               );
             }
             return (
-              <div key={msg.id} className="text-[13.5px]">
-                <GloryMarkdown content={msg.content} lang={isBn ? "bn" : "en"} />
+              <div key={msg.id} className="text-[13.5px] text-left self-start w-full">
+                <GloryMarkdown content={msg.content} plainOverlay lang={isBn ? "bn" : "en"} />
                 <div className="mt-1">
                   <MessageActionBar
                     vote={votes[msg.id] ?? null}
@@ -236,15 +239,18 @@ export function NotchVoiceCard({
           {liveTranscript &&
             messages[messages.length - 1]?.content !== liveTranscript && (
               <div
-                className="text-center text-[13.5px] line-clamp-3"
-                style={{ color: isDark ? "#F5F7FA" : "#111827" }}
+                className="ml-auto self-end max-w-[82%] rounded-[16px] px-3 py-1.5 text-[13.5px] text-left line-clamp-3 break-words"
+                style={{
+                  background: isDark ? "#3A67B0" : "#223A5E",
+                  color: "#FFFFFF",
+                }}
               >
                 {liveTranscript}
               </div>
             )}
 
           {showThinking && !streamingText && (
-            <div className="py-1 flex justify-center">
+            <div className="py-1 flex justify-start self-start">
               {toolSteps.length === 1 ? (
                 <LatticeLoader
                   label={toolSteps[0]}
@@ -269,11 +275,12 @@ export function NotchVoiceCard({
           )}
 
           {showStreaming && (
-            <div className="text-[13.5px]">
+            <div className="text-[13.5px] text-left self-start w-full">
               <GloryMarkdown
                 content={streamingText}
                 isStreaming
                 animateReveal
+                plainOverlay
                 lang={isBn ? "bn" : "en"}
               />
             </div>
@@ -281,12 +288,12 @@ export function NotchVoiceCard({
         </div>
       )}
 
-      {/* 16:9 WebGL Silk Wave rendered directly on canvas (zero iframe); wrapper height 68px anchors visible wave center 34px above Mic */}
+      {/* 16:9 WebGL Silk Wave rendered directly on canvas (zero iframe); wrapper height 58px anchors visible wave cleanly */}
       <div
         className="w-full pointer-events-none flex items-center justify-center overflow-visible"
         style={{
           background: "transparent",
-          height: "68px",
+          height: "58px",
           marginTop: hasContent ? "8px" : "18px",
           marginBottom: "0px",
         }}

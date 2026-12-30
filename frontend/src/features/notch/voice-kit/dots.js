@@ -7,7 +7,7 @@ function createDots(el) {
     const head = (t / 100) % 13 - 1;
     d.forEach((s, i) => { const col = i % 10, row = Math.floor(i / 10);
       const k = Math.max(0, 1 - Math.abs(head - col - row * 0.6) / 4);
-      s.style.opacity = Math.min(1, 0.22 + k * 0.78 + level * 0.35); });
+      s.style.opacity = Math.min(1, 0.45 + k * 0.55 + level * 0.35); });
     raf = requestAnimationFrame(f);
   })();
   return { setRms(r) { level = Math.min(1, r * 6); }, stop() { cancelAnimationFrame(raf); } };
