@@ -150,6 +150,7 @@ export interface FocentiaNativePlugin {
   openUsageAccessSettings(): Promise<OpenSettingsResult>;
   openOverlaySettings(): Promise<OpenSettingsResult>;
   openAppInfo(): Promise<OpenSettingsResult>;
+  openInstallUnknownAppsSettings(): Promise<OpenSettingsResult>;
   requestIgnoreBatteryOptimizations(): Promise<OpenSettingsResult>;
   openOemBatterySettings(): Promise<OpenSettingsResult>;
   requestNotificationPermission(): Promise<RequestNotificationPermissionResult>;
@@ -231,4 +232,8 @@ export interface FocentiaNativePlugin {
     fileName: string;
     folderPath: string;
   }): Promise<SaveStudyPdfResult & { renderPath?: string }>;
+
+  // Persistent install-scoped onboarding completion flag (stored in noBackupFilesDir)
+  getOnboardingCompleted(): Promise<{ completed: boolean; isFreshInstall: boolean }>;
+  setOnboardingCompleted(options: { completed: boolean }): Promise<SaveResult>;
 }

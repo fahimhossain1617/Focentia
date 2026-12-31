@@ -47,6 +47,7 @@ export interface PermissionStatus {
   overlay: boolean;
   batteryOptimizationIgnored: boolean;
   notifications: boolean;
+  installUnknownApps?: boolean;
   sdkInt?: number;
   manufacturer?: string;
 }

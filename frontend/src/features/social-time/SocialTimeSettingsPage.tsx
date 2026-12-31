@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import ConfirmDeleteModal from "../../components/ui/ConfirmDeleteModal";
+import AndroidOnlyFeatureCard from "../../components/common/AndroidOnlyFeatureCard";
 import SocialTimeConsentModal from "./SocialTimeConsentModal";
 import { useSocialTimeData } from "./useSocialTimeData";
 import {
@@ -134,18 +135,7 @@ export default function SocialTimeSettingsPage({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center space-y-2">
-          <p className="text-base font-semibold text-[var(--text)]">
-            {isBn
-              ? "শুধুমাত্র Android অ্যাপে উপলব্ধ"
-              : "Available in the Android app"}
-          </p>
-          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-            {isBn
-              ? "সোশ্যাল টাইম ফোনের Android Usage Access দিয়ে সম্পূর্ণ অন-ডিভাইসে কাজ করে।"
-              : "Social Time runs on-device in the Focentia Android app using Android Usage Access."}
-          </p>
-        </div>
+        <AndroidOnlyFeatureCard />
       </div>
     );
   }

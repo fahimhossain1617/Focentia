@@ -155,7 +155,7 @@ export const userService = {
       if (updates.city !== undefined) directUpdates.city = updates.city;
       if (updates.bio !== undefined) directUpdates.bio = updates.bio;
       if (updates.preferredLanguage !== undefined) directUpdates.preferred_language = updates.preferredLanguage;
-      if (updates.preferredTheme !== undefined) directUpdates.preferred_theme = updates.preferredTheme;
+      if (updates.preferredTheme !== undefined) directUpdates.theme = updates.preferredTheme;
       directUpdates.updated_at = new Date().toISOString();
 
       if (Object.keys(directUpdates).length > 1) {

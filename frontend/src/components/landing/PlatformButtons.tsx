@@ -5,22 +5,66 @@ import {
   ArrowUpRight,
   BadgeCheck,
   Check,
+  Copy,
+  Smartphone,
 } from 'lucide-react';
 import { BorderBeam } from 'border-beam';
 import { content } from '@/lib/landing/content';
 import { siteConfig } from '@/lib/landing/siteConfig';
 import { useSite } from '@/components/landing/SiteProvider';
 import RippleButton from '@/components/landing/ui/RippleButton';
+import { FOCENTIA_LANDING_URL, isDesktopOrLaptopWeb } from '@/lib/platform';
 
 function AndroidButtonWithMeta() {
   const [phase, setPhase] = useState<'idle' | 'drop' | 'check'>('idle');
+  const [isPc, setIsPc] = useState(false);
+  const [copied, setCopied] = useState(false);
   const timersRef = useRef<number[]>([]);
 
   useEffect(() => {
+    setIsPc(isDesktopOrLaptopWeb());
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
     };
   }, []);
+
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(FOCENTIA_LANDING_URL);
+      }
+      setCopied(true);
+      timersRef.current.push(window.setTimeout(() => setCopied(false), 2200));
+    } catch {}
+  };
+
+  if (isPc) {
+    return (
+      <div className="relative flex flex-col items-center w-full max-w-[300px] sm:w-auto sm:max-w-none">
+        <RippleButton
+          type="button"
+          rippleColor="#8AAEE0"
+          onClick={() => void handleCopyLink()}
+          className="group platform-btn android-glass-cta platform-btn-android w-full sm:w-auto"
+        >
+          <Smartphone size={17} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          <span>{copied ? 'Link copied' : 'Open on your Android phone'}</span>
+          {copied ? (
+            <Check size={16} strokeWidth={2.5} aria-hidden="true" className="shrink-0" />
+          ) : (
+            <Copy size={15} strokeWidth={2} aria-hidden="true" className="shrink-0" />
+          )}
+        </RippleButton>
+
+        <div className="mt-2.5 sm:mt-0 sm:absolute sm:top-full sm:left-1/2 sm:-translate-x-1/2 sm:pt-2.5 flex flex-col items-center gap-1 z-20">
+          <p className="inline-flex items-center justify-center gap-1.5 text-[13px] text-[var(--muted)] m-0 whitespace-nowrap tabular-nums">
+            <BadgeCheck size={15} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-[var(--secondary)]" />
+            <span>Copy link to install on Android · {siteConfig.version}</span>
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const handleClick = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));

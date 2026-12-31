@@ -244,9 +244,14 @@ router.post('/subscribe', async (req: AuthenticatedRequest, res: Response) => {
     }
 
     const { subscription } = req.body;
-    const userAgent = req.headers['user-agent'] || '';
+    const reqOrigin = String(req.body?.origin || req.headers['origin'] || '').trim().toLowerCase();
+    if (reqOrigin.includes('focus-forge')) {
+      return res.json({ success: false, skipped: true, reason: 'legacy_origin' });
+    }
+    const rawUa = String(req.headers['user-agent'] || '');
+    const taggedUa = reqOrigin ? `${rawUa} [origin:${reqOrigin}]`.trim() : rawUa;
 
-    await dbSavePushSubscription(userId, subscription, userAgent);
+    await dbSavePushSubscription(userId, subscription, taggedUa);
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'Subscription failed' });

@@ -68,7 +68,7 @@ class NotchScreenShareService : Service() {
         val stopPi = PendingIntent.getService(this, 4513, stopIntent, piFlags)
 
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_focentia)
             .setContentTitle(if (isBn) "স্ক্রিন শেয়ার চালু" else "Screen sharing")
             .setContentText(
                 if (isBn) "শুধু প্রশ্ন পাঠানোর সময় একটি ফ্রেম পড়া হয়" else "Reads one frame only when you ask"

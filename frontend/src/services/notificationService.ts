@@ -384,24 +384,24 @@ class NotificationService {
     const todayStr = new Date().toISOString().split("T")[0];
 
     if (category === "daily_plan") {
-      return `focusforge-daily-plan-${todayStr}`;
+      return `focentia-daily-plan-${todayStr}`;
     }
     if (category === "focus_reminder" || category === "focus_completed") {
-      return `focusforge-focus-${todayStr}`;
+      return `focentia-focus-${todayStr}`;
     }
     if (payload.taskId) {
-      return `focusforge-task-${payload.taskId}-${category}`;
+      return `focentia-task-${payload.taskId}-${category}`;
     }
     if (payload.skillId) {
-      return `focusforge-skill-${payload.skillId}-${todayStr}`;
+      return `focentia-skill-${payload.skillId}-${todayStr}`;
     }
     if (category === "break_time") {
-      return "focusforge-break";
+      return "focentia-break";
     }
     if (category === "streak_milestone") {
-      return `focusforge-streak-${todayStr}`;
+      return `focentia-streak-${todayStr}`;
     }
-    return `focusforge-${notifId}`;
+    return `focentia-${notifId}`;
   }
 
   private isBanglaActive(): boolean {
@@ -594,11 +594,16 @@ class NotificationService {
       return true;
     }
 
+    // Never fire web notifications from the retired focus-forge-* origin
+    if (typeof window !== "undefined" && window.location.hostname.includes("focus-forge")) {
+      return true;
+    }
+
     // Deliver system notification so alert triggers whether the app is in foreground or background.
 
     try {
-      const iconUrl = payload.icon || getNotificationOrbIcon(payload.orbMood || payload.category);
-      const badgeUrl = payload.badge || "/icons/badge-large.png?v=max_zoom_1";
+      const iconUrl = payload.icon || "/icons/icon-192x192.png";
+      const badgeUrl = payload.badge || "/icons/badge-large.png?v=focentia-3";
       const deterministicTag = this.generateDeterministicTag(payload, notifId);
       const nativeActions = this.buildNativeActions(payload);
       const timestamp = payload.timestamp || Date.now();

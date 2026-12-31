@@ -1,12 +1,10 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "../lib/siteMetadata";
 
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "https://focentia.vercel.app";
+  const baseUrl = SITE_URL;
   const now = new Date();
 
   return [

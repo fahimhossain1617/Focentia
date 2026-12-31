@@ -405,15 +405,21 @@ export async function dbDeleteNote(userId: string, noteId: number) {
 
 export async function dbGetMindItems(userId: string | null) {
   if (!userId) return [];
-  const res = await pool.query('SELECT * FROM mind_items WHERE user_id = $1 ORDER BY created_at DESC', [userId]);
-  return res.rows.map((row) => ({
-    id: row.id,
-    content: row.content,
-    type: row.type || 'thought',
-    source: row.source || 'home',
-    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
-    processedAt: row.processed_at ? new Date(row.processed_at).toISOString() : undefined,
-  }));
+  try {
+    const res = await pool.query('SELECT * FROM mind_items WHERE user_id = $1 ORDER BY created_at DESC', [userId]);
+    return res.rows.map((row) => ({
+      id: row.id,
+      content: row.content,
+      type: row.type || 'thought',
+      source: row.source || 'home',
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+      processedAt: row.processed_at ? new Date(row.processed_at).toISOString() : undefined,
+    }));
+  } catch (err: any) {
+    // mind_items table was dropped in favor of Local-First + E2EE sync (Migration 025)
+    if (err?.code === '42P01') return [];
+    throw err;
+  }
 }
 
 export async function dbUpsertMindItem(userId: string, body: any) {
@@ -421,39 +427,62 @@ export async function dbUpsertMindItem(userId: string, body: any) {
   if (!content || typeof content !== 'string') throw new Error('Content is required');
 
   const itemId = id || `mind_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-  const res = await pool.query(
-    `
-    INSERT INTO mind_items (id, user_id, content, type, source, created_at, processed_at)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)
-    ON CONFLICT (id) DO UPDATE SET
-      content = EXCLUDED.content,
-      type = EXCLUDED.type,
-      source = EXCLUDED.source,
-      processed_at = EXCLUDED.processed_at
-    WHERE mind_items.user_id = $2
-    RETURNING *;
-    `,
-    [itemId, userId, content.trim(), type, source, createdAt || new Date(), processedAt || null]
-  );
+  try {
+    const res = await pool.query(
+      `
+      INSERT INTO mind_items (id, user_id, content, type, source, created_at, processed_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ON CONFLICT (id) DO UPDATE SET
+        content = EXCLUDED.content,
+        type = EXCLUDED.type,
+        source = EXCLUDED.source,
+        processed_at = EXCLUDED.processed_at
+      WHERE mind_items.user_id = $2
+      RETURNING *;
+      `,
+      [itemId, userId, content.trim(), type, source, createdAt || new Date(), processedAt || null]
+    );
 
-  const row = res.rows[0];
-  return {
-    id: row.id,
-    content: row.content,
-    type: row.type,
-    source: row.source,
-    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
-    processedAt: row.processed_at ? new Date(row.processed_at).toISOString() : undefined,
-  };
+    const row = res.rows[0];
+    return {
+      id: row.id,
+      content: row.content,
+      type: row.type,
+      source: row.source,
+      createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+      processedAt: row.processed_at ? new Date(row.processed_at).toISOString() : undefined,
+    };
+  } catch (err: any) {
+    if (err?.code === '42P01') {
+      return {
+        id: itemId,
+        content: content.trim(),
+        type,
+        source,
+        createdAt: createdAt ? new Date(createdAt).toISOString() : new Date().toISOString(),
+        processedAt: processedAt ? new Date(processedAt).toISOString() : undefined,
+        localOnly: true,
+      };
+    }
+    throw err;
+  }
 }
 
 export async function dbDeleteMindItem(userId: string, id: string) {
-  await pool.query('DELETE FROM mind_items WHERE user_id = $1 AND id = $2', [userId, id]);
+  try {
+    await pool.query('DELETE FROM mind_items WHERE user_id = $1 AND id = $2', [userId, id]);
+  } catch (err: any) {
+    if (err?.code !== '42P01') throw err;
+  }
   return { success: true, id };
 }
 
 export async function dbDeleteAllMindItems(userId: string) {
-  await pool.query('DELETE FROM mind_items WHERE user_id = $1', [userId]);
+  try {
+    await pool.query('DELETE FROM mind_items WHERE user_id = $1', [userId]);
+  } catch (err: any) {
+    if (err?.code !== '42P01') throw err;
+  }
   return { success: true };
 }
 
@@ -748,6 +777,18 @@ export async function dbClearAllChatSessions(userId: string | null) {
 
 // ==================== USER PROFILE & SETTINGS ====================
 
+function formatDateOnly(val: any): string {
+  if (!val) return '';
+  if (typeof val === 'string') return val.trim().split('T')[0];
+  if (val instanceof Date && !Number.isNaN(val.getTime())) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return '';
+}
+
 export function mapProfileRow(row: any) {
   if (!row) return null;
   return {
@@ -759,15 +800,16 @@ export function mapProfileRow(row: any) {
     email: row.identifier || '',
     emailVerified: Boolean(row.email_verified || row.auth_method === 'google'),
     phone: row.phone || '',
-    dateOfBirth: row.date_of_birth ? new Date(row.date_of_birth).toISOString().split('T')[0] : '',
+    dateOfBirth: formatDateOnly(row.date_of_birth),
     gender: row.gender || '',
     country: row.country || '',
     city: row.city || '',
     bio: row.bio || '',
     avatarUrl: row.avatar_url || null,
     preferredLanguage: row.preferred_language || 'en',
-    preferredTheme: row.preferred_theme || 'dark',
+    preferredTheme: row.theme || row.preferred_theme || 'dark',
     onboardingCompleted: Boolean(row.onboarding_completed),
+    productTourCompleted: Boolean(row.product_tour_completed),
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString(),
   };
@@ -818,6 +860,12 @@ export async function dbUpdateUserProfile(userId: string, updates: Record<string
     theme: 'theme',
     preferredTheme: 'theme',
     preferred_theme: 'theme',
+    preferredLanguage: 'preferred_language',
+    preferred_language: 'preferred_language',
+    onboardingCompleted: 'onboarding_completed',
+    onboarding_completed: 'onboarding_completed',
+    productTourCompleted: 'product_tour_completed',
+    product_tour_completed: 'product_tour_completed',
     emailVerified: 'email_verified',
     email_verified: 'email_verified',
   };
@@ -1843,7 +1891,7 @@ export async function dbGetSupervisorUsers(limit: number = 100, offset: number =
     displayName: row.display_name,
     fullName: row.full_name,
     phone: row.phone,
-    dob: row.date_of_birth,
+    dob: formatDateOnly(row.date_of_birth),
     gender: row.gender,
     country: row.country,
     city: row.city,

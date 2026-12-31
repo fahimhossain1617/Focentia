@@ -43,6 +43,7 @@ import { localNotificationScheduler } from '../services/localNotificationSchedul
 import { reminderSyncService } from '../services/reminderSyncService';
 import { subscribeUserToPush } from '../utils/pushSubscription';
 import { accountManager } from '../services/accountManager';
+import { onboardingStorage } from '../services/onboardingStorage';
 import { telemetryClient } from '../services/telemetry/telemetryClient';
 
 
@@ -273,14 +274,49 @@ interface AppContextType {
 
 const FAST_CACHE_KEY_PREFIX = "focentia_fast_state_";
 
+function getSavedThemeModeSync(): 'light' | 'dark' | 'system' {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    return localStorage.getItem('focentia_manual_theme_v1') === 'dark' ? 'dark' : 'light';
+  } catch {}
+  return 'light';
+}
+
+function getActiveSessionUserIdSync(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const uid = parsed?.user?.id || parsed?.currentSession?.user?.id;
+          if (typeof uid === 'string' && uid.length > 0 && parsed?.access_token) {
+            return uid;
+          }
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
 function getFastInitialState(): { state: AppState; hasCache: boolean } {
   if (typeof window === "undefined") {
     return { state: defaultState, hasCache: false };
   }
+  const savedThemeMode = getSavedThemeModeSync();
   try {
-    const rememberedId = accountManager.getRememberedAccounts()[0]?.id || "guest";
-    const raw = localStorage.getItem(FAST_CACHE_KEY_PREFIX + rememberedId) ||
-                localStorage.getItem(FAST_CACHE_KEY_PREFIX + "guest");
+    const activeUid = getActiveSessionUserIdSync();
+    const ownerKey = activeUid || (onboardingStorage.isGuestSessionActive() ? "guest" : null);
+    if (!ownerKey) {
+      return {
+        state: { ...defaultState, theme: { ...defaultState.theme, mode: savedThemeMode } },
+        hasCache: false,
+      };
+    }
+    const raw = localStorage.getItem(FAST_CACHE_KEY_PREFIX + ownerKey);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
@@ -319,7 +355,10 @@ function getFastInitialState(): { state: AppState; hasCache: boolean } {
       }
     }
   } catch {}
-  return { state: defaultState, hasCache: false };
+  return {
+    state: { ...defaultState, theme: { ...defaultState.theme, mode: savedThemeMode } },
+    hasCache: false,
+  };
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -571,26 +610,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadUserData]);
 
-  // Initial mount load: Immediate local Dexie retrieval for instant sub-50ms startup
+  // Initial mount load: Immediate local Dexie retrieval only for active session or explicit guest mode
   useEffect(() => {
-    const fallbackUserId = typeof window !== 'undefined' ? (accountManager.getRememberedAccounts()[0]?.id || null) : null;
+    const syncSessionUserId = getActiveSessionUserIdSync();
 
-    activeUserIdRef.current = fallbackUserId;
-    requestGenRef.current += 1;
-    loadUserData(fallbackUserId, requestGenRef.current);
+    if (syncSessionUserId) {
+      activeUserIdRef.current = syncSessionUserId;
+      requestGenRef.current += 1;
+      loadUserData(syncSessionUserId, requestGenRef.current);
+    } else if (onboardingStorage.isGuestSessionActive()) {
+      activeUserIdRef.current = null;
+      requestGenRef.current += 1;
+      loadUserData(null, requestGenRef.current);
+    } else {
+      activeUserIdRef.current = null;
+      setIsLoaded(true);
+    }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       const sessionUserId = session?.user?.id || null;
-      // If offline or session refresh fails, preserve fallbackUserId from remembered accounts so user isn't wiped to guest
-      const currentUserId = sessionUserId || fallbackUserId;
-      if (currentUserId !== activeUserIdRef.current) {
-        activeUserIdRef.current = currentUserId;
+      if (sessionUserId && sessionUserId !== activeUserIdRef.current) {
+        activeUserIdRef.current = sessionUserId;
         requestGenRef.current += 1;
-        loadUserData(currentUserId, requestGenRef.current);
+        loadUserData(sessionUserId, requestGenRef.current);
+      } else if (!sessionUserId && activeUserIdRef.current !== null) {
+        activeUserIdRef.current = null;
+        requestGenRef.current += 1;
+        if (onboardingStorage.isGuestSessionActive()) {
+          loadUserData(null, requestGenRef.current);
+        } else {
+          const savedThemeMode = getSavedThemeModeSync();
+          setState({ ...defaultState, theme: { ...defaultState.theme, mode: savedThemeMode } });
+          setIsLoaded(true);
+        }
       }
-    }).catch(() => {
-      // Keep loaded fallback user state
-    });
+    }).catch(() => {});
   }, [loadUserData]);
 
   const lastPersistedPageRef = useRef<string>(state.activePage);
@@ -739,8 +793,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         requestGenRef.current += 1;
         setActiveFocusSessionState(null);
         setActiveStopwatchSessionState(null);
-        setState({ ...defaultState });
-        loadUserData(null, requestGenRef.current);
+        const savedThemeMode = getSavedThemeModeSync();
+        setState({ ...defaultState, theme: { ...defaultState.theme, mode: savedThemeMode } });
+        if (onboardingStorage.isGuestSessionActive()) {
+          loadUserData(null, requestGenRef.current);
+        } else {
+          setIsLoaded(true);
+        }
       }
     });
 
@@ -1044,9 +1103,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         let targetId = activeUserIdRef.current;
         if (!targetId || targetId === 'guest') {
           const { data: { session } } = await supabase.auth.getSession();
-          targetId = session?.user?.id || accountManager.getRememberedAccounts()[0]?.id || null;
+          targetId = session?.user?.id || null;
         }
-        if (targetId && targetId !== 'guest') {
+        if (targetId && targetId !== 'guest' && !targetId.startsWith('guest_')) {
           syncService.syncNow(targetId).catch(() => {});
         }
       } catch (syncErr) {

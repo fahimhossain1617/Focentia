@@ -84,8 +84,32 @@ import {
   sendPasswordResetOtpEmail,
 } from '@/lib/server/emailService';
 import { sendToGoogleAppsScript } from '@/lib/server/googleSheetsService';
-import { supabase } from '@/lib/supabaseClient';
+import { createClient } from '@supabase/supabase-js';
 import crypto from 'node:crypto';
+
+function getSupabaseServerUrlAndKeys() {
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
+  const anonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return { url, anonKey, serviceKey };
+}
+
+function createEphemeralSupabaseClient() {
+  const { url, anonKey, serviceKey } = getSupabaseServerUrlAndKeys();
+  const key = anonKey || serviceKey;
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
+function getSupabaseAdminClient() {
+  const { url, serviceKey } = getSupabaseServerUrlAndKeys();
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
 
 const CIPHER_KEY = crypto
   .createHash('sha256')
@@ -140,12 +164,15 @@ async function extractAuth(request: NextRequest) {
 
   if (token && token !== 'guest') {
     try {
-      const { data: { user } } = await supabase.auth.getUser(token);
-      if (user) {
-        userId = user.id;
-        isGuest = false;
-        userEmail = user.email || null;
-        authProvider = user.app_metadata?.provider || (user.email ? 'email' : 'phone');
+      const authClient = createEphemeralSupabaseClient();
+      if (authClient) {
+        const { data: { user } } = await authClient.auth.getUser(token);
+        if (user) {
+          userId = user.id;
+          isGuest = false;
+          userEmail = user.email || null;
+          authProvider = user.app_metadata?.provider || (user.email ? 'email' : 'phone');
+        }
       }
     } catch (err) {
       console.warn('[route auth] Token verification fallback:', err);
@@ -163,7 +190,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   const pathStr = path.join('/');
   const searchParams = request.nextUrl.searchParams;
 
-  const { userId, isGuest, guestId, lang, clientIp } = await extractAuth(request);
+  const { userId, isGuest, guestId, lang, clientIp, token } = await extractAuth(request);
 
   // 0.1 Admin API Dispatcher: /api/admin/*
   if (pathStr.startsWith('admin')) {
@@ -226,12 +253,18 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     try {
       let profile = await dbGetUserProfile(userId);
       if (!profile) {
-        const { data: authData } = await supabase.auth.getUser();
+        const authClient = createEphemeralSupabaseClient();
+        const { data: authData } = authClient && token
+          ? await authClient.auth.getUser(token)
+          : { data: { user: null } };
         const u = authData?.user;
         profile = await dbUpdateUserProfile(userId, {
           email: u?.email || 'user',
           fullName: u?.user_metadata?.full_name || '',
           displayName: '',
+          ...(u?.user_metadata?.date_of_birth || u?.user_metadata?.dob
+            ? { dateOfBirth: u.user_metadata.date_of_birth || u.user_metadata.dob }
+            : {}),
         });
       }
       return NextResponse.json(profile);
@@ -373,9 +406,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
   if (pathStr === 'notifications/cron') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = request.headers.get('authorization');
-    const isValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
-    const isVercelCron = request.headers.get('x-vercel-cron') === '1' && Boolean(process.env.VERCEL);
-    if (!isValidCronSecret && !isVercelCron) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
     try {
@@ -383,22 +414,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
       return NextResponse.json({ success: true, ...cycleResult });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Notification cron cycle failed' }, { status: 500 });
-    }
-  }
-
-  // 4.4. User Profile: GET /api/user/profile
-  if (pathStr === 'user/profile') {
-    if (!userId || isGuest) {
-      return NextResponse.json({ error: 'Unauthorized', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
-    }
-    try {
-      const profile = await dbGetUserProfile(userId);
-      if (!profile) {
-        return NextResponse.json({ error: 'Profile not found' }, { status: 404 });
-      }
-      return NextResponse.json(profile);
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to fetch profile' }, { status: 500 });
     }
   }
 
@@ -611,65 +626,6 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     }
   }
 
-  // 8.2. Notifications GET Endpoints
-  if (pathStr === 'notifications') {
-    if (!userId || isGuest) return NextResponse.json({ notifications: [] });
-    try {
-      const notifications = await dbGetNotifications(userId);
-      return NextResponse.json({ notifications });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to fetch notifications' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/settings') {
-    if (!userId || isGuest) {
-      return NextResponse.json({
-        pushEnabled: true,
-        taskReminders: true,
-        focusReminders: true,
-        dailyProgressReminders: true,
-        dailyReminderTime: '20:00',
-        timezone: 'UTC',
-        quietHoursEnabled: true,
-        quietHoursStart: '22:00',
-        quietHoursEnd: '07:00',
-        orbReactionsMode: 'on',
-        dailyLimit: 5,
-        skillReminders: true,
-        inactivityReminders: true,
-        diaryReminder: true,
-        aiCompanionReminder: true,
-      });
-    }
-    try {
-      const settings = await dbGetNotificationSettings(userId);
-      return NextResponse.json(settings);
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to fetch notification settings' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/rotation') {
-    if (!userId || isGuest) return NextResponse.json({ rotation: {} });
-    try {
-      const rotation = await dbGetRotationStates(userId);
-      return NextResponse.json({ rotation });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to get rotation states' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/cron') {
-    try {
-      // Evaluate and dispatch due scheduled notifications for all registered users
-      const cycleResult = await runNotificationSchedulerCycle();
-      return NextResponse.json({ success: true, ...cycleResult });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Notification cron failed' }, { status: 500 });
-    }
-  }
-
   // 4.3. Scheduled Reminders: GET /api/notifications/reminders
   if (pathStr === 'notifications/reminders' || pathStr === 'reminders') {
     if (!userId || isGuest) return NextResponse.json({ reminders: [] });
@@ -810,7 +766,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
   // Zero database entries until 6-digit OTP verified!
   // ==========================================
   if (pathStr === 'auth/pre-signup') {
-    const { fullName, email, password } = body;
+    const { fullName, email, password, dateOfBirth, dob } = body;
     if (!fullName?.trim()) {
       return NextResponse.json({ error: 'Please enter your full name.' }, { status: 400 });
     }
@@ -820,6 +776,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
+    const rawDob = typeof (dateOfBirth ?? dob) === 'string' ? String(dateOfBirth ?? dob).trim() : '';
+    let cleanDob: string | null = null;
+    if (rawDob) {
+      const vDob = validateDateOfBirth(rawDob);
+      if (!vDob.valid) {
+        return NextResponse.json({ error: vDob.message, code: vDob.code }, { status: 400 });
+      }
+      cleanDob = rawDob;
+    }
 
     const vPass = validatePassword(password);
     if (!vPass.valid) {
@@ -843,22 +808,30 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       const otpCode = crypto.randomInt(100000, 1000000).toString();
       const encryptedPassword = encryptPassword(password);
 
-      // Store in pending_signups with 15 minutes expiry
+      // Ensure date_of_birth column exists and store in pending_signups with 15 minutes expiry
+      await pool.query('ALTER TABLE public.pending_signups ADD COLUMN IF NOT EXISTS date_of_birth TEXT');
       await pool.query(
-        `INSERT INTO public.pending_signups (email, full_name, password_hash, otp_code, created_at, expires_at)
-         VALUES ($1, $2, $3, $4, NOW(), NOW() + INTERVAL '15 minutes')
+        `INSERT INTO public.pending_signups (email, full_name, password_hash, otp_code, date_of_birth, created_at, expires_at)
+         VALUES ($1, $2, $3, $4, $5, NOW(), NOW() + INTERVAL '15 minutes')
          ON CONFLICT (email) DO UPDATE SET
            full_name = EXCLUDED.full_name,
            password_hash = EXCLUDED.password_hash,
            otp_code = EXCLUDED.otp_code,
+           date_of_birth = EXCLUDED.date_of_birth,
            attempts = 0,
            created_at = NOW(),
            expires_at = NOW() + INTERVAL '15 minutes'`,
-        [cleanEmail, cleanName, encryptedPassword, otpCode]
+        [cleanEmail, cleanName, encryptedPassword, otpCode, cleanDob]
       );
 
       // Send OTP via email
-      await sendVerificationOtpEmail(cleanEmail, otpCode, cleanName);
+      const emailSent = await sendVerificationOtpEmail(cleanEmail, otpCode, cleanName);
+      if (!emailSent) {
+        return NextResponse.json(
+          { error: 'Unable to send verification email right now. Please try again shortly.' },
+          { status: 500 }
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -905,44 +878,91 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
         return NextResponse.json({ error: 'Incorrect verification code. Please check and try again.' }, { status: 400 });
       }
 
-      // OTP is valid! Decrypt password and create user in Supabase
+      // OTP is valid! Decrypt password and create confirmed user via Supabase Admin API
       const plainPassword = decryptPassword(pending.password_hash);
       const cleanName = pending.full_name;
+      const cleanDob = pending.date_of_birth ? String(pending.date_of_birth).trim() : null;
 
-      // 1. Create user in Supabase auth
-      const signUpRes = await supabase.auth.signUp({
-        email: cleanEmail,
-        password: plainPassword,
-        options: {
-          data: {
-            full_name: cleanName,
-            display_name: cleanName,
-          },
-        },
-      });
+      const supabaseAdmin = getSupabaseAdminClient();
+      const ephemeralClient = createEphemeralSupabaseClient();
 
-      if (signUpRes.error && !signUpRes.error.message.toLowerCase().includes('already registered')) {
-        return NextResponse.json({ error: signUpRes.error.message }, { status: 400 });
+      let createdUserId: string | null = null;
+      const userMetadata = {
+        full_name: cleanName,
+        display_name: cleanName,
+        ...(cleanDob ? { date_of_birth: cleanDob, dob: cleanDob } : {}),
+      };
+
+      if (supabaseAdmin) {
+        const createRes = await supabaseAdmin.auth.admin.createUser({
+          email: cleanEmail,
+          password: plainPassword,
+          email_confirm: true,
+          user_metadata: userMetadata,
+        });
+        if (createRes.error) {
+          const msgLower = createRes.error.message.toLowerCase();
+          if (msgLower.includes('already') || msgLower.includes('registered') || msgLower.includes('exists')) {
+            return NextResponse.json({ error: 'An account with this email already exists. Please log in.' }, { status: 409 });
+          }
+          return NextResponse.json({ error: createRes.error.message }, { status: 400 });
+        }
+        createdUserId = createRes.data?.user?.id || null;
+      } else if (ephemeralClient) {
+        const signUpRes = await ephemeralClient.auth.signUp({
+          email: cleanEmail,
+          password: plainPassword,
+          options: { data: userMetadata },
+        });
+        if (signUpRes.error && !signUpRes.error.message.toLowerCase().includes('already registered')) {
+          return NextResponse.json({ error: signUpRes.error.message }, { status: 400 });
+        }
+        createdUserId = signUpRes.data?.user?.id || null;
+        await pool.query('UPDATE auth.users SET email_confirmed_at = NOW() WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
+      } else {
+        return NextResponse.json({ error: 'Authentication service is not configured.' }, { status: 503 });
       }
 
-      // 2. Mark confirmed in auth.users and public.profiles so login works immediately
-      await pool.query('UPDATE auth.users SET email_confirmed_at = NOW() WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
-      await pool.query('UPDATE public.profiles SET email_verified = true WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
+      // 2. Ensure profile fields (email_verified, full_name, display_name, date_of_birth) are persisted
+      await pool.query(
+        `UPDATE public.profiles
+         SET email_verified = true,
+             full_name = COALESCE(NULLIF(full_name, ''), $2),
+             display_name = COALESCE(NULLIF(NULLIF(display_name, ''), 'User'), $2),
+             date_of_birth = COALESCE(date_of_birth, NULLIF($3, '')::date),
+             updated_at = NOW()
+         WHERE LOWER(email) = LOWER($1) OR ($4::uuid IS NOT NULL AND id = $4::uuid)`,
+        [cleanEmail, cleanName, cleanDob || '', createdUserId]
+      );
 
       // 3. Remove pending registration
       await pool.query('DELETE FROM public.pending_signups WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
+
+      // 4. Issue active session tokens directly without exposing plaintext password in response
+      let sessionTokens: { access_token: string; refresh_token: string } | null = null;
+      if (ephemeralClient) {
+        const signInRes = await ephemeralClient.auth.signInWithPassword({
+          email: cleanEmail,
+          password: plainPassword,
+        });
+        if (signInRes.data?.session) {
+          sessionTokens = {
+            access_token: signInRes.data.session.access_token,
+            refresh_token: signInRes.data.session.refresh_token,
+          };
+        }
+      }
 
       return NextResponse.json({
         success: true,
         message: 'Email verified successfully! You can now log in.',
         user: {
+          id: createdUserId,
           email: cleanEmail,
           fullName: cleanName,
+          dateOfBirth: cleanDob || '',
         },
-        credentials: {
-          email: cleanEmail,
-          password: plainPassword,
-        }
+        ...(sessionTokens ? { session: sessionTokens } : {}),
       });
     } catch (err: any) {
       console.error('[auth/verify-signup] Error:', err);
@@ -958,12 +978,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Check rate limit: 1 per 60 seconds
-    const rateCheck = await checkRateLimitAsync(`resend_otp:${cleanEmail}`, 1, 60000);
-    if (!rateCheck.allowed) {
-      return NextResponse.json({ error: `Please wait ${rateCheck.retryAfterSeconds} seconds before requesting a new code.` }, { status: 429 });
-    }
-
     try {
       const res = await pool.query('SELECT * FROM public.pending_signups WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
       if (res.rows.length === 0) {
@@ -971,16 +985,34 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       }
 
       const pending = res.rows[0];
+      const elapsedMs = Date.now() - new Date(pending.created_at).getTime();
+      if (Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < 55000) {
+        const waitSec = Math.max(1, Math.ceil((55000 - elapsedMs) / 1000));
+        return NextResponse.json({ error: `Please wait ${waitSec} seconds before requesting a new code.` }, { status: 429 });
+      }
+
+      // Check rate limit: 1 per 60 seconds
+      const rateCheck = await checkRateLimitAsync(`resend_otp:${cleanEmail}`, 1, 60000);
+      if (!rateCheck.allowed) {
+        return NextResponse.json({ error: `Please wait ${rateCheck.retryAfterSeconds} seconds before requesting a new code.` }, { status: 429 });
+      }
+
       const newOtpCode = crypto.randomInt(100000, 1000000).toString();
 
       await pool.query(
         `UPDATE public.pending_signups 
-         SET otp_code = $1, attempts = 0, expires_at = NOW() + INTERVAL '15 minutes'
+         SET otp_code = $1, attempts = 0, created_at = NOW(), expires_at = NOW() + INTERVAL '15 minutes'
          WHERE LOWER(email) = LOWER($2)`,
         [newOtpCode, cleanEmail]
       );
 
-      await sendVerificationOtpEmail(cleanEmail, newOtpCode, pending.full_name);
+      const emailSent = await sendVerificationOtpEmail(cleanEmail, newOtpCode, pending.full_name);
+      if (!emailSent) {
+        return NextResponse.json(
+          { error: 'Unable to resend verification email right now. Please try again shortly.' },
+          { status: 500 }
+        );
+      }
 
       return NextResponse.json({ success: true, message: 'A fresh verification code has been dispatched to your email.' });
     } catch (err: any) {
@@ -1053,7 +1085,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       );
 
       // Send OTP via email
-      await sendPasswordResetOtpEmail(cleanEmail, otpCode, recipientName);
+      const emailSent = await sendPasswordResetOtpEmail(cleanEmail, otpCode, recipientName);
+      if (!emailSent) {
+        return NextResponse.json(
+          { error: 'Unable to send reset email right now. Please try again shortly.' },
+          { status: 500 }
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -1105,7 +1143,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       const meta = userRes.rows[0]?.raw_user_meta_data || {};
       const recipientName = meta.full_name || meta.display_name || cleanEmail.split('@')[0];
 
-      await sendPasswordResetOtpEmail(cleanEmail, newOtpCode, recipientName);
+      const emailSent = await sendPasswordResetOtpEmail(cleanEmail, newOtpCode, recipientName);
+      if (!emailSent) {
+        return NextResponse.json(
+          { error: 'Unable to resend reset email right now. Please try again shortly.' },
+          { status: 500 }
+        );
+      }
 
       return NextResponse.json({ success: true, message: 'A fresh verification code has been dispatched to your email.' });
     } catch (err: any) {
@@ -1170,24 +1214,37 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
         return NextResponse.json({ error: vPass.message, code: vPass.code }, { status: 400 });
       }
 
-      // 1. Update password in PostgreSQL auth.users
-      try {
-        await pool.query(
-          `UPDATE auth.users 
-           SET encrypted_password = extensions.crypt($1, extensions.gen_salt('bf')),
-               updated_at = NOW()
-           WHERE LOWER(email) = LOWER($2)`,
-          [targetPassword, cleanEmail]
-        );
-      } catch (sqlErr) {
-        // Fallback without extensions prefix if installed in public schema
-        await pool.query(
-          `UPDATE auth.users 
-           SET encrypted_password = crypt($1, gen_salt('bf')),
-               updated_at = NOW()
-           WHERE LOWER(email) = LOWER($2)`,
-          [targetPassword, cleanEmail]
-        );
+      // 1. Update password via Supabase Admin API (fallback to PostgreSQL crypt)
+      let updatedViaAdmin = false;
+      const supabaseAdmin = getSupabaseAdminClient();
+      if (supabaseAdmin) {
+        const userRow = await pool.query('SELECT id FROM auth.users WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
+        const targetId = userRow.rows[0]?.id;
+        if (targetId) {
+          const { error: admErr } = await supabaseAdmin.auth.admin.updateUserById(targetId, {
+            password: targetPassword,
+          });
+          if (!admErr) updatedViaAdmin = true;
+        }
+      }
+      if (!updatedViaAdmin) {
+        try {
+          await pool.query(
+            `UPDATE auth.users 
+             SET encrypted_password = extensions.crypt($1, extensions.gen_salt('bf')),
+                 updated_at = NOW()
+             WHERE LOWER(email) = LOWER($2)`,
+            [targetPassword, cleanEmail]
+          );
+        } catch {
+          await pool.query(
+            `UPDATE auth.users 
+             SET encrypted_password = crypt($1, gen_salt('bf')),
+                 updated_at = NOW()
+             WHERE LOWER(email) = LOWER($2)`,
+            [targetPassword, cleanEmail]
+          );
+        }
       }
 
       // 2. Remove pending reset record
@@ -1406,9 +1463,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
     }
 
     try {
-      // 1. Re-authenticate current user with current password
+      const authClient = createEphemeralSupabaseClient();
+      const supabaseAdmin = getSupabaseAdminClient();
+
+      // 1. Re-authenticate current user with current password using an isolated ephemeral client
       if (userEmail) {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
+        if (!authClient) {
+          return NextResponse.json({ error: 'Authentication service unavailable.', code: ERROR_CODES.SERVER_ERROR }, { status: 503 });
+        }
+        const { error: signInError } = await authClient.auth.signInWithPassword({
           email: userEmail,
           password: currentPassword,
         });
@@ -1417,13 +1480,21 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
         }
       }
 
-      // 2. Update to new password
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: newPassword,
-      });
-
-      if (updateError) {
-        return NextResponse.json({ error: updateError.message, code: ERROR_CODES.SERVER_ERROR }, { status: 500 });
+      // 2. Update to new password via Supabase Admin API (or scoped ephemeral client fallback)
+      if (supabaseAdmin) {
+        const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          password: newPassword,
+        });
+        if (updateError) {
+          return NextResponse.json({ error: updateError.message, code: ERROR_CODES.SERVER_ERROR }, { status: 500 });
+        }
+      } else if (authClient) {
+        const { error: updateError } = await authClient.auth.updateUser({ password: newPassword });
+        if (updateError) {
+          return NextResponse.json({ error: updateError.message, code: ERROR_CODES.SERVER_ERROR }, { status: 500 });
+        }
+      } else {
+        return NextResponse.json({ error: 'Authentication service unavailable.', code: ERROR_CODES.SERVER_ERROR }, { status: 503 });
       }
 
       // 3. Send security alert email
@@ -1482,8 +1553,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       return NextResponse.json({ success: false, guest: true, error: 'Authentication required to save push subscription' }, { status: 401 });
     }
     try {
-      const userAgent = request.headers.get('user-agent') || '';
-      await dbSavePushSubscription(userId, body.subscription, userAgent);
+      const reqOrigin = String(body.origin || request.headers.get('origin') || '').trim().toLowerCase();
+      if (reqOrigin.includes('focus-forge')) {
+        return NextResponse.json({ success: false, skipped: true, reason: 'legacy_origin' }, { status: 200 });
+      }
+      const rawUa = request.headers.get('user-agent') || '';
+      const taggedUa = reqOrigin ? `${rawUa} [origin:${reqOrigin}]`.trim() : rawUa;
+      await dbSavePushSubscription(userId, body.subscription, taggedUa);
       return NextResponse.json({ success: true, saved: true, userId, endpoint: body.subscription?.endpoint });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Subscription failed' }, { status: 500 });
@@ -1508,8 +1584,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       return NextResponse.json({ success: true, guest: true });
     }
     try {
-      const notif = body.notification || body;
-      await dbSaveNotification(userId, notif);
+      if (Array.isArray(body.notifications)) {
+        for (const n of body.notifications) {
+          if (n && n.title) {
+            await dbSaveNotification(userId, n);
+          }
+        }
+      } else {
+        const notif = body.notification || body;
+        if (notif && notif.title) {
+          await dbSaveNotification(userId, notif);
+        }
+      }
       return NextResponse.json({ success: true });
     } catch (err: any) {
       return NextResponse.json({ error: err?.message || 'Failed to sync notification' }, { status: 500 });
@@ -1576,9 +1662,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
   if (pathStr === 'notifications/cron') {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = request.headers.get('authorization');
-    const isValidCronSecret = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
-    const isVercelCron = request.headers.get('x-vercel-cron') === '1' && Boolean(process.env.VERCEL);
-    if (!isValidCronSecret && !isVercelCron) {
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: 'Unauthorized cron invocation' }, { status: 401 });
     }
     try {
@@ -1885,94 +1969,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
     });
   }
 
-  // 7.1. User Avatar Upload: POST /api/user/avatar
-  if (pathStr === 'user/avatar') {
-    if (!userId || isGuest) {
-      return NextResponse.json({ error: 'Unauthorized', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
-    }
-    const { avatarBase64 } = body;
-    if (!avatarBase64 || typeof avatarBase64 !== 'string') {
-      return NextResponse.json({ error: 'Avatar base64 image data is required', code: ERROR_CODES.INVALID_INPUT }, { status: 400 });
-    }
-    try {
-      const profile = await dbUpdateUserProfile(userId, { avatarUrl: avatarBase64 });
-      return NextResponse.json({ success: true, profile });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to upload avatar', code: ERROR_CODES.SERVER_ERROR }, { status: 500 });
-    }
-  }
-
-  // 7.2. Review Prompt: Action Increment POST /api/reviews/action
-  if (pathStr === 'reviews/action') {
-    if (!userId || isGuest) {
-      return NextResponse.json({ success: true, status: 'eligible' });
-    }
-    try {
-      const cur = await dbGetReviewPromptState(userId);
-      if (cur?.status === 'submitted') {
-        return NextResponse.json({ success: true, status: 'submitted' });
-      }
-      const newCount = (cur?.meaningfulActions || 0) + 1;
-      await dbUpsertReviewPromptState(userId, {
-        status: cur?.status || 'eligible',
-        meaningfulActions: newCount,
-      });
-      return NextResponse.json({ success: true, count: newCount });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to record review action' }, { status: 500 });
-    }
-  }
-
-  // 7.3. Review Prompt: Skip Modal POST /api/reviews/skip
-  if (pathStr === 'reviews/skip') {
-    if (!userId || isGuest) {
-      return NextResponse.json({ success: true });
-    }
-    try {
-      const cur = await dbGetReviewPromptState(userId);
-      if (cur?.status === 'submitted') {
-        return NextResponse.json({ success: true });
-      }
-      const newSkip = (cur?.skipCount || 0) + 1;
-      let delayHours = 84;
-      if (newSkip === 1) delayHours = 84;
-      else if (newSkip === 2) delayHours = 240;
-      else delayHours = 1080;
-      const nextPrompt = new Date(Date.now() + delayHours * 60 * 60 * 1000).toISOString();
-      await dbUpsertReviewPromptState(userId, {
-        status: 'skipped',
-        meaningfulActions: 0,
-        skipCount: newSkip,
-        lastShownAt: new Date().toISOString(),
-        nextPromptAt: nextPrompt,
-      });
-      return NextResponse.json({ success: true, nextPromptAt: nextPrompt });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to skip review' }, { status: 500 });
-    }
-  }
-
-  // 7.4. Review Prompt: Submit Review POST /api/reviews/submit
-  if (pathStr === 'reviews/submit') {
-    const { rating, comment } = body;
-    if (!rating && (!comment || !comment.trim())) {
-      return NextResponse.json({ error: 'Please provide a star rating or comment', code: ERROR_CODES.INVALID_INPUT }, { status: 400 });
-    }
-    try {
-      const targetUserId = !isGuest && userId ? userId : null;
-      await dbInsertReview(targetUserId, rating || null, comment?.trim() || null);
-      if (targetUserId) {
-        await dbUpsertReviewPromptState(targetUserId, {
-          status: 'submitted',
-          submittedAt: new Date().toISOString(),
-        });
-      }
-      return NextResponse.json({ success: true, message: 'Review submitted successfully' });
-    } catch (err: any) {
-      return NextResponse.json({ error: err?.message || 'Failed to submit review' }, { status: 500 });
-    }
-  }
-
   // 7.5. Mind Items: POST /api/mind-items or /api/mind
   if (pathStr === 'mind-items' || pathStr === 'mind') {
     if (!userId || isGuest) {
@@ -2248,7 +2244,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
 
   // 17. Reviews & Prompt State
   if (pathStr === 'reviews/prompt-state' || pathStr === 'reviews/state') {
-    if (!userId) return NextResponse.json({ error: 'Unauthorized', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
+    if (!userId || isGuest) return NextResponse.json({ error: 'Unauthorized', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
     try {
       const saved = await dbUpsertReviewPromptState(userId, body);
       return NextResponse.json(saved);
@@ -2333,107 +2329,6 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
       return NextResponse.json({ success: true, message: 'Review submitted successfully' });
     } catch (err: any) {
       return NextResponse.json({ error: err.message || 'Failed to submit review' }, { status: 500 });
-    }
-  }
-
-  // 17.5. Notifications POST Endpoints
-  if (pathStr === 'notifications/settings') {
-    if (!userId || isGuest) return NextResponse.json({ success: true, guest: true });
-    try {
-      const settings = await dbUpsertNotificationSettings(userId, body);
-      return NextResponse.json({ success: true, settings });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Failed to update notification settings' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/subscribe') {
-    if (!userId || isGuest) return NextResponse.json({ success: true, guest: true });
-    try {
-      const { subscription } = body;
-      const userAgent = request.headers.get('user-agent') || '';
-      await dbSavePushSubscription(userId, subscription, userAgent);
-      return NextResponse.json({ success: true });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Subscription failed' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/unsubscribe') {
-    if (!userId || isGuest) return NextResponse.json({ success: true });
-    try {
-      const { endpoint } = body;
-      await dbRemovePushSubscription(userId, endpoint);
-      return NextResponse.json({ success: true });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Unsubscribe failed' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/send-push') {
-    if (!userId || isGuest) return NextResponse.json({ success: true, guest: true, sentCount: 0 });
-    try {
-      const payload = body.payload || body;
-      const result = await sendWebPushToUser(userId, payload);
-      return NextResponse.json({ success: true, ...result });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Failed to send push notification' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/test') {
-    try {
-      const isBengali = lang === 'bn';
-      const payload = {
-        title: isBengali ? 'Focentia নোটিফিকেশন সক্রিয়' : 'Focentia Notification Active',
-        body: isBengali 
-          ? 'আপনার নোটিফিকেশন সিস্টেম সম্পূর্ণ সক্রিয় রয়েছে। ব্যাকগ্রাউন্ড পুশ প্রস্তুত।' 
-          : 'Your notification system is fully active. Background Web Push is ready.',
-        timestamp: Date.now(),
-        category: 'system',
-        actionRoute: 'today',
-        lang,
-      };
-
-      let pushResult = { sentCount: 0, failedCount: 0, removedExpired: 0 };
-      if (userId && !isGuest) {
-        pushResult = await sendWebPushToUser(userId, payload);
-      }
-
-      return NextResponse.json({ success: true, payload, pushResult });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Notification test failed' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/sync') {
-    if (!userId || isGuest) return NextResponse.json({ success: true, guest: true });
-    try {
-      const { notifications } = body;
-      if (Array.isArray(notifications)) {
-        for (const n of notifications) {
-          if (n && n.title) {
-            await dbSaveNotification(userId, n);
-          }
-        }
-      }
-      return NextResponse.json({ success: true });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Failed to sync notifications' }, { status: 500 });
-    }
-  }
-
-  if (pathStr === 'notifications/rotation') {
-    if (!userId || isGuest) return NextResponse.json({ success: true });
-    try {
-      const { category, bag, lastUsedId } = body;
-      if (!category || !Array.isArray(bag)) {
-        return NextResponse.json({ error: 'Invalid category or bag' }, { status: 400 });
-      }
-      await dbSaveRotationState(userId, category, bag, lastUsedId || null);
-      return NextResponse.json({ success: true });
-    } catch (err: any) {
-      return NextResponse.json({ error: err.message || 'Failed to save rotation state' }, { status: 500 });
     }
   }
 
@@ -2641,6 +2536,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   // 1.5. Purge Encrypted Sync Data: DELETE /api/sync/purge
   if (pathStr === 'sync/purge') {
+    if (!userId || isGuest) {
+      return NextResponse.json({ error: 'Authentication required', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
+    }
     try {
       await pool.query('DELETE FROM encrypted_sync_records WHERE user_id = $1', [userId]);
       return NextResponse.json({ success: true });
@@ -2651,6 +2549,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   // 1.6. Purge Encryption Key & Data: DELETE /api/crypto/keys
   if (pathStr === 'crypto/keys') {
+    if (!userId || isGuest) {
+      return NextResponse.json({ error: 'Authentication required', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
+    }
     try {
       await pool.query('DELETE FROM user_encryption_keys WHERE user_id = $1', [userId]);
       await pool.query('DELETE FROM encrypted_sync_records WHERE user_id = $1', [userId]);
@@ -2662,6 +2563,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   // 2. Avatar Removal: DELETE /api/user/avatar
   if (pathStr === 'user/avatar') {
+    if (!userId || isGuest) {
+      return NextResponse.json({ error: 'Authentication required', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
+    }
     try {
       const profile = await dbUpdateUserProfile(userId, { avatarUrl: null });
       return NextResponse.json({ success: true, profile });
@@ -2672,6 +2576,9 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
 
   // 3. Delete Account: DELETE /api/user/account
   if (pathStr === 'user/account') {
+    if (!userId || isGuest) {
+      return NextResponse.json({ error: 'Authentication required', code: ERROR_CODES.UNAUTHORIZED }, { status: 401 });
+    }
     let body: any = {};
     try {
       body = await request.json();
@@ -2685,17 +2592,20 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
       }, { status: 400 });
     }
 
-    // If password account, re-authenticate
+    // If password account and password supplied, re-authenticate with ephemeral client
     if (authProvider === 'email' && body.password && userEmail) {
-      const { error: authErr } = await supabase.auth.signInWithPassword({
-        email: userEmail,
-        password: body.password,
-      });
-      if (authErr) {
-        return NextResponse.json({
-          error: 'Password confirmation failed.',
-          code: ERROR_CODES.INVALID_CREDENTIALS,
-        }, { status: 400 });
+      const authClient = createEphemeralSupabaseClient();
+      if (authClient) {
+        const { error: authErr } = await authClient.auth.signInWithPassword({
+          email: userEmail,
+          password: body.password,
+        });
+        if (authErr) {
+          return NextResponse.json({
+            error: 'Password confirmation failed.',
+            code: ERROR_CODES.INVALID_CREDENTIALS,
+          }, { status: 400 });
+        }
       }
     }
 
@@ -2708,12 +2618,14 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
         sendAccountDeletedEmail(userEmail);
       }
 
-      // 3. Delete auth account in Supabase
-      try {
-        const adminClient = supabase;
-        // In client context, signing out completes the session purge
-        await adminClient.auth.signOut();
-      } catch {}
+      // 3. Permanently delete auth account in Supabase via Admin API
+      const supabaseAdmin = getSupabaseAdminClient();
+      if (supabaseAdmin) {
+        const { error: delErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
+        if (delErr) {
+          console.warn('[DELETE user/account] Supabase admin delete notice:', delErr.message);
+        }
+      }
 
       return NextResponse.json({ success: true, message: 'Account permanently deleted.' });
     } catch (err: any) {

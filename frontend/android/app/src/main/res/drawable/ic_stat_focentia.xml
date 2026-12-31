@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!--
+        Focentia monochrome Android status bar notification icon.
+        Solid white circle with the real Focentia logo cut out as transparent
+        using evenOdd fillType (natively supported on minSdk 24+).
+    -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,1 A11,11 0 1,1 12,23 A11,11 0 1,1 12,1 Z M5.9,11.92 V9.72 C5.9,6.89 7.99,4.95 10.87,4.95 H15.33 C16.9,4.95 17.95,4.53 18.47,4.06 C18.42,5.84 17.42,7.55 15.07,7.62 H11 C10.04,7.62 9.35,8.33 9.35,9.25 V11.92 Z M18.03,9.09 L18.1,11.08 C18.16,11.87 17.82,12.34 17.48,12.55 L8.78,19.6 C8.52,19.78 7.73,19.89 6.6,19.94 L8.7,17.95 C10.35,17.58 11.27,16.32 11.35,14.75 C11.35,14.1 11.19,13.7 11,13.49 C12.71,12.39 15.59,10.3 18.03,9.09 Z M8.07,12.06 A2.82,2.82 0 1,1 8.07,17.7 A2.82,2.82 0 1,1 8.07,12.06 Z M8.07,12.83 A2.05,2.05 0 1,1 8.07,16.93 A2.05,2.05 0 1,1 8.07,12.83 Z M8.07,13.7 A1.18,1.18 0 1,1 8.07,16.06 A1.18,1.18 0 1,1 8.07,13.7 Z" />
+</vector>

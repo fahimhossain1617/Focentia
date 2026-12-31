@@ -27,6 +27,19 @@ export default function RootRouteGate() {
   const [openApp, setOpenApp] = useState<boolean>(IS_CAPACITOR_EXPORT);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const hash = window.location.hash || "";
+      const search = window.location.search || "";
+      if (hash.includes("type=recovery") || search.includes("type=recovery")) {
+        window.location.replace(`/reset-password${search}${hash}`);
+        return;
+      }
+      if (search.includes("code=") || hash.includes("access_token=")) {
+        window.location.replace(`/auth/callback${search}${hash}`);
+        return;
+      }
+    }
+
     if (IS_CAPACITOR_EXPORT || isNativePlatform()) {
       setOpenApp(true);
       return;

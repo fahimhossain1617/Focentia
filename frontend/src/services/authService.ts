@@ -24,20 +24,29 @@ export const LIVE_SITE_URL = 'https://focentia.vercel.app';
  * Returns a valid absolute redirect URL for Supabase Auth flows (OAuth, OTP, Password Reset).
  */
 export function getAuthRedirectUrl(path: string = '/auth/callback'): string {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+
   if (!isNativePlatform() && typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin.replace(/\/$/, '');
-    return `${origin}${path}`;
+    if (!origin.includes('focus-forge-fahimhossain1617')) {
+      return `${origin}${cleanPath}`;
+    }
   }
 
-  const envUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (envUrl) {
-    const formatted = envUrl.startsWith('http://') || envUrl.startsWith('https://')
-      ? envUrl
-      : `https://${envUrl}`;
-    return `${formatted.replace(/\/$/, '')}${path}`;
+  const envUrl = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    ''
+  ).trim();
+  if (envUrl && !envUrl.includes('focus-forge-fahimhossain1617')) {
+    const formatted =
+      envUrl.startsWith('http://') || envUrl.startsWith('https://')
+        ? envUrl
+        : `https://${envUrl}`;
+    return `${formatted.replace(/\/$/, '')}${cleanPath}`;
   }
 
-  return `${LIVE_SITE_URL}${path}`;
+  return `${LIVE_SITE_URL}${cleanPath}`;
 }
 
 export const authService = {
@@ -100,7 +109,7 @@ export const authService = {
   // ==========================================
   // SIGNUP FLOW (Pre-Verification: Zero DB writes until OTP verified!)
   // ==========================================
-  async signUp(fullName: string, email: string, password: string): Promise<{
+  async signUp(fullName: string, email: string, password: string, dateOfBirth?: string): Promise<{
     success: boolean;
     user?: User;
     session?: any;
@@ -108,12 +117,18 @@ export const authService = {
   }> {
     const cleanEmail = email.trim().toLowerCase();
     const cleanName = fullName.trim();
+    const cleanDob = dateOfBirth?.trim() || undefined;
 
     try {
       const resp = await fetch(resolveApiUrl('/api/auth/pre-signup'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName: cleanName, email: cleanEmail, password }),
+        body: JSON.stringify({
+          fullName: cleanName,
+          email: cleanEmail,
+          password,
+          ...(cleanDob ? { dateOfBirth: cleanDob } : {}),
+        }),
       });
 
       const data = await resp.json();
@@ -136,6 +151,7 @@ export const authService = {
           data: {
             full_name: cleanName,
             display_name: cleanName,
+            ...(cleanDob ? { date_of_birth: cleanDob, dob: cleanDob } : {}),
           },
           emailRedirectTo: redirectUrl,
         }
@@ -175,7 +191,16 @@ export const authService = {
         const data = await resp.json();
 
         if (resp.ok && data.success) {
-          // If credentials returned, auto sign-in
+          if (data.session?.access_token && data.session?.refresh_token) {
+            const sessionRes = await supabase.auth.setSession({
+              access_token: data.session.access_token,
+              refresh_token: data.session.refresh_token,
+            });
+            if (sessionRes.data?.user) {
+              return { success: true, user: mapSupabaseUserToUser(sessionRes.data.user, 'email') };
+            }
+          }
+          // Legacy credentials fallback (if returned by older servers)
           if (data.credentials?.password) {
             const loginRes = await supabase.auth.signInWithPassword({
               email: cleanEmail,

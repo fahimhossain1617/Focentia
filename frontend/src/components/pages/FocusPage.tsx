@@ -455,18 +455,26 @@ export default function FocusPage() {
   const timerElapsedSecondsRef = useRef(timer.elapsedSeconds);
   timerElapsedSecondsRef.current = timer.elapsedSeconds;
 
-  // Hydrate timer engine once on mount from persisted activeFocusSession
+  // Hydrate timer engine once on mount from persisted activeFocusSession (timestamp-based)
   useEffect(() => {
     if (restoredActiveFocusRef.current || !activeFocusSession) return;
-    if (activeFocusSession.running && activeFocusSession.endsAtMs <= Date.now()) {
-      return;
-    }
     restoredActiveFocusRef.current = true;
     const isWorkMode = activeFocusSession.phase === "focus_active";
     if (!isWorkMode && activeFocusSession.targetMinutes > 0) {
       setSelectedBreakDuration(activeFocusSession.targetMinutes);
       selectedBreakDurationRef.current = activeFocusSession.targetMinutes;
       lastCompletedSessionIdRef.current = activeFocusSession.sessionId || null;
+    }
+    if (activeFocusSession.running && activeFocusSession.endsAtMs <= Date.now()) {
+      // Session finished while tab was in background or on another page -> trigger completion now
+      if (isWorkMode) {
+        activeSessionIdRef.current = activeFocusSession.sessionId || activeSessionIdRef.current;
+        timerWorkMinutesRef.current = activeFocusSession.targetMinutes || timerWorkMinutesRef.current || 25;
+        handleWorkComplete();
+      } else {
+        handleBreakComplete();
+      }
+      return;
     }
     if (activeFocusSession.running) {
       timer.resumeFromEpoch(
@@ -484,7 +492,7 @@ export default function FocusPage() {
       const remainingMs = Math.max(1000, activeFocusSession.durationMs - elapsedWhileActive);
       timer.restorePaused(remainingMs, activeFocusSession.durationMs, isWorkMode);
     }
-  }, [activeFocusSession, timer]);
+  }, [activeFocusSession, timer, handleWorkComplete, handleBreakComplete]);
 
   // Custom Duration State (Hours and Minutes)
   const [customHours, setCustomHours] = useState<number>(0);

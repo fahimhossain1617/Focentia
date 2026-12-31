@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.focentia.app",
+      "sha256_cert_fingerprints": [
+        "7B:8A:2B:0D:AB:BA:DC:95:F7:86:14:7B:97:FD:6C:B7:13:57:21:E5:BF:58:90:89:99:40:6B:4A:5D:51:0A:B6"
+      ]
+    }
+  }
+]

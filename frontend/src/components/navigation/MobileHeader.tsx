@@ -118,7 +118,7 @@ export default function MobileHeader() {
     : (user?.identifier || (isBn ? "প্রো মেম্বার" : "Pro Member"));
 
   // Hide mobile header when inside a sub-interface/folder view or full-screen Glory AI page
-  if (isSubViewActive || activePage === "ai-agent") return null;
+  if (isSubViewActive || activePage === "ai-agent" || activePage === "permissions") return null;
 
   return (
     <>

@@ -75,7 +75,7 @@ object FocusNotificationHelper {
         }
 
         return NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_focentia)
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -165,7 +165,7 @@ object FocusNotificationHelper {
         }
 
         val notification = NotificationCompat.Builder(context, WARNING_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_focentia)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

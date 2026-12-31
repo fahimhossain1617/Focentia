@@ -90,6 +90,7 @@ interface AuthContextType {
     cancelled?: boolean;
     user?: User;
   }>;
+  enterGuestMode: (profile?: { name?: string; dob?: string }) => Promise<void>;
   logout: () => void;
   promptLogout: () => void;
   confirmLogout: () => Promise<void>;
@@ -117,34 +118,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     return false;
   });
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window !== "undefined") {
-      const remembered = accountManager.getRememberedAccounts()[0];
-      if (remembered) {
-        return {
-          id: remembered.id,
-          identifier: remembered.email,
-          email: remembered.email,
-          authMethod: (remembered.authMethod as any) || "email",
-          displayName: remembered.displayName || "User",
-          fullName: remembered.fullName || "",
-          phone: "",
-          avatarUrl: remembered.avatarUrl || undefined,
-          createdAt: remembered.lastUsedAt || new Date().toISOString(),
-        };
-      }
-    }
-    return null;
-  });
-  const [lifecycle, setLifecycle] = useState<AuthLifecycle>(() => {
-    if (typeof window !== "undefined") {
-      const remembered = accountManager.getRememberedAccounts()[0];
-      if (remembered) return "AUTHENTICATED";
-      const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
-      return guestDisabled ? "UNAUTHENTICATED" : "GUEST";
-    }
-    return "INITIALIZING";
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [lifecycle, setLifecycle] = useState<AuthLifecycle>("INITIALIZING");
 
   const [authModal, setAuthModal] = useState<AuthModalState>({
     isOpen: false,
@@ -208,6 +183,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (isMounted) {
+        onboardingStorage.setGuestSessionActive(false);
+        onboardingStorage.markCompleted("authenticated");
+
+        // Attach any pending onboarding Name / DOB collected prior to auth
+        const pending = onboardingStorage.getPendingProfile();
+        if (pending && (pending.name || pending.dob)) {
+          const pendingUpdates: Partial<User> = {};
+          if (pending.name && (!activeUser.fullName || activeUser.fullName.trim().length < 2)) {
+            pendingUpdates.fullName = pending.name;
+            pendingUpdates.displayName = pending.name;
+            activeUser.fullName = pending.name;
+            activeUser.displayName = pending.name;
+          }
+          if (pending.dob && !activeUser.dob) {
+            pendingUpdates.dob = pending.dob;
+            activeUser.dob = pending.dob;
+          }
+          onboardingStorage.clearPendingProfile();
+          if (Object.keys(pendingUpdates).length > 0) {
+            void userService.updateUserProfile(activeUser.id, pendingUpdates).catch(() => {});
+          }
+        }
+
         setUser(activeUser);
         setLifecycle("AUTHENTICATED");
         accountManager.setGuestModePermanentlyDisabled();
@@ -255,7 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
         const sessionPromise = authService.getSession();
         const timeoutPromise = new Promise<{ user: null; rememberMe: false }>((resolve) =>
-          setTimeout(() => resolve({ user: null, rememberMe: false }), isOffline ? 100 : 350)
+          setTimeout(() => resolve({ user: null, rememberMe: false }), isOffline ? 300 : 4000)
         );
         const session = await Promise.race([sessionPromise, timeoutPromise]);
 
@@ -273,28 +271,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (session && session.user && isMounted) {
           await processAuthenticatedUser(session.user, true);
         } else if (isMounted && !processedUserIdRef.current) {
-          const remembered = accountManager.getRememberedAccounts()[0];
-
-          // If a remembered user exists, maintain their authenticated session seamlessly!
-          if (remembered) {
-            await processAuthenticatedUser({
-              id: remembered.id,
-              email: remembered.email,
-              user_metadata: {
-                full_name: remembered.fullName,
-                display_name: remembered.displayName,
-                avatar_url: remembered.avatarUrl,
-              },
-              app_metadata: {
-                provider: remembered.authMethod === "google" ? "google" : "email",
-              },
-            }, true);
-          } else {
-            setUser(null);
-            const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
-            setIsGuestModeDisabled(guestDisabled);
-            setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
-          }
+          setUser(null);
+          const guestActive = onboardingStorage.isGuestSessionActive();
+          const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
+          setIsGuestModeDisabled(guestDisabled);
+          // Only enter guest mode if the user explicitly chose "Continue in guest mode".
+          // Otherwise stay UNAUTHENTICATED so Login is shown (never skip to guest).
+          setLifecycle(guestActive ? "GUEST" : "UNAUTHENTICATED");
         }
 
         // Proactively request Android / Web persistent storage to keep data on uninstall ("Keep app data")
@@ -304,24 +287,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (err) {
         console.warn("[AuthContext] Session init error:", err);
         if (isMounted && !processedUserIdRef.current) {
-          const remembered = accountManager.getRememberedAccounts()[0];
-          if (remembered) {
-            await processAuthenticatedUser({
-              id: remembered.id,
-              email: remembered.email,
-              user_metadata: {
-                full_name: remembered.fullName,
-                display_name: remembered.displayName,
-                avatar_url: remembered.avatarUrl,
-              },
-              app_metadata: {
-                provider: remembered.authMethod === "google" ? "google" : "email",
-              },
-            }, true);
-          } else {
-            setUser(null);
-            setLifecycle("UNAUTHENTICATED");
-          }
+          setUser(null);
+          setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         }
       }
     }
@@ -380,22 +347,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else if (event === "SIGNED_OUT") {
         setUser(null);
+        processedUserIdRef.current = null;
+        onboardingStorage.setGuestSessionActive(false);
         if (unsubscribeProfile) {
           unsubscribeProfile();
           unsubscribeProfile = null;
         }
         const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
         setIsGuestModeDisabled(guestDisabled);
-        setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+        setLifecycle("UNAUTHENTICATED");
       } else if (event === "USER_UPDATED" && session?.user) {
         const profile = await userService.fetchUserProfile(session.user.id);
         if (profile) setUser(profile);
       }
     });
 
+    // Listen for Android App Links / Universal Links routed into Capacitor WebView (e.g. /reset-password, /auth/callback)
+    let appUrlListenerHandle: { remove?: () => void } | null = null;
+    try {
+      const cap = (typeof window !== "undefined" ? (window as any).Capacitor : null);
+      const appPlugin = cap?.Plugins?.App;
+      if (cap?.isNativePlatform?.() && appPlugin?.addListener) {
+        const res = appPlugin.addListener("appUrlOpen", (data: { url?: string }) => {
+          if (!isMounted || !data?.url) return;
+          try {
+            const parsed = new URL(data.url);
+            if (parsed.pathname.startsWith("/reset-password") || parsed.pathname.startsWith("/auth/callback")) {
+              window.location.href = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+            }
+          } catch {}
+        });
+        if (res && typeof res.then === "function") {
+          res.then((h: any) => { appUrlListenerHandle = h; }).catch(() => {});
+        } else if (res && typeof res.remove === "function") {
+          appUrlListenerHandle = res;
+        }
+      }
+    } catch {}
+
     return () => {
       isMounted = false;
       authListener?.subscription.unsubscribe();
+      appUrlListenerHandle?.remove?.();
       if (unsubscribeProfile) unsubscribeProfile();
     };
   }, []);
@@ -463,25 +456,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Unified post-auth completion handler
   const onAuthSuccess = useCallback(
     (authedUser: User, isNewUser: boolean = false) => {
-      setUser(authedUser);
+      onboardingStorage.setGuestSessionActive(false);
+      onboardingStorage.markCompleted("authenticated");
+
+      // Attach any onboarding Name / DOB entered prior to sign-up / login
+      let hydratedUser = authedUser;
+      const pending = onboardingStorage.getPendingProfile();
+      if (pending && (pending.name || pending.dob)) {
+        const pendingUpdates: Partial<User> = {};
+        if (pending.name && (!hydratedUser.fullName || hydratedUser.fullName.trim().length < 2)) {
+          pendingUpdates.fullName = pending.name;
+          pendingUpdates.displayName = pending.name;
+        }
+        if (pending.dob && !hydratedUser.dob) {
+          pendingUpdates.dob = pending.dob;
+        }
+        onboardingStorage.clearPendingProfile();
+        if (Object.keys(pendingUpdates).length > 0) {
+          hydratedUser = { ...hydratedUser, ...pendingUpdates };
+          void userService.updateUserProfile(hydratedUser.id, pendingUpdates).catch((err) => {
+            console.warn("[AuthContext] Failed to attach onboarding profile:", err);
+          });
+        }
+      }
+
+      setUser(hydratedUser);
       setLifecycle("AUTHENTICATED");
       accountManager.setGuestModePermanentlyDisabled();
       setIsGuestModeDisabled(true);
 
       accountManager.saveRememberedAccount({
-        id: authedUser.id,
-        email: authedUser.identifier || authedUser.email || "",
-        displayName: authedUser.displayName || "User",
-        fullName: authedUser.fullName,
-        avatarUrl: authedUser.avatarUrl,
-        authMethod: authedUser.authMethod || "email",
+        id: hydratedUser.id,
+        email: hydratedUser.identifier || hydratedUser.email || "",
+        displayName: hydratedUser.displayName || "User",
+        fullName: hydratedUser.fullName,
+        avatarUrl: hydratedUser.avatarUrl,
+        authMethod: hydratedUser.authMethod || "email",
         lastUsedAt: new Date().toISOString(),
       });
       setRememberedAccounts(accountManager.getRememberedAccounts());
 
       // Migrate guest data first; only clear guest storage if migration succeeded
       void localDb
-        .migrateGuestRecordsToUser(authedUser.id)
+        .migrateGuestRecordsToUser(hydratedUser.id)
         .then((migResult) => {
           if (migResult.success) {
             return clearGuestData();
@@ -510,8 +527,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (typeof window !== "undefined") {
           try {
             // Clear any legacy new-user shield to ensure notifications flow normally
-            localStorage.removeItem(`focusforge_new_user_shield_${authedUser.id}`);
-            notificationCenterService.setUserId(authedUser.id);
+            localStorage.removeItem(`focusforge_new_user_shield_${hydratedUser.id}`);
+            notificationCenterService.setUserId(hydratedUser.id);
             notificationCenterService.clearAll();
           } catch {}
         }
@@ -519,18 +536,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         showToast(t.auth.welcomeToastReturning, "success");
       }
 
-      // Immediately mark onboarding complete for authenticated user so they transition directly to dashboard
+      // Preserve user's chosen device theme instead of forcing dark
       const guestOnboarding = onboardingStorage.getLocalState();
+      const storedTheme =
+        typeof window !== "undefined"
+          ? (localStorage.getItem("focusforge_theme") as "dark" | "light" | "system" | null)
+          : null;
+      const effectiveTheme = storedTheme || guestOnboarding?.preferredTheme || "light";
+
       onboardingStorage.saveLocalState({
         onboardingCompleted: true,
         productTourCompleted: true,
         preferredLanguage: guestOnboarding?.preferredLanguage || "en",
-        preferredTheme: guestOnboarding?.preferredTheme || "dark",
+        preferredTheme: effectiveTheme,
       });
-      userService.saveOnboardingState(authedUser.id, {
+      userService.saveOnboardingState(hydratedUser.id, {
         onboardingCompleted: true,
         preferredLanguage: guestOnboarding?.preferredLanguage || "en",
-        preferredTheme: guestOnboarding?.preferredTheme || "dark",
+        preferredTheme: effectiveTheme,
         accountMode: "authenticated",
         productTourCompleted: true,
       }).catch((err) => {
@@ -552,15 +575,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           onAuthSuccess(res.user, false);
           return { success: true, user: res.user };
         }
-        setLifecycle("UNAUTHENTICATED");
+        setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         return { success: false, error: res.error, isUnconfirmed: res.isUnconfirmed };
       } catch (err: any) {
-        setLifecycle("UNAUTHENTICATED");
+        setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         return { success: false, error: err?.message || "Login failed" };
       }
     },
     [onAuthSuccess]
   );
+
+  const enterGuestMode = useCallback(async (profile?: { name?: string; dob?: string }) => {
+    onboardingStorage.setGuestSessionActive(true);
+    onboardingStorage.markCompleted("guest");
+    const guestOwnerId = getOrCreateGuestId();
+    try {
+      void appBlocker.setActiveOwner(guestOwnerId);
+    } catch {}
+    if (typeof window !== "undefined") {
+      const pending = onboardingStorage.getPendingProfile();
+      const guestName = profile?.name?.trim() || pending?.name?.trim() || "";
+      const guestDob = profile?.dob || pending?.dob || "";
+      if (guestName || guestDob) {
+        try {
+          const existingRaw = localStorage.getItem("focusforge_guest_profile");
+          const existing = existingRaw ? JSON.parse(existingRaw) : {};
+          localStorage.setItem(
+            "focusforge_guest_profile",
+            JSON.stringify({
+              ...existing,
+              ...(guestName ? { displayName: guestName, fullName: guestName } : {}),
+              ...(guestDob ? { dob: guestDob } : {}),
+            })
+          );
+        } catch {}
+      }
+      onboardingStorage.clearPendingProfile();
+    }
+    setUser(null);
+    setIsGuestModeDisabled(false);
+    setLifecycle("GUEST");
+  }, []);
 
   const loginWithGoogle = useCallback(async (options?: { onError?: (message: string) => void }): Promise<{
     success: boolean;
@@ -572,13 +627,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await authService.loginWithGoogle(true);
       if (res.cancelled) {
-        const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
-        setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+        setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         return { success: false, cancelled: true };
       }
       if (!res.success) {
-        const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
-        setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+        setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         const errMsg =
           res.error || "Google login is not configured in Supabase. Please log in directly with Email and Password.";
         options?.onError?.(errMsg);
@@ -594,8 +647,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { success: true };
     } catch (err: any) {
-      const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
-      setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+      setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
       console.error(err);
       const errMsg = err?.message || "Google sign-in encountered an error.";
       options?.onError?.(errMsg);
@@ -654,10 +706,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
-  // Safe Logout Transaction
+  // Safe Logout Transaction — never clears onboarding flag or theme, never falls back to guest mode
   const confirmLogout = useCallback(async () => {
     setLifecycle("SIGNING_OUT");
     setLogoutConfirmOpen(false);
+    onboardingStorage.setGuestSessionActive(false);
 
     try {
       await cleanupClientUserSession(true);
@@ -669,7 +722,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
     setIsGuestModeDisabled(guestDisabled);
-    setLifecycle(guestDisabled ? "UNAUTHENTICATED" : "GUEST");
+    setLifecycle("UNAUTHENTICATED");
 
     showToast(t.auth.loggedOutToast, "info");
     router.push("/login");
@@ -755,7 +808,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        isGuest: !user && !isGuestModeDisabled,
+        isGuest: !user && lifecycle === "GUEST",
         isLoading: lifecycle === "INITIALIZING",
         lifecycle,
         isGuestModeDisabled,
@@ -777,6 +830,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         requireAuth,
         loginWithCredentials,
         loginWithGoogle,
+        enterGuestMode,
         logout,
         promptLogout,
         confirmLogout,

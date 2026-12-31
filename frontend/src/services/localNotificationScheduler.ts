@@ -598,6 +598,8 @@ class LocalNotificationScheduler {
           id: r.numericId,
           title: r.title,
           body: r.body,
+          smallIcon: "ic_stat_focentia",
+          iconColor: "#223A5E",
           schedule: {
             at: new Date(r.targetTimestamp),
             allowWhileIdle: true, // Native setExactAndAllowWhileIdle equivalent
@@ -648,9 +650,9 @@ class LocalNotificationScheduler {
               const trigger = new TriggerClass(item.targetTimestamp);
               await (reg as any).showNotification(item.title, {
                 body: item.body,
-                icon: item.icon || getNotificationOrbIcon(item.category),
+                icon: "/icons/icon-192x192.png",
                 silent: !item.sound,
-                badge: "/icons/badge-large.png?v=max_zoom_1",
+                badge: "/icons/badge-large.png?v=focentia-3",
                 tag: `focentia-${item.id}`,
                 showTrigger: trigger,
                 data: {
@@ -702,7 +704,7 @@ class LocalNotificationScheduler {
               skillId: item.skillId,
               isUrgent: item.isUrgent,
               silent: !item.sound,
-              icon: item.icon || getNotificationOrbIcon(item.category),
+              icon: "/icons/icon-192x192.png",
             });
           }
         } else {

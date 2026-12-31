@@ -193,7 +193,7 @@ export default function BottomNav() {
     },
   ];
 
-  if (isWebKeyboardOpen) {
+  if (isWebKeyboardOpen || activePage === "permissions") {
     return null;
   }
 

@@ -6,15 +6,19 @@ import Link from "next/link";
 import {
   BookOpen,
   Calendar,
+  Check,
   ChevronDown,
+  Copy,
   Download,
   Lock,
   Mic,
   Moon,
   NotebookPen,
+  Smartphone,
   Sun,
   Timer,
 } from "lucide-react";
+import { FOCENTIA_LANDING_URL, isDesktopOrLaptopWeb } from "../../lib/platform";
 import {
   formatReleaseDate,
   toBengaliDigits,
@@ -79,6 +83,22 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
   const [themeFallbackFade, setThemeFallbackFade] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(true);
+  const [isPc, setIsPc] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  useEffect(() => {
+    setIsPc(isDesktopOrLaptopWeb());
+  }, []);
+
+  const handleCopyLandingLink = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(FOCENTIA_LANDING_URL);
+      }
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 2200);
+    } catch {}
+  };
 
   // Ensure boot splash layer releases immediately when landing page mounts on / or /download
   useEffect(() => {
@@ -344,14 +364,49 @@ export default function DownloadLanding({ config }: DownloadLandingProps) {
           </p>
 
           <div className="dl-hero-actions dl-hero-stagger" data-step="4">
-            <a
-              href={config.apkUrl}
-              download={config.apkFileName}
-              className="dl-cta"
-            >
-              <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-              <span>{copy.hero.downloadLabel(config.sizeMB)}</span>
-            </a>
+            {isPc ? (
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLandingLink()}
+                  className="dl-cta cursor-pointer"
+                >
+                  <Smartphone size={18} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Open on your Android phone</span>
+                  {linkCopied ? (
+                    <Check size={16} strokeWidth={2.4} aria-hidden="true" />
+                  ) : (
+                    <Copy size={15} strokeWidth={2} aria-hidden="true" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyLandingLink()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-sm font-medium border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] cursor-pointer"
+                >
+                  {linkCopied ? (
+                    <>
+                      <Check size={15} strokeWidth={2.4} aria-hidden="true" />
+                      <span>Link copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={15} strokeWidth={2} aria-hidden="true" />
+                      <span>Copy link</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <a
+                href={config.apkUrl}
+                download={config.apkFileName}
+                className="dl-cta"
+              >
+                <Download size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span>{copy.hero.downloadLabel(config.sizeMB)}</span>
+              </a>
+            )}
 
             <p className="dl-meta-line">
               {copy.hero.metaLine(

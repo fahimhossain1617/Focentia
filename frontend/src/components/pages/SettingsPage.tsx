@@ -68,6 +68,7 @@ import ConfirmDeleteModal from "../ui/ConfirmDeleteModal";
 import Toggle from "../ui/Toggle";
 import NotchSettingsPage from "../../features/notch/NotchSettingsPage";
 import SocialTimeSettingsPage from "../../features/social-time/SocialTimeSettingsPage";
+import PermissionsPage from "./PermissionsPage";
 import { toggleThemeWithCircularTransition } from "../../utils/themeTransition";
 import { subscribeUserToPush, getPushDiagnostics } from "../../utils/pushSubscription";
 import { useUpdate } from "../../hooks/useUpdate";
@@ -94,6 +95,7 @@ export type SettingsSubItem =
   | "theme" 
   | "notch"
   | "social-time"
+  | "permissions"
   | "about"
   // Support
   | "getting-started" 
@@ -643,25 +645,23 @@ export default function SettingsPage() {
   };
 
   const handleThemeChange = (mode: "light" | "dark" | "system", e?: React.MouseEvent) => {
-    if (state.theme.mode === mode) return;
-    const resolvedTarget: "light" | "dark" =
-      mode === "system"
-        ? (typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-        : mode;
+    const effectiveMode: "light" | "dark" = mode === "dark" ? "dark" : "light";
+    if (state.theme.mode === effectiveMode && mode !== "system") return;
     toggleThemeWithCircularTransition(
       e,
       () => {
         try {
-          localStorage.setItem("focusforge_theme", mode);
+          localStorage.setItem("focusforge_theme", effectiveMode);
+          localStorage.setItem("focentia_manual_theme_v1", effectiveMode);
         } catch {}
         updateState({
           theme: {
             ...state.theme,
-            mode,
+            mode: effectiveMode,
           },
         });
       },
-      resolvedTarget
+      effectiveMode
     );
     if (mode === "light") {
       showToast(t.settings.preferences.toastThemeLight, "info");
@@ -975,6 +975,7 @@ export default function SettingsPage() {
         { id: "theme", label: t.settings.preferences.themeTitle },
         { id: "notch", label: isBn ? "নচ (Notch)" : "Notch" },
         { id: "social-time", label: isBn ? "সোশ্যাল টাইম" : "Social Time" },
+        { id: "permissions", label: isBn ? "অনুমতিসমূহ" : "Permissions" },
         { id: "about", label: t.settings.about.title },
       ]
     },
@@ -2345,6 +2346,10 @@ export default function SettingsPage() {
         );
       }
 
+      case "permissions": {
+        return <PermissionsPage embeddedInSettings />;
+      }
+
       // ---------------------------------------------------------------------
       // PREFERENCES > ABOUT FOCUSFORGE
       // ---------------------------------------------------------------------
@@ -3569,9 +3574,9 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="motion-page max-w-6xl mx-auto space-y-6 pb-20">
-      {/* Top Back Navigation */}
-      <div className="flex items-center justify-between">
+    <div className="motion-page max-w-6xl mx-auto space-y-6 lg:space-y-0 pb-20">
+      {/* Top Back Navigation — phone and tablet only (desktop uses left sidebar) */}
+      <div className="flex lg:hidden items-center justify-between">
         <button
           type="button"
           onClick={handleBack}

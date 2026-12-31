@@ -278,7 +278,7 @@ class NotchService : Service() {
         }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_focentia)
             .setContentTitle(if (!jobLabel.isNullOrBlank()) "Glory AI" else if (isBn) "Focentia নচ" else "Focentia Notch")
             .setContentText(contentText)
             .setOngoing(true)

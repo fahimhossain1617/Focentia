@@ -1,8 +1,20 @@
 # DECISIONS.md — Permanent Architectural Decision Records (ADR)
 
-**Document Version:** 1.0.5  
-**Last Updated:** December 29, 2026  
+**Document Version:** 1.0.6  
+**Last Updated:** December 30, 2026  
 **Status:** Authoritative Decision Log
+
+---
+
+## ADR-066: Onboarding, Auth & Permissions UI Blueprint + Password Reset 404 & SEO Fix
+
+- **Date:** December 30, 2026
+- **Status:** Implemented & locally verified (`tsc`, `next build`, `backend build`, ESLint `0 errors`, data isolation `16/16 + 7/7`, secret audit `9/9`, live HTTP `25/25`, headless CDP E2E `0` console errors); NOT pushed/deployed (`PRODUCTION NOT VERIFIED`).
+- **Decision:**
+  1. **Theme Scope Enforcement (`focentiaFlow.css`, `OnboardingModal.tsx`, `AuthLayout.tsx`, `PermissionsPage.tsx`, `DashboardPage.tsx`):** Onboarding screens (Splash, Name, 3-col Age wheel) are strictly locked to Light Mode (`data-flow-theme="light"`), regardless of saved `focusforge_theme`. Auth screens (Log In, Sign Up, Verify Email, Reset Password, New Password) and Home Permission Notice / Permissions (`Stay in Flow`) default to Light Mode and follow user Dark Mode (`#0A0E1A`, `#111827`, `#3A67B0`, `#8AAEE0`) when enabled. Global `globals.css` rules exclude `.ff-flow-input`, `.ff-splash-cta-btn`, and `.ff-switch-btn`.
+  2. **Production OTP Security & Public `/permissions` Preservation (`verify/page.tsx`, `reset-password/page.tsx`, `WebAppShell.tsx`):** Removed hardcoded `"123456"` / `demo=1` OTP bypasses from `/verify` and `/reset-password` so every code is verified server-side. Kept the public SEO route `frontend/src/app/permissions/page.tsx` intact for search engines while rendering in-app Screen 10 (`PermissionsPage.tsx`) inside `WebAppShell.tsx` full-bleed (hiding `MobileHeader` and `BottomNav`), persisting owner-scoped acknowledgement under `focentia_perm_notice_ack::${ownerId}` and adding zero new Android permissions (`AndroidManifest.xml` unchanged).
+  3. **Reset 404 & Canonical Domain Fix (`authService.ts`, `siteMetadata.ts`, `emailService.ts`, `robots.ts`, `sitemap.ts`, `proxy.ts`, `RootRouteGate.tsx`, `WebAppShell.tsx`):** Unified public/auth URL resolution onto `https://focentia.vercel.app`, redirected legacy reset/recovery URLs (`/auth/reset-password`, `/forgot-password`, `/new-password`, `/update-password`, `/reset`, `/auth/confirm`, `?type=recovery`, `#type=recovery`, `?code=`) to `/reset-password` or `/auth/callback`, allowed `/reset-pin`, and enforced `noindex, nofollow` on auth/app routes.
+- **Do Not Change Without Approval:** Never reintroduce dark mode on Splash/Name/Age onboarding; never re-add demo OTP bypasses; never alter public `/permissions` SEO route or add unapproved Android permissions.
 
 ---
 
@@ -3310,3 +3322,5 @@
 - **Reason:** Prevent date-strip overflow, deformed side overlay geometry, and camera/text collisions without changing Glory reactions, Social Time collection, or the desktop notch.
 
 - 2026-12-19 v1.1.35: Home Today's Tasks date capsule replaced by calendar icon (reuses Planner CalendarWidget); home grid uses minmax(0,1fr) so cards fit phones; Notch expanded panel collapses on any outside tap (root dispatchTouchEvent); Side->Top switch rebuilds pill layout params. Build verified via tsc + signed APK; on-device NOT VERIFIED.
+
+- 2026-12-31 v1.1.55 (code 10155): Backend & Database Audit Fixes (`037_audit_fixes_schema_and_rls.sql`). Added missing Notification System schema (`023` columns & `user_notifications` / `user_notification_rotation` tables), locked down RLS (`pending_signups`, `pending_password_resets`, `study_page_shares`, `ai_chat_sessions`, `ai_chat_messages`, `user_push_subscriptions`), persisted signup `date_of_birth` through `pre-signup` -> `verify-signup` -> `profiles` & fixed `formatDateOnly` UTC timezone off-by-one bug, replaced shared server `supabase` singleton with ephemeral/admin clients, enforced `currentPassword` verification on Express `change-password`, fixed permanent `auth.users` deletion & guest DELETE `401`, removed stale `accountManager` / `"guest"` fallbacks, added server-side `resend-signup-otp` cooldown, added `.well-known/assetlinks.json` + Capacitor `appUrlOpen` & recovery token server verification, closed cron auth fail-open (`CRON_SECRET`), removed duplicate catch-all route branches & aligned `mind_items` local-first parity. Verified live E2E (`11/11`), `tsc`, `eslint`, `next build`, Gradle release compile/unit tests, `audit_bundle_secrets` (`9/9`), and signed release `Focentia-1.1.55.apk` (`29.29 MB`, signer `7b8a2b0dabbadc95f786147b97fd6cb7135721e5bf58908999406b4a5d510ab6`).

@@ -76,6 +76,10 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
     return { opened: false };
   }
 
+  async openInstallUnknownAppsSettings(): Promise<OpenSettingsResult> {
+    return { opened: false };
+  }
+
   async requestIgnoreBatteryOptimizations(): Promise<OpenSettingsResult> {
     return { opened: false };
   }
@@ -223,5 +227,13 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
     folderPath: string;
   }): Promise<SaveStudyPdfResult & { renderPath?: string }> {
     return { saved: false, cancelled: true };
+  }
+
+  async getOnboardingCompleted(): Promise<{ completed: boolean; isFreshInstall: boolean }> {
+    return { completed: false, isFreshInstall: false };
+  }
+
+  async setOnboardingCompleted(_options: { completed: boolean }): Promise<SaveResult> {
+    return { saved: false };
   }
 }

@@ -27,6 +27,11 @@ export interface AIOrbFaceProps {
   interactive?: boolean;
   cursorTrackingEnabled?: boolean;
   hideSpeechBubble?: boolean;
+  lookAt?: { x: number; y: number };
+  eyesClosed?: boolean;
+  disableFloat?: boolean;
+  /** Strips extra emotion symbols/lines/stickers/hands & head tilt for clean calm auth presentation */
+  cleanFace?: boolean;
 }
 
 export const AIOrbFace = React.memo(function AIOrbFace({
@@ -50,9 +55,17 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   interactive = true,
   cursorTrackingEnabled = true,
   hideSpeechBubble = false,
+  lookAt,
+  eyesClosed = false,
+  disableFloat = false,
+  cleanFace = false,
 }: AIOrbFaceProps) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const cursorTrackingEnabledRef = useRef(cursorTrackingEnabled);
+  const lookAtRef = useRef<{ x: number; y: number } | undefined>(lookAt);
+  useEffect(() => {
+    lookAtRef.current = lookAt;
+  }, [lookAt]);
   useEffect(() => {
     cursorTrackingEnabledRef.current = cursorTrackingEnabled;
     if (!cursorTrackingEnabled) {
@@ -101,6 +114,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
 
   // Head tilt angle based on emotion and active state machine
   const headAngle = useMemo(() => {
+    if (cleanFace) return 0;
     if (effectiveMood === "curious") return 6.5;
     if (effectiveMood === "thinking") return 5.5;
     if (effectiveMood === "attentive") return 3.5;
@@ -268,7 +282,11 @@ export const AIOrbFace = React.memo(function AIOrbFace({
       let targetX = moodBiasX;
       let targetY = moodBiasY;
 
-      if (allowCursorTracking && cursorTrackingEnabledRef.current && targetRef.current.active) {
+      const externalLook = lookAtRef.current;
+      if (externalLook && !cursorTrackingEnabledRef.current) {
+        targetX = Math.max(-1, Math.min(1, externalLook.x));
+        targetY = Math.max(-1, Math.min(1, externalLook.y));
+      } else if (allowCursorTracking && cursorTrackingEnabledRef.current && targetRef.current.active) {
         targetX = targetRef.current.x * 0.92 + moodBiasX * 0.15;
         targetY = targetRef.current.y * 0.92 + moodBiasY * 0.15;
         const mag = Math.hypot(targetX, targetY);
@@ -500,6 +518,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
   }, []);
 
   const orbMotionClass = useMemo(() => {
+    if (disableFloat) return "";
     if (isGiggling) return styles.orbGiggling;
     if (isEnjoying) return styles.orbEnjoying;
     if (effectiveMood === "playful" || effectiveMood === "excited" || effectiveMood === "celebrating" || effectiveMood === "success") return styles.orbGiggling;
@@ -507,7 +526,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
     if (effectiveMood === "thinking") return styles.orbThinking;
     if (effectiveMood === "sleepy" || effectiveMood === "offline" || effectiveMood === "usage_limit") return styles.orbSleepy;
     return styles.orbFloating;
-  }, [isGiggling, isEnjoying, effectiveMood]);
+  }, [disableFloat, isGiggling, isEnjoying, effectiveMood]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const isTouch = e.pointerType === "touch" || e.pointerType === "pen";
@@ -636,7 +655,7 @@ export const AIOrbFace = React.memo(function AIOrbFace({
           }
           style={{
             ...(sizePx ? { width: `${sizePx}px`, height: `${sizePx}px` } : {}),
-            ...(!interactive ? { cursor: "inherit" } : {}),
+            ...(!interactive ? { cursor: "default", pointerEvents: "none" } : {}),
             transform: "perspective(750px) rotateX(0deg) rotateY(0deg) translate3d(0px, 0px, 0px)",
           }}
         >
@@ -965,7 +984,25 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                 </g>
 
                 {/* REALISTIC EXPRESSIVE EYES */}
-                {mood === "angry" ? (
+                {eyesClosed ? (
+                  /* Polite Closed Eyes (during password typing or 0ms transition blink) */
+                  <g>
+                    <path
+                      d="M 98 114 Q 112 104 126 114"
+                      fill="none"
+                      stroke="#0f172a"
+                      strokeWidth="3.8"
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d="M 154 114 Q 168 104 182 114"
+                      fill="none"
+                      stroke="#0f172a"
+                      strokeWidth="3.8"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                ) : mood === "angry" ? (
                   /* Playful Pout (Image 1 bottom-right): Left Eye Open Shiny Anime Eye, Right Eye Sweet Winking Curved Line */
                   <g className={isBlinking ? styles.eyeLidClosed : styles.eyeLidOpen}>
                     <g>
@@ -1241,7 +1278,9 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                   )}
                 </g>
 
-                {/* ACCESSORIES & EMOTION SYMBOLS */}
+                {/* ACCESSORIES & EMOTION SYMBOLS (hidden when cleanFace=true) */}
+                {!cleanFace && (
+                  <>
                 {/* Attentive (Image 1 top-left): Three Radiating Energy Shine Lines */}
                 {mood === "attentive" && (
                   <g stroke="#38bdf8" strokeWidth="2.6" strokeLinecap="round" filter={`url(#${uid}_softGlow)`}>
@@ -1412,9 +1451,13 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     />
                   </g>
                 )}
+                  </>
+                )}
               </g>
 
-              {/* 5. HAND POSES FOR EMOTIONS */}
+              {/* 5. HAND POSES FOR EMOTIONS (hidden when cleanFace=true) */}
+              {!cleanFace && (
+                <>
               {/* A. Thinking Hand Pose (Image 1 bottom-left): Cute white rounded paw nestled under the chin */}
               {(mood === "thinking" || (isThinking && mood !== "typing" && mood !== "composing" && mood !== "working" && !isTypingStream)) && (
                 <g transform="translate(136, 144)">
@@ -1465,6 +1508,8 @@ export const AIOrbFace = React.memo(function AIOrbFace({
                     <circle cx="16" cy="3" r="8" fill={`url(#${uid}_cuteHandGradLight)`} stroke="#94a3b8" strokeWidth="1.4" />
                   </g>
                 </g>
+              )}
+                </>
               )}
             </g>
 

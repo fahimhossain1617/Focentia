@@ -89,7 +89,7 @@ export async function clearGuestData(): Promise<void> {
     localStorage.removeItem("focusforge_data_guest");
     localStorage.removeItem("focusforge_data"); // legacy guest key
     localStorage.removeItem("focusforge_guest_sessions_list");
-    localStorage.removeItem("focusforge_onboarding_guest_completed");
+    localStorage.removeItem("focentia_guest_active_v1");
 
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {

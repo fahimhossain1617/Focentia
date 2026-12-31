@@ -13,6 +13,7 @@ import {
   sanitizeNotchConfig,
 } from "./notchBridge";
 import { NotchPreviewCard } from "./NotchPreviewCard";
+import AndroidOnlyFeatureCard from "@/components/common/AndroidOnlyFeatureCard";
 import { getNotchStrings } from "./notchStrings";
 import {
   createDefaultNotchConfig,
@@ -238,6 +239,22 @@ export default function NotchSettingsPage() {
     state.theme?.mode
   );
   const isDarkPreview = effectiveNotchTheme === "dark";
+
+  if (!isAndroid) {
+    return (
+      <div className="space-y-5 pb-10">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--text)] tracking-tight">
+            {S.pageTitle}
+          </h1>
+          <p className="text-sm text-[var(--text-muted)] mt-1">
+            {S.pageDesc}
+          </p>
+        </div>
+        <AndroidOnlyFeatureCard />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 pb-10">

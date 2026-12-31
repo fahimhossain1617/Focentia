@@ -9,10 +9,11 @@ import Toast from "./ui/Toast";
 import NotificationBanner from "./navigation/NotificationBanner";
 import AuthModal from "./auth/AuthModal";
 import AuthGuardModal from "./auth/AuthGuardModal";
-import { OnboardingModal } from "./onboarding";
+import OnboardingFlow from "./auth-flow/OnboardingFlow";
 import { ReviewModal } from "./review";
 import { onboardingStorage } from "../services/onboardingStorage";
 import { userService } from "../services/userService";
+import { isNativeAndroidApp } from "../lib/platform";
 
 import {
   AppShellSkeleton,
@@ -41,6 +42,7 @@ import LearningHubPage from "./pages/LearningHubPage";
 import PdfHubPage from "./pages/PdfHubPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
+import PermissionsPage from "./pages/PermissionsPage";
 import AIAgentPage from "./ai-agent/AIAgentPage";
 import NotificationsPage from "./pages/NotificationsPage";
 import BottomNav from "./navigation/BottomNav";
@@ -66,6 +68,7 @@ const pageComponents: Record<string, React.ComponentType<{ onOpenSidebar?: () =>
   pdf: PdfHubPage,
   profile: ProfilePage,
   settings: SettingsPage,
+  permissions: PermissionsPage,
   "ai-agent": AIAgentPage,
   notifications: NotificationsPage,
 };
@@ -122,6 +125,14 @@ export default function WebAppShell() {
   const [sharedNoteId, setSharedNoteId] = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const [flowCompletedNow, setFlowCompletedNow] = useState(false);
+
+  // Reset flowCompletedNow if user/guest later logs out while WebAppShell stays mounted
+  useEffect(() => {
+    if (!isAuthLoading && !user && !isGuest) {
+      setFlowCompletedNow(false);
+    }
+  }, [isAuthLoading, user, isGuest]);
   const [launchDone, setLaunchDone] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     if (!document.documentElement.classList.contains("ff-launch")) return true;
@@ -142,7 +153,7 @@ export default function WebAppShell() {
       const hash = window.location.hash || "";
       const search = window.location.search || "";
       if (hash.includes("type=recovery") || search.includes("type=recovery")) {
-        window.location.href = `/reset-password${hash || search}`;
+        window.location.replace(`/reset-password${search}${hash}`);
       }
     }
   }, [navigateTo]);
@@ -235,6 +246,7 @@ export default function WebAppShell() {
   }, [state.lang]);
 
   useEffect(() => {
+    if (!user && !isGuest) return;
     const root = document.documentElement;
     const mode = state.theme?.mode || "light";
 
@@ -250,24 +262,13 @@ export default function WebAppShell() {
       if (ffTheme) ffTheme.setAttribute("content", themeHex);
     };
 
-    if (mode === "system") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      applyTheme(!mediaQuery.matches);
+    const isLight = mode !== "dark";
+    applyTheme(isLight);
+  }, [state.theme, user, isGuest]);
 
-      const handleChange = (e: MediaQueryListEvent) => {
-        applyTheme(!e.matches);
-      };
-      mediaQuery.addEventListener("change", handleChange);
-      return () => mediaQuery.removeEventListener("change", handleChange);
-    } else {
-      const isLight = mode === "light";
-      applyTheme(isLight);
-    }
-  }, [state.theme]);
-
-  // First-time onboarding & interactive tour check
+  // First-time onboarding & auth gate check (resolves before rendering Dashboard or Auth UI)
   useEffect(() => {
-    if (!isLoaded || isAuthLoading || onboardingChecked) return;
+    if (isAuthLoading || onboardingChecked) return;
 
     async function checkOnboarding() {
       try {
@@ -279,6 +280,7 @@ export default function WebAppShell() {
 
         if (user && user.id) {
           setShowOnboarding(false);
+          onboardingStorage.markCompleted("authenticated");
           const dbState = await userService.fetchOnboardingState(user.id);
           if (!dbState?.onboardingCompleted) {
             const local = onboardingStorage.getLocalState();
@@ -289,18 +291,18 @@ export default function WebAppShell() {
               accountMode: "authenticated",
               productTourCompleted: true,
             }).catch((err) => {
-              console.warn("[OnboardingModal] Failed to sync onboarding to server:", err);
+              console.warn("[Onboarding] Failed to sync onboarding to server:", err);
             });
           }
-        } else {
-          // Guest check
-          const local = onboardingStorage.getLocalState();
-          if (local && local.onboardingCompleted) {
-            setShowOnboarding(false);
-          } else {
-            navigateTo("today");
-            setShowOnboarding(true);
-          }
+          return;
+        }
+
+        const alreadyCompleted = await onboardingStorage.resolveOnboardingCompletedAsync();
+        if (alreadyCompleted) {
+          setShowOnboarding(false);
+        } else if (!isGuest) {
+          navigateTo("today");
+          setShowOnboarding(true);
         }
       } catch (err) {
         console.warn("[Onboarding check error]:", err);
@@ -309,18 +311,23 @@ export default function WebAppShell() {
       }
     }
 
-    checkOnboarding();
-  }, [isLoaded, isAuthLoading, user, onboardingChecked, navigateTo]);
+    void checkOnboarding();
+  }, [isAuthLoading, user, isGuest, onboardingChecked, navigateTo]);
 
   const handleEnterAppFromOnboarding = () => {
     setShowOnboarding(false);
+    setFlowCompletedNow(true);
   };
 
-  // Browser-only state (the shared-note query and onboarding storage) must not
-  // choose the initial markup. The server cannot read either value, so rendering
-  // them before mount would make the hydration tree differ from the server shell.
-  if (!mounted || (!isLoaded && isAuthLoading)) {
-    return <AppShellSkeleton page="today" />;
+  // Prevent flash of Dashboard or wrong screen before auth session and onboarding state are resolved
+  if (!mounted || isAuthLoading || (!user && !onboardingChecked)) {
+    return (
+      <div
+        className="min-h-[100dvh] w-full"
+        style={{ background: "var(--background, #F3F6FB)" }}
+        aria-busy="true"
+      />
+    );
   }
 
   // Dedicated Standalone Shared Note View (100% focused, persistent, read-only)
@@ -328,13 +335,14 @@ export default function WebAppShell() {
     return <SharedNoteStandaloneView shareId={sharedNoteId} />;
   }
 
-  // Instant Onboarding for New Visitors (shown immediately after the matching
-  // server/client shell has hydrated).
-  if (showOnboarding && !user) {
+  // 1. First-time user (no session, no active guest, onboarding not completed) -> Onboarding Flow
+  // 2. Returning logged-out user (no session, not active guest, onboarding completed) -> Login Flow directly
+  if (!user && !isGuest && !flowCompletedNow) {
     return (
-      <OnboardingModal
-        isOpen={true}
-        onEnterApp={handleEnterAppFromOnboarding}
+      <OnboardingFlow
+        initialScreen={showOnboarding ? "start" : "login"}
+        onAuthenticated={handleEnterAppFromOnboarding}
+        onEnteredGuest={handleEnterAppFromOnboarding}
       />
     );
   }
@@ -374,6 +382,8 @@ export default function WebAppShell() {
             <div className={`w-full min-w-0 ${
               state.activePage === 'ai-agent'
                 ? 'flex-1 flex flex-col p-0 min-h-0 max-w-none w-full h-full overflow-hidden'
+                : state.activePage === 'permissions'
+                ? 'flex-1 flex flex-col p-0 min-h-0 max-w-none w-full h-full overflow-y-auto'
                 : state.activePage === 'planner'
                 ? 'flex-1 flex flex-col p-0 max-w-none pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-0'
                 : state.activePage === 'today'
@@ -434,18 +444,12 @@ export default function WebAppShell() {
         <Toast />
         <NotificationBanner />
         <NotificationPermissionPrompt
-          isOpen={showNotificationPermissionPrompt && !showOnboarding && launchDone}
+          isOpen={isNativeAndroidApp() && showNotificationPermissionPrompt && !showOnboarding && launchDone}
           onEnable={handleEnableNotificationPermission}
           onLater={handleLaterNotificationPermission}
         />
         <AuthModal />
         <AuthGuardModal />
-
-        {/* First-Time User Modern Minimal Onboarding */}
-        <OnboardingModal
-          isOpen={showOnboarding && !user && launchDone}
-          onEnterApp={handleEnterAppFromOnboarding}
-        />
 
         {/* Smart Review & Feedback Modal */}
         <ReviewModal
@@ -458,7 +462,6 @@ export default function WebAppShell() {
         {/* In-App GitHub-Driven OTA Update Popup */}
         <UpdatePopup />
         <NotchSyncController />
-        <WebNotchOverlay />
       </div>
     </PageErrorBoundary>
     </GloryRuntimeProvider>

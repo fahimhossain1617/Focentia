@@ -1,12 +1,9 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "../lib/siteMetadata";
 
 export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "https://focentia.vercel.app";
   return {
     rules: [
       {
@@ -24,12 +21,14 @@ export default function robots(): MetadataRoute.Robots {
           "/supervisor/",
           "/verify",
           "/verify/",
+          "/reset-password",
           "/reset-pin",
           "/auth/",
+          "/s/",
           "/_next/",
         ],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

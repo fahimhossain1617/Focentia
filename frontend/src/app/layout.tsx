@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "../utils/clientDevFixes";
 import { GeistSans } from "geist/font/sans";
-import { Bricolage_Grotesque, Fraunces, Instrument_Sans, Tiro_Bangla } from "next/font/google";
+import { Bricolage_Grotesque, Fraunces, Instrument_Sans, Inter, Tiro_Bangla } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./theme-transition.css";
@@ -51,6 +51,13 @@ const tiroBangla = Tiro_Bangla({
   subsets: ["bengali", "latin"],
   weight: "400",
   variable: "--font-greeting-bn",
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -126,7 +133,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`light ${bricolage.variable} ${instrument.variable} ${fraunces.variable} ${tiroBangla.variable}`}
+      className={`light ${bricolage.variable} ${instrument.variable} ${fraunces.variable} ${tiroBangla.variable} ${inter.variable}`}
       data-theme="light"
       suppressHydrationWarning
     >

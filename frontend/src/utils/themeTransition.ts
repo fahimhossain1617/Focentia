@@ -34,6 +34,7 @@ export function toggleThemeWithCircularTransition(
     root.style.colorScheme = nextIsLight ? "light" : "dark";
     try {
       localStorage.setItem("focusforge_theme", nextIsLight ? "light" : "dark");
+      localStorage.setItem("focentia_manual_theme_v1", nextIsLight ? "light" : "dark");
     } catch {}
     applyChange();
   };

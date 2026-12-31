@@ -1,8 +1,8 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.54",
-  "versionCode": 10154,
+  "versionName": "1.1.55",
+  "versionCode": 10155,
   "minNativeVersion": "1.1.54",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",

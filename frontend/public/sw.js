@@ -1,6 +1,6 @@
 // Focentia Progressive Web App Service Worker
-const CACHE_NAME = 'focentia-build-1798627031932';
-const IMMUTABLE_CACHE = 'focentia-immutable-static-v2';
+const CACHE_NAME = 'focentia-build-1798727997789';
+const IMMUTABLE_CACHE = 'focentia-immutable-static-v3';
 const IS_LOCALHOST =
   self.location.hostname === 'localhost' ||
   self.location.hostname === '127.0.0.1' ||
@@ -167,6 +167,10 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
+  // Never display web push notifications from the retired focus-forge-* origin
+  if (self.location.hostname.includes('focus-forge')) {
+    return;
+  }
   let data = {};
   if (event.data) {
     try {
@@ -179,8 +183,8 @@ self.addEventListener('push', (event) => {
   const actionRoute = data.actionRoute || (data.data && data.data.actionRoute) || '';
   const options = {
     body: data.body || data.message || 'You have an update.',
-    icon: data.icon || getNotificationOrbIcon(data.orbMood || category),
-    badge: data.badge || '/icons/badge-large.png',
+    icon: data.icon || '/icons/icon-192x192.png',
+    badge: data.badge || '/icons/badge-large.png?v=focentia-3',
     tag: data.tag || `focentia-${category}`,
     data: {
       ...data.data,

@@ -1,23 +1,17 @@
 import { Task, RoutineTemplate } from "../types";
 import { localDb } from "./localDbService";
 import { supabase } from "../lib/supabaseClient";
-import { accountManager } from "./accountManager";
+import { resolveOwnerId } from "../lib/guestId";
 
 async function getActiveUserId(passedUserId?: string): Promise<string> {
   if (passedUserId && passedUserId.trim()) {
-    return passedUserId.trim();
-  }
-  if (typeof window !== "undefined") {
-    try {
-      const remembered = accountManager.getRememberedAccounts()[0]?.id;
-      if (remembered) return remembered;
-    } catch {}
+    return resolveOwnerId(passedUserId);
   }
   try {
     const { data: { session } } = await supabase.auth.getSession();
-    return session?.user?.id || "guest";
+    return resolveOwnerId(session?.user?.id);
   } catch {
-    return "guest";
+    return resolveOwnerId(null);
   }
 }
 

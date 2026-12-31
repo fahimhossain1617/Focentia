@@ -163,6 +163,16 @@ export const appBlocker = {
     }
   },
 
+  async openInstallUnknownAppsSettings(): Promise<boolean> {
+    if (!isAppBlockerSupported()) return false;
+    try {
+      const res = await FocentiaNative.openInstallUnknownAppsSettings();
+      return Boolean(res?.opened);
+    } catch {
+      return false;
+    }
+  },
+
   async requestIgnoreBatteryOptimizations(): Promise<boolean> {
     if (!isAppBlockerSupported()) return false;
     try {

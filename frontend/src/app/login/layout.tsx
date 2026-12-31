@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Sign In",
-  description: "Sign in to Focentia to access your tasks, notes, planner, and personal productivity suite.",
-  alternates: {
-    canonical: "/login",
-  },
+  title: "Log In",
+  description: "Log in to Focentia to access your tasks, notes, planner, and personal productivity suite.",
   robots: {
-    index: true,
-    follow: true,
+    index: false,
+    follow: false,
   },
 };
 

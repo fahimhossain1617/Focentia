@@ -1,4 +1,5 @@
 import { db } from "../../lib/db";
+import { resolveOwnerId } from "../../lib/guestId";
 import { localDb } from "../../services/localDbService";
 import { enhanceDocumentToScanBlob } from "./scanEnhancer";
 import { refineDiagramCropBox, rgbaToGrayscale } from "./diagramCropRefiner";
@@ -27,7 +28,7 @@ function makeId(prefix: string): string {
 }
 
 function cleanUser(userId?: string | null): string {
-  return userId?.trim() || "guest";
+  return resolveOwnerId(userId);
 }
 
 // Per-user in-memory cache so PDF list & recently opened documents render instantaneously

@@ -228,10 +228,34 @@ router.post('/change-password', async (req: AuthenticatedRequest, res: Response)
       });
     }
 
-    const { newPassword } = req.body;
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current password and new password are required.', code: ERROR_CODES.INVALID_INPUT });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'New password cannot be identical to current password.', code: ERROR_CODES.INVALID_PASSWORD });
+    }
+
     const v = validatePassword(newPassword);
     if (!v.valid) {
       return res.status(400).json({ error: v.message, code: v.code });
+    }
+
+    const userEmail = req.user.email;
+    if (userEmail) {
+      const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+      const supabaseAnon = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+      if (!supabaseUrl || !supabaseAnon) {
+        return res.status(503).json({ error: 'Authentication verification service unavailable', code: ERROR_CODES.SERVER_ERROR });
+      }
+      const verifyClient = createClient(supabaseUrl, supabaseAnon, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { error: signInErr } = await verifyClient.auth.signInWithPassword({
+        email: userEmail,
+        password: currentPassword,
+      });
+      if (signInErr) {
+        return res.status(400).json({ error: 'Current password is incorrect.', code: ERROR_CODES.INVALID_CREDENTIALS });
+      }
     }
 
     const { error: updateError } = await supabaseServiceRole.auth.admin.updateUserById(userId, {
@@ -242,7 +266,6 @@ router.post('/change-password', async (req: AuthenticatedRequest, res: Response)
       return res.status(400).json({ error: updateError.message, code: ERROR_CODES.INVALID_PASSWORD });
     }
 
-    const userEmail = req.user.email;
     if (userEmail) {
       sendPasswordChangedEmail(userEmail);
     }

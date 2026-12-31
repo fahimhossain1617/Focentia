@@ -18,6 +18,7 @@ import { BlockerSwitch } from "./BlockerSwitch";
 import { KeepAliveTipsSheet } from "./KeepAliveTipsSheet";
 import { ScheduleSheet } from "./ScheduleSheet";
 import { SetupSheet } from "./SetupSheet";
+import AndroidOnlyFeatureCard from "@/components/common/AndroidOnlyFeatureCard";
 import {
   formatAppsCountShort,
   formatDaysByLang,
@@ -212,18 +213,8 @@ export function BlockerPage({
 
       {/* Web-Only notice */}
       {!isAndroidSupported ? (
-        <div className="py-12 flex flex-col items-center text-center gap-3">
-          <img
-            src="/media/images/orb_sad.webp"
-            alt="Glory"
-            className="w-20 h-20 object-contain"
-          />
-          <h2 className="text-base font-bold text-[var(--text)]">
-            {S.webOnlyTitle}
-          </h2>
-          <p className={`text-sm text-[var(--text-muted)] max-w-sm ${styles.banglaBody}`}>
-            {S.webOnlyDesc}
-          </p>
+        <div className="pt-6">
+          <AndroidOnlyFeatureCard />
         </div>
       ) : (
         <div className="flex flex-col pt-5">

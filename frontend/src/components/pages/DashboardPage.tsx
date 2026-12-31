@@ -14,15 +14,28 @@ import {
   Moon,
   Sun,
   Bell,
+  ChevronRight,
   Folder,
   FileText,
+  Shield,
+  ArrowRight,
+  X,
 } from "lucide-react";
 
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
+import { getOrCreateGuestId } from "../../lib/guestId";
 import { useNotificationCenter } from "../../hooks/useNotificationCenter";
 import { getLocalDateString } from "../../services/taskService";
 import { syncService } from "../../services/syncService";
+import { onboardingStorage } from "../../services/onboardingStorage";
+import { appBlocker, isAppBlockerSupported } from "../../lib/native/appBlocker";
+import {
+  isAndroidAppOrDevPreview,
+  isDevAndroidPreviewActive,
+  isNativeAndroidApp,
+} from "../../lib/platform";
+import "../flow/focentiaFlow.css";
 import { studyPagesService } from "../../features/study-pages/studyPagesService";
 import type { StudyNoteRecord } from "../../features/study-pages/types";
 import { formatTimeRange } from "../../utils/timeUtils";
@@ -167,11 +180,196 @@ export default function DashboardPage() {
   const userName = useMemo(() => {
     const raw =
       user?.displayName?.trim() ||
+      user?.fullName?.trim() ||
       user?.identifier?.split("@")[0]?.trim() ||
       "";
     if (raw) return raw;
+    if (typeof window !== "undefined") {
+      try {
+        const guestRaw = localStorage.getItem("focusforge_guest_profile");
+        if (guestRaw) {
+          const guest = JSON.parse(guestRaw) as { displayName?: string; fullName?: string };
+          const guestName = (guest.displayName || guest.fullName || "").trim();
+          if (guestName && guestName.toLowerCase() !== "guest" && guestName.toLowerCase() !== "guest explorer") {
+            return guestName;
+          }
+        }
+      } catch {}
+      const onbName = onboardingStorage.getLocalState()?.userName?.trim();
+      if (onbName) return onbName;
+    }
     return lang === "bn" ? "চ্যাম্পিয়ন" : "Champion";
   }, [user, lang]);
+
+  const [showAndroidPermCard, setShowAndroidPermCard] = useState(false);
+  const [webNotifPermission, setWebNotifPermission] = useState<NotificationPermission | "unsupported">("granted");
+  const [showNotifBlockedHint, setShowNotifBlockedHint] = useState(false);
+
+  // Desktop / Web browser native notification permission:
+  // Request native browser popup ONCE on first visit (never show custom modal on desktop).
+  useEffect(() => {
+    if (typeof window === "undefined" || isNativeAndroidApp()) return;
+    if (typeof Notification === "undefined") {
+      setWebNotifPermission("unsupported");
+      return;
+    }
+    const syncPerm = () => {
+      const perm = Notification.permission;
+      setWebNotifPermission(perm);
+      if (perm === "granted") {
+        setShowNotifBlockedHint(false);
+      }
+    };
+    syncPerm();
+
+    const askedKey = "focentia_web_notif_asked_once_v1";
+    if (Notification.permission === "default" && !localStorage.getItem(askedKey)) {
+      try {
+        localStorage.setItem(askedKey, "true");
+      } catch {}
+      try {
+        const res = Notification.requestPermission();
+        if (res && typeof res.then === "function") {
+          void res.then(() => syncPerm()).catch(() => {});
+        }
+      } catch {}
+    }
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") syncPerm();
+    };
+    window.addEventListener("focus", syncPerm);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", syncPerm);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
+  // Android App (or dev preview) Permission Card visibility:
+  // Re-checks REAL permission status every time the app returns to foreground,
+  // and stays closed permanently once dismissed via the X button (owner-scoped).
+  const getHomePermDismissedKey = useCallback(() => {
+    const ownerId = user?.id || getOrCreateGuestId();
+    return `focentia_home_perm_card_dismissed::${ownerId}`;
+  }, [user?.id]);
+
+  const handleDismissAndroidPermCard = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      try {
+        localStorage.setItem(getHomePermDismissedKey(), "true");
+      } catch {}
+      setShowAndroidPermCard(false);
+    },
+    [getHomePermDismissedKey]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let active = true;
+
+    const isDismissed = () => {
+      try {
+        return localStorage.getItem(getHomePermDismissedKey()) === "true";
+      } catch {
+        return false;
+      }
+    };
+
+    const evaluateAndroidPermissions = () => {
+      if (!isAndroidAppOrDevPreview() || isDismissed()) {
+        setShowAndroidPermCard(false);
+        return;
+      }
+
+      if (isAppBlockerSupported()) {
+        void appBlocker.getPermissionStatus().then((status) => {
+          if (!active) return;
+          if (isDismissed()) {
+            setShowAndroidPermCard(false);
+            return;
+          }
+          const allCoreOn =
+            Boolean(status.notifications) &&
+            Boolean(status.usageAccess) &&
+            Boolean(status.overlay) &&
+            Boolean(status.batteryOptimizationIgnored);
+          setShowAndroidPermCard(!allCoreOn);
+        });
+      } else if (isDevAndroidPreviewActive()) {
+        // Localhost development preview of Android Permission Card
+        try {
+          const previewDone = localStorage.getItem("focentia_dev_preview_perms_all_on") === "true";
+          setShowAndroidPermCard(!previewDone && !isDismissed());
+        } catch {
+          setShowAndroidPermCard(!isDismissed());
+        }
+      } else {
+        setShowAndroidPermCard(false);
+      }
+    };
+
+    evaluateAndroidPermissions();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") evaluateAndroidPermissions();
+    };
+    window.addEventListener("focus", evaluateAndroidPermissions);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focentia:perm_notice_acked", evaluateAndroidPermissions);
+
+    let permHandle: { remove: () => Promise<void> } | null = null;
+    if (isAppBlockerSupported()) {
+      void appBlocker.addPermissionListener((status) => {
+        if (!active) return;
+        if (isDismissed()) {
+          setShowAndroidPermCard(false);
+          return;
+        }
+        const allCoreOn =
+          Boolean(status.notifications) &&
+          Boolean(status.usageAccess) &&
+          Boolean(status.overlay) &&
+          Boolean(status.batteryOptimizationIgnored);
+        setShowAndroidPermCard(!allCoreOn);
+      }).then((h) => {
+        permHandle = h;
+      });
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener("focus", evaluateAndroidPermissions);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focentia:perm_notice_acked", evaluateAndroidPermissions);
+      if (permHandle) void permHandle.remove().catch(() => {});
+    };
+  }, [user?.id, state.activePage, getHomePermDismissedKey]);
+
+  const handleDesktopBellClick = async () => {
+    if (!isNativeAndroidApp() && typeof Notification !== "undefined") {
+      const current = Notification.permission;
+      setWebNotifPermission(current);
+      if (current === "default") {
+        try {
+          const result = await Notification.requestPermission();
+          setWebNotifPermission(result);
+          if (result === "denied") {
+            setShowNotifBlockedHint(true);
+            return;
+          }
+          if (result === "granted") {
+            setShowNotifBlockedHint(false);
+          }
+        } catch {}
+      } else if (current === "denied") {
+        setShowNotifBlockedHint((prev) => !prev);
+        return;
+      }
+    }
+    navigateTo("notifications");
+  };
 
   const formatTaskTimeRange = (t: any): string => {
     const correspondingBlock = (state.timeBlocks || []).find(
@@ -378,21 +576,92 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
+  const displayShortName = extractShortNickname(userName, lang);
+  const showBellDot =
+    hasUnread || (!isNativeAndroidApp() && webNotifPermission !== "granted" && webNotifPermission !== "unsupported");
+
   return (
     <main className={styles.homeShell}>
-      {/* Greeting Row — duplicate update icon removed (lives in app header only) */}
+      {/* Android-only compact navy Permission Card (Order: Top Navbar -> Permission Card -> User Name -> Cards) */}
+      {showAndroidPermCard && (
+        <section
+          aria-label="Finish setting up Focentia"
+          data-testid="android-permission-card"
+          onClick={() => navigateTo("permissions")}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              navigateTo("permissions");
+            }
+          }}
+          className={`relative w-full rounded-2xl px-4 py-3.5 transition-colors cursor-pointer border shadow-none ${
+            isLight
+              ? "bg-[#223A5E] text-white border-[#223A5E] hover:bg-[#1C3151]"
+              : "bg-[#132340] text-[#F5F7FA] border-[#1F3559] hover:bg-[#182C50]"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={handleDismissAndroidPermCard}
+            aria-label="Close permission card"
+            data-testid="android-permission-card-close"
+            className="absolute top-2.5 right-2.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-white/75 hover:text-white transition-colors cursor-pointer bg-transparent border-none shadow-none"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+
+          <div className="flex items-start gap-3 pr-7">
+            <Shield
+              size={20}
+              strokeWidth={2}
+              className={`shrink-0 mt-0.5 ${isLight ? "text-white" : "text-[#8AAEE0]"}`}
+              aria-hidden="true"
+            />
+
+            <div className="min-w-0 flex-1">
+              <div
+                style={{ fontSize: "15px", fontWeight: 600, lineHeight: 1.3, color: "#FFFFFF" }}
+              >
+                Finish setting up Focentia
+              </div>
+              <p
+                style={{ fontSize: "12.5px", lineHeight: 1.48, color: "rgba(255, 255, 255, 0.84)", marginTop: "3px" }}
+              >
+                Turn on a few permissions so Focentia can block distracting apps, keep your timer running and help you from the notch.
+              </p>
+              <div className="mt-2.5">
+                <span
+                  style={{
+                    backgroundColor: isLight ? "#FFFFFF" : "#3A67B0",
+                    color: isLight ? "#223A5E" : "#FFFFFF",
+                    boxShadow: "none",
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition-colors shadow-none"
+                >
+                  <span style={{ color: isLight ? "#223A5E" : "#FFFFFF" }}>Set permissions</span>
+                  <ArrowRight size={13} strokeWidth={2.3} aria-hidden="true" />
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Clean Home Header — User Name + Theme Icon + Notification Bell (no Welcome line, no letter avatar) */}
       <header className="pt-0.5 px-0.5 flex items-center justify-between gap-2.5 min-h-[40px]">
         <h1
           ref={greetingRef}
-          className="dashboard-greeting min-w-0 flex-1 text-foreground whitespace-nowrap"
+          className="dashboard-greeting min-w-0 flex-1 text-foreground whitespace-nowrap truncate"
         >
-          {fullGreeting}
+          {displayShortName}
         </h1>
         <div className="hidden sm:flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={(e) => toggleTheme(e)}
-            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none "
+            className="flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none"
             title={
               isLight
                 ? lang === "bn"
@@ -417,18 +686,34 @@ export default function DashboardPage() {
 
           <button
             type="button"
-            onClick={() => navigateTo("notifications")}
-            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none "
-            title={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
+            onClick={() => void handleDesktopBellClick()}
+            className="relative flex w-10 h-10 rounded-xl items-center justify-center transition-colors cursor-pointer bg-transparent border-none text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-muted)] outline-none"
+            title={
+              !isNativeAndroidApp() && webNotifPermission !== "granted" && webNotifPermission !== "unsupported"
+                ? "Enable browser notifications"
+                : lang === "bn"
+                ? "নোটিফিকেশন"
+                : "Notifications"
+            }
             aria-label={lang === "bn" ? "নোটিফিকেশন" : "Notifications"}
           >
             <Bell size={19} strokeWidth={2} />
-            {hasUnread && (
+            {showBellDot && (
               <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--secondary)] pointer-events-none" />
             )}
           </button>
         </div>
       </header>
+
+      {/* One short line when browser notifications are blocked */}
+      {showNotifBlockedHint && !isNativeAndroidApp() && webNotifPermission === "denied" && (
+        <p
+          role="status"
+          className="text-[12.5px] text-[var(--text-muted)] px-0.5 -mt-1"
+        >
+          Notifications are blocked in your browser. Click the site settings icon next to the address bar to allow them.
+        </p>
+      )}
 
       {/* Row 1 (Mobile: Tasks -> Notes & Files; Tablet/PC: 2-column side by side) */}
       <div className={styles.topGrid}>

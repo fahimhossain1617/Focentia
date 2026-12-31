@@ -1,0 +1,584 @@
+/* ============================================================================
+   Focentia Onboarding & Auth Flow Styles
+   Exact design tokens, glassmorphism, animations & responsive utilities
+   from fosentia.zip, plus rich deep navy blue Dark Mode for Auth screens only.
+   ============================================================================ */
+
+.focentia-auth-flow-root {
+  --bg: #F3F6FB;
+  --surface: #FFFFFF;
+  --border: #DCE5F0;
+  --text: #111827;
+  --muted: #52627A;
+  --primary: #223A5E;
+  --primary-soft: #D2E0F2;
+  --secondary: #4A6C9B;
+  --secondary-soft: #E5EDF8;
+  --error: #DC2626;
+  --fg-accent: #3A67B0;
+  --primary-hover: #1B304F;
+  --card-ink: #223A5E;
+  --input-border: rgba(198, 216, 238, 0.85);
+  --divider-line: rgba(187, 208, 234, 0.65);
+
+  position: relative;
+  height: 100dvh;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  font-family: var(--font-inter), var(--font-bengali), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  color: var(--text);
+  background: transparent;
+}
+
+.focentia-auth-flow-root main {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+.focentia-auth-flow-root h1,
+.focentia-auth-flow-root h2,
+.focentia-auth-flow-root p,
+.focentia-auth-flow-root input,
+.focentia-auth-flow-root button,
+.focentia-auth-flow-root label {
+  font-family: var(--font-inter), var(--font-bengali), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Explicit color helpers immune to Tailwind v4 CSS-var ambiguity */
+.focentia-accent-text {
+  color: var(--fg-accent) !important;
+}
+.focentia-muted-text {
+  color: var(--muted) !important;
+}
+.focentia-ink-text {
+  color: var(--card-ink) !important;
+}
+.focentia-error-text {
+  color: var(--error) !important;
+}
+.focentia-heading-text {
+  color: var(--text) !important;
+}
+
+/* Rich Deep Navy Blue Dark Mode Palette (Auth Screens Only) */
+.focentia-auth-flow-root[data-flow-theme="dark"] {
+  --bg: #0A1224;
+  --surface: #12203A;
+  --border: rgba(138, 174, 224, 0.28);
+  --text: #F5F7FA;
+  --muted: #A8B8D0;
+  --primary: #3A67B0;
+  --primary-soft: #1B3054;
+  --secondary: #8AAEE0;
+  --secondary-soft: #192D50;
+  --error: #F87171;
+  --fg-accent: #8AAEE0;
+  --primary-hover: #4678C7;
+  --card-ink: #F5F7FA;
+  --input-border: rgba(138, 174, 224, 0.30);
+  --divider-line: rgba(138, 174, 224, 0.22);
+  color-scheme: dark;
+}
+
+/* Light Mode Vertical Background Wash — exact copy from fosentia.zip */
+.focentia-bg-wash {
+  background: linear-gradient(
+    180deg,
+    #C9DBF2 0%,
+    #D4E2F5 15%,
+    #DFEAF8 30%,
+    #E9F0FA 42%,
+    #F3F6FB 55%,
+    #F9FBFD 78%,
+    #FFFFFF 100%
+  );
+}
+
+/* Dark Mode Rich Deep Navy Blue Wash with Soft Blue Ambient Light behind Glory & Form */
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-bg-wash {
+  background:
+    radial-gradient(ellipse 56% 52% at 28% 46%, rgba(58, 103, 176, 0.34) 0%, rgba(34, 58, 94, 0.16) 48%, transparent 78%),
+    radial-gradient(ellipse 52% 48% at 74% 52%, rgba(74, 108, 155, 0.26) 0%, rgba(28, 52, 92, 0.12) 52%, transparent 76%),
+    linear-gradient(
+      180deg,
+      #16294A 0%,
+      #122341 22%,
+      #0E1B34 48%,
+      #0B152A 74%,
+      #0A1224 100%
+    );
+}
+
+/* Forgot Password / Reset Richer Deep Navy Variant */
+.focentia-auth-flow-root[data-flow-theme="dark"][data-flow-rich="true"] .focentia-bg-wash {
+  background:
+    radial-gradient(ellipse 54% 50% at 28% 46%, rgba(58, 103, 176, 0.30) 0%, rgba(26, 46, 82, 0.14) 50%, transparent 78%),
+    radial-gradient(ellipse 48% 46% at 74% 52%, rgba(58, 103, 176, 0.22) 0%, transparent 74%),
+    linear-gradient(
+      180deg,
+      #11213D 0%,
+      #0D1A32 28%,
+      #0A1428 58%,
+      #070F1F 100%
+    );
+}
+
+/* Luminous Focentia frosted glassmorphism for mobile bottom sheets — exact copy from zip */
+.focentia-bottom-card {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(244, 249, 255, 0.71) 52%,
+    rgba(232, 242, 253, 0.78) 100%
+  );
+  backdrop-filter: blur(36px) saturate(145%);
+  -webkit-backdrop-filter: blur(36px) saturate(145%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.92);
+  border-left: 1px solid rgba(255, 255, 255, 0.65);
+  border-right: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 -18px 46px -14px rgba(34, 58, 94, 0.13),
+    0 -4px 16px -4px rgba(58, 103, 176, 0.07),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 18px 34px -20px rgba(255, 255, 255, 0.78);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-bottom-card {
+  background: linear-gradient(
+    168deg,
+    rgba(28, 52, 92, 0.68) 0%,
+    rgba(18, 35, 66, 0.64) 52%,
+    rgba(12, 24, 48, 0.76) 100%
+  );
+  backdrop-filter: blur(36px) saturate(155%);
+  -webkit-backdrop-filter: blur(36px) saturate(155%);
+  border-top: 1.5px solid rgba(138, 174, 224, 0.36);
+  border-left: 1px solid rgba(138, 174, 224, 0.22);
+  border-right: 1px solid rgba(138, 174, 224, 0.22);
+  box-shadow:
+    0 -18px 46px -14px rgba(4, 10, 24, 0.56),
+    0 -4px 20px -4px rgba(58, 103, 176, 0.22),
+    inset 0 1.5px 1px rgba(184, 212, 246, 0.24),
+    inset 0 18px 34px -20px rgba(138, 174, 224, 0.16);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"][data-flow-rich="true"] .focentia-bottom-card {
+  background: linear-gradient(
+    168deg,
+    rgba(22, 42, 76, 0.76) 0%,
+    rgba(14, 28, 54, 0.72) 54%,
+    rgba(10, 20, 40, 0.82) 100%
+  );
+  border-top: 1.5px solid rgba(138, 174, 224, 0.38);
+  box-shadow:
+    0 -22px 54px -14px rgba(4, 9, 22, 0.68),
+    0 -6px 24px -4px rgba(58, 103, 176, 0.24),
+    inset 0 1.5px 1px rgba(184, 212, 246, 0.26),
+    inset 0 20px 36px -22px rgba(138, 174, 224, 0.18);
+}
+
+/* Luminous Focentia frosted glassmorphism for floating cards — exact copy from zip */
+.focentia-desktop-card {
+  background: linear-gradient(
+    148deg,
+    rgba(255, 255, 255, 0.80) 0%,
+    rgba(243, 248, 255, 0.72) 54%,
+    rgba(231, 241, 253, 0.78) 100%
+  );
+  backdrop-filter: blur(36px) saturate(145%);
+  -webkit-backdrop-filter: blur(36px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 24px 56px -18px rgba(34, 58, 94, 0.15),
+    0 8px 22px -8px rgba(58, 103, 176, 0.08),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(138, 174, 224, 0.22),
+    inset 0 18px 34px -22px rgba(255, 255, 255, 0.78);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-desktop-card {
+  background: linear-gradient(
+    148deg,
+    rgba(28, 52, 92, 0.66) 0%,
+    rgba(19, 37, 69, 0.60) 54%,
+    rgba(13, 26, 52, 0.72) 100%
+  );
+  backdrop-filter: blur(36px) saturate(155%);
+  -webkit-backdrop-filter: blur(36px) saturate(155%);
+  border: 1px solid rgba(138, 174, 224, 0.34);
+  box-shadow:
+    0 26px 60px -18px rgba(4, 10, 24, 0.62),
+    0 8px 28px -8px rgba(58, 103, 176, 0.24),
+    inset 0 1.5px 1px rgba(184, 212, 246, 0.24),
+    inset 0 -1px 1px rgba(58, 103, 176, 0.22),
+    inset 0 18px 34px -22px rgba(138, 174, 224, 0.16);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"][data-flow-rich="true"] .focentia-desktop-card {
+  background: linear-gradient(
+    148deg,
+    rgba(22, 42, 76, 0.74) 0%,
+    rgba(15, 30, 58, 0.68) 54%,
+    rgba(10, 20, 42, 0.80) 100%
+  );
+  border: 1px solid rgba(138, 174, 224, 0.38);
+  box-shadow:
+    0 28px 64px -18px rgba(3, 8, 20, 0.74),
+    0 10px 30px -8px rgba(58, 103, 176, 0.28),
+    inset 0 1.5px 1px rgba(184, 212, 246, 0.28),
+    inset 0 20px 36px -22px rgba(138, 174, 224, 0.20);
+}
+
+/* Frosted glass input well tuned for crisp legibility over Focentia silk waves */
+.focentia-glass-input {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(248, 251, 255, 0.76) 100%
+  ) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 2px rgba(34, 58, 94, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.88);
+}
+
+.focentia-glass-input:focus {
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow:
+    0 6px 18px -10px rgba(34, 58, 94, 0.15),
+    inset 0 1px 1px rgba(255, 255, 255, 0.98);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-input {
+  background: linear-gradient(
+    180deg,
+    rgba(14, 29, 56, 0.76) 0%,
+    rgba(10, 22, 44, 0.68) 100%
+  ) !important;
+  border-color: rgba(138, 174, 224, 0.30) !important;
+  color: #F5F7FA !important;
+  box-shadow:
+    inset 0 1px 2px rgba(4, 10, 24, 0.38),
+    0 1px 0 rgba(138, 174, 224, 0.14);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-input:focus {
+  background: rgba(18, 36, 68, 0.88) !important;
+  border-color: rgba(138, 174, 224, 0.65) !important;
+  box-shadow:
+    0 8px 22px -10px rgba(58, 103, 176, 0.42),
+    inset 0 1px 1px rgba(184, 212, 246, 0.18);
+}
+
+/* Primary CTA button shadow boost in dark mode */
+.focentia-primary-btn {
+  background-color: var(--primary);
+  color: #FFFFFF;
+  box-shadow: 0 10px 24px -12px rgba(34, 58, 94, 0.52);
+}
+
+.focentia-primary-btn:hover:not(:disabled) {
+  background-color: var(--primary-hover);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-primary-btn {
+  background-color: #3A67B0;
+  color: #FFFFFF;
+  box-shadow:
+    0 12px 28px -10px rgba(58, 103, 176, 0.65),
+    inset 0 1px 1px rgba(184, 212, 246, 0.28);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-primary-btn:hover:not(:disabled) {
+  background-color: #4678C7;
+}
+
+/* Frosted glass secondary pill button matching Focentia's blue-ice palette */
+.focentia-glass-secondary-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.86) 0%,
+    rgba(241, 247, 254, 0.76) 100%
+  );
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 8px 20px -12px rgba(34, 58, 94, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.focentia-glass-secondary-btn:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(244, 249, 255, 0.86) 100%
+  );
+  border-color: rgba(138, 174, 224, 0.85);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-secondary-btn {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 56, 100, 0.68) 0%,
+    rgba(20, 39, 74, 0.62) 100%
+  );
+  border: 1px solid rgba(138, 174, 224, 0.34);
+  color: #F5F7FA;
+  box-shadow:
+    0 10px 24px -12px rgba(4, 10, 24, 0.56),
+    inset 0 1px 0 rgba(184, 212, 246, 0.22);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-secondary-btn:hover:not(:disabled) {
+  background: linear-gradient(
+    180deg,
+    rgba(40, 72, 126, 0.78) 0%,
+    rgba(26, 50, 92, 0.72) 100%
+  );
+  border-color: rgba(138, 174, 224, 0.52);
+}
+
+/* Premium frosted glassmorphism for the sliding pill track */
+.focentia-glass-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(229, 237, 248, 0.64) 100%
+  );
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(220, 229, 240, 0.92);
+  box-shadow:
+    0 12px 30px -14px rgba(34, 58, 94, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(34, 58, 94, 0.05);
+}
+
+/* Premium frosted glassmorphism for OTP digit boxes */
+.focentia-glass-otp {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(229, 237, 248, 0.45) 100%
+  );
+  backdrop-filter: blur(14px) saturate(125%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  box-shadow:
+    0 10px 22px -12px rgba(34, 58, 94, 0.22),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(34, 58, 94, 0.04);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-otp {
+  background: linear-gradient(
+    155deg,
+    rgba(28, 52, 94, 0.72) 0%,
+    rgba(16, 33, 64, 0.64) 100%
+  );
+  box-shadow:
+    0 10px 22px -12px rgba(4, 10, 24, 0.52),
+    inset 0 1.5px 1px rgba(184, 212, 246, 0.22),
+    inset 0 -1px 2px rgba(58, 103, 176, 0.16);
+}
+
+/* Premium frosted glassmorphism for the final rounded check circle */
+.focentia-glass-circle {
+  background: linear-gradient(
+    145deg,
+    rgba(58, 103, 176, 0.22) 0%,
+    rgba(229, 237, 248, 0.68) 48%,
+    rgba(255, 255, 255, 0.86) 100%
+  );
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    0 16px 36px -12px rgba(34, 58, 94, 0.28),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 8px rgba(58, 103, 176, 0.16);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-glass-circle {
+  background: linear-gradient(
+    145deg,
+    rgba(58, 103, 176, 0.54) 0%,
+    rgba(27, 50, 90, 0.82) 48%,
+    rgba(15, 30, 58, 0.92) 100%
+  );
+  box-shadow:
+    0 18px 40px -12px rgba(58, 103, 176, 0.45),
+    inset 0 2px 3px rgba(184, 212, 246, 0.30),
+    inset 0 -3px 8px rgba(58, 103, 176, 0.28);
+}
+
+/* Slow left-to-right shimmer on idle slider track text */
+@keyframes focentia-shimmer {
+  0% {
+    background-position: 160% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+.focentia-shimmer-text {
+  background-image: linear-gradient(
+    90deg,
+    #52627A 0%,
+    #52627A 35%,
+    #223A5E 50%,
+    #52627A 65%,
+    #52627A 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: focentia-shimmer 2.8s ease-in-out infinite;
+}
+
+/* Smooth silky blurred gel aura drifts inside slider */
+@keyframes focentia-gel-drift-a {
+  0% {
+    transform: translate3d(-18%, -6%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18%, 8%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-18%, -6%, 0) scale(1);
+  }
+}
+
+@keyframes focentia-gel-drift-b {
+  0% {
+    transform: translate3d(20%, 8%, 0) scale(1.08);
+  }
+  50% {
+    transform: translate3d(-20%, -8%, 0) scale(0.96);
+  }
+  100% {
+    transform: translate3d(20%, 8%, 0) scale(1.08);
+  }
+}
+
+.focentia-gel-blob-a {
+  animation: focentia-gel-drift-a 5.4s ease-in-out infinite;
+}
+
+.focentia-gel-blob-b {
+  animation: focentia-gel-drift-b 4.1s ease-in-out infinite;
+}
+
+/* Luminous lighting-wave sweep across the pill when "Let's go" activates */
+@keyframes focentia-light-wave {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.focentia-light-wave {
+  animation: focentia-light-wave 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle glass reflection gleam sweeping across the knob */
+@keyframes focentia-knob-gleam {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(180%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.focentia-knob-gleam {
+  animation: focentia-knob-gleam 2.9s ease-in-out infinite;
+}
+
+/* Single glowing orbiting beam along active OTP box rounded border */
+@keyframes focentia-otp-beam-orbit {
+  0% {
+    stroke-dashoffset: 232;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.focentia-otp-beam {
+  stroke-dasharray: 52 180;
+  animation: focentia-otp-beam-orbit 1.95s linear infinite;
+}
+
+/* Hide native scrollbars on custom wheel drum columns */
+.focentia-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.focentia-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Accessible focus ring for keyboard navigation */
+.focentia-focus:focus-visible {
+  outline: 2px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+/* Saved accounts bottom sheet matching current login light/dark design */
+.focentia-saved-sheet {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  box-shadow: 0 -16px 40px -14px rgba(34, 58, 94, 0.18);
+}
+
+.focentia-auth-flow-root[data-flow-theme="dark"] .focentia-saved-sheet {
+  background: #12203A;
+  border-top: 1px solid rgba(138, 174, 224, 0.30);
+  border-left: 1px solid rgba(138, 174, 224, 0.22);
+  border-right: 1px solid rgba(138, 174, 224, 0.22);
+  box-shadow: 0 -18px 44px -12px rgba(4, 10, 24, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focentia-shimmer-text,
+  .focentia-gel-blob-a,
+  .focentia-gel-blob-b,
+  .focentia-light-wave,
+  .focentia-knob-gleam,
+  .focentia-otp-beam {
+    animation: none !important;
+  }
+
+  .focentia-shimmer-text {
+    background-image: none;
+    color: var(--muted);
+  }
+}

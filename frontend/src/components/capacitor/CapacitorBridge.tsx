@@ -157,6 +157,38 @@ export default function CapacitorBridge() {
       }
 
       try {
+        const urlHandle = await App.addListener("appUrlOpen", (event) => {
+          try {
+            const rawUrl = event?.url || "";
+            if (!rawUrl) return;
+            const parsed = new URL(rawUrl);
+            const path =
+              parsed.protocol === "com.focentia.app:"
+                ? `/${(parsed.host + parsed.pathname).replace(/^\/+/, "")}`
+                : parsed.pathname;
+            const queryAndHash = `${parsed.search || ""}${parsed.hash || ""}`;
+            if (
+              path.startsWith("/reset-password") ||
+              rawUrl.includes("type=recovery")
+            ) {
+              window.location.href = `/reset-password${queryAndHash}`;
+            } else if (path.startsWith("/auth/callback") || parsed.searchParams.has("code")) {
+              window.location.href = `/auth/callback${queryAndHash}`;
+            } else if (path.startsWith("/login") || path.startsWith("/app")) {
+              window.location.href = `${path}${queryAndHash}`;
+            }
+          } catch {}
+        });
+        if (isDisposed) {
+          void urlHandle.remove();
+        } else {
+          listeners.push(urlHandle);
+        }
+      } catch {
+        // Ignore appUrlOpen setup error
+      }
+
+      try {
         const notifHandle = await LocalNotifications.addListener(
           "localNotificationActionPerformed",
           (action) => {

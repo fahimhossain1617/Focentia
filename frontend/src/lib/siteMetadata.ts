@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 
-export const SITE_URL = (
+const rawSiteUrl = (
   process.env.NEXT_PUBLIC_APP_URL ||
   process.env.NEXT_PUBLIC_SITE_URL ||
   "https://focentia.vercel.app"
 )
   .trim()
   .replace(/\/+$/, "");
+
+export const SITE_URL = rawSiteUrl.includes("focus-forge-fahimhossain1617")
+  ? "https://focentia.vercel.app"
+  : rawSiteUrl;
 
 export const OG_SHARE_IMAGE = {
   url: "/og-share.png",

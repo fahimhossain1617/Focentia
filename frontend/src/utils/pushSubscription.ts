@@ -87,9 +87,24 @@ export interface PushSyncResult {
 /**
  * Subscribes the current device/browser to Web Push and sends the endpoint to backend
  */
+export function isLegacyNotificationHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.hostname.toLowerCase().includes('focus-forge');
+}
+
 export async function subscribeUserToPush(userId?: string | null): Promise<PushSyncResult> {
   if (!isPushSupported()) {
     return { success: false, subscription: null, error: 'Push notifications not supported in this browser' };
+  }
+
+  // Stop subscribing on the retired focus-forge-* domain and remove any stale subscription there
+  if (isLegacyNotificationHost()) {
+    await unsubscribeUserFromPush(userId).catch(() => {});
+    return {
+      success: false,
+      subscription: null,
+      error: 'Notifications are only active on https://focentia.vercel.app',
+    };
   }
 
   if (Notification.permission !== 'granted') {
@@ -149,6 +164,7 @@ export async function subscribeUserToPush(userId?: string | null): Promise<PushS
         body: JSON.stringify({
           subscription: subJson,
           userId: resolvedUserId,
+          origin: typeof window !== 'undefined' ? window.location.origin : '',
         }),
       });
 

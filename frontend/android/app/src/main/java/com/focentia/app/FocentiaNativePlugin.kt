@@ -434,6 +434,26 @@ class FocentiaNativePlugin : Plugin() {
         }
     }
 
+    @PluginMethod
+    fun openInstallUnknownAppsSettings(call: PluginCall) {
+        try {
+            val intents = mutableListOf<Intent>()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intents.add(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    )
+                )
+            }
+            intents.add(appDetailsIntent())
+            val opened = launchFirstAvailableIntent(intents)
+            call.resolve(JSObject().put("opened", opened))
+        } catch (err: Throwable) {
+            call.reject("ERR_OPEN_INSTALL_UNKNOWN_APPS", err.message ?: "Failed to open install unknown apps settings")
+        }
+    }
+
     @SuppressLint("BatteryLife")
     @PluginMethod
     fun requestIgnoreBatteryOptimizations(call: PluginCall) {
@@ -666,11 +686,21 @@ class FocentiaNativePlugin : Plugin() {
         } else {
             true
         }
+        val installUnknownApps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                context.packageManager.canRequestPackageInstalls()
+            } catch (_: Throwable) {
+                false
+            }
+        } else {
+            true
+        }
         return JSObject().apply {
             put("usageAccess", usageAccess)
             put("overlay", overlay)
             put("batteryOptimizationIgnored", batteryIgnored)
             put("notifications", notifications)
+            put("installUnknownApps", installUnknownApps)
             put("sdkInt", Build.VERSION.SDK_INT)
             put("manufacturer", Build.MANUFACTURER ?: "")
         }
@@ -1224,5 +1254,52 @@ class FocentiaNativePlugin : Plugin() {
                 call.reject(err.message ?: "Could not save PDF", "ERR_PDF_SAVE")
             }
         )
+    }
+
+    @PluginMethod
+    fun getOnboardingCompleted(call: PluginCall) {
+        try {
+            val flagFile = java.io.File(context.noBackupFilesDir, "focentia_onboarding_completed.flag")
+            val completed = flagFile.exists() && flagFile.readText().trim() == "true"
+            val pkgInfo = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageInfo(
+                    context.packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(context.packageName, 0)
+            }
+            val isFreshInstall = !completed && (pkgInfo.firstInstallTime == pkgInfo.lastUpdateTime)
+            call.resolve(
+                JSObject().apply {
+                    put("completed", completed)
+                    put("isFreshInstall", isFreshInstall)
+                }
+            )
+        } catch (_: Throwable) {
+            call.resolve(
+                JSObject().apply {
+                    put("completed", false)
+                    put("isFreshInstall", false)
+                }
+            )
+        }
+    }
+
+    @PluginMethod
+    fun setOnboardingCompleted(call: PluginCall) {
+        val completed = call.getBoolean("completed", true) ?: true
+        try {
+            val flagFile = java.io.File(context.noBackupFilesDir, "focentia_onboarding_completed.flag")
+            if (completed) {
+                flagFile.writeText("true")
+            } else if (flagFile.exists()) {
+                flagFile.delete()
+            }
+            call.resolve(JSObject().put("saved", true))
+        } catch (_: Throwable) {
+            call.resolve(JSObject().put("saved", false))
+        }
     }
 }

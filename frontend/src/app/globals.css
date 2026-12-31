@@ -961,7 +961,7 @@ input, textarea, select, [contenteditable] {
 
 /* ==================== Forms & Inputs ==================== */
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input), select {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):not(.ff-flow-input), select {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -976,7 +976,7 @@ input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bar
 }
 
 @media (max-width: 640px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input), select {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):not(.ff-flow-input), select {
     min-height: var(--input-height-mobile);
     font-size: 1rem;
   }
@@ -1002,10 +1002,10 @@ textarea:not(.prompt-bar__input) {
   }
 }
 
-html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input),
 html.light select,
 html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input),
-:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input),
 :root[data-theme="light"] select,
 :root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
@@ -1020,15 +1020,15 @@ input[type="checkbox"], input[type="radio"] {
   cursor: pointer;
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):focus, select:focus, textarea:not(.prompt-bar__input):focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.ff-bare-input):not(.ff-flow-input):focus, select:focus, textarea:not(.prompt-bar__input):focus {
   box-shadow: none !important;
   outline: none !important;
 }
 
-html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+html.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 html.light select:focus,
 html.light textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus,
-:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 :root[data-theme="light"] select:focus,
 :root[data-theme="light"] textarea:not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.composer-pill-textarea):not(.my-mind-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus {
   background: var(--surface) !important;
@@ -2143,12 +2143,12 @@ html:not([data-ff-landing="true"]) body {
   line-height: 1.6;
 }
 
-html:not([data-ff-landing="true"]) h1, html:not([data-ff-landing="true"]) .h1 { font-size: 44px !important; font-weight: 800 !important; line-height: 1.15 !important; letter-spacing: -0.02em !important; }
-html:not([data-ff-landing="true"]) h2, html:not([data-ff-landing="true"]) .h2 { font-size: 32px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: -0.015em !important; }
-html:not([data-ff-landing="true"]) h3, html:not([data-ff-landing="true"]) .h3 { font-size: 24px !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: normal !important; }
-html:not([data-ff-landing="true"]) h4, html:not([data-ff-landing="true"]) .h4 { font-size: 19px !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: normal !important; }
-html:not([data-ff-landing="true"]) small, html:not([data-ff-landing="true"]) .text-xs { font-size: 13px !important; font-weight: 400; line-height: 1.5; }
-html:not([data-ff-landing="true"]) .uppercase { text-transform: none !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h1, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h1 { font-size: 44px !important; font-weight: 800 !important; line-height: 1.15 !important; letter-spacing: -0.02em !important; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h2, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h2 { font-size: 32px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: -0.015em !important; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h3, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h3 { font-size: 24px !important; font-weight: 600 !important; line-height: 1.3 !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h4, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h4 { font-size: 19px !important; font-weight: 600 !important; line-height: 1.4 !important; letter-spacing: normal !important; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) small, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .text-xs { font-size: 13px !important; font-weight: 400; line-height: 1.5; }
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .uppercase { text-transform: none !important; letter-spacing: normal !important; }
 
 .card, .card-elevated,
 .note-more-menu, .note-delete-confirm > div {
@@ -2186,14 +2186,14 @@ html:not([data-ff-landing="true"]) .uppercase { text-transform: none !important;
 .todo-toggle, .block-controls > button { border-radius: var(--r-sm) !important; }
 .sidebar h1 { font-size: 16px !important; font-weight: 700 !important; line-height: 1.2 !important; letter-spacing: normal !important; }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input), select, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input) {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input), select, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--r-md) !important;
   color: var(--text) !important;
   padding: 12px 16px;
 }
-input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus, select:focus, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input):focus, select:focus, textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.prompt-bar__input):focus {
   box-shadow: none !important;
   outline: none !important;
 }
@@ -2300,9 +2300,9 @@ html:not([data-ff-landing="true"]) [tabindex]:focus-visible {
 }
 
 @media (max-width: 640px) {
-  html:not([data-ff-landing="true"]) h1, html:not([data-ff-landing="true"]) .h1 { font-size: 36px !important; }
-  html:not([data-ff-landing="true"]) h2, html:not([data-ff-landing="true"]) .h2 { font-size: 28px !important; }
-  html:not([data-ff-landing="true"]) h3, html:not([data-ff-landing="true"]) .h3 { font-size: 22px !important; }
+  html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h1, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h1 { font-size: 36px !important; }
+  html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h2, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h2 { font-size: 28px !important; }
+  html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) h3, html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) .h3 { font-size: 22px !important; }
 }
 
 /* Compact single-line Dashboard greeting override (prevents global 36px/44px h1 !important inflation) */
@@ -2614,10 +2614,10 @@ html.dark:not([data-theme="light"]) .btn-ghost {
   border-color: var(--border) !important;
 }
 
-html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input),
+html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input),
 html:not([data-theme="light"]):not(.light) select,
 html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input),
-html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input),
+html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input),
 html.dark:not([data-theme="light"]) select,
 html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input) {
   background: var(--surface) !important;
@@ -2814,13 +2814,13 @@ html.dark:not([data-theme="light"]) .note-editor-screen__header {
 }
 
 /* Base Body & Layout Styling in Light Mode - Flat solid --background with zero color grading/ambient shades */
-:root[data-theme="light"]:not([data-ff-landing="true"]),
-:root[data-theme="light"]:not([data-ff-landing="true"]) html,
-:root[data-theme="light"]:not([data-ff-landing="true"]) body,
-:root[data-theme="light"]:not([data-ff-landing="true"]) main,
-html:not([data-ff-landing="true"]).light,
-html:not([data-ff-landing="true"]).light body,
-html:not([data-ff-landing="true"]).light main {
+:root[data-theme="light"]:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]),
+:root[data-theme="light"]:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) html,
+:root[data-theme="light"]:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) body,
+:root[data-theme="light"]:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]) main,
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]).light,
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]).light body,
+html:not([data-ff-landing="true"]):not([data-ff-auth-flow="true"]).light main {
   background-color: var(--background) !important;
   background: var(--background) !important;
   background-image: none !important;
@@ -3352,10 +3352,10 @@ html:not([data-ff-landing="true"]).light h6 {
 /* ==========================================================================
    PHASE 9 — INPUTS, FORMS & CONTROLS
    ========================================================================== */
-:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input),
 :root[data-theme="light"] select,
 :root[data-theme="light"] textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input),
-.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input),
+.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input),
 .light select,
 .light textarea:not(.code-surface--input):not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input) {
   background-color: var(--surface) !important;
@@ -3366,10 +3366,10 @@ html:not([data-ff-landing="true"]).light h6 {
   transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 :root[data-theme="light"] select:focus,
 :root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
-.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 .light select:focus,
 .light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;
@@ -3581,10 +3581,10 @@ html:not([data-ff-landing="true"]).light h6 {
   background-color: var(--surface-muted) !important;
 }
 
-:root[data-theme="light"] .app-modal-panel input:not([type="checkbox"]):not([type="radio"]):not(.ff-bare-input),
+:root[data-theme="light"] .app-modal-panel input:not([type="checkbox"]):not([type="radio"]):not(.ff-bare-input):not(.ff-flow-input),
 :root[data-theme="light"] .app-modal-panel textarea,
 :root[data-theme="light"] .app-modal-panel select,
-.light .app-modal-panel input:not([type="checkbox"]):not([type="radio"]):not(.ff-bare-input),
+.light .app-modal-panel input:not([type="checkbox"]):not([type="radio"]):not(.ff-bare-input):not(.ff-flow-input),
 .light .app-modal-panel textarea,
 .light .app-modal-panel select {
   background-color: var(--surface) !important;
@@ -4428,10 +4428,10 @@ button:hover,
 }
 
 /* Specifically for role="button" elements */
-button::before,
-button::after,
-[role="button"]::before,
-[role="button"]::after {
+button:not(.ff-splash-cta-btn):not(.ff-switch-btn)::before,
+button:not(.ff-splash-cta-btn):not(.ff-switch-btn)::after,
+[role="button"]:not(.ff-splash-cta-btn):not(.ff-switch-btn)::before,
+[role="button"]:not(.ff-splash-cta-btn):not(.ff-switch-btn)::after {
   display: none !important;
 }
 
@@ -4998,10 +4998,10 @@ input[type="time"]:focus {
 }
 
 /* Neutral focus borders using --secondary (Step 3 Rule 12) */
-html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus,
+html:not([data-theme="light"]):not(.light) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input):focus,
 html:not([data-theme="light"]):not(.light) select:focus,
 html:not([data-theme="light"]):not(.light) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
-html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):focus,
+html.dark:not([data-theme="light"]) input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.ff-bare-input):not(.ff-flow-input):focus,
 html.dark:not([data-theme="light"]) select:focus,
 html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note-editor-canvas textarea):not(.composer-pill-textarea):not(.diary-lined-textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;
@@ -5009,10 +5009,10 @@ html.dark:not([data-theme="light"]) textarea:not(.code-surface--input):not(.note
   outline: none !important;
 }
 
-:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+:root[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 :root[data-theme="light"] select:focus,
 :root[data-theme="light"] textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus,
-.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):focus,
+.light input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.note-editor-title):not(.editor-block input):not(.note-editor-canvas input):not(.ff-bare-input):not(.ff-flow-input):focus,
 .light select:focus,
 .light textarea:not(.diary-lined-textarea):not(.composer-pill-textarea):not(.note-editor-title):not(.editor-block textarea):not(.note-editor-canvas textarea):not(.note-block-textarea):not(.block-box textarea):not(.my-mind-textarea):not(.prompt-bar__input):focus {
   border-color: var(--secondary) !important;

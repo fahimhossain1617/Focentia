@@ -2,13 +2,10 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Create Account",
-  description: "Join Focentia to capture ideas, plan routines, organize tasks, and master deep focus.",
-  alternates: {
-    canonical: "/signup",
-  },
+  description: "Create your Focentia account to sync your tasks, notes, planner, and study sessions.",
   robots: {
-    index: true,
-    follow: true,
+    index: false,
+    follow: false,
   },
 };
 

@@ -26,6 +26,9 @@ export async function ensureAiChatTablesExist() {
 
       CREATE INDEX IF NOT EXISTS idx_ai_chat_sessions_user ON ai_chat_sessions(user_id);
       CREATE INDEX IF NOT EXISTS idx_ai_chat_messages_session ON ai_chat_messages(session_id);
+
+      ALTER TABLE ai_chat_sessions ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE ai_chat_messages ENABLE ROW LEVEL SECURITY;
     `);
     tablesChecked = true;
   } catch (err) {

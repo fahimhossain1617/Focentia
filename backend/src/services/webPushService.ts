@@ -110,12 +110,44 @@ export async function sendWebPushToUser(
 
   try {
     const { rows } = await pool.query(
-      `SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = $1`,
+      `SELECT id, endpoint, p256dh, auth, user_agent FROM push_subscriptions WHERE user_id = $1`,
       [userId]
     );
 
     if (!rows || rows.length === 0) {
       return { sentCount: 0, failedCount: 0, removedExpired: 0 };
+    }
+
+    const seenEndpoints = new Set<string>();
+    const legacyEndpointsToDelete: string[] = [];
+    const activeRows: any[] = [];
+    for (const row of rows) {
+      const ua = String(row.user_agent || '').toLowerCase();
+      if (ua.includes('focus-forge')) {
+        legacyEndpointsToDelete.push(row.endpoint);
+        continue;
+      }
+      if (!row.endpoint || seenEndpoints.has(row.endpoint)) continue;
+      seenEndpoints.add(row.endpoint);
+      activeRows.push(row);
+    }
+
+    if (legacyEndpointsToDelete.length > 0) {
+      await pool
+        .query(`DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = ANY($2::text[])`, [
+          userId,
+          legacyEndpointsToDelete,
+        ])
+        .catch(() => {});
+    }
+
+    const canonicalRows = activeRows.filter((r) =>
+      String(r.user_agent || '').toLowerCase().includes('[origin:https://focentia.vercel.app]')
+    );
+    const targetRows = canonicalRows.length > 0 ? canonicalRows : activeRows;
+
+    if (targetRows.length === 0) {
+      return { sentCount: 0, failedCount: 0, removedExpired: legacyEndpointsToDelete.length };
     }
 
     const payloadString = JSON.stringify({
@@ -124,9 +156,9 @@ export async function sendWebPushToUser(
       id: payload.id || `push_${Date.now()}`,
       category: payload.category || 'system',
       actionRoute: payload.actionRoute || '',
-      targetUrl: payload.targetUrl || (payload.actionRoute ? `/?page=${encodeURIComponent(payload.actionRoute)}` : '/'),
-      icon: payload.icon || getNotificationOrbIcon(payload.category),
-      badge: payload.badge || '/icons/badge-large.png?v=max_zoom_1',
+      targetUrl: payload.targetUrl || (payload.actionRoute ? `/app?page=${encodeURIComponent(payload.actionRoute)}` : '/app'),
+      icon: payload.icon || '/icons/icon-192x192.png',
+      badge: payload.badge || '/icons/badge-large.png?v=focentia-3',
       tag: payload.tag || `focentia-${payload.category || 'system'}`,
       requireInteraction: Boolean(payload.requireInteraction),
       isUrgent: Boolean(payload.isUrgent),
@@ -137,9 +169,9 @@ export async function sendWebPushToUser(
 
     let sentCount = 0;
     let failedCount = 0;
-    let removedExpired = 0;
+    let removedExpired = legacyEndpointsToDelete.length;
 
-    const pushPromises = rows.map(async (row: any) => {
+    const pushPromises = targetRows.map(async (row: any) => {
       const pushSubscription = {
         endpoint: row.endpoint,
         keys: {
