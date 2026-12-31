@@ -43,6 +43,7 @@ import { SetupSheet } from "../../features/focus/blocker/SetupSheet";
 import { AppPickerSheet } from "../../features/focus/blocker/AppPickerSheet";
 import { useBlocker } from "../../features/focus/blocker/useBlocker";
 import { getFocusPauseMotivation } from "../../features/focus/focusPauseMotivation";
+import { TimerSkeleton, BlockerSkeleton } from "../ui/skeleton";
 import {
   getBlockerStrings,
   formatFocusChipBlocked,
@@ -100,6 +101,8 @@ export default function FocusPage() {
   const [openBlockerSetupOnMount, setOpenBlockerSetupOnMount] = useState(false);
   const [inlineSetupOpen, setInlineSetupOpen] = useState(false);
   const [inlinePickerOpen, setInlinePickerOpen] = useState(false);
+  const [readyFocusSubViews, setReadyFocusSubViews] = useState<Set<string>>(() => new Set(["focus"]));
+  const focusSubViewSeqRef = useRef(0);
 
   const onRemoteFocusEndedRef = useRef<() => void>(() => {});
   const blocker = useBlocker({
@@ -910,6 +913,30 @@ export default function FocusPage() {
     },
   });
 
+  // First-open session skeleton for Timer and Blocker sub-views (last tap wins)
+  const activeFocusSubView = showBlockerSettings && sessionPhase === "setup"
+    ? "blocker"
+    : focusTab === "timer"
+      ? "timer"
+      : "focus";
+  const isFocusSubViewReady = readyFocusSubViews.has(activeFocusSubView);
+
+  useEffect(() => {
+    if (isFocusSubViewReady) return;
+    const target = activeFocusSubView;
+    const seq = ++focusSubViewSeqRef.current;
+    const timer = window.setTimeout(() => {
+      if (focusSubViewSeqRef.current !== seq) return;
+      setReadyFocusSubViews((prev) => {
+        if (prev.has(target)) return prev;
+        const next = new Set(prev);
+        next.add(target);
+        return next;
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [activeFocusSubView, isFocusSubViewReady]);
+
   // Reconcile UI timer if app was reopened while a native Focus/Stopwatch session is still running
   useEffect(() => {
     if (Capacitor.getPlatform() !== "android") return;
@@ -1248,14 +1275,18 @@ export default function FocusPage() {
   if (showBlockerSettings && sessionPhase === "setup") {
     return (
       <div className="motion-page max-w-6xl mx-auto w-full pb-14">
-        <BlockerPage
-          blocker={blocker}
-          initialOpenSetup={openBlockerSetupOnMount}
-          onBack={() => {
-            setShowBlockerSettings(false);
-            setOpenBlockerSetupOnMount(false);
-          }}
-        />
+        {!isFocusSubViewReady ? (
+          <BlockerSkeleton />
+        ) : (
+          <BlockerPage
+            blocker={blocker}
+            initialOpenSetup={openBlockerSetupOnMount}
+            onBack={() => {
+              setShowBlockerSettings(false);
+              setOpenBlockerSetupOnMount(false);
+            }}
+          />
+        )}
       </div>
     );
   }
@@ -1366,23 +1397,27 @@ export default function FocusPage() {
 
           {/* Conditional View: Timer (Stopwatch) or Focus Setup */}
           {focusTab === "timer" ? (
-            <StopwatchTimer
-              onActiveChange={setIsTimerActive}
-              onReturnToFocus={() => {
-                setFocusTab("focus");
-                setIsTimerActive(false);
-              }}
-              armedStatusText={armedStatusText}
-              onStopwatchStart={() => {
-                void blocker.syncFocusStart({
-                  endsAtMillis: 0,
-                  startedAtMillis: Date.now(),
-                });
-              }}
-              onStopwatchStop={() => {
-                void blocker.syncFocusStop();
-              }}
-            />
+            !isFocusSubViewReady ? (
+              <TimerSkeleton />
+            ) : (
+              <StopwatchTimer
+                onActiveChange={setIsTimerActive}
+                onReturnToFocus={() => {
+                  setFocusTab("focus");
+                  setIsTimerActive(false);
+                }}
+                armedStatusText={armedStatusText}
+                onStopwatchStart={() => {
+                  void blocker.syncFocusStart({
+                    endsAtMillis: 0,
+                    startedAtMillis: Date.now(),
+                  });
+                }}
+                onStopwatchStop={() => {
+                  void blocker.syncFocusStop();
+                }}
+              />
+            )
           ) : (
             /* Two-Column Side-by-Side Cards (Responsive: 1 col on mobile, 2 cols on lg) */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">

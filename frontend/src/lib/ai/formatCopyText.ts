@@ -469,6 +469,44 @@ export function prepareStreamingMarkdown(
  * Formats an entire assistant message into clean, readable plain text
  * with line breaks preserved, zero raw `**` / `#` / tool syntax, and readable lists/tables.
  */
+function formatDiagramBlockAsPlainLines(rawJson: string): string[] {
+  const trimmed = rawJson.trim();
+  if (!trimmed) return [];
+  try {
+    const parsed = JSON.parse(trimmed) as {
+      title?: string;
+      subtitle?: string;
+      nodes?: Array<{ label?: string; subtitle?: string; order?: number }>;
+      memoryTrick?: string;
+    };
+    const result: string[] = [];
+    if (typeof parsed.title === 'string' && parsed.title.trim()) {
+      result.push(parsed.title.trim());
+    }
+    if (typeof parsed.subtitle === 'string' && parsed.subtitle.trim()) {
+      result.push(parsed.subtitle.trim());
+    }
+    if (Array.isArray(parsed.nodes) && parsed.nodes.length > 0) {
+      const sorted = [...parsed.nodes].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      sorted.forEach((node, idx) => {
+        const label = typeof node?.label === 'string' ? node.label.trim() : '';
+        const sub = typeof node?.subtitle === 'string' ? node.subtitle.trim() : '';
+        if (label && sub) {
+          result.push(`${idx + 1}. ${label} — ${sub}`);
+        } else if (label) {
+          result.push(`${idx + 1}. ${label}`);
+        }
+      });
+    }
+    if (typeof parsed.memoryTrick === 'string' && parsed.memoryTrick.trim()) {
+      result.push(parsed.memoryTrick.trim());
+    }
+    return result;
+  } catch {
+    return [];
+  }
+}
+
 export function formatMessageForCopy(raw: string): string {
   const cleaned = stripToolSyntaxFromText(raw, false);
   if (!cleaned) return '';
@@ -476,12 +514,37 @@ export function formatMessageForCopy(raw: string): string {
   const lines = cleaned.replace(/\r\n/g, '\n').split('\n');
   const out: string[] = [];
   let inCodeFence = false;
+  let inDiagramFence = false;
+  let diagramBuffer: string[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    if (/^\s*```/.test(line)) {
-      inCodeFence = !inCodeFence;
+    const fenceMatch = line.match(/^\s*```([^\s`]*)/);
+    if (fenceMatch) {
+      if (!inCodeFence && !inDiagramFence) {
+        const fenceLang = (fenceMatch[1] || '').toLowerCase();
+        if (fenceLang === 'diagram' || fenceLang === 'glory-diagram') {
+          inDiagramFence = true;
+          diagramBuffer = [];
+        } else {
+          inCodeFence = true;
+        }
+      } else if (inDiagramFence) {
+        const readableLines = formatDiagramBlockAsPlainLines(diagramBuffer.join('\n'));
+        if (readableLines.length > 0) {
+          out.push(...readableLines);
+        }
+        inDiagramFence = false;
+        diagramBuffer = [];
+      } else {
+        inCodeFence = false;
+      }
+      continue;
+    }
+
+    if (inDiagramFence) {
+      diagramBuffer.push(line);
       continue;
     }
 

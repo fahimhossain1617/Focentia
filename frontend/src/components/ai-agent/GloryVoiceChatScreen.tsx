@@ -637,11 +637,11 @@ export function GloryVoiceChatScreen({
     };
   }, [releaseAllMic]);
 
-  // Hardware/browser back button closes voice chat cleanly (only when Next.js __NA history state is active)
+  // Hardware/browser back button closes voice chat cleanly via centralized back stack
   useEffect(() => {
     if (!isOpen) return;
     startedAtRef.current = Date.now();
-    if (typeof window === 'undefined' || !(window.history.state as { __NA?: boolean } | null)?.__NA) {
+    if (typeof window === 'undefined') {
       return;
     }
     let closedByBack = false;

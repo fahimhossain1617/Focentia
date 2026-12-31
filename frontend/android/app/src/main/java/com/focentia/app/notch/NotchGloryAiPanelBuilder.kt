@@ -64,6 +64,13 @@ object NotchGloryAiPanelBuilder {
         onStopVoice: () -> Unit,
         onToggleScreenShare: () -> Unit,
         onTapPencil: () -> Unit,
+        initialDraftText: String = "",
+        onDraftChanged: (String) -> Unit = {},
+        onToggleDictation: () -> Unit = {},
+        isHistoryOpen: Boolean = false,
+        onToggleHistory: () -> Unit = {},
+        onNewChat: () -> Unit = {},
+        onSelectChat: (NotchAiChatSummary) -> Unit = {},
     ) {
         fun dp(v: Int): Int = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP,
@@ -532,9 +539,12 @@ object NotchGloryAiPanelBuilder {
                     (waveWebView.parent as? ViewGroup)?.removeView(waveWebView)
                 }
                 waveWebView.setBackgroundColor(Color.TRANSPARENT)
+                waveWebView.scaleX = 0.90f
+                waveWebView.scaleY = 0.75f
                 waveWebView.layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
                 )
                 if (waveWebView.parent == null) {
                     waveHolder.addView(waveWebView)
@@ -629,6 +639,155 @@ object NotchGloryAiPanelBuilder {
 
         val hasConversation = snap.messages.isNotEmpty() || snap.isThinking || snap.isTyping
         val chatMaxH = (dm.heightPixels * 0.42f).roundToInt().coerceAtLeast(dp(180))
+
+        // Top compact AI action bar: New chat & Chats (history) — matches app header
+        val aiHeaderRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                bottomMargin = dp(6)
+            }
+        }
+        val activeAssistantLabel = "${snap.assistantName.ifBlank { "Glory" }} AI"
+        aiHeaderRow.addView(TextView(context).apply {
+            text = if (isHistoryOpen) (if (isBn) "পূর্ববর্তী চ্যাট" else "Chats") else activeAssistantLabel
+            setTextColor(palette.textSecondary)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        // New chat button
+        aiHeaderRow.addView(FrameLayout(context).apply {
+            val sz = dp(30)
+            layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginEnd = dp(4) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(palette.softTint)
+            }
+            isClickable = true
+            addView(NotchIconView(context, NotchIconKind.PLUS).apply {
+                setTint(palette.textPrimary)
+                layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
+            })
+            GlassCurvedRimDrawable.attachPressFeedback(this)
+            setOnClickListener { onNewChat() }
+        })
+        // Chats history toggle button
+        aiHeaderRow.addView(FrameLayout(context).apply {
+            val sz = dp(30)
+            layoutParams = LinearLayout.LayoutParams(sz, sz)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (isHistoryOpen) palette.accent else palette.softTint)
+            }
+            isClickable = true
+            addView(NotchIconView(context, if (isHistoryOpen) NotchIconKind.CLOSE else NotchIconKind.TASKS).apply {
+                setTint(if (isHistoryOpen) palette.onAccent else palette.textPrimary)
+                layoutParams = FrameLayout.LayoutParams(dp(15), dp(15), Gravity.CENTER)
+            })
+            GlassCurvedRimDrawable.attachPressFeedback(this)
+            setOnClickListener { onToggleHistory() }
+        })
+        root.addView(aiHeaderRow)
+
+        if (isHistoryOpen) {
+            val historyScroll = object : ScrollView(context) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val capped = MeasureSpec.makeMeasureSpec(chatMaxH, MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, capped)
+                }
+            }.apply {
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(4) }
+            }
+            val historyList = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            // 1. New chat row
+            historyList.addView(TextView(context).apply {
+                text = if (isBn) "+ নতুন চ্যাট" else "+ New chat"
+                setTextColor(palette.onAccent)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(palette.accent)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(6) }
+                isClickable = true
+                setOnClickListener { onNewChat() }
+            })
+            // 2. Previous chats
+            if (snap.recentChats.isEmpty()) {
+                historyList.addView(TextView(context).apply {
+                    text = if (isBn) "কোনো আগের চ্যাট নেই" else "No previous chats yet"
+                    setTextColor(palette.textMuted)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setPadding(dp(4), dp(8), dp(4), dp(8))
+                })
+            } else {
+                for (chat in snap.recentChats) {
+                    val isCurrent = chat.id == snap.sessionId
+                    historyList.addView(TextView(context).apply {
+                        text = chat.title
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setTextColor(if (isCurrent) palette.accent else palette.textPrimary)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        typeface = if (isCurrent) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                        setPadding(dp(10), dp(7), dp(10), dp(7))
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(10).toFloat()
+                            setColor(if (isCurrent) palette.softTint else Color.TRANSPARENT)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        ).apply { bottomMargin = dp(2) }
+                        isClickable = true
+                        setOnClickListener { onSelectChat(chat) }
+                    })
+                }
+            }
+            // 3. View usage (no assistant picker or notification switches)
+            historyList.addView(TextView(context).apply {
+                text = if (isBn) "ব্যবহার দেখুন" else "View usage"
+                setTextColor(palette.textSecondary)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setPadding(dp(10), dp(8), dp(10), dp(6))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(4) }
+                isClickable = true
+                setOnClickListener {
+                    onCollapsePanel(false)
+                    onOpenRouteInApp("ai-agent?usage=1")
+                }
+            })
+
+            historyScroll.addView(historyList)
+            root.addView(historyScroll)
+            holder.removeAllViews()
+            holder.addView(root)
+            return
+        }
 
         if (!hasConversation) {
             val fallbackGreeting = defaultGreeting(isBn)
@@ -861,15 +1020,21 @@ object NotchGloryAiPanelBuilder {
             plusMenu.visibility = if (plusMenu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
 
+        val isDictating = voiceEngine.isDictationActive
+        val isDictationTranscribing = isDictating && voiceEngine.isTranscribing
+
         val inputEt = EditText(context).apply {
-            hint = if (snap.isLimitExhausted) {
-                if (isBn) "সীমা শেষ" else "Limit reached"
-            } else if (isBn) {
-                "Ask AI"
-            } else {
-                "Ask AI"
+            hint = when {
+                snap.isLimitExhausted -> if (isBn) "সীমা শেষ" else "Limit reached"
+                isDictationTranscribing -> if (isBn) "লেখা হচ্ছে…" else "Transcribing…"
+                isDictating -> if (isBn) "শুনছি… (থামাতে ট্যাপ)" else "Listening… (tap to stop)"
+                else -> "Ask AI"
             }
-            setHintTextColor(composerHintColor)
+            if (initialDraftText.isNotEmpty()) {
+                setText(initialDraftText)
+                setSelection(initialDraftText.length)
+            }
+            setHintTextColor(if (isDictating) palette.accent else composerHintColor)
             setTextColor(composerTextColor)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             background = null
@@ -888,6 +1053,7 @@ object NotchGloryAiPanelBuilder {
             val txt = inputEt.text?.toString()?.trim().orEmpty()
             if (txt.isNotEmpty() && !snap.isLimitExhausted && !NotchJobManager.hasActiveJob()) {
                 inputEt.setText("")
+                onDraftChanged("")
                 onRequestFocusable(false)
                 try {
                     val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -918,27 +1084,35 @@ object NotchGloryAiPanelBuilder {
         }
 
         val busyNow = snap.isThinking || snap.isTyping || NotchJobManager.hasActiveJob()
-        // B3 PHONE: Inside capsule right side has ONLY dictation mic (or Send/Stop when text/busy).
-        val rightCapsuleBtn = if (busyNow) {
-            iconBtn(NotchIconKind.STOP, palette.onAccent, palette.accent, btnDp = 40, iconDp = 18) {
+        val hasInitialText = initialDraftText.trim().isNotEmpty()
+        // B3 PHONE: Inside capsule right side has ONLY dictation mic (or Send/Stop when text/busy/dictating).
+        val rightCapsuleBtn = when {
+            busyNow -> iconBtn(NotchIconKind.STOP, palette.onAccent, palette.accent, btnDp = 40, iconDp = 18) {
                 NotchAiHttpClient.cancelActive()
                 NotchEventBridge.notifyAiStopRequested()
                 val cur = store.loadAiSnapshot()
                 store.saveAiSnapshot(cur.copy(isThinking = false, isTyping = false, streamingText = "", statusText = ""))
                 NotchEventBridge.notifyAiStateUpdated()
             }
-        } else {
-            iconBtn(NotchIconKind.MIC, composerTextColor, Color.TRANSPARENT, btnDp = 40, iconDp = 22) {
+            isDictating -> iconBtn(NotchIconKind.STOP, palette.onAccent, palette.accent, btnDp = 40, iconDp = 18) {
+                onToggleDictation()
+            }
+            hasInitialText -> iconBtn(NotchIconKind.SEND, palette.onAccent, palette.accent, btnDp = 40, iconDp = 20) {
                 val txt = inputEt.text?.toString()?.trim().orEmpty()
-                if (txt.isNotEmpty()) submitPrompt() else onOpenVoice()
+                if (txt.isNotEmpty()) submitPrompt() else onToggleDictation()
+            }
+            else -> iconBtn(NotchIconKind.MIC, composerTextColor, Color.TRANSPARENT, btnDp = 40, iconDp = 22) {
+                val txt = inputEt.text?.toString()?.trim().orEmpty()
+                if (txt.isNotEmpty()) submitPrompt() else onToggleDictation()
             }
         }
 
         val rightCapsuleIcon = rightCapsuleBtn.getChildAt(0) as? NotchIconView
-        if (!busyNow) {
+        if (!busyNow && !isDictating) {
             inputEt.addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    onDraftChanged(s?.toString().orEmpty())
                     val hasText = !s.isNullOrBlank()
                     if (hasText) {
                         rightCapsuleBtn.background = GradientDrawable().apply {

@@ -851,6 +851,7 @@ export function useAIAgent(
       appContext?: any;
       mode?: GloryMode;
       youtubeUrl?: string;
+    assistantName?: "Glory" | "Figi";
       attachmentBlobRefs?: Record<string, string>;
       attachmentThumbnails?: Record<string, string>;
       voiceChatMode?: boolean;
@@ -1322,6 +1323,7 @@ export function useAIAgent(
             ...(options?.voiceChatMode ? { voiceChatMode: true } : {}),
             ...(options?.notchMode ? { notchMode: true } : {}),
             ...(options?.youtubeUrl ? { youtubeUrl: options.youtubeUrl } : {}),
+            ...(options?.assistantName ? { assistantName: options.assistantName } : {}),
             ...(round === 1 && effectiveAttachments && effectiveAttachments.length > 0
               ? { attachments: effectiveAttachments }
               : {}),

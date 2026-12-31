@@ -70,22 +70,20 @@ class NotchMessageQueue {
 
     /**
      * Computes effective display duration for a message:
-     * never below MIN_MESSAGE_DISPLAY_MS (5s), respects requestedDurationMs,
-     * and scales up gently for longer texts (~1s per 5.5 words, capped at MAX_MESSAGE_DISPLAY_MS).
+     * keeps temporary messages in the crisp 4.5s-5s window (capped at MAX_MESSAGE_DISPLAY_MS).
      */
     fun computeEffectiveDurationMs(text: String, requestedDurationMs: Long): Long {
         val wordCount = text.trim()
             .split(Regex("\\s+"))
             .count { it.isNotEmpty() }
-        // Base 8.5s + ~1s per ~3 words so longer lines comfortably exceed 10s, never below MIN_MESSAGE_DISPLAY_MS
-        val wordBasedMs = if (wordCount > 0) {
-            8_500L + ceil(wordCount / NotchBehaviorConfig.WORDS_PER_SECOND_READING).toLong() * 1_000L
+        val wordBasedMs = if (wordCount > 8) {
+            4_500L + ceil((wordCount - 8) / NotchBehaviorConfig.WORDS_PER_SECOND_READING).toLong() * 500L
         } else {
-            0L
+            NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS
         }
         return maxOf(
             NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS,
-            requestedDurationMs,
+            requestedDurationMs.coerceAtMost(NotchBehaviorConfig.MAX_MESSAGE_DISPLAY_MS),
             wordBasedMs,
         ).coerceAtMost(NotchBehaviorConfig.MAX_MESSAGE_DISPLAY_MS)
     }
@@ -135,7 +133,9 @@ class NotchMessageQueue {
 
         val cur = active
         if (cur != null) {
-            if (nowMs < cur.holdUntilMs) {
+            val req = cur.item.requiredContextTag
+            val contextLeft = req != null && req != activeContextTag
+            if (!contextLeft && nowMs < cur.holdUntilMs) {
                 return cur
             }
             active = null
@@ -178,6 +178,17 @@ class NotchMessageQueue {
      */
     fun dropPendingByContext(requiredContextTag: String) {
         pending.removeAll { it.requiredContextTag == requiredContextTag }
+    }
+
+    /**
+     * Drops any active or queued items whose requiredContextTag starts with [prefix].
+     */
+    fun dropByContextPrefix(prefix: String) {
+        val cur = active
+        if (cur != null && cur.item.requiredContextTag?.startsWith(prefix) == true) {
+            active = null
+        }
+        pending.removeAll { it.requiredContextTag?.startsWith(prefix) == true }
     }
 
     fun clearAll() {

@@ -79,6 +79,8 @@ class NotchOverlayManager(
     private var floatingPencilView: FrameLayout? = null
     private var aiInlineNotice: String? = null
     private var aiInlineNoticeClearTask: Runnable? = null
+    private var aiComposerDraftText: String = ""
+    private var aiHistoryOpen: Boolean = false
 
     private var rootFrame: FrameLayout? = null
     private var pillContainer: LinearLayout? = null
@@ -1192,6 +1194,19 @@ class NotchOverlayManager(
                 override fun onFinalTranscript(text: String) {
                     sendAiPromptWithOptionalScreen(text)
                 }
+
+                override fun onDictationTranscript(text: String) {
+                    val trimmed = text.trim()
+                    if (trimmed.isEmpty()) return
+                    aiComposerDraftText = if (aiComposerDraftText.isBlank()) {
+                        trimmed
+                    } else {
+                        "${aiComposerDraftText.trimEnd()} $trimmed"
+                    }
+                    if (isExpanded && activeTab == NotchTab.GLORY_AI) {
+                        renderExpandedTabContent(forceRebuild = true)
+                    }
+                }
             }
             NotchScreenShareManager.setStateListener {
                 mainHandler.post {
@@ -1779,7 +1794,7 @@ class NotchOverlayManager(
 
         val aiSnap = if (activeTab == NotchTab.GLORY_AI) store.loadAiSnapshot() else null
         val aiSig = if (aiSnap != null) {
-            "${aiSnap.sessionId}:${aiSnap.messages.size}:${aiSnap.isThinking}:${aiSnap.isTyping}:${aiSnap.streamingText.hashCode()}:${aiSnap.statusText.hashCode()}:${aiSnap.errorText.hashCode()}:${aiSnap.isLimitExhausted}:${aiVoiceEngine.isVoiceOpen}:${aiVoiceEngine.isMicPaused}:${aiVoiceEngine.isTranscribing}:${aiVoiceEngine.liveTranscript.hashCode()}:${aiVoiceEngine.followUpPrompt.hashCode()}:${aiVoiceEngine.errorMessage.hashCode()}:${NotchScreenShareManager.isSharing}:${NotchScreenShareManager.pendingMarkedBase64 != null}:$isReadingMarkedScreen:${aiInlineNotice.hashCode()}"
+            "${aiSnap.sessionId}:${aiSnap.messages.size}:${aiSnap.recentChats.size}:${aiSnap.assistantName}:${aiHistoryOpen}:${aiSnap.isThinking}:${aiSnap.isTyping}:${aiSnap.streamingText.hashCode()}:${aiSnap.statusText.hashCode()}:${aiSnap.errorText.hashCode()}:${aiSnap.isLimitExhausted}:${aiVoiceEngine.isVoiceOpen}:${aiVoiceEngine.isDictationActive}:${aiVoiceEngine.isMicPaused}:${aiVoiceEngine.isTranscribing}:${aiVoiceEngine.liveTranscript.hashCode()}:${aiVoiceEngine.followUpPrompt.hashCode()}:${aiVoiceEngine.errorMessage.hashCode()}:${NotchScreenShareManager.isSharing}:${NotchScreenShareManager.pendingMarkedBase64 != null}:$isReadingMarkedScreen:${aiInlineNotice.hashCode()}"
         } else ""
 
         val tabKey = when (activeTab) {
@@ -1883,6 +1898,56 @@ class NotchOverlayManager(
                 },
                 onTapPencil = {
                     handleNotchPencilTap(palette, isBn)
+                },
+                initialDraftText = aiComposerDraftText,
+                onDraftChanged = { draft -> aiComposerDraftText = draft },
+                onToggleDictation = {
+                    if (aiVoiceEngine.isDictationActive) {
+                        aiVoiceEngine.stopDictationAndTranscribe()
+                    } else {
+                        aiVoiceEngine.startDictation()
+                    }
+                },
+                isHistoryOpen = aiHistoryOpen,
+                onToggleHistory = {
+                    aiHistoryOpen = !aiHistoryOpen
+                    renderExpandedTabContent(forceRebuild = true)
+                },
+                onNewChat = {
+                    aiHistoryOpen = false
+                    aiComposerDraftText = ""
+                    val prev = store.loadAiSnapshot()
+                    store.saveAiSnapshot(
+                        prev.copy(
+                            sessionId = UUID.randomUUID().toString(),
+                            messages = emptyList(),
+                            streamingText = "",
+                            isThinking = false,
+                            isTyping = false,
+                            statusText = "",
+                            errorText = "",
+                            doneReady = false,
+                        )
+                    )
+                    renderExpandedTabContent(forceRebuild = true)
+                },
+                onSelectChat = { chat ->
+                    aiHistoryOpen = false
+                    aiComposerDraftText = ""
+                    val prev = store.loadAiSnapshot()
+                    store.saveAiSnapshot(
+                        prev.copy(
+                            sessionId = chat.id,
+                            messages = chat.messages,
+                            streamingText = "",
+                            isThinking = false,
+                            isTyping = false,
+                            statusText = "",
+                            errorText = "",
+                            doneReady = false,
+                        )
+                    )
+                    renderExpandedTabContent(forceRebuild = true)
                 },
             )
             NotchTab.FOCUS -> buildFocusTabView(holder, cfg, focusState, now, palette, isBn)
@@ -4000,6 +4065,10 @@ class NotchOverlayManager(
         val activeContextTag = if (inSocialApp && activePlat != null) "social:$activePlat" else null
         lastActiveContextTag = activeContextTag
 
+        if (!socialSettings.enabled) {
+            messageQueue.dropByContextPrefix("social:")
+        }
+
         // Reset session tracker cleanly when leaving social apps
         if (!inSocialApp && lastActiveSocialSessionKey.isNotEmpty()) {
             lastActiveSocialSessionKey = ""
@@ -4246,7 +4315,7 @@ class NotchOverlayManager(
                     aiSnap.statusText.ifBlank { if (isBn) "ভাবছি…" else "Thinking…" }
                 aiSnap.doneReady ->
                     if (isBn) "তোমার উত্তর তৈরি" else "Your answer is ready"
-                aiSnap.errorText.isNotBlank() ->
+                aiSnap.errorText.isNotBlank() && !showTimer ->
                     if (isBn) "ব্যর্থ • আবার চেষ্টা করো" else "Failed • Retry"
                 else -> ""
             }

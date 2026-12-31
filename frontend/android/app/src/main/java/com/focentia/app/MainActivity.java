@@ -1,8 +1,13 @@
 package com.focentia.app;
 
 import android.Manifest;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +22,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -35,8 +41,49 @@ import java.util.List;
 public class MainActivity extends BridgeActivity {
     private static final String VOICE_LOG_TAG = "FocentiaWebViewVoice";
 
+    public static final String APP_THEME_PREFS = "focentia_app_prefs";
+    public static final String APP_THEME_KEY = "app_theme";
+    public static final int COLOR_LIGHT_BG = Color.parseColor("#F3F6FB");
+    public static final int COLOR_DARK_BG = Color.parseColor("#0A0E1A");
+    private volatile int lastSafeTopDp = 0;
+    private volatile int lastSafeBottomDp = 0;
+
+    private void pushSafeInsetsToWebView(WebView webView) {
+        if (webView == null) return;
+        int topDp = lastSafeTopDp;
+        int bottomDp = lastSafeBottomDp;
+        String js = "try{var r=document.documentElement.style;" +
+            "r.setProperty('--ff-safe-top','" + topDp + "px');" +
+            "r.setProperty('--ff-safe-bottom','" + bottomDp + "px');" +
+            "}catch(e){}";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Apply persisted in-app theme BEFORE super.onCreate so splash & window match (default: light)
+        SharedPreferences themePrefs = getSharedPreferences(APP_THEME_PREFS, Context.MODE_PRIVATE);
+        String savedTheme = themePrefs.getString(APP_THEME_KEY, "light");
+        boolean isDarkTheme = "dark".equals(savedTheme);
+        int bgColor = isDarkTheme ? COLOR_DARK_BG : COLOR_LIGHT_BG;
+        AppCompatDelegate.setDefaultNightMode(
+            isDarkTheme ? AppCompatDelegate.MODE_NIGHT_YES : AppCompatDelegate.MODE_NIGHT_NO
+        );
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                UiModeManager uiModeManager = (UiModeManager) getSystemService(Context.UI_MODE_SERVICE);
+                if (uiModeManager != null) {
+                    uiModeManager.setApplicationNightMode(
+                        isDarkTheme ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO
+                    );
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (getWindow() != null) {
+            getWindow().setBackgroundDrawable(new ColorDrawable(bgColor));
+        }
+
         // Reconcile pending OTA / native upgrade state BEFORE Capacitor Bridge reads serverBasePath
         OtaUpdateManager.INSTANCE.reconcileBeforeBridgeCreate(this);
         ApkUpdateInstaller.INSTANCE.cleanupInstalledOrStaleApks(this);
@@ -45,6 +92,9 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MediaNotchPlugin.class);
         registerPlugin(SocialTimePlugin.class);
         super.onCreate(savedInstanceState);
+        if (getWindow() != null && getWindow().getDecorView() != null) {
+            getWindow().getDecorView().setBackgroundColor(bgColor);
+        }
         handleNotchRouteIntent(getIntent());
 
         // Arm 10-second rollback watchdog if booting into a newly applied OTA bundle
@@ -53,6 +103,7 @@ public class MainActivity extends BridgeActivity {
         // Configure WebView ergonomics (disable overscroll glow, allow ambient audio playback)
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
+            webView.setBackgroundColor(bgColor);
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             WebSettings settings = webView.getSettings();
             if (settings != null) {
@@ -166,6 +217,9 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public void onProgressChanged(WebView view, int newProgress) {
                     delegateClient.onProgressChanged(view, newProgress);
+                    if (newProgress >= 90) {
+                        pushSafeInsetsToWebView(view);
+                    }
                 }
             });
 
@@ -190,11 +244,9 @@ public class MainActivity extends BridgeActivity {
                 if (density <= 0f) density = 1f;
                 int topDp = Math.round(topPx / density);
                 int bottomDp = Math.round(bars.bottom / density);
-                String js = "try{var r=document.documentElement.style;" +
-                    "r.setProperty('--ff-safe-top','" + topDp + "px');" +
-                    "r.setProperty('--ff-safe-bottom','" + bottomDp + "px');" +
-                    "}catch(e){}";
-                webView.post(() -> webView.evaluateJavascript(js, null));
+                lastSafeTopDp = topDp;
+                lastSafeBottomDp = bottomDp;
+                pushSafeInsetsToWebView(webView);
                 return insets;
             });
             ViewCompat.requestApplyInsets(webView);

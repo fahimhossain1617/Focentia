@@ -62,10 +62,10 @@ class NotchBehaviorEnginesTest {
             activeContextTag = enterTrigger.contextTag,
         )
 
-        // Visible at +11.9s
-        assertNotNull(queue.tick(now + 11_900L, enterTrigger.contextTag))
-        // Disappears at +12.0s -> returns to normal pill (null)
-        assertNull(queue.tick(now + 12_000L, enterTrigger.contextTag))
+        // Visible at +4.4s
+        assertNotNull(queue.tick(now + 4_400L, enterTrigger.contextTag))
+        // Disappears at +4.5s -> returns to normal pill (null)
+        assertNull(queue.tick(now + 4_500L, enterTrigger.contextTag))
 
         // Staying in app at +5 minutes: no chip
         now += 5L * 60_000L
@@ -238,18 +238,18 @@ class NotchBehaviorEnginesTest {
             activeContextTag = "social:youtube",
         )
 
-        // At t0+9.9s, tip_1 MUST STILL be showing (never cut off before 10s!)
-        assertEquals("tip_1", queue.tick(t0 + 9_900L, "social:youtube")?.item?.id)
+        // At t0+4.4s, tip_1 MUST STILL be showing (never cut off before 4.5s)
+        assertEquals("tip_1", queue.tick(t0 + 4_400L, "social:youtube")?.item?.id)
 
-        // User leaves YouTube before t0+10.0s -> queued chip_yt MUST be dropped as stale!
+        // User leaves YouTube after tip_1 finishes (at t0+5.0s) -> queued chip_yt MUST be dropped as stale!
         // And warn_high (HIGH priority) MUST jump ahead of tip_low (LOW priority).
-        val nextAt10s = queue.tick(t0 + 10_000L, activeContextTag = null)
-        assertNotNull(nextAt10s)
-        assertEquals("warn_high", nextAt10s!!.item.id)
-        assertTrue(nextAt10s.holdUntilMs - nextAt10s.shownAtMs >= NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS)
+        val nextAt5s = queue.tick(t0 + 5_000L, activeContextTag = null)
+        assertNotNull(nextAt5s)
+        assertEquals("warn_high", nextAt5s!!.item.id)
+        assertTrue(nextAt5s.holdUntilMs - nextAt5s.shownAtMs >= NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS)
 
         // After warn_high finishes, tip_low shows (chip_yt was dropped as stale)
-        val afterWarn = queue.tick(nextAt10s.holdUntilMs, activeContextTag = null)
+        val afterWarn = queue.tick(nextAt5s.holdUntilMs, activeContextTag = null)
         assertNotNull(afterWarn)
         assertEquals("tip_low", afterWarn!!.item.id)
 

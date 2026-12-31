@@ -26,6 +26,7 @@ import { getEffectiveScanRotation } from "../../features/study-pages/scanEnhance
 import AnimatedOverflowMenu from "../../features/study-pages/AnimatedOverflowMenu";
 import StudyPageViewer from "../../features/study-pages/StudyPageViewer";
 import TypedPageSheet from "../../features/study-pages/TypedPageSheet";
+import { PdfHubSkeleton } from "../ui/skeleton";
 import { legacyTextToTypedBlocks } from "../../features/study-pages/typedPageRenderer";
 import type { StudyNoteRecord, StudyPageRecord } from "../../features/study-pages/types";
 
@@ -82,7 +83,10 @@ export default function PdfHubPage() {
   } | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const loadGenRef = useRef(0);
+
   const loadDocuments = useCallback(async () => {
+    const gen = ++loadGenRef.current;
     const cachedNotes = studyPagesService.getCachedAllNotes(userId);
     const cachedSummaries = studyPagesService.getCachedAllNoteSummaries(userId);
     if (cachedNotes) {
@@ -97,6 +101,7 @@ export default function PdfHubPage() {
       studyPagesService.listAllNotes(userId),
       studyPagesService.listAllNoteSummaries(userId),
     ]);
+    if (loadGenRef.current !== gen) return;
     setNotes(list);
     setPageCounts(summaries.counts);
     setFirstPages(summaries.firstPages);
@@ -417,8 +422,8 @@ export default function PdfHubPage() {
 
       <div className="flex flex-col gap-5">
 
-      {/* ── DOCUMENT LIST (NO SPINNER ON PDF LIST SCREEN) ───────────────────── */}
-      {!hasLoadedOnce && notes.length === 0 ? null : notes.length === 0 ? (
+      {/* ── DOCUMENT LIST (SKELETON WHILE LOADING, NO SPINNER) ─────────────── */}
+      {!hasLoadedOnce && notes.length === 0 ? <PdfHubSkeleton /> : notes.length === 0 ? (
         <div className="py-20 flex flex-col items-center justify-center text-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-[var(--secondary-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--secondary-ink)]">
             <PdfNavIcon size={28} active />

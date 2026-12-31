@@ -98,7 +98,10 @@ export default function VerifyEmailOtp({
 
     if (prefersReducedMotion) {
       setPhase('done');
-      onSuccess();
+      const tDone = setTimeout(() => {
+        onSuccess();
+      }, 650);
+      timersRef.current.push(tDone);
       return;
     }
 
@@ -123,10 +126,14 @@ export default function VerifyEmailOtp({
     // Step 5: Checkmark draws inside the frosted glass circle and text reads "You’re in!"
     const t4 = setTimeout(() => {
       setPhase('done');
-      onSuccess();
     }, 1860);
 
-    timersRef.current.push(t1, t2, t3, t4);
+    // Step 6: Hold 750ms after tick starts so the checkmark completes visibly before navigating
+    const t5 = setTimeout(() => {
+      onSuccess();
+    }, 2610);
+
+    timersRef.current.push(t1, t2, t3, t4, t5);
   }, [clearTimers, onSuccess, prefersReducedMotion]);
 
   const checkCode = useCallback(
@@ -634,7 +641,7 @@ export default function VerifyEmailOtp({
         })}
       </motion.div>
 
-      {/* Error message / verifying indicator / Resend control */}
+      {/* Error message / verifying orbit animation / Resend control */}
       {phase === 'done' ? (
         <motion.p
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
@@ -645,13 +652,32 @@ export default function VerifyEmailOtp({
         >
           You’re in!
         </motion.p>
+      ) : phase === 'verifying' || isMorphing ? (
+        <div
+          className="w-full flex flex-col items-center justify-center min-h-[44px]"
+          data-testid="otp-verifying-orbit"
+          role="status"
+          aria-label="Verifying code"
+        >
+          {phase === 'verifying' && (
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }}
+              className="relative w-9 h-9"
+            >
+              <span
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: isDark ? '#8AAEE0' : '#223A5E' }}
+              />
+              <span
+                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
+                style={{ backgroundColor: isDark ? '#3A67B0' : '#4A6C9B' }}
+              />
+            </motion.div>
+          )}
+        </div>
       ) : (
         <div className="w-full flex flex-col items-center gap-2 text-center">
-          {phase === 'verifying' && (
-            <p className="text-[13px] font-medium text-[var(--fg-accent)]">
-              Verifying code…
-            </p>
-          )}
           {errorMessage && (
             <p
               data-testid="otp-error"
@@ -670,7 +696,7 @@ export default function VerifyEmailOtp({
             <button
               type="button"
               onClick={handleResendClick}
-              disabled={resendCooldown > 0 || resending || phase === 'verifying'}
+              disabled={resendCooldown > 0 || resending}
               data-testid="resend-otp-btn"
               className={`focentia-focus min-h-[38px] px-3 text-[13.5px] font-medium transition-colors tabular-nums ${
                 resendCooldown > 0 || resending

@@ -82,12 +82,12 @@ export function FixedBackButton({ onClick, label }: FixedBackButtonProps) {
       exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: -6 }}
       transition={{ duration: 0.22, ease: EASE_SMOOTH }}
       style={{
-        top: 'max(10px, env(safe-area-inset-top))',
-        left: '8px',
+        top: 'calc(var(--safe-area-top, env(safe-area-inset-top, 0px)) + 8px)',
+        left: '16px',
       }}
-      className="focentia-focus fixed z-40 inline-flex items-center justify-center w-11 h-11 rounded-full bg-transparent border-0 focentia-ink-text hover:opacity-70 active:scale-90 transition-all cursor-pointer"
+      className="focentia-focus ff-glass-icon-btn fixed z-40 inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full active:scale-90 transition-all cursor-pointer"
     >
-      <ArrowLeft className="w-[22px] h-[22px] stroke-[2]" />
+      <ArrowLeft className="w-5 h-5" strokeWidth={2} />
     </motion.button>
   );
 }

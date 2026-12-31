@@ -585,6 +585,25 @@ class LocalNotificationScheduler {
     if (!localNotifs?.schedule) return;
 
     try {
+      // Never trigger OS permission popup on startup/background sync: check first, never request here
+      if (localNotifs.checkPermissions) {
+        const perm = await localNotifs.checkPermissions();
+        if (perm?.display !== "granted") {
+          return;
+        }
+      }
+
+      // Check exact alarm permission silently; fall back to inexact alarm so Android never opens Settings automatically
+      let canUseExactAlarm = false;
+      if (localNotifs.checkExactNotificationSetting) {
+        try {
+          const exactRes = await localNotifs.checkExactNotificationSetting();
+          canUseExactAlarm = exactRes?.exact_alarm === "granted";
+        } catch {
+          canUseExactAlarm = false;
+        }
+      }
+
       // Cancel previous pending native notifications
       const pending = await localNotifs.getPending?.();
       if (pending?.notifications?.length > 0) {
@@ -602,7 +621,7 @@ class LocalNotificationScheduler {
           iconColor: "#223A5E",
           schedule: {
             at: new Date(r.targetTimestamp),
-            allowWhileIdle: true, // Native setExactAndAllowWhileIdle equivalent
+            allowWhileIdle: canUseExactAlarm,
           },
           actionTypeId: r.category,
           extra: {

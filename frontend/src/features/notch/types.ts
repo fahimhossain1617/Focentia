@@ -221,6 +221,13 @@ export interface NotchAiMessageSnapshot {
   content: string;
 }
 
+export interface NotchAiChatSummarySnapshot {
+  id: string;
+  title: string;
+  updatedAt?: number;
+  messages: NotchAiMessageSnapshot[];
+}
+
 export interface NotchAiSnapshot {
   sessionId: string;
   greeting: string;
@@ -231,7 +238,9 @@ export interface NotchAiSnapshot {
   errorText: string;
   isLimitExhausted: boolean;
   doneReady: boolean;
+  assistantName?: string;
   messages: NotchAiMessageSnapshot[];
+  recentChats?: NotchAiChatSummarySnapshot[];
 }
 
 export interface NotchAiAuthContext {

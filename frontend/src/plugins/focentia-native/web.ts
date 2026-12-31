@@ -21,6 +21,7 @@ import type {
   InstalledAppsResult,
   OpenSettingsResult,
   OtaInfoResult,
+  RequestMicrophonePermissionResult,
   RequestNotificationPermissionResult,
   SaveResult,
   SaveStudyPdfResult,
@@ -32,6 +33,10 @@ import type {
  */
 export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin {
   async setSystemBarsBackgroundColor(_options: { color: string }): Promise<{ applied: boolean }> {
+    return { applied: false };
+  }
+
+  async setAppTheme(_options: { theme: "light" | "dark" }): Promise<{ applied: boolean }> {
     return { applied: false };
   }
 
@@ -90,6 +95,10 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
 
   async requestNotificationPermission(): Promise<RequestNotificationPermissionResult> {
     return { granted: false };
+  }
+
+  async requestMicrophonePermission(): Promise<RequestMicrophonePermissionResult> {
+    return { granted: false, permanentlyDenied: false };
   }
 
   async getInstalledApps(_options?: { includeIcons?: boolean }): Promise<InstalledAppsResult> {

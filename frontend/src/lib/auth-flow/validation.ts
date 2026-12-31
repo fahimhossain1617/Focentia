@@ -1,9 +1,15 @@
+import {
+  PASSWORD_MIN_LENGTH,
+  evaluatePasswordRules,
+  getFirstPasswordRuleError,
+} from './passwordRules';
+
+export { PASSWORD_MIN_LENGTH, evaluatePasswordRules, getFirstPasswordRuleError };
 export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 40;
 export const SLIDER_COMPLETE_THRESHOLD = 0.85;
 /** Authoritative backend OTP length (Supabase + pre-signup / reset-otp SMTP) */
 export const CODE_LENGTH = 6;
-export const PASSWORD_MIN_LENGTH = 8;
 
 export type GloryMood =
   | 'idle'
@@ -75,20 +81,9 @@ export function validateCreateAccount(
   if (!validateEmail(email)) {
     return { valid: false, error: 'Please enter a valid email address.' };
   }
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    return {
-      valid: false,
-      error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
-    };
-  }
-  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
-    return {
-      valid: false,
-      error: 'Password must contain at least one letter and one number.',
-    };
-  }
-  if (password !== confirmPassword) {
-    return { valid: false, error: 'Passwords do not match.' };
+  const passErr = getFirstPasswordRuleError(password, confirmPassword);
+  if (passErr) {
+    return { valid: false, error: passErr };
   }
   return { valid: true, error: null };
 }
@@ -100,25 +95,14 @@ export function validateResetPassword(
   newPassword: string,
   confirmPassword: string
 ): { valid: boolean; error: string | null; mismatch: boolean } {
-  if (newPassword.length < PASSWORD_MIN_LENGTH) {
+  const rules = evaluatePasswordRules(newPassword, confirmPassword);
+  const mismatch = confirmPassword.length > 0 && newPassword !== confirmPassword;
+  const passErr = getFirstPasswordRuleError(newPassword, confirmPassword);
+  if (passErr) {
     return {
       valid: false,
-      error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
-      mismatch: confirmPassword.length > 0 && newPassword !== confirmPassword,
-    };
-  }
-  if (!/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-    return {
-      valid: false,
-      error: 'Password must contain at least one letter and one number.',
-      mismatch: confirmPassword.length > 0 && newPassword !== confirmPassword,
-    };
-  }
-  if (newPassword !== confirmPassword) {
-    return {
-      valid: false,
-      error: 'Passwords don’t match',
-      mismatch: true,
+      error: !rules.passwordsMatch && rules.allPasswordRulesMet ? 'Passwords don’t match' : passErr,
+      mismatch,
     };
   }
   return { valid: true, error: null, mismatch: false };
@@ -215,8 +199,8 @@ export function formatAuthErrorMessage(
   ) {
     return 'An account with this email already exists. Please log in instead.';
   }
-  if (lower.includes('weak password') || lower.includes('password should be')) {
-    return 'Password is too weak. Use at least 8 characters with a letter and a number.';
+  if (lower.includes('weak password') || lower.includes('password should be') || lower.includes('password should contain')) {
+    return 'Password must be at least 8 characters with an uppercase letter, lowercase letter, number, and symbol.';
   }
   return msg || fallback;
 }

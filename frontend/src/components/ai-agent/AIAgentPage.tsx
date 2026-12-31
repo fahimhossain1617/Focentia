@@ -115,6 +115,8 @@ import VoiceStatusStrip from "../voice/VoiceStatusStrip";
 import { FigiPlayer } from "./FigiPlayer";
 import { FigiVoiceOrbCanvas } from "./FigiVoiceOrbCanvas";
 import { useFigiController } from "./useFigiController";
+import ChatShareSheet from "./ChatShareSheet";
+import { buildChatShareSlice } from "@/lib/ai/chatShare";
 import { GloryMenuButton, GloryMenuPanel } from "./GloryMenuPanel";
 import { GloryVoiceChatScreen } from "./GloryVoiceChatScreen";
 import { GloryGreeting } from "./GloryGreeting";
@@ -131,6 +133,131 @@ import {
   resolveInitialAssistantEnabled,
   type AssistantCharacter,
 } from "./assistantDefaults";
+
+function UserMessageBubbleWithCopy({
+  content,
+  rawText,
+  onCopy,
+  lang = "en",
+}: {
+  content: React.ReactNode;
+  rawText: string;
+  onCopy: () => Promise<boolean>;
+  lang?: "en" | "bn";
+}) {
+  const [copied, setCopied] = useState(false);
+  const [touchCopyOpen, setTouchCopyOpen] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!touchCopyOpen) return;
+    const onOutside = (e: Event) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setTouchCopyOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onOutside, true);
+    return () => document.removeEventListener("pointerdown", onOutside, true);
+  }, [touchCopyOpen]);
+
+  const cancelLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    touchStartRef.current = null;
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (!rawText.trim() || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = setTimeout(() => {
+      setTouchCopyOpen(true);
+      longPressTimerRef.current = null;
+    }, 450);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!touchStartRef.current || e.touches.length !== 1) {
+      cancelLongPress();
+      return;
+    }
+    const t = e.touches[0];
+    const dx = Math.abs(t.clientX - touchStartRef.current.x);
+    const dy = Math.abs(t.clientY - touchStartRef.current.y);
+    if (dx > 8 || dy > 8) {
+      cancelLongPress();
+    }
+  };
+
+  const handleCopy = async () => {
+    const ok = await onCopy();
+    if (ok) {
+      setCopied(true);
+      setTouchCopyOpen(false);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1500);
+    }
+  };
+
+  const label = copied
+    ? lang === "bn"
+      ? "কপি হয়েছে"
+      : "Copied"
+    : lang === "bn"
+      ? "কপি"
+      : "Copy";
+
+  return (
+    <div ref={containerRef} className={styles.userBubbleRow}>
+      {rawText.trim().length > 0 && (
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          aria-label={label}
+          title={label}
+          className={`${styles.userCopyDesktop} items-center justify-center w-7 h-7 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer shrink-0`}
+        >
+          {copied ? <Check size={13} className="text-[var(--success)]" /> : <Copy size={13} />}
+        </button>
+      )}
+      {touchCopyOpen && rawText.trim().length > 0 && (
+        <button
+          type="button"
+          onClick={() => void handleCopy()}
+          data-testid="user-longpress-copy-btn"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[11.5px] font-medium text-[var(--text)] shrink-0 cursor-pointer"
+        >
+          <Copy size={12} />
+          <span>{label}</span>
+        </button>
+      )}
+      <div
+        className={styles.userBubble}
+        style={{ maxWidth: "100%" }}
+        lang={/[\u0980-\u09FF]/.test(rawText) ? "bn" : lang}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={cancelLongPress}
+        onTouchCancel={cancelLongPress}
+      >
+        {content}
+      </div>
+    </div>
+  );
+}
 
 function UserMessageCopyButton({
   onCopy,
@@ -325,6 +452,7 @@ export function AIAgentPage() {
   const [figiUserActivityNonce, setFigiUserActivityNonce] = useState(0);
   const [figiIsMaxMode, setFigiIsMaxMode] = useState(false);
   const figiAwaitingReplyRef = useRef(false);
+  const [shareSheetUpToIdx, setShareSheetUpToIdx] = useState<number | null>(null);
 
   const [voiceChatOpen, setVoiceChatOpen] = useState(false);
   const [voiceChatMicActive, setVoiceChatMicActive] = useState(false);
@@ -831,6 +959,17 @@ export function AIAgentPage() {
     }
     prevBusyForFigiRef.current = busyNow;
   }, [isThinking, isTyping, error, hasFailedMessage]);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.setItem(
+          "focentia_glory_assistant_prefs_v1",
+          JSON.stringify({ assistantCharacter })
+        );
+      }
+    } catch {}
+  }, [assistantCharacter]);
 
   const handleNewChat = useCallback(() => {
     createNewSession();
@@ -1666,6 +1805,7 @@ export function AIAgentPage() {
 
       const aiMsg = await send(effectiveText, "auto", chosenMode, readyPayloads, {
         mode: chosenMode,
+        assistantName: assistantCharacter === "figi" ? "Figi" : "Glory",
         youtubeUrl: youtubeAtt?.url || youtubeAtt?.payload?.youtubeUrl,
         attachmentBlobRefs: blobRefs,
         attachmentThumbnails: thumbnails,
@@ -1867,6 +2007,9 @@ export function AIAgentPage() {
     if (isVoiceListening) {
       cancelVoiceListening();
     }
+    if (messages.length > 0) {
+      createNewSession();
+    }
     sharedVoiceAudioCtxRef.current = getOrCreateUnlockedAudioContext(sharedVoiceAudioCtxRef.current);
     setVoiceEndedBanner(null);
     setVoiceChatOpen(true);
@@ -1879,6 +2022,8 @@ export function AIAgentPage() {
     showToast,
     isVoiceListening,
     cancelVoiceListening,
+    messages.length,
+    createNewSession,
   ]);
 
   const writeTextToClipboard = useCallback(async (text: string): Promise<boolean> => {
@@ -2215,19 +2360,12 @@ export function AIAgentPage() {
                   </div>
                 )}
 
-                <div
-                  className={styles.userBubble}
-                  style={{ maxWidth: "100%" }}
-                  lang={/[\u0980-\u09FF]/.test(message.content || "") ? "bn" : isSystemBn ? "bn" : "en"}
-                >
-                  {typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
-                </div>
-                {rawText.trim().length > 0 && (
-                  <UserMessageCopyButton
-                    onCopy={() => handleCopyUserMessage(rawText)}
-                    lang={isSystemBn ? "bn" : "en"}
-                  />
-                )}
+                <UserMessageBubbleWithCopy
+                  content={typeof message.content === "string" ? message.content.normalize("NFC") : message.content}
+                  rawText={rawText}
+                  onCopy={() => handleCopyUserMessage(rawText)}
+                  lang={isSystemBn ? "bn" : "en"}
+                />
               </div>
             </AIMessage>
           </div>
@@ -2428,17 +2566,7 @@ export function AIAgentPage() {
                   vote={votes[message.id] ?? null}
                   onVote={(next) => handleVoteMessage(message.id, next)}
                   onCopy={() => handleCopyMessage(message.content || "")}
-                  onShare={async () => {
-                    const txt = message.content || "";
-                    try {
-                      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-                        await navigator.share({ text: txt });
-                        return;
-                      }
-                      await navigator.clipboard.writeText(txt);
-                      showToast(isSystemBn ? "শেয়ারের জন্য কপি হয়েছে।" : "Copied to share.", "info");
-                    } catch {}
-                  }}
+                  onShare={() => setShareSheetUpToIdx(idx)}
                   onRetry={() => handleRetryMessage(idx)}
                   limitLeftPercent={limitLeftPercent}
                   showLimitLeft={isGuest || Boolean(tokenStatus && tokenStatus.total > 0)}
@@ -2465,8 +2593,8 @@ export function AIAgentPage() {
               {!(idx === messages.length - 1 && (isThinking || isTyping)) && (
                 <p className={styles.mobileReplyDisclaimer} aria-hidden="true">
                   {isSystemBn
-                    ? "Glory একটি AI, তাই ভুল হতে পারে।"
-                    : "Glory is AI and it can make mistakes."}
+                    ? `${assistantCharacter === "figi" ? "Figi" : "Glory"} একটি AI, তাই ভুল হতে পারে।`
+                    : `${assistantCharacter === "figi" ? "Figi" : "Glory"} is AI and it can make mistakes.`}
                 </p>
               )}
             </div>
@@ -2665,7 +2793,11 @@ export function AIAgentPage() {
       {/* FULL-WIDTH TOP BAR: Left Glory AI brand, Right New Chat & Menu */}
       <header className={styles.topBar}>
         <div className={styles.topBarLeft}>
-          <span className={styles.brandTitle}>{isSystemBn ? "গ্লোরি এআই" : "Glory AI"}</span>
+          <span className={styles.brandTitle}>
+            {assistantCharacter === "figi"
+              ? isSystemBn ? "ফিজি এআই" : "Figi AI"
+              : isSystemBn ? "গ্লোরি এআই" : "Glory AI"}
+          </span>
         </div>
 
         <div className={styles.topBarRight} ref={menuRef}>
@@ -3319,7 +3451,9 @@ export function AIAgentPage() {
                       : "Processing…"
                     : isSystemBn
                     ? "গ্লোরিকে যেকোনো কিছু জিজ্ঞাসা করো..."
-                    : "Ask Glory anything..."
+                    : assistantCharacter === "figi"
+                      ? "Ask Figi anything..."
+                      : "Ask Glory anything..."
                 }
                 busy={isThinking || isTyping}
                 onSend={(text, detail) => {
@@ -3506,6 +3640,25 @@ export function AIAgentPage() {
           userId={user?.id}
           lang={isSystemBn ? "bn" : "en"}
           onClose={() => setIsConsentOpen(false)}
+        />
+
+        <ChatShareSheet
+          isOpen={shareSheetUpToIdx !== null}
+          onClose={() => setShareSheetUpToIdx(null)}
+          isGuest={isGuest || !user}
+          onRequestLogin={() => openAuth("initial")}
+          title={
+            sessions.find((s) => s.id === activeSessionId)?.title ||
+            (assistantCharacter === "figi" ? "Figi AI" : "Glory AI")
+          }
+          assistantName={assistantCharacter === "figi" ? "Figi" : "Glory"}
+          messages={
+            shareSheetUpToIdx !== null
+              ? buildChatShareSlice(messages, shareSheetUpToIdx)
+              : []
+          }
+          isBn={isSystemBn}
+          onToast={showToast}
         />
 
         <ConfirmDeleteModal

@@ -19,6 +19,11 @@ export interface RequestNotificationPermissionResult {
   granted: boolean;
 }
 
+export interface RequestMicrophonePermissionResult {
+  granted: boolean;
+  permanentlyDenied?: boolean;
+}
+
 export interface InstalledAppsResult {
   apps: InstalledAppInfo[];
 }
@@ -134,6 +139,9 @@ export interface FocentiaNativePlugin {
   // System bars background color sync (for Light/Dark theme on WebView < 140)
   setSystemBarsBackgroundColor(options: { color: string }): Promise<{ applied: boolean }>;
 
+  // Persist chosen app theme natively so next cold start splash matches (default: light)
+  setAppTheme(options: { theme: "light" | "dark" }): Promise<{ applied: boolean }>;
+
   // Soft input mode control for smooth native-feel IME transitions (e.g. Glory chat)
   setSoftInputMode(options: { mode: "adjustNothing" | "adjustResize" }): Promise<{ applied: boolean }>;
 
@@ -154,6 +162,7 @@ export interface FocentiaNativePlugin {
   requestIgnoreBatteryOptimizations(): Promise<OpenSettingsResult>;
   openOemBatterySettings(): Promise<OpenSettingsResult>;
   requestNotificationPermission(): Promise<RequestNotificationPermissionResult>;
+  requestMicrophonePermission(): Promise<RequestMicrophonePermissionResult>;
   getInstalledApps(options?: { includeIcons?: boolean }): Promise<InstalledAppsResult>;
   getAppIcon(options: { packageName: string }): Promise<AppIconResult>;
   setBlockerConfig(options: { config: BlockerConfig }): Promise<SaveResult>;

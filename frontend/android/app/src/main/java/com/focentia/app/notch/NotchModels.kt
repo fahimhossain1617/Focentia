@@ -206,6 +206,13 @@ data class NotchAiMessage(
     val content: String,
 )
 
+data class NotchAiChatSummary(
+    val id: String,
+    val title: String,
+    val messages: List<NotchAiMessage> = emptyList(),
+    val updatedAt: Long = 0L,
+)
+
 data class NotchAiSnapshot(
     val sessionId: String = "",
     val greeting: String = "",
@@ -216,7 +223,9 @@ data class NotchAiSnapshot(
     val errorText: String = "",
     val isLimitExhausted: Boolean = false,
     val doneReady: Boolean = false,
+    val assistantName: String = "Glory",
     val messages: List<NotchAiMessage> = emptyList(),
+    val recentChats: List<NotchAiChatSummary> = emptyList(),
 )
 
 data class NotchAiAuthContext(
@@ -607,12 +616,31 @@ object NotchJsonCodec {
         put("errorText", s.errorText)
         put("isLimitExhausted", s.isLimitExhausted)
         put("doneReady", s.doneReady)
+        put("assistantName", s.assistantName.ifBlank { "Glory" })
         put("messages", JSONArray().apply {
             for (m in s.messages) {
                 put(JSONObject().apply {
                     put("id", m.id)
                     put("role", m.role)
                     put("content", m.content)
+                })
+            }
+        })
+        put("recentChats", JSONArray().apply {
+            for (chat in s.recentChats.take(15)) {
+                put(JSONObject().apply {
+                    put("id", chat.id)
+                    put("title", chat.title)
+                    put("updatedAt", chat.updatedAt)
+                    put("messages", JSONArray().apply {
+                        for (m in chat.messages.takeLast(12)) {
+                            put(JSONObject().apply {
+                                put("id", m.id)
+                                put("role", m.role)
+                                put("content", m.content)
+                            })
+                        }
+                    })
                 })
             }
         })
@@ -633,6 +661,37 @@ object NotchJsonCodec {
                 }
             }
         }
+        val chatsArr = obj.optJSONArray("recentChats")
+        val chats = mutableListOf<NotchAiChatSummary>()
+        if (chatsArr != null) {
+            for (i in 0 until chatsArr.length()) {
+                val cObj = chatsArr.optJSONObject(i) ?: continue
+                val cid = cObj.optString("id", "").trim()
+                val title = cObj.optString("title", "").trim()
+                if (cid.isEmpty()) continue
+                val cMsgsArr = cObj.optJSONArray("messages")
+                val cMsgs = mutableListOf<NotchAiMessage>()
+                if (cMsgsArr != null) {
+                    for (j in 0 until cMsgsArr.length()) {
+                        val mObj = cMsgsArr.optJSONObject(j) ?: continue
+                        val role = if (mObj.optString("role") == "user") "user" else "assistant"
+                        val content = mObj.optString("content", "")
+                        val mid = mObj.optString("id", "m_${i}_$j")
+                        if (content.isNotBlank()) {
+                            cMsgs.add(NotchAiMessage(id = mid, role = role, content = content))
+                        }
+                    }
+                }
+                chats.add(
+                    NotchAiChatSummary(
+                        id = cid,
+                        title = title.ifBlank { cMsgs.firstOrNull { it.role == "user" }?.content?.take(36) ?: "Chat" },
+                        messages = cMsgs,
+                        updatedAt = cObj.optLong("updatedAt", 0L),
+                    )
+                )
+            }
+        }
         return NotchAiSnapshot(
             sessionId = obj.optString("sessionId", ""),
             greeting = obj.optString("greeting", ""),
@@ -643,7 +702,9 @@ object NotchJsonCodec {
             errorText = obj.optString("errorText", ""),
             isLimitExhausted = obj.optBoolean("isLimitExhausted", false),
             doneReady = obj.optBoolean("doneReady", false),
+            assistantName = obj.optString("assistantName", "Glory").ifBlank { "Glory" },
             messages = list,
+            recentChats = chats,
         )
     }
 

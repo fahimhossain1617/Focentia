@@ -109,7 +109,13 @@ export const authService = {
   // ==========================================
   // SIGNUP FLOW (Pre-Verification: Zero DB writes until OTP verified!)
   // ==========================================
-  async signUp(fullName: string, email: string, password: string, dateOfBirth?: string): Promise<{
+  async signUp(
+    fullName: string,
+    email: string,
+    password: string,
+    dateOfBirth?: string,
+    legalConsent?: { termsAcceptedAt: string; termsVersion: string }
+  ): Promise<{
     success: boolean;
     user?: User;
     session?: any;
@@ -128,6 +134,7 @@ export const authService = {
           email: cleanEmail,
           password,
           ...(cleanDob ? { dateOfBirth: cleanDob } : {}),
+          ...(legalConsent ? { termsAcceptedAt: legalConsent.termsAcceptedAt, termsVersion: legalConsent.termsVersion } : {}),
         }),
       });
 

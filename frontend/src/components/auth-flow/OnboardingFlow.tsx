@@ -3,15 +3,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
-import { Eye, EyeOff, Loader2, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import { Eye, EyeOff, Trash2, User as UserIcon, Users, X } from 'lucide-react';
+import Spinner from '@/components/ui/Spinner';
 import GloryWrapper from '@/components/auth-flow/GloryWrapper';
 import ProgressSegments, { FixedBackButton } from '@/components/auth-flow/ProgressSegments';
 import SlideToStart from '@/components/auth-flow/SlideToStart';
 import DateOfBirthWheel from '@/components/auth-flow/DateOfBirthWheel';
 import VerifyEmailOtp, { type VerifyOtpResult } from '@/components/auth-flow/VerifyEmailOtp';
+import PasswordChecklist from '@/components/auth-flow/PasswordChecklist';
+import LegalModal from '@/components/auth/LegalModal';
+import { isServerPasswordError } from '@/lib/auth-flow/passwordRules';
 import WelcomeLoginTransition, { type WelcomePhase } from '@/components/auth-flow/WelcomeLoginTransition';
 import SilkWaveBackground, { type SilkWaveThemeMode } from '@/components/auth-flow/SilkWaveBackground';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
+import { useSubViewBack } from '@/hooks/useSubViewBack';
 import { formatDobIso, getDefaultDob, parseDobIso, type DateOfBirth } from '@/lib/auth-flow/dob';
 import {
   CODE_LENGTH,
@@ -239,50 +244,36 @@ export default function OnboardingFlow({
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase | null>(null);
   const [welcomeUserName, setWelcomeUserName] = useState<string>('');
   const [showSavedSheet, setShowSavedSheet] = useState(false);
-  const savedSheetHistoryPushedRef = useRef(false);
   const loginPasswordInputRef = useRef<HTMLInputElement>(null);
+  const screenRef = useRef<FlowScreenId>(screen);
+  screenRef.current = screen;
+  const flowGenRef = useRef<number>(0);
 
   const openSavedSheet = useCallback(() => {
     if (rememberedAccounts.length === 0) return;
     setShowSavedSheet(true);
-    if (typeof window !== 'undefined' && !savedSheetHistoryPushedRef.current) {
-      try {
-        window.history.pushState({ focentiaSavedAccountsSheet: true }, '');
-        savedSheetHistoryPushedRef.current = true;
-      } catch {}
-    }
   }, [rememberedAccounts.length]);
 
-  const closeSavedSheet = useCallback((fromPopState = false) => {
+  const closeSavedSheet = useCallback(() => {
     setShowSavedSheet(false);
-    if (!fromPopState && savedSheetHistoryPushedRef.current && typeof window !== 'undefined') {
-      savedSheetHistoryPushedRef.current = false;
-      try {
-        window.history.back();
-      } catch {}
-    } else {
-      savedSheetHistoryPushedRef.current = false;
-    }
   }, []);
+
+  useSubViewBack({
+    active: screen === 'login' && showSavedSheet && rememberedAccounts.length > 0,
+    subViewName: 'saved-accounts-sheet',
+    onBack: closeSavedSheet,
+  });
 
   useEffect(() => {
     if (!showSavedSheet) return;
-    const onPopState = () => {
-      if (savedSheetHistoryPushedRef.current) {
-        savedSheetHistoryPushedRef.current = false;
-        setShowSavedSheet(false);
-      }
-    };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         closeSavedSheet();
       }
     };
-    window.addEventListener('popstate', onPopState);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('popstate', onPopState);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showSavedSheet, closeSavedSheet]);
@@ -322,6 +313,9 @@ export default function OnboardingFlow({
   const [signupEmail, setSignupEmail] = useState('');
   const [signupPassword, setSignupPassword] = useState('');
   const [signupConfirm, setSignupConfirm] = useState('');
+  const [signupAttemptedSubmit, setSignupAttemptedSubmit] = useState(false);
+  const [signupConsentChecked, setSignupConsentChecked] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null);
   const [showSignupPassword, setShowSignupPassword] = useState(false);
   const [showSignupConfirm, setShowSignupConfirm] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
@@ -561,6 +555,8 @@ export default function OnboardingFlow({
   const transitionToScreen = useCallback(
     (target: FlowScreenId, triggerControlId?: string) => {
       clearTransitionTimers();
+      flowGenRef.current += 1;
+      setShowSavedSheet(false);
 
       if (prefersReducedMotion) {
         setScreen(target);
@@ -624,6 +620,26 @@ export default function OnboardingFlow({
     },
     [clearTransitionTimers, prefersReducedMotion]
   );
+
+  useSubViewBack({
+    active: legalModalTab !== null,
+    subViewName: 'onboarding-legal-modal',
+    onBack: () => setLegalModalTab(null),
+  });
+
+  useSubViewBack({
+    active: screen !== initialScreen && screen !== 'start',
+    subViewName: `onboarding-step-${screen}`,
+    onBack: () => {
+      const cur = screenRef.current;
+      if (cur === 'name') transitionToScreen('start');
+      else if (cur === 'dob') transitionToScreen('name');
+      else if (cur === 'login') transitionToScreen(initialScreen === 'start' ? 'dob' : initialScreen);
+      else if (cur === 'signup' || cur === 'forgot') transitionToScreen('login');
+      else if (cur === 'check-email') transitionToScreen('forgot');
+      else if (cur === 'verify') transitionToScreen('signup');
+    },
+  });
 
   // Screen 0: Slider callbacks
   const handleSliderProgress = useCallback((progress: number, dragging: boolean) => {
@@ -815,6 +831,11 @@ export default function OnboardingFlow({
 
   const handleGoogleSignIn = async () => {
     if (isAnyLoginBusy) return;
+    if (screen === 'signup' && !signupConsentChecked) {
+      setSignupError('Please agree to the Terms of Service and Privacy Policy to continue.');
+      setSignupShakeSeq((s) => s + 1);
+      return;
+    }
     onboardingStorage.markCompleted();
     setLoginError(null);
     setGoogleSubmitting(true);
@@ -879,12 +900,31 @@ export default function OnboardingFlow({
     if (signupSubmitting) return;
     setPasswordTyping(false);
 
+    if (!signupConsentChecked) {
+      setSignupError('Please agree to the Terms of Service and Privacy Policy to continue.');
+      setSignupShakeSeq((s) => s + 1);
+      return;
+    }
+
     const check = validateCreateAccount(signupEmail, signupPassword, signupConfirm);
     if (!check.valid) {
+      setSignupAttemptedSubmit(true);
       setSignupError(check.error);
       setSignupShakeSeq((s) => s + 1);
       return;
     }
+    setSignupAttemptedSubmit(false);
+
+    const consentAcceptedAt = new Date().toISOString();
+    const consentVersion = '2026-09';
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(
+          'focentia_legal_consent_v1',
+          JSON.stringify({ acceptedAt: consentAcceptedAt, policyVersion: consentVersion })
+        );
+      }
+    } catch {}
 
     const cleanEmail = signupEmail.trim().toLowerCase();
     const cleanedName =
@@ -901,7 +941,10 @@ export default function OnboardingFlow({
       onboardingStorage.savePendingProfile({ name: cleanedName, dob: dobIso });
       onboardingStorage.markCompleted();
 
-      const res = await authService.signUp(cleanedName, cleanEmail, signupPassword, dobIso);
+      const res = await authService.signUp(cleanedName, cleanEmail, signupPassword, dobIso, {
+        termsAcceptedAt: consentAcceptedAt,
+        termsVersion: consentVersion,
+      });
       if (!res.success) {
         setSignupError(formatAuthErrorMessage(res.error, 'Could not create account. Please try again.'));
         setSignupShakeSeq((s) => s + 1);
@@ -948,6 +991,18 @@ export default function OnboardingFlow({
       try {
         const res = await authService.verifyOtp(targetEmail, code, 'signup');
         if (!res.success) {
+          if (isServerPasswordError(res.error)) {
+            setSignupAttemptedSubmit(true);
+            setSignupError(
+              formatAuthErrorMessage(
+                res.error,
+                'Password must be at least 8 characters with an uppercase letter, lowercase letter, number, and symbol.'
+              )
+            );
+            setSignupShakeSeq((s) => s + 1);
+            transitionToScreen('signup');
+            return { ok: false, error: '' };
+          }
           return {
             ok: false,
             error: formatAuthErrorMessage(
@@ -1162,7 +1217,7 @@ export default function OnboardingFlow({
       } else if (screen === 'dob' || screen === 'forgot' || screen === 'check-email') {
         base = isVeryCompactHeight ? 94 : isCompactHeight ? 112 : 130;
       } else {
-        base = isVeryCompactHeight ? 72 : isCompactHeight ? 84 : 98;
+        base = isVeryCompactHeight ? 56 : isCompactHeight ? 84 : 98;
       }
     }
 
@@ -1281,9 +1336,9 @@ export default function OnboardingFlow({
         },
       };
 
-  const inputHeightClass = isVeryCompactHeight ? 'h-[44px]' : isCompactHeight ? 'h-[46px]' : 'h-[50px]';
-  const primaryBtnHeightClass = isVeryCompactHeight ? 'h-[48px]' : isCompactHeight ? 'h-[50px]' : 'h-[54px]';
-  const secondaryBtnHeightClass = isVeryCompactHeight ? 'h-[48px]' : isCompactHeight ? 'h-[48px]' : 'h-[52px]';
+  const inputHeightClass = isVeryCompactHeight ? 'h-[42px]' : isCompactHeight ? 'h-[46px]' : 'h-[50px]';
+  const primaryBtnHeightClass = isVeryCompactHeight ? 'h-[44px]' : isCompactHeight ? 'h-[50px]' : 'h-[54px]';
+  const secondaryBtnHeightClass = isVeryCompactHeight ? 'h-[44px]' : isCompactHeight ? 'h-[48px]' : 'h-[52px]';
 
   // Exact zip overlapping blur-glide rotating feature ticker in BLUE (#3A67B0 light / #8AAEE0 dark)
   const renderRotatingFeatureLine = (centered: boolean) => (
@@ -1502,13 +1557,21 @@ export default function OnboardingFlow({
       : isCenteredMobileVerify
         ? 'focentia-desktop-card w-full max-w-[380px] rounded-[28px] px-5 py-6'
         : `focentia-bottom-card relative z-20 w-full rounded-t-[30px] px-[20px] ${
-            screen === 'name' || screen === 'dob'
-              ? isVeryCompactHeight
-                ? 'pt-5 pb-[max(22px,calc(env(safe-area-inset-bottom)+12px))]'
-                : 'pt-6 pb-[max(28px,calc(env(safe-area-inset-bottom)+16px))]'
-              : isVeryCompactHeight
-                ? 'pt-4 pb-[max(14px,env(safe-area-inset-bottom))]'
-                : 'pt-5 pb-[max(18px,env(safe-area-inset-bottom))]'
+            vp.keyboardOpen
+              ? screen === 'name' || screen === 'dob'
+                ? isVeryCompactHeight
+                  ? 'pt-5 pb-[max(22px,calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+12px))]'
+                  : 'pt-6 pb-[max(28px,calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+16px))]'
+                : isVeryCompactHeight
+                  ? 'pt-4 pb-[max(14px,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]'
+                  : 'pt-5 pb-[max(18px,var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))]'
+              : screen === 'name' || screen === 'dob'
+                ? isVeryCompactHeight
+                  ? 'pt-5 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+32px)]'
+                  : 'pt-6 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+32px)]'
+                : isVeryCompactHeight
+                  ? 'pt-3.5 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+14px)]'
+                  : 'pt-5 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+32px)]'
           }`;
 
     if (screen === 'start') {
@@ -1640,7 +1703,7 @@ export default function OnboardingFlow({
             onSubmit={handleLoginSubmit}
             noValidate
             {...cardInnerMotionProps}
-            className={`w-full flex flex-col ${isVeryCompactHeight ? 'gap-2' : isCompactHeight ? 'gap-2.5' : 'gap-3'}`}
+            className={`w-full flex flex-col ${isVeryCompactHeight ? 'gap-1.5' : isCompactHeight ? 'gap-2.5' : 'gap-3'}`}
           >
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2 min-h-[20px]">
@@ -1768,7 +1831,7 @@ export default function OnboardingFlow({
             >
               {loginSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner size={16} tone="current" />
                   <span>Logging in...</span>
                 </>
               ) : (
@@ -1792,7 +1855,7 @@ export default function OnboardingFlow({
             >
               {googleSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin focentia-accent-text" />
+                  <Spinner size={16} tone="theme" />
                   <span>Connecting to Google...</span>
                 </>
               ) : (
@@ -1803,25 +1866,68 @@ export default function OnboardingFlow({
               )}
             </button>
 
-            <div className="flex items-center justify-between gap-2">
+            <div
+              data-testid="login-bottom-layers"
+              className={`w-full flex flex-col items-center text-center ${
+                isVeryCompactHeight ? 'gap-0.5 pt-0' : 'gap-2 pt-1'
+              }`}
+            >
+              {/* Layer 1: New here? Create account */}
               <button
                 type="button"
                 onClick={() => transitionToScreen('signup')}
                 disabled={isAnyLoginBusy}
-                className={`focentia-focus ${isVeryCompactHeight ? 'min-h-[34px]' : 'min-h-[40px]'} px-1 text-[13.5px] font-medium focentia-accent-text hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50`}
+                className="focentia-focus min-h-[44px] px-3 inline-flex items-center justify-center gap-1.5 text-[14px] leading-snug hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
               >
-                Create account
+                <span className="focentia-muted-text font-normal">New here?</span>
+                <span className="focentia-accent-text font-semibold">Create account</span>
               </button>
+
+              {/* Layer 2: Continue in guest mode */}
               <button
                 type="button"
                 onClick={handleGuestContinue}
                 disabled={isAnyLoginBusy}
-                className={`focentia-focus ${isVeryCompactHeight ? 'min-h-[34px]' : 'min-h-[40px]'} px-1 text-[13.5px] font-normal focentia-muted-text hover:opacity-80 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+                className={`focentia-focus min-h-[44px] px-3 inline-flex items-center justify-center text-[14px] leading-snug font-medium focentia-muted-text hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50 ${
                   dimmedControl === 'login-guest' ? 'opacity-60' : 'opacity-100'
                 }`}
               >
                 {guestSubmitting ? 'Entering guest mode...' : 'Continue in guest mode'}
               </button>
+
+              {/* Very thin soft divider above Layer 3 */}
+              <div
+                className="w-full max-w-[280px] h-[1px] bg-[var(--divider-line)] opacity-75 my-0.5"
+                aria-hidden="true"
+              />
+
+              {/* Layer 3: Balanced 2-line Terms & Privacy consent (full stop stays with Privacy Policy) */}
+              <p
+                data-testid="login-legal-consent"
+                className="max-w-[285px] mx-auto text-center text-[11.5px] leading-[1.45] focentia-muted-text pt-0.5"
+              >
+                By continuing, you agree to our{' '}
+                <span className="whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('terms')}
+                    className="underline underline-offset-2 font-medium focentia-accent-text hover:opacity-80 cursor-pointer"
+                  >
+                    Terms of Service
+                  </button>
+                </span>{' '}
+                and{' '}
+                <span className="whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => setLegalModalTab('privacy')}
+                    className="underline underline-offset-2 font-medium focentia-accent-text hover:opacity-80 cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                  .
+                </span>
+              </p>
             </div>
           </motion.form>
         </motion.div>
@@ -1973,6 +2079,52 @@ export default function OnboardingFlow({
               </div>
             </div>
 
+            <PasswordChecklist
+              password={signupPassword}
+              confirmPassword={signupConfirm}
+              highlightMissing={signupAttemptedSubmit}
+            />
+
+            <label
+              data-testid="signup-legal-consent"
+              className="flex items-start gap-2.5 pt-1 cursor-pointer select-none"
+            >
+              <input
+                type="checkbox"
+                checked={signupConsentChecked}
+                onChange={(e) => {
+                  setSignupConsentChecked(e.target.checked);
+                  if (signupError) setSignupError(null);
+                }}
+                disabled={signupSubmitting}
+                className="mt-0.5 w-4 h-4 rounded border border-[var(--input-border)] accent-[var(--primary)] cursor-pointer shrink-0"
+              />
+              <span className="text-[12px] leading-[1.4] focentia-muted-text">
+                I agree to the{' '}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setLegalModalTab('terms');
+                  }}
+                  className="underline underline-offset-2 font-medium focentia-accent-text hover:opacity-80 cursor-pointer"
+                >
+                  Terms of Service
+                </button>{' '}
+                and{' '}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setLegalModalTab('privacy');
+                  }}
+                  className="underline underline-offset-2 font-medium focentia-accent-text hover:opacity-80 cursor-pointer"
+                >
+                  Privacy Policy
+                </button>
+              </span>
+            </label>
+
             {signupError && (
               <p
                 id="focentia-signup-error"
@@ -1986,14 +2138,14 @@ export default function OnboardingFlow({
 
             <button
               type="submit"
-              disabled={signupSubmitting}
-              className={`focentia-focus focentia-primary-btn ${primaryBtnHeightClass} w-full rounded-full text-[16px] font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.985] disabled:opacity-75 disabled:cursor-not-allowed ${
+              disabled={signupSubmitting || !signupConsentChecked}
+              className={`focentia-focus focentia-primary-btn ${primaryBtnHeightClass} w-full rounded-full text-[16px] font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.985] disabled:opacity-55 disabled:cursor-not-allowed ${
                 dimmedControl === 'signup-submit' ? 'opacity-70 scale-[0.98]' : 'opacity-100'
               }`}
             >
               {signupSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner size={16} tone="current" />
                   <span>Sending code...</span>
                 </>
               ) : (
@@ -2090,7 +2242,7 @@ export default function OnboardingFlow({
             >
               {forgotSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner size={16} tone="current" />
                   <span>Sending reset link...</span>
                 </>
               ) : (
@@ -2135,7 +2287,7 @@ export default function OnboardingFlow({
             >
               {resendingReset ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <Spinner size={16} tone="theme" />
                   <span>Resending...</span>
                 </>
               ) : resendCooldown > 0 ? (
@@ -2251,7 +2403,7 @@ export default function OnboardingFlow({
               <div className="relative flex-1 flex flex-col w-full">
                 {!vp.isTwoColumn ? (
                   <>
-                    <div className="relative z-20 w-full px-[20px] pt-[calc(max(12px,env(safe-area-inset-top))+52px)] flex flex-col items-center">
+                    <div className="relative z-20 w-full px-[20px] pt-[calc(var(--safe-area-top,env(safe-area-inset-top,0px))+64px)] flex flex-col items-center">
                       {renderHeadlineBlock()}
                     </div>
 
@@ -2329,8 +2481,8 @@ export default function OnboardingFlow({
                 <div
                   className={`relative z-20 w-full flex flex-col ${
                     isVeryCompactHeight
-                      ? 'gap-5 pb-[max(26px,calc(env(safe-area-inset-bottom)+16px))]'
-                      : 'gap-6 pb-[max(38px,calc(env(safe-area-inset-bottom)+26px))]'
+                      ? 'gap-5 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+64px)]'
+                      : 'gap-6 pb-[calc(var(--safe-area-bottom,env(safe-area-inset-bottom,0px))+72px)]'
                   }`}
                 >
                   {renderHeadlineBlock()}
@@ -2342,16 +2494,16 @@ export default function OnboardingFlow({
                 <div
                   className={`relative z-20 w-full px-[20px] flex flex-col ${
                     progressStep !== null
-                      ? 'pt-[calc(max(12px,env(safe-area-inset-top))+44px)]'
-                      : 'pt-[calc(max(12px,env(safe-area-inset-top))+52px)]'
+                      ? isVeryCompactHeight
+                        ? 'pt-[calc(var(--safe-area-top,env(safe-area-inset-top,0px))+44px)]'
+                        : 'pt-[calc(var(--safe-area-top,env(safe-area-inset-top,0px))+60px)]'
+                      : isVeryCompactHeight
+                        ? 'pt-[calc(var(--safe-area-top,env(safe-area-inset-top,0px))+44px)]'
+                        : 'pt-[calc(var(--safe-area-top,env(safe-area-inset-top,0px))+64px)]'
                   } ${
                     vp.keyboardOpen
                       ? 'gap-3'
-                      : isVeryCompactHeight
-                        ? 'gap-3.5'
-                        : isCompactHeight
-                          ? 'gap-4'
-                          : 'gap-5'
+                      : 'gap-4'
                   }`}
                 >
                   {progressStep !== null && <ProgressSegments currentStep={progressStep} />}
@@ -2518,6 +2670,12 @@ export default function OnboardingFlow({
           </motion.div>
         )}
       </AnimatePresence>
+
+      <LegalModal
+        isOpen={legalModalTab !== null}
+        onClose={() => setLegalModalTab(null)}
+        initialTab={legalModalTab || 'terms'}
+      />
     </div>
   );
 }

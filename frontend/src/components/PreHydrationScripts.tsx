@@ -125,7 +125,8 @@ export default function PreHydrationScripts() {
       alreadyLaunched = sessionStorage.getItem('ff_launch') === '1';
     } catch(e) {}
 
-    if (!isBackForward && !alreadyLaunched && document.documentElement.dataset.ffLanding !== 'true') {
+    var isCap=${process.env.NEXT_PUBLIC_CAPACITOR_BUILD === "true" ? "true" : "false"}||Boolean(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+    if (!isCap && !isBackForward && !alreadyLaunched && document.documentElement.dataset.ffLanding !== 'true') {
       document.documentElement.classList.add('ff-launch');
       try {
         sessionStorage.setItem('ff_launch', '1');

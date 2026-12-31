@@ -81,7 +81,9 @@ export default function WebAppShell() {
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [visitedKeepAlivePages, setVisitedKeepAlivePages] = useState<string[]>(["today"]);
+  const [visitedKeepAlivePages, setVisitedKeepAlivePages] = useState<string[]>([]);
+  const [sessionReadyPages, setSessionReadyPages] = useState<Set<string>>(() => new Set());
+  const pageLoadSeqRef = useRef(0);
   const scrollContainerRef = useRef<HTMLElement | null>(null);
   const scrollPositionsRef = useRef<Record<string, number>>({});
   const prevActivePageRef = useRef<string>(state.activePage || "today");
@@ -96,13 +98,13 @@ export default function WebAppShell() {
     void studyPagesService.preloadForUser(user?.id ?? null);
   }, [mounted, isLoaded, user?.id]);
 
-  // Track visited main tabs so they stay mounted (no remount, no flicker, no reload)
+  // Track visited main tabs so they stay mounted once ready (no remount, no flicker, no reload)
   useEffect(() => {
     const active = state.activePage || "today";
-    if (KEEP_ALIVE_PAGES.has(active)) {
+    if (KEEP_ALIVE_PAGES.has(active) && sessionReadyPages.has(active)) {
       setVisitedKeepAlivePages((prev) => (prev.includes(active) ? prev : [...prev, active]));
     }
-  }, [state.activePage]);
+  }, [state.activePage, sessionReadyPages]);
 
   // Save & restore scroll position per tab
   useEffect(() => {
@@ -126,6 +128,30 @@ export default function WebAppShell() {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [onboardingChecked, setOnboardingChecked] = useState(false);
   const [flowCompletedNow, setFlowCompletedNow] = useState(false);
+
+  // First-open session skeleton + last-tap-wins gate (zero reload, zero double-load, instant once in memory)
+  const isActivePageReady = sessionReadyPages.has(state.activePage || "today");
+  const isInAppShell = mounted && !isAuthLoading && (Boolean(user) || isGuest || flowCompletedNow) && !sharedNoteId;
+
+  useEffect(() => {
+    if (!isInAppShell) return;
+    const active = state.activePage || "today";
+    if (sessionReadyPages.has(active)) return;
+    if (!isLoaded) return;
+
+    const seq = ++pageLoadSeqRef.current;
+    const timer = window.setTimeout(() => {
+      if (pageLoadSeqRef.current !== seq) return;
+      setSessionReadyPages((prev) => {
+        if (prev.has(active)) return prev;
+        const next = new Set(prev);
+        next.add(active);
+        return next;
+      });
+    }, 180);
+
+    return () => window.clearTimeout(timer);
+  }, [isInAppShell, isLoaded, state.activePage, sessionReadyPages]);
 
   // Reset flowCompletedNow if user/guest later logs out while WebAppShell stays mounted
   useEffect(() => {
@@ -165,25 +191,28 @@ export default function WebAppShell() {
     }
   }, []);
 
-  // Signal app readiness once first real render mounts and data/auth are settled
+  // Signal app readiness & hide native SplashScreen only AFTER the first real screen paints
+  const isFirstRealScreenReady = mounted && !isAuthLoading && (Boolean(user) || onboardingChecked);
   useEffect(() => {
-    const frameId = requestAnimationFrame(() => {
-      if (typeof window !== "undefined" && typeof (window as any).__ffReady === "function") {
-        (window as any).__ffReady();
-      }
+    if (!isFirstRealScreenReady) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        if (typeof window !== "undefined") {
+          (window as unknown as { __ffFirstScreenPainted?: boolean }).__ffFirstScreenPainted = true;
+          window.dispatchEvent(new Event("focentia:first-screen-painted"));
+          if (typeof (window as unknown as { __ffReady?: () => void }).__ffReady === "function") {
+            (window as unknown as { __ffReady: () => void }).__ffReady();
+          }
+        }
+      });
     });
 
-    const readyTimer = setTimeout(() => {
-      if (typeof window !== "undefined" && typeof (window as any).__ffReady === "function") {
-        (window as any).__ffReady();
-      }
-    }, 60);
-
     return () => {
-      cancelAnimationFrame(frameId);
-      clearTimeout(readyTimer);
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [isLoaded, isAuthLoading]);
+  }, [isFirstRealScreenReady]);
 
   // Gate onboarding and modals until launch animation completes
   useEffect(() => {
@@ -391,10 +420,10 @@ export default function WebAppShell() {
                 : `flex-1 px-4 sm:px-6 md:px-8 ${isSubViewActive ? 'pt-0 md:pt-4' : 'pt-3 sm:pt-4 md:pt-5'} pb-[calc(6.75rem+var(--safe-area-bottom,env(safe-area-inset-bottom,0px)))] md:pb-10 max-w-7xl mx-auto`
             }`}>
               <Suspense fallback={<PageSkeleton page={state.activePage} />}>
-                {/* Keep primary tabs mounted so returning to Home/Planner/Focus/Glory is instant */}
+                {/* Keep primary tabs mounted once ready so returning to Home/Planner/Focus/Glory is instant */}
                 {visitedKeepAlivePages.map((pageId) => {
                   const PageComp = pageComponents[pageId] || DashboardPage;
-                  const isActive = state.activePage === pageId;
+                  const isActive = state.activePage === pageId && isActivePageReady && !isPageLoading;
                   return (
                     <div
                       key={pageId}
@@ -414,23 +443,21 @@ export default function WebAppShell() {
                   );
                 })}
 
-                {!KEEP_ALIVE_PAGES.has(state.activePage) && (
-                  isPageLoading ? (
-                    <div className="app-page-transition" key={`loading-${state.activePage}`}>
-                      <PageSkeleton page={state.activePage} />
-                    </div>
-                  ) : (
-                    <div className="app-page-transition" key={state.activePage}>
-                      <PageErrorBoundary
-                        fallbackPage={state.activePage}
-                        onNavigateHome={() => navigateTo("today")}
-                        lang={state.lang}
-                      >
-                        <ActivePage onOpenSidebar={() => setSidebarOpen(true)} />
-                      </PageErrorBoundary>
-                    </div>
-                  )
-                )}
+                {(!isActivePageReady || isPageLoading) ? (
+                  <div className="app-page-transition flex-1 flex flex-col h-full" key={`loading-${state.activePage}`}>
+                    <PageSkeleton page={state.activePage} />
+                  </div>
+                ) : !KEEP_ALIVE_PAGES.has(state.activePage) ? (
+                  <div className="app-page-transition" key={state.activePage}>
+                    <PageErrorBoundary
+                      fallbackPage={state.activePage}
+                      onNavigateHome={() => navigateTo("today")}
+                      lang={state.lang}
+                    >
+                      <ActivePage onOpenSidebar={() => setSidebarOpen(true)} />
+                    </PageErrorBoundary>
+                  </div>
+                ) : null}
               </Suspense>
             </div>
           </main>

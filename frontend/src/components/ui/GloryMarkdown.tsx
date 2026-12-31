@@ -239,15 +239,30 @@ const GloryMdCode = ({
         />
       );
     }
-    // Fall back gracefully to framed code block if JSON spec is invalid or still streaming
+    if (isStreaming) {
+      return (
+        <div
+          data-testid="diagram-streaming-loader"
+          className="my-2.5 flex items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs text-[var(--text-muted)]"
+        >
+          <span
+            className="inline-block w-2 h-2 rounded-full animate-pulse"
+            style={{ backgroundColor: 'var(--secondary, #4A6C9B)' }}
+            aria-hidden="true"
+          />
+          <span>{lang === 'bn' ? 'ডায়াগ্রাম তৈরি হচ্ছে…' : 'Preparing diagram…'}</span>
+        </div>
+      );
+    }
     return (
-      <GloryCodeBlock
-        code={rawCode}
-        language="json"
-        meta={meta}
-        filenameOverride="diagram.json"
-        lang={lang}
-      />
+      <div
+        data-testid="diagram-parse-fallback"
+        className="my-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-xs text-[var(--text-muted)]"
+      >
+        {lang === 'bn'
+          ? 'ডায়াগ্রামটি এই মুহূর্তে দেখানো যায়নি।'
+          : 'This diagram could not be displayed.'}
+      </div>
     );
   }
 

@@ -981,6 +981,33 @@
 }
 
 /* Message bubbles - structured max-width to keep clear central zone */
+.userBubbleRow {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.userCopyDesktop {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .userCopyDesktop {
+    display: inline-flex;
+  }
+  .userBubbleRow:hover .userCopyDesktop,
+  .userBubbleRow:focus-within .userCopyDesktop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .userBubble {
   max-width: 86%;
   background: var(--user-bubble);

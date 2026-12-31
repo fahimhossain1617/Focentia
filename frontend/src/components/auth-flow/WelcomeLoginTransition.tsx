@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, Loader2 } from 'lucide-react';
+import { Check } from 'lucide-react';
+import Spinner from '@/components/ui/Spinner';
 import { formatWelcomeHeading } from '@/lib/auth-flow/silkWaveLayout';
 
 export type WelcomePhase =
@@ -167,12 +168,11 @@ export default function WelcomeLoginTransition({
           transition={{ duration: 0.28, ease: EASE_SMOOTH }}
           className="relative z-10 inline-flex items-center gap-2.5 px-4 py-2 pointer-events-none"
         >
-          <Loader2
-            className={`w-[18px] h-[18px] animate-spin shrink-0 ${
-              isDark ? 'text-[#8AAEE0]' : 'text-[#3A67B0]'
-            }`}
-            strokeWidth={2.25}
-            aria-hidden="true"
+          <Spinner
+            size={18}
+            tone="theme"
+            className="shrink-0"
+            label="Signing you in"
           />
           <span
             className={`text-[16px] font-medium tracking-[-0.012em] ${

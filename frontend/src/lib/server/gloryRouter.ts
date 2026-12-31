@@ -820,10 +820,12 @@ function buildSystemInstruction(params: {
   isFirstTurn?: boolean;
   voiceChatMode?: boolean;
   notchMode?: boolean;
+  assistantName?: 'Glory' | 'Figi';
 }): string {
   const dhaka = getDhakaDateContext();
+  const activeAssistantName = params.assistantName === 'Figi' ? 'Figi' : 'Glory';
   const lines = [
-    `You are Glory, Focentia's warm, honest AI tutor and workspace assistant.`,
+    `You are ${activeAssistantName}, Focentia's warm, honest AI tutor and workspace assistant.`,
     `CURRENT DATE (Asia/Dhaka): today=${dhaka.isoDate} (${dhaka.weekday}, ${dhaka.humanDate}). Device local date=${params.deviceDate} (${params.timeZone}), uiLang=${params.lang}.`,
     `LANGUAGE (highest priority):`,
     `- Reply in the language of the user's LATEST message.`,
@@ -959,6 +961,9 @@ function isSimpleDefaultQuery(params: {
   return true;
 }
 
+const TRIVIAL_GREETING_RE =
+  /^(?:hi|hello|hey|yo|assalamu\s*alaikum|salam|good\s+(?:morning|afternoon|evening|night)|how\s+are\s+you|hi[!,.]?\s*how\s+can\s+you\s+help(?:\s+me)?|how\s+can\s+you\s+help(?:\s+me)?|who\s+are\s+you|thanks?|thank\s+you|ok|okay|হাই|হ্যালো|সালাম|আসসালামু\s*আলাইকুম|কেমন\s+আছো|তুমি\s+কে|ধন্যবাদ)[\s!?.,]*$/i;
+
 function selectThinkingLevel(params: {
   mode: GloryMode;
   modelId: string;
@@ -970,6 +975,10 @@ function selectThinkingLevel(params: {
 }): { level: ThinkingLevel | 'xhigh'; isXHighAttempt: boolean } {
   const isMaxModel = /hydrogen/i.test(params.modelId);
   if (params.mode === 'max') {
+    const trimmed = (params.message || '').trim();
+    if (!params.hasAttachments && !params.isCoding && trimmed.length <= 64 && TRIVIAL_GREETING_RE.test(trimmed)) {
+      return { level: ThinkingLevel.LOW, isXHighAttempt: false };
+    }
     if (isMaxModel && params.isCoding && LARGE_CODING_TASK_RE.test(params.message || '')) {
       return { level: 'xhigh', isXHighAttempt: true };
     }
@@ -1893,6 +1902,7 @@ export async function* generate(request: {
     lang,
     summary: req.summary,
     pendingOffer: req.pendingOffer,
+    assistantName: req.assistantName === 'Figi' ? 'Figi' : 'Glory',
     hasAttachments: attResult.hasNonTextAttachment || attResult.textBlocks.length > 0,
     hasImageAttachment: attResult.hasImage,
     hasAudio: isMediaAudio,

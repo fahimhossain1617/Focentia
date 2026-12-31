@@ -134,8 +134,8 @@ class NotchFixRoundTest {
 
     @Test
     fun messageQueue_enforces10sMinimumHold_andUsageChip10To20s() {
-        assertTrue(NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS >= 10_000L)
-        assertTrue(NotchBehaviorConfig.USAGE_CHIP_DISPLAY_MS in 10_000L..20_000L)
+        assertTrue(NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS in 4_000L..5_000L)
+        assertTrue(NotchBehaviorConfig.USAGE_CHIP_DISPLAY_MS in 4_000L..5_000L)
         assertTrue(NotchBehaviorConfig.TEMP_FACE_SAFETY_TIMEOUT_MS > NotchBehaviorConfig.MIN_MESSAGE_DISPLAY_MS)
 
         val q = NotchMessageQueue()
@@ -150,9 +150,9 @@ class NotchFixRoundTest {
             ),
             nowMs = t0,
         )
-        val active = q.tick(t0 + 9_500L)
-        assertNotNull("Message must still hold at 9.5s", active)
-        assertTrue(active!!.holdUntilMs - active.shownAtMs >= 10_000L)
+        val active = q.tick(t0 + 4_000L)
+        assertNotNull("Message must still hold at 4.0s", active)
+        assertTrue(active!!.holdUntilMs - active.shownAtMs in 4_500L..5_000L)
         assertNull("Message should finish after holdUntilMs", q.tick(active.holdUntilMs))
     }
 

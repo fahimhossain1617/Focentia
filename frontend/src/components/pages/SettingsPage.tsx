@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAppContext } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { useTranslation } from "../../hooks/useTranslation";
+import { useSubViewBack } from "../../hooks/useSubViewBack";
 import { 
   User, Lock, Bell, Sliders, HelpCircle, Shield,
   ChevronDown, ChevronRight, Check, ArrowLeft,
@@ -14,6 +15,7 @@ import {
   Monitor, UserPlus, Pencil, Save
 } from "lucide-react";
 import Spinner from "../ui/Spinner";
+import { SettingsDetailSkeleton } from "../ui/skeleton";
 
 // Custom SVG matching the Gender symbol (⚧ / Venus-Mars combination) from user mockup
 function GenderIcon({ className }: { className?: string }) {
@@ -129,6 +131,8 @@ export default function SettingsPage() {
 
   // Mobile View State: On mobile, 'menu' shows navigation, 'detail' shows the active sub-item page full screen
   const [mobileView, setMobileView] = useState<"menu" | "detail">("menu");
+  const [readySubItems, setReadySubItems] = useState<Set<string>>(() => new Set());
+  const subItemLoadSeqRef = useRef(0);
 
   // =========================================================================
   // URL / ROUTING SYNC
@@ -165,34 +169,76 @@ export default function SettingsPage() {
 
   useEffect(() => {
     parseRoute();
-    const handlePopState = () => parseRoute();
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+
+    if (typeof window === "undefined") return;
+    try {
+      const pendingRaw = sessionStorage.getItem("focentia_settings_open_detail");
+      if (pendingRaw) {
+        sessionStorage.removeItem("focentia_settings_open_detail");
+        const parsed = JSON.parse(pendingRaw) as { group?: SettingsGroup; subItem?: SettingsSubItem };
+        if (parsed?.group && parsed?.subItem) {
+          setExpandedGroup(parsed.group);
+          setActiveSubItem(parsed.subItem);
+          setMobileView("detail");
+        }
+      }
+    } catch {}
+
+    const handleOpenDetail = (e: Event) => {
+      const detail = (e as CustomEvent<{ group?: SettingsGroup; subItem?: SettingsSubItem }>)?.detail;
+      if (detail?.group && detail?.subItem) {
+        try {
+          sessionStorage.removeItem("focentia_settings_open_detail");
+        } catch {}
+        setExpandedGroup(detail.group);
+        setActiveSubItem(detail.subItem);
+        setMobileView("detail");
+      }
+    };
+
+    window.addEventListener("focentia:open_settings_detail", handleOpenDetail);
+    return () => window.removeEventListener("focentia:open_settings_detail", handleOpenDetail);
   }, [parseRoute]);
+
+  const closeSettingsDetail = useCallback(() => {
+    setMobileView("menu");
+  }, []);
+
+  const { triggerBack: triggerSettingsDetailBack } = useSubViewBack({
+    active: mobileView === "detail",
+    subViewName: "settings-detail",
+    page: "settings",
+    hash: `#settings/${expandedGroup}/${activeSubItem}`,
+    onBack: closeSettingsDetail,
+  });
+
+  const isSubItemReady = readySubItems.has(activeSubItem);
+
+  useEffect(() => {
+    if (!activeSubItem || readySubItems.has(activeSubItem)) return;
+    const target = activeSubItem;
+    const seq = ++subItemLoadSeqRef.current;
+    const timer = window.setTimeout(() => {
+      if (subItemLoadSeqRef.current !== seq) return;
+      setReadySubItems((prev) => {
+        if (prev.has(target)) return prev;
+        const next = new Set(prev);
+        next.add(target);
+        return next;
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [activeSubItem, readySubItems]);
 
   const selectSubItem = (group: SettingsGroup, subItem: SettingsSubItem) => {
     setExpandedGroup(group);
     setActiveSubItem(subItem);
     setMobileView("detail");
-
-    if (typeof window !== "undefined") {
-      const newHash = `#settings/${group}/${subItem}`;
-      window.history.pushState({ page: "settings", subView: "settings-detail", group, subItem }, "", newHash);
-    }
   };
 
   const handleBack = () => {
-    // On mobile, if viewing a specific sub-page (e.g. Contact Support, About, etc.),
-    // going back returns to the Settings main menu list via history pop so hardware and UI back are identical
     if (mobileView === "detail") {
-      if (typeof window !== "undefined" && (window.location.hash.startsWith("#settings/") || window.history.state?.subView === "settings-detail")) {
-        window.history.back();
-        return;
-      }
-      setMobileView("menu");
-      if (typeof window !== "undefined") {
-        window.history.replaceState({ page: "settings" }, "", "#settings");
-      }
+      triggerSettingsDetailBack();
       return;
     }
 
@@ -3575,18 +3621,20 @@ export default function SettingsPage() {
 
   return (
     <div className="motion-page max-w-6xl mx-auto space-y-6 lg:space-y-0 pb-20">
-      {/* Top Back Navigation — phone and tablet only (desktop uses left sidebar) */}
-      <div className="flex lg:hidden items-center justify-between">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="ff-glass-icon-btn w-10 h-10 shrink-0"
-          aria-label={state.lang === 'bn' ? "ফিরে যান" : "Back"}
-          title={state.lang === 'bn' ? "ফিরে যান" : "Back"}
-        >
-          <ArrowLeft className="w-5 h-5" strokeWidth={2} />
-        </button>
-      </div>
+      {/* Top Back Navigation — inner Settings pages only on phone/tablet (removed from main Settings page) */}
+      {mobileView === "detail" && (
+        <div className="flex lg:hidden items-center justify-between">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="ff-glass-icon-btn w-11 h-11 shrink-0"
+            aria-label={state.lang === 'bn' ? "ফিরে যান" : "Back"}
+            title={state.lang === 'bn' ? "ফিরে যান" : "Back"}
+          >
+            <ArrowLeft className="w-5 h-5" strokeWidth={2} />
+          </button>
+        </div>
+      )}
 
       {/* Main Container: Desktop Two-Panel Layout vs Mobile Accordion & Subpage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -3688,7 +3736,7 @@ export default function SettingsPage() {
 
           {/* Active Sub-item Content */}
           <div className="motion-page">
-            {renderActiveSubPage()}
+            {!isSubItemReady ? <SettingsDetailSkeleton /> : renderActiveSubPage()}
           </div>
         </main>
       </div>

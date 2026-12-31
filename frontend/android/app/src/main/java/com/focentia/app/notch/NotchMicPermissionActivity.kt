@@ -31,12 +31,20 @@ class NotchMicPermissionActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (pendingAlreadyGrantedUpgrade) {
-            pendingAlreadyGrantedUpgrade = false
-            window?.decorView?.post {
-                if (!isFinishing && !isDestroyed) {
+            window?.decorView?.postDelayed({
+                if (pendingAlreadyGrantedUpgrade && !isFinishing && !isDestroyed) {
+                    pendingAlreadyGrantedUpgrade = false
                     deliverResult(true)
                 }
-            } ?: deliverResult(true)
+            }, 220L)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingAlreadyGrantedUpgrade && !isFinishing && !isDestroyed) {
+            pendingAlreadyGrantedUpgrade = false
+            deliverResult(true)
         }
     }
 

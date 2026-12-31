@@ -1,4 +1,5 @@
 // Server-side validation rules and stable error codes
+import { getFirstPasswordRuleError } from '../auth-flow/passwordRules';
 
 export const ERROR_CODES = {
   USERNAME_TAKEN: 'USERNAME_TAKEN',
@@ -106,13 +107,12 @@ export function validateGender(gender: any): ValidationResult {
 }
 
 export function validatePassword(password: any): ValidationResult {
-  if (typeof password !== 'string' || password.length < 8) {
-    return { valid: false, code: ERROR_CODES.INVALID_PASSWORD, message: 'Password must be at least 8 characters long.' };
+  if (typeof password !== 'string') {
+    return { valid: false, code: ERROR_CODES.INVALID_PASSWORD, message: 'Password must be at least 8 characters.' };
   }
-  const hasLetter = /[a-zA-Z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
-  if (!hasLetter || !hasNumber) {
-    return { valid: false, code: ERROR_CODES.INVALID_PASSWORD, message: 'Password must contain at least one letter and one number.' };
+  const err = getFirstPasswordRuleError(password);
+  if (err) {
+    return { valid: false, code: ERROR_CODES.INVALID_PASSWORD, message: err };
   }
   return { valid: true };
 }

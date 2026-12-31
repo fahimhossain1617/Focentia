@@ -15,3 +15,5 @@ description: Core architectural boundaries, dual-backend parity, local-first sto
    - Treat `AppContext.tsx`, `AuthContext.tsx`, `frontend/src/app/api/[...path]/route.ts`, `db.ts`, `localDbService.ts`, `syncService.ts`, `cryptoSyncService.ts`, and `supabase/migrations/` as high-risk. Inspect `.agent/SYSTEM_ARCHITECTURE.md` before modifying.
 4. **No Unrequested Architectural Changes:**
    - Do not introduce new state managers, ORMs, or backend frameworks without explicit owner approval.
+5. **Navigation & No-Reload Standard:**
+   - Read `NAVIGATION_NO_RELOAD_RULES.md` before every change; use only `backNavigationStack` / `useSubViewBack` / `AppContext.navigateTo` for in-app navigation and overlays.

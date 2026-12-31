@@ -43,6 +43,7 @@ import { localNotificationScheduler } from '../services/localNotificationSchedul
 import { reminderSyncService } from '../services/reminderSyncService';
 import { subscribeUserToPush } from '../utils/pushSubscription';
 import { accountManager } from '../services/accountManager';
+import { backNavigationStack } from '../lib/backNavigationStack';
 import { onboardingStorage } from '../services/onboardingStorage';
 import { telemetryClient } from '../services/telemetry/telemetryClient';
 
@@ -398,6 +399,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Track active user identity and request generation to prevent async request races
   const activeUserIdRef = useRef<string | null>(null);
   const requestGenRef = useRef<number>(0);
+  const hasUserNavigatedRef = useRef<boolean>(false);
   const cloudTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completedSessionIdsRef = useRef<Set<string>>(new Set());
 
@@ -525,10 +527,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
+      const resolvedActivePage = hasUserNavigatedRef.current
+        ? (stateRef.current.activePage || initialActivePage)
+        : initialActivePage;
+
       const assembledState: AppState = {
         ...defaultState,
         ...backup,
-        activePage: initialActivePage,
+        activePage: resolvedActivePage,
         tasks: combinedTasks,
         notes: (Array.isArray(notesList) ? notesList : (backup.notes || [])).filter(Boolean),
         mindItems: (Array.isArray(mindList) ? mindList : (backup.mindItems || [])).filter(Boolean),
@@ -916,42 +922,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    hasUserNavigatedRef.current = true;
+    backNavigationStack.beginNavigation(page);
+
     if (typeof window !== 'undefined') {
       try {
         sessionStorage.setItem('focusforge_active_page', page);
+        localStorage.setItem('focusforge_active_page', page);
       } catch { }
 
-      try {
-        const currentHash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
-        const baseCurrent = currentHash.split('/')[0];
-        if (!isBack && baseCurrent !== page) {
-          window.history.pushState({ page }, '', '#' + page);
-        }
-      } catch { }
+      const currentHash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
+      const baseCurrent = currentHash.split('/')[0];
+      if (!isBack && baseCurrent !== page) {
+        backNavigationStack.syncPageState(page, 'push');
+      } else if (isBack) {
+        backNavigationStack.syncPageState(page, 'replace');
+      }
     }
 
     telemetryClient.trackFeature(page, 'opened');
 
     setSubViewActive(false);
-    if (typeof window !== 'undefined') {
-      try {
-        sessionStorage.setItem('focusforge_active_page', page);
-        localStorage.setItem('focusforge_active_page', page);
-      } catch {}
+    setIsPageLoading(false);
+
+    if (stateRef.current.activePage !== page) {
+      stateRef.current = { ...stateRef.current, activePage: page };
     }
-    startTransition(() => {
-      setState((prev) => {
-        if (prev.activePage === page) return prev;
-        if (!isBack && prev.activePage && prev.activePage !== page) {
-          pageHistoryRef.current.push(prev.activePage);
-          if (pageHistoryRef.current.length > 30) {
-            pageHistoryRef.current.shift();
-          }
+
+    setState((prev) => {
+      if (prev.activePage === page) return prev;
+      if (!isBack && prev.activePage && prev.activePage !== page) {
+        pageHistoryRef.current.push(prev.activePage);
+        if (pageHistoryRef.current.length > 30) {
+          pageHistoryRef.current.shift();
         }
-        return { ...prev, activePage: page };
-      });
+      }
+      return { ...prev, activePage: page };
     });
-  }, [trackMeaningfulAction]);
+  }, []);
 
   const navigateBack = useCallback(() => {
     let prevPage: string | undefined;
@@ -1024,19 +1032,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Never overwrite URL fragments on standalone shared note routes (e.g. /s/<id>#<e2eeKey>)
+    // Never overwrite URL fragments on standalone shared note routes or dedicated auth routes
     const pathname = window.location.pathname || '';
-    if (pathname.startsWith('/s/') || pathname.startsWith('/notes/shared/')) {
+    if (
+      pathname.startsWith('/s/') ||
+      pathname.startsWith('/notes/shared/') ||
+      pathname.startsWith('/login') ||
+      pathname.startsWith('/signup') ||
+      pathname.startsWith('/verify') ||
+      pathname.startsWith('/reset-password') ||
+      pathname.startsWith('/auth/')
+    ) {
       return;
     }
 
-    const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'ai-agent', 'notifications']);
+    const validPages = new Set(['today', 'mind', 'diary', 'tasks', 'planner', 'focus', 'learning', 'pdf', 'profile', 'settings', 'permissions', 'ai-agent', 'notifications']);
 
-    // Set initial history state if not set
+    // Set initial history state while preserving Next.js App Router __NA metadata
     try {
       const initialHash = window.location.hash.replace(/^#\/?/, '').split('?')[0];
-      const initialPage = (initialHash && validPages.has(initialHash)) ? initialHash : (sessionStorage.getItem('focusforge_active_page') || 'today');
-      window.history.replaceState({ page: initialPage }, '', '#' + initialPage);
+      const baseInitial = initialHash.split('/')[0];
+      const initialPage = (baseInitial && validPages.has(baseInitial)) ? baseInitial : (sessionStorage.getItem('focusforge_active_page') || 'today');
+      if (!initialHash) {
+        backNavigationStack.syncPageState(initialPage, 'replace');
+      }
     } catch { }
 
     const handleNavigateEvent = (event: Event) => {
@@ -1048,6 +1067,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     const handlePopState = (event: PopStateEvent) => {
+      if (backNavigationStack.shouldIgnorePopState()) {
+        return;
+      }
       if (event.state?.subView) {
         return;
       }

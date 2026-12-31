@@ -231,13 +231,18 @@ export default function LearningHubPage() {
     onBack: () => setAttachSheetField(null),
   });
 
+  const attachmentLoadGenRef = useRef(0);
+
   const loadFolderLogAttachments = useCallback(async () => {
-    if (!selectedFolderId) {
+    const gen = ++attachmentLoadGenRef.current;
+    const targetFolderId = selectedFolderId;
+    if (!targetFolderId) {
       setLogAttachmentsMap({});
       return;
     }
-    const grouped = await topicAttachmentService.listByFolder(selectedFolderId, user?.id);
-    folderAttachmentsCache.set(selectedFolderId, grouped);
+    const grouped = await topicAttachmentService.listByFolder(targetFolderId, user?.id);
+    if (attachmentLoadGenRef.current !== gen) return;
+    folderAttachmentsCache.set(targetFolderId, grouped);
     setLogAttachmentsMap(grouped);
   }, [selectedFolderId, user?.id]);
 

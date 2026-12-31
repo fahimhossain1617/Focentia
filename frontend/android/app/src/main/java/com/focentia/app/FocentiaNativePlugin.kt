@@ -19,7 +19,10 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
@@ -72,6 +75,10 @@ import java.util.concurrent.Executors
         Permission(
             alias = "notifications",
             strings = [Manifest.permission.POST_NOTIFICATIONS]
+        ),
+        Permission(
+            alias = "microphone",
+            strings = [Manifest.permission.RECORD_AUDIO]
         )
     ]
 )
@@ -84,6 +91,19 @@ class FocentiaNativePlugin : Plugin() {
     private val store by lazy { BlockerStore(context) }
     @Volatile
     private var pendingStudyPdfPath: String? = null
+    private var activePermissionToast: Toast? = null
+
+    private fun showPermissionToast(message: String) {
+        mainHandler.post {
+            try {
+                activePermissionToast?.cancel()
+                val toast = Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG)
+                activePermissionToast = toast
+                toast.show()
+            } catch (_: Throwable) {
+            }
+        }
+    }
 
     override fun load() {
         super.load()
@@ -157,6 +177,36 @@ class FocentiaNativePlugin : Plugin() {
         mainHandler.post {
             try {
                 hostActivity.window?.decorView?.setBackgroundColor(Color.parseColor(hex))
+                call.resolve(JSObject().put("applied", true))
+            } catch (_: Throwable) {
+                call.resolve(JSObject().put("applied", false))
+            }
+        }
+    }
+
+    @PluginMethod
+    fun setAppTheme(call: PluginCall) {
+        val raw = call.getString("theme")?.trim()?.lowercase().orEmpty()
+        val theme = if (raw == "dark") "dark" else "light"
+        val isDark = theme == "dark"
+        val bgColor = if (isDark) MainActivity.COLOR_DARK_BG else MainActivity.COLOR_LIGHT_BG
+        try {
+            context.getSharedPreferences(MainActivity.APP_THEME_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(MainActivity.APP_THEME_KEY, theme)
+                .apply()
+        } catch (_: Throwable) {
+        }
+        mainHandler.post {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val uiModeManager = context.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager
+                    uiModeManager?.setApplicationNightMode(
+                        if (isDark) android.app.UiModeManager.MODE_NIGHT_YES else android.app.UiModeManager.MODE_NIGHT_NO
+                    )
+                }
+                activity?.window?.decorView?.setBackgroundColor(bgColor)
+                bridge?.webView?.setBackgroundColor(bgColor)
                 call.resolve(JSObject().put("applied", true))
             } catch (_: Throwable) {
                 call.resolve(JSObject().put("applied", false))
@@ -372,16 +422,9 @@ class FocentiaNativePlugin : Plugin() {
             val opened = launchFirstAvailableIntent(intents)
             if (opened) {
                 val isBn = store.loadConfig().language == "bn"
-                mainHandler.post {
-                    try {
-                        Toast.makeText(
-                            context.applicationContext,
-                            if (isBn) "Focentia খুঁজে Usage Access চালু করো" else "Find Focentia and allow Usage Access",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    } catch (_: Throwable) {
-                    }
-                }
+                showPermissionToast(
+                    if (isBn) "Focentia খুঁজে Usage Access চালু করো" else "Find Focentia and allow Usage Access"
+                )
             }
             call.resolve(JSObject().put("opened", opened))
         } catch (err: Throwable) {
@@ -407,16 +450,9 @@ class FocentiaNativePlugin : Plugin() {
             val opened = launchFirstAvailableIntent(intents)
             if (opened) {
                 val isBn = store.loadConfig().language == "bn"
-                mainHandler.post {
-                    try {
-                        Toast.makeText(
-                            context.applicationContext,
-                            if (isBn) "Focentia খুঁজে অন্য অ্যাপের উপরে দেখার অনুমতি দাও" else "Find Focentia and allow Display over other apps",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    } catch (_: Throwable) {
-                    }
-                }
+                showPermissionToast(
+                    if (isBn) "Focentia খুঁজে অন্য অ্যাপের উপরে দেখার অনুমতি দাও" else "Find Focentia and allow Display over other apps"
+                )
             }
             call.resolve(JSObject().put("opened", opened))
         } catch (err: Throwable) {
@@ -520,6 +556,41 @@ class FocentiaNativePlugin : Plugin() {
             NotificationManagerCompat.from(context).areNotificationsEnabled()
         notifyListeners("permissionChanged", buildPermissionStatusPayload())
         call.resolve(JSObject().put("granted", granted))
+    }
+
+    @PluginMethod
+    fun requestMicrophonePermission(call: PluginCall) {
+        try {
+            val grantedNow = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (grantedNow) {
+                notifyListeners("permissionChanged", buildPermissionStatusPayload())
+                call.resolve(JSObject().put("granted", true).put("permanentlyDenied", false))
+                return
+            }
+            requestPermissionForAlias("microphone", call, "microphonePermissionCallback")
+        } catch (err: Throwable) {
+            call.reject("ERR_MICROPHONE_PERM", err.message ?: "Failed to request microphone permission")
+        }
+    }
+
+    @PermissionCallback
+    private fun microphonePermissionCallback(call: PluginCall) {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        val permanentlyDenied = !granted && activity?.let {
+            !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.RECORD_AUDIO)
+        } == true
+        notifyListeners("permissionChanged", buildPermissionStatusPayload())
+        call.resolve(
+            JSObject()
+                .put("granted", granted)
+                .put("permanentlyDenied", permanentlyDenied)
+        )
     }
 
     @PluginMethod
@@ -680,6 +751,10 @@ class FocentiaNativePlugin : Plugin() {
         val usageAccess = InstalledAppsProvider.hasUsageStatsPermission(context)
         val overlay = InstalledAppsProvider.hasOverlayPermission(context)
         val notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val microphone = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
         val batteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             pm?.isIgnoringBatteryOptimizations(context.packageName) == true
@@ -700,6 +775,7 @@ class FocentiaNativePlugin : Plugin() {
             put("overlay", overlay)
             put("batteryOptimizationIgnored", batteryIgnored)
             put("notifications", notifications)
+            put("microphone", microphone)
             put("installUnknownApps", installUnknownApps)
             put("sdkInt", Build.VERSION.SDK_INT)
             put("manufacturer", Build.MANUFACTURER ?: "")

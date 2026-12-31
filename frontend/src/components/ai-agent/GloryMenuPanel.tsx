@@ -190,10 +190,9 @@ export function GloryMenuPanel({
     }
   }, [isOpen]);
 
-  // Register Android/browser Back gesture ONLY on open/close (and only when Next.js __NA history state is active so popstate never triggers reload)
+  // Register Android/browser Back gesture ONLY on open/close via centralized back stack
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return;
-    if (!(window.history.state as { __NA?: boolean } | null)?.__NA) return;
     let closedByBack = false;
     const token = backNavigationStack.push({
       subViewName: 'glory-menu-panel',

@@ -168,6 +168,7 @@ class NotchVoiceEngine(
         fun onStateChanged()
         fun onIdleShutOff()
         fun onFinalTranscript(text: String)
+        fun onDictationTranscript(text: String) {}
         fun onResumeCancelledAi() {}
     }
 
@@ -177,6 +178,8 @@ class NotchVoiceEngine(
     var voiceState: VoiceState = VoiceState.IDLE
         private set
     var isVoiceOpen: Boolean = false
+        private set
+    var isDictationActive: Boolean = false
         private set
     var isMicPaused: Boolean = false
         private set
@@ -203,8 +206,69 @@ class NotchVoiceEngine(
     private var isBusyRef = false
     private var generationToken = 0L
 
+    private fun hasRecordAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun permissionMissingMessage(): String {
+        val isBn = store.loadConfig().language == "bn"
+        return if (isBn) "মাইক্রোফোনের অনুমতি চালু নেই। অনুগ্রহ করে অনুমতি দাও।"
+        else "Microphone permission is off. Please allow Microphone in Settings."
+    }
+
+    private fun isCaptureSessionOpen(): Boolean = isVoiceOpen || isDictationActive
+
+    fun startDictation() {
+        if (isDictationActive) {
+            stopDictationAndTranscribe()
+            return
+        }
+        if (isVoiceOpen) {
+            stopVoice()
+        }
+        isDictationActive = true
+        isVoiceOpen = false
+        isContinuousAutoMicMode = false
+        followUpPrompt = null
+        errorMessage = null
+        voiceState = VoiceState.STARTING
+        isMicPaused = false
+        isManuallyPaused = false
+        listener?.onStateChanged()
+
+        ensurePermissionAndStartCapture()
+    }
+
+    fun stopDictationAndTranscribe() {
+        if (!isDictationActive) return
+        if (isTranscribing) return
+        if (voiceState == VoiceState.STARTING) {
+            stopDictation()
+            return
+        }
+        // Let the capture loop exit cleanly and transcribe any captured speech
+        recordingActive.set(false)
+    }
+
+    fun stopDictation() {
+        if (!isDictationActive && voiceState == VoiceState.IDLE) return
+        generationToken += 1
+        isDictationActive = false
+        isMicPaused = false
+        isManuallyPaused = false
+        isTranscribing = false
+        voiceState = VoiceState.IDLE
+        errorMessage = null
+        stopCaptureOnly()
+        listener?.onLevel(0f)
+        listener?.onStateChanged()
+    }
+
     fun startVoice(isNewConversation: Boolean = true, continuousAutoMic: Boolean = false) {
+        if (isDictationActive) {
+            stopDictation()
+        }
         isVoiceOpen = true
+        isDictationActive = false
         isContinuousAutoMicMode = continuousAutoMic
         if (isNewConversation) {
             liveTranscript = ""
@@ -216,23 +280,29 @@ class NotchVoiceEngine(
         isManuallyPaused = false
         listener?.onStateChanged()
 
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ensurePermissionAndStartCapture()
+    }
+
+    private fun ensurePermissionAndStartCapture() {
+        val granted = hasRecordAudioPermission()
         val needsFgsUpgrade =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 NotchService.instance?.let { !it.hasMicrophoneFgsType } == true
         if (!granted || needsFgsUpgrade) {
             Log.i(TAG, "Ensuring RECORD_AUDIO + mic FGS via NotchMicPermissionActivity (granted=$granted, needsFgsUpgrade=$needsFgsUpgrade)")
             val myGen = ++generationToken
             NotchMicPermissionActivity.ensureMicPermissionAndFgs(context) { ok ->
                 mainHandler.post {
-                    if (!isVoiceOpen || myGen != generationToken || isMicPaused || isManuallyPaused) return@post
+                    if (!isCaptureSessionOpen() || myGen != generationToken || isMicPaused || isManuallyPaused) return@post
                     if (ok) {
                         beginAudioRecordCapture()
+                    } else if (!hasRecordAudioPermission()) {
+                        failVoice(permissionMissingMessage())
                     } else {
                         val isBn = store.loadConfig().language == "bn"
                         failVoice(
-                            if (isBn) "কথা শোনা যাচ্ছে না। মাইক্রোফোনের অনুমতি পরীক্ষা করো।"
-                            else "Can't hear you. Check microphone permission."
+                            if (isBn) "ব্যাকগ্রাউন্ড মাইক সার্ভিস চালু করা যায়নি। আবার চেষ্টা করো।"
+                            else "Could not start background microphone service. Tap Retry."
                         )
                     }
                 }
@@ -246,7 +316,12 @@ class NotchVoiceEngine(
     @SuppressLint("MissingPermission")
     private fun beginAudioRecordCapture() {
         stopCaptureOnly()
-        if (!isVoiceOpen || isMicPaused || isManuallyPaused) return
+        if (!isCaptureSessionOpen() || isMicPaused || isManuallyPaused) return
+
+        if (!hasRecordAudioPermission()) {
+            failVoice(permissionMissingMessage())
+            return
+        }
 
         // Never downgrade FGS from background on Android 14+; only upgrade if needed & safe
         val svc = NotchService.instance
@@ -255,8 +330,8 @@ class NotchVoiceEngine(
                 Log.w(TAG, "Microphone FGS type missing on Android 14+; skipping background FGS downgrade")
                 val isBn = store.loadConfig().language == "bn"
                 failVoice(
-                    if (isBn) "কথা শোনা যাচ্ছে না। মাইক্রোফোনের অনুমতি পরীক্ষা করো।"
-                    else "Can't hear you. Check microphone permission."
+                    if (isBn) "মাইক সার্ভিস প্রস্তুত নয়। আবার চেষ্টা করো।"
+                    else "Microphone service is not ready. Tap Retry."
                 )
                 return
             } else {
@@ -296,10 +371,16 @@ class NotchVoiceEngine(
 
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             try { rec.release() } catch (_: Throwable) {}
-            failVoice("Can't hear you. Check microphone permission.")
+            val isBn = store.loadConfig().language == "bn"
+            failVoice(
+                if (!hasRecordAudioPermission()) permissionMissingMessage()
+                else if (isBn) "মাইক্রোফোন এখন ব্যস্ত বা চালু করা যায়নি। আবার চেষ্টা করো।"
+                else "Microphone is busy or unavailable. Tap Retry."
+            )
             return
         }
 
+        val dictationSnapshot = isDictationActive
         audioRecord = rec
         recordingActive.set(true)
         voiceState = VoiceState.LISTENING
@@ -321,9 +402,9 @@ class NotchVoiceEngine(
 
             try {
                 rec.startRecording()
-                Log.i(TAG, "AudioRecord started 16kHz mono PCM16 continuous=$continuousSnapshot")
+                Log.i(TAG, "AudioRecord started 16kHz mono PCM16 continuous=$continuousSnapshot dictation=$dictationSnapshot")
 
-                while (recordingActive.get() && myGen == generationToken && isVoiceOpen && !isMicPaused) {
+                while (recordingActive.get() && myGen == generationToken && isCaptureSessionOpen() && !isMicPaused) {
                     val read = rec.read(chunk, 0, chunk.size)
                     val now = System.currentTimeMillis()
 
@@ -352,7 +433,7 @@ class NotchVoiceEngine(
                         if (now - lastLevelPushMs >= LEVEL_PUSH_INTERVAL_MS) {
                             lastLevelPushMs = now
                             mainHandler.post {
-                                if (isVoiceOpen && !isMicPaused) {
+                                if (isCaptureSessionOpen() && !isMicPaused) {
                                     listener?.onLevel(waveLevel)
                                 }
                             }
@@ -406,11 +487,12 @@ class NotchVoiceEngine(
                     // D4: 3s no-audio watchdog
                     if (!receivedNonZeroFrame && now - startedMs >= NO_AUDIO_WATCHDOG_MS) {
                         mainHandler.post {
-                            if (myGen == generationToken && isVoiceOpen) {
+                            if (myGen == generationToken && isCaptureSessionOpen()) {
                                 val isBn = store.loadConfig().language == "bn"
                                 failVoice(
-                                    if (isBn) "কথা শোনা যাচ্ছে না। মাইক্রোফোনের অনুমতি পরীক্ষা করো।"
-                                    else "Can't hear you. Check microphone permission."
+                                    if (!hasRecordAudioPermission()) permissionMissingMessage()
+                                    else if (isBn) "মাইক্রোফোন থেকে কোনো শব্দ পাওয়া যাচ্ছে না। অন্য কোনো অ্যাপ মাইক ব্যবহার করছে কিনা দেখে আবার চেষ্টা করো।"
+                                    else "No audio detected from microphone. Make sure no other app is using it and tap Retry."
                                 )
                             }
                         }
@@ -420,7 +502,7 @@ class NotchVoiceEngine(
             } catch (t: Throwable) {
                 Log.e(TAG, "AudioRecord capture error: ${t.javaClass.simpleName}")
                 mainHandler.post {
-                    if (myGen == generationToken && isVoiceOpen) {
+                    if (myGen == generationToken && isCaptureSessionOpen()) {
                         failVoice("Microphone capture failed. Please retry.")
                     }
                 }
@@ -441,16 +523,20 @@ class NotchVoiceEngine(
                 mainHandler.post { listener?.onLevel(0f) }
             }
 
-            if (myGen != generationToken || !isVoiceOpen) return@submit
+            if (myGen != generationToken || !isCaptureSessionOpen()) return@submit
 
             val pcmBytes = pcmOut.toByteArray()
-            if (vad.hasSpoken && pcmBytes.size > MIN_PCM_BYTES) {
+            if ((vad.hasSpoken || dictationSnapshot) && pcmBytes.size > MIN_PCM_BYTES) {
                 val wavBytes = wrapPcm16AsWav(pcmBytes, SAMPLE_RATE_HZ, 1, 16)
-                transcribeWav(wavBytes, myGen)
+                transcribeWav(wavBytes, myGen, dictationSnapshot)
             } else {
                 mainHandler.post {
-                    if (myGen == generationToken && isVoiceOpen) {
-                        if (continuousSnapshot && !isManuallyPaused) {
+                    if (myGen == generationToken && isCaptureSessionOpen()) {
+                        if (dictationSnapshot) {
+                            isDictationActive = false
+                            voiceState = VoiceState.IDLE
+                            listener?.onStateChanged()
+                        } else if (continuousSnapshot && !isManuallyPaused) {
                             startVoice(isNewConversation = false, continuousAutoMic = true)
                         } else {
                             val wasManualPause = isMicPaused || isManuallyPaused
@@ -467,9 +553,9 @@ class NotchVoiceEngine(
         }
     }
 
-    private fun transcribeWav(wavBytes: ByteArray, myGen: Long) {
+    private fun transcribeWav(wavBytes: ByteArray, myGen: Long, isDictation: Boolean = false) {
         mainHandler.post {
-            if (myGen != generationToken || !isVoiceOpen) return@post
+            if (myGen != generationToken || !isCaptureSessionOpen()) return@post
             isTranscribing = true
             isMicPaused = true
             voiceState = VoiceState.TRANSCRIBING
@@ -486,8 +572,29 @@ class NotchVoiceEngine(
             )
             mainHandler.post {
                 isTranscribing = false
-                if (myGen != generationToken || !isVoiceOpen) return@post
+                if (myGen != generationToken || !isCaptureSessionOpen()) return@post
                 val isBn = store.loadConfig().language == "bn"
+                if (isDictation) {
+                    isDictationActive = false
+                    isMicPaused = false
+                    voiceState = VoiceState.IDLE
+                    when (outcome) {
+                        is NotchAiHttpClient.TranscribeOutcome.Ok -> {
+                            val txt = outcome.text.trim()
+                            listener?.onStateChanged()
+                            if (txt.isNotEmpty()) {
+                                listener?.onDictationTranscript(txt)
+                            }
+                        }
+                        is NotchAiHttpClient.TranscribeOutcome.Empty -> {
+                            listener?.onStateChanged()
+                        }
+                        is NotchAiHttpClient.TranscribeOutcome.Error -> {
+                            failVoice(outcome.detail)
+                        }
+                    }
+                    return@post
+                }
                 when (outcome) {
                     is NotchAiHttpClient.TranscribeOutcome.Ok -> {
                         val txt = outcome.text.trim()
@@ -603,6 +710,7 @@ class NotchVoiceEngine(
     fun stopVoice(cancelActiveJob: Boolean = false) {
         generationToken += 1
         isVoiceOpen = false
+        isDictationActive = false
         isContinuousAutoMicMode = false
         isMicPaused = false
         isManuallyPaused = false
@@ -622,6 +730,7 @@ class NotchVoiceEngine(
 
     private fun failVoice(message: String) {
         stopCaptureOnly()
+        isDictationActive = false
         isMicPaused = true
         isTranscribing = false
         voiceState = VoiceState.ERROR

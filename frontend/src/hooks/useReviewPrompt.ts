@@ -86,16 +86,19 @@ export function useReviewPrompt() {
     };
   }, [user, isGuest]);
 
-  // Check eligibility: First time trigger after 2-3 feature clicks/checks/saves, then progressive retry interval
+  // Check eligibility: only on Home, when idle, after several sessions/actions, never during chat/voice/focus/typing
   const checkEligibility = useCallback((currentState: ReviewPromptState | null) => {
     if (!currentState) return false;
     if (sessionShownRef.current) return false;
     if (currentState.status === "submitted") return false;
 
-    // Must have reached at least 2 feature clicks / saves / checks
-    if ((currentState.meaningfulActions || 0) < 2) return false;
+    // Only ever show on Home ("today"), never during AI chat, voice, focus, or other pages
+    if (state.activePage !== "today") return false;
 
-    // If previously skipped, verify the progressive next_prompt_at interval (2-3 days etc.) has elapsed
+    // Must have reached at least 6 meaningful actions so a new user's first sessions are never interrupted
+    if ((currentState.meaningfulActions || 0) < 6) return false;
+
+    // If previously skipped, verify the progressive next_prompt_at interval has elapsed
     if (currentState.status === "skipped" && currentState.nextPromptAt) {
       const scheduledTime = new Date(currentState.nextPromptAt).getTime();
       if (Date.now() < scheduledTime) {
@@ -108,8 +111,21 @@ export function useReviewPrompt() {
       return false;
     }
 
+    // Never interrupt while user is typing in any input/textarea
+    if (typeof document !== "undefined") {
+      const active = document.activeElement as HTMLElement | null;
+      if (
+        active &&
+        (active.tagName === "INPUT" ||
+          active.tagName === "TEXTAREA" ||
+          active.isContentEditable)
+      ) {
+        return false;
+      }
+    }
+
     return true;
-  }, [state.activeFocusTaskId]);
+  }, [state.activeFocusTaskId, state.activePage]);
 
   /**
    * Reusable tracking mechanism for meaningful feature actions
@@ -145,11 +161,13 @@ export function useReviewPrompt() {
 
       saveLocalPromptState(nextState);
 
-      // If eligible now, open modal with a slight natural delay
+      // If eligible now (only on Home when idle), open modal with a slight natural delay
       if (checkEligibility(nextState)) {
         sessionShownRef.current = true;
         setTimeout(() => {
-          setIsOpen(true);
+          if (state.activePage === "today") {
+            setIsOpen(true);
+          }
         }, 700);
       }
 

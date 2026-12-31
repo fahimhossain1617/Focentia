@@ -132,6 +132,9 @@
 
 /* Luminous Focentia frosted glassmorphism for mobile bottom sheets — exact copy from zip */
 .focentia-bottom-card {
+  max-height: 84dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: linear-gradient(
     168deg,
     rgba(255, 255, 255, 0.78) 0%,

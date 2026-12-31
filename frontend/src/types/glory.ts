@@ -167,6 +167,7 @@ export interface GloryChatRequest {
   pendingOffer?: string;
   voiceChatMode?: boolean;
   notchMode?: boolean;
+  assistantName?: 'Glory' | 'Figi';
 }
 
 export interface GloryQuotaStatus {

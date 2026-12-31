@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Lock } from "lucide-react";
 import Spinner from "../../components/ui/Spinner";
-import { decryptShareBundle, ShareLinkError, type SharedStudyBundle } from "./studyShareCrypto";
+import GloryMarkdown from "../../components/ui/GloryMarkdown";
+import { ShareLinkError, type SharedStudyBundle } from "./studyShareCrypto";
+import {
+  decryptAnyShareBundle,
+  isSharedChatBundle,
+  type SharedChatBundle,
+} from "../../lib/ai/chatShare";
 import TypedPageSheet from "./TypedPageSheet";
 
 interface SharedStudyNoteViewerProps {
@@ -12,6 +18,7 @@ interface SharedStudyNoteViewerProps {
 
 export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewerProps) {
   const [bundle, setBundle] = useState<SharedStudyBundle | null>(null);
+  const [chatBundle, setChatBundle] = useState<SharedChatBundle | null>(null);
   const [error, setError] = useState<{ title: string; subtitle: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
@@ -86,9 +93,17 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
         }
 
         const buf = new Uint8Array(await res.arrayBuffer());
-        const decrypted = await decryptShareBundle(buf, keyFragment);
+        const decrypted = await decryptAnyShareBundle(buf, keyFragment);
         if (!cancelled) {
-          setBundle(decrypted);
+          if (isSharedChatBundle(decrypted)) {
+            setChatBundle(decrypted);
+          } else {
+            const study = decrypted as SharedStudyBundle;
+            if (!study || study.v !== 1 || !Array.isArray(study.pages)) {
+              throw new ShareLinkError("CORRUPTED_DATA", "Shared content is invalid.");
+            }
+            setBundle(study);
+          }
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -235,6 +250,74 @@ export default function SharedStudyNoteViewer({ routeId }: SharedStudyNoteViewer
       }
     }
   };
+
+  if (chatBundle) {
+    return (
+      <div className="min-h-dvh h-dvh w-full flex flex-col bg-[var(--background)] text-[var(--text)] overflow-hidden">
+        <header
+          className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--border)] bg-[var(--surface)] shrink-0"
+          style={{ paddingTop: "max(0.625rem, var(--page-safe-top, 0px))" }}
+        >
+          <a
+            href="/download"
+            className="flex items-center gap-2 min-w-0 shrink-0 outline-none"
+          >
+            <div
+              className="slot relative w-7 h-7 rounded-full shrink-0 select-none"
+              style={{ width: "28px", height: "28px", minWidth: "28px", minHeight: "28px" }}
+            >
+              <span className="tile" />
+              <svg className="mk" viewBox="360 320 520 630">
+                <use href="#ff-mark" />
+              </svg>
+            </div>
+            <span className="font-bold text-[17px] tracking-tight text-[var(--text)] whitespace-nowrap">
+              Focentia
+            </span>
+          </a>
+
+          <a
+            href="/download"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] shrink-0 transition-colors"
+          >
+            <Download size={14} />
+            <span>Get Focentia</span>
+          </a>
+        </header>
+
+        <main className="flex-1 overflow-y-auto px-4 py-5">
+          <div className="max-w-2xl mx-auto space-y-4 pb-10">
+            <div className="border-b border-[var(--border)] pb-3">
+              <h1 className="text-base font-semibold text-[var(--text)]">
+                {chatBundle.title || `${chatBundle.assistantName || "Glory"} Chat`}
+              </h1>
+              <p className="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5">
+                <Lock size={12} />
+                <span>Read-only shared snapshot · End-to-end encrypted</span>
+              </p>
+            </div>
+
+            {chatBundle.messages.map((msg, i) => (
+              <div
+                key={i}
+                className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}
+              >
+                {msg.role === "user" ? (
+                  <div className="max-w-[85%] rounded-2xl px-4 py-2.5 text-sm bg-[var(--primary)] text-[var(--on-primary)] whitespace-pre-wrap break-words">
+                    {msg.content}
+                  </div>
+                ) : (
+                  <div className="w-full text-sm text-[var(--text)] leading-relaxed">
+                    <GloryMarkdown content={msg.content} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   const currentPage = bundle?.pages[index];
   const hasTyped = Boolean(

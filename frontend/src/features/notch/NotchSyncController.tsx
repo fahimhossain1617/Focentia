@@ -322,12 +322,17 @@ export function NotchSyncController() {
       if (!route) return;
       if (route === "settings_notch") {
         if (typeof window !== "undefined") {
-          window.history.pushState(
-            { page: "settings", subView: "settings-detail", group: "preferences", subItem: "notch" },
-            "",
-            "#settings/preferences/notch"
+          try {
+            sessionStorage.setItem(
+              "focentia_settings_open_detail",
+              JSON.stringify({ group: "preferences", subItem: "notch" })
+            );
+          } catch {}
+          window.dispatchEvent(
+            new CustomEvent("focentia:open_settings_detail", {
+              detail: { group: "preferences", subItem: "notch" },
+            })
           );
-          window.dispatchEvent(new PopStateEvent("popstate"));
         }
         navigateTo("settings");
         return;
@@ -569,6 +574,27 @@ export function NotchSyncController() {
                   : "Thinking…"
                 : "");
 
+    let assistantName = "Glory";
+    try {
+      if (typeof window !== "undefined") {
+        const rawPrefs = localStorage.getItem("focentia_glory_assistant_prefs_v1");
+        if (rawPrefs) {
+          const parsed = JSON.parse(rawPrefs);
+          if (parsed?.assistantCharacter === "figi") assistantName = "Figi";
+        }
+      }
+    } catch {}
+
+    const recentChats = (gloryAgent.sessions || [])
+      .filter((s) => Boolean(s && s.id))
+      .slice(0, 12)
+      .map((s) => ({
+        id: s.id,
+        title: (s.title || "").trim() || "Chat",
+        updatedAt: s.updated_at ? Date.parse(s.updated_at) || 0 : 0,
+        messages: s.id === gloryAgent.activeSessionId ? trimmedMsgs.slice(-12) : [],
+      }));
+
     void notchBridge.setAiSnapshot({
       sessionId: gloryAgent.activeSessionId || "",
       greeting: greetingText,
@@ -579,11 +605,14 @@ export function NotchSyncController() {
       errorText: gloryAgent.error || "",
       isLimitExhausted,
       doneReady: backgroundStatus.doneReady,
+      assistantName,
       messages: trimmedMsgs,
+      recentChats,
     });
   }, [
     isAndroid,
     gloryAgent.activeSessionId,
+    gloryAgent.sessions,
     gloryAgent.messages,
     gloryAgent.streamingText,
     gloryAgent.isThinking,

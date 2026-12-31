@@ -47,7 +47,13 @@ export default function RootRouteGate() {
     if (isStandalonePwaWindow()) {
       setOpenApp(true);
       if (window.location.pathname === "/") {
-        window.history.replaceState(null, "", "/app" + window.location.search + window.location.hash);
+        try {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            "/app" + window.location.search + window.location.hash
+          );
+        } catch {}
       }
     }
   }, []);

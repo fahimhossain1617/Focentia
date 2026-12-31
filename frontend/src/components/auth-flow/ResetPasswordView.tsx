@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, Eye, EyeOff } from 'lucide-react';
 import GloryWrapper from '@/components/auth-flow/GloryWrapper';
+import PasswordChecklist from '@/components/auth-flow/PasswordChecklist';
 import { FixedBackButton } from '@/components/auth-flow/ProgressSegments';
 import SilkWaveBackground from '@/components/auth-flow/SilkWaveBackground';
 import { useVisualViewport } from '@/hooks/useVisualViewport';
@@ -507,6 +508,12 @@ export default function ResetPasswordView() {
               </button>
             </div>
           </div>
+
+          <PasswordChecklist
+            password={newPassword}
+            confirmPassword={confirmPassword}
+            highlightMissing={Boolean(submitError)}
+          />
 
           {displayedError && (
             <p

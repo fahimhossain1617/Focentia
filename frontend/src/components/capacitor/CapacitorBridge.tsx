@@ -15,9 +15,10 @@ import { backNavigationStack } from "@/lib/backNavigationStack";
  * Strictly no-ops when running in a standard web browser.
  */
 export default function CapacitorBridge() {
-  const { state, navigateTo } = useAppContext();
+  const { state, navigateTo, navigateBack } = useAppContext();
   const activePageRef = useRef<string>(state?.activePage || "today");
   const navigateToRef = useRef(navigateTo);
+  const navigateBackRef = useRef(navigateBack);
 
   useEffect(() => {
     activePageRef.current = state?.activePage || "today";
@@ -26,6 +27,10 @@ export default function CapacitorBridge() {
   useEffect(() => {
     navigateToRef.current = navigateTo;
   }, [navigateTo]);
+
+  useEffect(() => {
+    navigateBackRef.current = navigateBack;
+  }, [navigateBack]);
 
   // One-time native shell setup (back button, splash, keyboard, local notifications)
   useEffect(() => {
@@ -40,12 +45,26 @@ export default function CapacitorBridge() {
     const listeners: PluginListenerHandle[] = [];
     let isDisposed = false;
 
+    let splashHidden = false;
+    const hideNativeSplash = () => {
+      if (splashHidden) return;
+      splashHidden = true;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          void SplashScreen.hide().catch(() => {});
+        });
+      });
+    };
+
+    const onFirstPaint = () => hideNativeSplash();
+    if ((window as unknown as { __ffFirstScreenPainted?: boolean }).__ffFirstScreenPainted) {
+      hideNativeSplash();
+    } else {
+      window.addEventListener("focentia:first-screen-painted", onFirstPaint, { once: true });
+    }
+    const splashSafetyTimer = window.setTimeout(hideNativeSplash, 5000);
+
     const setup = async () => {
-      try {
-        await SplashScreen.hide();
-      } catch {
-        // Ignore if already hidden
-      }
 
       try {
         await Keyboard.setResizeMode({ mode: KeyboardResize.Body });
@@ -62,39 +81,26 @@ export default function CapacitorBridge() {
 
           const pathname = window.location.pathname || "/";
           const isRootPath = pathname === "/" || pathname === "/index.html";
-          const hasSubView = Boolean(window.history.state?.subView);
-          const hasOpenModal = Boolean(
-            document.querySelector('[role="dialog"][aria-modal="true"], [data-capacitor-modal="true"]')
-          );
 
           if (!isRootPath) {
             if (pathname === "/app" || pathname === "/app/") {
               if (activePageRef.current !== "today") {
-                navigateToRef.current("today", true);
+                navigateBackRef.current();
               } else {
                 void App.exitApp();
               }
               return;
             }
-            if (canGoBack || window.history.length > 1) {
+            if (canGoBack && window.history.length > 1) {
               window.history.back();
             } else {
               navigateToRef.current("today", true);
             }
-            return;
-          }
-
-          if (hasSubView || hasOpenModal) {
-            window.history.back();
             return;
           }
 
           if (activePageRef.current !== "today") {
-            if (window.history.length > 1 && window.history.state?.page) {
-              window.history.back();
-            } else {
-              navigateToRef.current("today", true);
-            }
+            navigateBackRef.current();
             return;
           }
 
@@ -222,6 +228,8 @@ export default function CapacitorBridge() {
 
     return () => {
       isDisposed = true;
+      window.clearTimeout(splashSafetyTimer);
+      window.removeEventListener("focentia:first-screen-painted", onFirstPaint);
       document.documentElement.style.setProperty("--ff-kb-height", "0px");
       document.documentElement.classList.remove("cap-keyboard-open");
       if (Capacitor.getPlatform() === "android") {
@@ -305,6 +313,7 @@ export default function CapacitorBridge() {
       try {
         const { FocentiaNative } = await import("@/plugins/focentia-native");
         await FocentiaNative.setSystemBarsBackgroundColor({ color: bgHex });
+        await FocentiaNative.setAppTheme({ theme: isLight ? "light" : "dark" });
       } catch {
         // Ignore if plugin unavailable
       }

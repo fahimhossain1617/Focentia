@@ -7,7 +7,8 @@
 
 **Companion lightweight policy:** Read [`LIGHTWEIGHT_RULES.md`](./LIGHTWEIGHT_RULES.md) before every task that changes Android packaging, dependencies, bundled assets, background work, timers, notifications, or animations.  
 **Color standard (MANDATORY before ANY UI work):** Read [`COLOR_SYSTEM.md`](./COLOR_SYSTEM.md) before ANY UI work — all future features and updates must use the defined Light/Dark tokens with no new hard-coded colors, no gradients, and no new color family without explicit owner approval.  
-**Data isolation standard (MANDATORY before ANY task touching user data):** Read [`FOCENTIA_DATA_ISOLATION_RULES.md`](./FOCENTIA_DATA_ISOLATION_RULES.md) first before every task touching user data (including every AI feature update), follow every rule in it, and report which rules it affects.
+**Data isolation standard (MANDATORY before ANY task touching user data):** Read [`FOCENTIA_DATA_ISOLATION_RULES.md`](./FOCENTIA_DATA_ISOLATION_RULES.md) first before every task touching user data (including every AI feature update), follow every rule in it, and report which rules it affects.  
+**Navigation & no-reload standard (MANDATORY before EVERY change):** Read [`NAVIGATION_NO_RELOAD_RULES.md`](./NAVIGATION_NO_RELOAD_RULES.md) before every change so no screen, sheet, menu, or back action ever triggers a reload, double-load, or jump-back.
 
 ---
 
@@ -19,6 +20,8 @@
 5. **Work on a new git branch.** Never push or deploy to production without explicit owner approval.
 6. **Protect existing data & features.** Never break existing user accounts, database schemas, guest data migration, or encrypted user data.
 7. **Language:** Reply to the owner in simple Bangla.
+8. **Feature Skeletons:** Every new feature or page must have its own matching skeleton (`frontend/src/components/ui/skeleton/pages/*` + `PageSkeleton.tsx`) copying its real layout with zero layout jump.
+9. **One Shared Spinner:** Only the shared main spinner (`frontend/src/components/ui/Spinner.tsx`) may be used for loading spinners anywhere in the app. Do not introduce `Loader2` or custom `animate-spin` spinners.
 
 ---
 

@@ -224,6 +224,16 @@ class NotchService : Service() {
                 ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsTypes)
                 hasMicrophoneFgsType = includeMic
                 !requireMicType || includeMic
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val includeMic = hasMic && (requireMicType || hasMicrophoneFgsType)
+                val fgsTypes = if (includeMic) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                } else {
+                    0
+                }
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsTypes)
+                hasMicrophoneFgsType = includeMic
+                !requireMicType || includeMic
             } else {
                 startForeground(NOTIFICATION_ID, notification)
                 if (requireMicType && hasMic) {
@@ -231,7 +241,8 @@ class NotchService : Service() {
                 }
                 !requireMicType || hasMic
             }
-        } catch (_: Throwable) {
+        } catch (err: Throwable) {
+            android.util.Log.e("NotchService", "startForegroundSafely(requireMicType=$requireMicType) failed: ${err.javaClass.simpleName}: ${err.message}")
             hasMicrophoneFgsType = false
             // Fallback to specialUse only if microphone FGS upgrade is blocked from background
             try {

@@ -1125,25 +1125,45 @@ html.light textarea::placeholder,
   animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* ==================== Skeleton & Pulse (Flat solid colors, zero gradients) ==================== */
-@keyframes skeleton-pulse {
-  0%, 100% {
-    background-color: var(--secondary-soft);
+/* ==================== Skeleton Glassy Shimmer (Theme-only left-to-right shine) ==================== */
+@keyframes skeleton-shine {
+  0% {
+    transform: translateX(-100%);
   }
-  50% {
-    background-color: var(--primary-soft);
+  100% {
+    transform: translateX(100%);
   }
 }
 
 .skeleton-shimmer {
-  background: var(--secondary-soft) !important;
-  animation: skeleton-pulse 1.8s ease-in-out infinite !important;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--skeleton-base) !important;
+  border-color: var(--skeleton-border) !important;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--skeleton-highlight) 50%,
+    transparent 100%
+  );
+  opacity: 0.78;
+  animation: skeleton-shine 1.5s ease-in-out infinite;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
+  .skeleton-shimmer::after {
     animation: none !important;
-    background: var(--secondary-soft) !important;
+    display: none;
   }
 }
 

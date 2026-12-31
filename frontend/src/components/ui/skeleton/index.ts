@@ -19,3 +19,8 @@ export { default as ProfileSkeleton } from "./pages/ProfileSkeleton";
 export { default as SettingsSkeleton } from "./pages/SettingsSkeleton";
 export { default as LearningHubSkeleton } from "./pages/LearningHubSkeleton";
 export { default as AIAgentSkeleton } from "./pages/AIAgentSkeleton";
+export { default as PdfHubSkeleton } from "./pages/PdfHubSkeleton";
+export { default as PermissionsSkeleton } from "./pages/PermissionsSkeleton";
+export { default as TimerSkeleton } from "./pages/TimerSkeleton";
+export { default as BlockerSkeleton } from "./pages/BlockerSkeleton";
+export { default as SettingsDetailSkeleton } from "./pages/SettingsDetailSkeleton";

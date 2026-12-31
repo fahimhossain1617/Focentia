@@ -12,8 +12,8 @@ object NotchBehaviorConfig {
     // -------------------------------------------------------------------------
     // 1. Temporary Social Usage Chip
     // -------------------------------------------------------------------------
-    /** How long the usage chip (e.g. "YT 1m", "YT 2h 10m") stays visible (10-20s range). */
-    const val USAGE_CHIP_DISPLAY_MS = 12_000L
+    /** How long the usage chip (e.g. "YT 1m", "FB again") stays visible (4-5s range). */
+    const val USAGE_CHIP_DISPLAY_MS = 4_500L
 
     /** Quick app-switch debounce: re-entering the same social app within this window won't spam the chip. */
     const val USAGE_CHIP_REENTRY_DEBOUNCE_MS = 12_000L
@@ -44,16 +44,16 @@ object NotchBehaviorConfig {
     const val WATER_MIN_GAP_FROM_OTHER_MS = 2L * 60_000L
 
     // -------------------------------------------------------------------------
-    // 4. Central Notch Message Queue (Minimum Display Time >= 10s)
+    // 4. Central Notch Message Queue (4-5s temporary display)
     // -------------------------------------------------------------------------
-    /** Absolute minimum visible duration for EVERY notch message & temporary face reaction (10s). */
-    const val MIN_MESSAGE_DISPLAY_MS = 10_000L
+    /** Absolute minimum visible duration for temporary notch messages (4.5s). */
+    const val MIN_MESSAGE_DISPLAY_MS = 4_500L
 
-    /** Default comfortable reading hold for standard short messages (10-12s typical). */
-    const val DEFAULT_MESSAGE_DISPLAY_MS = 11_000L
+    /** Default display hold for temporary social & motivation messages (4.5s). */
+    const val DEFAULT_MESSAGE_DISPLAY_MS = 4_500L
 
-    /** Cap for word-count-extended reading duration and 10-20s usage chips. */
-    const val MAX_MESSAGE_DISPLAY_MS = 20_000L
+    /** Cap for temporary message display (5s). */
+    const val MAX_MESSAGE_DISPLAY_MS = 5_000L
 
     /** Longer texts add ~1s per ~3 words (never below MIN_MESSAGE_DISPLAY_MS). */
     const val WORDS_PER_SECOND_READING = 3.0

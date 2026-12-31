@@ -203,6 +203,19 @@ export const appBlocker = {
     }
   },
 
+  async requestMicrophonePermission(): Promise<{ granted: boolean; permanentlyDenied: boolean }> {
+    if (!isAppBlockerSupported()) return { granted: false, permanentlyDenied: false };
+    try {
+      const res = await FocentiaNative.requestMicrophonePermission();
+      return {
+        granted: Boolean(res?.granted),
+        permanentlyDenied: Boolean(res?.permanentlyDenied),
+      };
+    } catch {
+      return { granted: false, permanentlyDenied: false };
+    }
+  },
+
   async getInstalledApps(options?: {
     forceRefresh?: boolean;
     includeIcons?: boolean;

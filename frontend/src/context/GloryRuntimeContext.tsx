@@ -35,6 +35,7 @@ export interface SubmitGloryMessageParams {
   mode?: GloryMode;
   notchMode?: boolean;
   voiceChatMode?: boolean;
+  assistantName?: "Glory" | "Figi";
   sessionId?: string;
   clientMessageId?: string;
   source?: "app" | "notch" | "voice" | "pencil" | "enter";
@@ -496,6 +497,7 @@ export function GloryRuntimeProvider({ children }: { children: React.ReactNode }
           clientMessageId,
           ...(params.notchMode ? { notchMode: true } : {}),
           ...(params.voiceChatMode ? { voiceChatMode: true } : {}),
+          ...(params.assistantName ? { assistantName: params.assistantName } : {}),
           ...(params.sessionId ? { sessionId: params.sessionId } : {}),
           ...(params.signal ? { signal: params.signal } : {}),
           ...(params.deferCommit ? { deferCommit: true } : {}),
