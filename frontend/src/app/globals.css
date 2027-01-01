@@ -4809,6 +4809,12 @@ html.capacitor-native body {
     transform: translate3d(0, 22px, 0) !important;
     transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* Keep focused inputs ~12-16px clear above the keyboard when scrolled into view */
+  html.capacitor-native input,
+  html.capacitor-native textarea,
+  html.capacitor-native [contenteditable="true"] {
+    scroll-margin-bottom: 16px;
+  }
 }
 
 html.capacitor-native ::-webkit-scrollbar {

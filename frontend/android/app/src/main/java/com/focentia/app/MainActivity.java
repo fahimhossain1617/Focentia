@@ -86,9 +86,11 @@ public class MainActivity extends BridgeActivity {
         if (getWindow() != null) {
             getWindow().setBackgroundDrawable(new ColorDrawable(bgColor));
             getWindow().setNavigationBarColor(bgColor);
-            // Single keyboard resizer: WindowInsetsCompat.Type.ime() + WindowInsetsAnimationCompat
-            // below resize the WebView cleanly in one motion across Android 10–16.
-            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+            // Single source of truth for IME insets: let Capacitor 8 SystemBars on decorView
+            // receive real WindowInsetsCompat.Type.ime() under ADJUST_RESIZE.
+            // Setting ADJUST_NOTHING caused SystemBars.withoutOverlayingKeyboard() to zero out
+            // IME insets before they reached the WebView.
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
 
         // Reconcile pending OTA / native upgrade state BEFORE Capacitor Bridge reads serverBasePath
@@ -234,12 +236,10 @@ public class MainActivity extends BridgeActivity {
                 }
             });
 
-            final boolean[] imeAnimating = new boolean[] { false };
             ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
                 Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
-                Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
                 int topPx = bars.top;
                 if (topPx <= 0) {
                     Insets ignoring = insets.getInsetsIgnoringVisibility(
@@ -261,54 +261,10 @@ public class MainActivity extends BridgeActivity {
                 lastSafeBottomDp = bottomDp;
                 pushSafeInsetsToWebView(webView);
 
-                // Apply IME bottom margin when not mid-animation (animation callback drives frame-by-frame)
-                if (!imeAnimating[0] && v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-                    int targetBottom = Math.max(0, ime.bottom);
-                    if (mlp.bottomMargin != targetBottom) {
-                        mlp.bottomMargin = targetBottom;
-                        v.setLayoutParams(mlp);
-                    }
-                }
+                // Do NOT modify webView bottomMargin here: Capacitor 8 SystemBars on decorView
+                // already applies IME bottom padding under ADJUST_RESIZE. Applying both creates a double gap.
                 return insets;
             });
-
-            ViewCompat.setWindowInsetsAnimationCallback(
-                webView,
-                new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
-                    @Override
-                    public void onPrepare(WindowInsetsAnimationCompat animation) {
-                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
-                            imeAnimating[0] = true;
-                        }
-                    }
-
-                    @Override
-                    public WindowInsetsCompat onProgress(
-                        WindowInsetsCompat insets,
-                        java.util.List<WindowInsetsAnimationCompat> runningAnimations
-                    ) {
-                        Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-                        if (webView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) webView.getLayoutParams();
-                            int targetBottom = Math.max(0, ime.bottom);
-                            if (mlp.bottomMargin != targetBottom) {
-                                mlp.bottomMargin = targetBottom;
-                                webView.setLayoutParams(mlp);
-                            }
-                        }
-                        return insets;
-                    }
-
-                    @Override
-                    public void onEnd(WindowInsetsAnimationCompat animation) {
-                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
-                            imeAnimating[0] = false;
-                            ViewCompat.requestApplyInsets(webView);
-                        }
-                    }
-                }
-            );
             ViewCompat.requestApplyInsets(webView);
         }
     }

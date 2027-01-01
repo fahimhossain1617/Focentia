@@ -113,6 +113,21 @@ export default function CapacitorBridge() {
       }
 
       try {
+        const scrollFocusedIntoView = (el?: HTMLElement | null) => {
+          const target = el || (document.activeElement as HTMLElement | null);
+          if (
+            target &&
+            (target.tagName === "INPUT" ||
+              target.tagName === "TEXTAREA" ||
+              target.isContentEditable)
+          ) {
+            setTimeout(() => {
+              try {
+                target.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              } catch {}
+            }, 80);
+          }
+        };
         const onKbShow = (info?: { keyboardHeight?: number }) => {
           const kbHeight = Math.max(0, Math.round(info?.keyboardHeight || 0));
           document.documentElement.style.setProperty("--ff-kb-height", `${kbHeight}px`);
@@ -120,19 +135,7 @@ export default function CapacitorBridge() {
           window.dispatchEvent(
             new CustomEvent("focentia:keyboard", { detail: { open: true, height: kbHeight } })
           );
-          const active = document.activeElement as HTMLElement | null;
-          if (
-            active &&
-            (active.tagName === "INPUT" ||
-              active.tagName === "TEXTAREA" ||
-              active.isContentEditable)
-          ) {
-            setTimeout(() => {
-              try {
-                active.scrollIntoView({ block: "nearest", behavior: "smooth" });
-              } catch {}
-            }, 60);
-          }
+          scrollFocusedIntoView();
         };
         const onKbHide = () => {
           document.documentElement.style.setProperty("--ff-kb-height", "0px");
@@ -141,17 +144,29 @@ export default function CapacitorBridge() {
             new CustomEvent("focentia:keyboard", { detail: { open: false, height: 0 } })
           );
         };
+        const onFocusIn = (e: FocusEvent) => {
+          if (document.documentElement.classList.contains("cap-keyboard-open")) {
+            scrollFocusedIntoView(e.target as HTMLElement | null);
+          }
+        };
+        document.addEventListener("focusin", onFocusIn, true);
         const kbWillShowHandle = await Keyboard.addListener("keyboardWillShow", onKbShow);
         const kbShowHandle = await Keyboard.addListener("keyboardDidShow", onKbShow);
         const kbWillHideHandle = await Keyboard.addListener("keyboardWillHide", onKbHide);
         const kbHideHandle = await Keyboard.addListener("keyboardDidHide", onKbHide);
         if (isDisposed) {
+          document.removeEventListener("focusin", onFocusIn, true);
           void kbWillShowHandle.remove();
           void kbShowHandle.remove();
           void kbWillHideHandle.remove();
           void kbHideHandle.remove();
         } else {
           listeners.push(kbWillShowHandle, kbShowHandle, kbWillHideHandle, kbHideHandle);
+          listeners.push({
+            remove: async () => {
+              document.removeEventListener("focusin", onFocusIn, true);
+            },
+          });
         }
       } catch {
         // Ignore keyboard listener errors
@@ -238,26 +253,26 @@ export default function CapacitorBridge() {
     };
   }, []);
 
-  // Keep Android windowSoftInputMode set to adjustNothing so MainActivity's
-  // WindowInsetsCompat.Type.ime() + WindowInsetsAnimationCompat is the sole resizer
-  // across Android 10-16 (zero double-resize, zero white flash behind IME).
+  // Single IME resizer: keep Android windowSoftInputMode set to adjustResize so
+  // Capacitor 8 SystemBars on decorView receives real WindowInsetsCompat.Type.ime()
+  // and shrinks the WebView cleanly in one place (never adjustNothing, never double padding).
   useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     if (Capacitor.getPlatform() !== "android") return;
 
-    const enforceSingleImeResizer = () => {
+    const enforceAdjustResize = () => {
       void import("@/plugins/focentia-native")
-        .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: "adjustNothing" }))
+        .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: "adjustResize" }))
         .catch(() => {});
     };
 
-    enforceSingleImeResizer();
+    enforceAdjustResize();
 
     let disposed = false;
     let resumeHandle: PluginListenerHandle | null = null;
     void App.addListener("appStateChange", ({ isActive }) => {
       if (isActive && !disposed) {
-        enforceSingleImeResizer();
+        enforceAdjustResize();
       }
     })
       .then((handle) => {

@@ -303,9 +303,23 @@ export default function OnboardingFlow({
 
       // Check 30-day window first (fast path before asking Keystore)
       if (!accountManager.isWithinSavedWindow(account)) {
-        void accountManager.deleteSecureCredential(account.id);
+        void (async () => {
+          try {
+            const oldCred = await accountManager.getSecureCredential(account.id);
+            if (oldCred.found && oldCred.refreshToken) {
+              const { authService } = await import('@/services/authService');
+              await authService.revokeSavedTokenOnServer(oldCred.refreshToken);
+            }
+          } catch {}
+          await accountManager.deleteSecureCredential(account.id);
+        })();
         setSavedPasswordPlaceholder(false);
         setLoginPassword('');
+        setLoginError(null);
+        if (account.authMethod === 'google') {
+          void loginWithGoogle();
+          return;
+        }
         setTimeout(() => {
           loginPasswordInputRef.current?.focus();
         }, 120);
@@ -314,17 +328,14 @@ export default function OnboardingFlow({
 
       // Check if an encrypted Android Keystore credential exists for this account
       const cred = await accountManager.getSecureCredential(account.id);
-      if (cred.expired) {
+      if (cred.expired || !cred.found || !cred.refreshToken) {
         setSavedPasswordPlaceholder(false);
         setLoginPassword('');
-        setTimeout(() => {
-          loginPasswordInputRef.current?.focus();
-        }, 120);
-        return;
-      }
-      if (!cred.found || !cred.refreshToken) {
-        setSavedPasswordPlaceholder(false);
-        setLoginPassword('');
+        setLoginError(null);
+        if (account.authMethod === 'google') {
+          void loginWithGoogle();
+          return;
+        }
         setTimeout(() => {
           loginPasswordInputRef.current?.focus();
         }, 120);
@@ -353,7 +364,8 @@ export default function OnboardingFlow({
           setWelcomeUserName(res.user.displayName || res.user.fullName || resolvedName);
           setLoginSuccess(true);
           setWelcomeAuthState('success');
-        } else {
+        } else if (res.networkError) {
+          // Network failure: keep token intact and show a simple retry message
           setAuthTransitionPending(false);
           setLoginSuccess(false);
           setWelcomeAuthState('error');
@@ -361,12 +373,24 @@ export default function OnboardingFlow({
           setSavedPasswordPlaceholder(false);
           setLoginPassword('');
           setLoginError(
-            res.error ||
-              (isBn
-                ? 'সেশন শেষ হয়ে গেছে। অনুগ্রহ করে পাসওয়ার্ড দিন।'
-                : 'Session expired. Please enter your password.')
+            isBn
+              ? 'ইন্টারনেট নেই, আবার চেষ্টা করুন।'
+              : 'No internet, try again.'
           );
-          setLoginShakeSeq((s) => s + 1);
+        } else {
+          // Expired / revoked / password changed: show normal password screen with NO error message
+          // (for Google accounts, start Google sign-in instead of asking for a password).
+          setAuthTransitionPending(false);
+          setLoginSuccess(false);
+          setWelcomeAuthState('pending');
+          setWelcomePhase(null);
+          setSavedPasswordPlaceholder(false);
+          setLoginPassword('');
+          setLoginError(null);
+          if (account.authMethod === 'google') {
+            void loginWithGoogle();
+            return;
+          }
           setTimeout(() => {
             loginPasswordInputRef.current?.focus();
           }, 120);
@@ -374,16 +398,15 @@ export default function OnboardingFlow({
       } catch {
         setAuthTransitionPending(false);
         setLoginSuccess(false);
-        setWelcomeAuthState('error');
+        setWelcomeAuthState('pending');
         setWelcomePhase(null);
         setSavedPasswordPlaceholder(false);
         setLoginPassword('');
-        setLoginError(
-          isBn
-            ? 'সেশন শেষ হয়ে গেছে। অনুগ্রহ করে পাসওয়ার্ড দিন।'
-            : 'Session expired. Please enter your password.'
-        );
-        setLoginShakeSeq((s) => s + 1);
+        setLoginError(null);
+        if (account.authMethod === 'google') {
+          void loginWithGoogle();
+          return;
+        }
         setTimeout(() => {
           loginPasswordInputRef.current?.focus();
         }, 120);
@@ -394,6 +417,7 @@ export default function OnboardingFlow({
     [
       closeSavedSheet,
       loginSubmitting,
+      loginWithGoogle,
       loginWithSavedAccount,
       setAuthTransitionPending,
       state?.lang,

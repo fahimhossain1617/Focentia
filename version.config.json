@@ -1,14 +1,14 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.60",
-  "versionCode": 10160,
-  "minNativeVersion": "1.1.60",
+  "versionName": "1.1.61",
+  "versionCode": 10161,
+  "minNativeVersion": "1.1.61",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Minimal matrix update progress popup",
-    "Real background download progress tracking",
-    "Automatic theme & responsive title fit"
+    "Fix saved-account 30-day login without server token revocation on logout",
+    "Fix keyboard covering input fields across Login, Figi/Glory AI, and sheets",
+    "Clean silent fallback to password screen after 30 days or revocation"
   ]
 }

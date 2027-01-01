@@ -87,7 +87,7 @@ interface AuthContextType {
 
   // Actions
   loginWithCredentials: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; user?: User; error?: string; isUnconfirmed?: boolean }>;
-  loginWithSavedAccount: (accountId: string) => Promise<{ success: boolean; user?: User; expired?: boolean; revoked?: boolean; error?: string }>;
+  loginWithSavedAccount: (accountId: string) => Promise<{ success: boolean; user?: User; expired?: boolean; revoked?: boolean; networkError?: boolean; error?: string }>;
   loginWithGoogle: (options?: { onError?: (message: string) => void }) => Promise<{
     success: boolean;
     redirecting?: boolean;
@@ -138,6 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [guestTransitionWarningOpen, setGuestTransitionWarningOpen] = useState(false);
 
   const pendingAuthActionRef = useRef<(() => void) | null>(null);
+  const savedLoginInFlightRef = useRef<string | null>(null);
 
   // Load remembered accounts and guest mode status on client mount
   useEffect(() => {
@@ -313,6 +314,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (event === "TOKEN_REFRESHED" && session?.user?.id && session.refresh_token) {
+        let userE2eeKey: string | undefined;
+        try {
+          userE2eeKey =
+            (typeof window !== "undefined"
+              ? window.localStorage.getItem(`focentia_recovery_key_${session.user.id}`) ||
+                window.localStorage.getItem(`focusforge_recovery_key_${session.user.id}`) ||
+                undefined
+              : undefined) || undefined;
+        } catch {}
+        void accountManager.saveSecureCredential(
+          session.user.id,
+          session.refresh_token,
+          userE2eeKey
+        );
+        const existing = accountManager
+          .getRememberedAccounts()
+          .find((a) => a.id === session.user.id);
+        if (existing) {
+          accountManager.saveRememberedAccount({
+            ...existing,
+            lastUsedAt: new Date().toISOString(),
+          });
+          setRememberedAccounts(accountManager.getRememberedAccounts());
+        }
+        return;
+      }
+
       if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
         const isRecoveryFlow = typeof window !== "undefined" && (
           window.location.pathname.startsWith("/reset-password") ||
@@ -325,6 +354,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (session?.user) {
+          // Always keep Android Keystore holding the newest refresh token for this account.
+          if (session.refresh_token) {
+            let userE2eeKey: string | undefined;
+            try {
+              userE2eeKey =
+                (typeof window !== "undefined"
+                  ? window.localStorage.getItem(`focentia_recovery_key_${session.user.id}`) ||
+                    window.localStorage.getItem(`focusforge_recovery_key_${session.user.id}`) ||
+                    undefined
+                  : undefined) || undefined;
+            } catch {}
+            void accountManager.saveSecureCredential(
+              session.user.id,
+              session.refresh_token,
+              userE2eeKey
+            );
+          }
+
           // If INITIAL_SESSION fires for the same user already processed by initAuth, skip re-processing
           if (event === "INITIAL_SESSION" && processedUserIdRef.current === session.user.id) {
             return;
@@ -449,6 +496,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removeRememberedAccount = useCallback((accountId: string) => {
+    void (async () => {
+      try {
+        const cred = await accountManager.getSecureCredential(accountId);
+        if (cred.found && cred.refreshToken) {
+          await authService.revokeSavedTokenOnServer(cred.refreshToken);
+        }
+      } catch {}
+    })();
     accountManager.removeRememberedAccount(accountId);
     setRememberedAccounts(accountManager.getRememberedAccounts());
   }, []);
@@ -592,8 +647,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // One-tap login from a saved account within 30 days using Android Keystore AES-256-GCM credential.
   // Never reads tokens/passwords from localStorage and verifies returned user.id === accountId.
+  // Blocks parallel double taps so the same rotating refresh token is never sent twice.
   const loginWithSavedAccount = useCallback(
     async (accountId: string) => {
+      if (!accountId || savedLoginInFlightRef.current === accountId) {
+        return { success: false, error: "" };
+      }
+      savedLoginInFlightRef.current = accountId;
       setLifecycle("AUTHENTICATING");
       try {
         const cred = await accountManager.getSecureCredential(accountId);
@@ -602,7 +662,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return {
             success: false,
             expired: true,
-            error: "Session expired. Please enter your password.",
           };
         }
         if (!cred.found || !cred.refreshToken) {
@@ -610,22 +669,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return {
             success: false,
             revoked: true,
-            error: "Please enter your password to sign in.",
           };
         }
 
         const res = await authService.restoreSavedSession(cred.refreshToken, accountId);
         if (!res.success || !res.user) {
+          if (res.networkError) {
+            // Keep the saved credential intact on network/offline failures
+            setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
+            return {
+              success: false,
+              networkError: true,
+              error: res.error || "No internet, try again.",
+            };
+          }
           await accountManager.deleteSecureCredential(accountId);
           setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
           return {
             success: false,
             revoked: Boolean(res.revoked),
-            error: res.error || "Session expired. Please enter your password.",
           };
         }
 
-        // Persist the rotated refresh token back into Android Keystore
+        // Persist the rotated refresh token back into Android Keystore immediately
         if (res.refreshToken) {
           await accountManager.saveSecureCredential(res.user.id, res.refreshToken, cred.e2eeKey);
         }
@@ -637,12 +703,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         onAuthSuccess(res.user, false);
         return { success: true, user: res.user };
-      } catch (err: any) {
+      } catch {
         setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
         return {
           success: false,
-          error: err?.message || "Could not restore session. Please enter your password.",
+          revoked: true,
         };
+      } finally {
+        if (savedLoginInFlightRef.current === accountId) {
+          savedLoginInFlightRef.current = null;
+        }
       }
     },
     [onAuthSuccess]
@@ -770,14 +840,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Safe Logout Transaction — never clears onboarding flag or theme, never falls back to guest mode.
-  // Saves encrypted refresh token + per-user E2EE recovery key inside Android Keystore for 30-day one-tap login,
-  // then signs out with scope: 'local' so the saved token remains valid until revoked, changed, or 30d expires.
+  // Stops auto-refresh, saves latest refresh token + per-user E2EE recovery key inside Android Keystore
+  // for 30-day one-tap login, then forgets the active session LOCALLY without calling server signOut/revoke.
   const confirmLogout = useCallback(async () => {
     setLifecycle("SIGNING_OUT");
     setLogoutConfirmOpen(false);
     onboardingStorage.setGuestSessionActive(false);
 
     try {
+      try {
+        supabase.auth.stopAutoRefresh();
+      } catch {}
       const { data: sessionData } = await supabase.auth.getSession();
       const activeSession = sessionData?.session;
       const activeUserId = activeSession?.user?.id || user?.id;
@@ -799,7 +872,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         accountManager.markAccountLoggedOut(activeUserId);
       }
       await cleanupClientUserSession(true);
-      await authService.clearSession("local");
+      await authService.clearLocalSessionOnly();
     } catch (err) {
       console.warn("[AuthContext] Logout clear session warning:", err);
     }
@@ -825,6 +898,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccountSwitcherOpen(false);
 
       try {
+        try {
+          supabase.auth.stopAutoRefresh();
+        } catch {}
         const { data: sessionData } = await supabase.auth.getSession();
         const activeSession = sessionData?.session;
         const activeUserId = activeSession?.user?.id || user?.id;
@@ -846,7 +922,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           accountManager.markAccountLoggedOut(activeUserId);
         }
         await cleanupClientUserSession(false);
-        await authService.clearSession("local");
+        await authService.clearLocalSessionOnly();
       } catch (err) {
         console.warn("[AuthContext] Switch account sign out warning:", err);
       }

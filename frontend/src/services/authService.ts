@@ -1,4 +1,5 @@
-import { supabase } from "../lib/supabaseClient";
+import { createClient } from "@supabase/supabase-js";
+import { supabase, supabaseUrl, supabaseAnonKey } from "../lib/supabaseClient";
 import { isNativePlatform, resolveApiUrl } from "../lib/backendUrl";
 import { User, AuthSession } from "../types";
 
@@ -73,6 +74,71 @@ export const authService = {
     }
   },
 
+  /**
+   * Clears the active session locally on this device WITHOUT calling the Supabase
+   * /logout endpoint (so the saved refresh token remains valid for 30-day one-tap login).
+   * Stops auto-refresh, removes stored auth keys, and notifies local SIGNED_OUT listeners.
+   */
+  async clearLocalSessionOnly(): Promise<void> {
+    try {
+      supabase.auth.stopAutoRefresh();
+    } catch {}
+    try {
+      const clientAny = supabase.auth as unknown as {
+        _removeSession?: () => Promise<void>;
+        storageKey?: string;
+      };
+      if (typeof clientAny._removeSession === "function") {
+        await clientAny._removeSession();
+        return;
+      }
+      if (typeof window !== "undefined") {
+        const key = clientAny.storageKey;
+        if (key) {
+          window.localStorage.removeItem(key);
+          window.localStorage.removeItem(`${key}-user`);
+          window.localStorage.removeItem(`${key}-code-verifier`);
+        }
+      }
+    } catch {
+      if (typeof window !== "undefined") {
+        try {
+          for (let i = window.localStorage.length - 1; i >= 0; i--) {
+            const k = window.localStorage.key(i);
+            if (k && /^sb-.*-auth-token/.test(k)) {
+              window.localStorage.removeItem(k);
+            }
+          }
+        } catch {}
+      }
+    }
+  },
+
+  /**
+   * Best-effort revocation of a specific saved account's session on the server
+   * when the user explicitly taps the trash icon to remove that saved account.
+   * Uses an isolated non-persisting client so the currently active user is never disturbed.
+   */
+  async revokeSavedTokenOnServer(refreshToken: string): Promise<void> {
+    if (!refreshToken) return;
+    try {
+      const tempClient = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+          storageKey: `focentia_revoke_tmp_${Date.now()}`,
+        },
+      });
+      const { data, error } = await tempClient.auth.refreshSession({ refresh_token: refreshToken });
+      if (!error && data?.session) {
+        await tempClient.auth.signOut({ scope: "local" }).catch(() => {});
+      }
+    } catch {
+      // Best-effort network revoke; local Keystore copy is already deleted.
+    }
+  },
+
   async restoreSavedSession(
     refreshToken: string,
     expectedUserId: string
@@ -81,38 +147,77 @@ export const authService = {
     user?: User;
     refreshToken?: string;
     revoked?: boolean;
+    networkError?: boolean;
     error?: string;
   }> {
     if (!refreshToken || !expectedUserId) {
-      return { success: false, revoked: true, error: "Session expired. Please enter your password." };
+      return { success: false, revoked: true };
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      return { success: false, networkError: true, error: "No internet, try again." };
     }
     try {
       const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
       if (error || !data?.session?.user) {
+        const msg = String(error?.message || "").toLowerCase();
+        const status = (error as { status?: number } | null)?.status;
+        const isNetwork =
+          !error
+            ? false
+            : status === 0 ||
+              (typeof status === "number" && status >= 500) ||
+              msg.includes("failed to fetch") ||
+              msg.includes("network") ||
+              msg.includes("timeout") ||
+              msg.includes("abort") ||
+              msg.includes("offline") ||
+              msg.includes("fetch error");
+        if (isNetwork) {
+          return {
+            success: false,
+            networkError: true,
+            error: "No internet, try again.",
+          };
+        }
         return {
           success: false,
           revoked: true,
-          error: "Session expired. Please enter your password.",
         };
       }
       // Strict data isolation: never allow a token to restore a different account
       if (data.session.user.id !== expectedUserId) {
-        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        await this.clearLocalSessionOnly();
         return {
           success: false,
           revoked: true,
-          error: "Session mismatch. Please enter your password.",
         };
       }
+      try {
+        supabase.auth.startAutoRefresh();
+      } catch {}
       return {
         success: true,
         user: mapSupabaseUserToUser(data.session.user),
         refreshToken: data.session.refresh_token,
       };
     } catch (err: any) {
+      const msg = String(err?.message || "").toLowerCase();
+      const isNetwork =
+        msg.includes("failed to fetch") ||
+        msg.includes("network") ||
+        msg.includes("timeout") ||
+        msg.includes("abort") ||
+        msg.includes("offline");
+      if (isNetwork) {
+        return {
+          success: false,
+          networkError: true,
+          error: "No internet, try again.",
+        };
+      }
       return {
         success: false,
-        error: err?.message || "Could not restore session. Please enter your password.",
+        revoked: true,
       };
     }
   },
@@ -144,6 +249,9 @@ export const authService = {
     }
 
     if (res.data.user) {
+      try {
+        supabase.auth.startAutoRefresh();
+      } catch {}
       return { success: true, user: mapSupabaseUserToUser(res.data.user, 'email') };
     }
 
