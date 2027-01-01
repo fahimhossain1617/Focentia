@@ -1,46 +1,61 @@
 "use client";
 
 import React from "react";
-import { ArrowDownToLine } from "lucide-react";
 import { useUpdate } from "../../hooks/useUpdate";
-import { useTranslation } from "../../hooks/useTranslation";
+import { useResolvedUpdateDarkTheme } from "./UpdatePopup";
+import styles from "./update-popup.module.css";
 
 interface UpdateNavButtonProps {
-  /** Compact icon-only mode for mobile header, dashboard header, or collapsed sidebar */
+  /** Kept for caller compatibility; always renders the poised 40px circular icon button */
   compact?: boolean;
   className?: string;
 }
 
-export default function UpdateNavButton({
-  compact = true,
-  className = "",
-}: UpdateNavButtonProps) {
-  const { shouldShowNavButton, manifest, openAndStartFromNavbar } = useUpdate();
-  const { lang } = useTranslation();
-  const isBn = lang === "bn";
+export default function UpdateNavButton({ className = "" }: UpdateNavButtonProps) {
+  const { shouldShowNavButton, manifest, reopenFromNavbar } = useUpdate();
+  const isDark = useResolvedUpdateDarkTheme();
 
   if (!shouldShowNavButton || !manifest) {
     return null;
   }
 
   return (
-    <button
-      type="button"
-      onClick={openAndStartFromNavbar}
-      aria-label={isBn ? "আপডেট উপলব্ধ" : "Update available"}
-      title={isBn ? `আপডেট উপলব্ধ (v${manifest.version})` : `Update available (v${manifest.version})`}
-      className={`relative inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl cursor-pointer bg-transparent border-none shadow-none outline-none transition-colors text-[var(--secondary-ink)] hover:bg-[var(--surface-muted)] ${
-        compact ? "px-2" : "px-3 gap-2"
-      } ${className}`}
+    <span
+      className={styles.themeScope}
+      data-update-theme={isDark ? "dark" : "light"}
+      style={{ display: "inline-flex" }}
     >
-      <ArrowDownToLine className="w-[19px] h-[19px] shrink-0" strokeWidth={2.1} />
-      {!compact && (
-        <span className="text-xs font-semibold whitespace-nowrap">{isBn ? "আপডেট" : "Update"}</span>
-      )}
-      <span
-        aria-hidden="true"
-        className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[var(--secondary)] ring-1.5 ring-[var(--background)]"
-      />
-    </button>
+      <button
+        type="button"
+        onClick={reopenFromNavbar}
+        aria-label="Update available"
+        title={`Update available (v${manifest.version})`}
+        className={`${styles.dashUpdateIconBtn} ${className}`}
+      >
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 5.2v9.6"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M8.2 11.2L12 15l3.8-3.8"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M6.8 18.2h10.4"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            opacity="0.78"
+          />
+        </svg>
+        <span className={styles.updateDotBadge} aria-hidden="true" />
+      </button>
+    </span>
   );
 }

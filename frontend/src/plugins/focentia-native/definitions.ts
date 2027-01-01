@@ -53,7 +53,7 @@ export interface FetchOtaManifestResult {
 }
 
 export interface OtaProgressEvent {
-  phase: "downloading" | "verifying" | "installing" | "ready";
+  phase: "downloading" | "verifying" | "installing" | "finalizing" | "ready";
   percent: number;
   receivedBytes: number;
   totalBytes: number;

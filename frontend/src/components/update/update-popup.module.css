@@ -1,307 +1,401 @@
 /* ========================================================================== */
-/* In-App OTA Update Popup Styles (Zero blur, zero dark overlay, zero glow)   */
+/* Focentia — Minimal Matrix Update Popup (100% Reference Parity)             */
+/* Light Mode Default + Dark Mode Support                                     */
 /* ========================================================================== */
 
-.root {
-  --ota-surface: var(--surface);
-  --ota-border: var(--border);
-  --ota-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
-  --ota-text: var(--text);
-  --ota-text-muted: var(--text-muted);
-  --ota-accent: var(--primary);
-  --ota-accent-hover: var(--primary-hover);
-  --ota-accent-fg: var(--on-primary);
-  --ota-track: var(--secondary-soft);
-  --ota-pill-bg: var(--primary-soft);
-  --ota-pill-text: var(--secondary-ink);
-  --ota-danger: var(--danger);
-  --ota-success: var(--success);
+.themeScope {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── Light Theme (Default — Focentia Eye-Soothing Silk) ──────── */
+  --bg-stage: #F3F6FB;
+  --dash-card: #FFFFFF;
+  --scrim-bg: rgba(17, 24, 39, 0.24);
+
+  --card-bg: #FFFFFF;
+  --card-border: #DCE5F0;
+  --card-top-rim: rgba(255, 255, 255, 1);
+  --card-shadow:
+    0 26px 56px -18px rgba(34, 58, 94, 0.18),
+    0 8px 20px -8px rgba(34, 58, 94, 0.08);
+
+  --eyebrow-color: #4A6C9B;
+  --title-color: #111827;
+  --sub-color: #52627A;
+  --meta-label: #52627A;
+  --meta-pct: #223A5E;
+  --divider-line: #E6EEF8;
+  --highlight-text: #1E3252;
+  --highlight-dot: #4A6C9B;
+
+  --btn-bg: #223A5E;
+  --btn-hover: #2C4A76;
+  --btn-text: #FFFFFF;
+  --btn-shadow:
+    0 6px 16px -6px rgba(34, 58, 94, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  --btn-busy-bg: #EFF4FB;
+  --btn-busy-text: #455D82;
+  --btn-busy-border: #D6E3F3;
+  --later-hover-bg: #EBF1FA;
+  --later-active-bg: #DCE6F5;
+
+  --card-glint: linear-gradient(
+    112deg,
+    transparent 22%,
+    rgba(74, 115, 197, 0.06) 46%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(74, 115, 197, 0.05) 56%,
+    transparent 78%
+  );
+
+  --error-bg: rgba(220, 38, 38, 0.06);
+  --error-border: rgba(220, 38, 38, 0.22);
+  --error-text: #B91C1C;
 }
 
-:global(html.light) .root,
-:global(:root[data-theme="light"]) .root {
-  --ota-surface: var(--surface);
-  --ota-border: var(--border);
-  --ota-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
-  --ota-text: var(--text);
-  --ota-text-muted: var(--text-muted);
-  --ota-accent: var(--primary);
-  --ota-accent-hover: var(--primary-hover);
-  --ota-accent-fg: var(--on-primary);
-  --ota-track: var(--secondary-soft);
-  --ota-pill-bg: var(--primary-soft);
-  --ota-pill-text: var(--secondary-ink);
-  --ota-danger: var(--danger);
-  --ota-success: var(--success);
+/* ── Dark Theme (Focentia Eye-Soothing Midnight) ───── */
+.themeScope[data-update-theme="dark"] {
+  --bg-stage: #0A0F1C;
+  --dash-card: #101726;
+  --scrim-bg: rgba(6, 10, 19, 0.68);
+
+  --card-bg: #121927;
+  --card-border: rgba(164, 186, 224, 0.13);
+  --card-top-rim: rgba(255, 255, 255, 0.08);
+  --card-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.65),
+    0 8px 22px -8px rgba(0, 0, 0, 0.42);
+
+  --eyebrow-color: #7FA3DB;
+  --title-color: #F1F5FA;
+  --sub-color: #8B9AB3;
+  --meta-label: #9EACC4;
+  --meta-pct: #DCE7F9;
+  --divider-line: rgba(164, 186, 224, 0.10);
+  --highlight-text: #D7E3F7;
+  --highlight-dot: #7FA3DB;
+
+  --btn-bg: #4A73C5;
+  --btn-hover: #567FD0;
+  --btn-text: #FFFFFF;
+  --btn-shadow:
+    0 6px 18px -6px rgba(10, 18, 34, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+
+  --btn-busy-bg: #1A2336;
+  --btn-busy-text: #9EB1D0;
+  --btn-busy-border: rgba(164, 186, 224, 0.14);
+  --later-hover-bg: rgba(164, 186, 224, 0.10);
+  --later-active-bg: rgba(164, 186, 224, 0.18);
+
+  --card-glint: linear-gradient(
+    112deg,
+    transparent 22%,
+    rgba(186, 214, 255, 0.08) 46%,
+    rgba(255, 255, 255, 0.16) 50%,
+    rgba(186, 214, 255, 0.06) 56%,
+    transparent 78%
+  );
+
+  --error-bg: rgba(248, 113, 113, 0.09);
+  --error-border: rgba(248, 113, 113, 0.24);
+  --error-text: #FCA5A5;
 }
 
-/* Transparent click-catcher layer: NO blur, NO black/dark dimming */
-.backdrop {
+/* Monochrome Ice-Blue Micro-Confetti Canvas */
+.confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── Scrim + Sculptural Minimal Popup Overlay ──────── */
+.modalOverlay {
   position: fixed;
   inset: 0;
   z-index: 9998;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  padding: 20px 18px;
+  background: var(--scrim-bg);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 1;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    opacity 0.55s var(--ease-smooth),
+    background 0.4s ease,
+    backdrop-filter 0.55s var(--ease-smooth);
 }
 
-.card {
-  position: relative;
-  width: 90vw;
-  max-width: 400px;
-  background-color: var(--ota-surface);
-  color: var(--ota-text);
-  border: 1px solid var(--ota-border);
-  border-radius: 24px;
-  padding: 26px 24px 22px;
-  box-shadow: var(--ota-shadow);
-  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
-  animation: otaCardEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (min-width: 768px) {
-  .card {
-    width: 100%;
-    max-width: 420px;
-    padding: 28px 28px 24px;
-  }
-}
-
-@keyframes otaCardEnter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-.header {
-  text-align: center;
-}
-
-.versionBadge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border-radius: 9999px;
-  background: var(--ota-pill-bg);
-  color: var(--ota-pill-text);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  margin-bottom: 12px;
-}
-
-.title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
-  color: var(--ota-text);
-}
-
-.subtitle {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--ota-text-muted);
-}
-
-.notesList {
-  margin: 14px 0 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--ota-border);
-  list-style: none;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.notesItem {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ota-text-muted);
-}
-
-.notesDot {
-  width: 5px;
-  height: 5px;
-  border-radius: 9999px;
-  background: var(--ota-accent);
-  margin-top: 7px;
-  flex-shrink: 0;
-}
-
-/* ==================== Orb + Full-Height Pill Progress Rail ==================== */
-
-.progressSection {
-  margin-top: 20px;
-}
-
-.rail {
-  position: relative;
-  width: 100%;
-  height: 34px;
-  display: flex;
-  align-items: center;
-}
-
-.track {
-  position: relative;
-  width: 100%;
-  height: 34px;
-  border-radius: 9999px;
-  background: var(--ota-track);
-  border: 1px solid var(--ota-border);
-  overflow: hidden;
-}
-
-.fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  border-radius: 9999px;
-  background: var(--ota-accent);
-  will-change: width;
-  transition: width 120ms linear, opacity 120ms ease;
-}
-
-.orbAnchor {
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 30px;
-  height: 30px;
-  will-change: transform;
-  transition: transform 120ms linear;
+.modalOverlay.dismissed {
+  opacity: 0;
   pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
-  z-index: 2;
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
 }
 
-.orbMotion {
+.popupShell {
   position: relative;
-  width: 30px;
-  height: 30px;
-  border-radius: 9999px;
+  width: 100%;
+  max-width: 372px;
+  border-radius: 28px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow), inset 0 1px 0 var(--card-top-rim);
+  padding: 34px 28px 28px;
   overflow: hidden;
+  transform: translateY(0) scale(1);
+  transition:
+    transform 0.55s var(--ease-smooth),
+    opacity 0.45s ease,
+    background 0.4s var(--ease-smooth),
+    border-color 0.4s var(--ease-smooth),
+    box-shadow 0.4s var(--ease-smooth);
 }
 
-.orbMoving {
-  animation: orbBobRoll 0.85s ease-in-out infinite;
+.modalOverlay.dismissed .popupShell {
+  transform: translateY(14px) scale(0.96);
+  opacity: 0;
 }
 
-.orbCompleted {
-  animation: orbHappyPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
-}
-
-@keyframes orbBobRoll {
-  0%, 100% {
-    transform: rotate(-4deg);
-  }
-  50% {
-    transform: rotate(4deg);
-  }
-}
-
-@keyframes orbHappyPop {
-  0% {
-    transform: scale(0.9);
-  }
-  55% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.orbImg {
+/* One-time silk mirror-glint sweep across the card on completion */
+.cardGlintSweep {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: opacity 200ms ease;
+  background: var(--card-glint);
+  transform: translateX(-120%);
   pointer-events: none;
-  -webkit-user-select: none;
-  user-select: none;
+  z-index: 4;
 }
 
-.orbImgSad {
-  transform: scale(1.44);
+.popupShell.celebrate .cardGlintSweep {
+  animation: cardMirrorGlint 1.15s var(--ease-smooth) forwards;
 }
 
-.orbImgHappy {
-  transform: scale(1.26);
+@keyframes cardMirrorGlint {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
 }
 
-.progressMeta {
-  margin-top: 6px;
+/* Header Copy Block */
+.copyBlock {
+  position: relative;
+  z-index: 2;
+  text-align: left;
+  margin-bottom: 24px;
+}
+
+.eyebrowRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ota-text-muted);
+  margin-bottom: 9px;
 }
 
-.percentText {
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--eyebrow-color);
+  transition: color 0.35s ease;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: clamp(19px, 5.5vw, 22.5px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.028em !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  color: var(--title-color);
+  transition: color 0.35s ease;
+}
+
+@media (max-width: 380px) {
+  .popupShell {
+    padding: 30px 22px 24px;
+  }
+
+  .title {
+    font-size: 19px !important;
+  }
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--sub-color);
+  transition: color 0.35s ease;
+}
+
+/* ── Matrix Block-Assembly Progress Area (Hidden when Idle) ── */
+.progressArea {
+  position: relative;
+  z-index: 2;
+  max-height: 0;
+  opacity: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+  transition:
+    max-height 0.52s var(--ease-smooth),
+    opacity 0.36s ease,
+    margin-bottom 0.52s var(--ease-smooth);
+}
+
+.progressArea.visible {
+  max-height: 116px;
+  opacity: 1;
+  margin-bottom: 22px;
+}
+
+.progressHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.progressStatus {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--meta-label);
+  letter-spacing: -0.01em;
+  transition: color 0.3s ease;
+}
+
+.progressNumber {
+  font-size: 13px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--ota-text);
+  color: var(--meta-pct);
+  letter-spacing: -0.01em;
+  transition: color 0.3s ease;
 }
 
-/* ==================== Status Messages & Actions ==================== */
-
-.statusBanner {
-  margin-top: 14px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--ota-border);
-  font-size: 13px;
-  line-height: 1.45;
-  text-align: center;
+.matrixWrap {
+  position: relative;
+  width: 100%;
+  height: 58px;
 }
 
-.statusError {
-  color: var(--ota-danger);
+.matrixCanvas {
+  display: block;
+  width: 100%;
+  height: 58px;
 }
 
-.statusSuccess {
-  color: var(--ota-success);
+/* ── Upfront "What's New" Highlights (Shown right above Update Now in Idle) ── */
+.highlightsPanel {
+  position: relative;
+  z-index: 2;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  margin-bottom: 0;
+  transition:
+    max-height 0.45s var(--ease-smooth),
+    opacity 0.32s ease,
+    margin-bottom 0.45s var(--ease-smooth);
+}
+
+.highlightsPanel.visible {
+  max-height: 150px;
+  opacity: 1;
+  margin-bottom: 22px;
+}
+
+.highlightsLabel {
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sub-color);
+  opacity: 0.78;
+  padding-top: 14px;
+  margin-bottom: 9px;
+  border-top: 1px solid var(--divider-line);
+}
+
+.highlightsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.highlightItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--highlight-text);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.itemDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--highlight-dot);
+  flex-shrink: 0;
+}
+
+/* ── Error / Install Permission Notice (Only on Real Failure / Permission Gate) ── */
+.noticeBox {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: var(--btn-busy-bg);
+  color: var(--highlight-text);
+  font-size: 12.5px;
+  line-height: 1.48;
+  text-align: left;
+}
+
+.noticeError {
+  background: var(--error-bg);
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.noticeTitle {
+  font-weight: 600;
+  margin-bottom: 3px;
 }
 
 .installGuide {
   margin-top: 10px;
   padding-top: 9px;
-  border-top: 1px solid var(--ota-border);
-  text-align: left;
-  color: var(--ota-text);
+  border-top: 1px solid var(--divider-line);
+  color: var(--highlight-text);
   font-size: 12px;
   line-height: 1.5;
 }
 
 .installGuideTitle {
-  font-weight: 700;
-  font-size: 12px;
+  font-weight: 600;
   margin-bottom: 4px;
 }
 
@@ -311,132 +405,176 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
-  color: var(--ota-text-muted);
+  color: var(--sub-color);
 }
 
-.actions {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* ── Pure Action Button Wrapper ── */
+.ctaWrap {
+  position: relative;
+  z-index: 2;
+  max-height: 120px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.42s var(--ease-smooth), opacity 0.28s ease;
 }
 
-.primaryBtn {
+.ctaWrap.hiddenComplete {
+  max-height: 0;
+  opacity: 0;
+}
+
+.ctaBtn {
+  position: relative;
   width: 100%;
-  min-height: 46px;
-  padding: 12px 20px;
-  border-radius: 9999px;
-  border: none;
-  background: var(--ota-accent);
-  color: var(--ota-accent-fg);
-  font-size: 15px;
-  font-weight: 700;
+  height: 48px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--btn-bg);
+  color: var(--btn-text);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  box-shadow: var(--btn-shadow);
+  overflow: hidden;
+  transition:
+    transform 0.15s ease,
+    background 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 
-.primaryBtn:hover {
-  background: var(--ota-accent-hover);
+.ctaBtn:hover:not(:disabled) {
+  background: var(--btn-hover);
 }
 
-.primaryBtn:focus-visible {
-  outline: none;
-  background: var(--ota-accent-hover);
+.ctaBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
-.secondaryBtn {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: 9999px;
+.ctaBtn.busy {
+  background: var(--btn-busy-bg);
+  color: var(--btn-busy-text);
+  border-color: var(--btn-busy-border);
+  box-shadow: none;
+  cursor: default;
+}
+
+.laterWrap {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+  max-height: 36px;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height 0.35s var(--ease-smooth),
+    opacity 0.25s ease,
+    margin-top 0.35s var(--ease-smooth);
+}
+
+.laterWrap.hidden {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+}
+
+.laterLink {
   border: none;
   background: transparent;
-  color: var(--ota-text-muted);
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--sub-color);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 6px 16px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  opacity: 0.82;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    opacity 0.18s ease,
+    transform 0.12s ease;
 }
 
-.secondaryBtn:hover {
-  color: var(--ota-text);
-  background: var(--ota-track);
+.laterLink:hover {
+  background: var(--later-hover-bg);
+  color: var(--title-color);
+  opacity: 1;
 }
 
-.secondaryBtn:focus-visible {
-  outline: none;
-  background: var(--ota-track);
+.laterLink:active {
+  background: var(--later-active-bg);
+  color: var(--title-color);
+  opacity: 1;
+  transform: scale(0.95);
 }
 
-/* ==================== Reduced Motion ==================== */
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    animation: none;
-  }
-  .fill,
-  .orbAnchor {
-    transition: none;
-  }
-  .orbMoving,
-  .orbCompleted {
-    animation: none;
-  }
-}
-
-/* ==================== Dev-Only Simulator Pill ==================== */
-
-.devWrap {
-  position: fixed;
-  left: 14px;
-  bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px));
-  z-index: 9990;
-}
-
-@media (min-width: 768px) {
-  .devWrap {
-    bottom: 16px;
-  }
-}
-
-.devToggle {
-  padding: 6px 11px;
-  border-radius: 9999px;
-  border: 1px solid var(--ota-border);
-  background: var(--ota-surface);
-  color: var(--ota-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: var(--ota-shadow);
-}
-
-.devPanel {
-  margin-bottom: 8px;
-  padding: 10px;
-  width: 220px;
-  border-radius: 14px;
-  border: 1px solid var(--ota-border);
-  background: var(--ota-surface);
-  color: var(--ota-text);
-  box-shadow: var(--ota-shadow);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.devBtn {
-  text-align: left;
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--ota-border);
-  background: transparent;
-  color: var(--ota-text);
+.caption {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  margin: 14px 0 0;
   font-size: 11.5px;
   font-weight: 500;
-  cursor: pointer;
+  color: var(--sub-color);
+  opacity: 0.78;
+  letter-spacing: -0.005em;
+  min-height: 16px;
 }
 
-.devBtn:hover {
-  background: var(--ota-track);
+/* ── Poised, Static Circular Update Available Icon Button (40px) ── */
+.dashUpdateIconBtn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: var(--dash-card);
+  color: var(--eyebrow-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 var(--card-top-rim), 0 4px 12px rgba(0, 0, 0, 0.08);
+  transition:
+    transform 0.16s var(--ease-smooth),
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.dashUpdateIconBtn:hover {
+  background: var(--later-hover-bg);
+  border-color: var(--eyebrow-color);
+  color: var(--title-color);
+}
+
+.dashUpdateIconBtn:active {
+  background: var(--later-active-bg);
+  transform: scale(0.94);
+}
+
+.updateDotBadge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--btn-bg);
+  border: 1.5px solid var(--bg-stage);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popupShell.celebrate .cardGlintSweep {
+    animation: none;
+  }
 }

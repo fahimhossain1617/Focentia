@@ -11,6 +11,7 @@ export type UpdateStatus =
   | "downloading"
   | "verifying"
   | "installing"
+  | "finalizing"
   | "awaiting_install_permission"
   | "ready"
   | "error"
@@ -34,6 +35,7 @@ export interface OtaVersionManifest {
   bundleUrl: string;
   sha256: string;
   sizeBytes: number;
+  highlights?: string[];
   releaseNotes: string[];
   releaseNotesEn?: string[];
   releaseNotesBn?: string[];
@@ -88,7 +90,7 @@ const STORAGE_KEY = "focentia_ota_state_v1";
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
 export const FOREGROUND_COOLDOWN_MS = 30_000; // 30s anti-spam cooldown on resume
 const FETCH_TIMEOUT_MS = 10_000;
-const AUTO_RESTART_DELAY_MS = 1200;
+const AUTO_RESTART_DELAY_MS = 700;
 
 const REPO_OWNER = "fahimhossain1617";
 const PRIMARY_REPO = "Focentia";
@@ -173,6 +175,7 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
           .slice(0, 3)
       : [];
 
+  const highlights = normalizeNotesList(obj.highlights);
   const notes = normalizeNotesList(
     Array.isArray(obj.releaseNotes) ? obj.releaseNotes : obj.changelog
   );
@@ -192,7 +195,8 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
         : "1.0.0",
     bundleUrl,
     sha256,
-    sizeBytes: Math.max(0, Number(obj.sizeBytes) || 0),
+    sizeBytes: Math.max(0, Number(obj.fileSizeBytes ?? obj.sizeBytes) || 0),
+    ...(highlights.length > 0 ? { highlights } : {}),
     releaseNotes: notes,
     ...(notesEn.length > 0 ? { releaseNotesEn: notesEn } : {}),
     ...(notesBn.length > 0 ? { releaseNotesBn: notesBn } : {}),
@@ -203,6 +207,89 @@ export function normalizeManifest(raw: unknown): OtaVersionManifest | null {
         ? obj.downloadPageUrl.trim()
         : DEFAULT_APK_URL,
   };
+}
+
+const DEFAULT_POLISHED_HIGHLIGHTS: string[] = [
+  "Smoother focus session tracking",
+  "Faster local-first background sync",
+  "Refined stability & battery life",
+];
+
+const PURE_NOISE_LOG_PATTERN =
+  /(\b(rollback|revert|merge|before-\d+\.\d+)\b|\b[0-9a-f]{7,40}\b|[a-z0-9_-]+\.(ts|tsx|js|jsx|kt|java|css|json|sql|mjs)\b)/i;
+
+function polishHighlightLine(raw: string): string | null {
+  let text = String(raw || "")
+    .replace(/^[-•*]\s*/, "")
+    // Strip conventional commit prefixes like "feat(ui): " or "fix: "
+    .replace(/^\s*(feat|fix|chore|docs|style|perf|build|ci|refactor)\s*(\([^)]+\))?\s*:\s*/i, "")
+    // Strip trailing PR/issue tags like "(#123)"
+    .replace(/\s*\(#?\d+\)\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!text || PURE_NOISE_LOG_PATTERN.test(text)) {
+    return null;
+  }
+
+  // Condense long sentences into short title-style points (max ~6 words / 46 chars)
+  const words = text.split(" ");
+  if (words.length > 6) {
+    text = words.slice(0, 6).join(" ");
+  }
+  if (text.length > 46) {
+    text = text.slice(0, 46).replace(/\s+\S*$/, "").trim();
+  }
+
+  if (!text) return null;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Formats manifest highlights/releaseNotes into 2–3 crisp, single-line user-facing title points
+ * (3–6 words, benefit-focused) and strips any raw git/developer log noise.
+ */
+export function formatUpdateHighlights(
+  manifest: Pick<
+    OtaVersionManifest,
+    "highlights" | "releaseNotes" | "releaseNotesEn" | "releaseNotesBn"
+  >
+): string[] {
+  const rawList =
+    manifest.highlights && manifest.highlights.length > 0
+      ? manifest.highlights
+      : manifest.releaseNotesEn && manifest.releaseNotesEn.length > 0
+      ? manifest.releaseNotesEn
+      : manifest.releaseNotes;
+
+  const cleaned: string[] = [];
+  for (const entry of rawList) {
+    const polished = polishHighlightLine(entry);
+    if (!polished) continue;
+    if (!cleaned.includes(polished)) {
+      cleaned.push(polished);
+    }
+    if (cleaned.length >= 3) break;
+  }
+
+  if (cleaned.length >= 2) {
+    return cleaned.slice(0, 3);
+  }
+
+  const merged = [...cleaned];
+  for (const fallback of DEFAULT_POLISHED_HIGHLIGHTS) {
+    if (merged.length >= 3) break;
+    if (!merged.includes(fallback)) {
+      merged.push(fallback);
+    }
+  }
+  return merged;
+}
+
+export function formatSizeMB(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0.0";
+  const mb = bytes / (1024 * 1024);
+  return (mb < 0.1 ? 0.1 : mb).toFixed(1);
 }
 
 /**
@@ -414,6 +501,7 @@ export class UpdateService {
   private simulatedScenario: SimulationScenario | null = null;
   private simulatedWrongSha = false;
   private simulatedOffline = false;
+  private simulatedDemoMode = false;
 
   private snapshot: UpdateSnapshot = {
     status: "idle",
@@ -1026,7 +1114,8 @@ export class UpdateService {
     if (
       this.snapshot.status === "downloading" ||
       this.snapshot.status === "verifying" ||
-      this.snapshot.status === "installing"
+      this.snapshot.status === "installing" ||
+      this.snapshot.status === "finalizing"
     ) {
       return;
     }
@@ -1078,6 +1167,8 @@ export class UpdateService {
             ? "verifying"
             : evt.phase === "installing"
             ? "installing"
+            : evt.phase === "finalizing"
+            ? "finalizing"
             : evt.phase === "ready"
             ? "ready"
             : "downloading";
@@ -1117,20 +1208,33 @@ export class UpdateService {
 
       if (res.launched) {
         this.emit({
-          status: "idle",
+          status: "ready",
           progress: 100,
+          receivedBytes: manifest.sizeBytes,
+          totalBytes: manifest.sizeBytes,
           stagedApkPath: null,
-          isPopupOpen: false,
+          isPopupOpen: true,
           isBackgrounded: false,
           errorCode: null,
           errorMessageBn: null,
         });
+        if (this.autoRestartTimerId) {
+          clearTimeout(this.autoRestartTimerId);
+        }
+        this.autoRestartTimerId = setTimeout(() => {
+          this.autoRestartTimerId = null;
+          this.emit({
+            status: "idle",
+            isPopupOpen: false,
+            isBackgrounded: false,
+          });
+        }, AUTO_RESTART_DELAY_MS);
         this.notifyToast(
-        isBnActive()
-          ? "ইনস্টলার খোলা হয়েছে — Update চাপুন"
-          : "Installer opened — tap Update",
-        "info"
-      );
+          isBnActive()
+            ? "ইনস্টলার খোলা হয়েছে — Update চাপুন"
+            : "Installer opened — tap Update",
+          "info"
+        );
       }
     } catch (err) {
       const code = classifyError(err);
@@ -1203,6 +1307,8 @@ export class UpdateService {
             ? "verifying"
             : evt.phase === "installing"
             ? "installing"
+            : evt.phase === "finalizing"
+            ? "finalizing"
             : evt.phase === "ready"
             ? "ready"
             : "downloading";
@@ -1280,7 +1386,8 @@ export class UpdateService {
         this.emit({ status: "verifying", progress: 93 });
       }
 
-      this.emit({ status: "installing", progress: 97 });
+      this.emit({ status: "installing", progress: 95 });
+      this.emit({ status: "finalizing", progress: 98 });
 
       if ("serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -1314,8 +1421,12 @@ export class UpdateService {
   }
 
   private async runSimulatedStreamUpdate(manifest: OtaVersionManifest): Promise<void> {
-    const total = Math.max(manifest.sizeBytes || 240_000, 120_000);
-    const chunkSize = Math.ceil(total / 30);
+    const isDemo = this.simulatedDemoMode;
+    const total = isDemo ? 240_000 : Math.max(manifest.sizeBytes || 240_000, 120_000);
+    const displayTotalBytes = isDemo ? Math.max(manifest.sizeBytes, 19_293_798) : total;
+    const steps = isDemo ? 56 : 30;
+    const chunkSize = Math.ceil(total / steps);
+    const stepDelayMs = isDemo ? 65 : 35;
     let sent = 0;
 
     // Build an authentic ReadableStream to exercise real streaming progress + SHA-256 verification
@@ -1325,7 +1436,7 @@ export class UpdateService {
           controller.close();
           return;
         }
-        await new Promise((r) => setTimeout(r, 35));
+        await new Promise((r) => setTimeout(r, stepDelayMs));
         const size = Math.min(chunkSize, total - sent);
         const chunk = new Uint8Array(size);
         chunk.fill((sent & 0xff) ^ 0x42);
@@ -1339,18 +1450,25 @@ export class UpdateService {
         stream,
         total,
         (received, totalLen, percent) => {
+          const ratio = totalLen > 0 ? received / totalLen : 0;
+          const mappedPercent = isDemo ? Math.min(72, Math.round(ratio * 72)) : percent;
           this.emit({
             status: "downloading",
-            progress: percent,
-            receivedBytes: received,
-            totalBytes: totalLen,
+            progress: mappedPercent,
+            receivedBytes: isDemo ? Math.round(ratio * displayTotalBytes) : received,
+            totalBytes: isDemo ? displayTotalBytes : totalLen,
           });
         }
       );
 
-      this.emit({ status: "verifying", progress: 93 });
+      this.emit({
+        status: "verifying",
+        progress: isDemo ? 78 : 93,
+        receivedBytes: displayTotalBytes,
+        totalBytes: displayTotalBytes,
+      });
       const actualDigest = await sha256Hex(payload.buffer as ArrayBuffer);
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, isDemo ? 420 : 150));
 
       if (this.simulatedWrongSha || actualDigest !== manifest.sha256) {
         // Flip back simulatedWrongSha so "আবার চেষ্টা করুন" succeeds on retry
@@ -1367,8 +1485,22 @@ export class UpdateService {
         return;
       }
 
-      this.emit({ status: "installing", progress: 97 });
-      await new Promise((r) => setTimeout(r, 150));
+      this.emit({
+        status: "installing",
+        progress: isDemo ? 88 : 96,
+        receivedBytes: displayTotalBytes,
+        totalBytes: displayTotalBytes,
+      });
+      await new Promise((r) => setTimeout(r, isDemo ? 520 : 120));
+
+      this.emit({
+        status: "finalizing",
+        progress: isDemo ? 96 : 98,
+        receivedBytes: displayTotalBytes,
+        totalBytes: displayTotalBytes,
+      });
+      await new Promise((r) => setTimeout(r, isDemo ? 420 : 80));
+
       this.finishReadyAndAutoRestart(manifest.version);
     } catch (err) {
       const code = classifyError(err);
@@ -1459,7 +1591,13 @@ export class UpdateService {
   public postponeUpdate(): void {
     const { manifest, status } = this.snapshot;
     if (manifest?.mandatory) return;
-    if (status === "downloading" || status === "verifying" || status === "installing") {
+    if (
+      status === "downloading" ||
+      status === "verifying" ||
+      status === "installing" ||
+      status === "finalizing" ||
+      status === "ready"
+    ) {
       return;
     }
     if (manifest) {
@@ -1479,12 +1617,41 @@ export class UpdateService {
   public runInBackground(): void {
     const { manifest, status } = this.snapshot;
     if (manifest?.mandatory) return;
-    if (status === "downloading" || status === "verifying" || status === "installing") {
+    if (
+      status === "downloading" ||
+      status === "verifying" ||
+      status === "installing" ||
+      status === "finalizing"
+    ) {
       this.emit({
         isPopupOpen: false,
         isBackgrounded: true,
       });
     }
+  }
+
+  /**
+   * Reopens the postponed update popup in its clean idle ("available") state
+   * when the user taps the static circular Update Available icon in the header.
+   */
+  public reopenFromNavbar(): void {
+    const { status, manifest } = this.snapshot;
+    if (!manifest) return;
+    if (status === "postponed") {
+      this.emit({
+        status: "available",
+        progress: 0,
+        receivedBytes: 0,
+        totalBytes: manifest.sizeBytes,
+        isPopupOpen: true,
+        isBackgrounded: false,
+      });
+      return;
+    }
+    this.emit({
+      isPopupOpen: true,
+      isBackgrounded: false,
+    });
   }
 
   public openAndStartFromNavbar(): void {
@@ -1517,6 +1684,7 @@ export class UpdateService {
     this.simulatedScenario = scenario;
     this.simulatedWrongSha = false;
     this.simulatedOffline = false;
+    this.simulatedDemoMode = false;
 
     const persisted = loadPersistedState();
 
@@ -1615,6 +1783,65 @@ export class UpdateService {
     persisted.postponedVersion = null;
     savePersistedState(persisted);
     this.applyDiscoveredManifest(fakeManifest, { manual: true, isSimulated: true });
+  }
+
+  /**
+   * Starts a realistic chunked ReadableStream demo update (18.4 MB display size,
+   * real SHA-256 verification, and staged verifying/installing/finalizing events)
+   * strictly for the `/update-demo` route.
+   */
+  public async simulateDemoUpdate(): Promise<void> {
+    if (this.autoRestartTimerId) {
+      clearTimeout(this.autoRestartTimerId);
+      this.autoRestartTimerId = null;
+    }
+    this.simulatedScenario = "normal";
+    this.simulatedWrongSha = false;
+    this.simulatedOffline = false;
+    this.simulatedDemoMode = true;
+
+    const total = 240_000;
+    const chunkSize = Math.ceil(total / 56);
+    const full = new Uint8Array(total);
+    let offset = 0;
+    let sent = 0;
+    while (sent < total) {
+      const size = Math.min(chunkSize, total - sent);
+      full.fill((sent & 0xff) ^ 0x42, offset, offset + size);
+      offset += size;
+      sent += size;
+    }
+    const validSha = await sha256Hex(full.buffer);
+
+    const parts = parseSemver(this.snapshot.installedVersion);
+    const nextVersion = `${parts[0]}.${parts[1]}.${parts[2] + 1}`;
+    const nextBuild = this.snapshot.installedBuildNumber + 1;
+
+    const demoManifest: OtaVersionManifest = {
+      version: nextVersion,
+      buildNumber: nextBuild,
+      minNativeVersion: this.snapshot.nativeVersion,
+      bundleUrl: `https://github.com/${REPO_OWNER}/${PRIMARY_REPO}/releases/download/v${nextVersion}/bundle.zip`,
+      sha256: validSha,
+      sizeBytes: 19_293_798, // 18.4 MB
+      highlights: [
+        "Smoother focus session tracking",
+        "Faster local-first background sync",
+        "Refined stability & battery life",
+      ],
+      releaseNotes: [
+        "Smoother focus session tracking",
+        "Faster local-first background sync",
+        "Refined stability & battery life",
+      ],
+      mandatory: false,
+      apkUrl: DEFAULT_APK_URL,
+    };
+
+    const persisted = loadPersistedState();
+    persisted.postponedVersion = null;
+    savePersistedState(persisted);
+    this.applyDiscoveredManifest(demoManifest, { manual: true, isSimulated: true });
   }
 
   public dispose(): void {

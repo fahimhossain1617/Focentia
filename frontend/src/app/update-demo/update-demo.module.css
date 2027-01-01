@@ -1,0 +1,273 @@
+.demoStage {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Light Theme (Default) */
+  --bg-stage: #F3F6FB;
+  --dash-card: #FFFFFF;
+  --dash-card-border: #DCE5F0;
+  --dash-row: #F7FAFE;
+  --dash-row-border: #E5ECF5;
+  --dash-text: #111827;
+  --dash-muted: #52627A;
+  --dash-circle-bg: #D2E0F2;
+  --dash-circle-text: #223A5E;
+  --dash-nav-bg: #D2E0F2;
+  --dash-fab: #223A5E;
+  --eyebrow-color: #4A6C9B;
+  --title-color: #111827;
+
+  --dock-bg: rgba(255, 255, 255, 0.94);
+  --dock-border: #DCE5F0;
+  --dock-text: #52627A;
+  --dock-active-bg: #223A5E;
+  --dock-active-text: #FFFFFF;
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-stage);
+  color: var(--dash-text);
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px 86px;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.4s var(--ease-smooth), color 0.4s var(--ease-smooth);
+  overflow-x: hidden;
+}
+
+.demoStage[data-demo-theme="dark"] {
+  --bg-stage: #0A0F1C;
+  --dash-card: #101726;
+  --dash-card-border: rgba(148, 178, 226, 0.09);
+  --dash-row: rgba(255, 255, 255, 0.03);
+  --dash-row-border: rgba(255, 255, 255, 0.05);
+  --dash-text: #F1F5FA;
+  --dash-muted: #7F8FA8;
+  --dash-circle-bg: rgba(155, 182, 232, 0.22);
+  --dash-circle-text: #DCE8FF;
+  --dash-nav-bg: rgba(16, 23, 38, 0.94);
+  --dash-fab: #4A73C5;
+  --eyebrow-color: #7FA3DB;
+  --title-color: #F1F5FA;
+
+  --dock-bg: rgba(18, 25, 39, 0.92);
+  --dock-border: rgba(164, 186, 224, 0.14);
+  --dock-text: #8B9AB3;
+  --dock-active-bg: #223250;
+  --dock-active-text: #F1F5FA;
+}
+
+.dashboardShell {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition:
+    filter 0.55s var(--ease-smooth),
+    transform 0.55s var(--ease-smooth),
+    opacity 0.45s ease;
+}
+
+.dashboardShell.blurred {
+  filter: blur(6px);
+  transform: scale(0.985);
+}
+
+.dashTopbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 6px;
+}
+
+.dashBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.dashTopRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dashVersionTag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--eyebrow-color);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+.dashCard {
+  background: var(--dash-card);
+  border: 1px solid var(--dash-card-border);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+.dashCardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dashCardTitle {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.dashCardSub {
+  font-size: 12px;
+  color: var(--dash-muted);
+  margin-top: -6px;
+}
+
+.dashRow {
+  background: var(--dash-row);
+  border: 1px solid var(--dash-row-border);
+  border-radius: 12px;
+  padding: 11px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dashRowMuted {
+  font-size: 11.5px;
+  color: var(--dash-muted);
+}
+
+.dashCircles {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dashCircleCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.dashCircleLabel {
+  font-size: 10.5px;
+  color: var(--dash-muted);
+}
+
+.dashCircle {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: var(--dash-circle-bg);
+  color: var(--dash-circle-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.dashNavRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dashNavPill {
+  flex: 1;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--dash-nav-bg);
+  border: 1px solid var(--dash-card-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dash-muted);
+}
+
+.dashNavActive {
+  color: var(--dash-text);
+  font-weight: 600;
+}
+
+.dashFab {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--dash-fab);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(34, 58, 94, 0.28);
+}
+
+/* Preview-Only Floating Dock (Dark / Light / Reset) */
+.floatingDock {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--dock-bg);
+  border: 1px solid var(--dock-border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.20);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: background 0.35s ease, border-color 0.35s ease;
+  z-index: 10020;
+}
+
+.dockBtn {
+  border: none;
+  background: transparent;
+  color: var(--dock-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 15px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.dockBtn:hover {
+  color: var(--title-color);
+}
+
+.dockBtn.active {
+  background: var(--dock-active-bg);
+  color: var(--dock-active-text);
+}
+
+.dockDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--dock-border);
+  margin: 0 3px;
+}

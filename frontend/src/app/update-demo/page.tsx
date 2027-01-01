@@ -2,108 +2,162 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import UpdatePopup from "../../components/update/UpdatePopup";
+import UpdateNavButton from "../../components/update/UpdateNavButton";
 import { useUpdate } from "../../hooks/useUpdate";
 import { useAppContext } from "../../context/AppContext";
-import type { SimulationScenario } from "../../services/update/UpdateService";
-
-const SCENARIOS: Array<{ id: SimulationScenario; label: string }> = [
-  { id: "normal", label: "Normal Update" },
-  { id: "mandatory", label: "Mandatory Update" },
-  { id: "apk_required", label: "APK Required" },
-  { id: "checksum_error", label: "Checksum Error" },
-  { id: "offline_error", label: "Offline Error" },
-  { id: "reset", label: "Reset / Hide" },
-];
+import styles from "./update-demo.module.css";
 
 export default function UpdateDemoPage() {
-  const { simulateScenario } = useUpdate();
+  const { isPopupOpen, installedVersion, simulateDemoUpdate } = useUpdate();
   const { state, updateState } = useAppContext();
   const initializedRef = useRef(false);
-  const [activeScenario, setActiveScenario] = useState<SimulationScenario>("normal");
+
+  // Default strictly to Light Mode on initial load
   const [isDark, setIsDark] = useState(false);
 
-  const lang = state.lang === "bn" ? "bn" : "en";
-
-  useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-    void simulateScenario("normal");
-  }, [simulateScenario]);
-
-  const toggleTheme = () => {
-    const nextDark = !isDark;
+  const applyTheme = (nextDark: boolean) => {
     setIsDark(nextDark);
     const root = document.documentElement;
     root.classList.remove("light", "dark");
     root.classList.add(nextDark ? "dark" : "light");
     root.setAttribute("data-theme", nextDark ? "dark" : "light");
+    root.style.colorScheme = nextDark ? "dark" : "light";
+    updateState({
+      theme: {
+        ...state.theme,
+        mode: nextDark ? "dark" : "light",
+      },
+    });
   };
 
-  const toggleLang = () => {
-    updateState({ lang: lang === "bn" ? "en" : "bn" });
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+
+    // Ensure Light Mode default on demo entry unless toggled
+    const root = document.documentElement;
+    root.classList.remove("dark");
+    root.classList.add("light");
+    root.setAttribute("data-theme", "light");
+    root.style.colorScheme = "light";
+
+    void simulateDemoUpdate();
+  }, [simulateDemoUpdate]);
+
+  const handleReset = () => {
+    void simulateDemoUpdate();
   };
 
   return (
-    <main
-      className={`min-h-screen w-full flex flex-col items-center justify-start p-6 transition-colors ${
-        isDark ? "bg-[#0A0E1A] text-[#F5F7FA]" : "bg-[#F3F6FB] text-[#111827]"
-      }`}
-    >
-      <div
-        className={`w-full max-w-2xl rounded-2xl border p-4 shadow-sm flex flex-wrap items-center justify-between gap-3 ${
-          isDark ? "bg-[#111827] border-[#1F2937]" : "bg-[#FFFFFF] border-[#DCE5F0]"
-        }`}
-      >
-        <div>
-          <h1 className="text-sm font-bold">Focentia Update Popup — UI Demo</h1>
-          <p className="text-xs opacity-70">
-            Standalone preview of the in-app OTA update popup design
-          </p>
-        </div>
+    <div className={styles.demoStage} data-demo-theme={isDark ? "dark" : "light"}>
+      {/* Focentia Main Dashboard Backdrop */}
+      <div className={`${styles.dashboardShell} ${isPopupOpen ? styles.blurred : ""}`}>
+        <header className={styles.dashTopbar}>
+          <div className={styles.dashBrand}>Focentia</div>
+          <div className={styles.dashTopRight}>
+            <UpdateNavButton />
+            <div className={styles.dashVersionTag}>v{installedVersion}</div>
+          </div>
+        </header>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleLang}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-              isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
-            }`}
-          >
-            {lang === "bn" ? "English" : "বাংলা"}
-          </button>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-              isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
-            }`}
-          >
-            {isDark ? "Light" : "Dark"}
-          </button>
-        </div>
+        <section className={styles.dashCard}>
+          <div className={styles.dashCardHead}>
+            <div className={styles.dashCardTitle}>Notes &amp; Files</div>
+          </div>
+          <div className={styles.dashCardSub}>Quick access to your selected folders</div>
+          <div className={styles.dashRow}>
+            <span>My tuition</span>
+            <span className={styles.dashRowMuted}>12 files</span>
+          </div>
+        </section>
 
-        <div className="w-full flex flex-wrap gap-2 pt-1">
-          {SCENARIOS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setActiveScenario(item.id);
-                void simulateScenario(item.id);
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                activeScenario === item.id
-                  ? "bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]"
-                  : isDark ? "border-[#1F2937] hover:bg-[#1B2A44]" : "border-[#DCE5F0] hover:bg-[#E5EDF8]"
-              }`}
+        <section className={styles.dashCard}>
+          <div className={styles.dashCardHead}>
+            <div className={styles.dashCardTitle}>Time Log</div>
+          </div>
+          <div className={styles.dashCardSub}>Track study &amp; practice hours</div>
+          <div className={styles.dashRow}>
+            <span>Today&apos;s focus</span>
+            <span className={styles.dashRowMuted}>2h 15m</span>
+          </div>
+        </section>
+
+        <section className={styles.dashCard}>
+          <div className={styles.dashCardHead}>
+            <span style={{ fontSize: "13px", color: "var(--dash-muted)", fontWeight: 500 }}>
+              Phone time
+            </span>
+            <span style={{ fontSize: "22px", fontWeight: 700, letterSpacing: "-0.02em" }}>
+              4h 40m
+            </span>
+          </div>
+          <div className={styles.dashCircles}>
+            <div className={styles.dashCircleCol}>
+              <div className={styles.dashCircle}>57m</div>
+              <span className={styles.dashCircleLabel}>Facebook</span>
+            </div>
+            <div className={styles.dashCircleCol}>
+              <div className={styles.dashCircle}>57m</div>
+              <span className={styles.dashCircleLabel}>Instagram</span>
+            </div>
+            <div className={styles.dashCircleCol}>
+              <div className={styles.dashCircle}>28m</div>
+              <span className={styles.dashCircleLabel}>YouTube</span>
+            </div>
+            <div className={styles.dashCircleCol}>
+              <div className={styles.dashCircle}>19m</div>
+              <span className={styles.dashCircleLabel}>Messenger</span>
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.dashNavRow}>
+          <div className={styles.dashNavPill}>
+            <span className={styles.dashNavActive}>Home</span>
+            <span>Planner</span>
+            <span>Focus</span>
+            <span>Glory AI</span>
+          </div>
+          <div className={styles.dashFab} aria-hidden="true">
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
             >
-              {item.label}
-            </button>
-          ))}
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </div>
         </div>
       </div>
 
+      {/* Actual Production UpdatePopup Component */}
       <UpdatePopup />
-    </main>
+
+      {/* Preview-Only Floating Dock (Dark / Light / Reset) */}
+      <nav className={styles.floatingDock} aria-label="Preview controls">
+        <button
+          type="button"
+          className={`${styles.dockBtn} ${isDark ? styles.active : ""}`}
+          onClick={() => applyTheme(true)}
+        >
+          Dark
+        </button>
+        <button
+          type="button"
+          className={`${styles.dockBtn} ${!isDark ? styles.active : ""}`}
+          onClick={() => applyTheme(false)}
+        >
+          Light
+        </button>
+        <span className={styles.dockDivider} aria-hidden="true" />
+        <button type="button" className={styles.dockBtn} onClick={handleReset}>
+          Reset
+        </button>
+      </nav>
+    </div>
   );
 }

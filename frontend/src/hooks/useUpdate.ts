@@ -33,7 +33,8 @@ export function useUpdate() {
         (snapshot.isBackgrounded &&
           (snapshot.status === "downloading" ||
             snapshot.status === "verifying" ||
-            snapshot.status === "installing"))),
+            snapshot.status === "installing" ||
+            snapshot.status === "finalizing"))),
     checkForUpdate: (manual: boolean = true) =>
       updateService.checkForUpdate({ manual }),
     startUpdate: () => updateService.startUpdate(),
@@ -41,9 +42,11 @@ export function useUpdate() {
     runInBackground: () => updateService.runInBackground(),
     applyAndRestart: () => updateService.applyAndRestart(),
     retryInstallStagedApk: () => updateService.retryInstallStagedApk(),
+    reopenFromNavbar: () => updateService.reopenFromNavbar(),
     openAndStartFromNavbar: () => updateService.openAndStartFromNavbar(),
     openApkDownload: () => updateService.openApkDownload(),
     simulateScenario: (scenario: SimulationScenario) =>
       updateService.simulateScenario(scenario),
+    simulateDemoUpdate: () => updateService.simulateDemoUpdate(),
   };
 }
