@@ -77,7 +77,7 @@ const KEEP_ALIVE_PAGES = new Set(["today", "planner", "focus", "ai-agent"]);
 
 export default function WebAppShell() {
   const { state, isLoaded, isPageLoading, navigateTo, isSubViewActive } = useAppContext();
-  const { user, isGuest, isLoading: isAuthLoading } = useAuth();
+  const { user, isGuest, isLoading: isAuthLoading, authTransitionPending } = useAuth();
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -138,6 +138,18 @@ export default function WebAppShell() {
     const active = state.activePage || "today";
     if (sessionReadyPages.has(active)) return;
     if (!isLoaded) return;
+
+    // Home ("today") skips the artificial 180ms skeleton delay when local data is already ready
+    // so OTP/Login transitions and cold launches land directly on Home with zero skeleton flash.
+    if (active === "today") {
+      setSessionReadyPages((prev) => {
+        if (prev.has("today")) return prev;
+        const next = new Set(prev);
+        next.add("today");
+        return next;
+      });
+      return;
+    }
 
     const seq = ++pageLoadSeqRef.current;
     const timer = window.setTimeout(() => {
@@ -366,7 +378,7 @@ export default function WebAppShell() {
 
   // 1. First-time user (no session, no active guest, onboarding not completed) -> Onboarding Flow
   // 2. Returning logged-out user (no session, not active guest, onboarding completed) -> Login Flow directly
-  if (!user && !isGuest && !flowCompletedNow) {
+  if ((!user && !isGuest && !flowCompletedNow) || authTransitionPending) {
     return (
       <OnboardingFlow
         initialScreen={showOnboarding ? "start" : "login"}

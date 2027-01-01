@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
-import Spinner from '@/components/ui/Spinner';
 import { formatWelcomeHeading } from '@/lib/auth-flow/silkWaveLayout';
 
 export type WelcomePhase =
@@ -17,6 +16,8 @@ export type WelcomePhase =
 export interface WelcomeLoginTransitionProps {
   name: string;
   isDark?: boolean;
+  /** Real async auth status while the animation plays. Defaults to 'success' for legacy callers. */
+  authState?: 'pending' | 'success' | 'error';
   onPhaseChange?: (phase: WelcomePhase) => void;
   onComplete: () => void;
 }
@@ -26,19 +27,30 @@ const EASE_SWEEP: [number, number, number, number] = [0.36, 0, 0.2, 1];
 
 /**
  * Choreographed login welcome transition, supporting both Light and Dark mode.
+ * Runs immediately on submit while real auth executes behind it, holding gently
+ * in 'breathing' until authState resolves to 'success'.
  */
 export default function WelcomeLoginTransition({
   name,
   isDark = false,
+  authState = 'success',
   onPhaseChange,
   onComplete,
 }: WelcomeLoginTransitionProps) {
   const prefersReducedMotion = useReducedMotion();
   const [phase, setPhase] = useState<WelcomePhase>(() =>
-    prefersReducedMotion ? 'welcome' : 'pressed'
+    prefersReducedMotion && authState === 'success' ? 'welcome' : 'pressed'
   );
+  const minBreathingReachedRef = useRef(false);
+  const sweepStartedRef = useRef(false);
+  const authStateRef = useRef(authState);
   const onPhaseChangeRef = useRef(onPhaseChange);
   const onCompleteRef = useRef(onComplete);
+  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  useEffect(() => {
+    authStateRef.current = authState;
+  }, [authState]);
 
   useEffect(() => {
     onPhaseChangeRef.current = onPhaseChange;
@@ -49,27 +61,67 @@ export default function WelcomeLoginTransition({
     onPhaseChangeRef.current?.(phase);
   }, [phase]);
 
+  const startFinishSequence = useRef(() => {});
+  startFinishSequence.current = () => {
+    if (sweepStartedRef.current) return;
+    sweepStartedRef.current = true;
+    if (prefersReducedMotion) {
+      setPhase('welcome');
+      timersRef.current.push(setTimeout(() => setPhase('fading-out'), 1200));
+      timersRef.current.push(setTimeout(() => onCompleteRef.current(), 1420));
+      return;
+    }
+    setPhase('sweeping');
+    timersRef.current.push(setTimeout(() => setPhase('welcome'), 600));
+    timersRef.current.push(setTimeout(() => setPhase('fading-out'), 2100));
+    timersRef.current.push(setTimeout(() => onCompleteRef.current(), 2520));
+  };
+
   useEffect(() => {
-    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    const timers = timersRef.current;
 
     if (prefersReducedMotion) {
-      timers.push(setTimeout(() => setPhase('welcome'), 0));
-      timers.push(setTimeout(() => setPhase('fading-out'), 1500));
-      timers.push(setTimeout(() => onCompleteRef.current(), 1720));
-      return () => timers.forEach(clearTimeout);
+      if (authStateRef.current === 'success') {
+        startFinishSequence.current();
+      } else {
+        minBreathingReachedRef.current = true;
+        setPhase('breathing');
+      }
+      return () => {
+        timers.forEach(clearTimeout);
+        timers.length = 0;
+      };
     }
 
     timers.push(setTimeout(() => setPhase('entering'), 200));
     timers.push(setTimeout(() => setPhase('breathing'), 600));
-    timers.push(setTimeout(() => setPhase('sweeping'), 1800));
-    timers.push(setTimeout(() => setPhase('welcome'), 2400));
-    timers.push(setTimeout(() => setPhase('fading-out'), 3900));
-    timers.push(setTimeout(() => onCompleteRef.current(), 4320));
+    timers.push(
+      setTimeout(() => {
+        minBreathingReachedRef.current = true;
+        if (authStateRef.current === 'success') {
+          startFinishSequence.current();
+        }
+      }, 1800)
+    );
 
     return () => {
       timers.forEach(clearTimeout);
+      timers.length = 0;
     };
   }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    if (authState === 'error') {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current.length = 0;
+      sweepStartedRef.current = false;
+      minBreathingReachedRef.current = false;
+      return;
+    }
+    if (authState === 'success' && minBreathingReachedRef.current) {
+      startFinishSequence.current();
+    }
+  }, [authState]);
 
   const welcomeHeading = formatWelcomeHeading(name);
   const showSpinner = phase === 'entering' || phase === 'breathing';
@@ -132,7 +184,7 @@ export default function WelcomeLoginTransition({
             phase === 'entering'
               ? { duration: 0.4, ease: EASE_SMOOTH }
               : phase === 'breathing'
-                ? { duration: 1.2, ease: 'easeInOut' }
+                ? { duration: 1.2, ease: 'easeInOut', repeat: Infinity }
                 : { duration: 0.6, ease: EASE_SWEEP }
           }
           className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(155vw,860px)] h-[min(155vw,860px)] rounded-full will-change-transform"
@@ -155,7 +207,7 @@ export default function WelcomeLoginTransition({
         </motion.div>
       )}
 
-      {/* Centered small spinner with "Signing you in" */}
+      {/* Centered "Signing you in" text during entering/breathing (no spinner/dots) */}
       {!prefersReducedMotion && (
         <motion.div
           data-testid="signing-in-indicator"
@@ -166,14 +218,8 @@ export default function WelcomeLoginTransition({
               : { opacity: 0, y: -8, scale: 0.95 }
           }
           transition={{ duration: 0.28, ease: EASE_SMOOTH }}
-          className="relative z-10 inline-flex items-center gap-2.5 px-4 py-2 pointer-events-none"
+          className="relative z-10 inline-flex items-center px-4 py-2 pointer-events-none"
         >
-          <Spinner
-            size={18}
-            tone="theme"
-            className="shrink-0"
-            label="Signing you in"
-          />
           <span
             className={`text-[16px] font-medium tracking-[-0.012em] ${
               isDark ? 'text-[#F5F7FA]' : 'text-[#223A5E]'
@@ -231,12 +277,13 @@ export default function WelcomeLoginTransition({
                 {welcomeHeading}
               </h1>
               <p
-                data-testid="welcome-focus-line"
+                data-testid="welcome-bangla-line"
+                lang="bn"
                 className={`text-[16px] sm:text-[18px] font-normal leading-[1.6] ${
                   isDark ? 'text-[#8AAEE0]' : 'text-[#3A67B0]'
                 }`}
               >
-                Welcome! Let’s start focusing today.
+                স্বাগতম! আজও ফোকাস শুরু হোক।
               </p>
             </div>
           </div>

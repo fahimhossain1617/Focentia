@@ -74,14 +74,14 @@ export interface VoiceSessionCallbacks {
 
 // ── Audio Capture & Segmentation Constants ──
 const AUDIO_BITRATE_BPS = 32_000; // 32 kbps Opus mono 16kHz (~4 KB/s for fast mobile upload)
-const STOP_TAIL_MS = 130; // Short tail on stop so final syllable isn't clipped while keeping stop snappy
+const STOP_TAIL_MS = 250; // Tail on stop so trailing words/syllables are never clipped
 const SPEECH_RMS_THRESHOLD = 0.004; // Gentle threshold purely to skip pure-silence recordings
 const MIN_SPEECH_FRAMES = 2;
 const MIN_AUDIO_BLOB_BYTES = 600;
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MB server limit
 // Pause-split chunking during recording so only the last short tail chunk remains at Stop
 const CHUNK_MIN_SPEECH_MS = 2_200; // Wait at least 2.2s before splitting on pause
-const CHUNK_PAUSE_SPLIT_MS = 420; // Natural pause threshold to stream completed chunk in background
+const CHUNK_PAUSE_SPLIT_MS = 650; // Natural pause threshold (prevents cutting mid-word/soft pauses)
 const CHUNK_SOFT_MAX_MS = 8_500; // Soft cap: split on any brief >= 180ms dip
 const CHUNK_MICRO_PAUSE_MS = 180;
 const CHUNK_HARD_MAX_MS = 12_000; // Hard cap: split every 12s even during continuous speech

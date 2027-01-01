@@ -164,6 +164,9 @@ object NotchGloryAiPanelBuilder {
                 })
             }
             val pillTextColor = if (palette.isDark) Color.parseColor("#F5F7FA") else Color.parseColor("#111827")
+            val isActivelyCapturingPill =
+                voiceEngine.voiceState == NotchVoiceEngine.VoiceState.LISTENING ||
+                    voiceEngine.voiceState == NotchVoiceEngine.VoiceState.STARTING
             val statusTv = TextView(context).apply {
                 text = when {
                     voiceEngine.errorMessage != null -> voiceEngine.errorMessage
@@ -172,8 +175,9 @@ object NotchGloryAiPanelBuilder {
                     snap.isThinking || snap.isTyping -> snap.statusText.ifBlank {
                         if (isBn) "ভাবছি…" else "Thinking…"
                     }
-                    voiceEngine.isMicPaused -> if (isBn) "মাইক বন্ধ" else "Mic off"
-                    else -> if (isBn) "শুনছি..." else "Listening..."
+                    voiceEngine.followUpPrompt != null -> voiceEngine.followUpPrompt
+                    isActivelyCapturingPill -> if (isBn) "শুনছি..." else "Listening..."
+                    else -> if (isBn) "মাইক বন্ধ" else "Mic off"
                 }
                 setTextColor(if (voiceEngine.errorMessage != null) Color.parseColor("#EF4444") else pillTextColor)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -190,7 +194,7 @@ object NotchGloryAiPanelBuilder {
                 layoutParams = LinearLayout.LayoutParams(sz, sz).apply { marginEnd = dp(8) }
                 isClickable = true
                 addView(NotchIconView(context, NotchIconKind.MIC).apply {
-                    setTint(if (voiceEngine.isMicPaused) palette.textMuted else pillTextColor)
+                    setTint(if (isActivelyCapturingPill) pillTextColor else palette.textMuted)
                     layoutParams = FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER)
                 })
                 setOnClickListener {
@@ -361,16 +365,20 @@ object NotchGloryAiPanelBuilder {
         if (voiceOpen) {
             val isSharingNow = NotchScreenShareManager.isSharing
 
-            // Centered status text ("Listening...")
+            // Centered status text — label & mic button highlight always match real capture state
+            val isActivelyCapturing =
+                voiceEngine.voiceState == NotchVoiceEngine.VoiceState.LISTENING ||
+                    voiceEngine.voiceState == NotchVoiceEngine.VoiceState.STARTING
             val cardStatusText = voiceEngine.errorMessage
                 ?: snap.errorText.takeIf { it.isNotBlank() }
                 ?: when {
                     voiceEngine.isTranscribing -> if (isBn) "তোমার কথা বুঝতেছি…" else "Transcribing…"
                     snap.isThinking -> snap.statusText.ifBlank { if (isBn) "ভাবছি…" else "Thinking…" }
                     snap.isTyping -> if (isBn) "উত্তর লিখছি…" else "Responding…"
-                    voiceEngine.isMicPaused -> if (isBn) "মাইক বন্ধ" else "Mic off"
                     voiceEngine.followUpPrompt != null -> voiceEngine.followUpPrompt
-                    else -> if (isBn) "শুনছি…" else "Listening..."
+                    isActivelyCapturing -> if (isBn) "শুনছি…" else "Listening..."
+                    voiceEngine.isManuallyPaused || voiceEngine.isMicPaused -> if (isBn) "মাইক বন্ধ" else "Mic off"
+                    else -> if (isBn) "মাইক বন্ধ" else "Mic off"
                 }
             root.addView(TextView(context).apply {
                 text = cardStatusText
@@ -605,11 +613,11 @@ object NotchGloryAiPanelBuilder {
                 }
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (voiceEngine.isMicPaused) palette.softTint else palette.accent)
+                    setColor(if (isActivelyCapturing) palette.accent else palette.softTint)
                 }
                 isClickable = true
                 addView(NotchIconView(context, NotchIconKind.MIC).apply {
-                    setTint(if (voiceEngine.isMicPaused) palette.textPrimary else Color.WHITE)
+                    setTint(if (isActivelyCapturing) Color.WHITE else palette.textPrimary)
                     layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
                 })
                 GlassCurvedRimDrawable.attachPressFeedback(this)

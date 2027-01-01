@@ -201,7 +201,15 @@ export default function DashboardPage() {
     return lang === "bn" ? "চ্যাম্পিয়ন" : "Champion";
   }, [user, lang]);
 
-  const [showAndroidPermCard, setShowAndroidPermCard] = useState(false);
+  const [showAndroidPermCard, setShowAndroidPermCard] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      if (localStorage.getItem(getHomePermDismissedKey()) === "true") return false;
+      return localStorage.getItem("focentia_android_perm_banner_v1") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [webNotifPermission, setWebNotifPermission] = useState<NotificationPermission | "unsupported">("granted");
   const [showNotifBlockedHint, setShowNotifBlockedHint] = useState(false);
 
@@ -259,6 +267,7 @@ export default function DashboardPage() {
       e.stopPropagation();
       try {
         localStorage.setItem(getHomePermDismissedKey(), "true");
+        localStorage.setItem("focentia_android_perm_banner_v1", "false");
       } catch {}
       setShowAndroidPermCard(false);
     },
@@ -277,9 +286,16 @@ export default function DashboardPage() {
       }
     };
 
+    const persistPermBanner = (show: boolean) => {
+      setShowAndroidPermCard(show);
+      try {
+        localStorage.setItem("focentia_android_perm_banner_v1", show ? "true" : "false");
+      } catch {}
+    };
+
     const evaluateAndroidPermissions = () => {
       if (!isAndroidAppOrDevPreview() || isDismissed()) {
-        setShowAndroidPermCard(false);
+        persistPermBanner(false);
         return;
       }
 
@@ -287,7 +303,7 @@ export default function DashboardPage() {
         void appBlocker.getPermissionStatus().then((status) => {
           if (!active) return;
           if (isDismissed()) {
-            setShowAndroidPermCard(false);
+            persistPermBanner(false);
             return;
           }
           const allCoreOn =
@@ -295,18 +311,18 @@ export default function DashboardPage() {
             Boolean(status.usageAccess) &&
             Boolean(status.overlay) &&
             Boolean(status.batteryOptimizationIgnored);
-          setShowAndroidPermCard(!allCoreOn);
+          persistPermBanner(!allCoreOn);
         });
       } else if (isDevAndroidPreviewActive()) {
         // Localhost development preview of Android Permission Card
         try {
           const previewDone = localStorage.getItem("focentia_dev_preview_perms_all_on") === "true";
-          setShowAndroidPermCard(!previewDone && !isDismissed());
+          persistPermBanner(!previewDone && !isDismissed());
         } catch {
-          setShowAndroidPermCard(!isDismissed());
+          persistPermBanner(!isDismissed());
         }
       } else {
-        setShowAndroidPermCard(false);
+        persistPermBanner(false);
       }
     };
 
@@ -582,7 +598,7 @@ export default function DashboardPage() {
 
   return (
     <main className={styles.homeShell}>
-      {/* Android-only compact navy Permission Card (Order: Top Navbar -> Permission Card -> User Name -> Cards) */}
+      {/* Android-only compact navy Permission Card — persisted initial state prevents post-render jump */}
       {showAndroidPermCard && (
         <section
           aria-label="Finish setting up Focentia"
@@ -595,6 +611,9 @@ export default function DashboardPage() {
               e.preventDefault();
               navigateTo("permissions");
             }
+          }}
+          style={{
+            transition: "opacity 240ms ease-out, transform 240ms ease-out",
           }}
           className={`relative w-full rounded-2xl px-4 py-3.5 transition-colors cursor-pointer border shadow-none ${
             isLight

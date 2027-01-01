@@ -63,6 +63,17 @@ export default function VerifyEmailOtp({
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const verifyingRef = useRef(false);
+  const serverStatusRef = useRef<'idle' | 'pending' | 'success' | 'error'>('idle');
+  const serverErrorRef = useRef<string | null>(null);
+  const minCircleReachedRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Fit all 6 boxes neatly in one row on small phones (320px/360px+) while preserving exact zip styling
   const boxGeometry = useMemo(() => {
@@ -91,98 +102,120 @@ export default function VerifyEmailOtp({
     };
   }, [clearTimers]);
 
-  const runSuccessChoreography = useCallback(() => {
+  const finishToDoneAndNavigate = useCallback(() => {
+    if (!isMountedRef.current) return;
     clearTimers();
     setFocusedIndex(null);
     setErrorMessage(null);
-
-    if (prefersReducedMotion) {
-      setPhase('done');
-      const tDone = setTimeout(() => {
-        onSuccess();
-      }, 650);
-      timersRef.current.push(tDone);
-      return;
-    }
-
-    // Step 1: All 6 boxes light up in blue together (0ms)
-    setPhase('glow');
-
-    // Step 2: Move into 3x2 spaced grid (220ms)
-    const t1 = setTimeout(() => {
-      setPhase('square');
-    }, 220);
-
-    // Step 3: Straight bridge lines draw strictly inside gaps between facing edges (720ms)
-    const t2 = setTimeout(() => {
-      setPhase('lines');
-    }, 720);
-
-    // Step 4: Unified glassy structure rotates smoothly & rounds into frosted glass circle (1060ms)
-    const t3 = setTimeout(() => {
-      setPhase('circle');
-    }, 1060);
-
-    // Step 5: Checkmark draws inside the frosted glass circle and text reads "You’re in!"
-    const t4 = setTimeout(() => {
-      setPhase('done');
-    }, 1860);
-
-    // Step 6: Hold 750ms after tick starts so the checkmark completes visibly before navigating
-    const t5 = setTimeout(() => {
+    setPhase('done');
+    // Checkmark draw = 420ms; wait 220ms after completion (within 0.1–0.3s requirement)
+    const holdMs = prefersReducedMotion ? 200 : 640;
+    const tDone = setTimeout(() => {
+      if (!isMountedRef.current) return;
       onSuccess();
-    }, 2610);
-
-    timersRef.current.push(t1, t2, t3, t4, t5);
+    }, holdMs);
+    timersRef.current.push(tDone);
   }, [clearTimers, onSuccess, prefersReducedMotion]);
 
+  const handleServerFailure = useCallback(
+    (msg: string) => {
+      if (!isMountedRef.current) return;
+      clearTimers();
+      verifyingRef.current = false;
+      serverStatusRef.current = 'error';
+      minCircleReachedRef.current = false;
+      setPhase('error');
+      setShakeSeq((s) => s + 1);
+      setErrorMessage(msg || 'Incorrect verification code. Please check and try again.');
+      onWrongCode();
+
+      const resetTimer = setTimeout(() => {
+        if (!isMountedRef.current) return;
+        setDigits(Array(CODE_LENGTH).fill(''));
+        setPhase('input');
+        setFocusedIndex(0);
+        inputRefs.current[0]?.focus();
+      }, 620);
+      timersRef.current.push(resetTimer);
+    },
+    [clearTimers, onWrongCode]
+  );
+
   const checkCode = useCallback(
-    async (nextDigits: string[]) => {
+    (nextDigits: string[]) => {
       const joined = nextDigits.join('');
       if (joined.length < CODE_LENGTH || verifyingRef.current) return;
 
       verifyingRef.current = true;
-      setPhase('verifying');
+      serverStatusRef.current = 'pending';
+      serverErrorRef.current = null;
+      minCircleReachedRef.current = false;
+      clearTimers();
+      setFocusedIndex(null);
       setErrorMessage(null);
+      setResendMessage(null);
 
-      try {
-        const res = await onVerifyCode(joined);
-        if (res.ok) {
-          runSuccessChoreography();
-          return;
-        }
-
-        clearTimers();
-        setPhase('error');
-        setShakeSeq((s) => s + 1);
-        setErrorMessage(res.error || 'Incorrect verification code. Please check and try again.');
-        onWrongCode();
-
-        const resetTimer = setTimeout(() => {
-          setDigits(Array(CODE_LENGTH).fill(''));
-          setPhase('input');
-          setFocusedIndex(0);
-          inputRefs.current[0]?.focus();
-        }, 560);
-        timersRef.current.push(resetTimer);
-      } catch (err: unknown) {
-        clearTimers();
-        setPhase('error');
-        setShakeSeq((s) => s + 1);
-        setErrorMessage((err as Error)?.message || 'Verification failed. Please try again.');
-        onWrongCode();
-        const resetTimer = setTimeout(() => {
-          setDigits(Array(CODE_LENGTH).fill(''));
-          setPhase('input');
-          setFocusedIndex(0);
-          inputRefs.current[0]?.focus();
-        }, 560);
-        timersRef.current.push(resetTimer);
-      } finally {
-        verifyingRef.current = false;
+      // Start the zip choreography IMMEDIATELY together with server verification (no dots/spinner!)
+      if (prefersReducedMotion) {
+        setPhase('circle');
+        minCircleReachedRef.current = true;
+      } else {
+        // Step 1 (0ms): All 6 boxes light up in blue together
+        setPhase('glow');
+        // Step 2 (220ms): Move into 3x2 grid
+        const t1 = setTimeout(() => {
+          if (!isMountedRef.current || serverStatusRef.current === 'error') return;
+          setPhase('square');
+        }, 220);
+        // Step 3 (720ms): Straight bridge lines draw strictly inside facing gaps
+        const t2 = setTimeout(() => {
+          if (!isMountedRef.current || serverStatusRef.current === 'error') return;
+          setPhase('lines');
+        }, 720);
+        // Step 4 (1060ms): Unified glassy structure rotates smoothly & rounds into frosted circle
+        const t3 = setTimeout(() => {
+          if (!isMountedRef.current || serverStatusRef.current === 'error') return;
+          setPhase('circle');
+        }, 1060);
+        // Earliest moment tick may draw (1860ms — after first full turn completes)
+        const t4 = setTimeout(() => {
+          if (!isMountedRef.current) return;
+          minCircleReachedRef.current = true;
+          if (serverStatusRef.current === 'success') {
+            finishToDoneAndNavigate();
+          } else if (serverStatusRef.current === 'error') {
+            handleServerFailure(serverErrorRef.current || 'Incorrect verification code. Please check and try again.');
+          }
+        }, 1860);
+        timersRef.current.push(t1, t2, t3, t4);
       }
+
+      // Fire server verification concurrently with the animation
+      Promise.resolve()
+        .then(() => onVerifyCode(joined))
+        .then((res) => {
+          if (!isMountedRef.current) return;
+          if (res.ok) {
+            serverStatusRef.current = 'success';
+            if (minCircleReachedRef.current) {
+              finishToDoneAndNavigate();
+            }
+          } else {
+            const msg = res.error || 'Incorrect verification code. Please check and try again.';
+            serverStatusRef.current = 'error';
+            serverErrorRef.current = msg;
+            handleServerFailure(msg);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!isMountedRef.current) return;
+          const msg = (err as Error)?.message || 'Verification failed. Please try again.';
+          serverStatusRef.current = 'error';
+          serverErrorRef.current = msg;
+          handleServerFailure(msg);
+        });
     },
-    [clearTimers, onVerifyCode, onWrongCode, runSuccessChoreography]
+    [clearTimers, finishToDoneAndNavigate, handleServerFailure, onVerifyCode, prefersReducedMotion]
   );
 
   const handleChange = (index: number, raw: string) => {
@@ -432,27 +465,47 @@ export default function VerifyEmailOtp({
         {showUnifiedShape && (
           <motion.div
             initial={{
-              width: 150,
+              width: 178,
               height: 112,
               borderRadius: 24,
               rotate: 0,
               opacity: 0.85,
             }}
             animate={
-              phase === 'circle' || phase === 'done'
+              phase === 'circle'
                 ? {
                     width: 92,
                     height: 92,
                     borderRadius: 999,
-                    rotate: 360,
+                    rotate: [0, 360],
                     opacity: 1,
                   }
-                : {}
+                : phase === 'done'
+                  ? {
+                      width: 92,
+                      height: 92,
+                      borderRadius: 999,
+                      rotate: 0,
+                      opacity: 1,
+                    }
+                  : {}
             }
-            transition={{
-              duration: prefersReducedMotion ? 0.15 : 0.8,
-              ease: EASE_SMOOTH,
-            }}
+            transition={
+              phase === 'circle'
+                ? {
+                    width: { duration: prefersReducedMotion ? 0.15 : 0.72, ease: EASE_SMOOTH },
+                    height: { duration: prefersReducedMotion ? 0.15 : 0.72, ease: EASE_SMOOTH },
+                    borderRadius: { duration: prefersReducedMotion ? 0.15 : 0.72, ease: EASE_SMOOTH },
+                    opacity: { duration: 0.25, ease: EASE_SMOOTH },
+                    rotate: prefersReducedMotion
+                      ? { duration: 0.15 }
+                      : { duration: 1.05, ease: 'linear', repeat: Infinity },
+                  }
+                : {
+                    duration: prefersReducedMotion ? 0.15 : 0.3,
+                    ease: EASE_SMOOTH,
+                  }
+            }
             className={`focentia-glass-circle absolute z-30 border-[2.5px] ${
               isDark ? 'border-[#8AAEE0]/85' : 'border-[#3A67B0]/85'
             } flex items-center justify-center`}
@@ -467,14 +520,14 @@ export default function VerifyEmailOtp({
             {phase === 'done' && (
               <svg
                 viewBox="0 0 44 44"
-                width="42"
-                height="42"
+                width="44"
+                height="44"
                 fill="none"
                 aria-hidden="true"
-                className="relative z-10"
+                className="relative z-10 overflow-visible"
               >
                 <motion.path
-                  d="M11 23 L19 31 L34 14"
+                  d="M11 23 L19 31 L33 14"
                   stroke={isDark ? '#F5F7FA' : '#223A5E'}
                   strokeWidth="4.2"
                   strokeLinecap="round"
@@ -641,7 +694,7 @@ export default function VerifyEmailOtp({
         })}
       </motion.div>
 
-      {/* Error message / verifying orbit animation / Resend control */}
+      {/* Error message / Resend control — NO dots or spinner during verification (the zip morph IS the loader) */}
       {phase === 'done' ? (
         <motion.p
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 6 }}
@@ -652,30 +705,14 @@ export default function VerifyEmailOtp({
         >
           You’re in!
         </motion.p>
-      ) : phase === 'verifying' || isMorphing ? (
+      ) : isMorphing ? (
         <div
           className="w-full flex flex-col items-center justify-center min-h-[44px]"
-          data-testid="otp-verifying-orbit"
+          data-testid="otp-verifying-state"
           role="status"
+          aria-live="polite"
           aria-label="Verifying code"
-        >
-          {phase === 'verifying' && (
-            <motion.div
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }}
-              className="relative w-9 h-9"
-            >
-              <span
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
-                style={{ backgroundColor: isDark ? '#8AAEE0' : '#223A5E' }}
-              />
-              <span
-                className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full"
-                style={{ backgroundColor: isDark ? '#3A67B0' : '#4A6C9B' }}
-              />
-            </motion.div>
-          )}
-        </div>
+        />
       ) : (
         <div className="w-full flex flex-col items-center gap-2 text-center">
           {errorMessage && (

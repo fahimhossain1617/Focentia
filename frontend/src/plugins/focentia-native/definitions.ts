@@ -245,4 +245,23 @@ export interface FocentiaNativePlugin {
   // Persistent install-scoped onboarding completion flag (stored in noBackupFilesDir)
   getOnboardingCompleted(): Promise<{ completed: boolean; isFreshInstall: boolean }>;
   setOnboardingCompleted(options: { completed: boolean }): Promise<SaveResult>;
+
+  // Encrypted per-account saved login credentials (Android Keystore AES-256-GCM; never localStorage)
+  saveAccountCredential(options: {
+    accountId: string;
+    refreshToken: string;
+    savedAt?: number;
+    e2eeKey?: string;
+  }): Promise<SaveResult>;
+  getAccountCredential(options: {
+    accountId: string;
+  }): Promise<{
+    found: boolean;
+    expired: boolean;
+    refreshToken?: string;
+    savedAt?: number;
+    e2eeKey?: string;
+  }>;
+  deleteAccountCredential(options: { accountId: string }): Promise<{ deleted: boolean }>;
+  clearAllAccountCredentials(): Promise<{ cleared: boolean }>;
 }

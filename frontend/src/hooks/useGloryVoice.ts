@@ -879,18 +879,25 @@ export function useGloryVoice(options: UseGloryVoiceOptions): UseGloryVoiceRetur
         };
         stopFallbackTimerRef.current = setTimeout(finish, RECORDER_STOP_FALLBACK_MS);
 
-        try {
-          if (typeof recorder.requestData === 'function') {
-            try {
-              recorder.requestData();
-            } catch {
-              // Ignore requestData errors if unsupported
+        // Capture a short 250ms tail before stopping so final words/syllables are never clipped
+        setTimeout(() => {
+          try {
+            if (typeof recorder.requestData === 'function') {
+              try {
+                recorder.requestData();
+              } catch {
+                // Ignore requestData errors if unsupported
+              }
             }
+            if (recorder.state !== 'inactive') {
+              recorder.stop();
+            } else {
+              finish();
+            }
+          } catch {
+            finish();
           }
-          recorder.stop();
-        } catch {
-          finish();
-        }
+        }, 250);
       });
     }
 

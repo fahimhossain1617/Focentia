@@ -245,4 +245,33 @@ export class FocentiaNativeWeb extends WebPlugin implements FocentiaNativePlugin
   async setOnboardingCompleted(_options: { completed: boolean }): Promise<SaveResult> {
     return { saved: false };
   }
+
+  async saveAccountCredential(_options: {
+    accountId: string;
+    refreshToken: string;
+    savedAt?: number;
+    e2eeKey?: string;
+  }): Promise<SaveResult> {
+    return { saved: false };
+  }
+
+  async getAccountCredential(_options: {
+    accountId: string;
+  }): Promise<{
+    found: boolean;
+    expired: boolean;
+    refreshToken?: string;
+    savedAt?: number;
+    e2eeKey?: string;
+  }> {
+    return { found: false, expired: false };
+  }
+
+  async deleteAccountCredential(_options: { accountId: string }): Promise<{ deleted: boolean }> {
+    return { deleted: false };
+  }
+
+  async clearAllAccountCredentials(): Promise<{ cleared: boolean }> {
+    return { cleared: false };
+  }
 }

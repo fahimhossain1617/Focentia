@@ -58,6 +58,7 @@ function CityBarsIcon({ className }: { className?: string }) {
 import notificationService from "../../services/notificationService";
 import { userService } from "../../services/userService";
 import { authService } from "../../services/authService";
+import { accountManager } from "../../services/accountManager";
 import { clearPersistedAppState } from "../../services/indexedDBStorage";
 import { localDb } from "../../services/localDbService";
 import { aiConsentService } from "../../services/aiConsentService";
@@ -952,12 +953,18 @@ export default function SettingsPage() {
       });
 
       if (res.success) {
+        const deletedUserId = user?.id;
+        if (deletedUserId) {
+          accountManager.removeRememberedAccount(deletedUserId);
+          void accountManager.deleteSecureCredential(deletedUserId);
+        }
         if (deleteScope === "full_wipe") {
-          if (user?.id) {
-            await localDb.clearAllUserData(user.id);
+          if (deletedUserId) {
+            await localDb.clearAllUserData(deletedUserId);
           }
           await clearPersistedAppState();
         }
+        await authService.clearSession("global");
         logout();
         showToast(
           deleteScope === "keep_local"

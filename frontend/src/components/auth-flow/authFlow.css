@@ -28,11 +28,21 @@
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   font-family: var(--font-inter), var(--font-bengali), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color: var(--text);
-  background: transparent;
+  background: var(--bg);
+}
+
+.focentia-auth-flow-root::-webkit-scrollbar,
+.focentia-bottom-card::-webkit-scrollbar,
+.focentia-desktop-card::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .focentia-auth-flow-root main {
@@ -135,6 +145,8 @@
   max-height: 84dvh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: linear-gradient(
     168deg,
     rgba(255, 255, 255, 0.78) 0%,
@@ -189,6 +201,8 @@
 
 /* Luminous Focentia frosted glassmorphism for floating cards — exact copy from zip */
 .focentia-desktop-card {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: linear-gradient(
     148deg,
     rgba(255, 255, 255, 0.80) 0%,
@@ -207,6 +221,8 @@
 }
 
 .focentia-auth-flow-root[data-flow-theme="dark"] .focentia-desktop-card {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: linear-gradient(
     148deg,
     rgba(28, 52, 92, 0.66) 0%,
@@ -225,6 +241,8 @@
 }
 
 .focentia-auth-flow-root[data-flow-theme="dark"][data-flow-rich="true"] .focentia-desktop-card {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: linear-gradient(
     148deg,
     rgba(22, 42, 76, 0.74) 0%,

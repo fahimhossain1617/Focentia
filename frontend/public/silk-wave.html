@@ -67,14 +67,36 @@
         // Strictly internal micro-dust ("জড়ি") intensity (locked at 1.05x)
         DUST_INTENSITY: 1.05,
 
-        // Voice / Microphone reactivity settings (ready for future mic hookup):
-        // When voice is silent (below NOISE_GATE), wave stays at exact BASE_AMP (1.50x).
-        // When speaking, amplitude smoothly expands up to BASE_AMP + VOICE_GAIN and returns smoothly.
-        VOICE_GAIN: 0.72,
-        NOISE_GATE: 0.025,
-        VOICE_ATTACK_SPEED: 14.0,  // Fast smooth rise when speaking
-        VOICE_RELEASE_SPEED: 7.0,  // Gentle smooth settle back to 1.50x when silent
+        // Voice / Microphone reactivity settings:
+        // Fast attack on voice onset, slower release when pausing, subtle speed boost for vibrating feel.
+        VOICE_GAIN: 1.45,
+        NOISE_GATE: 0.008,
+        VOICE_ATTACK_SPEED: 18.0,  // Fast responsive rise when speaking
+        VOICE_RELEASE_SPEED: 4.5,  // Slower smooth settle when pausing/silent
       };
+
+      const STATE_TARGET_AMP = {
+        mic_off: 0.72,
+        mic_on: 0.95,
+        listening: 0.95,
+        speaking: 0.95,
+        thinking: 0.78,
+        replying: 0.76,
+      };
+      let waveState = "mic_on";
+      let stateAmp = 0.25; // Start low and ease in smoothly (350-450ms) on mic on
+      let targetStateAmp = STATE_TARGET_AMP.mic_on;
+
+      function setState(nextState) {
+        const s = typeof nextState === "string" ? nextState.trim().toLowerCase() : "listening";
+        if (STATE_TARGET_AMP[s] !== undefined) {
+          waveState = s;
+          targetStateAmp = STATE_TARGET_AMP[s];
+        } else {
+          waveState = "listening";
+          targetStateAmp = STATE_TARGET_AMP.listening;
+        }
+      }
 
       /* =======================================================================
          FINAL LOCKED COLOR PALETTES
@@ -506,6 +528,7 @@
 
       window.SilkWaveAPI = {
         setTheme,
+        setState,
         attachMicrophone,
         detachMicrophone,
         setVoiceLevel,
@@ -536,8 +559,7 @@
         const dt = Math.min((ts - lastTs) / 1000, 0.05);
         lastTs = ts;
 
-        // Continuous locked speed (0.90x)
-        time += dt * CONFIG.SPEED;
+        // time is advanced below using reactive speedBoost (resting speed = CONFIG.SPEED)
 
         // Smooth Light/Dark theme color transitions
         const cLerp = Math.min(1, dt * 8);
@@ -548,9 +570,13 @@
         lerpVec3(curColors.crest, tgtPalette.crest, cLerp);
         lerpVec3(curColors.core, tgtPalette.core, cLerp);
 
+        // Smooth ease-in (~380ms) on mic on and calm resting settle for mic_off / thinking / replying
+        const stateLerp = Math.min(1, dt * (waveState === "mic_on" || waveState === "listening" ? 5.2 : 3.8));
+        stateAmp += (targetStateAmp - stateAmp) * stateLerp;
+
         // Compute live voice energy (from attached mic OR external setVoiceLevel)
-        let targetVoice = externalVoiceLevel;
-        if (micActive && analyser && dataArr) {
+        let targetVoice = waveState === "mic_off" || waveState === "thinking" || waveState === "replying" ? 0 : externalVoiceLevel;
+        if (micActive && analyser && dataArr && waveState !== "mic_off") {
           analyser.getByteTimeDomainData(dataArr);
           let sum = 0;
           for (let i = 0; i < dataArr.length; i++) {
@@ -559,14 +585,18 @@
           }
           const rms = Math.sqrt(sum / dataArr.length);
           const gated = Math.max(0, rms - CONFIG.NOISE_GATE);
-          targetVoice = Math.max(targetVoice, Math.min(1.0, gated * 5.2));
+          targetVoice = Math.max(targetVoice, Math.min(1.0, Math.sqrt(gated * 16.0)));
         }
 
-        // Smooth attack & release so resting wave ALWAYS stays cleanly at 1.50x
+        // Fast attack, slower release so wave clearly grows & shrinks with loudness
         const rate = targetVoice > smoothVoice ? CONFIG.VOICE_ATTACK_SPEED : CONFIG.VOICE_RELEASE_SPEED;
         smoothVoice += (targetVoice - smoothVoice) * Math.min(1, dt * rate);
 
-        const activeAmp = CONFIG.BASE_AMP + smoothVoice * CONFIG.VOICE_GAIN;
+        // Vibrating energy boost proportional to voice loudness
+        const speedBoost = 1.0 + smoothVoice * 1.15;
+        time += dt * CONFIG.SPEED * speedBoost;
+
+        const activeAmp = stateAmp + smoothVoice * CONFIG.VOICE_GAIN;
 
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform2f(uRes, canvas.width, canvas.height);

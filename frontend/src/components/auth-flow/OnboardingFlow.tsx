@@ -33,7 +33,7 @@ import { onboardingStorage } from '@/services/onboardingStorage';
 import { useAuth } from '@/context/AuthContext';
 import { useAppContext } from '@/context/AppContext';
 import type { User } from '@/types';
-import type { RememberedAccount } from '@/services/accountManager';
+import { accountManager, type RememberedAccount } from '@/services/accountManager';
 import './authFlow.css';
 
 export type FlowScreenId =
@@ -200,11 +200,13 @@ export default function OnboardingFlow({
   const vp = useVisualViewport();
   const {
     loginWithCredentials,
+    loginWithSavedAccount,
     loginWithGoogle,
     enterGuestMode,
     onAuthSuccess,
     rememberedAccounts,
     removeRememberedAccount,
+    setAuthTransitionPending,
   } = useAuth();
   const { state, showToast } = useAppContext();
 
@@ -242,9 +244,12 @@ export default function OnboardingFlow({
   const [guestSubmitting, setGuestSubmitting] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [welcomePhase, setWelcomePhase] = useState<WelcomePhase | null>(null);
+  const [welcomeAuthState, setWelcomeAuthState] = useState<'pending' | 'success' | 'error'>('pending');
   const [welcomeUserName, setWelcomeUserName] = useState<string>('');
+  const [savedPasswordPlaceholder, setSavedPasswordPlaceholder] = useState(false);
   const [showSavedSheet, setShowSavedSheet] = useState(false);
   const loginPasswordInputRef = useRef<HTMLInputElement>(null);
+  const signupErrorRef = useRef<HTMLParagraphElement>(null);
   const screenRef = useRef<FlowScreenId>(screen);
   screenRef.current = screen;
   const flowGenRef = useRef<number>(0);
@@ -285,15 +290,115 @@ export default function OnboardingFlow({
   }, [showSavedSheet, rememberedAccounts.length, closeSavedSheet]);
 
   const handleSelectRememberedAccount = useCallback(
-    (account: RememberedAccount) => {
+    async (account: RememberedAccount) => {
+      if (loginSubmitting || welcomePhase !== null) return;
+      const isBn =
+        state?.lang === 'bn' ||
+        (typeof document !== 'undefined' && document.documentElement.lang?.startsWith('bn'));
+
       setLoginEmail(account.email);
       setLoginError(null);
+      setShowLoginPassword(false);
       closeSavedSheet();
-      setTimeout(() => {
-        loginPasswordInputRef.current?.focus();
-      }, 120);
+
+      // Check 30-day window first (fast path before asking Keystore)
+      if (!accountManager.isWithinSavedWindow(account)) {
+        void accountManager.deleteSecureCredential(account.id);
+        setSavedPasswordPlaceholder(false);
+        setLoginPassword('');
+        setTimeout(() => {
+          loginPasswordInputRef.current?.focus();
+        }, 120);
+        return;
+      }
+
+      // Check if an encrypted Android Keystore credential exists for this account
+      const cred = await accountManager.getSecureCredential(account.id);
+      if (cred.expired) {
+        setSavedPasswordPlaceholder(false);
+        setLoginPassword('');
+        setTimeout(() => {
+          loginPasswordInputRef.current?.focus();
+        }, 120);
+        return;
+      }
+      if (!cred.found || !cred.refreshToken) {
+        setSavedPasswordPlaceholder(false);
+        setLoginPassword('');
+        setTimeout(() => {
+          loginPasswordInputRef.current?.focus();
+        }, 120);
+        return;
+      }
+
+      // Within 30 days & Keystore credential present:
+      // Show masked dots placeholder (eye closed & disabled), DO NOT open keyboard, play login animation at once!
+      const resolvedName =
+        account.displayName || account.fullName || account.email.split('@')[0] || '';
+      setSavedPasswordPlaceholder(true);
+      setLoginPassword('');
+      setPasswordTyping(false);
+      setActiveFieldFocused(false);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+
+      setWelcomeUserName(resolvedName);
+      setLoginSubmitting(true);
+      setAuthTransitionPending(true);
+      setWelcomeAuthState('pending');
+      setWelcomePhase('pressed');
+
+      try {
+        const res = await loginWithSavedAccount(account.id);
+        if (res.success && res.user) {
+          setWelcomeUserName(res.user.displayName || res.user.fullName || resolvedName);
+          setLoginSuccess(true);
+          setWelcomeAuthState('success');
+        } else {
+          setAuthTransitionPending(false);
+          setLoginSuccess(false);
+          setWelcomeAuthState('error');
+          setWelcomePhase(null);
+          setSavedPasswordPlaceholder(false);
+          setLoginPassword('');
+          setLoginError(
+            res.error ||
+              (isBn
+                ? 'সেশন শেষ হয়ে গেছে। অনুগ্রহ করে পাসওয়ার্ড দিন।'
+                : 'Session expired. Please enter your password.')
+          );
+          setLoginShakeSeq((s) => s + 1);
+          setTimeout(() => {
+            loginPasswordInputRef.current?.focus();
+          }, 120);
+        }
+      } catch {
+        setAuthTransitionPending(false);
+        setLoginSuccess(false);
+        setWelcomeAuthState('error');
+        setWelcomePhase(null);
+        setSavedPasswordPlaceholder(false);
+        setLoginPassword('');
+        setLoginError(
+          isBn
+            ? 'সেশন শেষ হয়ে গেছে। অনুগ্রহ করে পাসওয়ার্ড দিন।'
+            : 'Session expired. Please enter your password.'
+        );
+        setLoginShakeSeq((s) => s + 1);
+        setTimeout(() => {
+          loginPasswordInputRef.current?.focus();
+        }, 120);
+      } finally {
+        setLoginSubmitting(false);
+      }
     },
-    [closeSavedSheet]
+    [
+      closeSavedSheet,
+      loginSubmitting,
+      loginWithSavedAccount,
+      setAuthTransitionPending,
+      state?.lang,
+      welcomePhase,
+    ]
   );
 
   // Forgot password & Check inbox state
@@ -709,6 +814,12 @@ export default function OnboardingFlow({
 
     setLoginError(null);
     setLoginSubmitting(true);
+    setAuthTransitionPending(true);
+    setWelcomeUserName(nameValidation.trimmed || name.trim() || cleanEmail.split('@')[0] || '');
+    setWelcomeAuthState('pending');
+    // Start the zip login animation immediately; real auth runs behind it (no second spinner).
+    setWelcomePhase('pressed');
+    (document.activeElement as HTMLElement | null)?.blur?.();
 
     try {
       const res = await loginWithCredentials(cleanEmail, loginPassword, true);
@@ -722,9 +833,11 @@ export default function OnboardingFlow({
         setWelcomeUserName(resolvedName);
         setLoginError(null);
         setLoginSuccess(true);
-        setWelcomePhase(prefersReducedMotion ? 'welcome' : 'entering');
+        setWelcomeAuthState('success');
       } else {
+        setAuthTransitionPending(false);
         setLoginSuccess(false);
+        setWelcomeAuthState('error');
         setWelcomePhase(null);
         if (res.isUnconfirmed) {
           setPendingVerifyEmail(cleanEmail);
@@ -737,7 +850,9 @@ export default function OnboardingFlow({
         setLoginShakeSeq((s) => s + 1);
       }
     } catch (err: unknown) {
+      setAuthTransitionPending(false);
       setLoginSuccess(false);
+      setWelcomeAuthState('error');
       setWelcomePhase(null);
       setLoginError(
         formatAuthErrorMessage((err as Error)?.message, 'Unable to log in right now. Please try again.')
@@ -751,9 +866,12 @@ export default function OnboardingFlow({
   const handleWelcomeComplete = useCallback(() => {
     setLoginSuccess(false);
     setWelcomePhase(null);
+    setWelcomeAuthState('pending');
+    setSavedPasswordPlaceholder(false);
     setLoginPassword('');
+    setAuthTransitionPending(false);
     completeToDashboard();
-  }, [completeToDashboard]);
+  }, [completeToDashboard, setAuthTransitionPending]);
 
   const handleOpenForgotPassword = () => {
     if (isAnyLoginBusy) return;
@@ -901,8 +1019,18 @@ export default function OnboardingFlow({
     setPasswordTyping(false);
 
     if (!signupConsentChecked) {
-      setSignupError('Please agree to the Terms of Service and Privacy Policy to continue.');
+      const isBn =
+        state?.lang === 'bn' ||
+        (typeof document !== 'undefined' && document.documentElement.lang?.startsWith('bn'));
+      setSignupError(
+        isBn
+          ? 'অনুগ্রহ করে আমাদের Terms of Service এবং Privacy Policy মেনে নিন।'
+          : 'Please accept our Terms of Service and Privacy Policy.'
+      );
       setSignupShakeSeq((s) => s + 1);
+      requestAnimationFrame(() => {
+        signupErrorRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
       return;
     }
 
@@ -942,6 +1070,7 @@ export default function OnboardingFlow({
       onboardingStorage.markCompleted();
 
       const res = await authService.signUp(cleanedName, cleanEmail, signupPassword, dobIso, {
+        termsAccepted: true,
         termsAcceptedAt: consentAcceptedAt,
         termsVersion: consentVersion,
       });
@@ -989,8 +1118,11 @@ export default function OnboardingFlow({
         return { ok: false, error: 'Missing email address. Please sign up again.' };
       }
       try {
+        // Keep OnboardingFlow mounted while the OTP circle-to-tick animation finishes
+        setAuthTransitionPending(true);
         const res = await authService.verifyOtp(targetEmail, code, 'signup');
         if (!res.success) {
+          setAuthTransitionPending(false);
           if (isServerPasswordError(res.error)) {
             setSignupAttemptedSubmit(true);
             setSignupError(
@@ -1017,6 +1149,7 @@ export default function OnboardingFlow({
         verifiedUserRef.current = res.user || null;
         return { ok: true };
       } catch (err: unknown) {
+        setAuthTransitionPending(false);
         return {
           ok: false,
           error: formatAuthErrorMessage((err as Error)?.message, 'Verification failed. Please try again.'),
@@ -1072,8 +1205,9 @@ export default function OnboardingFlow({
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('focusforge_pending_email');
     }
+    setAuthTransitionPending(false);
     completeToDashboard();
-  }, [completeToDashboard, demoOtpCode, onAuthSuccess]);
+  }, [completeToDashboard, demoOtpCode, onAuthSuccess, setAuthTransitionPending]);
 
   // Calm, mature Glory eye & expression reactions (zero mouse tracking, zero childish jumps/lines)
   const gloryState = useMemo((): {
@@ -1533,15 +1667,13 @@ export default function OnboardingFlow({
             </p>
             <h1 className={`${headlineClass} text-center`}>Check your inbox.</h1>
           </div>
-          {!vp.keyboardOpen && (
-            <p className={`${subtitleClass} text-center max-w-[310px] break-words`}>
-              Enter the {CODE_LENGTH}-digit code sent to{' '}
-              <span className="focentia-ink-text font-medium">
-                {pendingVerifyEmail || signupEmail}
-              </span>
-              .
-            </p>
-          )}
+          <p className={`${subtitleClass} text-center max-w-[310px] break-words`}>
+            Enter the {CODE_LENGTH}-digit code sent to{' '}
+            <span className="focentia-ink-text font-medium">
+              {pendingVerifyEmail || signupEmail}
+            </span>
+            .
+          </p>
         </div>
       )}
     </motion.div>
@@ -1764,15 +1896,26 @@ export default function OnboardingFlow({
                   ref={loginPasswordInputRef}
                   id="focentia-login-password"
                   name="password"
-                  type={showLoginPassword ? 'text' : 'password'}
+                  type={savedPasswordPlaceholder ? 'password' : showLoginPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  readOnly={savedPasswordPlaceholder}
                   disabled={isAnyLoginBusy}
-                  value={loginPassword}
+                  value={savedPasswordPlaceholder ? '••••••••••••' : loginPassword}
                   onChange={(e) => {
+                    if (savedPasswordPlaceholder) {
+                      setSavedPasswordPlaceholder(false);
+                      setShowLoginPassword(false);
+                      setLoginPassword('');
+                      return;
+                    }
                     setLoginPassword(e.target.value);
                     if (loginError) setLoginError(null);
                   }}
                   onFocus={(e) => {
+                    if (savedPasswordPlaceholder) {
+                      e.target.blur();
+                      return;
+                    }
                     setActiveFieldFocused(true);
                     setPasswordTyping(true);
                     handleInputFocusScroll(e);
@@ -1790,11 +1933,21 @@ export default function OnboardingFlow({
                 />
                 <button
                   type="button"
-                  onClick={() => setShowLoginPassword((s) => !s)}
-                  aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
-                  className="focentia-focus absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full inline-flex items-center justify-center focentia-muted-text hover:opacity-80 cursor-pointer"
+                  onClick={() => {
+                    if (savedPasswordPlaceholder) return;
+                    setShowLoginPassword((s) => !s);
+                  }}
+                  disabled={savedPasswordPlaceholder}
+                  aria-label={
+                    savedPasswordPlaceholder
+                      ? 'Saved session cannot be revealed'
+                      : showLoginPassword
+                        ? 'Hide password'
+                        : 'Show password'
+                  }
+                  className="focentia-focus absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full inline-flex items-center justify-center focentia-muted-text hover:opacity-80 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  {showLoginPassword ? (
+                  {savedPasswordPlaceholder || showLoginPassword ? (
                     <EyeOff className="w-[18px] h-[18px]" />
                   ) : (
                     <Eye className="w-[18px] h-[18px]" />
@@ -1826,17 +1979,10 @@ export default function OnboardingFlow({
 
             <button
               type="submit"
-              disabled={isAnyLoginBusy}
+              disabled={isAnyLoginBusy || welcomePhase !== null}
               className={`focentia-focus focentia-primary-btn ${primaryBtnHeightClass} w-full rounded-full text-[16px] font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.985] disabled:opacity-75 disabled:cursor-not-allowed`}
             >
-              {loginSubmitting ? (
-                <>
-                  <Spinner size={16} tone="current" />
-                  <span>Logging in...</span>
-                </>
-              ) : (
-                <span>Log in</span>
-              )}
+              <span>Log in</span>
             </button>
 
             <div className="flex items-center gap-3" aria-hidden="true">
@@ -2093,8 +2239,9 @@ export default function OnboardingFlow({
                 type="checkbox"
                 checked={signupConsentChecked}
                 onChange={(e) => {
-                  setSignupConsentChecked(e.target.checked);
-                  if (signupError) setSignupError(null);
+                  const checked = e.target.checked;
+                  setSignupConsentChecked(checked);
+                  if (checked || signupError) setSignupError(null);
                 }}
                 disabled={signupSubmitting}
                 className="mt-0.5 w-4 h-4 rounded border border-[var(--input-border)] accent-[var(--primary)] cursor-pointer shrink-0"
@@ -2125,20 +2272,27 @@ export default function OnboardingFlow({
               </span>
             </label>
 
-            {signupError && (
-              <p
-                id="focentia-signup-error"
-                data-testid="signup-error"
-                role="alert"
-                className="text-[12.5px] leading-[1.35] focentia-error-text"
-              >
-                {signupError}
-              </p>
-            )}
+            <AnimatePresence initial={false}>
+              {signupError && (
+                <motion.p
+                  ref={signupErrorRef}
+                  id="focentia-signup-error"
+                  data-testid="signup-error"
+                  role="alert"
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: -3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
+                  transition={{ duration: prefersReducedMotion ? 0.08 : 0.2, ease: EASE_SMOOTH }}
+                  className="text-[12.5px] leading-[1.35] focentia-error-text"
+                >
+                  {signupError}
+                </motion.p>
+              )}
+            </AnimatePresence>
 
             <button
               type="submit"
-              disabled={signupSubmitting || !signupConsentChecked}
+              disabled={signupSubmitting}
               className={`focentia-focus focentia-primary-btn ${primaryBtnHeightClass} w-full rounded-full text-[16px] font-medium inline-flex items-center justify-center gap-2 transition-all duration-150 whitespace-nowrap cursor-pointer active:scale-[0.985] disabled:opacity-55 disabled:cursor-not-allowed ${
                 dimmedControl === 'signup-submit' ? 'opacity-70 scale-[0.98]' : 'opacity-100'
               }`}
@@ -2362,16 +2516,16 @@ export default function OnboardingFlow({
           data-step={screen}
           data-theme-mode={isFlowDark ? 'dark' : 'light'}
           style={{
-            minHeight: vp.keyboardOpen ? `${vp.visualHeight}px` : '100%',
-            height: vp.keyboardOpen ? `${vp.visualHeight}px` : undefined,
+            minHeight: '100%',
           }}
           className="relative z-10 bg-transparent w-full text-[var(--text)] overflow-x-hidden flex flex-col"
         >
-          {/* Welcome animation overlay — ONLY for successful email login */}
+          {/* Welcome animation overlay — runs immediately on email or saved-account login */}
           {welcomePhase !== null && (
             <WelcomeLoginTransition
               name={welcomeUserName || nameValidation.trimmed || name.trim()}
               isDark={isFlowDark}
+              authState={welcomeAuthState}
               onPhaseChange={setWelcomePhase}
               onComplete={handleWelcomeComplete}
             />
@@ -2407,11 +2561,7 @@ export default function OnboardingFlow({
                       {renderHeadlineBlock()}
                     </div>
 
-                    <div
-                      className={`relative flex-1 flex flex-col items-center justify-center w-full px-[20px] ${
-                        isVeryCompactHeight ? 'pb-8' : 'pb-20'
-                      }`}
-                    >
+                    <div className="relative flex-1 flex flex-col items-center justify-center w-full px-[20px] pb-16">
                       {renderActionBlock()}
                     </div>
                   </>

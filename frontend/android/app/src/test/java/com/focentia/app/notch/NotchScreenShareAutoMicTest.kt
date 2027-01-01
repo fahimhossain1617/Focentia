@@ -53,15 +53,15 @@ class NotchScreenShareAutoMicTest {
         assertEquals(NotchVoiceEngine.VadDecision.SPEECH_STARTED, vad.onFrame(0.04f, 564L))
         assertTrue(vad.hasSpoken)
 
-        // Brief 600ms pause mid-sentence must NOT stop (< 850ms)
+        // Brief 600ms pause mid-sentence must NOT stop (< 1400ms)
         assertEquals(NotchVoiceEngine.VadDecision.CONTINUE, vad.onFrame(0.002f, 1_164L))
 
         // Continued speaking refreshes lastVoiceMs
         assertEquals(NotchVoiceEngine.VadDecision.SPEECH_ACTIVE, vad.onFrame(0.04f, 1_220L))
 
-        // 850ms sustained silence after last voice frame -> STOP_SILENCE
-        assertEquals(NotchVoiceEngine.VadDecision.CONTINUE, vad.onFrame(0.002f, 2_069L))
-        assertEquals(NotchVoiceEngine.VadDecision.STOP_SILENCE, vad.onFrame(0.002f, 2_070L))
+        // 1400ms sustained silence after last voice frame -> STOP_SILENCE
+        assertEquals(NotchVoiceEngine.VadDecision.CONTINUE, vad.onFrame(0.002f, 2_619L))
+        assertEquals(NotchVoiceEngine.VadDecision.STOP_SILENCE, vad.onFrame(0.002f, 2_620L))
     }
 
     @Test

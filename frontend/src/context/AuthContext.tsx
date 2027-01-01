@@ -19,6 +19,7 @@ import { localDb } from "../services/localDbService";
 import { onboardingStorage } from "../services/onboardingStorage";
 import { accountManager, RememberedAccount } from "../services/accountManager";
 import { cryptoSession } from "../lib/crypto";
+import { cryptoSyncService } from "../services/cryptoSyncService";
 import { appBlocker } from "../lib/native/appBlocker";
 import { notchBridge } from "../features/notch/notchBridge";
 import notificationCenterService from "../services/notificationCenterService";
@@ -58,6 +59,8 @@ interface AuthContextType {
   lifecycle: AuthLifecycle;
   isGuestModeDisabled: boolean;
   rememberedAccounts: RememberedAccount[];
+  authTransitionPending: boolean;
+  setAuthTransitionPending: (pending: boolean) => void;
 
   // Modals state
   authModal: AuthModalState;
@@ -84,6 +87,7 @@ interface AuthContextType {
 
   // Actions
   loginWithCredentials: (email: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; user?: User; error?: string; isUnconfirmed?: boolean }>;
+  loginWithSavedAccount: (accountId: string) => Promise<{ success: boolean; user?: User; expired?: boolean; revoked?: boolean; error?: string }>;
   loginWithGoogle: (options?: { onError?: (message: string) => void }) => Promise<{
     success: boolean;
     redirecting?: boolean;
@@ -120,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
   const [user, setUser] = useState<User | null>(null);
   const [lifecycle, setLifecycle] = useState<AuthLifecycle>("INITIALIZING");
+  const [authTransitionPending, setAuthTransitionPending] = useState(false);
 
   const [authModal, setAuthModal] = useState<AuthModalState>({
     isOpen: false,
@@ -585,6 +590,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [onAuthSuccess]
   );
 
+  // One-tap login from a saved account within 30 days using Android Keystore AES-256-GCM credential.
+  // Never reads tokens/passwords from localStorage and verifies returned user.id === accountId.
+  const loginWithSavedAccount = useCallback(
+    async (accountId: string) => {
+      setLifecycle("AUTHENTICATING");
+      try {
+        const cred = await accountManager.getSecureCredential(accountId);
+        if (cred.expired) {
+          setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
+          return {
+            success: false,
+            expired: true,
+            error: "Session expired. Please enter your password.",
+          };
+        }
+        if (!cred.found || !cred.refreshToken) {
+          setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
+          return {
+            success: false,
+            revoked: true,
+            error: "Please enter your password to sign in.",
+          };
+        }
+
+        const res = await authService.restoreSavedSession(cred.refreshToken, accountId);
+        if (!res.success || !res.user) {
+          await accountManager.deleteSecureCredential(accountId);
+          setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
+          return {
+            success: false,
+            revoked: Boolean(res.revoked),
+            error: res.error || "Session expired. Please enter your password.",
+          };
+        }
+
+        // Persist the rotated refresh token back into Android Keystore
+        if (res.refreshToken) {
+          await accountManager.saveSecureCredential(res.user.id, res.refreshToken, cred.e2eeKey);
+        }
+
+        // Safely unlock ONLY this user's E2EE vault if key was bound to this account
+        if (cred.e2eeKey) {
+          void cryptoSyncService.unlockEncryption(res.user.id, cred.e2eeKey).catch(() => {});
+        }
+
+        onAuthSuccess(res.user, false);
+        return { success: true, user: res.user };
+      } catch (err: any) {
+        setLifecycle(onboardingStorage.isGuestSessionActive() ? "GUEST" : "UNAUTHENTICATED");
+        return {
+          success: false,
+          error: err?.message || "Could not restore session. Please enter your password.",
+        };
+      }
+    },
+    [onAuthSuccess]
+  );
+
   const enterGuestMode = useCallback(async (profile?: { name?: string; dob?: string }) => {
     onboardingStorage.setGuestSessionActive(true);
     onboardingStorage.markCompleted("guest");
@@ -706,19 +769,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
-  // Safe Logout Transaction — never clears onboarding flag or theme, never falls back to guest mode
+  // Safe Logout Transaction — never clears onboarding flag or theme, never falls back to guest mode.
+  // Saves encrypted refresh token + per-user E2EE recovery key inside Android Keystore for 30-day one-tap login,
+  // then signs out with scope: 'local' so the saved token remains valid until revoked, changed, or 30d expires.
   const confirmLogout = useCallback(async () => {
     setLifecycle("SIGNING_OUT");
     setLogoutConfirmOpen(false);
     onboardingStorage.setGuestSessionActive(false);
 
     try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const activeSession = sessionData?.session;
+      const activeUserId = activeSession?.user?.id || user?.id;
+      if (activeUserId && activeSession?.refresh_token) {
+        let userE2eeKey: string | undefined;
+        try {
+          userE2eeKey =
+            (typeof window !== "undefined"
+              ? window.localStorage.getItem(`focentia_recovery_key_${activeUserId}`) ||
+                window.localStorage.getItem(`focusforge_recovery_key_${activeUserId}`) ||
+                undefined
+              : undefined) || undefined;
+        } catch {}
+        await accountManager.saveSecureCredential(
+          activeUserId,
+          activeSession.refresh_token,
+          userE2eeKey
+        );
+        accountManager.markAccountLoggedOut(activeUserId);
+      }
       await cleanupClientUserSession(true);
-      await authService.clearSession();
+      await authService.clearSession("local");
     } catch (err) {
       console.warn("[AuthContext] Logout clear session warning:", err);
     }
 
+    setRememberedAccounts(accountManager.getRememberedAccounts());
     setUser(null);
     const guestDisabled = accountManager.isGuestModePermanentlyDisabled();
     setIsGuestModeDisabled(guestDisabled);
@@ -726,7 +812,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     showToast(t.auth.loggedOutToast, "info");
     router.push("/login");
-  }, [cleanupClientUserSession, showToast, t, router]);
+  }, [cleanupClientUserSession, showToast, t, router, user?.id]);
 
   const logout = useCallback(() => {
     promptLogout();
@@ -739,11 +825,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccountSwitcherOpen(false);
 
       try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const activeSession = sessionData?.session;
+        const activeUserId = activeSession?.user?.id || user?.id;
+        if (activeUserId && activeSession?.refresh_token) {
+          let userE2eeKey: string | undefined;
+          try {
+            userE2eeKey =
+              (typeof window !== "undefined"
+                ? window.localStorage.getItem(`focentia_recovery_key_${activeUserId}`) ||
+                  window.localStorage.getItem(`focusforge_recovery_key_${activeUserId}`) ||
+                  undefined
+                : undefined) || undefined;
+          } catch {}
+          await accountManager.saveSecureCredential(
+            activeUserId,
+            activeSession.refresh_token,
+            userE2eeKey
+          );
+          accountManager.markAccountLoggedOut(activeUserId);
+        }
         await cleanupClientUserSession(false);
-        await authService.clearSession();
+        await authService.clearSession("local");
       } catch (err) {
         console.warn("[AuthContext] Switch account sign out warning:", err);
       }
+
+      setRememberedAccounts(accountManager.getRememberedAccounts());
 
       setUser(null);
       setLifecycle("UNAUTHENTICATED");
@@ -754,7 +862,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         router.push("/login");
       }
     },
-    [cleanupClientUserSession, router]
+    [cleanupClientUserSession, router, user?.id]
   );
 
   const updateUserProfile = useCallback(
@@ -813,6 +921,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lifecycle,
         isGuestModeDisabled,
         rememberedAccounts,
+        authTransitionPending,
+        setAuthTransitionPending,
         authModal,
         authGuardModal,
         logoutConfirmOpen,
@@ -829,6 +939,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         removeRememberedAccount,
         requireAuth,
         loginWithCredentials,
+        loginWithSavedAccount,
         loginWithGoogle,
         enterGuestMode,
         logout,

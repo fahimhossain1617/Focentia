@@ -21,9 +21,10 @@ import type { FigiClipId } from './figiConfig';
 import type { OrbMood } from './useOrbMood';
 import type { AIAgentLanguage, OrbState } from '@/types/aiAgent';
 
-const SILENCE_AUTO_SEND_MS = 850;
-const SPEECH_RMS_THRESHOLD = 0.009;
-const MIN_SPEECH_FRAMES = 3; // ~150ms of speech before arming silence auto-send
+const SILENCE_AUTO_SEND_MS = 1400;
+const BASE_SPEECH_RMS_THRESHOLD = 0.004;
+const MIN_SPEECH_FRAMES = 2; // ~100ms of speech before arming silence auto-send
+const STOP_TAIL_MS = 250; // Keep trailing syllables from being clipped
 const AUDIO_BITRATE_BPS = 28_000;
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 
@@ -192,10 +193,23 @@ export function GloryVoiceChatScreen({
           rec.ondataavailable = null;
           rec.onstop = null;
           rec.onerror = null;
-        } else if (allowMutedFlush) {
-          manualFlushRecorderRef.current = rec;
+          rec.stop();
+        } else {
+          if (allowMutedFlush) {
+            manualFlushRecorderRef.current = rec;
+          }
+          // Capture a short 250ms tail so the final word is never clipped
+          window.setTimeout(() => {
+            try {
+              if (rec.state !== 'inactive') {
+                if (typeof rec.requestData === 'function') {
+                  try { rec.requestData(); } catch {}
+                }
+                rec.stop();
+              }
+            } catch {}
+          }, STOP_TAIL_MS);
         }
-        rec.stop();
       } catch {}
     }
     hasSpokenRef.current = false;
@@ -495,6 +509,7 @@ export function GloryVoiceChatScreen({
       // 50ms VAD + smoothed level loop (non-blocking if AudioContext is suspended)
       const analyser = analyserRef.current;
       const dataBuf = analyser ? new Float32Array(analyser.fftSize) : null;
+      let noiseFloorRms = 0.002;
       if (vadIntervalRef.current) clearInterval(vadIntervalRef.current);
       vadIntervalRef.current = setInterval(() => {
         if (
@@ -523,11 +538,18 @@ export function GloryVoiceChatScreen({
             sumSq += dataBuf[i] * dataBuf[i];
           }
           const rms = Math.sqrt(sumSq / dataBuf.length);
-          // Smoothed mic level (never jumpy)
-          smoothedLevelRef.current = smoothedLevelRef.current * 0.8 + Math.min(1, rms * 6) * 0.2;
+          // Smoothed mic level (adaptive so soft speech differs visibly from silence)
+          const levelGate = Math.max(noiseFloorRms * 1.6, 0.003);
+          const effectiveLevel = Math.max(0, rms - levelGate);
+          const mappedLevel = effectiveLevel > 0 ? Math.min(1, Math.sqrt(effectiveLevel * 18)) : 0;
+          smoothedLevelRef.current =
+            mappedLevel > smoothedLevelRef.current
+              ? smoothedLevelRef.current * 0.45 + mappedLevel * 0.55
+              : smoothedLevelRef.current * 0.85 + mappedLevel * 0.15;
           setMicLevel(smoothedLevelRef.current);
 
-          if (rms >= SPEECH_RMS_THRESHOLD) {
+          const adaptiveThreshold = Math.max(BASE_SPEECH_RMS_THRESHOLD, noiseFloorRms * 2.2);
+          if (rms >= adaptiveThreshold) {
             speechFramesRef.current += 1;
             if (speechFramesRef.current >= MIN_SPEECH_FRAMES) {
               hasSpokenRef.current = true;
@@ -536,6 +558,10 @@ export function GloryVoiceChatScreen({
             }
           } else {
             speechFramesRef.current = Math.max(0, speechFramesRef.current - 1);
+            if (!hasSpokenRef.current) {
+              const alpha = rms < noiseFloorRms ? 0.15 : 0.03;
+              noiseFloorRms = Math.min(0.015, Math.max(0.001, noiseFloorRms * (1 - alpha) + rms * alpha));
+            }
           }
 
           if (

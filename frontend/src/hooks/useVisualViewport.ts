@@ -27,6 +27,7 @@ export function useVisualViewport(): ViewportMetrics {
 
   useEffect(() => {
     let baselineHeight = window.innerHeight;
+    let lastWidth = window.innerWidth;
 
     const update = () => {
       const width = window.innerWidth;
@@ -35,9 +36,10 @@ export function useVisualViewport(): ViewportMetrics {
       const visualHeight = vv ? Math.round(vv.height) : innerHeight;
 
       // Update baseline when viewport grows (e.g., orientation change or keyboard dismiss)
-      if (innerHeight > baselineHeight || Math.abs(width - metrics.width) > 100) {
+      if (innerHeight > baselineHeight || Math.abs(width - lastWidth) > 100) {
         baselineHeight = innerHeight;
       }
+      lastWidth = width;
 
       // Detect software keyboard via visualViewport shrinkage
       const heightDiff = Math.max(innerHeight, baselineHeight) - visualHeight;
