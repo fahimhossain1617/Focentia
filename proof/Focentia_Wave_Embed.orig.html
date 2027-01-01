@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glassmorphic Silk Wave — Final Production Theme</title>
+  <style>
+    /* =========================================================================
+       UI GLASSMORPHISM TOKENS (LIGHT MODE & DARK MODE)
+       ========================================================================= */
+    :root {
+      /* Light Mode Interface */
+      --page-bg: #e8eff8;
+      --orb-1: rgba(58, 103, 176, 0.16);
+      --orb-2: rgba(138, 174, 224, 0.28);
+      --glass-bg: rgba(255, 255, 255, 0.88);          /* #FFFFFF · 88% */
+      --glass-border: #B9C9E0;                        /* #B9C9E0 · 100% (1dp) */
+      --glass-blur: 24px;                             /* 24px backdrop blur */
+      --glass-shadow: 0 20px 50px rgba(17, 31, 58, 0.18); /* #111F3A · 18% */
+      --toggle-bg: rgba(34, 58, 94, 0.08);
+      --toggle-text: #3F4F68;
+      --toggle-active-bg: #223A5E;
+      --toggle-active-text: #FFFFFF;
+    }
+
+    [data-theme="dark"] {
+      /* Dark Mode Interface */
+      --page-bg: #080d18;
+      --orb-1: rgba(58, 103, 176, 0.24);
+      --orb-2: rgba(138, 174, 224, 0.12);
+      --glass-bg: rgba(17, 24, 39, 0.82);             /* #111827 · 82% */
+      --glass-border: rgba(138, 174, 224, 0.25);      /* #8AAEE0 · 25% (1dp) */
+      --glass-blur: 24px;                             /* 24px backdrop blur */
+      --glass-shadow: 0 24px 60px rgba(0, 0, 0, 0.40);/* #000000 · 40% */
+      --toggle-bg: rgba(138, 174, 224, 0.12);
+      --toggle-text: #B4C0D3;
+      --toggle-active-bg: #3A67B0;
+      --toggle-active-text: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--page-bg);
+      font-family: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+      transition: background-color 0.35s ease;
+    }
+
+    /* Soft ambient backdrop behind frosted glass */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .ambient-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(72px);
+      transition: background 0.5s ease;
+    }
+
+    .ambient-orb.one {
+      width: 56vmax;
+      height: 56vmax;
+      top: -18vmax;
+      left: -12vmax;
+      background: var(--orb-1);
+    }
+
+    .ambient-orb.two {
+      width: 52vmax;
+      height: 52vmax;
+      bottom: -20vmax;
+      right: -10vmax;
+      background: var(--orb-2);
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(14px, 3vw, 28px);
+    }
+
+    /* Main Glassmorphic Container */
+    .glass-card {
+      position: relative;
+      width: min(880px, 100%);
+      height: clamp(320px, 56vh, 460px);
+      border-radius: 28px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+      box-shadow: var(--glass-shadow);
+      overflow: hidden;
+      transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    /* Subtle local contrast tint behind the wave in Light Mode */
+    [data-theme="light"] .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 14% 6%;
+      border-radius: 999px;
+      background: radial-gradient(
+        ellipse at center,
+        rgba(56, 148, 248, 0.06) 0%,
+        rgba(56, 148, 248, 0.015) 55%,
+        rgba(255, 255, 255, 0) 80%
+      );
+      pointer-events: none;
+    }
+
+    /* Full-bleed WebGL Wave Canvas */
+    #stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Compact Light / Dark Mode Toggle Pill */
+    .theme-switch {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 5;
+      display: inline-flex;
+      align-items: center;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--toggle-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      gap: 2px;
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .theme-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--toggle-text);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.22s ease;
+    }
+
+    .theme-btn.active {
+      background: var(--toggle-active-bg);
+      color: var(--toggle-active-text);
+      box-shadow: 0 2px 10px rgba(17, 31, 58, 0.22);
+    }
+
+    @media (max-width: 540px) {
+      .glass-card {
+        border-radius: 22px;
+        height: min(360px, calc(100vh - 32px));
+      }
+      .theme-switch {
+        top: 12px;
+        right: 12px;
+      }
+      .theme-btn {
+        padding: 4px 9px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop">
+    <div class="ambient-orb one"></div>
+    <div class="ambient-orb two"></div>
+  </div>
+
+  <main class="shell">
+    <section class="glass-card" id="glassCard" aria-label="Silk Wave Theme">
+      <!-- Compact Light / Dark Mode Switch -->
+      <div class="theme-switch" role="group" aria-label="থিম পরিবর্তন">
+        <button class="theme-btn" id="btnLight" type="button">☀️ লাইট</button>
+        <button class="theme-btn active" id="btnDark" type="button">🌙 ডার্ক</button>
+      </div>
+
+      <!-- Transparent WebGL Silk Wave + Strictly Internal Jori Canvas -->
+      <canvas id="stage"></canvas>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const glassCard = document.getElementById("glassCard");
+      const canvas = document.getElementById("stage");
+      const btnLight = document.getElementById("btnLight");
+      const btnDark = document.getElementById("btnDark");
+
+      const gl = canvas.getContext("webgl", {
+        alpha: true,
+        premultipliedAlpha: false,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+
+      if (!gl) return;
+
+      /* =======================================================================
+         FINAL LOCKED WAVE & JORI CONFIGURATION (Exact Selected Parameters)
+         ======================================================================= */
+      const CONFIG = {
+        // Normal continuous animation speed (locked at 0.90x)
+        SPEED: 0.90,
+
+        // Resting / idle wave height (locked at 1.50x — identical whether mic is idle or off)
+        BASE_AMP: 1.50,
+
+        // Strictly internal micro-dust ("জড়ি") intensity (locked at 1.05x)
+        DUST_INTENSITY: 1.05,
+
+        // Voice / Microphone reactivity settings (ready for future mic hookup):
+        // When voice is silent (below NOISE_GATE), wave stays at exact BASE_AMP (1.50x).
+        // When speaking, amplitude smoothly expands up to BASE_AMP + VOICE_GAIN and returns smoothly.
+        VOICE_GAIN: 0.72,
+        NOISE_GATE: 0.025,
+        VOICE_ATTACK_SPEED: 14.0,  // Fast smooth rise when speaking
+        VOICE_RELEASE_SPEED: 7.0,  // Gentle smooth settle back to 1.50x when silent
+      };
+
+      /* =======================================================================
+         FINAL LOCKED COLOR PALETTES
+         - Dark Mode  : "মিডনাইট কোবাল্ট" (#1E3A8A → #60A5FA → #DBEAFE)
+         - Light Mode : "সিলভার স্লেট"   (#1E3A5F → #3B82F6 → #93C5FD)
+         ======================================================================= */
+      function hexToVec3(hex) {
+        const n = parseInt(hex.replace("#", ""), 16);
+        return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+      }
+
+      const DARK_PALETTE = {
+        deep:  hexToVec3("#122459"),
+        body:  hexToVec3("#254BB0"),
+        edge:  hexToVec3("#60A5FA"),
+        crest: hexToVec3("#BFDBFE"),
+        core:  hexToVec3("#EFF6FF"),
+      };
+
+      const LIGHT_PALETTE = {
+        deep:  hexToVec3("#1E293B"),
+        body:  hexToVec3("#2563EB"),
+        edge:  hexToVec3("#60A5FA"),
+        crest: hexToVec3("#1E40AF"),
+        core:  hexToVec3("#BFDBFE"),
+      };
+
+      /* =======================================================================
+         WEBGL SHADERS
+         - 5 smooth bipolar sine ribbons (traveling in alternating directions)
+         - Domain-warped fibrous internal vapor smoke inside overlapping pockets
+         - Strictly internal micro-dust ("জড়ি") locked inside [minL, maxU]
+         ======================================================================= */
+      const vertexSrc = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+          v_uv = a_pos * 0.5 + 0.5;
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+
+      const fragmentSrc = `
+        precision highp float;
+
+        varying vec2 v_uv;
+        uniform vec2  u_res;
+        uniform float u_time;
+        uniform float u_amp;
+        uniform float u_light;     // 0.0 = Dark Mode, 1.0 = Light Mode (smoothly interpolated)
+        uniform float u_dustGain;  // Locked at 1.05
+
+        uniform vec3 u_cDeep;
+        uniform vec3 u_cBody;
+        uniform vec3 u_cEdge;
+        uniform vec3 u_cCrest;
+        uniform vec3 u_cCore;
+
+        const float PI = 3.14159265359;
+
+        // Smooth value noise + 4-octave FBM for organic smoky vapor inside pockets
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.53);
+          return fract(p.x * p.y);
+        }
+
+        float vnoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.50;
+          mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += a * vnoise(p);
+            p = m * p * 2.06 + vec2(1.7, 9.2);
+            a *= 0.50;
+          }
+          return v;
+        }
+
+        // Domain-warped fibrous smoke drifting smoothly along the wave flow
+        float warpedSmoke(vec2 p, float t) {
+          vec2 q = vec2(
+            fbm(p + vec2(0.0, t * 0.14)),
+            fbm(p + vec2(5.2, -t * 0.12))
+          );
+          return fbm(p + 1.15 * q - vec2(t * 0.28, 0.0));
+        }
+
+        // Fine sparkling micro-dust ("জড়ি") — drifts gently inside the waves
+        float microDust(vec2 uvPx, float t) {
+          vec2 p1 = uvPx * 0.40 + vec2(-t * 14.0, sin(uvPx.x * 0.015 + t) * 3.0);
+          vec2 p2 = uvPx * 0.64 + vec2(-t * 9.0, -t * 4.5);
+          float g1 = pow(vnoise(p1), 5.4);
+          float g2 = pow(vnoise(p2 + 19.3), 6.2);
+          return clamp(g1 * 1.55 + g2 * 1.25, 0.0, 1.0);
+        }
+
+        // Single smooth translucent silk ribbon between y = 0 and y = h
+        vec4 ribbon(
+          float y,
+          float h,
+          float ew,
+          float bodyA,
+          float rimA,
+          float smoke,
+          vec3 bcol,
+          vec3 rcol
+        ) {
+          float yLo = min(0.0, h);
+          float yHi = max(0.0, h);
+
+          float inLo = smoothstep(yLo - ew * 0.55, yLo + ew * 0.72, y);
+          float inHi = smoothstep(yHi + ew * 0.55, yHi - ew * 0.72, y);
+          float inside = inLo * inHi;
+
+          float denom = (abs(h) > 0.0002) ? h : (h >= 0.0 ? 0.0002 : -0.0002);
+          float p = clamp(y / denom, 0.0, 1.0);
+
+          float centerSoft = smoothstep(0.0, 0.22, p);
+          float silk = (0.30 + 0.70 * pow(p, 1.55)) * (0.44 + 0.56 * centerSoft);
+          float wisp = 0.76 + 0.48 * smoke;
+          float fill = inside * silk * wisp * bodyA;
+
+          float dEdge = abs(y - h);
+          float rim = exp(-pow(dEdge / (ew * 0.78), 1.46)) * rimA;
+          float hotCore = exp(-pow(dEdge / (ew * 0.27), 1.65)) * rimA * 0.36;
+          float halo = exp(-dEdge / (ew * 4.0)) * 0.13 * rimA;
+
+          vec3 col = bcol * fill + u_cDeep * halo + rcol * (rim * 0.62) + u_cCore * (hotCore * 0.38);
+          float density = fill * 0.85 + rim * 0.72 + hotCore * 0.42 + halo * 0.55;
+          return vec4(col, density);
+        }
+
+        void main() {
+          vec2 uv = v_uv;
+          float aspect = u_res.x / max(u_res.y, 1.0);
+          float yScale = clamp(2.15 / aspect, 0.72, 1.35);
+          float u = uv.x;
+          float y = (uv.y - 0.5) * yScale;
+
+          // Tapered horizontal envelope (spans 3.5%..96.5% width, smoothly pinching to zero at ends)
+          float xNorm = clamp((u - 0.035) / 0.93, 0.0, 1.0);
+          float s = sin(PI * xNorm);
+          float envMain = pow(max(0.0, s), 1.68);
+          float envWide = pow(max(0.0, s), 1.38);
+          float fadeEnds = clamp(pow(max(0.0, s), 0.72) * 1.15, 0.0, 1.0);
+
+          // Organic gentle breathing overlaid on u_amp (BASE_AMP + live voice boost)
+          float t = u_time;
+          float breath = 0.95 + 0.05 * sin(t * 0.85) + 0.03 * sin(t * 1.42 + 1.1);
+          float A = u_amp * breath;
+
+          float smoke = warpedSmoke(vec2(u * 6.2, y * 15.0), t);
+          float dust = microDust(gl_FragCoord.xy, t);
+
+          float px = 1.0 / max(u_res.y, 1.0);
+          float baseEw = max(px * 2.2, 0.0044);
+
+          // 5 Smooth Bipolar Silk Wave Curves:
+          // h0: Primary dome moving right      | freq 2.05, speed +0.24
+          // h1: Opposite-phase mirror twin     | freq 2.05, speed +0.24
+          // h2: Counter-flowing ribbon A       | freq 2.75, speed -0.20
+          // h3: Mid braided crossing ribbon B  | freq 3.15, speed +0.30
+          // h4: Inner luminous silk wave       | freq 2.40, speed -0.26
+          float h0 = 0.118 * A * envMain * sin(2.0 * PI * (2.05 * (u - 0.5) - 0.24 * t) + 0.72);
+          float h1 = 0.114 * A * envMain * sin(2.0 * PI * (2.05 * (u - 0.5) - 0.24 * t) + 3.86);
+          float h2 = 0.088 * A * envWide * sin(2.0 * PI * (2.75 * (u - 0.5) + 0.20 * t) + 2.25);
+          float h3 = 0.072 * A * envWide * sin(2.0 * PI * (3.15 * (u - 0.5) - 0.30 * t) + 5.10);
+          float h4 = 0.056 * A * envWide * sin(2.0 * PI * (2.40 * (u - 0.5) + 0.26 * t) + 0.25);
+
+          vec4 acc = vec4(0.0);
+          acc += ribbon(y, h0, baseEw * 1.12, 0.64, 0.82, smoke, u_cBody, u_cCrest);
+          acc += ribbon(y, h1, baseEw * 1.12, 0.58, 0.78, smoke, u_cBody, u_cCrest);
+          acc += ribbon(y, h2, baseEw * 0.94, 0.52, 0.84, smoke, u_cEdge, u_cCore);
+          acc += ribbon(y, h3, baseEw * 0.88, 0.45, 0.74, smoke, u_cEdge, u_cCrest);
+          acc += ribbon(y, h4, baseEw * 0.82, 0.40, 0.66, smoke, u_cCrest, u_cCore);
+
+          // Wave envelope bounds for internal vapor & strictly-inside jori
+          float maxU = max(max(max(h0, h1), max(h2, h3)), h4);
+          float minL = min(min(min(h0, h1), min(h2, h3)), h4);
+
+          float pocket = smoothstep(maxU + 0.008, maxU - 0.012, y)
+                       * smoothstep(minL - 0.008, minL + 0.012, y)
+                       * pow(max(0.0, s), 1.35);
+
+          float overlapBoost = 0.55 + 0.45 * exp(-abs(h2 - h3) / 0.028) + 0.35 * exp(-abs(h0 - h4) / 0.032);
+
+          // Layer 6: Internal fibrous vapor smoke inside wave pockets
+          float glowW = 0.044 * envWide * A + 0.005;
+          float baseGlow = exp(-pow(y / glowW, 2.0)) * pow(max(0.0, s), 1.75) * 0.24;
+          float plume = pow(smoothstep(0.36, 0.86, smoke), 1.65) * pocket * overlapBoost;
+          acc.rgb += u_cBody * baseGlow + u_cCrest * plume * 0.44 + u_cCore * pow(plume, 2.2) * 0.22;
+          acc.a   += baseGlow * 0.42 + plume * 0.48;
+
+          // Layer 7: Strictly INTERNAL Jori / Micro-Dust (0% outside wave boundary!)
+          // Blooms naturally where moving ribbons cross & collide inside the wave pockets.
+          float strictInside = smoothstep(maxU - 0.001, maxU - 0.014, y)
+                             * smoothstep(minL + 0.001, minL + 0.014, y)
+                             * smoothstep(0.05, 0.28, acc.a)
+                             * pow(max(0.0, s), 1.35);
+
+          float collidePulse = 0.45
+                             + 0.55 * exp(-abs(h2 - h3) / 0.024)
+                             + 0.45 * exp(-abs(h0 - h2) / 0.028)
+                             + 0.40 * exp(-abs(h1 - h4) / 0.026);
+
+          float patchMask = smoothstep(0.28, 0.82, sin(u * 9.5 - t * 1.15) * 0.5 + 0.5)
+                          + 0.65 * smoothstep(0.38, 0.88, sin(u * 13.0 + t * 0.85 + 2.1) * 0.5 + 0.5);
+          patchMask = clamp(patchMask, 0.0, 1.0);
+
+          float innerDust = u_dustGain * dust * smoothstep(0.22, 0.78, smoke)
+                          * strictInside * collidePulse * (0.48 + 0.52 * patchMask);
+
+          // --- DARK MODE COMPOSITING (Luminous Midnight Cobalt Glow) ---
+          vec3 darkRgb = acc.rgb
+            + u_cCrest * innerDust * 0.68
+            + u_cCore  * innerDust * 0.36;
+          darkRgb *= fadeEnds;
+          darkRgb = darkRgb / (1.0 + darkRgb * 0.30);
+          darkRgb = pow(max(darkRgb, vec3(0.0)), vec3(1.03));
+          float darkLum = dot(darkRgb, vec3(0.299, 0.587, 0.114));
+          darkRgb = mix(vec3(darkLum), darkRgb, 1.14);
+          float darkA = clamp(pow(clamp((acc.a + innerDust * 0.55) * fadeEnds, 0.0, 1.6), 0.92), 0.0, 1.0);
+
+          // --- LIGHT MODE COMPOSITING (Refined Premium Translucent Silver Slate Silk) ---
+          float r0 = exp(-pow(abs(y - h0) / (baseEw * 0.82), 1.42));
+          float r1 = exp(-pow(abs(y - h1) / (baseEw * 0.82), 1.42));
+          float r2 = exp(-pow(abs(y - h2) / (baseEw * 0.72), 1.42));
+          float r3 = exp(-pow(abs(y - h3) / (baseEw * 0.68), 1.42));
+          float r4 = exp(-pow(abs(y - h4) / (baseEw * 0.64), 1.42));
+          float rimGlow = clamp((r0 + r1 + r2 + r3 + r4) * 0.62, 0.0, 1.35);
+
+          float specLine = clamp(
+            (exp(-pow(abs(y - h0) / (baseEw * 0.30), 1.6)) +
+             exp(-pow(abs(y - h1) / (baseEw * 0.30), 1.6)) +
+             exp(-pow(abs(y - h2) / (baseEw * 0.26), 1.6))) * 0.55,
+            0.0, 1.0
+          );
+
+          float auraDist = min(min(abs(y - h0), abs(y - h1)), min(abs(y - h2), abs(y - h3)));
+          float chromaAura = exp(-auraDist / (baseEw * 4.6)) * pow(max(0.0, s), 1.35) * 0.18;
+
+          vec3 silkNorm = acc.rgb / max(acc.a, 0.001);
+          float lLum = dot(silkNorm, vec3(0.299, 0.587, 0.114));
+          vec3 vividSilk = mix(vec3(lLum), silkNorm, 1.18);
+
+          float overlapShimmer = smoothstep(0.55, 1.70, acc.a);
+          vec3 lightSilk = mix(vividSilk, mix(u_cEdge, u_cCore, 0.36) * 1.02, overlapShimmer * 0.30);
+          lightSilk = mix(lightSilk, u_cEdge * 1.02, clamp(rimGlow * 0.42, 0.0, 0.62));
+          lightSilk = mix(lightSilk, mix(u_cCore, vec3(1.0), 0.68), specLine * 0.34);
+
+          float innerSpark = clamp(innerDust * 1.65, 0.0, 1.0);
+          vec3 pearlDust = mix(u_cCore, vec3(0.985, 0.992, 1.0), 0.70);
+          lightSilk = mix(lightSilk, pearlDust, innerSpark * 0.62);
+
+          float silkAlpha = clamp(1.0 - exp(-(acc.a * 0.96 + rimGlow * 0.32 + innerDust * 0.25) * 0.86), 0.0, 0.90);
+          vec3 auraCol = mix(u_cEdge, u_cCore, 0.55) * 0.98;
+          float lightA = clamp((silkAlpha + chromaAura * (1.0 - silkAlpha * 0.80)) * fadeEnds, 0.0, 0.91);
+          vec3 lightRgb = mix(auraCol, lightSilk, smoothstep(0.06, 0.40, silkAlpha));
+          lightRgb = clamp(lightRgb * 0.94, 0.0, 1.0);
+
+          vec3 finalCol = mix(darkRgb, lightRgb, u_light);
+          float finalAlpha = mix(darkA, lightA, u_light);
+
+          gl_FragColor = vec4(clamp(finalCol, 0.0, 1.0), finalAlpha);
+        }
+      `;
+
+      function compile(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        return sh;
+      }
+
+      const program = gl.createProgram();
+      gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSrc));
+      gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSrc));
+      gl.linkProgram(program);
+      gl.useProgram(program);
+
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+        gl.STATIC_DRAW
+      );
+      const aPos = gl.getAttribLocation(program, "a_pos");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+      const uRes = gl.getUniformLocation(program, "u_res");
+      const uTime = gl.getUniformLocation(program, "u_time");
+      const uAmp = gl.getUniformLocation(program, "u_amp");
+      const uLight = gl.getUniformLocation(program, "u_light");
+      const uDustGain = gl.getUniformLocation(program, "u_dustGain");
+      const uCDeep = gl.getUniformLocation(program, "u_cDeep");
+      const uCBody = gl.getUniformLocation(program, "u_cBody");
+      const uCEdge = gl.getUniformLocation(program, "u_cEdge");
+      const uCCrest = gl.getUniformLocation(program, "u_cCrest");
+      const uCCore = gl.getUniformLocation(program, "u_cCore");
+
+      gl.clearColor(0, 0, 0, 0);
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = glassCard.getBoundingClientRect();
+        const w = Math.max(1, Math.floor(rect.width * dpr));
+        const h = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      /* =======================================================================
+         THEME & SMOOTH COLOR STATE
+         ======================================================================= */
+      const curColors = {
+        deep:  DARK_PALETTE.deep.slice(),
+        body:  DARK_PALETTE.body.slice(),
+        edge:  DARK_PALETTE.edge.slice(),
+        crest: DARK_PALETTE.crest.slice(),
+        core:  DARK_PALETTE.core.slice(),
+      };
+      let tgtPalette = DARK_PALETTE;
+      let targetLight = 0.0;
+      let currentLight = 0.0;
+
+      function setTheme(mode) {
+        const isLight = mode === "light";
+        root.setAttribute("data-theme", isLight ? "light" : "dark");
+        btnLight.classList.toggle("active", isLight);
+        btnDark.classList.toggle("active", !isLight);
+        targetLight = isLight ? 1.0 : 0.0;
+        tgtPalette = isLight ? LIGHT_PALETTE : DARK_PALETTE;
+      }
+
+      btnLight.addEventListener("click", () => setTheme("light"));
+      btnDark.addEventListener("click", () => setTheme("dark"));
+
+      /* =======================================================================
+         VOICE / MICROPHONE REACTIVITY ENGINE (UI-Free, Ready to Integrate)
+         -----------------------------------------------------------------------
+         How to use when adding your Mic button or Voice AI stream later:
+         1. Built-in Mic:
+            await window.SilkWaveAPI.attachMicrophone();  // starts live voice reactivity
+            window.SilkWaveAPI.detachMicrophone();        // stops mic & returns to 1.50x
+         2. External Audio/RMS Feed (e.g. Gemini Live / WebRTC / TTS output):
+            window.SilkWaveAPI.setVoiceLevel(0.0 .. 1.0); // smoothly expands wave from 1.50x
+         3. Programmatic Theme Switch:
+            window.SilkWaveAPI.setTheme("light"); // or "dark"
+         ======================================================================= */
+      let audioCtx = null;
+      let analyser = null;
+      let micStream = null;
+      let dataArr = null;
+      let micActive = false;
+      let externalVoiceLevel = 0.0;
+      let smoothVoice = 0.0;
+
+      async function attachMicrophone() {
+        if (micActive || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") await audioCtx.resume();
+          const src = audioCtx.createMediaStreamSource(micStream);
+          analyser = audioCtx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.82;
+          src.connect(analyser);
+          dataArr = new Uint8Array(analyser.frequencyBinCount);
+          micActive = true;
+          return true;
+        } catch (err) {
+          detachMicrophone();
+          return false;
+        }
+      }
+
+      function detachMicrophone() {
+        micActive = false;
+        if (micStream) {
+          micStream.getTracks().forEach((tr) => tr.stop());
+          micStream = null;
+        }
+        if (audioCtx) {
+          audioCtx.close().catch(() => {});
+          audioCtx = null;
+        }
+      }
+
+      function setVoiceLevel(level) {
+        externalVoiceLevel = Math.max(0, Math.min(1, Number(level) || 0));
+      }
+
+      window.SilkWaveAPI = {
+        setTheme,
+        attachMicrophone,
+        detachMicrophone,
+        setVoiceLevel,
+        config: CONFIG,
+      };
+
+      /* =======================================================================
+         MAIN RENDER LOOP (60fps GPU Shader)
+         ======================================================================= */
+      function lerpVec3(cur, tgt, f) {
+        cur[0] += (tgt[0] - cur[0]) * f;
+        cur[1] += (tgt[1] - cur[1]) * f;
+        cur[2] += (tgt[2] - cur[2]) * f;
+      }
+
+      let time = 0;
+      let lastTs = 0;
+      let rafId = null;
+
+      function frame(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min((ts - lastTs) / 1000, 0.05);
+        lastTs = ts;
+
+        // Continuous locked speed (0.90x)
+        time += dt * CONFIG.SPEED;
+
+        // Smooth Light/Dark theme color transitions
+        const cLerp = Math.min(1, dt * 8);
+        currentLight += (targetLight - currentLight) * cLerp;
+        lerpVec3(curColors.deep, tgtPalette.deep, cLerp);
+        lerpVec3(curColors.body, tgtPalette.body, cLerp);
+        lerpVec3(curColors.edge, tgtPalette.edge, cLerp);
+        lerpVec3(curColors.crest, tgtPalette.crest, cLerp);
+        lerpVec3(curColors.core, tgtPalette.core, cLerp);
+
+        // Compute live voice energy (from attached mic OR external setVoiceLevel)
+        let targetVoice = externalVoiceLevel;
+        if (micActive && analyser && dataArr) {
+          analyser.getByteTimeDomainData(dataArr);
+          let sum = 0;
+          for (let i = 0; i < dataArr.length; i++) {
+            const v = (dataArr[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / dataArr.length);
+          const gated = Math.max(0, rms - CONFIG.NOISE_GATE);
+          targetVoice = Math.max(targetVoice, Math.min(1.0, gated * 5.2));
+        }
+
+        // Smooth attack & release so resting wave ALWAYS stays cleanly at 1.50x
+        const rate = targetVoice > smoothVoice ? CONFIG.VOICE_ATTACK_SPEED : CONFIG.VOICE_RELEASE_SPEED;
+        smoothVoice += (targetVoice - smoothVoice) * Math.min(1, dt * rate);
+
+        const activeAmp = CONFIG.BASE_AMP + smoothVoice * CONFIG.VOICE_GAIN;
+
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform2f(uRes, canvas.width, canvas.height);
+        gl.uniform1f(uTime, time);
+        gl.uniform1f(uAmp, activeAmp);
+        gl.uniform1f(uLight, currentLight);
+        gl.uniform1f(uDustGain, CONFIG.DUST_INTENSITY);
+
+        gl.uniform3fv(uCDeep, curColors.deep);
+        gl.uniform3fv(uCBody, curColors.body);
+        gl.uniform3fv(uCEdge, curColors.edge);
+        gl.uniform3fv(uCCrest, curColors.crest);
+        gl.uniform3fv(uCCore, curColors.core);
+
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+        rafId = requestAnimationFrame(frame);
+      }
+
+      window.addEventListener("beforeunload", () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        detachMicrophone();
+      });
+
+      rafId = requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

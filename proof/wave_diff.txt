@@ -1,0 +1,324 @@
+﻿diff --git a/proof/Focentia_Wave_Embed.orig.html b/frontend/public/silk-wave.html
+index 9da0b038..809ac391 100644
+--- a/proof/Focentia_Wave_Embed.orig.html
++++ b/frontend/public/silk-wave.html
+@@ -5,220 +5,32 @@
+   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+   <title>Glassmorphic Silk Wave — Final Production Theme</title>
+   <style>
+-    /* =========================================================================
+-       UI GLASSMORPHISM TOKENS (LIGHT MODE & DARK MODE)
+-       ========================================================================= */
+-    :root {
+-      /* Light Mode Interface */
+-      --page-bg: #e8eff8;
+-      --orb-1: rgba(58, 103, 176, 0.16);
+-      --orb-2: rgba(138, 174, 224, 0.28);
+-      --glass-bg: rgba(255, 255, 255, 0.88);          /* #FFFFFF · 88% */
+-      --glass-border: #B9C9E0;                        /* #B9C9E0 · 100% (1dp) */
+-      --glass-blur: 24px;                             /* 24px backdrop blur */
+-      --glass-shadow: 0 20px 50px rgba(17, 31, 58, 0.18); /* #111F3A · 18% */
+-      --toggle-bg: rgba(34, 58, 94, 0.08);
+-      --toggle-text: #3F4F68;
+-      --toggle-active-bg: #223A5E;
+-      --toggle-active-text: #FFFFFF;
+-    }
+-
+-    [data-theme="dark"] {
+-      /* Dark Mode Interface */
+-      --page-bg: #080d18;
+-      --orb-1: rgba(58, 103, 176, 0.24);
+-      --orb-2: rgba(138, 174, 224, 0.12);
+-      --glass-bg: rgba(17, 24, 39, 0.82);             /* #111827 · 82% */
+-      --glass-border: rgba(138, 174, 224, 0.25);      /* #8AAEE0 · 25% (1dp) */
+-      --glass-blur: 24px;                             /* 24px backdrop blur */
+-      --glass-shadow: 0 24px 60px rgba(0, 0, 0, 0.40);/* #000000 · 40% */
+-      --toggle-bg: rgba(138, 174, 224, 0.12);
+-      --toggle-text: #B4C0D3;
+-      --toggle-active-bg: #3A67B0;
+-      --toggle-active-text: #FFFFFF;
+-    }
+-
+-    * {
+-      box-sizing: border-box;
+-      margin: 0;
+-      padding: 0;
+-      -webkit-tap-highlight-color: transparent;
+-    }
+-
+-    html, body {
+-      width: 100%;
+-      height: 100%;
+-      background: var(--page-bg);
+-      font-family: "Inter", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+-      overflow: hidden;
+-      user-select: none;
+-      transition: background-color 0.35s ease;
+-    }
+-
+-    /* Soft ambient backdrop behind frosted glass */
+-    .backdrop {
+-      position: fixed;
+-      inset: 0;
+-      overflow: hidden;
+-      pointer-events: none;
+-      z-index: 0;
+-    }
+-
+-    .ambient-orb {
+-      position: absolute;
+-      border-radius: 50%;
+-      filter: blur(72px);
+-      transition: background 0.5s ease;
+-    }
+-
+-    .ambient-orb.one {
+-      width: 56vmax;
+-      height: 56vmax;
+-      top: -18vmax;
+-      left: -12vmax;
+-      background: var(--orb-1);
+-    }
+-
+-    .ambient-orb.two {
+-      width: 52vmax;
+-      height: 52vmax;
+-      bottom: -20vmax;
+-      right: -10vmax;
+-      background: var(--orb-2);
+-    }
+-
+-    .shell {
+-      position: relative;
+-      z-index: 1;
+-      width: 100%;
+-      height: 100%;
+-      display: flex;
+-      align-items: center;
+-      justify-content: center;
+-      padding: clamp(14px, 3vw, 28px);
+-    }
+-
+-    /* Main Glassmorphic Container */
+-    .glass-card {
+-      position: relative;
+-      width: min(880px, 100%);
+-      height: clamp(320px, 56vh, 460px);
+-      border-radius: 28px;
+-      background: var(--glass-bg);
+-      border: 1px solid var(--glass-border);
+-      backdrop-filter: blur(var(--glass-blur));
+-      -webkit-backdrop-filter: blur(var(--glass-blur));
+-      box-shadow: var(--glass-shadow);
+-      overflow: hidden;
+-      transition: background-color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+-    }
+-
+-    /* Subtle local contrast tint behind the wave in Light Mode */
+-    [data-theme="light"] .glass-card::before {
+-      content: "";
+-      position: absolute;
+-      inset: 14% 6%;
+-      border-radius: 999px;
+-      background: radial-gradient(
+-        ellipse at center,
+-        rgba(56, 148, 248, 0.06) 0%,
+-        rgba(56, 148, 248, 0.015) 55%,
+-        rgba(255, 255, 255, 0) 80%
+-      );
+-      pointer-events: none;
+-    }
+-
+-    /* Full-bleed WebGL Wave Canvas */
+-    #stage {
+-      position: absolute;
+-      inset: 0;
+-      width: 100%;
+-      height: 100%;
+-      display: block;
+-    }
+-
+-    /* Compact Light / Dark Mode Toggle Pill */
+-    .theme-switch {
+-      position: absolute;
+-      top: 16px;
+-      right: 16px;
+-      z-index: 5;
+-      display: inline-flex;
+-      align-items: center;
+-      padding: 3px;
+-      border-radius: 999px;
+-      background: var(--toggle-bg);
+-      border: 1px solid var(--glass-border);
+-      backdrop-filter: blur(12px);
+-      -webkit-backdrop-filter: blur(12px);
+-      gap: 2px;
+-      transition: background-color 0.3s ease, border-color 0.3s ease;
+-    }
+-
+-    .theme-btn {
+-      appearance: none;
+-      border: none;
+-      background: transparent;
+-      color: var(--toggle-text);
+-      font-size: 11.5px;
+-      font-weight: 500;
+-      padding: 5px 11px;
+-      border-radius: 999px;
+-      cursor: pointer;
+-      display: inline-flex;
+-      align-items: center;
+-      gap: 4px;
+-      transition: all 0.22s ease;
+-    }
+-
+-    .theme-btn.active {
+-      background: var(--toggle-active-bg);
+-      color: var(--toggle-active-text);
+-      box-shadow: 0 2px 10px rgba(17, 31, 58, 0.22);
+-    }
+-
+-    @media (max-width: 540px) {
+-      .glass-card {
+-        border-radius: 22px;
+-        height: min(360px, calc(100vh - 32px));
+-      }
+-      .theme-switch {
+-        top: 12px;
+-        right: 12px;
+-      }
+-      .theme-btn {
+-        padding: 4px 9px;
+-        font-size: 11px;
+-      }
+-    }
++    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
++    html,body{width:100%;height:100%;background:transparent;overflow:hidden;user-select:none}
++    .glass-card{position:fixed;inset:0;background:transparent}
++    #stage{position:absolute;inset:0;width:100%;height:100%;display:block}
++    #fallbackLine{display:none;position:fixed;left:4%;right:4%;top:50%;height:2px;margin-top:-1px;border-radius:999px;background:#60A5FA;opacity:0.75}
++    [data-theme="light"] #fallbackLine{background:#2563EB;opacity:0.6}
+   </style>
+ </head>
+ <body>
+-  <div class="backdrop">
+-    <div class="ambient-orb one"></div>
+-    <div class="ambient-orb two"></div>
++  <div class="glass-card" id="glassCard">
++    <canvas id="stage"></canvas>
++    <div id="fallbackLine"></div>
+   </div>
+ 
+-  <main class="shell">
+-    <section class="glass-card" id="glassCard" aria-label="Silk Wave Theme">
+-      <!-- Compact Light / Dark Mode Switch -->
+-      <div class="theme-switch" role="group" aria-label="থিম পরিবর্তন">
+-        <button class="theme-btn" id="btnLight" type="button">☀️ লাইট</button>
+-        <button class="theme-btn active" id="btnDark" type="button">🌙 ডার্ক</button>
+-      </div>
+-
+-      <!-- Transparent WebGL Silk Wave + Strictly Internal Jori Canvas -->
+-      <canvas id="stage"></canvas>
+-    </section>
+-  </main>
+-
+   <script>
+     (function () {
+       const root = document.documentElement;
+       const glassCard = document.getElementById("glassCard");
+       const canvas = document.getElementById("stage");
+-      const btnLight = document.getElementById("btnLight");
+-      const btnDark = document.getElementById("btnDark");
++      const fallbackLine = document.getElementById("fallbackLine");
++
++      function setThemeStatic(mode) {
++        const isLight = mode === "light";
++        root.setAttribute("data-theme", isLight ? "light" : "dark");
++      }
++      setThemeStatic(/theme=light/.test(location.search) ? "light" : "dark");
+ 
+       const gl = canvas.getContext("webgl", {
+         alpha: true,
+@@ -227,7 +39,20 @@
+         powerPreference: "high-performance",
+       });
+ 
+-      if (!gl) return;
++      if (!gl) {
++        canvas.style.display = "none";
++        fallbackLine.style.display = "block";
++        window.SilkWaveAPI = {
++          setTheme: setThemeStatic,
++          attachMicrophone: async () => false,
++          detachMicrophone: () => {},
++          setVoiceLevel: () => {},
++          pause: () => {},
++          resume: () => {},
++          config: null,
++        };
++        return;
++      }
+ 
+       /* =======================================================================
+          FINAL LOCKED WAVE & JORI CONFIGURATION (Exact Selected Parameters)
+@@ -597,14 +422,14 @@
+       function setTheme(mode) {
+         const isLight = mode === "light";
+         root.setAttribute("data-theme", isLight ? "light" : "dark");
+-        btnLight.classList.toggle("active", isLight);
+-        btnDark.classList.toggle("active", !isLight);
+         targetLight = isLight ? 1.0 : 0.0;
+         tgtPalette = isLight ? LIGHT_PALETTE : DARK_PALETTE;
+       }
+ 
+-      btnLight.addEventListener("click", () => setTheme("light"));
+-      btnDark.addEventListener("click", () => setTheme("dark"));
++      // Embed: app chooses theme with ?theme=light|dark (or SilkWaveAPI.setTheme)
++      setTheme(/theme=light/.test(location.search) ? "light" : "dark");
++      currentLight = targetLight;
++      for (const k in curColors) curColors[k] = tgtPalette[k].slice();
+ 
+       /* =======================================================================
+          VOICE / MICROPHONE REACTIVITY ENGINE (UI-Free, Ready to Integrate)
+@@ -662,11 +487,30 @@
+         externalVoiceLevel = Math.max(0, Math.min(1, Number(level) || 0));
+       }
+ 
++      let paused = false;
++      function pause() {
++        paused = true;
++        if (rafId !== null) {
++          cancelAnimationFrame(rafId);
++          rafId = null;
++        }
++      }
++      function resume() {
++        if (!paused) return;
++        paused = false;
++        lastTs = 0;
++        if (rafId === null) {
++          rafId = requestAnimationFrame(frame);
++        }
++      }
++
+       window.SilkWaveAPI = {
+         setTheme,
+         attachMicrophone,
+         detachMicrophone,
+         setVoiceLevel,
++        pause,
++        resume,
+         config: CONFIG,
+       };
+ 
+@@ -684,6 +528,10 @@
+       let rafId = null;
+ 
+       function frame(ts) {
++        if (paused) {
++          rafId = null;
++          return;
++        }
+         if (!lastTs) lastTs = ts;
+         const dt = Math.min((ts - lastTs) / 1000, 0.05);
+         lastTs = ts;
