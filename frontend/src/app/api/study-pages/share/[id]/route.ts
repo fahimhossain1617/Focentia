@@ -93,6 +93,8 @@ export async function GET(
         "Content-Type": "application/octet-stream",
         "Cache-Control": "private, max-age=300",
         "X-Content-Type-Options": "nosniff",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
       },
     });
   } catch (err: unknown) {
@@ -133,7 +135,15 @@ export async function DELETE(
       await admin.storage.from(SHARE_BUCKET).remove([deleted.storage_path]).catch(() => {});
     }
 
-    return NextResponse.json({ deleted: true, id: shareId });
+    return NextResponse.json(
+      { deleted: true, id: shareId },
+      {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
+        },
+      }
+    );
   } catch (err: unknown) {
     console.error("[StudyShare DELETE] Unexpected error:", (err as Error)?.message || "unknown");
     return NextResponse.json(

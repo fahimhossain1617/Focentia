@@ -65,16 +65,60 @@ export const authService = {
     }
   },
 
-  async clearSession(): Promise<void> {
+  async clearSession(scope: 'local' | 'global' = 'local'): Promise<void> {
     try {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope });
     } catch (err) {
       console.warn("[authService] SignOut warning:", err);
     }
   },
 
+  async restoreSavedSession(
+    refreshToken: string,
+    expectedUserId: string
+  ): Promise<{
+    success: boolean;
+    user?: User;
+    refreshToken?: string;
+    revoked?: boolean;
+    error?: string;
+  }> {
+    if (!refreshToken || !expectedUserId) {
+      return { success: false, revoked: true, error: "Session expired. Please enter your password." };
+    }
+    try {
+      const { data, error } = await supabase.auth.refreshSession({ refresh_token: refreshToken });
+      if (error || !data?.session?.user) {
+        return {
+          success: false,
+          revoked: true,
+          error: "Session expired. Please enter your password.",
+        };
+      }
+      // Strict data isolation: never allow a token to restore a different account
+      if (data.session.user.id !== expectedUserId) {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+        return {
+          success: false,
+          revoked: true,
+          error: "Session mismatch. Please enter your password.",
+        };
+      }
+      return {
+        success: true,
+        user: mapSupabaseUserToUser(data.session.user),
+        refreshToken: data.session.refresh_token,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || "Could not restore session. Please enter your password.",
+      };
+    }
+  },
+
   async logoutUser(): Promise<void> {
-    await this.clearSession();
+    await this.clearSession('local');
   },
 
   // ==========================================
@@ -114,7 +158,7 @@ export const authService = {
     email: string,
     password: string,
     dateOfBirth?: string,
-    legalConsent?: { termsAcceptedAt: string; termsVersion: string }
+    legalConsent?: { termsAccepted?: boolean; termsAcceptedAt: string; termsVersion: string }
   ): Promise<{
     success: boolean;
     user?: User;
@@ -134,7 +178,13 @@ export const authService = {
           email: cleanEmail,
           password,
           ...(cleanDob ? { dateOfBirth: cleanDob } : {}),
-          ...(legalConsent ? { termsAcceptedAt: legalConsent.termsAcceptedAt, termsVersion: legalConsent.termsVersion } : {}),
+          ...(legalConsent
+            ? {
+                termsAccepted: legalConsent.termsAccepted ?? true,
+                termsAcceptedAt: legalConsent.termsAcceptedAt,
+                termsVersion: legalConsent.termsVersion,
+              }
+            : {}),
         }),
       });
 

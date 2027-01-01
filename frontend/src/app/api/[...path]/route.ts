@@ -766,7 +766,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
   // Zero database entries until 6-digit OTP verified!
   // ==========================================
   if (pathStr === 'auth/pre-signup') {
-    const { fullName, email, password, dateOfBirth, dob } = body;
+    const { fullName, email, password, dateOfBirth, dob, termsAccepted, termsAcceptedAt } = body;
+    if (termsAccepted !== true && !termsAcceptedAt) {
+      return NextResponse.json(
+        { error: 'Please accept our Terms of Service and Privacy Policy.' },
+        { status: 400 }
+      );
+    }
     if (!fullName?.trim()) {
       return NextResponse.json({ error: 'Please enter your full name.' }, { status: 400 });
     }
@@ -923,34 +929,34 @@ export async function POST(request: NextRequest, context: { params: Promise<{ pa
         return NextResponse.json({ error: 'Authentication service is not configured.' }, { status: 503 });
       }
 
-      // 2. Ensure profile fields (email_verified, full_name, display_name, date_of_birth) are persisted
-      await pool.query(
-        `UPDATE public.profiles
-         SET email_verified = true,
-             full_name = COALESCE(NULLIF(full_name, ''), $2),
-             display_name = COALESCE(NULLIF(NULLIF(display_name, ''), 'User'), $2),
-             date_of_birth = COALESCE(date_of_birth, NULLIF($3, '')::date),
-             updated_at = NOW()
-         WHERE LOWER(email) = LOWER($1) OR ($4::uuid IS NOT NULL AND id = $4::uuid)`,
-        [cleanEmail, cleanName, cleanDob || '', createdUserId]
-      );
+      // 2. Run profile update, pending signup cleanup, and session minting in parallel
+      //    to avoid sequential round-trip latency (~2-4s saved during OTP verification).
+      const [, , signInRes] = await Promise.all([
+        pool.query(
+          `UPDATE public.profiles
+           SET email_verified = true,
+               full_name = COALESCE(NULLIF(full_name, ''), $2),
+               display_name = COALESCE(NULLIF(NULLIF(display_name, ''), 'User'), $2),
+               date_of_birth = COALESCE(date_of_birth, NULLIF($3, '')::date),
+               updated_at = NOW()
+           WHERE LOWER(email) = LOWER($1) OR ($4::uuid IS NOT NULL AND id = $4::uuid)`,
+          [cleanEmail, cleanName, cleanDob || '', createdUserId]
+        ),
+        pool.query('DELETE FROM public.pending_signups WHERE LOWER(email) = LOWER($1)', [cleanEmail]),
+        ephemeralClient
+          ? ephemeralClient.auth.signInWithPassword({
+              email: cleanEmail,
+              password: plainPassword,
+            })
+          : Promise.resolve({ data: { session: null } }),
+      ]);
 
-      // 3. Remove pending registration
-      await pool.query('DELETE FROM public.pending_signups WHERE LOWER(email) = LOWER($1)', [cleanEmail]);
-
-      // 4. Issue active session tokens directly without exposing plaintext password in response
       let sessionTokens: { access_token: string; refresh_token: string } | null = null;
-      if (ephemeralClient) {
-        const signInRes = await ephemeralClient.auth.signInWithPassword({
-          email: cleanEmail,
-          password: plainPassword,
-        });
-        if (signInRes.data?.session) {
-          sessionTokens = {
-            access_token: signInRes.data.session.access_token,
-            refresh_token: signInRes.data.session.refresh_token,
-          };
-        }
+      if (signInRes?.data?.session) {
+        sessionTokens = {
+          access_token: signInRes.data.session.access_token,
+          refresh_token: signInRes.data.session.refresh_token,
+        };
       }
 
       return NextResponse.json({

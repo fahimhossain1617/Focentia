@@ -4618,19 +4618,19 @@ html.light .bct-reset:hover {
    Motion is intentionally transform/opacity-only where possible: quick enough
    to communicate a state change, quiet enough to keep work in focus. */
 :root {
-  --motion-fast: 120ms;
-  --motion-micro: 140ms;
-  --motion-ui: 210ms;
-  --motion-page: 160ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-fast: 150ms;
+  --motion-micro: 200ms;
+  --motion-ui: 220ms;
+  --motion-page: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.15);
 }
 
 @keyframes app-page-enter {
-  from { opacity: 0; }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes app-reveal {
   from { opacity: 0; transform: translateY(8px); }

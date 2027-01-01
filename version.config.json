@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.56",
-  "versionCode": 10156,
-  "minNativeVersion": "1.1.56",
+  "versionName": "1.1.58",
+  "versionCode": 10158,
+  "minNativeVersion": "1.1.58",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Fix login bottom 3-layer layout, restore glassy feature skeletons, and standardize shared Spinner"
+    "Exact focentia.zip OTP & Login animations without spinners, smooth WindowInsetsAnimationCompat IME resize across all screens, 220ms ease-out transitions, debug-only voice telemetry, and saved-account clock-rollback hardening"
   ]
 }

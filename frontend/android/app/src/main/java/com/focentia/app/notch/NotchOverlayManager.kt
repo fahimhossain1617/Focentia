@@ -1794,7 +1794,7 @@ class NotchOverlayManager(
 
         val aiSnap = if (activeTab == NotchTab.GLORY_AI) store.loadAiSnapshot() else null
         val aiSig = if (aiSnap != null) {
-            "${aiSnap.sessionId}:${aiSnap.messages.size}:${aiSnap.recentChats.size}:${aiSnap.assistantName}:${aiHistoryOpen}:${aiSnap.isThinking}:${aiSnap.isTyping}:${aiSnap.streamingText.hashCode()}:${aiSnap.statusText.hashCode()}:${aiSnap.errorText.hashCode()}:${aiSnap.isLimitExhausted}:${aiVoiceEngine.isVoiceOpen}:${aiVoiceEngine.isDictationActive}:${aiVoiceEngine.isMicPaused}:${aiVoiceEngine.isTranscribing}:${aiVoiceEngine.liveTranscript.hashCode()}:${aiVoiceEngine.followUpPrompt.hashCode()}:${aiVoiceEngine.errorMessage.hashCode()}:${NotchScreenShareManager.isSharing}:${NotchScreenShareManager.pendingMarkedBase64 != null}:$isReadingMarkedScreen:${aiInlineNotice.hashCode()}"
+            "${aiSnap.sessionId}:${aiSnap.messages.size}:${aiSnap.recentChats.size}:${aiSnap.assistantName}:${aiHistoryOpen}:${aiSnap.isThinking}:${aiSnap.isTyping}:${aiSnap.streamingText.hashCode()}:${aiSnap.statusText.hashCode()}:${aiSnap.errorText.hashCode()}:${aiSnap.isLimitExhausted}:${aiVoiceEngine.isVoiceOpen}:${aiVoiceEngine.isDictationActive}:${aiVoiceEngine.voiceState}:${aiVoiceEngine.isMicPaused}:${aiVoiceEngine.isManuallyPaused}:${aiVoiceEngine.isTranscribing}:${aiVoiceEngine.liveTranscript.hashCode()}:${aiVoiceEngine.followUpPrompt.hashCode()}:${aiVoiceEngine.errorMessage.hashCode()}:${NotchScreenShareManager.isSharing}:${NotchScreenShareManager.pendingMarkedBase64 != null}:$isReadingMarkedScreen:${aiInlineNotice.hashCode()}"
         } else ""
 
         val tabKey = when (activeTab) {
@@ -1809,6 +1809,20 @@ class NotchOverlayManager(
             return
         }
         lastRenderedTabKey = tabKey
+
+        if (activeTab == NotchTab.GLORY_AI && aiVoiceEngine.isVoiceOpen && !NotchScreenShareManager.isSharing) {
+            val waveState = when {
+                aiVoiceEngine.isTranscribing || (aiSnap?.isThinking == true) -> "thinking"
+                aiSnap?.isTyping == true -> "replying"
+                aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.LISTENING ||
+                    aiVoiceEngine.voiceState == NotchVoiceEngine.VoiceState.STARTING -> "listening"
+                else -> "mic_off"
+            }
+            aiWaveWebView?.evaluateJavascript(
+                "window.SilkWaveAPI&&window.SilkWaveAPI.setState('$waveState');",
+                null,
+            )
+        }
 
         if (!NotchScreenShareManager.isSharing) {
             aiDotMatrixView = null

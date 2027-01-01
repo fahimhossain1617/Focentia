@@ -9,7 +9,7 @@ import { onboardingStorage } from "@/services/onboardingStorage";
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isGuest, isLoading: isAuthLoading } = useAuth();
+  const { user, isGuest, isLoading: isAuthLoading, authTransitionPending } = useAuth();
   const [onboardingReady, setOnboardingReady] = useState(false);
   const [shouldShowOnboarding, setShouldShowOnboarding] = useState(false);
 
@@ -18,6 +18,7 @@ function LoginContent() {
 
     async function checkBoot() {
       if (isAuthLoading) return;
+      if (authTransitionPending) return;
       if (user || isGuest) {
         onboardingStorage.markCompleted(user ? "authenticated" : "guest");
         router.replace("/app");
@@ -37,9 +38,9 @@ function LoginContent() {
     return () => {
       active = false;
     };
-  }, [isAuthLoading, user, isGuest, router, searchParams]);
+  }, [isAuthLoading, authTransitionPending, user, isGuest, router, searchParams]);
 
-  if (isAuthLoading || !onboardingReady || user || isGuest) {
+  if (!authTransitionPending && (isAuthLoading || !onboardingReady || user || isGuest)) {
     return (
       <div
         className="min-h-[100dvh] w-full"

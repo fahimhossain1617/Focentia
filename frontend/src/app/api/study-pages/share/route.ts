@@ -140,13 +140,21 @@ export async function POST(req: NextRequest) {
       expiresAt,
     });
 
-    return NextResponse.json({
-      id: shareId,
-      sharePath: `/s/${shareId}`,
-      pageCount: pageCountHeader,
-      sizeBytes: rawBuffer.byteLength,
-      expiresAt,
-    });
+    return NextResponse.json(
+      {
+        id: shareId,
+        sharePath: `/s/${shareId}`,
+        pageCount: pageCountHeader,
+        sizeBytes: rawBuffer.byteLength,
+        expiresAt,
+      },
+      {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey, x-share-page-count, x-share-expiry-days",
+        },
+      }
+    );
   } catch (err: unknown) {
     console.error("[StudyShare POST] Unexpected error:", (err as Error)?.message || "unknown");
     return NextResponse.json(

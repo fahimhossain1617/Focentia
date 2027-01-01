@@ -7,11 +7,14 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.focentia.app.BuildConfig
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -123,11 +126,16 @@ class NotchVoiceEngine(
             private set
         var speechFrames: Int = 0
             private set
+        var noiseFloorRms: Float = 0.002f
+            private set
+
+        fun currentThreshold(): Float = (noiseFloorRms * 2.2f).coerceAtLeast(SPEECH_VAD_RMS)
 
         fun onFrame(rms: Float, nowMs: Long): VadDecision {
             var transitionedToSpeech = false
             var speechActive = false
-            if (rms > SPEECH_VAD_RMS) {
+            val threshold = currentThreshold()
+            if (rms > threshold) {
                 speechFrames += 1
                 if (speechFrames >= SPEECH_HYSTERESIS_FRAMES) {
                     if (!hasSpoken) {
@@ -141,6 +149,11 @@ class NotchVoiceEngine(
                 }
             } else {
                 speechFrames = (speechFrames - 1).coerceAtLeast(0)
+                // Slowly track ambient noise floor strictly during non-speech
+                if (!hasSpoken) {
+                    val alpha = if (rms < noiseFloorRms) 0.15f else 0.03f
+                    noiseFloorRms = (noiseFloorRms * (1f - alpha) + rms * alpha).coerceIn(0.001f, 0.015f)
+                }
             }
 
             if (!hasSpoken && !continuousAutoMic && nowMs - startMs >= idleAutoOffMs) {
@@ -357,16 +370,38 @@ class NotchVoiceEngine(
         val bufferSize = maxOf(minBuf * 2, SAMPLE_RATE_HZ) // >= ~0.5s buffer
 
         val rec = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
+            val vr = AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
                 SAMPLE_RATE_HZ,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferSize,
             )
+            if (vr.state == AudioRecord.STATE_INITIALIZED) {
+                vr
+            } else {
+                try { vr.release() } catch (_: Throwable) {}
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE_HZ,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize,
+                )
+            }
         } catch (t: Throwable) {
-            failVoice("Could not open microphone: ${t.javaClass.simpleName}")
-            return
+            try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE_HZ,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize,
+                )
+            } catch (t2: Throwable) {
+                failVoice("Could not open microphone: ${t2.javaClass.simpleName}")
+                return
+            }
         }
 
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
@@ -399,6 +434,16 @@ class NotchVoiceEngine(
             )
             var lastLevelPushMs = 0L
             var receivedNonZeroFrame = false
+            val agc: AutomaticGainControl? = try {
+                if (AutomaticGainControl.isAvailable()) {
+                    AutomaticGainControl.create(rec.audioSessionId)?.apply { enabled = true }
+                } else null
+            } catch (_: Throwable) { null }
+            val ns: NoiseSuppressor? = try {
+                if (NoiseSuppressor.isAvailable()) {
+                    NoiseSuppressor.create(rec.audioSessionId)?.apply { enabled = true }
+                } else null
+            } catch (_: Throwable) { null }
 
             try {
                 rec.startRecording()
@@ -428,7 +473,10 @@ class NotchVoiceEngine(
                             receivedNonZeroFrame = true
                         }
                         val rms = sqrt(sumSq / read).toFloat().coerceIn(0f, 1f)
-                        val waveLevel = computeWaveLevel(rms)
+                        val waveLevel = computeWaveLevel(rms, vad.noiseFloorRms)
+                        if (BuildConfig.DEBUG && now - lastLevelPushMs >= LEVEL_PUSH_INTERVAL_MS) {
+                            Log.d(TAG, "VoiceInput rms=${"%.4f".format(rms)} wave=${"%.2f".format(waveLevel)} floor=${"%.4f".format(vad.noiseFloorRms)}")
+                        }
 
                         if (now - lastLevelPushMs >= LEVEL_PUSH_INTERVAL_MS) {
                             lastLevelPushMs = now
@@ -509,6 +557,8 @@ class NotchVoiceEngine(
                 return@submit
             } finally {
                 recordingActive.set(false)
+                try { agc?.release() } catch (_: Throwable) {}
+                try { ns?.release() } catch (_: Throwable) {}
                 try {
                     if (rec.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                         rec.stop()
@@ -527,7 +577,8 @@ class NotchVoiceEngine(
 
             val pcmBytes = pcmOut.toByteArray()
             if ((vad.hasSpoken || dictationSnapshot) && pcmBytes.size > MIN_PCM_BYTES) {
-                val wavBytes = wrapPcm16AsWav(pcmBytes, SAMPLE_RATE_HZ, 1, 16)
+                val normalizedPcm = normalizeLowLevelPcm16(pcmBytes)
+                val wavBytes = wrapPcm16AsWav(normalizedPcm, SAMPLE_RATE_HZ, 1, 16)
                 transcribeWav(wavBytes, myGen, dictationSnapshot)
             } else {
                 mainHandler.post {
@@ -598,6 +649,9 @@ class NotchVoiceEngine(
                 when (outcome) {
                     is NotchAiHttpClient.TranscribeOutcome.Ok -> {
                         val txt = outcome.text.trim()
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "VoiceTranscript len=${txt.length} text=\"$txt\"")
+                        }
                         liveTranscript = txt
                         voiceState = VoiceState.IDLE
                         isBusyRef = true
@@ -760,14 +814,14 @@ class NotchVoiceEngine(
     companion object {
         private const val TAG = "FocentiaVoice"
         const val SAMPLE_RATE_HZ = 16000
-        const val NOISE_GATE_RMS = 0.025f
-        const val SPEECH_VAD_RMS = 0.010f
+        const val NOISE_GATE_RMS = 0.008f
+        const val SPEECH_VAD_RMS = 0.0045f
         const val SPEECH_HYSTERESIS_FRAMES = 2
-        const val SILENCE_AUTO_STOP_MS = 850L
+        const val SILENCE_AUTO_STOP_MS = 1400L
         const val IDLE_AUTO_OFF_MS = 15_000L
         const val MAX_DURATION_MS = 120_000L
         const val NO_AUDIO_WATCHDOG_MS = 3000L
-        const val PRE_ROLL_MS = 400L
+        const val PRE_ROLL_MS = 700L
         const val PRE_ROLL_BYTES = (SAMPLE_RATE_HZ * 2 * PRE_ROLL_MS / 1000L).toInt()
         const val ERROR_REARM_DELAY_MS = 1200L
         private const val LEVEL_PUSH_INTERVAL_MS = 33L // ~30 fps
@@ -813,9 +867,42 @@ class NotchVoiceEngine(
             return wasBusy && voiceState == VoiceState.IDLE && isMicPaused
         }
 
-        /** Exact Section C5 formula: x = clamp((rms - 0.025) * 5.2, 0, 1) */
-        fun computeWaveLevel(rms: Float): Float {
-            return ((rms - NOISE_GATE_RMS) * 5.2f).coerceIn(0f, 1f)
+        /** Adaptive wave level mapping so whispered/soft speech visibly differs from silence. */
+        fun computeWaveLevel(rms: Float, noiseFloor: Float = 0.002f): Float {
+            val gate = (noiseFloor * 1.8f).coerceAtLeast(NOISE_GATE_RMS)
+            val effective = (rms - gate).coerceAtLeast(0f)
+            if (effective <= 0f) return 0f
+            return (sqrt((effective * 16f).toDouble()).toFloat()).coerceIn(0f, 1f)
+        }
+
+        /** Gentle peak normalization strictly for quiet/whispered PCM16 speech (capped <= 6x). */
+        fun normalizeLowLevelPcm16(pcmData: ByteArray): ByteArray {
+            if (pcmData.size < 2) return pcmData
+            var maxAbs = 0
+            var i = 0
+            while (i + 1 < pcmData.size) {
+                val lo = pcmData[i].toInt() and 0xFF
+                val hi = pcmData[i + 1].toInt()
+                val sample = ((hi shl 8) or lo).toShort().toInt()
+                val abs = if (sample == Short.MIN_VALUE.toInt()) 32768 else kotlin.math.abs(sample)
+                if (abs > maxAbs) maxAbs = abs
+                i += 2
+            }
+            val peak = maxAbs / 32768f
+            if (peak >= 0.25f || peak <= 0.005f) return pcmData
+            val gain = (0.45f / peak).coerceIn(1f, 6f)
+            val out = ByteArray(pcmData.size)
+            i = 0
+            while (i + 1 < pcmData.size) {
+                val lo = pcmData[i].toInt() and 0xFF
+                val hi = pcmData[i + 1].toInt()
+                val sample = ((hi shl 8) or lo).toShort().toInt()
+                val scaled = (sample * gain).toInt().coerceIn(-32768, 32767)
+                out[i] = (scaled and 0xFF).toByte()
+                out[i + 1] = ((scaled shr 8) and 0xFF).toByte()
+                i += 2
+            }
+            return out
         }
 
         /** Standard 44-byte RIFF/WAVE header wrapping raw little-endian PCM16 mono bytes. */

@@ -65,12 +65,9 @@ export default function CapacitorBridge() {
     const splashSafetyTimer = window.setTimeout(hideNativeSplash, 5000);
 
     const setup = async () => {
-
-      try {
-        await Keyboard.setResizeMode({ mode: KeyboardResize.Body });
-      } catch {
-        // Ignore on unsupported platforms
-      }
+      // Single keyboard resizer rule (Task 8):
+      // Let Android windowSoftInputMode="adjustResize" handle resizing cleanly in one motion.
+      // Do NOT call Keyboard.setResizeMode(Body) here, which competes with adjustResize.
 
       try {
         const backHandle = await App.addListener("backButton", ({ canGoBack }) => {
@@ -123,20 +120,18 @@ export default function CapacitorBridge() {
           window.dispatchEvent(
             new CustomEvent("focentia:keyboard", { detail: { open: true, height: kbHeight } })
           );
-          if (activePageRef.current !== "ai-agent") {
-            const active = document.activeElement as HTMLElement | null;
-            if (
-              active &&
-              (active.tagName === "INPUT" ||
-                active.tagName === "TEXTAREA" ||
-                active.isContentEditable)
-            ) {
-              setTimeout(() => {
-                try {
-                  active.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                } catch {}
-              }, 60);
-            }
+          const active = document.activeElement as HTMLElement | null;
+          if (
+            active &&
+            (active.tagName === "INPUT" ||
+              active.tagName === "TEXTAREA" ||
+              active.isContentEditable)
+          ) {
+            setTimeout(() => {
+              try {
+                active.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              } catch {}
+            }, 60);
           }
         };
         const onKbHide = () => {
@@ -243,27 +238,26 @@ export default function CapacitorBridge() {
     };
   }, []);
 
-  // Use SOFT_INPUT_ADJUST_NOTHING on Glory AI so native IME doesn't snap-resize the WebView
-  // (avoids double movement and lets composer glide smoothly via GPU transform).
-  // Also re-sync on appStateChange (background/resume) and restore adjustResize on cleanup.
+  // Keep Android windowSoftInputMode set to adjustNothing so MainActivity's
+  // WindowInsetsCompat.Type.ime() + WindowInsetsAnimationCompat is the sole resizer
+  // across Android 10-16 (zero double-resize, zero white flash behind IME).
   useEffect(() => {
     if (typeof window === "undefined" || !Capacitor.isNativePlatform()) return;
     if (Capacitor.getPlatform() !== "android") return;
 
-    const syncSoftInputMode = (page: string | undefined) => {
-      const targetMode = page === "ai-agent" ? "adjustNothing" : "adjustResize";
+    const enforceSingleImeResizer = () => {
       void import("@/plugins/focentia-native")
-        .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: targetMode }))
+        .then(({ FocentiaNative }) => FocentiaNative.setSoftInputMode({ mode: "adjustNothing" }))
         .catch(() => {});
     };
 
-    syncSoftInputMode(state?.activePage);
+    enforceSingleImeResizer();
 
     let disposed = false;
     let resumeHandle: PluginListenerHandle | null = null;
     void App.addListener("appStateChange", ({ isActive }) => {
       if (isActive && !disposed) {
-        syncSoftInputMode(activePageRef.current);
+        enforceSingleImeResizer();
       }
     })
       .then((handle) => {
@@ -281,7 +275,7 @@ export default function CapacitorBridge() {
         void resumeHandle.remove().catch(() => {});
       }
     };
-  }, [state?.activePage]);
+  }, []);
 
   // Sync Android StatusBar theme with app theme
   useEffect(() => {

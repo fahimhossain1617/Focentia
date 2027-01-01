@@ -13,6 +13,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JsPromptResult;
@@ -26,6 +28,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.focentia.app.notch.MediaNotchPlugin;
 import com.focentia.app.notch.NotchEventBridge;
@@ -82,6 +85,10 @@ public class MainActivity extends BridgeActivity {
         }
         if (getWindow() != null) {
             getWindow().setBackgroundDrawable(new ColorDrawable(bgColor));
+            getWindow().setNavigationBarColor(bgColor);
+            // Single keyboard resizer: WindowInsetsCompat.Type.ime() + WindowInsetsAnimationCompat
+            // below resize the WebView cleanly in one motion across Android 10–16.
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         }
 
         // Reconcile pending OTA / native upgrade state BEFORE Capacitor Bridge reads serverBasePath
@@ -94,6 +101,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         if (getWindow() != null && getWindow().getDecorView() != null) {
             getWindow().getDecorView().setBackgroundColor(bgColor);
+            getWindow().setNavigationBarColor(bgColor);
         }
         handleNotchRouteIntent(getIntent());
 
@@ -104,6 +112,9 @@ public class MainActivity extends BridgeActivity {
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
             webView.setBackgroundColor(bgColor);
+            if (webView.getParent() instanceof View) {
+                ((View) webView.getParent()).setBackgroundColor(bgColor);
+            }
             webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
             WebSettings settings = webView.getSettings();
             if (settings != null) {
@@ -223,10 +234,12 @@ public class MainActivity extends BridgeActivity {
                 }
             });
 
+            final boolean[] imeAnimating = new boolean[] { false };
             ViewCompat.setOnApplyWindowInsetsListener(webView, (v, insets) -> {
                 Insets bars = insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
                 );
+                Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
                 int topPx = bars.top;
                 if (topPx <= 0) {
                     Insets ignoring = insets.getInsetsIgnoringVisibility(
@@ -247,8 +260,55 @@ public class MainActivity extends BridgeActivity {
                 lastSafeTopDp = topDp;
                 lastSafeBottomDp = bottomDp;
                 pushSafeInsetsToWebView(webView);
+
+                // Apply IME bottom margin when not mid-animation (animation callback drives frame-by-frame)
+                if (!imeAnimating[0] && v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+                    int targetBottom = Math.max(0, ime.bottom);
+                    if (mlp.bottomMargin != targetBottom) {
+                        mlp.bottomMargin = targetBottom;
+                        v.setLayoutParams(mlp);
+                    }
+                }
                 return insets;
             });
+
+            ViewCompat.setWindowInsetsAnimationCallback(
+                webView,
+                new WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                    @Override
+                    public void onPrepare(WindowInsetsAnimationCompat animation) {
+                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+                            imeAnimating[0] = true;
+                        }
+                    }
+
+                    @Override
+                    public WindowInsetsCompat onProgress(
+                        WindowInsetsCompat insets,
+                        java.util.List<WindowInsetsAnimationCompat> runningAnimations
+                    ) {
+                        Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                        if (webView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) webView.getLayoutParams();
+                            int targetBottom = Math.max(0, ime.bottom);
+                            if (mlp.bottomMargin != targetBottom) {
+                                mlp.bottomMargin = targetBottom;
+                                webView.setLayoutParams(mlp);
+                            }
+                        }
+                        return insets;
+                    }
+
+                    @Override
+                    public void onEnd(WindowInsetsAnimationCompat animation) {
+                        if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) != 0) {
+                            imeAnimating[0] = false;
+                            ViewCompat.requestApplyInsets(webView);
+                        }
+                    }
+                }
+            );
             ViewCompat.requestApplyInsets(webView);
         }
     }

@@ -205,8 +205,11 @@ class FocentiaNativePlugin : Plugin() {
                         if (isDark) android.app.UiModeManager.MODE_NIGHT_YES else android.app.UiModeManager.MODE_NIGHT_NO
                     )
                 }
+                activity?.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(bgColor))
                 activity?.window?.decorView?.setBackgroundColor(bgColor)
+                activity?.window?.navigationBarColor = bgColor
                 bridge?.webView?.setBackgroundColor(bgColor)
+                (bridge?.webView?.parent as? android.view.View)?.setBackgroundColor(bgColor)
                 call.resolve(JSObject().put("applied", true))
             } catch (_: Throwable) {
                 call.resolve(JSObject().put("applied", false))
@@ -1377,5 +1380,52 @@ class FocentiaNativePlugin : Plugin() {
         } catch (_: Throwable) {
             call.resolve(JSObject().put("saved", false))
         }
+    }
+
+    @PluginMethod
+    fun saveAccountCredential(call: PluginCall) {
+        val accountId = call.getString("accountId")?.trim().orEmpty()
+        val refreshToken = call.getString("refreshToken").orEmpty()
+        val savedAt = call.getDouble("savedAt")?.toLong() ?: System.currentTimeMillis()
+        val e2eeKey = call.getString("e2eeKey")
+        val saved = SavedAccountKeystore.saveCredential(context, accountId, refreshToken, savedAt, e2eeKey)
+        call.resolve(JSObject().put("saved", saved))
+    }
+
+    @PluginMethod
+    fun getAccountCredential(call: PluginCall) {
+        val accountId = call.getString("accountId")?.trim().orEmpty()
+        val json = SavedAccountKeystore.getCredential(context, accountId)
+        val ret = JSObject()
+        if (json == null) {
+            ret.put("found", false)
+            ret.put("expired", false)
+        } else if (json.optBoolean("expired", false)) {
+            ret.put("found", false)
+            ret.put("expired", true)
+        } else {
+            ret.put("found", true)
+            ret.put("expired", false)
+            ret.put("refreshToken", json.optString("refreshToken", ""))
+            ret.put("savedAt", json.optLong("savedAt", 0L))
+            val e2ee = json.optString("e2eeKey", "")
+            if (e2ee.isNotEmpty()) {
+                ret.put("e2eeKey", e2ee)
+            }
+        }
+        call.resolve(ret)
+    }
+
+    @PluginMethod
+    fun deleteAccountCredential(call: PluginCall) {
+        val accountId = call.getString("accountId")?.trim().orEmpty()
+        val deleted = SavedAccountKeystore.deleteCredential(context, accountId)
+        call.resolve(JSObject().put("deleted", deleted))
+    }
+
+    @PluginMethod
+    fun clearAllAccountCredentials(call: PluginCall) {
+        val cleared = SavedAccountKeystore.clearAll(context)
+        call.resolve(JSObject().put("cleared", cleared))
     }
 }

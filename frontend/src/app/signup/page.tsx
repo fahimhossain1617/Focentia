@@ -9,16 +9,16 @@ import { onboardingStorage } from "@/services/onboardingStorage";
 function SignupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isLoading: isAuthLoading } = useAuth();
+  const { user, isLoading: isAuthLoading, authTransitionPending } = useAuth();
 
   useEffect(() => {
-    if (!isAuthLoading && user) {
+    if (!isAuthLoading && user && !authTransitionPending) {
       onboardingStorage.markCompleted("authenticated");
       router.replace("/app");
     }
-  }, [user, isAuthLoading, router]);
+  }, [user, isAuthLoading, authTransitionPending, router]);
 
-  if (isAuthLoading || user) {
+  if (!authTransitionPending && (isAuthLoading || user)) {
     return (
       <div
         className="min-h-[100dvh] w-full"

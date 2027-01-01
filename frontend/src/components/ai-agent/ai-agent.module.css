@@ -1181,13 +1181,13 @@
   box-sizing: border-box;
   pointer-events: auto;
   transform: none;
-  transition: padding-bottom 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Layout follows native Android adjustResize cleanly in one motion without padding-bottom thrash */
 }
 
 @media (max-width: 767px) {
   :global(html.cap-keyboard-open) .composerWrapper,
   .composerWrapperKeyboardOpen {
-    padding-bottom: calc(8px + max(0px, var(--ff-kb-height, 0px)));
+    padding-bottom: 8px;
     transform: none;
   }
 }

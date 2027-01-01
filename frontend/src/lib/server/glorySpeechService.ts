@@ -35,11 +35,12 @@ function markModelSkipped(modelId: string, now: number = Date.now()): void {
 }
 
 const BANGLA_TRANSCRIPTION_PROMPT = [
-  'Transcribe this audio verbatim from start to finish.',
+  'Transcribe this audio strictly verbatim from the very first word to the very last word, including whispered, soft, quiet, or trailing-off speech.',
   '- Bangladeshi Bengali speech: standard Bengali script (বাংলা লিপি) with exact conjuncts (যুক্তবর্ণ), e.g. সৃজনশীল, বিজ্ঞান, শিক্ষার্থী, যুক্তবর্ণ, প্রযুক্তি, স্বাস্থ্য, দৃষ্টিভঙ্গি, উচ্চাকাঙ্ক্ষা, বিশ্ববিদ্যালয়, দায়িত্ব, অর্থনীতি, ব্যবস্থাপনা, স্পষ্টভাবে, গুরুত্বপূর্ণ.',
-  '- Keep English words, technical terms, and names spoken in English in English script (do NOT transliterate English words like Newton, second law, calculus, PDF, AI into Bangla).',
-  '- Use natural punctuation (।, ?, ,). Do NOT translate, rewrite, or add commentary, labels, markdown, or surrounding quotes.',
-  '- Output ONLY the verbatim transcript text, or exactly [SILENCE] if silent/unintelligible.',
+  '- Keep English words, technical terms, questions, and names spoken in English in English script (do NOT transliterate English words like Newton, second law, calculus, PDF, AI, listen, listening into Bangla).',
+  '- Do NOT invent missing words, do NOT autocomplete grammar, do NOT translate between Bangla and English, and do NOT rewrite, summarize, or add labels, commentary, markdown, or surrounding quotes.',
+  '- Use natural punctuation (।, ?, ,) only where implied by intonation.',
+  '- Output ONLY the exact verbatim transcript text, or exactly [SILENCE] if there is genuinely no speech.',
 ].join('\n');
 
 let cachedAi: { key: string; client: GoogleGenAI } | null = null;

@@ -27,7 +27,7 @@ const config: CapacitorConfig = {
       style: "LIGHT",
     },
     Keyboard: {
-      resize: "body" as unknown as KeyboardResize,
+      resize: "none" as unknown as KeyboardResize,
     },
     LocalNotifications: {
       smallIcon: "ic_stat_focentia",
