@@ -1,12 +1,12 @@
 {
   "appName": "Focentia",
   "packageName": "com.focentia.app",
-  "versionName": "1.1.56",
-  "versionCode": 10156,
-  "minNativeVersion": "1.1.56",
+  "versionName": "1.1.59",
+  "versionCode": 10159,
+  "minNativeVersion": "1.1.59",
   "mandatory": false,
   "siteUrl": "https://focentia.vercel.app",
   "releaseNotes": [
-    "Fix login bottom 3-layer layout, restore glassy feature skeletons, and standardize shared Spinner"
+    "Rollback to before-1.1.58"
   ]
 }
